@@ -1,3 +1,7 @@
 <footer class="page-footer">
-    <p class="mb-0">Copyright © 2021. All right reserved.</p>
+    <p class="mb-0">Copyright © <span id="currentYear"></span>. All rights reserved.</p>
 </footer>
+
+<script>
+    document.getElementById("currentYear").textContent = new Date().getFullYear();
+</script>
