@@ -1,13 +1,10 @@
 from django.shortcuts import render, redirect
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
 from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.views import PasswordResetView
 from django.urls import reverse_lazy
-from .models import CustomUser
-
-def home(request):
-    return render(request, 'home.html')
+from ..models import CustomUser
 
 def login_view(request):
     if request.method == 'POST':
@@ -16,7 +13,7 @@ def login_view(request):
         remember_me = request.POST.get('remember_me')
         
         user = authenticate(request, username=username, password=password)
-        
+        print("user", user)
         if user is not None:
             login(request, user)
             if not remember_me:
@@ -78,4 +75,8 @@ class CustomPasswordResetView(PasswordResetView):
     template_name = 'auth/password_reset.html'
     email_template_name = 'auth/password_reset_email.html'
     success_url = reverse_lazy('password_reset_done')
+
+def logout_view(request):
+    logout(request)
+    return redirect('login')
 

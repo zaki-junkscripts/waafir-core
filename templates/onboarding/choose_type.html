@@ -1,0 +1,77 @@
+{% extends 'onboarding/base_onboarding.html' %}
+{% load static %}
+
+{% block title %}Choose Your Role - Waafir{% endblock %}
+
+{% block content %}
+<div class="page-content">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="text-center mb-4">
+                            <h3>Welcome to Waafir</h3>
+                            <p class="text-muted">Choose how you want to continue</p>
+                        </div>
+
+                        {% if messages %}
+                        <div class="alert alert-danger">
+                            {% for message in messages %}
+                                <p>{{ message }}</p>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <form method="post" action="{% url 'choose_user_type' %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="user_type" value="investor">
+                                    <button type="submit" class="card h-100 text-center p-4 border-2 hover-shadow" disabled>
+                                        <div class="card-body">
+                                            <i class='bx bx-money bx-lg mb-3 text-primary'></i>
+                                            <h4>Continue as Investor</h4>
+                                            <p class="text-muted">I want to invest in startups and explore investment opportunities</p>
+                                        </div>
+                                    </button>
+                                </form>
+                            </div>
+                            <div class="col-md-6">
+                                <form method="post" action="{% url 'choose_user_type' %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="user_type" value="startup">
+                                    <button type="submit" class="card h-100 text-center p-4 border-2 hover-shadow">
+                                        <div class="card-body">
+                                            <i class='bx bx-rocket bx-lg mb-3 text-success'></i>
+                                            <h4>Continue as Startup</h4>
+                                            <p class="text-muted">I have a startup and I'm looking for investment</p>
+                                        </div>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .hover-shadow:hover {
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        transform: translateY(-3px);
+        transition: all 0.3s ease;
+    }
+    button.card {
+        width: 100%;
+        background: none;
+        border: 2px solid #eee;
+        cursor: pointer;
+    }
+    button.card:hover {
+        border-color: var(--bs-primary);
+    }
+</style>
+{% endblock %} 

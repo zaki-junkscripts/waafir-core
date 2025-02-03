@@ -10,11 +10,10 @@ class CustomUser(AbstractUser):
 
     two_factor_enabled = models.BooleanField(default=False)
     nda_signed = models.BooleanField(default=False)
-    is_onboarding_completed = models.BooleanField(default=False)
     role = models.CharField(
         max_length=20,
         choices=UserRoles.choices,
-        default=UserRoles.ADMIN  # Default role is Admin
+        default=UserRoles.ADMIN
     )
 
     # Remove groups and user_permissions fields
@@ -22,5 +21,44 @@ class CustomUser(AbstractUser):
     user_permissions = None
     
     def __str__(self):
-        return f"{self.firstname} {self.lastname if self.lastname else ''}"
+        return f"{self.first_name} {self.last_name if self.last_name else ''}"
+
+    @property
+    def has_business_profile(self):
+        """Check if user has completed step 1 (Business Profile)"""
+        return hasattr(self, 'business_profiles') and self.business_profiles.exists()
+
+    @property
+    def has_completed_kyc(self):
+        """Check if user has completed step 3 (KYC/AML)"""
+        return (self.has_business_profile and 
+                hasattr(self.business_profiles.first(), 'kyc_aml_profiles') and 
+                self.business_profiles.first().kyc_aml_profiles.exists())
+
+    @property
+    def is_onboarding_completed(self):
+        """Determine if all onboarding steps are completed"""
+        return self.has_business_profile and self.nda_signed and self.has_completed_kyc
+
+    @property
+    def current_onboarding_step(self):
+        """Determine the current onboarding step based on completed data"""
+        if not self.has_business_profile:
+            return 'step_one'
+        if not self.nda_signed:
+            return 'step_two'
+        if not self.has_completed_kyc:
+            return 'step_three'
+        return 'completed'
+
+    @property
+    def current_onboarding_url(self):
+        """Returns the URL for the current onboarding step"""
+        step_urls = {
+            'step_one': 'choose_user_type',
+            'step_two': 'onboarding_step_two',
+            'step_three': 'onboarding_step_three',
+            'completed': 'home'
+        }
+        return step_urls.get(self.current_onboarding_step, 'choose_user_type')
 

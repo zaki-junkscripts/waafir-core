@@ -1,6 +1,5 @@
 from django.db import models
 import uuid
-from ..enum import BusinessStageEnum, UserProfileTypeEnum
 from .base_model import BaseModel
 
 class BusinessProfile(BaseModel):

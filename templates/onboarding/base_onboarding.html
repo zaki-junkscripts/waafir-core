@@ -1,0 +1,230 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="{% static 'assets/images/favicon-32x32.png' %}" type="image/png" />
+    <title>{% block title %}Waafir{% endblock %}</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="{% static 'assets/css/bootstrap.min.css' %}" rel="stylesheet">
+    <link href="{% static 'assets/css/bootstrap-extended.css' %}" rel="stylesheet">
+    <link href="{% static 'assets/css/app.css' %}" rel="stylesheet">
+    <link href="{% static 'assets/css/icons.css' %}" rel="stylesheet">
+    <!-- Theme Style CSS -->
+    <link rel="stylesheet" href="{% static 'assets/css/dark-theme.css' %}" />
+    <link rel="stylesheet" href="{% static 'assets/css/semi-dark.css' %}" />
+    <link rel="stylesheet" href="{% static 'assets/css/header-colors.css' %}" />
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body>
+    <div class="wrapper">
+        <!--start header -->
+        <header class="fixed-top">
+            <div class="topbar w-100 d-flex align-items-center bg-white shadow-sm">
+                <nav class="navbar navbar-expand w-100 px-3">
+                    <div class="topbar-logo-header">
+                        <div class="">
+                            <h4 class="logo-text">Waafir</h4>
+                        </div>
+                    </div>
+                    <div class="ms-auto">
+                        <div class="user-box dropdown">
+                            <a class="d-flex align-items-center nav-link dropdown-toggle dropdown-toggle-nocaret" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <img src="{% static 'assets/images/avatars/avatar-2.png' %}" class="user-img" alt="user avatar">
+                                <div class="user-info ps-3">
+                                    <p class="user-name mb-0">{{ request.user.get_full_name }}</p>
+                                    <p class="designattion mb-0">{{ request.user.email }}</p>
+                                </div>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item" href="{% url 'logout' %}">
+                                        <i class='bx bx-log-out-circle'></i><span>Logout</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </nav>
+            </div>
+        </header>
+        <!--end header -->
+
+        <!--start page wrapper -->
+        <div class="page-wrapper mt-5 pt-5">
+            <div class="container">
+                <!-- Step Indicator -->
+                <div class="row justify-content-center mb-3">
+                    <div class="col-12 col-lg-9">
+                        <ul class="step-progress">
+                            <li class="step-item {% if current_step == 1 %}active{% elif current_step > 1 %}completed{% endif %}">
+                                <div class="step-circle">
+                                    <span class="step-counter">1</span>
+                                    <i class="bx bx-check step-check"></i>
+                                </div>
+                                <span class="step-name">Company Info</span>
+                                {% if not forloop.last %}
+                                <div class="step-line"></div>
+                                {% endif %}
+                            </li>
+                            <li class="step-item {% if current_step == 2 %}active{% elif current_step > 2 %}completed{% endif %}">
+                                <div class="step-circle">
+                                    <span class="step-counter">2</span>
+                                    <i class="bx bx-check step-check"></i>
+                                </div>
+                                <span class="step-name">Platform NDA</span>
+                                {% if not forloop.last %}
+                                <div class="step-line"></div>
+                                {% endif %}
+                            </li>
+                            <li class="step-item {% if current_step == 3 %}active{% endif %}">
+                                <div class="step-circle">
+                                    <span class="step-counter">3</span>
+                                    <i class="bx bx-check step-check"></i>
+                                </div>
+                                <span class="step-name">KYC/AML Info</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="row justify-content-center">
+                    <div class="col-12 col-lg-9">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-body p-4">
+                                {% block content %}{% endblock %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!--end page wrapper -->
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
+    <!--plugins-->
+    <script src="{% static 'assets/js/jquery.min.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+
+    <style>
+        .topbar {
+            height: 60px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1030;
+            transition: all 0.3s ease;
+        }
+        
+        .step-progress-bar {
+            position: fixed;
+            top: 60px;
+            left: 0;
+            right: 0;
+            z-index: 1029;
+            padding: 1.5rem 0;
+            background-color: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .step-progress {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            position: relative;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .step-progress:before {
+            content: '';
+            position: absolute;
+            top: 25px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #e9ecef;
+            z-index: -1;
+        }
+        
+        .step-item {
+            text-align: center;
+            position: relative;
+            flex: 1;
+        }
+        
+        .step-counter {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: #fff;
+            border: 2px solid #e9ecef;
+            margin: 0 auto 0.5rem;
+            font-weight: 600;
+            color: #6c757d;
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 2;
+        }
+        
+        .step-name {
+            font-size: 0.875rem;
+            color: #6c757d;
+            margin-top: 0.25rem;
+            display: block;
+        }
+        
+        .step-item.active .step-counter {
+            background: #008cff;
+            border-color: #008cff;
+            color: #fff;
+        }
+        
+        .step-item.completed .step-counter {
+            background: #15ca20;
+            border-color: #15ca20;
+            color: #fff;
+        }
+        
+        .step-item.active .step-name {
+            color: #008cff;
+            font-weight: 500;
+        }
+        
+        .step-item.completed .step-name {
+            color: #15ca20;
+            font-weight: 500;
+        }
+        
+        @media screen and (max-width: 768px) {
+            .step-name {
+                font-size: 0.75rem;
+            }
+            
+            .step-counter {
+                width: 35px;
+                height: 35px;
+            }
+            
+            .step-progress:before {
+                top: 17px;
+            }
+            
+            .step-progress-bar {
+                padding: 1rem 0;
+            }
+        }
+    </style>
+</body>
+</html> 
