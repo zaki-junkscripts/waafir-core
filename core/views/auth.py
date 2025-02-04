@@ -18,6 +18,9 @@ def login_view(request):
             login(request, user)
             if not remember_me:
                 request.session.set_expiry(0)
+            # Redirect to appropriate onboarding step if needed
+            if not user.is_onboarding_completed:
+                return redirect(user.current_onboarding_url)
             return redirect('home')
         else:
             messages.error(request, 'Invalid username or password.')
@@ -64,7 +67,8 @@ def register_view(request):
                 role=CustomUser.UserRoles.ADMIN
             )
             login(request, user)
-            return redirect('home')
+            # Redirect new users directly to step one
+            return redirect('onboarding_step_one')
         except Exception as e:
             messages.error(request, str(e))
             return render(request, 'auth/register.html')
@@ -77,6 +81,9 @@ class CustomPasswordResetView(PasswordResetView):
     success_url = reverse_lazy('password_reset_done')
 
 def logout_view(request):
+    # Flush the session and logout the user
+    request.session.flush()
     logout(request)
+    messages.success(request, 'You have been successfully logged out.')
     return redirect('login')
 

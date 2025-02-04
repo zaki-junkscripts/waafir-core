@@ -14,23 +14,7 @@ def check_onboarding_access(view_func):
 
 @login_required(login_url='login')
 @check_onboarding_access
-def choose_user_type(request):
-    # Redirect if user has already completed this step
-    if request.user.has_business_profile:
-        return redirect(request.user.current_onboarding_url)
-    
-    if request.method == 'POST':
-        user_type = request.POST.get('user_type')
-        if user_type in [BusinessProfile.UserProfileType.INVESTOR.value, BusinessProfile.UserProfileType.STARTUP.value]:
-            return redirect('onboarding_step_one', user_type=user_type)
-        else:
-            messages.error(request, 'Invalid user type selected.')
-    
-    return render(request, 'onboarding/choose_type.html')
-
-@login_required(login_url='login')
-@check_onboarding_access
-def onboarding_step_one(request, user_type):
+def onboarding_step_one(request):
     # Redirect if user has already completed this step
     if request.user.has_business_profile:
         return redirect(request.user.current_onboarding_url)
@@ -44,11 +28,23 @@ def onboarding_step_one(request, user_type):
         team_size = request.POST.get('team_size')
         founded_date = request.POST.get('founded_date')
         current_stage = request.POST.get('current_stage')
+        user_type = request.POST.get('user_profile_type')
         
         # Basic validation
-        if not all([company_name, address, website, business_segment, countries_operated, team_size, founded_date, current_stage]):
+        if not all([company_name, address, website, business_segment, countries_operated, 
+                   team_size, founded_date, current_stage, user_type]):
             messages.error(request, 'All fields are required.')
-            return render(request, 'onboarding/step_one.html', {'user_type': user_type})
+            return render(request, 'onboarding/step_one.html')
+        
+        # Validate user type
+        valid_types = {
+            BusinessProfile.UserProfileType.INVESTOR.value,
+            BusinessProfile.UserProfileType.STARTUP.value
+        }
+        
+        if user_type not in valid_types:
+            messages.error(request, 'Invalid user type selected.')
+            return render(request, 'onboarding/step_one.html')
         
         try:
             # Convert string date to datetime object
@@ -73,9 +69,15 @@ def onboarding_step_one(request, user_type):
             
         except (ValueError, TypeError) as e:
             messages.error(request, 'Invalid data provided. Please check your inputs.')
-            return render(request, 'onboarding/step_one.html', {'user_type': user_type})
+            return render(request, 'onboarding/step_one.html')
     
-    return render(request, 'onboarding/step_one.html', {'user_type': user_type})
+    context = {
+        'valid_types': {
+            'investor': BusinessProfile.UserProfileType.INVESTOR.value,
+            'startup': BusinessProfile.UserProfileType.STARTUP.value
+        }
+    }
+    return render(request, 'onboarding/step_one.html', context)
 
 @login_required(login_url='login')
 @check_onboarding_access

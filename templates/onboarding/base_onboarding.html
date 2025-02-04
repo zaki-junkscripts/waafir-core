@@ -54,7 +54,7 @@
         <!--end header -->
 
         <!--start page wrapper -->
-        <div class="page-wrapper mt-5 pt-5">
+        <div class="mt-5 pt-5">
             <div class="container">
                 <!-- Step Indicator -->
                 <div class="row justify-content-center mb-3">
@@ -109,6 +109,7 @@
     <!--plugins-->
     <script src="{% static 'assets/js/jquery.min.js' %}"></script>
     {% block extra_js %}{% endblock %}
+    {% include 'partials/footer.html' %}
 
     <style>
         .topbar {
