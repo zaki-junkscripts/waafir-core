@@ -1,6 +1,9 @@
 from django.shortcuts import redirect
 from django.urls import resolve
 from django.contrib import messages
+import logging
+
+logger = logging.getLogger(__name__)
 
 class OnboardingMiddleware:
     def __init__(self, get_response):
@@ -21,8 +24,8 @@ class OnboardingMiddleware:
             'password_reset_confirm',
             'password_reset_complete',
             'logout',
-            'static',
-            'media'
+            'two_factor_verification',  # Allow 2FA verification
+            'resend_otp',              # Allow OTP resend
         ]
         
         # List of URLs that don't require completed onboarding
@@ -31,12 +34,12 @@ class OnboardingMiddleware:
             'onboarding_step_two',
             'onboarding_step_three',
             'logout',
-            'static',
-            'media'
+            'two_factor_verification',  # Allow 2FA during onboarding
+            'resend_otp',              # Allow OTP resend during onboarding
         ]
         
         # Allow access to public URLs and static files without authentication
-        if not current_url or current_url in public_urls:
+        if not current_url or current_url in public_urls or request.path.startswith(('/static/', '/media/', '/admin/')):
             return self.get_response(request)
             
         if request.user.is_authenticated:
@@ -50,7 +53,7 @@ class OnboardingMiddleware:
             if current_url in onboarding_urls or current_url == 'home':
                 # Check if trying to access the correct step
                 correct_url = request.user.current_onboarding_url
-                if current_url != correct_url:
+                if current_url != correct_url and current_url not in ['two_factor_verification', 'resend_otp']:
                     messages.info(request, 'Please complete the onboarding steps in order.')
                     return redirect(correct_url)
                 return self.get_response(request)
@@ -64,4 +67,5 @@ class OnboardingMiddleware:
                 messages.info(request, 'Please log in to access this page.')
                 return redirect('login')
         
-        return self.get_response(request) 
+        return self.get_response(request)
+    

@@ -1,30 +1,59 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
-from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.views import PasswordResetView
 from django.urls import reverse_lazy
 from ..models import CustomUser
+import logging
+
+logger = logging.getLogger(__name__)
 
 def login_view(request):
+    logger.info(f"Login View - Method: {request.method}, Path: {request.path}, User: {request.user}, Session: {dict(request.session)}")
+    
+    # If user is already authenticated
+    if request.user.is_authenticated:
+        if request.user.two_factor_enabled and not request.session.get('2fa_verified', False):
+            logger.info("Login View - Redirecting to 2FA")
+            return redirect('two_factor_verification')
+        logger.info("Login View - Already authenticated, redirecting to home")
+        return redirect('home')
+
     if request.method == 'POST':
         username = request.POST.get('username')
         password = request.POST.get('password')
         remember_me = request.POST.get('remember_me')
         
         user = authenticate(request, username=username, password=password)
-        print("user", user)
         if user is not None:
+            logger.info(f"Login View - User authenticated: {user}, 2FA enabled: {user.two_factor_enabled}")
+            
+            # Clear any existing session data
+            request.session.flush()
+            
+            # Log the user in
             login(request, user)
+            
+            # Set session expiry if remember me is not checked
             if not remember_me:
                 request.session.set_expiry(0)
-            # Redirect to appropriate onboarding step if needed
-            if not user.is_onboarding_completed:
-                return redirect(user.current_onboarding_url)
+            
+            # Set 2FA verification status
+            request.session['2fa_verified'] = not user.two_factor_enabled
+            request.session.save()  # Force save the session
+            
+            # Redirect based on 2FA status
+            if user.two_factor_enabled:
+                logger.info("Login View - Redirecting to 2FA verification")
+                return redirect('two_factor_verification')
+            
+            logger.info("Login View - 2FA not enabled, redirecting to home")
             return redirect('home')
         else:
+            logger.warning("Login View - Invalid credentials")
             messages.error(request, 'Invalid username or password.')
     
+    logger.info("Login View - Rendering login template")
     return render(request, 'auth/login.html')
 
 def register_view(request):
@@ -81,9 +110,8 @@ class CustomPasswordResetView(PasswordResetView):
     success_url = reverse_lazy('password_reset_done')
 
 def logout_view(request):
-    # Flush the session and logout the user
+    # Clear all session data
     request.session.flush()
+    # Perform logout
     logout(request)
-    messages.success(request, 'You have been successfully logged out.')
     return redirect('login')
-
