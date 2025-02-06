@@ -1,6 +1,6 @@
 # core/urls.py
 from django.urls import path
-from .views import auth, onboarding
+from .views import auth, onboarding, twofactor
 from .views.home import dashboard_view
 from django.contrib.auth import views as auth_views
 
@@ -22,4 +22,6 @@ urlpatterns = [
     path('password-reset-complete/',
          auth_views.PasswordResetCompleteView.as_view(),
          name='password_reset_complete'),
+    path('2fa/', twofactor.two_factor_verification, name='two_factor_verification'),
+    path('2fa/resend/', twofactor.resend_otp, name='resend_otp'),
 ]
