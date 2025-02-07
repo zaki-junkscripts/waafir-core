@@ -6,8 +6,5 @@ def dashboard_view(request):
     """
     Main dashboard view that users see after login and completing onboarding
     """
-    context = {
-        'user': request.user,
-    }
-    return render(request, 'home.html', context)
+    return render(request, 'home.html')
 

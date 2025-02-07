@@ -30,19 +30,19 @@
                                     {% endif %}
                                     <div class="col-sm-6">
                                         <label for="id_first_name" class="form-label">First Name</label>
-                                        <input type="text" name="first_name" class="form-control" id="id_first_name" required>
+                                        <input type="text" name="first_name" class="form-control" id="id_first_name" required value="{{ form_data.first_name }}">
                                     </div>
                                     <div class="col-sm-6">
                                         <label for="id_last_name" class="form-label">Last Name</label>
-                                        <input type="text" name="last_name" class="form-control" id="id_last_name" required>
+                                        <input type="text" name="last_name" class="form-control" id="id_last_name" required value="{{ form_data.last_name }}">
                                     </div>
                                     <div class="col-12">
                                         <label for="id_email" class="form-label">Email</label>
-                                        <input type="email" name="email" class="form-control" id="id_email" required>
+                                        <input type="email" name="email" class="form-control" id="id_email" required value="{{ form_data.email }}">
                                     </div>
                                     <div class="col-12">
                                         <label for="id_username" class="form-label">Username</label>
-                                        <input type="text" name="username" class="form-control" id="id_username" required>
+                                        <input type="text" name="username" class="form-control" id="id_username" required value="{{ form_data.username }}">
                                     </div>
                                     <div class="col-12">
                                         <label for="id_password1" class="form-label">Password</label>
