@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 from pathlib import Path
 import os
 import environ
+from cryptography.fernet import Fernet
 
 env = environ.Env()
 environ.Env.read_env()
@@ -186,4 +187,19 @@ LOGGING = {
         },
     },
 }
+
+# Generate a new key if not exists - ensure it's a valid Fernet key
+def get_or_generate_fernet_key():
+    key = env.str('ENCRYPTION_KEY', None)
+    if not key:
+        return Fernet.generate_key().decode()
+    try:
+        # Validate the key
+        Fernet(key.encode())
+        return key
+    except Exception:
+        # If invalid, generate a new one
+        return Fernet.generate_key().decode()
+
+ENCRYPTION_KEY = get_or_generate_fernet_key()
 
