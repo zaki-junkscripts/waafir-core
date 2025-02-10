@@ -3,87 +3,112 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
 from django.contrib.auth.views import PasswordResetView, PasswordResetDoneView, PasswordResetConfirmView, PasswordResetCompleteView
 from django.urls import reverse_lazy
+from django.core.exceptions import ValidationError
 from ..models import CustomUser
-import logging
+from ..utils.error_handlers import handle_exception
+from ..utils.messages import ErrorMessages, SuccessMessages
 
-logger = logging.getLogger(__name__)
-
-def login_view(request):
-    logger.info(f"Login View - Method: {request.method}, Path: {request.path}, User: {request.user}, Session: {dict(request.session)}")
-    
+def login_view(request):    
     # If user is already authenticated
     if request.user.is_authenticated:
+        # Store the original URL they were trying to access
+        next_url = request.GET.get('next') or 'home'
+        
+        # Check if 2FA is required but not verified
         if request.user.two_factor_enabled and not request.session.get('2fa_verified', False):
-            logger.info("Login View - Redirecting to 2FA")
+            # Store the next URL in session for after 2FA
+            request.session['next_url'] = next_url
             return redirect('two_factor_verification')
-        logger.info("Login View - Already authenticated, redirecting to home")
-        return redirect('home')
+            
+        # Check if onboarding is required
+        if not request.user.is_onboarding_completed:
+            return redirect(request.user.current_onboarding_url)
+            
+        return redirect(next_url)
 
     if request.method == 'POST':
-        username = request.POST.get('username')
-        password = request.POST.get('password')
-        remember_me = request.POST.get('remember_me')
-        
-        user = authenticate(request, username=username, password=password)
-        if user is not None:
-            logger.info(f"Login View - User authenticated: {user}, 2FA enabled: {user.two_factor_enabled}")
+        try:
+            username = request.POST.get('username')
+            password = request.POST.get('password')
+            remember_me = request.POST.get('remember_me')
             
-            # Clear any existing session data
-            request.session.flush()
+            if not username or not password:
+                raise ValidationError(ErrorMessages.CREDENTIALS_REQUIRED)
             
-            # Log the user in
-            login(request, user)
+            user = authenticate(request, username=username, password=password)
             
-            # Set session expiry if remember me is not checked
-            if not remember_me:
-                request.session.set_expiry(0)
+            if user is not None:
+                login(request, user)
+                if not remember_me:
+                    request.session.set_expiry(0)
+                
+                # Get the next URL from either POST data or GET parameters
+                next_url = request.POST.get('next') or request.GET.get('next') or 'home'
+                
+                # Handle 2FA if enabled
+                if user.two_factor_enabled and not request.session.get('2fa_verified', False):
+                    request.session['next_url'] = next_url
+                    return redirect('two_factor_verification')
+                
+                # Handle onboarding if not completed
+                if not user.is_onboarding_completed:
+                    return redirect(user.current_onboarding_url)
+                
+                messages.success(request, SuccessMessages.LOGIN_SUCCESS)
+                return redirect(next_url)
+            else:
+                messages.error(request, ErrorMessages.INVALID_CREDENTIALS)
+        except Exception as e:
+            handle_exception(request, e, ErrorMessages.LOGIN_FAILED)
             
-            # Set 2FA verification status
-            request.session['2fa_verified'] = not user.two_factor_enabled
-            request.session.save()  # Force save the session
-            
-            # Redirect based on 2FA status
-            if user.two_factor_enabled:
-                logger.info("Login View - Redirecting to 2FA verification")
-                return redirect('two_factor_verification')
-            
-            logger.info("Login View - 2FA not enabled, redirecting to home")
-            return redirect('home')
-        else:
-            logger.warning("Login View - Invalid credentials")
-            messages.error(request, 'Invalid username or password.')
+        return render(request, 'auth/login.html')
     
-    logger.info("Login View - Rendering login template")
-    return render(request, 'auth/login.html')
+    return render(request, 'auth/login.html', {
+        'next': request.GET.get('next', '')
+    })
 
 def register_view(request):
+    # Store form data to pass back to template
+    context = {
+        'form_data': {
+            'first_name': '',
+            'last_name': '',
+            'email': '',
+            'username': ''
+        }
+    }
+    
     if request.method == 'POST':
-        first_name = request.POST.get('first_name')
-        last_name = request.POST.get('last_name')
-        email = request.POST.get('email')
-        username = request.POST.get('username')
-        password1 = request.POST.get('password1')
-        password2 = request.POST.get('password2')
-
-        # Basic validation
-        if not all([first_name, last_name, email, username, password1, password2]):
-            messages.error(request, 'All fields are required.')
-            return render(request, 'auth/register.html')
-
-        if password1 != password2:
-            messages.error(request, 'Passwords do not match.')
-            return render(request, 'auth/register.html')
-
-        if CustomUser.objects.filter(username=username).exists():
-            messages.error(request, 'Username already exists.')
-            return render(request, 'auth/register.html')
-
-        if CustomUser.objects.filter(email=email).exists():
-            messages.error(request, 'Email already exists.')
-            return render(request, 'auth/register.html')
-
-        # Create user
         try:
+            first_name = request.POST.get('first_name')
+            last_name = request.POST.get('last_name')
+            email = request.POST.get('email')
+            username = request.POST.get('username')
+            password1 = request.POST.get('password1')
+            password2 = request.POST.get('password2')
+
+            # Update context with submitted values
+            context['form_data'].update({
+                'first_name': first_name,
+                'last_name': last_name,
+                'email': email,
+                'username': username
+            })
+
+            # Validation checks
+            if not all([first_name, last_name, email, username, password1, password2]):
+                raise ValidationError(ErrorMessages.ALL_FIELDS_REQUIRED)
+
+            if password1 != password2:
+                raise ValidationError(ErrorMessages.PASSWORDS_MISMATCH)
+
+            if CustomUser.objects.filter(username=username).exists():
+                raise ValidationError(ErrorMessages.USERNAME_EXISTS)
+
+            if CustomUser.objects.filter(email=email).exists():
+                raise ValidationError(ErrorMessages.EMAIL_EXISTS)
+
+            # Create user
             user = CustomUser.objects.create_user(
                 username=username,
                 email=email,
@@ -96,13 +121,13 @@ def register_view(request):
                 role=CustomUser.UserRoles.ADMIN
             )
             login(request, user)
-            # Redirect new users directly to step one
             return redirect('onboarding_step_one')
-        except Exception as e:
-            messages.error(request, str(e))
-            return render(request, 'auth/register.html')
 
-    return render(request, 'auth/register.html')
+        except Exception as e:
+            handle_exception(request, e, ErrorMessages.REGISTRATION_FAILED)
+            return render(request, 'auth/register.html', context)
+
+    return render(request, 'auth/register.html', context)
 
 class CustomPasswordResetView(PasswordResetView):
     template_name = 'auth/password_reset.html'
@@ -120,8 +145,10 @@ class CustomPasswordResetCompleteView(PasswordResetCompleteView):
     template_name = 'auth/password_reset_complete.html'
 
 def logout_view(request):
-    # Clear all session data
-    request.session.flush()
-    # Perform logout
-    logout(request)
+    try:
+        request.session.flush()
+        logout(request)
+        messages.success(request, SuccessMessages.LOGOUT_SUCCESS)
+    except Exception as e:
+        handle_exception(request, e, ErrorMessages.LOGOUT_ERROR)
     return redirect('login')

@@ -3,6 +3,7 @@ from django.core.mail import send_mail
 from django.conf import settings
 from core.models.otp_code import OTPCode
 from django.contrib import messages
+from cryptography.fernet import Fernet
 import logging
 
 logger = logging.getLogger(__name__)
@@ -10,12 +11,10 @@ logger = logging.getLogger(__name__)
 def send_otp_email(user, otp_code):
     try:
         subject = 'Two-Factor Authentication Code'
-        message = f'Your verification code is: {otp_code.code}\nThis code will expire in 10 minutes.'
+        message = f'Your verification code is: {otp_code.plain_code}\nThis code will expire in 10 minutes.'
         from_email = settings.DEFAULT_FROM_EMAIL
         recipient_list = [user.email]
 
-        # Send the email
-        logger.info("Attempting to send email...")
         result = send_mail(
             subject=subject,
             message=message,
@@ -54,17 +53,10 @@ def two_factor_verification(request):
     try:
         # Handle POST request (OTP verification)
         if request.method == 'POST':
-            code = request.POST.get('code')
-            logger.info(f"Received OTP code: {code}")
+            code = request.POST.get('code', '').strip()
             otp = OTPCode.objects.filter(user=request.user, is_used=False).first()
             
-            if otp:
-                logger.info(f"Found OTP record: {otp.code}, Created at: {otp.created_at}, Used: {otp.is_used}")
-                logger.info(f"OTP valid: {otp.is_valid()}")
-            else:
-                logger.warning("No unused OTP found for user")
-            
-            if otp and otp.code == code and otp.is_valid():
+            if otp and otp.verify_code(code):
                 logger.info("2FA View - Valid OTP provided, marking as verified")
                 otp.is_used = True
                 otp.save()
@@ -78,22 +70,16 @@ def two_factor_verification(request):
         # For GET requests or failed POST requests
         # Generate and send OTP if none exists
         existing_otp = OTPCode.objects.filter(user=request.user, is_used=False).exists()
-        logger.info(f"Existing unused OTP found: {existing_otp}")
         
         if not existing_otp:
-            logger.info("Generating new OTP...")
             otp = OTPCode.generate_otp(request.user)
-            logger.info(f"Generated OTP: {otp.code}")
             send_otp_email(request.user, otp)
             messages.info(request, 'A verification code has been sent to your email.')
         
-        logger.info("2FA View - Rendering 2FA template")
         return render(request, 'auth/two_factor.html')
         
     except Exception as e:
         logger.error(f"2FA View - Error: {str(e)}")
-        logger.error(f"Exception type: {type(e).__name__}")
-        logger.error(f"Full exception details: {e.__dict__}")
         messages.error(request, 'An error occurred. Please try again.')
         return redirect('login')
 
