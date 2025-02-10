@@ -26,14 +26,22 @@ def login_view(request):
             
         return redirect(next_url)
 
+    context = {
+        'next': request.GET.get('next', ''),
+        'username': ''
+    }
+
     if request.method == 'POST':
         try:
             username = request.POST.get('username')
             password = request.POST.get('password')
             remember_me = request.POST.get('remember_me')
             
+            context['username'] = username  # Preserve username in case of error
+            
             if not username or not password:
-                raise ValidationError(ErrorMessages.CREDENTIALS_REQUIRED)
+                messages.error(request, ErrorMessages.CREDENTIALS_REQUIRED)
+                return render(request, 'auth/login.html', context)
             
             user = authenticate(request, username=username, password=password)
             
@@ -58,14 +66,12 @@ def login_view(request):
                 return redirect(next_url)
             else:
                 messages.error(request, ErrorMessages.INVALID_CREDENTIALS)
+                return render(request, 'auth/login.html', context)
         except Exception as e:
             handle_exception(request, e, ErrorMessages.LOGIN_FAILED)
-            
-        return render(request, 'auth/login.html')
+            return render(request, 'auth/login.html', context)
     
-    return render(request, 'auth/login.html', {
-        'next': request.GET.get('next', '')
-    })
+    return render(request, 'auth/login.html', context)
 
 def register_view(request):
     # Store form data to pass back to template
