@@ -72,3 +72,5 @@ celerybeat.pid
 # Environment variables
 .env
 .venv
+
+kyc_aml

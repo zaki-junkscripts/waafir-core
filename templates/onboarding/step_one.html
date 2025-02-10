@@ -1,0 +1,75 @@
+{% extends 'onboarding/base_onboarding.html' %}
+{% load static %}
+
+{% block title %}Company Information - Waafir{% endblock %}
+
+{% block content %}
+<div class="onboarding-content">
+    <h4 class="mb-4">Company Information</h4>
+    <form method="POST" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="row g-3">
+            <div class="col-12">
+                <label class="form-label">Company Name*</label>
+                <input type="text" class="form-control" name="company_name" required>
+            </div>
+            
+            <div class="col-12">
+                <label class="form-label">Company Address*</label>
+                <textarea class="form-control" name="address" rows="3" required></textarea>
+            </div>
+            
+            <div class="col-12">
+                <label class="form-label">Company Website*</label>
+                <input type="url" class="form-control" name="website" required>
+            </div>
+            
+            <div class="col-md-6">
+                <label class="form-label">Business Stage*</label>
+                <select class="form-select" name="business_segment" required>
+                    <option value="">Select Stage</option>
+                    <option value="seed">Seed</option>
+                    <option value="early_stage">Early Stage</option>
+                    <option value="growth_stage">Growth Stage</option>
+                    <option value="expansion_stage">Expansion Stage</option>
+                </select>
+            </div>
+            
+            <div class="col-md-6">
+                <label class="form-label">Team Size*</label>
+                <input type="number" class="form-control" name="team_size" min="1" required>
+            </div>
+            
+            <div class="col-12">
+                <label class="form-label">Countries of Operation*</label>
+                <input type="text" class="form-control" name="countries_operated" 
+                       placeholder="e.g., USA, UK, Germany" required>
+            </div>
+            
+            <div class="col-md-6">
+                <label class="form-label">Founded Date*</label>
+                <input type="date" class="form-control" name="founded_date" required>
+            </div>
+            
+            <div class="col-md-6">
+                <label class="form-label">Current Stage*</label>
+                <input type="text" class="form-control" name="current_stage" 
+                       placeholder="e.g., Pre-seed, Series A" required>
+            </div>
+            
+            <div class="col-12">
+                <label class="form-label">Profile Type*</label>
+                <select class="form-select" name="user_profile_type" required>
+                    <option value="">Select Profile Type</option>
+                    <option value="investor">Investor</option>
+                    <option value="startup">Startup</option>
+                </select>
+            </div>
+            
+            <div class="col-12 mt-4">
+                <button type="submit" class="btn btn-primary float-end">Continue to Platform NDA</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %} 
