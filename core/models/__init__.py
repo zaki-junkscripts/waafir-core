@@ -7,3 +7,4 @@ from .folder import *
 from .document import *
 from .document_folder_access import *
 from .otp_code import *
+from .invoice import *

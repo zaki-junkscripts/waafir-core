@@ -48,6 +48,22 @@
             </div>
         </div>
         
+        <!-- Shareholders Information (>10% ownership) -->
+        <div class="section mb-4">
+            <h5 class="mb-3">Shareholders Information (>10% ownership)</h5>
+            <div class="alert alert-info">
+                Please add details for all shareholders who own more than 10% of the company.
+            </div>
+            
+            <div id="shareholders-container">
+                <!-- Dynamic shareholder forms will be added here -->
+            </div>
+            
+            <button type="button" class="btn btn-outline-primary mt-3" id="add-shareholder">
+                <i class="fas fa-plus"></i> Add Shareholder
+            </button>
+        </div>
+        
         <!-- Invoice Contact Information -->
         <div class="section mb-4">
             <h5 class="mb-3">Invoice Contact Information</h5>
@@ -85,6 +101,59 @@
         </div>
     </form>
 </div>
+
+<!-- Shareholder Template (hidden) -->
+<template id="shareholder-template">
+    <div class="shareholder-entry border rounded p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0">Shareholder Details</h6>
+            <button type="button" class="btn btn-outline-danger btn-sm remove-shareholder">
+                <i class="fas fa-times"></i> Remove
+            </button>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Shareholder Name*</label>
+                <input type="text" class="form-control" name="shareholder_names[]" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Phone Number*</label>
+                <input type="tel" class="form-control" name="shareholder_phones[]" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Profile Picture*</label>
+                <input type="file" class="form-control" name="shareholder_pictures[]" accept="image/*" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Address Verification Document*</label>
+                <input type="file" class="form-control" name="shareholder_address_proofs[]" accept=".pdf,.doc,.docx" required>
+                <div class="form-text">Upload a document that verifies the shareholder's address (utility bill, bank statement, etc.)</div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<!-- Add JavaScript for dynamic form handling -->
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const container = document.getElementById('shareholders-container');
+    const addButton = document.getElementById('add-shareholder');
+    const template = document.getElementById('shareholder-template');
+
+    addButton.addEventListener('click', function() {
+        const clone = template.content.cloneNode(true);
+        container.appendChild(clone);
+
+        // Add remove functionality to the new entry
+        const newEntry = container.lastElementChild;
+        newEntry.querySelector('.remove-shareholder').addEventListener('click', function() {
+            newEntry.remove();
+        });
+    });
+});
+</script>
+{% endblock %}
 
 <!-- Error Messages -->
 {% if messages %}

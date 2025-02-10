@@ -112,18 +112,36 @@ def onboarding_step_three(request):
         group_structure_file = request.FILES.get('group_structure_file')
         shareholder_file = request.FILES.get('shareholder_file')
         
+        # Get invoice contact information
+        invoice_contact_name = request.POST.get('invoice_contact_name')
+        invoice_contact_email = request.POST.get('invoice_contact_email')
+        invoice_contact_phone = request.POST.get('invoice_contact_phone')
+        
+        # Get shareholder information (multiple entries)
+        shareholder_names = request.POST.getlist('shareholder_names[]')
+        shareholder_phones = request.POST.getlist('shareholder_phones[]')
+        shareholder_pictures = request.FILES.getlist('shareholder_pictures[]')
+        shareholder_address_proofs = request.FILES.getlist('shareholder_address_proofs[]')
+        
         # Basic validation
         if not all([registration_country_id, registration_number, registration_address, 
-                   group_structure_file, shareholder_file]):
+                   group_structure_file, shareholder_file, invoice_contact_name,
+                   invoice_contact_email, invoice_contact_phone]):
             messages.error(request, 'All fields are required.')
             return render(request, 'onboarding/step_three.html')
+        
+        # Validate shareholder data if provided
+        if any([shareholder_names, shareholder_phones, shareholder_pictures, shareholder_address_proofs]):
+            if not (len(shareholder_names) == len(shareholder_phones) == len(shareholder_pictures) == len(shareholder_address_proofs)):
+                messages.error(request, 'Please provide complete information for all shareholders.')
+                return render(request, 'onboarding/step_three.html')
         
         try:
             # Get user's business profile
             business_profile = BusinessProfile.objects.get(user=request.user)
             
             # Create KYC/AML profile
-            KYC_AML.objects.create(
+            kyc_profile = KYC_AML.objects.create(
                 business_profile=business_profile,
                 registration_country_id=registration_country_id,
                 registration_number=registration_number,
@@ -131,6 +149,27 @@ def onboarding_step_three(request):
                 group_structure_file=group_structure_file,
                 shareholder_file=shareholder_file
             )
+            
+            # Create Invoice record
+            from ..models import Invoice
+            Invoice.objects.create(
+                kyc_id=kyc_profile,
+                name=invoice_contact_name,
+                email=invoice_contact_email,
+                phone=invoice_contact_phone
+            )
+            
+            # Create Shareholders records if provided
+            from ..models import Shareholders
+            for name, phone, picture, address_proof in zip(shareholder_names, shareholder_phones, shareholder_pictures, shareholder_address_proofs):
+                if name and phone and picture and address_proof:  # Only create if all fields are provided
+                    Shareholders.objects.create(
+                        kyc_id=kyc_profile,
+                        shareholder_name=name,
+                        shareholder_picture=picture,
+                        shareholder_email='',  # Not collected in form
+                        shareholder_address_proof=address_proof
+                    )
             
             messages.success(request, 'Onboarding completed successfully!')
             return redirect('home')
