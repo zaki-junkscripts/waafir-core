@@ -11,4 +11,14 @@ class ErrorMessages:
     PASSWORDS_MISMATCH = "Passwords do not match."
     USERNAME_EXISTS = "Username already exists."
     EMAIL_EXISTS = "Email already exists."
-    INTEGRITY_ERROR = "An error occurred while creating your account. Please try a different username or email." 
+    INTEGRITY_ERROR = "An error occurred while creating your account. Please try a different username or email."
+    
+    # Middleware related messages
+    AUTHENTICATION_REQUIRED = "Please log in to access this page."
+    TWO_FACTOR_REQUIRED = "Two-factor authentication is required."
+    ONBOARDING_REQUIRED = "Please complete the onboarding process."
+
+class SuccessMessages:
+    LOGOUT_SUCCESS = "You have been successfully logged out."
+    LOGIN_SUCCESS = "Successfully logged in."
+    REGISTRATION_SUCCESS = "Account created successfully." 

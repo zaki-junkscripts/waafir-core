@@ -1,0 +1,106 @@
+from django.shortcuts import render, redirect
+from django.core.mail import send_mail
+from django.conf import settings
+from core.models.otp_code import OTPCode
+from django.contrib import messages
+from cryptography.fernet import Fernet
+import logging
+
+logger = logging.getLogger(__name__)
+
+def send_otp_email(user, otp_code):
+    try:
+        subject = 'Two-Factor Authentication Code'
+        message = f'Your verification code is: {otp_code.plain_code}\nThis code will expire in 10 minutes.'
+        from_email = settings.DEFAULT_FROM_EMAIL
+        recipient_list = [user.email]
+
+        result = send_mail(
+            subject=subject,
+            message=message,
+            from_email=from_email,
+            recipient_list=recipient_list,
+            fail_silently=False
+        )
+
+        if result == 1:
+            logger.info("✓ Email sent successfully!")
+        else:
+            logger.error(f"✗ Email sending failed. Result: {result}")
+
+    except Exception as e:
+        raise
+
+def two_factor_verification(request):
+    
+    # If user is not authenticated, redirect to login
+    if not request.user.is_authenticated:
+        logger.info("2FA View - User not authenticated, redirecting to login")
+        return redirect('login')
+
+    # If 2FA is not enabled for this user, mark as verified and redirect
+    if not request.user.two_factor_enabled:
+        logger.info("2FA View - 2FA not enabled for user, marking as verified")
+        request.session['2fa_verified'] = True
+        request.session.save()
+        return redirect('home')
+    
+    # If user is already verified, redirect to home
+    if request.session.get('2fa_verified', False):
+        logger.info("2FA View - User already verified, redirecting to home")
+        return redirect('home')
+
+    try:
+        # Handle POST request (OTP verification)
+        if request.method == 'POST':
+            code = request.POST.get('code', '').strip()
+            otp = OTPCode.objects.filter(user=request.user, is_used=False).first()
+            
+            if otp and otp.verify_code(code):
+                logger.info("2FA View - Valid OTP provided, marking as verified")
+                otp.is_used = True
+                otp.save()
+                request.session['2fa_verified'] = True
+                request.session.save()
+                return redirect('home')
+            else:
+                logger.warning("2FA View - Invalid OTP provided")
+                messages.error(request, 'Invalid or expired code. Please try again.')
+        
+        # For GET requests or failed POST requests
+        # Generate and send OTP if none exists
+        existing_otp = OTPCode.objects.filter(user=request.user, is_used=False).exists()
+        
+        if not existing_otp:
+            otp = OTPCode.generate_otp(request.user)
+            send_otp_email(request.user, otp)
+            messages.info(request, 'A verification code has been sent to your email.')
+        
+        return render(request, 'auth/two_factor.html')
+        
+    except Exception as e:
+        logger.error(f"2FA View - Error: {str(e)}")
+        messages.error(request, 'An error occurred. Please try again.')
+        return redirect('login')
+
+def resend_otp(request):
+    logger.info(f"Resend OTP View - User: {request.user}, Authenticated: {request.user.is_authenticated}")
+    
+    if not request.user.is_authenticated:
+        logger.info("Resend OTP View - User not authenticated, redirecting to login")
+        return redirect('login')
+    
+    if not request.user.two_factor_enabled:
+        logger.info("Resend OTP View - 2FA not enabled, redirecting to home")
+        return redirect('home')
+    
+    try:
+        logger.info("Resend OTP View - Generating new OTP")
+        otp = OTPCode.generate_otp(request.user)
+        send_otp_email(request.user, otp)
+        messages.success(request, 'A new verification code has been sent to your email.')
+    except Exception as e:
+        logger.error(f"Resend OTP View - Error: {str(e)}")
+        messages.error(request, 'Failed to send verification code. Please try again.')
+    
+    return redirect('two_factor_verification')

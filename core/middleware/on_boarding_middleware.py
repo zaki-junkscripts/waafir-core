@@ -12,8 +12,9 @@ class OnboardingMiddleware:
         except:
             current_url = None
         
-        # Always allow logout, static and media
-        if current_url in ['logout', 'static', 'media']:
+        # Always allow logout, static, media, and 2FA-related URLs
+        exempt_urls = ['logout', 'static', 'media', 'two_factor_verification', 'resend_otp']
+        if current_url in exempt_urls:
             return self.get_response(request)
 
         if not request.user.is_authenticated:
@@ -44,5 +45,4 @@ class OnboardingMiddleware:
         # If trying to access non-onboarding URL during onboarding
         messages.info(request, 'Please complete the onboarding process to access the dashboard.')
         return redirect(request.user.current_onboarding_url)
-        
-        return self.get_response(request) 
+            
