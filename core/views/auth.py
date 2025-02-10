@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
-from django.contrib.auth.views import PasswordResetView
+from django.contrib.auth.views import PasswordResetView, PasswordResetDoneView, PasswordResetConfirmView, PasswordResetCompleteView
 from django.urls import reverse_lazy
 from django.core.exceptions import ValidationError
 from ..models import CustomUser
@@ -129,10 +129,20 @@ def register_view(request):
 
     return render(request, 'auth/register.html', context)
 
-class CustomPasswordResetView(PasswordResetView):
+class custom_password_reset_view(PasswordResetView):
     template_name = 'auth/password_reset.html'
     email_template_name = 'auth/password_reset_email.html'
     success_url = reverse_lazy('password_reset_done')
+    
+class custom_password_reset_done_view(PasswordResetDoneView):
+    template_name = 'auth/password_reset_done.html'
+
+class custom_password_reset_confirm_view(PasswordResetConfirmView):
+    template_name = 'auth/password_reset_confirm.html'
+    success_url = reverse_lazy('password_reset_complete')
+
+class custom_password_reset_complete_view(PasswordResetCompleteView):
+    template_name = 'auth/password_reset_complete.html'
 
 def logout_view(request):
     try:

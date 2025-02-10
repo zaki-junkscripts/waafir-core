@@ -13,6 +13,10 @@ class OnboardingMiddleware:
             current_url = None
         
         # Always allow logout, static, media, and 2FA-related URLs
+        # 'password_reset',
+        #     'password_reset_done',
+        #     'password_reset_confirm',
+        #     'password_reset_complete',
         exempt_urls = ['logout', 'static', 'media', 'two_factor_verification', 'resend_otp']
         if current_url in exempt_urls:
             return self.get_response(request)
