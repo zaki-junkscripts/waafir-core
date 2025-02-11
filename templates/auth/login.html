@@ -33,8 +33,8 @@
                                     {% csrf_token %}
                                     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
                                     <div class="col-12">
-                                        <label for="id_username" class="form-label">Username/Email</label>
-                                        <input type="text" name="username" class="form-control" id="id_username" placeholder="Enter Username or Email" value="{{ username }}">
+                                        <label for="id_email" class="form-label">Email</label>
+                                        <input type="email" name="email" class="form-control" id="id_email" placeholder="Enter your email" value="{{ email }}">
                                     </div>
                                     <div class="col-12">
                                         <label for="id_password" class="form-label">Password</label>
