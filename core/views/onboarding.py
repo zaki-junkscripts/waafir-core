@@ -1,8 +1,27 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from ..models import BusinessProfile, KYC_AML
+from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders
 from datetime import datetime
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+import re
+
+def get_friendly_file_error(field_name, error_message):
+    """Convert technical file validation errors to user-friendly messages"""
+    file_type_mappings = {
+        'registration_certificate': 'PDF, JPG, JPEG, or PNG',
+        'group_structure_file': 'PDF',
+        'shareholder_file': 'PDF, DOC, DOCX, XLS, or XLSX',
+        'shareholder_pictures': 'Image files (JPG, JPEG, PNG)',
+        'shareholder_address_proofs': 'PDF, JPG, JPEG, or PNG'
+    }
+    
+    if "File extension" in error_message:
+        return f"Please upload a {file_type_mappings.get(field_name, 'valid')} file"
+    elif "30MB" in error_message:
+        return "File size must not exceed 30MB"
+    return error_message
 
 def check_onboarding_access(view_func):
     """Decorator to check if user can access specific onboarding step"""
@@ -104,39 +123,150 @@ def onboarding_step_three(request):
     if not request.user.has_business_profile or not request.user.nda_signed or request.user.has_completed_kyc:
         return redirect(request.user.current_onboarding_url)
     
-    if request.method == 'POST':
-        # Get KYC/AML form data
-        registration_country_id = request.POST.get('registration_country_id')
-        registration_number = request.POST.get('registration_number')
-        registration_address = request.POST.get('registration_address')
-        group_structure_file = request.FILES.get('group_structure_file')
-        shareholder_file = request.FILES.get('shareholder_file')
-        
-        # Basic validation
-        if not all([registration_country_id, registration_number, registration_address, 
-                   group_structure_file, shareholder_file]):
-            messages.error(request, 'All fields are required.')
-            return render(request, 'onboarding/step_three.html')
-        
-        try:
-            # Get user's business profile
-            business_profile = BusinessProfile.objects.get(user=request.user)
-            
-            # Create KYC/AML profile
-            KYC_AML.objects.create(
-                business_profile=business_profile,
-                registration_country_id=registration_country_id,
-                registration_number=registration_number,
-                registration_address=registration_address,
-                group_structure_file=group_structure_file,
-                shareholder_file=shareholder_file
-            )
-            
-            messages.success(request, 'Onboarding completed successfully!')
-            return redirect('home')
-            
-        except Exception as e:
-            messages.error(request, 'Error processing KYC/AML information. Please try again.')
-            return render(request, 'onboarding/step_three.html')
+    # Initialize context with empty form data
+    context = {
+        'form_data': {},
+        'errors': {}
+    }
     
-    return render(request, 'onboarding/step_three.html') 
+    if request.method == 'POST':
+        # Store all form data in context for persistence
+        context['form_data'] = {
+            'registration_country_id': request.POST.get('registration_country_id', ''),
+            'registration_number': request.POST.get('registration_number', ''),
+            'registration_address': request.POST.get('registration_address', ''),
+            'invoice_contact_name': request.POST.get('invoice_contact_name', ''),
+            'invoice_contact_email': request.POST.get('invoice_contact_email', ''),
+            'invoice_contact_phone': request.POST.get('invoice_contact_phone', ''),
+            'shareholder_names': request.POST.getlist('shareholder_names[]'),
+            'shareholder_phones': request.POST.getlist('shareholder_phones[]'),
+        }
+        
+        # Validate required fields
+        required_fields = {
+            'registration_country_id': 'Registration Country',
+            'registration_number': 'Registration Number',
+            'registration_address': 'Registration Address',
+            'invoice_contact_name': 'Invoice Contact Name',
+            'invoice_contact_email': 'Invoice Contact Email',
+            'invoice_contact_phone': 'Invoice Contact Phone'
+        }
+        
+        # Check required text fields
+        for field, label in required_fields.items():
+            if not request.POST.get(field):
+                context['errors'][field] = f'{label} is required'
+
+        # Validate required files
+        required_files = {
+            'registration_certificate': 'Registration Certificate',
+            'group_structure_file': 'Group Structure Document',
+            'shareholder_file': 'Shareholder List'
+        }
+        
+        for field, label in required_files.items():
+            if field not in request.FILES:
+                context['errors'][field] = f'{label} is required'
+            else:
+                file = request.FILES[field]
+                try:
+                    # Get the model field to access its validators
+                    model_field = KYC_AML._meta.get_field(field)
+                    # Run all validators on the file
+                    for validator in model_field.validators:
+                        validator(file)
+                except ValidationError as e:
+                    context['errors'][field] = get_friendly_file_error(field, str(e))
+
+        # Validate email format
+        if request.POST.get('invoice_contact_email'):
+            try:
+                validate_email(request.POST.get('invoice_contact_email'))
+            except ValidationError:
+                context['errors']['invoice_contact_email'] = 'Please enter a valid email address'
+
+        # Validate phone format
+        phone_pattern = r'^\+?1?\d{9,15}$'
+        if request.POST.get('invoice_contact_phone'):
+            if not re.match(phone_pattern, request.POST.get('invoice_contact_phone')):
+                context['errors']['invoice_contact_phone'] = 'Phone number must be in international format (e.g., +999999999)'
+
+        # Validate shareholder data if provided
+        shareholder_names = request.POST.getlist('shareholder_names[]')
+        shareholder_phones = request.POST.getlist('shareholder_phones[]')
+        shareholder_pictures = request.FILES.getlist('shareholder_pictures[]')
+        shareholder_address_proofs = request.FILES.getlist('shareholder_address_proofs[]')
+
+        if any([shareholder_names, shareholder_phones, shareholder_pictures, shareholder_address_proofs]):
+            if not (len(shareholder_names) == len(shareholder_phones) == len(shareholder_pictures) == len(shareholder_address_proofs)):
+                context['errors']['shareholders'] = 'Please provide complete information for all shareholders'
+            else:
+                # Validate each shareholder's data
+                for idx, (name, phone) in enumerate(zip(shareholder_names, shareholder_phones)):
+                    if not name:
+                        context['errors'][f'shareholder_name_{idx}'] = 'Shareholder name is required'
+                    if not re.match(phone_pattern, phone):
+                        context['errors'][f'shareholder_phone_{idx}'] = 'Invalid phone number format'
+                
+                # Validate shareholder files
+                for idx, (picture, proof) in enumerate(zip(shareholder_pictures, shareholder_address_proofs)):
+                    try:
+                        if picture:
+                            for validator in Shareholders._meta.get_field('shareholder_picture').validators:
+                                validator(picture)
+                    except ValidationError as e:
+                        context['errors'][f'shareholder_picture_{idx}'] = get_friendly_file_error('shareholder_pictures', str(e))
+                    
+                    try:
+                        if proof:
+                            for validator in Shareholders._meta.get_field('shareholder_address_proof').validators:
+                                validator(proof)
+                    except ValidationError as e:
+                        context['errors'][f'shareholder_address_proof_{idx}'] = get_friendly_file_error('shareholder_address_proofs', str(e))
+
+        # If there are no errors, proceed with saving
+        if not context['errors']:
+            try:
+                business_profile = BusinessProfile.objects.get(user=request.user)
+                
+                # Create KYC/AML profile
+                kyc_profile = KYC_AML.objects.create(
+                    business_profile=business_profile,
+                    registration_country_id=request.POST['registration_country_id'],
+                    registration_number=request.POST['registration_number'],
+                    registration_address=request.POST['registration_address'],
+                    registration_certificate=request.FILES['registration_certificate'],
+                    group_structure_file=request.FILES['group_structure_file'],
+                    shareholder_file=request.FILES['shareholder_file']
+                )
+                
+                # Create Invoice Contact
+                Invoice.objects.create(
+                    kyc_id=kyc_profile,
+                    contact_name=request.POST['invoice_contact_name'],
+                    contact_email=request.POST['invoice_contact_email'],
+                    contact_phone=request.POST['invoice_contact_phone']
+                )
+                
+                # Create Shareholders records if provided
+                for name, phone, picture, address_proof in zip(shareholder_names, shareholder_phones, shareholder_pictures, shareholder_address_proofs):
+                    if name and phone and picture and address_proof:
+                        Shareholders.objects.create(
+                            kyc_id=kyc_profile,
+                            shareholder_name=name,
+                            shareholder_phone=phone,
+                            shareholder_picture=picture,
+                            shareholder_email='placeholder@email.com',  # This should be collected in the form
+                            shareholder_address_proof=address_proof
+                        )
+                
+                messages.success(request, 'KYC/AML information submitted successfully!')
+                return redirect('home')
+                
+            except Exception as e:
+                messages.error(request, f'An error occurred while saving your information: {str(e)}')
+        else:
+            # Add error message for form validation failures
+            messages.error(request, 'Please correct the errors below and try again.')
+    
+    return render(request, 'onboarding/step_three.html', context) 
