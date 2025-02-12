@@ -6,6 +6,19 @@
 {% block content %}
 <div class="onboarding-content">
     <h4 class="mb-4">KYC/AML Information</h4>
+
+    {% if errors %}
+    <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+        <h5 class="alert-heading">Please correct the following errors:</h5>
+        <ul class="mb-0">
+            {% for field, error in errors.items %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endif %}
+
     <form method="POST" enctype="multipart/form-data" class="kyc-form">
         {% csrf_token %}
         
@@ -15,17 +28,39 @@
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label">Registration Country*</label>
-                    <input type="text" class="form-control" name="registration_country_id" required>
+                    <input type="text" class="form-control {% if errors.registration_country_id %}is-invalid{% endif %}" 
+                           name="registration_country_id" value="{{ form_data.registration_country_id }}" required>
+                    {% if errors.registration_country_id %}
+                    <div class="invalid-feedback">{{ errors.registration_country_id }}</div>
+                    {% endif %}
                 </div>
                 
                 <div class="col-md-6">
                     <label class="form-label">Registration Number*</label>
-                    <input type="text" class="form-control" name="registration_number" required>
+                    <input type="text" class="form-control {% if errors.registration_number %}is-invalid{% endif %}" 
+                           name="registration_number" value="{{ form_data.registration_number }}" required>
+                    {% if errors.registration_number %}
+                    <div class="invalid-feedback">{{ errors.registration_number }}</div>
+                    {% endif %}
                 </div>
                 
                 <div class="col-12">
                     <label class="form-label">Registered Address*</label>
-                    <textarea class="form-control" name="registration_address" rows="3" required></textarea>
+                    <textarea class="form-control {% if errors.registration_address %}is-invalid{% endif %}" 
+                              name="registration_address" rows="3" required>{{ form_data.registration_address }}</textarea>
+                    {% if errors.registration_address %}
+                    <div class="invalid-feedback">{{ errors.registration_address }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Registration Certificate / Certificate of Incorporation*</label>
+                    <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
+                           name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png" required>
+                    <div class="form-text">Please upload your company's registration certificate (PDF or Image format)</div>
+                    {% if errors.registration_certificate %}
+                    <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -36,27 +71,43 @@
             <div class="row g-3">
                 <div class="col-12">
                     <label class="form-label">Group Structure Document (PDF)*</label>
-                    <input type="file" class="form-control" name="group_structure_file" accept=".pdf" required>
+                    <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
+                           name="group_structure_file" accept=".pdf" required>
                     <div class="form-text">Please upload your company's group structure document in PDF format</div>
+                    {% if errors.group_structure_file %}
+                    <div class="invalid-feedback">{{ errors.group_structure_file }}</div>
+                    {% endif %}
                 </div>
                 
                 <div class="col-12">
                     <label class="form-label">Shareholder List*</label>
-                    <input type="file" class="form-control" name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx" required>
+                    <input type="file" class="form-control {% if errors.shareholder_file %}is-invalid{% endif %}" 
+                           name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx" required>
                     <div class="form-text">Upload your company's shareholder list (PDF, DOC, or XLS format)</div>
+                    {% if errors.shareholder_file %}
+                    <div class="invalid-feedback">{{ errors.shareholder_file }}</div>
+                    {% endif %}
                 </div>
             </div>
         </div>
         
-        <!-- Shareholders Information (>10% ownership) -->
+        <!-- Shareholders Information -->
         <div class="section mb-4">
             <h5 class="mb-3">Shareholders Information (>10% ownership)</h5>
+            {% if errors.shareholders %}
+            <div class="alert alert-danger">{{ errors.shareholders }}</div>
+            {% endif %}
             <div class="alert alert-info">
                 Please add details for all shareholders who own more than 10% of the company.
             </div>
             
             <div id="shareholders-container">
                 <!-- Dynamic shareholder forms will be added here -->
+                {% for name in form_data.shareholder_names %}
+                <div class="shareholder-entry border rounded p-3 mb-3">
+                    <!-- Existing shareholder entries will be populated here by JS -->
+                </div>
+                {% endfor %}
             </div>
             
             <div class="d-inline-block" data-bs-toggle="tooltip" data-bs-placement="top" 
@@ -73,17 +124,29 @@
             <div class="row g-3">
                 <div class="col-md-4">
                     <label class="form-label">Contact Name*</label>
-                    <input type="text" class="form-control" name="invoice_contact_name" required>
+                    <input type="text" class="form-control {% if errors.invoice_contact_name %}is-invalid{% endif %}" 
+                           name="invoice_contact_name" value="{{ form_data.invoice_contact_name }}" required>
+                    {% if errors.invoice_contact_name %}
+                    <div class="invalid-feedback">{{ errors.invoice_contact_name }}</div>
+                    {% endif %}
                 </div>
                 
                 <div class="col-md-4">
                     <label class="form-label">Contact Email*</label>
-                    <input type="email" class="form-control" name="invoice_contact_email" required>
+                    <input type="email" class="form-control {% if errors.invoice_contact_email %}is-invalid{% endif %}" 
+                           name="invoice_contact_email" value="{{ form_data.invoice_contact_email }}" required>
+                    {% if errors.invoice_contact_email %}
+                    <div class="invalid-feedback">{{ errors.invoice_contact_email }}</div>
+                    {% endif %}
                 </div>
                 
                 <div class="col-md-4">
                     <label class="form-label">Contact Phone*</label>
-                    <input type="tel" class="form-control" name="invoice_contact_phone" required>
+                    <input type="tel" class="form-control {% if errors.invoice_contact_phone %}is-invalid{% endif %}" 
+                           name="invoice_contact_phone" value="{{ form_data.invoice_contact_phone }}" required>
+                    {% if errors.invoice_contact_phone %}
+                    <div class="invalid-feedback">{{ errors.invoice_contact_phone }}</div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -91,15 +154,18 @@
         <!-- Compliance Declaration -->
         <div class="section mb-4">
             <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="compliance_declaration" name="compliance_declaration" required>
+                <input class="form-check-input {% if errors.compliance_declaration %}is-invalid{% endif %}" 
+                       type="checkbox" id="compliance_declaration" name="compliance_declaration" required>
                 <label class="form-check-label" for="compliance_declaration">
                     <strong>I declare that all the information provided is accurate and complete. I understand that providing false information may result in legal consequences.</strong>
                 </label>
+                {% if errors.compliance_declaration %}
+                <div class="invalid-feedback">{{ errors.compliance_declaration }}</div>
+                {% endif %}
             </div>
         </div>
         
         <div class="mt-4">
-            <a href="{% url 'onboarding_step_two' %}" class="btn btn-outline-secondary me-2">Back</a>
             <button type="submit" class="btn btn-primary float-end">Complete & Go to Dashboard</button>
         </div>
     </form>
@@ -129,27 +195,14 @@
             </div>
             <div class="col-12">
                 <label class="form-label">Address Verification Document*</label>
-                <input type="file" class="form-control" name="shareholder_address_proofs[]" accept=".pdf,.doc,.docx" required>
+                <input type="file" class="form-control" name="shareholder_address_proofs[]" accept=".pdf,.jpg,.jpeg,.png" required>
                 <div class="form-text">Upload a document that verifies the shareholder's address (utility bill, bank statement, etc.)</div>
             </div>
         </div>
     </div>
 </template>
 
-<!-- Add JavaScript for dynamic form handling -->
 {% block extra_js %}
 <script src="{% static 'assets/js/shareholder_form.js' %}"></script>
 {% endblock %}
-
-<!-- Error Messages -->
-{% if messages %}
-<div class="messages mt-3">
-    {% for message in messages %}
-    <div class="alert alert-{% if message.tags %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-    {% endfor %}
-</div>
-{% endif %}
 {% endblock %} 
