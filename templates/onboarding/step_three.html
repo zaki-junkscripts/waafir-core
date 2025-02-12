@@ -59,9 +59,12 @@
                 <!-- Dynamic shareholder forms will be added here -->
             </div>
             
-            <button type="button" class="btn btn-outline-primary mt-3" id="add-shareholder">
-                <i class="fas fa-plus"></i> Add Shareholder
-            </button>
+            <div class="d-inline-block" data-bs-toggle="tooltip" data-bs-placement="top" 
+                data-bs-title="Please fill all required fields in the current shareholder form before adding another">
+                <button type="button" class="btn btn-outline-primary mt-3" id="add-shareholder">
+                    <i class="fas fa-plus"></i> Add Shareholder
+                </button>
+            </div>
         </div>
         
         <!-- Invoice Contact Information -->
@@ -135,24 +138,7 @@
 
 <!-- Add JavaScript for dynamic form handling -->
 {% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const container = document.getElementById('shareholders-container');
-    const addButton = document.getElementById('add-shareholder');
-    const template = document.getElementById('shareholder-template');
-
-    addButton.addEventListener('click', function() {
-        const clone = template.content.cloneNode(true);
-        container.appendChild(clone);
-
-        // Add remove functionality to the new entry
-        const newEntry = container.lastElementChild;
-        newEntry.querySelector('.remove-shareholder').addEventListener('click', function() {
-            newEntry.remove();
-        });
-    });
-});
-</script>
+<script src="{% static 'assets/js/shareholder_form.js' %}"></script>
 {% endblock %}
 
 <!-- Error Messages -->
