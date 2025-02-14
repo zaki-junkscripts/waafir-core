@@ -1,8 +1,8 @@
 from django.db import models
 import uuid
 from .base_model import BaseModel
-from django.core.validators import FileExtensionValidator, EmailValidator, RegexValidator
-from core.utils.validators import validate_file_size
+from django.core.validators import EmailValidator, RegexValidator
+from core.utils.file_validators import FileValidators
 
 class Shareholders(BaseModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -19,26 +19,28 @@ class Shareholders(BaseModel):
         null=False,
         blank=False
     )
-    shareholder_picture = models.ImageField(
-        upload_to='shareholder/picture',
-        validators=[validate_file_size],
+    shareholder_picture = models.URLField(
+        max_length=1000,
         null=False,
-        blank=False
+        blank=False,
+        help_text="S3 URL for the shareholder picture"
     )
     shareholder_email = models.EmailField(
         validators=[EmailValidator()],
         null=False,
         blank=False
     )
-    shareholder_address_proof = models.FileField(
-        upload_to='shareholder/address_proof/',
-        validators=[
-            FileExtensionValidator(allowed_extensions=['pdf', 'jpg', 'jpeg', 'png']),
-            validate_file_size
-        ],
+    shareholder_address_proof = models.URLField(
+        max_length=1000,
         null=False,
-        blank=False
+        blank=False,
+        help_text="S3 URL for the shareholder address proof"
     )
+
+    @staticmethod
+    def get_validators_for_field(field_name):
+        """Get validators for a specific field"""
+        return FileValidators.get_validator_for_field(field_name)
 
     def __str__(self):
         return f"Shareholder {self.shareholder_name} for {self.kyc_id.business_profile.company_name}"

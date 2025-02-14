@@ -5,6 +5,8 @@ from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders
 from datetime import datetime
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from ..utils.s3_utils import upload_file_to_s3
+from ..utils.file_validators import FileValidators
 import re
 
 def get_friendly_file_error(field_name, error_message):
@@ -164,19 +166,32 @@ def onboarding_step_three(request):
             'shareholder_file': 'Shareholder List'
         }
         
+        # Store S3 URLs for uploaded files
+        s3_urls = {}
+        business_profile = BusinessProfile.objects.get(user=request.user)
+        profile_type = business_profile.user_profile_type
+        business_profile_id = str(business_profile.id)
+        
         for field, label in required_files.items():
             if field not in request.FILES:
                 context['errors'][field] = f'{label} is required'
             else:
                 file = request.FILES[field]
                 try:
-                    # Get the model field to access its validators
-                    model_field = KYC_AML._meta.get_field(field)
-                    # Run all validators on the file
-                    for validator in model_field.validators:
+                    # Get and run the validator for this field
+                    validator = FileValidators.get_validator_for_field(field)
+                    if validator:
                         validator(file)
+                    
+                    # Upload to S3 if validation passes
+                    success, result = upload_file_to_s3(file, profile_type, business_profile_id, field)
+                    if success:
+                        s3_urls[field] = result
+                    else:
+                        context['errors'][field] = f'Failed to upload {label}: {result}'
+                        
                 except ValidationError as e:
-                    context['errors'][field] = get_friendly_file_error(field, str(e))
+                    context['errors'][field] = FileValidators.get_friendly_error_message(field, str(e))
 
         # Validate email format
         if request.POST.get('invoice_contact_email'):
@@ -197,6 +212,10 @@ def onboarding_step_three(request):
         shareholder_pictures = request.FILES.getlist('shareholder_pictures[]')
         shareholder_address_proofs = request.FILES.getlist('shareholder_address_proofs[]')
 
+        # Store S3 URLs for shareholder files
+        shareholder_picture_urls = []
+        shareholder_proof_urls = []
+
         if any([shareholder_names, shareholder_phones, shareholder_pictures, shareholder_address_proofs]):
             if not (len(shareholder_names) == len(shareholder_phones) == len(shareholder_pictures) == len(shareholder_address_proofs)):
                 context['errors']['shareholders'] = 'Please provide complete information for all shareholders'
@@ -208,36 +227,48 @@ def onboarding_step_three(request):
                     if not re.match(phone_pattern, phone):
                         context['errors'][f'shareholder_phone_{idx}'] = 'Invalid phone number format'
                 
-                # Validate shareholder files
+                # Validate and upload shareholder files
                 for idx, (picture, proof) in enumerate(zip(shareholder_pictures, shareholder_address_proofs)):
                     try:
                         if picture:
-                            for validator in Shareholders._meta.get_field('shareholder_picture').validators:
+                            # Validate picture
+                            validator = FileValidators.get_validator_for_field('shareholder_picture')
+                            if validator:
                                 validator(picture)
+                            success, result = upload_file_to_s3(picture, profile_type, business_profile_id, f'shareholder_picture_{idx}')
+                            if success:
+                                shareholder_picture_urls.append(result)
+                            else:
+                                context['errors'][f'shareholder_picture_{idx}'] = f'Failed to upload picture: {result}'
                     except ValidationError as e:
-                        context['errors'][f'shareholder_picture_{idx}'] = get_friendly_file_error('shareholder_pictures', str(e))
+                        context['errors'][f'shareholder_picture_{idx}'] = FileValidators.get_friendly_error_message('shareholder_pictures', str(e))
                     
                     try:
                         if proof:
-                            for validator in Shareholders._meta.get_field('shareholder_address_proof').validators:
+                            # Validate proof
+                            validator = FileValidators.get_validator_for_field('shareholder_address_proof')
+                            if validator:
                                 validator(proof)
+                            success, result = upload_file_to_s3(proof, profile_type, business_profile_id, f'shareholder_address_proof_{idx}')
+                            if success:
+                                shareholder_proof_urls.append(result)
+                            else:
+                                context['errors'][f'shareholder_address_proof_{idx}'] = f'Failed to upload proof: {result}'
                     except ValidationError as e:
-                        context['errors'][f'shareholder_address_proof_{idx}'] = get_friendly_file_error('shareholder_address_proofs', str(e))
+                        context['errors'][f'shareholder_address_proof_{idx}'] = FileValidators.get_friendly_error_message('shareholder_address_proofs', str(e))
 
         # If there are no errors, proceed with saving
         if not context['errors']:
             try:
-                business_profile = BusinessProfile.objects.get(user=request.user)
-                
-                # Create KYC/AML profile
+                # Create KYC/AML profile with S3 URLs
                 kyc_profile = KYC_AML.objects.create(
                     business_profile=business_profile,
                     registration_country_id=request.POST['registration_country_id'],
                     registration_number=request.POST['registration_number'],
                     registration_address=request.POST['registration_address'],
-                    registration_certificate=request.FILES['registration_certificate'],
-                    group_structure_file=request.FILES['group_structure_file'],
-                    shareholder_file=request.FILES['shareholder_file']
+                    registration_certificate=s3_urls['registration_certificate'],
+                    group_structure_file=s3_urls['group_structure_file'],
+                    shareholder_file=s3_urls['shareholder_file']
                 )
                 
                 # Create Invoice Contact
@@ -249,15 +280,15 @@ def onboarding_step_three(request):
                 )
                 
                 # Create Shareholders records if provided
-                for name, phone, picture, address_proof in zip(shareholder_names, shareholder_phones, shareholder_pictures, shareholder_address_proofs):
-                    if name and phone and picture and address_proof:
+                for name, phone, picture_url, proof_url in zip(shareholder_names, shareholder_phones, shareholder_picture_urls, shareholder_proof_urls):
+                    if name and phone and picture_url and proof_url:
                         Shareholders.objects.create(
                             kyc_id=kyc_profile,
                             shareholder_name=name,
                             shareholder_phone=phone,
-                            shareholder_picture=picture,
+                            shareholder_picture=picture_url,
                             shareholder_email='placeholder@email.com',  # This should be collected in the form
-                            shareholder_address_proof=address_proof
+                            shareholder_address_proof=proof_url
                         )
                 
                 messages.success(request, 'KYC/AML information submitted successfully!')
