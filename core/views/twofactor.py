@@ -1,25 +1,59 @@
 from django.shortcuts import render, redirect
 from django.core.mail import send_mail
+from django.template.loader import render_to_string
 from django.conf import settings
 from core.models.otp_code import OTPCode
 from django.contrib import messages
 from cryptography.fernet import Fernet
+from ..utils.theme import ThemeColors
 import logging
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
 def send_otp_email(user, otp_code):
     try:
         subject = 'Two-Factor Authentication Code'
-        message = f'Your verification code is: {otp_code.plain_code}\nThis code will expire in 10 minutes.'
+        
+        # Prepare theme colors for the template
+        theme_context = {
+            'theme': {
+                'colors': {
+                    'primary': ThemeColors.PRIMARY,
+                    'primary_light': ThemeColors.PRIMARY_LIGHT,
+                    'primary_dark': ThemeColors.PRIMARY_DARK,
+                    'gray_text': ThemeColors.GRAY_TEXT,
+                    'gray_light': ThemeColors.GRAY_LIGHT,
+                    'gray_lighter': ThemeColors.GRAY_LIGHTER,
+                    'white': ThemeColors.WHITE,
+                    'border': ThemeColors.BORDER,
+                    'background': ThemeColors.BACKGROUND,
+                }
+            }
+        }
+        
+        # Render HTML email with complete context
+        context = {
+            'user': user,
+            'otp_code': otp_code.plain_code,
+            'year': datetime.now().year,
+            **theme_context  # Include theme colors
+        }
+        
+        html_message = render_to_string('emails/two_factor_otp.html', context)
+        
+        # Plain text version
+        plain_message = f'Your verification code is: {otp_code.plain_code}\nThis code will expire in 10 minutes.'
+        
         from_email = settings.DEFAULT_FROM_EMAIL
         recipient_list = [user.email]
 
         result = send_mail(
             subject=subject,
-            message=message,
+            message=plain_message,
             from_email=from_email,
             recipient_list=recipient_list,
+            html_message=html_message,
             fail_silently=False
         )
 
@@ -29,6 +63,7 @@ def send_otp_email(user, otp_code):
             logger.error(f"✗ Email sending failed. Result: {result}")
 
     except Exception as e:
+        logger.error(f"Error sending OTP email: {str(e)}")
         raise
 
 def two_factor_verification(request):
