@@ -4,7 +4,6 @@ from django.template.loader import render_to_string
 from django.conf import settings
 from core.models.otp_code import OTPCode
 from django.contrib import messages
-from cryptography.fernet import Fernet
 from ..utils.theme import ThemeColors
 import logging
 from datetime import datetime
