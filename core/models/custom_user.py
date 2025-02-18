@@ -1,28 +1,22 @@
+import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
 
 class CustomUser(AbstractUser):
 
-    class UserRoles(models.TextChoices):
-        SUPER_ADMIN = 'superAdmin', 'Super Admin'
-        ADMIN = 'admin', 'Admin'
-
     two_factor_enabled = models.BooleanField(default=False)
     nda_signed = models.BooleanField(default=False)
     is_onboarding_completed = models.BooleanField(default=False)
-    role = models.CharField(
-        max_length=20,
-        choices=UserRoles.choices,
-        default=UserRoles.ADMIN
-    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     # Remove groups and user_permissions fields
     groups = None
     user_permissions = None
-    
+
     def __str__(self):
-        return f"{self.first_name} {self.last_name if self.last_name else ''}"
+        return f"{self.first_name} {self.last_name}"
 
     @property
     def has_business_profile(self):
@@ -41,7 +35,10 @@ class CustomUser(AbstractUser):
                 self.business_profiles.first().kyc_aml_profiles.exists())
 
     def save(self, *args, **kwargs):
-        """Override save to update is_onboarding_completed based on step completion"""
+        """Override save to update username and onboarding status"""
+        # Set username to email for compatibility
+        self.username = self.email
+
         # For new instances, just save with default values
         if not self.pk:
             self.is_onboarding_completed = False

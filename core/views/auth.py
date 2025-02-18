@@ -6,7 +6,7 @@ from django.contrib.auth.forms import PasswordResetForm
 from django.urls import reverse_lazy
 from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
-from ..models import CustomUser
+from ..models import CustomUser, UserRole
 from ..utils.error_handlers import handle_exception
 from ..utils.messages import ErrorMessages, SuccessMessages
 from ..utils.theme import get_theme_context
@@ -146,9 +146,15 @@ def register_view(request):
                 last_name=last_name,
                 nda_signed=False,
                 is_onboarding_completed=False,
-                two_factor_enabled=False,
-                role=CustomUser.UserRoles.ADMIN
+                two_factor_enabled=True
             )
+
+            # Create UserRole for the new user with SUPER_ADMIN role
+            UserRole.objects.create(
+                user=user,
+                role=UserRole.UserRoles.ADMIN
+            )
+
             login(request, user)
             return redirect('onboarding_step_one')
 
