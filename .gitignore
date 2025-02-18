@@ -74,3 +74,4 @@ celerybeat.pid
 .venv
 
 kyc_aml
+shareholder
