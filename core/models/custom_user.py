@@ -4,13 +4,9 @@ from django.contrib.auth.models import AbstractUser
 
 
 class CustomUser(AbstractUser):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    first_name = models.CharField(max_length=150)
-    last_name = models.CharField(max_length=150)
-    email = models.EmailField(unique=True)
+
     two_factor_enabled = models.BooleanField(default=False)
     nda_signed = models.BooleanField(default=False)
-    is_active = models.BooleanField(default=True)
     is_onboarding_completed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -18,12 +14,6 @@ class CustomUser(AbstractUser):
     # Remove groups and user_permissions fields
     groups = None
     user_permissions = None
-
-    USERNAME_FIELD = 'email'
-    REQUIRED_FIELDS = ['first_name', 'last_name']
-
-    class Meta:
-        db_table = 'users'
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
