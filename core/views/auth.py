@@ -2,12 +2,19 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
 from django.contrib.auth.views import PasswordResetView, PasswordResetDoneView, PasswordResetConfirmView, PasswordResetCompleteView
+from django.contrib.auth.forms import PasswordResetForm
 from django.urls import reverse_lazy
 from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
 from ..models import CustomUser
 from ..utils.error_handlers import handle_exception
 from ..utils.messages import ErrorMessages, SuccessMessages
+from ..utils.theme import get_theme_context
+from datetime import datetime
+from django.template.loader import render_to_string
+import logging
+
+logger = logging.getLogger(__name__)
 
 def login_view(request):    
     # If user is already authenticated
@@ -165,62 +172,6 @@ def register_view(request):
             return render(request, 'auth/register.html', context)
 
     return render(request, 'auth/register.html', context)
-
-class custom_password_reset_view(PasswordResetView):
-    template_name = 'auth/password_reset.html'
-    email_template_name = 'auth/password_reset_email.html'
-    success_url = reverse_lazy('password_reset_done')
-    
-    def form_invalid(self, form):
-        for field, errors in form.errors.items():
-            for error in errors:
-                messages.error(self.request, error)
-        return render(self.request, self.template_name, {'form': form})
-
-class custom_password_reset_done_view(PasswordResetDoneView):
-    template_name = 'auth/password_reset_done.html'
-
-class custom_password_reset_confirm_view(PasswordResetConfirmView):
-    template_name = 'auth/password_reset_confirm.html'
-    success_url = reverse_lazy('password_reset_complete')
-    
-    def form_valid(self, form):
-        try:
-            # Validate the new password
-            validate_password(form.cleaned_data['new_password1'])
-            return super().form_valid(form)
-        except ValidationError as e:
-            # Handle validation errors more cleanly
-            if hasattr(e, 'error_list'):
-                for error in e.error_list:
-                    if hasattr(error, 'messages'):
-                        for message in error.messages:
-                            messages.error(self.request, message)
-                    else:
-                        messages.error(self.request, str(error))
-            elif hasattr(e, 'messages'):
-                for message in e.messages:
-                    messages.error(self.request, message)
-            else:
-                messages.error(self.request, str(e))
-            return render(self.request, self.template_name, {
-                'form': form,
-                'uidb64': self.kwargs['uidb64'],
-                'token': self.kwargs['token']
-            })
-            
-    def form_invalid(self, form):
-        for field, errors in form.errors.items():
-            for error in errors:
-                messages.error(self.request, error)
-        return render(self.request, self.template_name, {
-            'form': form,
-            'uidb64': self.kwargs['uidb64'],
-            'token': self.kwargs['token']
-        })
-
-class custom_password_reset_complete_view(PasswordResetCompleteView):
-    template_name = 'auth/password_reset_complete.html'
 
 def logout_view(request):
     try:
