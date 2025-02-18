@@ -1,28 +1,35 @@
+import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
 
 class CustomUser(AbstractUser):
-
-    class UserRoles(models.TextChoices):
-        SUPER_ADMIN = 'superAdmin', 'Super Admin'
-        ADMIN = 'admin', 'Admin'
-
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    first_name = models.CharField(max_length=150)
+    last_name = models.CharField(max_length=150)
+    email = models.EmailField(unique=True)
     two_factor_enabled = models.BooleanField(default=False)
     nda_signed = models.BooleanField(default=False)
-    is_onboarding_completed = models.BooleanField(default=False)
-    role = models.CharField(
-        max_length=20,
-        choices=UserRoles.choices,
-        default=UserRoles.ADMIN
-    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     # Remove groups and user_permissions fields
     groups = None
     user_permissions = None
-    
+
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['first_name', 'last_name']
+
+    class Meta:
+        db_table = 'users'
+
     def __str__(self):
-        return f"{self.first_name} {self.last_name if self.last_name else ''}"
+        return f"{self.first_name} {self.last_name}"
+
+    def save(self, *args, **kwargs):
+        self.username = self.email  # Set username to email for compatibility
+        super().save(*args, **kwargs)
 
     @property
     def has_business_profile(self):
