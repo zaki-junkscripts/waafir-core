@@ -28,6 +28,24 @@
 						<div class="menu-title">View Transactions</div>
 					</a>
 				</li>
+				<li class="menu-label">Data Room</li>
+				<li>
+					<a class="has-arrow" href="javascript:;">
+						<div class="parent-icon"><i class='bx bx-folder'></i>
+						</div>
+						<div class="menu-title">Document Storage</div>
+					</a>
+					<ul>
+						<li> <a href="{% url 'dataroom' %}?action=upload"><i class="bx bx-upload"></i>Upload Files</a>
+						</li>
+						<li> <a href="{% url 'dataroom' %}"><i class="bx bx-right-arrow-alt"></i>All Documents</a>
+						</li>
+						<li> <a href="{% url 'dataroom' %}?path=/shared"><i class="bx bx-right-arrow-alt"></i>Shared with Me</a>
+						</li>
+						<li> <a href="{% url 'favorites' %}"><i class="bx bx-star"></i>Favorites</a>
+						</li>
+					</ul>
+				</li>
 				<li class="menu-label">Pages</li>
 				<li>
 					<a class="has-arrow" href="javascript:;">
@@ -41,6 +59,7 @@
 						<li> <a href="authentication-signup.html" target="_blank"><i class="bx bx-right-arrow-alt"></i>Add Users</a>
 						</li>
 					</ul>
+				</li>
 			</ul>
 			<!--end navigation-->
 		</div>

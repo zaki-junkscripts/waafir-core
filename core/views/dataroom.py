@@ -1,0 +1,845 @@
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.db.models import Q, Exists, OuterRef
+from django.core.exceptions import PermissionDenied
+from ..models import Dataroom, Document, DocumentVersion, DocumentAccess, CustomUser, Favorite
+from ..utils.s3_utils import upload_file_to_s3, upload_dataroom_file_to_s3
+from ..utils.file_validators import FileValidators
+import json
+import logging
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+def ensure_dataroom_exists(business_profile):
+    """Ensure a dataroom exists for the business profile"""
+    try:
+        return business_profile.dataroom
+    except Dataroom.DoesNotExist:
+        logger.info(f"Creating dataroom for business profile {business_profile.id}")
+        return Dataroom.objects.create(
+            name=f"{business_profile.company_name}'s Dataroom",
+            business_profile=business_profile
+        )
+
+@login_required(login_url='login')
+def dataroom_view(request):
+    """Main view for the dataroom interface"""
+    if not request.user.is_onboarding_completed:
+        next_url = request.user.current_onboarding_url
+        return redirect(next_url)
+    
+    business_profile = request.user.business_profiles.first()
+    if not business_profile:
+        return redirect('onboarding_step_one')
+    
+    dataroom = ensure_dataroom_exists(business_profile)
+    current_path = request.GET.get('path', '/').rstrip('/')
+    
+    # Find the current folder based on the path
+    current_folder = None
+    if current_path and current_path != '/':
+        current_folder = Document.objects.filter(
+            dataroom=dataroom,
+            document_path=current_path,
+            is_folder=True
+        ).first()
+        if not current_folder:
+            return redirect('dataroom')  # Redirect to root if folder not found
+    
+    # Get documents in the current folder
+    documents = Document.objects.filter(
+        dataroom=dataroom,
+        parent=current_folder
+    ).annotate(
+        is_favorite=Exists(
+            Favorite.objects.filter(
+                user=request.user,
+                document=OuterRef('pk')
+            )
+        )
+    )
+    
+    # Check if JSON response is requested
+    if request.GET.get('format') == 'json':
+        documents_data = [{
+            'id': str(doc.id),
+            'document_name': doc.document_name,
+            'document_type': doc.document_type,
+            'document_path': doc.document_path,
+            'icon_class': doc.icon_class,
+            'size': doc.size,
+            'is_folder': doc.is_folder,
+            'is_favorite': doc.is_favorite,
+            'updated_at': doc.updated_at.isoformat() if doc.updated_at else None,
+            'owner': f"{doc.owner.first_name} {doc.owner.last_name}",
+            'children_count': doc.children.count() if doc.is_folder else None
+        } for doc in documents]
+        return JsonResponse({'documents': documents_data})
+    
+    context = {
+        'dataroom': dataroom,
+        'documents': documents,
+        'current_path': current_path,
+        'current_folder': current_folder,
+        'breadcrumbs': get_breadcrumbs(current_path)
+    }
+    return render(request, 'dataroom/main.html', context)
+
+@login_required(login_url='login')
+def create_folder(request):
+    """Create a new folder in the dataroom"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    folder_name = request.POST.get('name', '').strip()
+    parent_path = request.POST.get('parent_path', '/').strip()
+    
+    if not folder_name:
+        return JsonResponse({'error': 'Folder name is required'}, status=400)
+    
+    business_profile = request.user.business_profiles.first()
+    if not business_profile:
+        return JsonResponse({'error': 'No business profile found'}, status=404)
+    
+    dataroom = business_profile.dataroom
+    
+    # Find parent folder
+    parent_folder = None
+    if parent_path and parent_path != '/':
+        parent_folder = Document.objects.filter(
+            dataroom=dataroom,
+            document_path=parent_path,
+            is_folder=True
+        ).first()
+        if not parent_folder:
+            return JsonResponse({'error': 'Parent folder not found'}, status=404)
+    
+    # Check if folder already exists in the same parent
+    if Document.objects.filter(
+        dataroom=dataroom,
+        parent=parent_folder,
+        document_name=folder_name,
+        is_folder=True
+    ).exists():
+        return JsonResponse({'error': 'Folder already exists'}, status=400)
+    
+    # Create folder document
+    try:
+        folder = Document.objects.create(
+            dataroom=dataroom,
+            owner=request.user,
+            document_name=folder_name,
+            is_folder=True,
+            parent=parent_folder,
+            document_type='folder'
+        )
+        
+        return JsonResponse({
+            'id': str(folder.id),
+            'name': folder.document_name,
+            'path': folder.document_path
+        })
+    except Exception as e:
+        logger.error(f"Error creating folder: {str(e)}")
+        return JsonResponse({'error': 'Failed to create folder'}, status=500)
+
+@login_required(login_url='login')
+def upload_document(request):
+    """Upload a new document to the dataroom"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    if 'file' not in request.FILES:
+        return JsonResponse({'error': 'No file provided'}, status=400)
+    
+    file = request.FILES['file']
+    parent_path = request.POST.get('parent_path', '/').strip()
+    
+    business_profile = request.user.business_profiles.first()
+    if not business_profile:
+        return JsonResponse({'error': 'No business profile found'}, status=404)
+    
+    dataroom = business_profile.dataroom
+    
+    # Find parent folder
+    parent_folder = None
+    if parent_path and parent_path != '/':
+        parent_folder = Document.objects.filter(
+            dataroom=dataroom,
+            document_path=parent_path,
+            is_folder=True
+        ).first()
+        if not parent_folder:
+            return JsonResponse({'error': 'Parent folder not found'}, status=404)
+    
+    # Validate file
+    try:
+        validator = FileValidators.get_validator_for_field('document')
+        if validator:
+            validator(file)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=400)
+    
+    # Create document
+    document = Document.objects.create(
+        dataroom=dataroom,
+        owner=request.user,
+        document_name=file.name,
+        parent=parent_folder,
+        document_type=file.content_type,
+        size=file.size
+    )
+    
+    # Upload file to S3 with new folder structure
+    success, result = upload_dataroom_file_to_s3(
+        file,
+        business_profile.user_profile_type,
+        str(business_profile.id),
+        str(dataroom.id),
+        document.document_path
+    )
+    
+    if not success:
+        document.delete()
+        return JsonResponse({'error': f'Failed to upload file: {result}'}, status=500)
+    
+    # Create initial version
+    version = DocumentVersion.objects.create(
+        document=document,
+        uploaded_by=request.user,
+        document_path=result,  # S3 URL
+        version_number=1
+    )
+    
+    # Update document with latest version
+    document.latest_version = version
+    document.save()
+    
+    return JsonResponse({
+        'id': str(document.id),
+        'name': document.document_name,
+        'path': document.document_path,
+        'type': document.document_type,
+        'size': document.size,
+        'version': version.version_number
+    })
+
+@login_required(login_url='login')
+def upload_new_version(request, document_id):
+    """Upload a new version of an existing document"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    if 'file' not in request.FILES:
+        return JsonResponse({'error': 'No file provided'}, status=400)
+    
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has access to upload new version
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_edit=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to upload new versions")
+    
+    file = request.FILES['file']
+    
+    # Validate file
+    try:
+        validator = FileValidators.get_validator_for_field('document')
+        if validator:
+            validator(file)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=400)
+    
+    # Upload file to S3 with new folder structure
+    business_profile = document.dataroom.business_profile
+    success, result = upload_dataroom_file_to_s3(
+        file,
+        business_profile.user_profile_type,
+        str(business_profile.id),
+        str(document.dataroom.id),
+        document.document_path
+    )
+    
+    if not success:
+        return JsonResponse({'error': f'Failed to upload file: {result}'}, status=500)
+    
+    # Create new version
+    version = DocumentVersion.objects.create(
+        document=document,
+        uploaded_by=request.user,
+        document_path=result,  # S3 URL
+        change_description=request.POST.get('description', '')
+    )
+    
+    # Update document with latest version
+    document.latest_version = version
+    document.save()
+    
+    return JsonResponse({
+        'version': version.version_number,
+        'uploaded_by': f"{version.uploaded_by.first_name} {version.uploaded_by.last_name}",
+        'upload_timestamp': version.upload_timestamp.isoformat(),
+        'description': version.change_description
+    })
+
+@login_required(login_url='login')
+def get_versions(request, document_id):
+    """Get version history for a document"""
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has access to view versions
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_view=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to view this document")
+    
+    versions = document.versions.all().order_by('-version_number')
+    versions_data = [{
+        'id': str(version.id),
+        'version_number': version.version_number,
+        'uploaded_by': f"{version.uploaded_by.first_name} {version.uploaded_by.last_name}",
+        'upload_timestamp': version.upload_timestamp.isoformat(),
+        'description': version.change_description
+    } for version in versions]
+    
+    return JsonResponse({'versions': versions_data})
+
+@login_required(login_url='login')
+def download_document(request, document_id):
+    """Download the latest version of a document"""
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has access to download
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_download=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to download this document")
+    
+    if not document.latest_version:
+        return JsonResponse({'error': 'No version available'}, status=404)
+    
+    # Get the S3 URL and create a pre-signed URL for download
+    s3_url = document.latest_version.document_path
+    # TODO: Generate pre-signed URL from S3
+    download_url = s3_url  # This should be replaced with actual S3 pre-signed URL
+    
+    return JsonResponse({
+        'download_url': download_url,
+        'filename': document.document_name
+    })
+
+@login_required(login_url='login')
+def download_version(request, version_id):
+    """Download a specific version of a document"""
+    version = get_object_or_404(DocumentVersion, id=version_id)
+    document = version.document
+    
+    # Check if user has access to download
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_download=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to download this document")
+    
+    # Get the S3 URL and create a pre-signed URL for download
+    s3_url = version.document_path
+    # TODO: Generate pre-signed URL from S3
+    download_url = s3_url  # This should be replaced with actual S3 pre-signed URL
+    
+    return JsonResponse({
+        'download_url': download_url,
+        'filename': f"{document.document_name} (v{version.version_number})"
+    })
+
+@login_required(login_url='login')
+def delete_item(request, item_id):
+    """Delete a document or folder"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    item = get_object_or_404(Document, id=item_id)
+    
+    # Check if user has permission to delete
+    if item.owner != request.user:
+        raise PermissionDenied("You don't have permission to delete this item")
+    
+    # If it's a folder, check if it's empty
+    if item.is_folder:
+        has_children = Document.objects.filter(
+            dataroom=item.dataroom,
+            document_path__startswith=f"{item.document_path}/"
+        ).exists()
+        if has_children:
+            return JsonResponse({'error': 'Cannot delete non-empty folder'}, status=400)
+    
+    # Delete the item
+    item.delete()
+    
+    return JsonResponse({'success': True})
+
+def get_breadcrumbs(path):
+    """Helper function to generate breadcrumb navigation"""
+    if path == '/':
+        return [('Dataroom', '/')]
+    
+    parts = path.strip('/').split('/')
+    breadcrumbs = [('Dataroom', '/')]
+    current_path = ''
+    
+    for part in parts:
+        current_path += f'/{part}'
+        breadcrumbs.append((part, current_path))
+    
+    return breadcrumbs
+
+@login_required(login_url='login')
+def share_document(request, document_id):
+    """Share a document with other users"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has permission to share
+    if document.owner != request.user:
+        raise PermissionDenied("You don't have permission to share this document")
+    
+    try:
+        data = json.loads(request.body)
+        user_emails = data.get('users', [])
+        permissions = data.get('permissions', {})
+        
+        # Validate permissions
+        valid_permissions = {'can_view', 'can_edit', 'can_download'}
+        if not all(perm in valid_permissions for perm in permissions.keys()):
+            return JsonResponse({'error': 'Invalid permissions specified'}, status=400)
+        
+        # Get users and create access
+        shared_with = []
+        for email in user_emails:
+            try:
+                user = CustomUser.objects.get(email=email)
+                access, created = DocumentAccess.objects.get_or_create(
+                    document=document,
+                    access_granted_user=user,
+                    defaults=permissions
+                )
+                if not created:
+                    # Update existing permissions
+                    for perm, value in permissions.items():
+                        setattr(access, perm, value)
+                    access.save()
+                
+                shared_with.append({
+                    'email': email,
+                    'name': f"{user.first_name} {user.last_name}",
+                    'permissions': permissions
+                })
+            except CustomUser.DoesNotExist:
+                return JsonResponse({'error': f'User not found: {email}'}, status=404)
+        
+        return JsonResponse({
+            'message': 'Document shared successfully',
+            'shared_with': shared_with
+        })
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON data'}, status=400)
+
+@login_required(login_url='login')
+def revoke_access(request, document_id, user_id):
+    """Revoke a user's access to a document"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has permission to revoke access
+    if document.owner != request.user:
+        raise PermissionDenied("You don't have permission to revoke access")
+    
+    access = get_object_or_404(DocumentAccess, 
+                              document=document,
+                              access_granted_user_id=user_id)
+    access.delete()
+    
+    return JsonResponse({'message': 'Access revoked successfully'})
+
+@login_required(login_url='login')
+def update_access_permissions(request, document_id):
+    """Update access permissions for a shared document"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has permission to update access
+    if document.owner != request.user:
+        raise PermissionDenied("You don't have permission to update access")
+    
+    try:
+        data = json.loads(request.body)
+        user_id = data.get('user_id')
+        permissions = data.get('permissions', {})
+        
+        access = get_object_or_404(DocumentAccess,
+                                  document=document,
+                                  access_granted_user_id=user_id)
+        
+        # Update permissions
+        for perm, value in permissions.items():
+            if hasattr(access, perm):
+                setattr(access, perm, value)
+        
+        access.save()
+        
+        return JsonResponse({
+            'message': 'Permissions updated successfully',
+            'permissions': {
+                'can_view': access.can_view,
+                'can_edit': access.can_edit,
+                'can_download': access.can_download
+            }
+        })
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON data'}, status=400)
+
+@login_required(login_url='login')
+def search_documents(request):
+    """Search for documents in the dataroom"""
+    query = request.GET.get('q', '').strip()
+    if not query:
+        return JsonResponse({'error': 'Search query is required'}, status=400)
+    
+    business_profile = request.user.business_profiles.first()
+    if not business_profile:
+        return JsonResponse({'error': 'No business profile found'}, status=404)
+    
+    dataroom = business_profile.dataroom
+    
+    # Search in document names and paths
+    documents = Document.objects.filter(
+        Q(dataroom=dataroom) &
+        (Q(document_name__icontains=query) |
+        Q(document_path__icontains=query))
+    ).select_related('latest_version', 'owner')
+    
+    results = [{
+        'id': str(doc.id),
+        'name': doc.document_name,
+        'path': doc.document_path,
+        'type': doc.document_type,
+        'size': doc.size,
+        'owner': f"{doc.owner.first_name} {doc.owner.last_name}",
+        'version': doc.current_version,
+        'last_modified': doc.updated_at.isoformat() if doc.updated_at else None
+    } for doc in documents]
+    
+    return JsonResponse({'results': results})
+
+@login_required(login_url='login')
+def move_document(request, document_id):
+    """Move a document to a different folder"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has permission to move
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_edit=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to move this document")
+    
+    try:
+        data = json.loads(request.body)
+        new_path = data.get('new_path', '/')
+        
+        # Update document path
+        document.document_path = f"{new_path.rstrip('/')}/{document.document_name}"
+        if document.document_path.startswith('//'):
+            document.document_path = document.document_path[1:]
+        
+        document.save()
+        
+        return JsonResponse({
+            'id': str(document.id),
+            'name': document.document_name,
+            'path': document.document_path
+        })
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON data'}, status=400)
+
+@login_required(login_url='login')
+def move_folder(request, folder_id):
+    """Move a folder and its contents to a different location"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    folder = get_object_or_404(Document, id=folder_id, is_folder=True)
+    
+    # Check if user has permission to move
+    if folder.owner != request.user:
+        raise PermissionDenied("You don't have permission to move this folder")
+    
+    try:
+        data = json.loads(request.body)
+        new_path = data.get('new_path', '/')
+        
+        old_path = folder.document_path
+        # Update folder path
+        folder.document_path = f"{new_path.rstrip('/')}/{folder.document_name}"
+        if folder.document_path.startswith('//'):
+            folder.document_path = folder.document_path[1:]
+        
+        folder.save()
+        
+        # Update paths of all contained items
+        contained_items = Document.objects.filter(
+            dataroom=folder.dataroom,
+            document_path__startswith=f"{old_path}/"
+        )
+        
+        for item in contained_items:
+            item.document_path = item.document_path.replace(old_path, folder.document_path, 1)
+            item.save()
+        
+        return JsonResponse({
+            'id': str(folder.id),
+            'name': folder.document_name,
+            'path': folder.document_path
+        })
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON data'}, status=400)
+
+@login_required(login_url='login')
+def rename_item(request, document_id):
+    """Rename a document or folder"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    item = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has permission to rename
+    if item.owner != request.user and not DocumentAccess.objects.filter(
+        document=item,
+        access_granted_user=request.user,
+        can_edit=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to rename this item")
+    
+    try:
+        data = json.loads(request.body)
+        new_name = data.get('new_name', '').strip()
+        
+        if not new_name:
+            return JsonResponse({'error': 'New name is required'}, status=400)
+        
+        # Update item name and path
+        old_name = item.document_name
+        item.document_name = new_name
+        item.document_path = item.document_path.replace(old_name, new_name)
+        
+        # If it's a folder, update paths of contained items
+        if item.is_folder:
+            contained_items = Document.objects.filter(
+                dataroom=item.dataroom,
+                document_path__startswith=f"{item.document_path}/"
+            )
+            for contained_item in contained_items:
+                contained_item.document_path = contained_item.document_path.replace(
+                    f"/{old_name}/",
+                    f"/{new_name}/",
+                    1
+                )
+                contained_item.save()
+        
+        item.save()
+        
+        return JsonResponse({
+            'id': str(item.id),
+            'name': item.document_name,
+            'path': item.document_path
+        })
+    except json.JSONDecodeError:
+        return JsonResponse({'error': 'Invalid JSON data'}, status=400)
+
+@login_required(login_url='login')
+def toggle_encryption(request, document_id):
+    """Toggle encryption status for a document"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has permission
+    if document.owner != request.user:
+        raise PermissionDenied("You don't have permission to modify this document")
+    
+    document.encrypted = not document.encrypted
+    document.save()
+    
+    return JsonResponse({
+        'id': str(document.id),
+        'encrypted': document.encrypted
+    })
+
+@login_required(login_url='login')
+def toggle_watermark(request, document_id):
+    """Toggle watermark status for a document"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has permission
+    if document.owner != request.user:
+        raise PermissionDenied("You don't have permission to modify this document")
+    
+    document.watermark_enabled = not document.watermark_enabled
+    document.save()
+    
+    return JsonResponse({
+        'id': str(document.id),
+        'watermark_enabled': document.watermark_enabled
+    })
+
+@login_required(login_url='login')
+def toggle_favorite(request, document_id):
+    """Toggle favorite status for a document"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has access to view the document
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_view=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to favorite this document")
+    
+    # Toggle favorite status
+    favorite, created = Favorite.objects.get_or_create(
+        user=request.user,
+        document=document,
+        defaults={'created_at': timezone.now()}
+    )
+    
+    if not created:
+        favorite.delete()
+    
+    return JsonResponse({
+        'is_favorite': created
+    })
+
+@login_required(login_url='login')
+def get_document_details(request, document_id):
+    """Get document details and preview URL"""
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has access to view
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_view=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to view this document")
+    
+    # Get S3 pre-signed URL for preview
+    if document.latest_version:
+        # TODO: Generate actual pre-signed URL with short expiration
+        preview_url = document.latest_version.document_path
+    else:
+        preview_url = None
+    
+    # Check if document is favorited by the user
+    is_favorite = Favorite.objects.filter(
+        user=request.user,
+        document=document
+    ).exists()
+    
+    return JsonResponse({
+        'id': str(document.id),
+        'name': document.document_name,
+        'document_type': document.document_type,
+        'size': document.size,
+        'version': document.current_version,
+        'last_modified': document.updated_at.isoformat(),
+        'preview_url': preview_url,
+        'owner': f"{document.owner.first_name} {document.owner.last_name}",
+        'is_favorite': is_favorite,
+        'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
+            document=document,
+            access_granted_user=request.user,
+            can_edit=True
+        ).exists()
+    })
+
+@login_required(login_url='login')
+def get_favorites(request):
+    """Get user's favorite documents"""
+    favorites = Document.objects.filter(
+        favorited_by__user=request.user
+    ).select_related('latest_version', 'owner')
+    
+    favorites_data = [{
+        'id': str(doc.id),
+        'document_name': doc.document_name,
+        'document_type': doc.document_type,
+        'document_path': doc.document_path,
+        'icon_class': doc.icon_class,
+        'size': doc.size,
+        'version': doc.current_version,
+        'last_modified': doc.updated_at.isoformat() if doc.updated_at else None,
+        'owner': f"{doc.owner.first_name} {doc.owner.last_name}"
+    } for doc in favorites]
+    
+    return JsonResponse({
+        'favorites': favorites_data
+    })
+
+@login_required(login_url='login')
+def favorites_view(request):
+    """View for displaying favorite documents"""
+    if not request.user.is_onboarding_completed:
+        next_url = request.user.current_onboarding_url
+        return redirect(next_url)
+    
+    business_profile = request.user.business_profiles.first()
+    if not business_profile:
+        return redirect('onboarding_step_one')
+    
+    dataroom = ensure_dataroom_exists(business_profile)
+    
+    # Get favorite documents
+    favorites = Document.objects.filter(
+        favorited_by__user=request.user
+    ).select_related('latest_version', 'owner').annotate(
+        is_favorite=Exists(
+            Favorite.objects.filter(
+                user=request.user,
+                document=OuterRef('pk')
+            )
+        )
+    )
+    
+    context = {
+        'dataroom': dataroom,
+        'documents': favorites,
+        'is_favorites_page': True,
+        'breadcrumbs': [('Dataroom', '/'), ('Favorites', None)]
+    }
+    return render(request, 'dataroom/favorites.html', context) 

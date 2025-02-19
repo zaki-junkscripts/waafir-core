@@ -1,6 +1,9 @@
 from django.shortcuts import redirect
 from django.urls import resolve
 from django.contrib import messages
+import logging
+
+logger = logging.getLogger(__name__)
 
 class OnboardingMiddleware:
     def __init__(self, get_response):
@@ -12,11 +15,6 @@ class OnboardingMiddleware:
         except:
             current_url = None
         
-        # Always allow logout, static, media, and 2FA-related URLs
-        # 'password_reset',
-        #     'password_reset_done',
-        #     'password_reset_confirm',
-        #     'password_reset_complete',
         exempt_urls = ['logout', 'static', 'media', 'two_factor_verification', 'resend_otp']
         if current_url in exempt_urls:
             return self.get_response(request)
@@ -33,8 +31,7 @@ class OnboardingMiddleware:
         
         # Handle onboarding flow for authenticated users
         if request.user.is_onboarding_completed:
-            if current_url in ['onboarding_step_one', 'onboarding_step_two', 'onboarding_step_three']:
-                return redirect('home')
+            # Allow access to all URLs after onboarding is completed
             return self.get_response(request)
             
         # If user is in onboarding process
@@ -42,11 +39,13 @@ class OnboardingMiddleware:
             # Check if trying to access the correct step
             correct_url = request.user.current_onboarding_url
             if current_url != correct_url:
+                logger.info(f"Redirecting user to correct onboarding step: {correct_url}")
                 messages.info(request, 'Please complete the onboarding steps in order.')
                 return redirect(correct_url)
             return self.get_response(request)
         
         # If trying to access non-onboarding URL during onboarding
+        logger.info(f"User attempting to access {current_url} before completing onboarding")
         messages.info(request, 'Please complete the onboarding process to access the dashboard.')
         return redirect(request.user.current_onboarding_url)
             

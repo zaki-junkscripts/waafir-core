@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders
+from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders, Dataroom
 from datetime import datetime
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -84,6 +84,12 @@ def onboarding_step_one(request):
                 founded_date=founded_date,
                 current_stage=current_stage,
                 user_profile_type=user_type
+            )
+
+            # Create dataroom for the business profile
+            Dataroom.objects.create(
+                name=f"{company_name}'s Dataroom",
+                business_profile=business_profile
             )
             
             return redirect('onboarding_step_two')

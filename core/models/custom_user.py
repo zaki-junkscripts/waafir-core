@@ -1,7 +1,9 @@
 import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+import logging
 
+logger = logging.getLogger(__name__)
 
 class CustomUser(AbstractUser):
 
@@ -34,6 +36,19 @@ class CustomUser(AbstractUser):
                 hasattr(self.business_profiles.first(), 'kyc_aml_profiles') and 
                 self.business_profiles.first().kyc_aml_profiles.exists())
 
+    def update_onboarding_status(self):
+        """Update onboarding completion status"""
+        was_completed = self.is_onboarding_completed
+        self.is_onboarding_completed = bool(
+            self.has_business_profile and 
+            self.nda_signed and 
+            self.has_completed_kyc
+        )
+        if self.is_onboarding_completed != was_completed:
+            logger.info(f"User {self.email} onboarding status changed to: {self.is_onboarding_completed}")
+            self.save(update_fields=['is_onboarding_completed', 'updated_at'])
+        return self.is_onboarding_completed
+
     def save(self, *args, **kwargs):
         """Override save to update username and onboarding status"""
         # Set username to email for compatibility
@@ -44,12 +59,14 @@ class CustomUser(AbstractUser):
             self.is_onboarding_completed = False
             return super().save(*args, **kwargs)
         
-        # For existing instances, check completion status
-        self.is_onboarding_completed = bool(
-            self.has_business_profile and 
-            self.nda_signed and 
-            self.has_completed_kyc
-        )
+        # Only update onboarding status if we're not already updating it
+        update_fields = kwargs.get('update_fields', None)
+        if update_fields is None or 'is_onboarding_completed' not in update_fields:
+            self.is_onboarding_completed = bool(
+                self.has_business_profile and 
+                self.nda_signed and 
+                self.has_completed_kyc
+            )
         return super().save(*args, **kwargs)
 
     @property
@@ -61,6 +78,9 @@ class CustomUser(AbstractUser):
             return 'step_two'
         if not self.has_completed_kyc:
             return 'step_three'
+        # If all steps are completed, update the status
+        if not self.is_onboarding_completed:
+            self.update_onboarding_status()
         return 'completed'
 
     @property
