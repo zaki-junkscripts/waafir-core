@@ -4,7 +4,7 @@ from django.http import JsonResponse
 from django.db.models import Q, Exists, OuterRef
 from django.core.exceptions import PermissionDenied
 from ..models import Dataroom, Document, DocumentVersion, DocumentAccess, CustomUser, Favorite
-from ..utils.s3_utils import upload_file_to_s3, upload_dataroom_file_to_s3
+from ..utils.s3_utils import upload_file_to_s3, upload_dataroom_file_to_s3, generate_presigned_url
 from ..utils.file_validators import FileValidators
 import json
 import logging
@@ -61,6 +61,12 @@ def dataroom_view(request):
         )
     )
     
+    # Get recent documents (max 5)
+    recent_documents = Document.objects.filter(
+        dataroom=dataroom,
+        is_folder=False
+    ).order_by('-updated_at')[:5]
+    
     # Check if JSON response is requested
     if request.GET.get('format') == 'json':
         documents_data = [{
@@ -83,7 +89,8 @@ def dataroom_view(request):
         'documents': documents,
         'current_path': current_path,
         'current_folder': current_folder,
-        'breadcrumbs': get_breadcrumbs(current_path)
+        'breadcrumbs': get_breadcrumbs(current_path),
+        'recent_documents': recent_documents
     }
     return render(request, 'dataroom/main.html', context)
 
@@ -247,6 +254,13 @@ def upload_new_version(request, document_id):
     
     file = request.FILES['file']
     
+    # Validate file type and name
+    if file.content_type != document.document_type:
+        return JsonResponse({'error': 'New version must be the same file type as the original document'}, status=400)
+    
+    if file.name != document.document_name:
+        return JsonResponse({'error': 'New version must have the same filename as the original document'}, status=400)
+    
     # Validate file
     try:
         validator = FileValidators.get_validator_for_field('document')
@@ -268,12 +282,17 @@ def upload_new_version(request, document_id):
     if not success:
         return JsonResponse({'error': f'Failed to upload file: {result}'}, status=500)
     
+    # Get the next version number
+    latest_version = document.versions.order_by('-version_number').first()
+    next_version_number = (latest_version.version_number + 1) if latest_version else 1
+    
     # Create new version
     version = DocumentVersion.objects.create(
         document=document,
         uploaded_by=request.user,
         document_path=result,  # S3 URL
-        change_description=request.POST.get('description', '')
+        change_description=request.POST.get('description', ''),
+        version_number=next_version_number
     )
     
     # Update document with latest version
@@ -327,13 +346,19 @@ def download_document(request, document_id):
     if not document.latest_version:
         return JsonResponse({'error': 'No version available'}, status=404)
     
-    # Get the S3 URL and create a pre-signed URL for download
-    s3_url = document.latest_version.document_path
-    # TODO: Generate pre-signed URL from S3
-    download_url = s3_url  # This should be replaced with actual S3 pre-signed URL
+    # Generate pre-signed URL for download
+    success, result = generate_presigned_url(
+        document.latest_version.document_path,
+        expiration=3600,  # 1 hour expiration
+        file_name=document.document_name
+    )
+    
+    if not success:
+        logger.error(f"Failed to generate download URL for document {document.id}: {result}")
+        return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
     
     return JsonResponse({
-        'download_url': download_url,
+        'download_url': result,
         'filename': document.document_name
     })
 
@@ -351,13 +376,19 @@ def download_version(request, version_id):
     ).exists():
         raise PermissionDenied("You don't have permission to download this document")
     
-    # Get the S3 URL and create a pre-signed URL for download
-    s3_url = version.document_path
-    # TODO: Generate pre-signed URL from S3
-    download_url = s3_url  # This should be replaced with actual S3 pre-signed URL
+    # Generate pre-signed URL for download
+    success, result = generate_presigned_url(
+        version.document_path,
+        expiration=3600,  # 1 hour expiration
+        file_name=f"{document.document_name} (v{version.version_number})"
+    )
+    
+    if not success:
+        logger.error(f"Failed to generate download URL for version {version.id}: {result}")
+        return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
     
     return JsonResponse({
-        'download_url': download_url,
+        'download_url': result,
         'filename': f"{document.document_name} (v{version.version_number})"
     })
 
@@ -526,25 +557,80 @@ def search_documents(request):
     
     dataroom = business_profile.dataroom
     
-    # Search in document names and paths
+    # Search in document names, paths, and consider document type
     documents = Document.objects.filter(
         Q(dataroom=dataroom) &
-        (Q(document_name__icontains=query) |
-        Q(document_path__icontains=query))
-    ).select_related('latest_version', 'owner')
+        (
+            Q(document_name__icontains=query) |
+            Q(document_path__icontains=query) |
+            Q(document_type__icontains=query)
+        )
+    ).select_related(
+        'latest_version',
+        'owner'
+    ).annotate(
+        is_favorite=Exists(
+            Favorite.objects.filter(
+                user=request.user,
+                document=OuterRef('pk')
+            )
+        ),
+        can_edit=Q(
+            owner=request.user
+        ) | Exists(
+            DocumentAccess.objects.filter(
+                document=OuterRef('pk'),
+                access_granted_user=request.user,
+                can_edit=True
+            )
+        ),
+        can_download=Q(
+            owner=request.user
+        ) | Exists(
+            DocumentAccess.objects.filter(
+                document=OuterRef('pk'),
+                access_granted_user=request.user,
+                can_download=True
+            )
+        )
+    ).order_by('-updated_at')
     
-    results = [{
-        'id': str(doc.id),
-        'name': doc.document_name,
-        'path': doc.document_path,
-        'type': doc.document_type,
-        'size': doc.size,
-        'owner': f"{doc.owner.first_name} {doc.owner.last_name}",
-        'version': doc.current_version,
-        'last_modified': doc.updated_at.isoformat() if doc.updated_at else None
-    } for doc in documents]
+    # Get preview URLs for documents
+    results = []
+    for doc in documents:
+        preview_url = None
+        if doc.latest_version and not doc.is_folder:
+            success, result = generate_presigned_url(
+                doc.latest_version.document_path,
+                expiration=3600,  # 1 hour expiration
+                file_name=doc.document_name
+            )
+            if success:
+                preview_url = result
+        
+        results.append({
+            'id': str(doc.id),
+            'name': doc.document_name,
+            'path': doc.document_path,
+            'type': doc.document_type,
+            'size': doc.size,
+            'is_folder': doc.is_folder,
+            'icon_class': doc.icon_class,
+            'owner': f"{doc.owner.first_name} {doc.owner.last_name}",
+            'version': doc.current_version,
+            'last_modified': doc.updated_at.isoformat() if doc.updated_at else None,
+            'preview_url': preview_url if not doc.is_folder else None,
+            'is_favorite': doc.is_favorite,
+            'can_edit': doc.can_edit,
+            'can_download': doc.can_download,
+            'children_count': doc.children.count() if doc.is_folder else None
+        })
     
-    return JsonResponse({'results': results})
+    return JsonResponse({
+        'results': results,
+        'total_count': len(results),
+        'query': query
+    })
 
 @login_required(login_url='login')
 def move_document(request, document_id):
@@ -759,11 +845,17 @@ def get_document_details(request, document_id):
         raise PermissionDenied("You don't have permission to view this document")
     
     # Get S3 pre-signed URL for preview
+    preview_url = None
     if document.latest_version:
-        # TODO: Generate actual pre-signed URL with short expiration
-        preview_url = document.latest_version.document_path
-    else:
-        preview_url = None
+        success, result = generate_presigned_url(
+            document.latest_version.document_path,
+            expiration=3600,  # 1 hour expiration
+            file_name=document.document_name
+        )
+        if success:
+            preview_url = result
+        else:
+            logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
     
     # Check if document is favorited by the user
     is_favorite = Favorite.objects.filter(

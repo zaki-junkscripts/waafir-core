@@ -134,6 +134,40 @@
         </div>
     </div>
 
+    <!-- Quick Links - Recent Documents -->
+    {% if recent_documents %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h6 class="fw-semibold mb-3">
+                        <i class="bi bi-clock-history me-2"></i>
+                        Recent Documents
+                    </h6>
+                    <div class="d-flex flex-wrap gap-3">
+                        {% for doc in recent_documents %}
+                        <a href="#" 
+                           onclick="showDocumentReview('{{ doc.id }}', '{{ doc.document_name }}')" 
+                           class="text-decoration-none">
+                            <div class="d-flex align-items-center p-2 rounded-3 bg-light" style="min-width: 200px;">
+                                <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-2" 
+                                     style="width: 32px; height: 32px;">
+                                    <i class="bi {{ doc.icon_class }}" style="font-size: 16px;"></i>
+                                </div>
+                                <div class="text-truncate">
+                                    <div class="text-dark text-truncate" style="max-width: 150px;">{{ doc.document_name }}</div>
+                                    <small class="text-muted">{{ doc.updated_at|timesince }} ago</small>
+                                </div>
+                            </div>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- File List -->
     <div class="row">
         <div class="col-12">
@@ -279,13 +313,77 @@
     </div>
 </div>
 
+<!-- Version Description Modal -->
+<div class="modal fade" id="version-description-modal" tabindex="-1" style="z-index: 1060;">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold">New Version Description</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Error Alert -->
+                <div id="version-upload-error" class="alert alert-danger d-none mb-3">
+                    <i class="bi bi-exclamation-circle me-2"></i>
+                    <span class="error-message"></span>
+                </div>
+                <!-- File Info -->
+                <div class="d-flex align-items-center p-3 bg-light rounded-3 mb-3" id="file-info-container">
+                    <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3" 
+                         style="width: 40px; height: 40px;">
+                        <i class="bi bi-file-earmark text-primary" id="file-type-icon"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <h6 class="mb-1 text-truncate" id="selected-file-name"></h6>
+                        <small class="text-muted" id="selected-file-type"></small>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" 
+                                class="btn btn-light btn-sm d-flex align-items-center justify-content-center" 
+                                style="width: 32px; height: 32px;"
+                                onclick="changeVersionFile()"
+                                title="Change file">
+                            <i class="bi bi-arrow-repeat"></i>
+                        </button>
+                        <button type="button" 
+                                class="btn btn-light btn-sm d-flex align-items-center justify-content-center" 
+                                style="width: 32px; height: 32px;"
+                                onclick="removeVersionFile()"
+                                title="Remove file">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                </div>
+                <!-- No File Selected State -->
+                <div class="text-center py-4 bg-light rounded-3 mb-3 d-none" id="no-file-container">
+                    <i class="bi bi-cloud-upload display-4 text-muted mb-3"></i>
+                    <p class="mb-3">No file selected</p>
+                    <button type="button" class="btn btn-primary" onclick="changeVersionFile()">
+                        Select File
+                    </button>
+                </div>
+                <div class="mb-3">
+                    <label for="version-description" class="form-label">Description</label>
+                    <textarea id="version-description" class="form-control" rows="3" placeholder="Enter a description for this version (optional)"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary px-4" id="upload-version-btn" onclick="proceedWithVersionUpload()">
+                    Upload Version
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Version History Modal -->
 <div class="modal fade" id="version-history-modal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow">
             <div class="modal-header border-0 pb-0">
                 <h5 class="modal-title fw-semibold">Version History</h5>
-                <button type="button" class="btn-close" onclick="hideVersionHistory()"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div id="version-list" class="custom-scrollbar" style="max-height: 400px; overflow-y: auto;">
@@ -297,7 +395,30 @@
                     <i class="bi bi-cloud-upload me-2"></i>
                     Upload New Version
                 </button>
-                <input type="file" id="version-upload" class="d-none" onchange="uploadNewVersion(this.files[0])">
+                <input type="file" id="version-upload" class="d-none" onchange="showVersionDescriptionModal(this.files[0])">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="delete-confirmation-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold">Delete Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-center py-4">
+                    <i class="bi bi-exclamation-triangle text-warning display-4 mb-3 d-block"></i>
+                    <p class="mb-1">Are you sure you want to delete this item?</p>
+                    <p class="text-muted mb-0 small">This action cannot be undone.</p>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger px-4" onclick="confirmDelete()">Delete</button>
             </div>
         </div>
     </div>
@@ -381,29 +502,6 @@
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Delete Confirmation Modal -->
-<div class="modal fade" id="delete-confirmation-modal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-semibold">Delete Item</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <div class="text-center py-4">
-                    <i class="bi bi-exclamation-triangle text-warning display-4 mb-3 d-block"></i>
-                    <p class="mb-1">Are you sure you want to delete this item?</p>
-                    <p class="text-muted mb-0 small">This action cannot be undone.</p>
-                </div>
-            </div>
-            <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-danger px-4" onclick="confirmDelete()">Delete</button>
             </div>
         </div>
     </div>

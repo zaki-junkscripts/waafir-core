@@ -7,6 +7,60 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+def get_s3_client():
+    """Get configured S3 client"""
+    return boto3.client(
+        's3',
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_S3_REGION_NAME
+    )
+
+def generate_presigned_url(s3_path, expiration=3600, file_name=None):
+    """
+    Generate a pre-signed URL for an S3 object
+    
+    Args:
+        s3_path: The full S3 URL or path of the object
+        expiration: URL expiration time in seconds (default 1 hour)
+        file_name: Optional filename to use for Content-Disposition
+    
+    Returns:
+        tuple: (bool, str) - (Success status, Pre-signed URL or error message)
+    """
+    try:
+        # Extract the object key from the full S3 URL
+        if s3_path.startswith('http'):
+            bucket_name = settings.AWS_STORAGE_BUCKET_NAME
+            object_key = s3_path.split(f"{bucket_name}.s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com/")[1]
+        else:
+            object_key = s3_path
+
+        s3_client = get_s3_client()
+        
+        # Set up parameters for the pre-signed URL
+        params = {
+            'Bucket': settings.AWS_STORAGE_BUCKET_NAME,
+            'Key': object_key
+        }
+        
+        # Add Content-Disposition if filename is provided
+        if file_name:
+            params['ResponseContentDisposition'] = f'inline; filename="{file_name}"'
+        
+        # Generate the pre-signed URL
+        url = s3_client.generate_presigned_url(
+            'get_object',
+            Params=params,
+            ExpiresIn=expiration
+        )
+        
+        return True, url
+        
+    except Exception as e:
+        logger.error(f"Error generating pre-signed URL: {str(e)}")
+        return False, str(e)
+
 def upload_file_to_s3(file, profile_type, business_profile_id, document_type):
     """
     Upload a file to S3 with proper folder structure based on profile type

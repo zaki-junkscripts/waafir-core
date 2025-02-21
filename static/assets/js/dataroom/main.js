@@ -147,14 +147,29 @@ $(function() {
     // Global state
     const state = {
         currentDocumentId: null,
-        searchTimeout: null
+        searchTimeout: null,
+        versionFileToUpload: null
     };
 
     // Initialize all modals on page load
     $('.modal').each(function() {
-        if (!bootstrap.Modal.getInstance(this)) {
-            new bootstrap.Modal(this);
-        }
+        const modal = new bootstrap.Modal(this);
+        
+        // Add hidden.bs.modal event handler to clean up state
+        $(this).on('hidden.bs.modal', function() {
+            if (this.id === 'version-description-modal') {
+                state.versionFileToUpload = null;
+                $('#version-description').val('');
+                $('#version-upload').val('');
+                $('#version-upload-error').addClass('d-none').find('.error-message').text('');
+            } else if (this.id === 'version-history-modal') {
+                state.currentDocumentId = null;
+            } else if (this.id === 'create-folder-modal') {
+                $('#folder-name').val('');
+            } else if (this.id === 'delete-confirmation-modal') {
+                itemToDelete = null;
+            }
+        });
     });
 
     // Initialize tooltips
@@ -615,12 +630,93 @@ $(function() {
         }
     };
 
-    window.uploadNewVersion = function(file) {
-        if (!file || !state.currentDocumentId) return;
+    let currentFile = null;
 
+    window.showVersionDescriptionModal = function(file) {
+        state.versionFileToUpload = file;
+        updateFileDisplay();
+        
+        const modal = new bootstrap.Modal('#version-description-modal');
+        modal.show();
+    };
+
+    function updateFileDisplay() {
+        const file = state.versionFileToUpload;
+        const $fileInfo = $('#file-info-container');
+        const $noFile = $('#no-file-container');
+        const $uploadBtn = $('#upload-version-btn');
+
+        if (file) {
+            // Show file info, hide no file message
+            $fileInfo.removeClass('d-none');
+            $noFile.addClass('d-none');
+            $uploadBtn.prop('disabled', false);
+
+            // Update file information display
+            $('#selected-file-name').text(file.name);
+            $('#selected-file-type').text(file.type || 'Unknown type');
+            
+            // Update icon based on file type
+            const $icon = $('#file-type-icon');
+            $icon.removeClass().addClass('bi');
+            if (file.type.startsWith('image/')) {
+                $icon.addClass('bi-file-image text-primary');
+            } else if (file.type === 'application/pdf') {
+                $icon.addClass('bi-file-pdf text-danger');
+            } else if (file.type.includes('word')) {
+                $icon.addClass('bi-file-word text-primary');
+            } else if (file.type.includes('excel') || file.type.includes('spreadsheet')) {
+                $icon.addClass('bi-file-excel text-success');
+            } else if (file.type.includes('presentation') || file.type.includes('powerpoint')) {
+                $icon.addClass('bi-file-ppt text-warning');
+            } else {
+                $icon.addClass('bi-file-earmark text-primary');
+            }
+        } else {
+            // Show no file message, hide file info
+            $fileInfo.addClass('d-none');
+            $noFile.removeClass('d-none');
+            $uploadBtn.prop('disabled', true);
+        }
+
+        // Clear any previous error
+        $('#version-upload-error').addClass('d-none').find('.error-message').text('');
+        
+        // Clear previous description
+        $('#version-description').val('');
+    }
+
+    window.changeVersionFile = function() {
+        // Create a temporary file input
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.onchange = function() {
+            if (this.files && this.files[0]) {
+                state.versionFileToUpload = this.files[0];
+                updateFileDisplay();
+            }
+        };
+        input.click();
+    };
+
+    window.removeVersionFile = function() {
+        state.versionFileToUpload = null;
+        updateFileDisplay();
+    };
+
+    window.proceedWithVersionUpload = function() {
+        if (!state.versionFileToUpload || !state.currentDocumentId) {
+            showNotification('No file selected for upload');
+            return;
+        }
+
+        const description = $('#version-description').val().trim();
         const formData = new FormData();
-        formData.append('file', file);
-        formData.append('description', prompt('Enter a description for this version (optional):') || '');
+        formData.append('file', state.versionFileToUpload);
+        formData.append('description', description);
+
+        // Disable upload button while processing
+        $('#upload-version-btn').prop('disabled', true);
 
         $.ajax({
             url: `/dataroom/document/${state.currentDocumentId}/upload-version/`,
@@ -633,13 +729,37 @@ $(function() {
             contentType: false,
             success: function(data) {
                 if (data.error) {
-                    showNotification(data.error);
+                    // Show error in the modal
+                    $('#version-upload-error')
+                        .removeClass('d-none')
+                        .find('.error-message')
+                        .text(data.error);
+                    // Re-enable upload button on error
+                    $('#upload-version-btn').prop('disabled', false);
                 } else {
-                    showVersionHistory(state.currentDocumentId);
+                    showNotification('New version uploaded successfully!', 'success');
+                    const modal = bootstrap.Modal.getInstance('#version-description-modal');
+                    if (modal) modal.hide();
+                    setTimeout(() => location.reload(), 1000);
                 }
             },
-            error: function() {
-                showNotification('Failed to upload new version');
+            error: function(xhr) {
+                const errorMessage = xhr.responseJSON?.error || 'Failed to upload new version';
+                // Show error in the modal
+                $('#version-upload-error')
+                    .removeClass('d-none')
+                    .find('.error-message')
+                    .text(errorMessage);
+                // Re-enable upload button on error
+                $('#upload-version-btn').prop('disabled', false);
+            },
+            complete: function() {
+                if (!$('#version-upload-error').hasClass('d-none')) {
+                    return; // Don't clear form if there's an error
+                }
+                state.versionFileToUpload = null;
+                $('#version-description').val('');
+                $('#version-upload').val('');
             }
         });
     };
@@ -755,7 +875,7 @@ $(function() {
 
     function getCurrentPath() {
         const urlParams = new URLSearchParams(window.location.search);
-        return urlParams.get('path') || '/';
+        return urlParams.get('path') || '';
     }
 
     // Initialize components
