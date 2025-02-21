@@ -60,8 +60,9 @@
         <div class="col-12">
             <div class="card border-0 shadow-sm">
                 <div class="card-body p-0">
+                    {% include 'dataroom/partials/file_search.html' %}
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
+                        <table class="table table-hover align-middle mb-0 file-list-table">
                             <thead class="bg-light">
                                 <tr>
                                     <th class="border-0 ps-4" style="width: 40%;">Name</th>
@@ -145,69 +146,95 @@
     </div>
 </div>
 
-<!-- Document Review Modal -->
-<div class="modal fade" id="document-review-modal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-xl">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header border-0 pb-0">
-                <div>
-                    <h5 class="modal-title fw-semibold document-name"></h5>
-                    <p class="text-muted mb-0 small">Version <span class="version-number"></span></p>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" 
-                            class="btn btn-light d-flex align-items-center px-3 favorite-btn"
-                            onclick="toggleFavorite(currentDocumentId)"
-                            data-document-id="">
-                        <i class="bi bi-star-fill text-warning me-2"></i>
-                        <span>Remove from favorites</span>
-                    </button>
-                    <button type="button" 
-                            class="btn btn-light d-flex align-items-center px-3"
-                            onclick="downloadCurrentDocument()">
-                        <i class="bi bi-download me-2"></i>
-                        Download
-                    </button>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-            </div>
-            <div class="modal-body p-0">
-                <div class="document-preview-container bg-light" style="height: 70vh;">
-                    <!-- Document preview will be loaded here -->
-                </div>
-            </div>
-            <div class="modal-footer border-0">
-                <div class="w-100">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div class="text-muted small">
-                            Last modified: <span class="last-modified"></span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Version History Modal -->
-<div class="modal fade" id="version-history-modal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0 shadow">
-            <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-semibold">Version History</h5>
-                <button type="button" class="btn-close" onclick="hideVersionHistory()"></button>
-            </div>
-            <div class="modal-body">
-                <div id="version-list" class="custom-scrollbar" style="max-height: 400px; overflow-y: auto;">
-                    <!-- Version list will be populated dynamically -->
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+<!-- Include Modals -->
+{% include 'dataroom/modals/document_review.html' %}
+{% include 'dataroom/modals/version_history.html' %}
 {% endblock %}
 
 {% block extra_js %}
 <!-- Load our dataroom script -->
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script>
+    let currentDocumentId = null;
+
+    window.showDocumentReview = function(documentId, documentName) {
+        currentDocumentId = documentId;
+        const modal = new bootstrap.Modal('#document-review-modal');
+        
+        // Update modal title
+        $('.document-name').text(documentName);
+        
+        // Show modal
+        modal.show();
+        
+        // Load document details
+        $.get(`/dataroom/document/${documentId}/details/`)
+            .done(function(data) {
+                $('.version-number').text(data.version);
+                $('.last-modified').text(new Date(data.last_modified).toLocaleString());
+                
+                // Load document preview based on type
+                loadDocumentPreview(data.preview_url, data.document_type);
+            })
+            .fail(function() {
+                showNotification('Failed to load document details');
+            });
+    };
+
+    function loadDocumentPreview(previewUrl, documentType) {
+        const container = $('.document-preview-container');
+        
+        if (documentType.startsWith('image/')) {
+            // Image preview
+            container.html(`
+                <img src="${previewUrl}" class="img-fluid h-100 w-100" style="object-fit: contain;">
+            `);
+        } else if (documentType === 'application/pdf') {
+            // PDF preview
+            container.html(`
+                <embed src="${previewUrl}" type="application/pdf" width="100%" height="100%">
+            `);
+        } else {
+            // Unsupported format
+            container.html(`
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center">
+                        <i class="bi bi-file-earmark-x display-1 text-muted mb-3"></i>
+                        <p class="mb-0">Preview not available for this file type</p>
+                        <small class="text-muted">Download the file to view its contents</small>
+                    </div>
+                </div>
+            `);
+        }
+    }
+
+    window.downloadCurrentDocument = function() {
+        if (currentDocumentId) {
+            window.location.href = `/dataroom/document/${currentDocumentId}/download/`;
+        }
+    };
+</script>
+{% endblock %}
+
+{% block extra_js_bottom %}
+<style>
+/* Custom scrollbar styles */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #999;
+}
+</style>
 {% endblock %} 

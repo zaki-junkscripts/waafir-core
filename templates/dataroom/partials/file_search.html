@@ -1,0 +1,130 @@
+<!-- File Search Input -->
+<div class="px-4 py-3 border-bottom">
+    <div class="input-group">
+        <span class="input-group-text border-0 bg-light ps-3">
+            <i class="bi bi-search text-muted"></i>
+        </span>
+        <input type="text" 
+               class="form-control border-0 bg-light ps-2 file-search"
+               placeholder="Search files and folders..."
+               data-search-target=".file-list-table">
+        <button class="btn btn-light border-0 d-none clear-search" type="button">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+</div>
+
+<!-- Add search script -->
+<script>
+(function() {
+    // Wait for jQuery and DOM
+    function initSearch() {
+        if (typeof jQuery === 'undefined') {
+            console.error('jQuery is required for file search');
+            return;
+        }
+
+        $(document).ready(function() {
+            function initializeFileSearch($search) {
+                if (!$search.length) {
+                    console.error('Search input not found');
+                    return;
+                }
+
+                const $clearBtn = $search.siblings('.clear-search');
+                const $table = $($search.data('search-target'));
+                
+                if (!$table.length) {
+                    console.error('Target table not found:', $search.data('search-target'));
+                    return;
+                }
+
+                function performSearch() {
+                    const searchText = $search.val().toLowerCase().trim();
+                    let hasResults = false;
+                    
+                    // Show/hide clear button
+                    $clearBtn.toggleClass('d-none', !searchText);
+                    
+                    // Remove any existing empty state first
+                    $table.find('.empty-state').remove();
+                    
+                    $table.find('tbody tr:not(.empty-state)').each(function() {
+                        const $row = $(this);
+                        const fileName = $row.find('.fw-medium.text-dark').text().toLowerCase();
+                        const fileType = $row.find('.badge').text().toLowerCase();
+                        const size = $row.find('td:nth-child(3)').text().toLowerCase();
+                        const modified = $row.find('td:nth-child(4)').text().toLowerCase();
+                        
+                        if (searchText === '' || 
+                            fileName.includes(searchText) || 
+                            fileType.includes(searchText) ||
+                            size.includes(searchText) ||
+                            modified.includes(searchText)) {
+                            $row.show();
+                            hasResults = true;
+                        } else {
+                            $row.hide();
+                        }
+                    });
+
+                    // Handle empty state
+                    if (!hasResults && searchText) {
+                        $table.find('tbody').append(`
+                            <tr class="empty-state">
+                                <td colspan="5" class="text-center py-5">
+                                    <div class="text-muted">
+                                        <i class="bi bi-search display-4 d-block mb-3"></i>
+                                        <p class="mb-0">No files found matching "${searchText}"</p>
+                                        <small class="text-muted">Try a different search term</small>
+                                    </div>
+                                </td>
+                            </tr>
+                        `);
+                    }
+                }
+
+                // Search input event
+                $search.off('input').on('input', performSearch);
+
+                // Clear search button
+                $clearBtn.off('click').on('click', function() {
+                    $search.val('').trigger('input').focus();
+                });
+
+                // Keyboard shortcuts
+                $search.off('keydown').on('keydown', function(e) {
+                    if (e.key === 'Escape') {
+                        $search.val('').trigger('input').blur();
+                    }
+                });
+
+                // Initialize search if there's already a value
+                if ($search.val()) {
+                    performSearch();
+                }
+            }
+
+            // Initialize all file search inputs
+            $('.file-search').each(function() {
+                initializeFileSearch($(this));
+            });
+
+            // Global keyboard shortcuts
+            $(document).off('keydown.filesearch').on('keydown.filesearch', function(e) {
+                // Ctrl/Cmd + F or forward slash to focus search
+                if (!$(e.target).is('input, textarea') && 
+                    ((e.ctrlKey || e.metaKey) && e.key === 'f' || e.key === '/')) {
+                    e.preventDefault();
+                    $('.file-search:visible').first().focus();
+                }
+            });
+        });
+    }
+
+    // Try to initialize immediately if jQuery is already loaded
+    initSearch();
+
+    // Fallback: wait for jQuery if it's not loaded yet
+    window.addEventListener('load', initSearch);
+})();</script> 
