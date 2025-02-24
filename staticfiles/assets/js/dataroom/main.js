@@ -354,6 +354,12 @@ $(function() {
                     showNotification(data.error);
                 } else {
                     $(`#${progressId} .progress-bar`).addClass('bg-success');
+                    // Show appropriate notification based on whether it's a new version
+                    if (data.is_new_version) {
+                        showNotification('New version uploaded successfully!', 'success');
+                    } else {
+                        showNotification('File uploaded successfully!', 'success');
+                    }
                     // Reload document list without refreshing page
                     loadDocuments();
                 }

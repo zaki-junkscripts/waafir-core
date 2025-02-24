@@ -181,7 +181,67 @@ def upload_document(request):
         if not parent_folder:
             return JsonResponse({'error': 'Parent folder not found'}, status=404)
     
-    # Validate file
+    # Check if a document with same name exists in the same folder
+    existing_document = Document.objects.filter(
+        dataroom=dataroom,
+        parent=parent_folder,
+        document_name=file.name,
+        is_folder=False
+    ).first()
+
+    # If document exists and user is the owner, create new version
+    if existing_document and existing_document.owner == request.user:
+        if existing_document.document_type != file.content_type:
+            return JsonResponse({'error': 'New version must be the same file type as the original document'}, status=400)
+        
+        # Validate file
+        try:
+            validator = FileValidators.get_validator_for_field('document')
+            if validator:
+                validator(file)
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=400)
+        
+        # Upload file to S3
+        success, result = upload_dataroom_file_to_s3(
+            file,
+            business_profile.user_profile_type,
+            str(business_profile.id),
+            str(dataroom.id),
+            existing_document.document_path
+        )
+        
+        if not success:
+            return JsonResponse({'error': f'Failed to upload file: {result}'}, status=500)
+        
+        # Get next version number
+        latest_version = existing_document.versions.order_by('-version_number').first()
+        next_version_number = (latest_version.version_number + 1) if latest_version else 1
+        
+        # Create new version
+        version = DocumentVersion.objects.create(
+            document=existing_document,
+            uploaded_by=request.user,
+            document_path=result,  # S3 URL
+            version_number=next_version_number
+        )
+        
+        # Update document with latest version
+        existing_document.latest_version = version
+        existing_document.size = file.size
+        existing_document.save()
+        
+        return JsonResponse({
+            'id': str(existing_document.id),
+            'name': existing_document.document_name,
+            'path': existing_document.document_path,
+            'type': existing_document.document_type,
+            'size': existing_document.size,
+            'version': version.version_number,
+            'is_new_version': True
+        })
+    
+    # Validate file for new document
     try:
         validator = FileValidators.get_validator_for_field('document')
         if validator:
@@ -189,7 +249,7 @@ def upload_document(request):
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=400)
     
-    # Create document
+    # Create new document
     document = Document.objects.create(
         dataroom=dataroom,
         owner=request.user,
@@ -230,7 +290,8 @@ def upload_document(request):
         'path': document.document_path,
         'type': document.document_type,
         'size': document.size,
-        'version': version.version_number
+        'version': version.version_number,
+        'is_new_version': False
     })
 
 @login_required(login_url='login')
