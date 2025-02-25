@@ -82,6 +82,15 @@
                                         title="{% if doc.is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}">
                                     <i class="bi {% if doc.is_favorite %}bi-star-fill text-warning{% else %}bi-star{% endif %}" style="font-size: 14px;"></i>
                                 </button>
+                                {% if doc.owner == request.user %}
+                                <button onclick="showShareModal('{{ doc.id }}', '{{ doc.document_name }}')" 
+                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                        style="width: 32px; height: 32px;"
+                                        data-bs-toggle="tooltip" 
+                                        title="Share document">
+                                    <i class="bi bi-share" style="font-size: 14px;"></i>
+                                </button>
+                                {% endif %}
                                 {% endif %}
                                 <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
                                         style="width: 32px; height: 32px;"

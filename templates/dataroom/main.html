@@ -56,12 +56,36 @@
 {% include 'dataroom/modals/delete_confirmation.html' %}
 {% include 'dataroom/modals/rename.html' %}
 {% include 'dataroom/modals/document_review.html' %}
+{% include 'dataroom/modals/share_document.html' %}
 {% endblock %}
 
 {% block extra_js %}
 <!-- Load our dataroom script -->
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
 <script>
+    // Notification function
+    function showNotification(message, type = 'error') {
+        const toast = $('#notification-toast');
+        const toastBody = toast.find('.toast-body');
+        const icon = toastBody.find('i');
+        
+        // Update toast content
+        toastBody.find('#toast-message').text(message);
+        
+        // Update icon and color based on type
+        if (type === 'success') {
+            icon.removeClass('bi-exclamation-circle text-danger')
+                .addClass('bi-check-circle text-success');
+        } else {
+            icon.removeClass('bi-check-circle text-success')
+                .addClass('bi-exclamation-circle text-danger');
+        }
+        
+        // Show the toast
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+    }
+
     let currentDocumentId = null;
 
     window.showDocumentReview = function(documentId, documentName) {
@@ -86,6 +110,63 @@
             .fail(function() {
                 showNotification('Failed to load document details');
             });
+    };
+
+    // Add share functionality
+    window.showShareModal = function(documentId, documentName) {
+        currentDocumentId = documentId;
+        const modal = new bootstrap.Modal('#share-document-modal');
+        
+        // Reset form
+        $('#share-email').val('');
+        $('input[type="checkbox"]').not('#can-view').prop('checked', false);
+        
+        // Update modal title to include document name
+        $('#share-document-modal-label').html(`
+            <i class="bi bi-share me-2"></i>
+            Share "${documentName}"
+        `);
+        
+        modal.show();
+    };
+
+    window.shareDocument = function() {
+        const email = $('#share-email').val().trim();
+        if (!email) {
+            showNotification('Please enter an email address');
+            return;
+        }
+
+        const permissions = {
+            email: email,
+            can_download: $('#can-download').is(':checked'),
+            can_print: $('#can-print').is(':checked'),
+            can_edit: $('#can-edit').is(':checked'),
+            can_share: $('#can-share').is(':checked'),
+            can_screenshot: $('#can-screenshot').is(':checked')
+        };
+
+        $.ajax({
+            url: `/api/documents/${currentDocumentId}/share/`,
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json'
+            },
+            data: JSON.stringify(permissions),
+            success: function(response) {
+                const message = response.is_new_user 
+                    ? 'Document shared successfully. An invitation has been sent to the user.'
+                    : 'Document shared successfully. The user has been notified.';
+                showNotification(message, 'success');
+                const modal = bootstrap.Modal.getInstance('#share-document-modal');
+                if (modal) modal.hide();
+            },
+            error: function(xhr) {
+                const message = xhr.responseJSON?.error || 'Failed to share document';
+                showNotification(message);
+            }
+        });
     };
 
     function loadDocumentPreview(previewUrl, documentType) {
@@ -169,6 +250,14 @@
         if (e.which === 13) {
             e.preventDefault();
             renameItem();
+        }
+    });
+
+    // Handle enter key in share modal
+    $('#share-email').on('keypress', function(e) {
+        if (e.which === 13) {
+            e.preventDefault();
+            shareDocument();
         }
     });
 </script>

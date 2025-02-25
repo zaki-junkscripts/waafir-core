@@ -30,10 +30,12 @@ def dataroom_view(request):
         next_url = request.user.current_onboarding_url
         return redirect(next_url)
     
-    business_profile = request.user.business_profiles.first()
-    if not business_profile:
+    # Get the first business profile through user_business_profiles
+    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    if not user_business_profile:
         return redirect('onboarding_step_one')
     
+    business_profile = user_business_profile.business_profile
     dataroom = ensure_dataroom_exists(business_profile)
     current_path = request.GET.get('path', '/').rstrip('/')
     
@@ -612,11 +614,11 @@ def search_documents(request):
     if not query:
         return JsonResponse({'error': 'Search query is required'}, status=400)
     
-    business_profile = request.user.business_profiles.first()
-    if not business_profile:
+    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    if not user_business_profile:
         return JsonResponse({'error': 'No business profile found'}, status=404)
     
-    dataroom = business_profile.dataroom
+    dataroom = user_business_profile.business_profile.dataroom
     
     # Search in document names, paths, and consider document type
     documents = Document.objects.filter(
@@ -971,11 +973,11 @@ def favorites_view(request):
         next_url = request.user.current_onboarding_url
         return redirect(next_url)
     
-    business_profile = request.user.business_profiles.first()
-    if not business_profile:
+    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    if not user_business_profile:
         return redirect('onboarding_step_one')
     
-    dataroom = ensure_dataroom_exists(business_profile)
+    dataroom = ensure_dataroom_exists(user_business_profile.business_profile)
     
     # Get favorite documents
     favorites = Document.objects.filter(

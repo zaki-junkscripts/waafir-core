@@ -1,13 +1,19 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders, Dataroom
+from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders, Dataroom, DocumentAccess, UserBusinessProfile
 from datetime import datetime
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from ..utils.s3_utils import upload_file_to_s3
 from ..utils.file_validators import FileValidators
 import re
+from django.db import transaction
+import logging
+from django.urls import reverse
+from django.http import HttpResponseBadRequest
+from core.models import CompanyInvitation
+from django.utils import timezone
 
 def get_friendly_file_error(field_name, error_message):
     """Convert technical file validation errors to user-friendly messages"""
@@ -106,23 +112,52 @@ def onboarding_step_one(request):
     }
     return render(request, 'onboarding/step_one.html', context)
 
-@login_required(login_url='login')
-@check_onboarding_access
+@login_required
 def onboarding_step_two(request):
-    # Ensure previous step is completed and this step isn't
-    if not request.user.has_business_profile or request.user.nda_signed:
-        return redirect(request.user.current_onboarding_url)
+    logger = logging.getLogger(__name__)
+    
+    # If user has already signed NDA, redirect appropriately
+    if request.user.nda_signed:
+        # If user is joining a company, redirect back to join process
+        if request.session.get('pending_company_join'):
+            logger.info(f"User {request.user.email} has signed NDA, redirecting to join company")
+            request.session['pending_company_join'] = False  # Clear the pending flag
+            return redirect('join_company')
+        # For regular users, continue to KYC/AML
+        return redirect('onboarding_step_three')
     
     if request.method == 'POST':
-        # Handle NDA acceptance
-        if request.POST.get('accept_nda') == 'true':
+        logger.info(f"Processing NDA acceptance for user {request.user.email}")
+        accept_nda = request.POST.get('accept_nda') == 'true'
+        
+        if accept_nda:
+            logger.info(f"User {request.user.email} accepted NDA")
             request.user.nda_signed = True
             request.user.save()
+            
+            # If user is joining a company, redirect back to join process
+            if request.session.get('pending_company_join'):
+                logger.info(f"User {request.user.email} accepted NDA, redirecting to join company")
+                request.session['pending_company_join'] = False  # Clear the pending flag
+                return redirect('join_company')
+            
+            # For regular users, continue to KYC/AML
+            logger.info(f"User {request.user.email} proceeding to step three")
             return redirect('onboarding_step_three')
         else:
-            messages.error(request, 'You must accept the NDA to proceed.')
+            logger.warning(f"User {request.user.email} did not accept NDA")
+            messages.error(request, 'You must accept the NDA to continue.')
     
-    return render(request, 'onboarding/step_two.html')
+    # Get company name from business profile if available
+    company_name = None
+    if request.user.has_business_profile:
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile and user_business_profile.business_profile:
+            company_name = user_business_profile.business_profile.company_name
+    elif request.session.get('invitation_info'):
+        company_name = request.session['invitation_info'].get('company_name')
+    
+    return render(request, 'onboarding/step_two.html', {'company_name': company_name})
 
 @login_required(login_url='login')
 @check_onboarding_access
@@ -306,4 +341,225 @@ def onboarding_step_three(request):
             # Add error message for form validation failures
             messages.error(request, 'Please correct the errors below and try again.')
     
-    return render(request, 'onboarding/step_three.html', context) 
+    return render(request, 'onboarding/step_three.html', context)
+
+def company_choice_view(request):
+    """View for choosing between joining an existing company or creating a new one"""
+    # If no invitation info in session, redirect to regular onboarding
+    invitation_info = request.session.get('invitation_info')
+    if not invitation_info:
+        return redirect('onboarding_step_one')
+
+    # Check if the invitation is valid
+    try:
+        invitation = CompanyInvitation.objects.get(
+            token=invitation_info['token'],
+            email=request.user.email,
+            is_accepted=False
+        )
+        
+        if invitation.is_expired:
+            messages.error(request, "This invitation has expired. Please request a new one.")
+            return redirect('onboarding_step_one')
+            
+        # Update the invitation info with company details
+        invitation_info.update({
+            'company_name': invitation.business_profile.company_name,
+            'invited_by': f"{invitation.invited_by.first_name} {invitation.invited_by.last_name}"
+        })
+        request.session['invitation_info'] = invitation_info
+        
+    except CompanyInvitation.DoesNotExist:
+        messages.error(request, "Invalid invitation. Please request a new one.")
+        return redirect('onboarding_step_one')
+
+    return render(request, 'onboarding/company_choice.html', {
+        'invitation_info': invitation_info
+    })
+
+def join_company_view(request):
+    """Handle the process of joining an existing company"""
+    logger = logging.getLogger(__name__)
+    
+    if request.method != 'POST':
+        return redirect('company_choice')
+
+    invitation_info = request.session.get('invitation_info')
+    if not invitation_info:
+        logger.error("No invitation info found in session")
+        messages.error(request, 'Invalid invitation information')
+        return redirect('onboarding_step_one')
+
+    try:
+        with transaction.atomic():
+            logger.info(f"Processing invitation with token: {invitation_info.get('token')}")
+            
+            # Get the access permission
+            access = DocumentAccess.objects.filter(
+                invitation_token=invitation_info['token'],
+                email=request.user.email,
+                invitation_accepted=False
+            ).select_related(
+                'document',
+                'document__owner'
+            ).prefetch_related(
+                'document__owner__user_business_profiles',
+                'document__owner__user_business_profiles__business_profile'
+            ).first()
+
+            if not access:
+                # Check if invitation was already accepted
+                already_accepted = DocumentAccess.objects.filter(
+                    invitation_token=invitation_info['token'],
+                    email=request.user.email,
+                    invitation_accepted=True
+                ).exists()
+                
+                if already_accepted:
+                    logger.error(f"Invitation already accepted for token {invitation_info['token']} and email {request.user.email}")
+                    messages.error(request, 'This invitation has already been accepted.')
+                else:
+                    logger.error(f"No access found for token {invitation_info['token']} and email {request.user.email}")
+                    messages.error(request, 'Invalid or expired invitation')
+                return redirect('company_choice')
+
+            # Get the business profile
+            if not hasattr(access.document, 'owner') or not access.document.owner:
+                logger.error(f"Document owner not found for access {access.id}")
+                messages.error(request, 'Invalid document ownership information')
+                return redirect('company_choice')
+
+            user_business_profile = access.document.owner.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile or not user_business_profile.business_profile:
+                logger.error(f"No business profile found for document owner {access.document.owner_id}")
+                messages.error(request, 'Company profile not found')
+                return redirect('company_choice')
+
+            business_profile = user_business_profile.business_profile
+
+            # Show NDA acceptance page first if not signed
+            if not request.user.nda_signed:
+                logger.info(f"User {request.user.email} needs to sign NDA first")
+                # Store the current state
+                request.session['pending_company_join'] = True
+                request.session['invitation_info'] = invitation_info  # Ensure invitation info is preserved
+                return redirect('onboarding_step_two')
+
+            # If we get here, the user has signed the NDA
+            logger.info(f"User {request.user.email} has signed NDA, proceeding with company join")
+
+            logger.info(f"Updating access permissions for user {request.user.email}")
+            # Update all access permissions for this email
+            DocumentAccess.objects.filter(
+                email=request.user.email,
+                invitation_accepted=False
+            ).update(
+                access_granted_user=request.user,
+                invitation_accepted=True
+            )
+
+            try:
+                # Create UserBusinessProfile entry linking user to the existing business profile
+                UserBusinessProfile.objects.create(
+                    user=request.user,
+                    business_profile=business_profile,  # Use the existing business profile
+                    role=UserBusinessProfile.UserRole.MEMBER
+                )
+                logger.info(f"Added user {request.user.email} as member to business profile {business_profile.id}")
+
+                # Mark onboarding as completed since user is joining as a member
+                request.user.is_onboarding_completed = True
+                request.user.save()
+                logger.info(f"Marked onboarding as completed for member user {request.user.email}")
+
+            except Exception as e:
+                logger.error(f"Failed to add user to company: {str(e)}", exc_info=True)
+                messages.error(request, 'Failed to add you to the company. Please try again.')
+                return redirect('company_choice')
+
+            # Clear session data
+            del request.session['invitation_info']
+            if 'pending_company_join' in request.session:
+                del request.session['pending_company_join']
+
+            messages.success(request, f'Welcome to {business_profile.company_name}! You now have access to shared documents.')
+            return redirect('home')
+
+    except Exception as e:
+        logger.error(f"Error joining company: {str(e)}", exc_info=True)
+        messages.error(request, 'Failed to join company. Please try again.')
+        return redirect('company_choice')
+
+@login_required
+def join_company_with_nda(request):
+    if request.method != 'POST':
+        return HttpResponseBadRequest("Invalid request method")
+
+    invitation_token = request.POST.get('invitation_token')
+    accept_nda = request.POST.get('accept_nda') == 'true'
+
+    if not invitation_token:
+        messages.error(request, "Invalid invitation token")
+        return redirect('company_choice')
+
+    if not accept_nda:
+        messages.error(request, "You must accept the NDA to join the company")
+        return redirect('company_choice')
+
+    try:
+        # Get and validate invitation
+        access = DocumentAccess.objects.filter(
+            invitation_token=invitation_token,
+            email=request.user.email,
+            invitation_accepted=False
+        ).select_related('document__owner').first()
+
+        if not access:
+            messages.error(request, "Invalid or expired invitation")
+            return redirect('company_choice')
+
+        # Get business profile
+        business_profile = BusinessProfile.objects.filter(
+            owner_id=access.document.owner_id
+        ).first()
+
+        if not business_profile:
+            messages.error(request, "Company profile not found")
+            return redirect('company_choice')
+
+        with transaction.atomic():
+            # Mark NDA as signed
+            request.user.nda_signed = True
+            request.user.save()
+            
+            # Create UserBusinessProfile
+            UserBusinessProfile.objects.create(
+                user=request.user,
+                business_profile=business_profile,
+                role=UserBusinessProfile.UserRole.MEMBER
+            )
+
+            # Update all access permissions for this email
+            DocumentAccess.objects.filter(
+                email=request.user.email,
+                invitation_accepted=False
+            ).update(
+                access_granted_user=request.user,
+                invitation_accepted=True
+            )
+
+            # Mark onboarding as completed
+            request.user.is_onboarding_completed = True
+            request.user.save()
+
+            # Clear session data
+            if 'invitation_info' in request.session:
+                del request.session['invitation_info']
+
+            messages.success(request, f"Successfully joined {business_profile.company_name}")
+            return redirect('home')
+
+    except Exception as e:
+        logger.error(f"Error joining company: {str(e)}")
+        messages.error(request, "An error occurred while joining the company")
+        return redirect('company_choice') 
