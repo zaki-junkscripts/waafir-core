@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse, FileResponse
 from django.db.models import Q, Exists, OuterRef
 from django.core.exceptions import PermissionDenied
 from ..models import Dataroom, Document, DocumentVersion, DocumentAccess, CustomUser, Favorite
@@ -9,7 +9,9 @@ from ..utils.file_validators import FileValidators
 import json
 import logging
 from django.utils import timezone
-from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+import os
+from django.conf import settings
+from django.http import Http404
 
 logger = logging.getLogger(__name__)
 
@@ -932,49 +934,115 @@ def get_document_details(request, document_id):
     """Get document details and preview URL"""
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has access to view
-    if document.owner != request.user and not DocumentAccess.objects.filter(
-        document=document,
-        access_granted_user=request.user,
-        can_view=True
-    ).exists():
-        raise PermissionDenied("You don't have permission to view this document")
-    
-    # Get S3 pre-signed URL for preview
-    preview_url = None
-    if document.latest_version:
-        success, result = generate_presigned_url(
-            document.latest_version.document_path,
-            expiration=3600,  # 1 hour expiration
-            file_name=document.document_name
-        )
-        if success:
-            preview_url = result
-        else:
-            logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
-    
-    # Check if document is favorited by the user
-    is_favorite = Favorite.objects.filter(
-        user=request.user,
-        document=document
-    ).exists()
-    
-    return JsonResponse({
-        'id': str(document.id),
-        'name': document.document_name,
-        'document_type': document.document_type,
-        'size': document.size,
-        'version': document.current_version,
-        'last_modified': document.updated_at.isoformat(),
-        'preview_url': preview_url,
-        'owner': f"{document.owner.first_name} {document.owner.last_name}",
-        'is_favorite': is_favorite,
-        'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
+    try:
+        # Check if user has access to view
+        if document.owner != request.user and not DocumentAccess.objects.filter(
             document=document,
             access_granted_user=request.user,
-            can_edit=True
-        ).exists()
-    })
+            can_view=True
+        ).exists():
+            logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
+            raise PermissionDenied("You don't have permission to view this document")
+        
+        # Get S3 pre-signed URL for preview
+        preview_url = None
+        watermarked_url = None
+        if document.latest_version:
+            logger.debug(f"Generating presigned URL for document {document_id}")
+            success, result = generate_presigned_url(
+                document.latest_version.document_path,
+                expiration=3600,
+                file_name=document.document_name
+            )
+            if success:
+                if document.document_type == 'application/pdf':
+                    logger.info(f"Processing PDF document {document_id} for watermarking")
+                    import requests
+                    import tempfile
+                    import os
+                    from django.conf import settings
+                    from ..utils.watermark_utils import add_watermark_to_pdf
+                    
+                    # Download PDF content
+                    response = requests.get(result)
+                    if response.status_code == 200:
+                        logger.debug(f"Successfully downloaded PDF content for document {document_id}")
+                        # Create temp files
+                        temp_original = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
+                        temp_watermarked = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
+                        
+                        try:
+                            # Save original PDF
+                            temp_original.write(response.content)
+                            temp_original.close()
+                            
+                            # Add watermark
+                            user_info = {
+                                'name': f"{request.user.first_name} {request.user.last_name}",
+                                'email': request.user.email,
+                                'company': request.user.business_profiles.first().company_name if request.user.business_profiles.exists() else ''
+                            }
+                            
+                            logger.debug(f"Adding watermark to document {document_id} for user {request.user.email}")
+                            watermarked_path = add_watermark_to_pdf(
+                                temp_original.name,
+                                "CONFIDENTIAL",
+                                user_info,
+                                temp_watermarked.name
+                            )
+                            
+                            # Create watermarked directory if it doesn't exist
+                            watermarked_dir = os.path.join(settings.MEDIA_ROOT, 'watermarked')
+                            os.makedirs(watermarked_dir, exist_ok=True)
+                            
+                            # Save watermarked file with unique name
+                            watermarked_filename = f'watermarked_{document_id}_{document.document_name}'
+                            watermarked_save_path = os.path.join(watermarked_dir, watermarked_filename)
+                            with open(watermarked_path, 'rb') as src, open(watermarked_save_path, 'wb') as dst:
+                                dst.write(src.read())
+                            
+                            # Generate URL for watermarked file
+                            watermarked_url = f'/media/watermarked/{watermarked_filename}'
+                            logger.info(f"Successfully created watermarked URL: {watermarked_url}")
+                            
+                        except Exception as e:
+                            logger.error(f"Error watermarking document {document_id}: {str(e)}")
+                            raise
+                        finally:
+                            # Clean up temp files
+                            os.unlink(temp_original.name)
+                            os.unlink(temp_watermarked.name)
+                            logger.debug(f"Cleaned up temporary files for document {document_id}")
+                else:
+                    preview_url = result
+            else:
+                logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
+        
+        response = JsonResponse({
+            'id': str(document.id),
+            'name': document.document_name,
+            'document_type': document.document_type,
+            'size': document.size,
+            'version': document.current_version,
+            'last_modified': document.updated_at.isoformat(),
+            'preview_url': watermarked_url,
+            'watermarked_url': watermarked_url,
+            'owner': f"{document.owner.first_name} {document.owner.last_name}",
+            'is_favorite': Favorite.objects.filter(user=request.user, document=document).exists(),
+            'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
+                document=document,
+                access_granted_user=request.user,
+                can_edit=True
+            ).exists()
+        })
+        
+        # Allow iframe embedding for this response
+        response['X-Frame-Options'] = 'SAMEORIGIN'
+        return response
+        
+    except Exception as e:
+        logger.exception(f"Error processing document {document_id}: {str(e)}")
+        return JsonResponse({'error': 'Failed to process document'}, status=500)
 
 @login_required(login_url='login')
 def get_favorites(request):
@@ -1064,4 +1132,14 @@ def favorites_view(request):
         'page_obj': favorites_page,
         'is_paginated': True
     }
-    return render(request, 'dataroom/favorites.html', context) 
+    return render(request, 'dataroom/favorites.html', context)
+
+@login_required
+def serve_pdf(request, filename):
+    file_path = os.path.join(settings.MEDIA_ROOT, 'watermarked', filename)
+    if os.path.exists(file_path):
+        response = FileResponse(open(file_path, 'rb'), content_type='application/pdf')
+        # Add caching headers
+        response['Cache-Control'] = 'public, max-age=300'  # Cache for 5 minutes
+        return response
+    raise Http404("File not found") 

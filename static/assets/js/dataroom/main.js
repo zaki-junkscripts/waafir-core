@@ -1,3 +1,30 @@
+// Notification handling
+function showNotification(message, type = 'error') {
+    const toast = $('#notification-toast');
+    const toastBody = toast.find('.toast-body');
+    const icon = toastBody.find('i');
+    
+    // Update toast content
+    toastBody.find('span').text(message);
+    
+    // Update icon and color based on type
+    if (type === 'success') {
+        icon.removeClass('bi-exclamation-circle text-danger')
+            .addClass('bi-check-circle text-success');
+        toast.removeClass('bg-danger text-white')
+            .addClass('bg-white');
+    } else {
+        icon.removeClass('bi-check-circle text-success')
+            .addClass('bi-exclamation-circle text-danger');
+        toast.removeClass('bg-white')
+            .addClass('bg-danger text-white');
+    }
+    
+    // Show the toast
+    const bsToast = new bootstrap.Toast(toast);
+    bsToast.show();
+}
+
 // Utility function to get cookie value
 function getCookie(name) {
     let cookieValue = null;
@@ -567,50 +594,48 @@ $(function() {
         return Math.floor(seconds) + ' seconds';
     }
 
-    // Update loadDocumentPreview function to better handle image files
-    function loadDocumentPreview(previewUrl, documentType) {
+    // Document preview handling
+    function loadDocumentPreview(data) {
         const container = $('.document-preview-container');
+        console.log('Preview data:', data);
         
-        if (documentType.startsWith('image/')) {
-            // Image preview with loading state
-            container.html(`
-                <div class="d-flex align-items-center justify-content-center h-100">
-                    <div class="text-center loading-indicator">
-                        <div class="spinner-border text-primary mb-3" role="status">
-                            <span class="visually-hidden">Loading...</span>
-                        </div>
-                        <p class="mb-0">Loading image preview...</p>
+        // Show loading state immediately
+        container.html(`
+            <div class="d-flex align-items-center justify-content-center h-100">
+                <div class="text-center">
+                    <div class="spinner-border text-primary mb-3" role="status">
+                        <span class="visually-hidden">Loading...</span>
                     </div>
+                    <p class="mb-0">Loading document preview...</p>
+                </div>
+            </div>
+        `);
+        
+        if (data.document_type === 'application/pdf') {
+            // Extract filename from watermarked_url
+            const pdfUrl = data.watermarked_url;
+            console.log('PDF URL:', pdfUrl);
+            
+            // Use PDF.js viewer
+            container.html(`
+                <div class="h-100" style="min-height: 500px;">
+                    <iframe 
+                        src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(pdfUrl)}"
+                        style="width: 100%; height: 100%; border: none;"
+                        allowfullscreen>
+                    </iframe>
                 </div>
             `);
-
+        } else if (data.document_type.startsWith('image/')) {
+            // Preload image
             const img = new Image();
             img.onload = function() {
                 container.html(`
-                    <div class="h-100 w-100 d-flex align-items-center justify-content-center bg-light">
-                        <img src="${previewUrl}" class="img-fluid" style="max-height: 100%; max-width: 100%; object-fit: contain;">
-                    </div>
+                    <img src="${data.preview_url}" class="img-fluid h-100 w-100" style="object-fit: contain;">
                 `);
             };
-            img.onerror = function() {
-                container.html(`
-                    <div class="d-flex align-items-center justify-content-center h-100">
-                        <div class="text-center">
-                            <i class="bi bi-image-x display-1 text-muted mb-3"></i>
-                            <p class="mb-0">Failed to load image preview</p>
-                            <small class="text-muted">The image might be corrupted or inaccessible</small>
-                        </div>
-                    </div>
-                `);
-            };
-            img.src = previewUrl;
-        } else if (documentType === 'application/pdf') {
-            // PDF preview
-            container.html(`
-                <embed src="${previewUrl}" type="application/pdf" width="100%" height="100%">
-            `);
+            img.src = data.preview_url;
         } else {
-            // Unsupported format
             container.html(`
                 <div class="d-flex align-items-center justify-content-center h-100">
                     <div class="text-center">
@@ -622,6 +647,63 @@ $(function() {
             `);
         }
     }
+
+    // Update favorite button state
+    function updateFavoriteButton(isFavorite) {
+        const favoriteBtn = $('.favorite-btn');
+        if (isFavorite) {
+            favoriteBtn.html('<i class="bi bi-star-fill me-2"></i><span>Remove from favorites</span>');
+            favoriteBtn.addClass('active');
+        } else {
+            favoriteBtn.html('<i class="bi bi-star me-2"></i><span>Add to favorites</span>');
+            favoriteBtn.removeClass('active');
+        }
+    }
+
+    // Document review modal handler
+    window.showDocumentReview = function(documentId, documentName) {
+        state.currentDocumentId = documentId;
+        const modal = new bootstrap.Modal('#document-review-modal');
+        
+        // Update modal title
+        $('.document-name').text(documentName);
+        
+        // Show loading state
+        $('.document-preview-container').html(`
+            <div class="d-flex align-items-center justify-content-center h-100">
+                <div class="text-center">
+                    <div class="spinner-border text-primary mb-3" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mb-0">Loading document preview...</p>
+                    <small class="text-muted">This may take a few moments...</small>
+                </div>
+            </div>
+        `);
+        
+        // Show modal immediately
+        modal.show();
+        
+        // Load document details with timeout and retry
+        const loadDetails = (retries = 3) => {
+            $.get(`/dataroom/document/${documentId}/details/`)
+                .done(function(data) {
+                    $('.version-number').text(data.version);
+                    $('.last-modified').text(new Date(data.last_modified).toLocaleString());
+                    updateFavoriteButton(data.is_favorite);
+                    loadDocumentPreview(data);
+                })
+                .fail(function() {
+                    if (retries > 0) {
+                        setTimeout(() => loadDetails(retries - 1), 1000);
+                    } else {
+                        showNotification('Failed to load document details', 'error');
+                    }
+                });
+        };
+        
+        loadDetails();
+    };
 
     // Version handling functions
     window.showVersionHistory = function(documentId) {
@@ -879,162 +961,16 @@ $(function() {
                     $searchResults.removeClass('d-none');
                 } else {
                     $resultsList.html(`
-                        <div class="list-group-item text-center py-4">
-                            <i class="bi bi-search display-6 text-muted mb-2"></i>
-                            <p class="mb-0">No results found</p>
+                        <div class="text-center py-5">
+                            <i class="bi bi-search display-4 text-muted mb-3"></i>
+                            <p class="mb-0">No results found for "${query}"</p>
+                            <small class="text-muted">Try different keywords or check your spelling</small>
                         </div>
                     `);
-                    $searchResults.removeClass('d-none');
                 }
             })
-            .fail(function(error) {
-                console.error('Search failed:', error);
-                $('#search-results').addClass('d-none');
+            .fail(function() {
+                showNotification('Failed to perform search');
             });
     }
-
-    // Utility functions
-    function showNotification(message, type = 'error') {
-        const $toast = $('#notification-toast');
-        const $toastMessage = $('#toast-message');
-        const toastInstance = new bootstrap.Toast($toast[0]);
-        
-        $toastMessage.text(message);
-        
-        $toast.removeClass('bg-danger bg-success bg-warning text-white');
-        if (type === 'error') {
-            $toast.addClass('bg-danger text-white');
-        } else if (type === 'success') {
-            $toast.addClass('bg-success text-white');
-        } else if (type === 'warning') {
-            $toast.addClass('bg-warning');
-        }
-        
-        toastInstance.show();
-    }
-
-    function getCurrentPath() {
-        const urlParams = new URLSearchParams(window.location.search);
-        return urlParams.get('path') || '';
-    }
-
-    // Initialize components
-    function initializeComponents() {
-        // Load favorites on page load
-        loadFavorites();
-        
-        // Initialize file upload
-        initializeFileUpload();
-
-        // Initialize search functionality
-        const $searchInput = $('#search-input');
-        if ($searchInput.length) {
-            $searchInput.on('input', function(e) {
-                clearTimeout(state.searchTimeout);
-                const query = e.target.value.trim();
-                
-                if (query) {
-                    state.searchTimeout = setTimeout(() => performSearch(query), 300);
-                    $('#clear-search').removeClass('d-none');
-                    $('#search-results').removeClass('d-none');
-                } else {
-                    $('#clear-search').addClass('d-none');
-                    $('#search-results').addClass('d-none');
-                }
-            });
-
-            // Add clear search functionality
-            $('#clear-search').on('click', function() {
-                $searchInput.val('').trigger('input');
-                $(this).addClass('d-none');
-            });
-        }
-
-        // Close search results when clicking outside
-        $(document).on('click', function(e) {
-            const $searchInput = $('#search-input');
-            const $searchResults = $('#search-results');
-            if ($searchInput.length && $searchResults.length && 
-                !$searchInput.is(e.target) && !$searchResults.is(e.target) && 
-                $searchResults.has(e.target).length === 0) {
-                $searchResults.addClass('d-none');
-            }
-        });
-
-        // Initialize folder creation
-        $('#create-folder-modal').on('shown.bs.modal', function() {
-            $('#folder-name').focus();
-        });
-
-        $('#folder-name').on('keypress', function(e) {
-            if (e.which === 13) { // Enter key
-                e.preventDefault();
-                createFolder();
-            }
-        });
-
-        // Initialize file upload triggers
-        $('.upload-trigger').on('click', handleFileUpload);
-
-        // Check for upload action parameter
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.get('action') === 'upload') {
-            $('#file-upload-input').trigger('click');
-        }
-
-        // Initialize delete confirmation
-        $('.delete-trigger').on('click', function(e) {
-            e.preventDefault();
-            const itemId = $(this).data('item-id');
-            showDeleteConfirmation(itemId);
-        });
-    }
-
-    // File Upload Functions
-    window.handleFileUpload = function() {
-        $('#file-upload-input').trigger('click');
-    };
-
-    // Initialize file upload
-    function initializeFileUpload() {
-        const $fileInput = $('#file-upload-input');
-        if (!$fileInput.length) {
-            console.error('File input element not found');
-            return;
-        }
-
-        $fileInput.on('change', function(event) {
-            const files = event.target.files;
-            if (files && files.length > 0) {
-                processFiles(files);
-                // Clear the input to allow uploading the same file again
-                $(this).val('');
-            }
-        });
-
-        // Initialize upload progress container
-        if (!$('#upload-progress-container').length) {
-            $('body').append(`
-                <div id="upload-progress-container" class="position-fixed bottom-0 end-0 p-3 d-none" style="z-index: 1040; width: 350px;">
-                    <div class="card border-0 shadow">
-                        <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center py-2">
-                            <h6 class="mb-0">
-                                <i class="bi bi-cloud-upload me-2"></i>
-                                Uploading Files
-                            </h6>
-                            <button type="button" class="btn-close" onclick="$('#upload-progress-container').addClass('d-none')"></button>
-                        </div>
-                        <div class="card-body p-3" style="max-height: 300px; overflow-y: auto;">
-                            <div id="upload-progress-list">
-                                <!-- Upload progress items will be added here dynamically -->
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `);
-        }
-    }
-
-    // Initialize everything
-    initializeComponents();
-}); 
+});
