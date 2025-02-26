@@ -26,9 +26,12 @@
                     <p class="mb-0"><strong>Invited by:</strong> {{ invitation_info.invited_by }}</p>
                 </div>
                 <p class="text-muted small">By joining, you'll be added as a team member and get access to shared documents.</p>
-                <button type="button" class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#ndaModal">
-                    Review & Join {{ invitation_info.company_name }}
-                </button>
+                <form method="post" action="{% url 'join_company' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary w-100">
+                        Join {{ invitation_info.company_name }}
+                    </button>
+                </form>
             </div>
         </div>
 
@@ -38,27 +41,6 @@
                 <p>Want to set up your own company profile instead?</p>
                 <p class="text-muted small">You'll need to complete the onboarding process to set up your company profile.</p>
                 <a href="{% url 'onboarding_step_one' %}" class="btn btn-outline-primary w-100">Create New Company</a>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- NDA Modal -->
-<div class="modal fade" id="ndaModal" tabindex="-1" aria-labelledby="ndaModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="ndaModalLabel">Non-Disclosure Agreement</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                {% include 'partials/nda_content.html' with 
-                    company_name=invitation_info.company_name 
-                    form_action='join_company_with_nda'
-                    hidden_fields={'invitation_token': invitation_info.token}
-                    submit_button_text='Accept & Join '|add:invitation_info.company_name
-                    show_cancel=True
-                %}
             </div>
         </div>
     </div>

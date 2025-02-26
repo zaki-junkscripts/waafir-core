@@ -8,8 +8,8 @@ from django.core.validators import validate_email
 from ..utils.s3_utils import upload_file_to_s3
 from ..utils.file_validators import FileValidators
 import re
-from django.db import transaction
 import logging
+from django.db import transaction
 from django.urls import reverse
 from django.http import HttpResponseBadRequest
 from core.models import CompanyInvitation
@@ -345,34 +345,62 @@ def onboarding_step_three(request):
 
 def company_choice_view(request):
     """View for choosing between joining an existing company or creating a new one"""
+    logger = logging.getLogger(__name__)
+    logger.info("Entering company_choice_view")
+    
     # If no invitation info in session, redirect to regular onboarding
     invitation_info = request.session.get('invitation_info')
+    logger.info(f"Invitation info from session: {invitation_info}")
+    
     if not invitation_info:
+        logger.warning("No invitation info found in session")
+        messages.error(request, "No valid invitation found.")
         return redirect('onboarding_step_one')
 
     # Check if the invitation is valid
     try:
-        invitation = CompanyInvitation.objects.get(
-            token=invitation_info['token'],
+        logger.info(f"Checking invitation with token: {invitation_info.get('token')}")
+        access = DocumentAccess.objects.filter(
+            invitation_token=invitation_info['token'],
             email=request.user.email,
-            is_accepted=False
-        )
+            invitation_accepted=False
+        ).select_related('document__owner', 'granted_by').first()
         
-        if invitation.is_expired:
-            messages.error(request, "This invitation has expired. Please request a new one.")
+        if not access:
+            logger.warning(f"No valid access found for token {invitation_info['token']} and email {request.user.email}")
+            messages.error(request, "Invalid or expired invitation.")
+            if 'invitation_info' in request.session:
+                del request.session['invitation_info']
+            return redirect('onboarding_step_one')
+            
+        # Get business profile
+        business_profile = BusinessProfile.objects.filter(
+            owner_id=access.document.owner_id
+        ).first()
+        
+        if not business_profile:
+            logger.error(f"No business profile found for owner ID {access.document.owner_id}")
+            messages.error(request, "Company profile not found.")
+            if 'invitation_info' in request.session:
+                del request.session['invitation_info']
             return redirect('onboarding_step_one')
             
         # Update the invitation info with company details
         invitation_info.update({
-            'company_name': invitation.business_profile.company_name,
-            'invited_by': f"{invitation.invited_by.first_name} {invitation.invited_by.last_name}"
+            'company_name': business_profile.company_name,
+            'invited_by': access.granted_by.get_full_name() or access.granted_by.email
         })
         request.session['invitation_info'] = invitation_info
+        logger.info(f"Successfully validated invitation for company {business_profile.company_name}")
         
-    except CompanyInvitation.DoesNotExist:
+    except Exception as e:
+        logger.error(f"Error in company choice view: {str(e)}", exc_info=True)
         messages.error(request, "Invalid invitation. Please request a new one.")
+        if 'invitation_info' in request.session:
+            del request.session['invitation_info']
         return redirect('onboarding_step_one')
 
+    logger.info("Rendering company choice template")
     return render(request, 'onboarding/company_choice.html', {
         'invitation_info': invitation_info
     })
@@ -437,18 +465,27 @@ def join_company_view(request):
 
             business_profile = user_business_profile.business_profile
 
-            # Show NDA acceptance page first if not signed
-            if not request.user.nda_signed:
-                logger.info(f"User {request.user.email} needs to sign NDA first")
-                # Store the current state
-                request.session['pending_company_join'] = True
-                request.session['invitation_info'] = invitation_info  # Ensure invitation info is preserved
-                return redirect('onboarding_step_two')
+            # Check if user is already a member
+            already_member = UserBusinessProfile.objects.filter(
+                user=request.user,
+                business_profile=business_profile
+            ).exists()
+            
+            if already_member:
+                logger.info(f"User {request.user.email} is already a member of company {business_profile.company_name}")
+                # Clean up session data
+                if 'invitation_info' in request.session:
+                    del request.session['invitation_info']
+                if 'pending_company_join' in request.session:
+                    del request.session['pending_company_join']
+                messages.info(request, f"You are already a member of {business_profile.company_name}")
+                return redirect('home')
 
-            # If we get here, the user has signed the NDA
-            logger.info(f"User {request.user.email} has signed NDA, proceeding with company join")
+            # Mark NDA as signed for invited users
+            request.user.nda_signed = True
+            request.user.save()
+            logger.info(f"Marked NDA as signed for invited user {request.user.email}")
 
-            logger.info(f"Updating access permissions for user {request.user.email}")
             # Update all access permissions for this email
             DocumentAccess.objects.filter(
                 email=request.user.email,
@@ -459,26 +496,27 @@ def join_company_view(request):
             )
 
             try:
-                # Create UserBusinessProfile entry linking user to the existing business profile
+                # Create UserBusinessProfile
                 UserBusinessProfile.objects.create(
                     user=request.user,
-                    business_profile=business_profile,  # Use the existing business profile
+                    business_profile=business_profile,
                     role=UserBusinessProfile.UserRole.MEMBER
                 )
                 logger.info(f"Added user {request.user.email} as member to business profile {business_profile.id}")
-
-                # Mark onboarding as completed since user is joining as a member
-                request.user.is_onboarding_completed = True
-                request.user.save()
-                logger.info(f"Marked onboarding as completed for member user {request.user.email}")
-
             except Exception as e:
-                logger.error(f"Failed to add user to company: {str(e)}", exc_info=True)
-                messages.error(request, 'Failed to add you to the company. Please try again.')
-                return redirect('company_choice')
+                logger.warning(f"Failed to create UserBusinessProfile: {str(e)}")
+                # If it fails due to duplicate, just proceed
+                if "duplicate key value" not in str(e):
+                    raise
 
-            # Clear session data
-            del request.session['invitation_info']
+            # Mark onboarding as completed for invited users
+            request.user.is_onboarding_completed = True
+            request.user.save()
+            logger.info(f"Marked onboarding as completed for invited user {request.user.email}")
+
+            # Clean up session data
+            if 'invitation_info' in request.session:
+                del request.session['invitation_info']
             if 'pending_company_join' in request.session:
                 del request.session['pending_company_join']
 
@@ -492,6 +530,9 @@ def join_company_view(request):
 
 @login_required
 def join_company_with_nda(request):
+    """Handle joining a company after accepting the NDA"""
+    logger = logging.getLogger(__name__)
+    
     if request.method != 'POST':
         return HttpResponseBadRequest("Invalid request method")
 
@@ -515,8 +556,24 @@ def join_company_with_nda(request):
         ).select_related('document__owner').first()
 
         if not access:
-            messages.error(request, "Invalid or expired invitation")
-            return redirect('company_choice')
+            # Check if user has already joined
+            already_member = UserBusinessProfile.objects.filter(
+                user=request.user,
+                business_profile__owner=access.document.owner if access else None
+            ).exists()
+            
+            if already_member:
+                logger.info(f"User {request.user.email} is already a member of the company")
+                # Clean up session data
+                if 'invitation_info' in request.session:
+                    del request.session['invitation_info']
+                if 'pending_company_join' in request.session:
+                    del request.session['pending_company_join']
+                messages.info(request, "You are already a member of this company")
+                return redirect('home')
+            else:
+                messages.error(request, "Invalid or expired invitation")
+                return redirect('company_choice')
 
         # Get business profile
         business_profile = BusinessProfile.objects.filter(
@@ -527,17 +584,39 @@ def join_company_with_nda(request):
             messages.error(request, "Company profile not found")
             return redirect('company_choice')
 
+        # Check if user is already a member
+        already_member = UserBusinessProfile.objects.filter(
+            user=request.user,
+            business_profile=business_profile
+        ).exists()
+        
+        if already_member:
+            logger.info(f"User {request.user.email} is already a member of company {business_profile.company_name}")
+            # Clean up session data
+            if 'invitation_info' in request.session:
+                del request.session['invitation_info']
+            if 'pending_company_join' in request.session:
+                del request.session['pending_company_join']
+            messages.info(request, f"You are already a member of {business_profile.company_name}")
+            return redirect('home')
+
         with transaction.atomic():
             # Mark NDA as signed
             request.user.nda_signed = True
             request.user.save()
             
-            # Create UserBusinessProfile
-            UserBusinessProfile.objects.create(
-                user=request.user,
-                business_profile=business_profile,
-                role=UserBusinessProfile.UserRole.MEMBER
-            )
+            try:
+                # Create UserBusinessProfile
+                UserBusinessProfile.objects.create(
+                    user=request.user,
+                    business_profile=business_profile,
+                    role=UserBusinessProfile.UserRole.MEMBER
+                )
+            except Exception as e:
+                logger.warning(f"Failed to create UserBusinessProfile: {str(e)}")
+                # If it fails due to duplicate, just proceed
+                if "duplicate key value" not in str(e):
+                    raise
 
             # Update all access permissions for this email
             DocumentAccess.objects.filter(
@@ -552,14 +631,16 @@ def join_company_with_nda(request):
             request.user.is_onboarding_completed = True
             request.user.save()
 
-            # Clear session data
+            # Clean up session data
             if 'invitation_info' in request.session:
                 del request.session['invitation_info']
+            if 'pending_company_join' in request.session:
+                del request.session['pending_company_join']
 
             messages.success(request, f"Successfully joined {business_profile.company_name}")
             return redirect('home')
 
     except Exception as e:
-        logger.error(f"Error joining company: {str(e)}")
+        logger.error(f"Error joining company: {str(e)}", exc_info=True)
         messages.error(request, "An error occurred while joining the company")
-        return redirect('company_choice') 
+        return redirect('company_choice')
