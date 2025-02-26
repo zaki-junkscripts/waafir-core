@@ -12,6 +12,7 @@ from django.utils import timezone
 import os
 from django.conf import settings
 from django.http import Http404
+from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
 
@@ -944,27 +945,28 @@ def get_document_details(request, document_id):
             logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
             raise PermissionDenied("You don't have permission to view this document")
         
-        # Get S3 pre-signed URL for preview
+        # Get S3 pre-signed URL for preview/download
         preview_url = None
         watermarked_url = None
         if document.latest_version:
             logger.debug(f"Generating presigned URL for document {document_id}")
-            success, result = generate_presigned_url(
+            success, download_url = generate_presigned_url(
                 document.latest_version.document_path,
                 expiration=3600,
                 file_name=document.document_name
             )
             if success:
+                preview_url = download_url  # Store S3 URL for download
+                
                 if document.document_type == 'application/pdf':
                     logger.info(f"Processing PDF document {document_id} for watermarking")
                     import requests
                     import tempfile
                     import os
-                    from django.conf import settings
                     from ..utils.watermark_utils import add_watermark_to_pdf
                     
                     # Download PDF content
-                    response = requests.get(result)
+                    response = requests.get(download_url)
                     if response.status_code == 200:
                         logger.debug(f"Successfully downloaded PDF content for document {document_id}")
                         # Create temp files
@@ -991,19 +993,15 @@ def get_document_details(request, document_id):
                                 temp_watermarked.name
                             )
                             
-                            # Create watermarked directory if it doesn't exist
-                            watermarked_dir = os.path.join(settings.MEDIA_ROOT, 'watermarked')
-                            os.makedirs(watermarked_dir, exist_ok=True)
+                            # Read watermarked content and serve directly
+                            with open(watermarked_path, 'rb') as f:
+                                watermarked_content = f.read()
                             
-                            # Save watermarked file with unique name
-                            watermarked_filename = f'watermarked_{document_id}_{document.document_name}'
-                            watermarked_save_path = os.path.join(watermarked_dir, watermarked_filename)
-                            with open(watermarked_path, 'rb') as src, open(watermarked_save_path, 'wb') as dst:
-                                dst.write(src.read())
+                            # Create a temporary URL for the watermarked content
+                            watermarked_url = f'/dataroom/document/{document_id}/view/'
                             
-                            # Generate URL for watermarked file
-                            watermarked_url = f'/media/watermarked/{watermarked_filename}'
-                            logger.info(f"Successfully created watermarked URL: {watermarked_url}")
+                            # Store watermarked content in cache for view endpoint
+                            cache.set(f'watermarked_pdf_{document_id}', watermarked_content, timeout=3600)
                             
                         except Exception as e:
                             logger.error(f"Error watermarking document {document_id}: {str(e)}")
@@ -1014,7 +1012,7 @@ def get_document_details(request, document_id):
                             os.unlink(temp_watermarked.name)
                             logger.debug(f"Cleaned up temporary files for document {document_id}")
                 else:
-                    preview_url = result
+                    preview_url = download_url
             else:
                 logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
         
@@ -1025,8 +1023,8 @@ def get_document_details(request, document_id):
             'size': document.size,
             'version': document.current_version,
             'last_modified': document.updated_at.isoformat(),
-            'preview_url': watermarked_url,
-            'watermarked_url': watermarked_url,
+            'preview_url': preview_url,  # S3 URL for download
+            'watermarked_url': watermarked_url,  # Temporary URL for viewing
             'owner': f"{document.owner.first_name} {document.owner.last_name}",
             'is_favorite': Favorite.objects.filter(user=request.user, document=document).exists(),
             'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
@@ -1043,6 +1041,21 @@ def get_document_details(request, document_id):
     except Exception as e:
         logger.exception(f"Error processing document {document_id}: {str(e)}")
         return JsonResponse({'error': 'Failed to process document'}, status=500)
+
+@login_required
+def view_document(request, document_id):
+    """Serve watermarked PDF from cache"""
+    try:
+        watermarked_content = cache.get(f'watermarked_pdf_{document_id}')
+        if watermarked_content:
+            response = HttpResponse(watermarked_content, content_type='application/pdf')
+            response['Content-Disposition'] = 'inline'
+            return response
+        else:
+            return HttpResponse('Document not found in cache', status=404)
+    except Exception as e:
+        logger.error(f"Error serving watermarked document {document_id}: {str(e)}")
+        return HttpResponse('Error serving document', status=500)
 
 @login_required(login_url='login')
 def get_favorites(request):

@@ -57,6 +57,7 @@ urlpatterns = [
     path('dataroom/document/<uuid:document_id>/download/', dataroom.download_document, name='download_document'),
     path('dataroom/document/<uuid:document_id>/details/', dataroom.get_document_details, name='get_document_details'),
     path('dataroom/document/<uuid:document_id>/toggle-favorite/', dataroom.toggle_favorite, name='toggle_favorite'),
+    path('dataroom/document/<uuid:document_id>/view/', dataroom.view_document, name='view_document'),
     path('dataroom/version/<uuid:version_id>/download/', dataroom.download_version, name='download_version'),
     path('dataroom/delete/<uuid:item_id>/', dataroom.delete_item, name='delete_item'),
     
