@@ -53,7 +53,8 @@ def dataroom_view(request):
     # Get documents in the current folder
     documents = Document.objects.filter(
         dataroom=dataroom,
-        parent=current_folder
+        parent=current_folder,
+        owner=request.user  # Filter by owner at database level
     ).annotate(
         is_favorite=Exists(
             Favorite.objects.filter(
@@ -66,7 +67,8 @@ def dataroom_view(request):
     # Get recent documents (max 5)
     recent_documents = Document.objects.filter(
         dataroom=dataroom,
-        is_folder=False
+        is_folder=False,
+        owner=request.user
     ).order_by('-updated_at')[:5]
     
     # Check if JSON response is requested

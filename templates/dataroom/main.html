@@ -4,7 +4,8 @@
 {% block title %}{{ dataroom.name }} - Dataroom{% endblock %}
 
 {% block extra_css %}
-<!-- Any additional CSS -->
+<!-- Only include Bootstrap Icons since Bootstrap CSS is already in base template -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
 {% endblock %}
 
 {% block content %}
@@ -13,7 +14,7 @@
 
 <div class="container-fluid py-4">
     <!-- Toast Container for Notifications -->
-    <div class="position-fixed top-0 end-0 p-3" style="z-index: 1050">
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1050">
         <div id="notification-toast" class="toast align-items-center border-0" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="d-flex">
                 <div class="toast-body d-flex align-items-center">
@@ -43,6 +44,7 @@
         </div>
     </div>
 
+    <!-- Include Dataroom-specific header -->
     {% include 'dataroom/partials/header.html' %}
     {% include 'dataroom/partials/actions_bar.html' %}
     {% include 'dataroom/partials/recent_documents.html' %}

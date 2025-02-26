@@ -1,14 +1,29 @@
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.conf import settings
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render, redirect
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from core.models import Document, DocumentAccess, CustomUser
+from core.models import Document, DocumentAccess, CustomUser, Favorite, Dataroom
+from django.db.models import Exists, OuterRef
 import uuid
+import logging
 from django.urls import reverse
+
+logger = logging.getLogger(__name__)
+
+def ensure_dataroom_exists(business_profile):
+    """Ensure a dataroom exists for the business profile"""
+    try:
+        return business_profile.dataroom
+    except Dataroom.DoesNotExist:
+        logger.info(f"Creating dataroom for business profile {business_profile.id}")
+        return Dataroom.objects.create(
+            name=f"{business_profile.company_name}'s Dataroom",
+            business_profile=business_profile
+        )
 
 
 class ShareDocumentView(APIView):
@@ -115,30 +130,165 @@ class ShareDocumentView(APIView):
 class SharedWithMeView(APIView):
     permission_classes = [IsAuthenticated]
     
-    def get(self, request):
-        # Get all documents shared with the user's email
-        access_permissions = DocumentAccess.objects.filter(
+    def get(self, request, format=None):
+        # Check if user has completed onboarding
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        
+        # If user has no business profile but has invitation info, let them proceed with onboarding
+        if not user_business_profile and request.session.get('invitation_info'):
+            return redirect('company_choice')
+        
+        # If user has no business profile, start onboarding
+        if not user_business_profile:
+            return redirect('onboarding_step_one')
+        
+        # If user hasn't signed NDA, redirect to NDA step
+        if not request.user.nda_signed:
+            return redirect('onboarding_step_two')
+        
+        # If user hasn't completed KYC/AML, redirect to that step
+        if not request.user.has_completed_kyc:
+            return redirect('onboarding_step_three')
+
+        # Get all documents shared with the user's email (both pending and accepted)
+        shared_documents = Document.objects.filter(
+            access_permissions__email=request.user.email
+        ).select_related(
+            'latest_version', 
+            'owner',
+            'dataroom'
+        ).prefetch_related(
+            'access_permissions',
+            'access_permissions__granted_by'
+        ).annotate(
+            is_favorite=Exists(
+                Favorite.objects.filter(
+                    user=request.user,
+                    document=OuterRef('pk')
+                )
+            )
+        ).distinct().order_by('-updated_at')
+
+        # If the request is for API response
+        if request.headers.get('Accept') == 'application/json':
+            documents_data = []
+            for doc in shared_documents:
+                # Get the access permission for the current user
+                access = doc.access_permissions.filter(email=request.user.email).first()
+                if access:
+                    documents_data.append({
+                        'id': str(doc.id),
+                        'name': doc.document_name,
+                        'shared_by': {
+                            'name': access.granted_by.get_full_name() or access.granted_by.email,
+                            'email': access.granted_by.email
+                        },
+                        'shared_at': access.created_at.isoformat() if access.created_at else None,
+                        'invitation_accepted': access.invitation_accepted,
+                        'permissions': {
+                            'can_edit': access.can_edit,
+                            'can_share': access.can_share,
+                            'can_download': access.can_download,
+                            'can_print': access.can_print,
+                            'can_screenshot': access.can_screenshot
+                        }
+                    })
+            return Response(documents_data)
+
+        # For template rendering
+        business_profile = user_business_profile.business_profile
+        dataroom = ensure_dataroom_exists(business_profile)
+        
+        # Prepare documents with their access permissions for the template
+        documents_with_permissions = []
+        for doc in shared_documents:
+            access = doc.access_permissions.filter(email=request.user.email).first()
+            if access:
+                doc.current_access = access  # Attach access permissions to the document
+                documents_with_permissions.append(doc)
+        
+        context = {
+            'dataroom': dataroom,
+            'documents': documents_with_permissions,
+            'is_shared_page': True,
+            'breadcrumbs': [('Dataroom', '/'), ('Shared with Me', None)]
+        }
+        return render(request, 'dataroom/shared.html', context)
+
+
+class AcceptInvitationView(APIView):
+    permission_classes = [IsAuthenticated]
+    
+    def post(self, request, document_id):
+        document = get_object_or_404(Document, id=document_id)
+        access = get_object_or_404(
+            DocumentAccess,
+            document=document,
             email=request.user.email,
-            invitation_accepted=True
-        ).select_related('document', 'granted_by')
+            invitation_accepted=False
+        )
         
-        shared_documents = []
-        for access in access_permissions:
-            shared_documents.append({
-                'id': str(access.document.id),
-                'name': access.document.document_name,
-                'shared_by': {
-                    'name': access.granted_by.get_full_name() or access.granted_by.email,
-                    'email': access.granted_by.email
-                },
-                'shared_at': access.created_at.isoformat(),
-                'permissions': {
-                    'can_edit': access.can_edit,
-                    'can_share': access.can_share,
-                    'can_download': access.can_download,
-                    'can_print': access.can_print,
-                    'can_screenshot': access.can_screenshot
-                }
-            })
+        # Accept the invitation
+        access.invitation_accepted = True
+        access.access_granted_user = request.user
+        access.save()
         
-        return Response(shared_documents) 
+        # Send notification to document owner
+        context = {
+            'user_name': request.user.get_full_name() or request.user.email,
+            'document_name': document.document_name
+        }
+        
+        email_body = render_to_string('emails/invitation_accepted.html', context)
+        
+        send_mail(
+            subject=f'Document invitation accepted: {document.document_name}',
+            message=email_body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[document.owner.email],
+            html_message=email_body
+        )
+        
+        return Response({
+            "message": "Invitation accepted successfully"
+        }, status=status.HTTP_200_OK)
+
+
+class RejectInvitationView(APIView):
+    permission_classes = [IsAuthenticated]
+    
+    def post(self, request, document_id):
+        document = get_object_or_404(Document, id=document_id)
+        access = get_object_or_404(
+            DocumentAccess,
+            document=document,
+            email=request.user.email,
+            invitation_accepted=False
+        )
+        
+        # Store owner email before deleting access
+        owner_email = document.owner.email
+        document_name = document.document_name
+        
+        # Delete the access permission
+        access.delete()
+        
+        # Send notification to document owner
+        context = {
+            'user_name': request.user.get_full_name() or request.user.email,
+            'document_name': document_name
+        }
+        
+        email_body = render_to_string('emails/invitation_rejected.html', context)
+        
+        send_mail(
+            subject=f'Document invitation rejected: {document_name}',
+            message=email_body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[owner_email],
+            html_message=email_body
+        )
+        
+        return Response({
+            "message": "Invitation rejected successfully"
+        }, status=status.HTTP_200_OK) 

@@ -1,0 +1,67 @@
+<!-- Document Details Modal -->
+<div class="modal fade" id="document-details-modal" tabindex="-1" aria-labelledby="document-details-modal-label" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="document-details-modal-label">Document Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="document-preview mb-3">
+                            <!-- Preview will be loaded here -->
+                        </div>
+                        <div class="document-info">
+                            <h6>Document Information</h6>
+                            <table class="table">
+                                <tbody>
+                                    <tr>
+                                        <th scope="row">Name:</th>
+                                        <td class="document-name"></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Type:</th>
+                                        <td class="document-type"></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Size:</th>
+                                        <td class="document-size"></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Owner:</th>
+                                        <td class="document-owner"></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Last Modified:</th>
+                                        <td class="document-modified"></td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row">Version:</th>
+                                        <td class="document-version"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="document-actions">
+                            <h6>Actions</h6>
+                            <div class="d-grid gap-2">
+                                <button type="button" class="btn btn-primary download-document">
+                                    <i class="bi bi-download"></i> Download
+                                </button>
+                                <button type="button" class="btn btn-outline-primary toggle-favorite">
+                                    <i class="bi bi-star"></i> <span>Add to Favorites</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div> 

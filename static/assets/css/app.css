@@ -1,4 +1,3 @@
-
 /*
 Template Name: Rocker Admin
 Author: codervent
@@ -2114,7 +2113,9 @@ input.search-control-2::placeholder {
 	align-items: center;
 	height: 60px;
 	border-left: 1px solid #f0f0f0;
-	margin-left: 1rem
+	margin-left: 1rem;
+	position: relative;
+	z-index: 1100
 }
 
 .dropdown-large {
@@ -2283,7 +2284,8 @@ input.search-control-2::placeholder {
 	box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .15);
 	border: 0 solid #e9ecef;
 	border-radius: 10px;
-	font-size: 14px
+	font-size: 14px;
+	z-index: 1200
 }
 
 .topbar .navbar .dropdown-menu {
@@ -2472,7 +2474,7 @@ input.search-control-2::placeholder {
 		left: 0;
 		background: #000;
 		opacity: .6;
-		z-index: 10;
+		z-index: 1050;
 		display: block;
 		cursor: move;
 		transition: all .2s ease-out
@@ -2510,7 +2512,7 @@ input.search-control-2::placeholder {
 		left: 340px;
 		background: #000;
 		opacity: .5;
-		z-index: 11;
+		z-index: 1050;
 		display: block;
 		cursor: move;
 		transition: all .3s ease-out
@@ -2538,7 +2540,7 @@ input.search-control-2::placeholder {
 		left: 250px;
 		background: #000;
 		opacity: .5;
-		z-index: 9;
+		z-index: 1050;
 		display: block;
 		cursor: move;
 		transition: all .3s ease-out

@@ -49,15 +49,24 @@
        
     </div>    
 	<!--end switcher-->
-	<!-- Bootstrap JS -->
-	<script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
 	<!--plugins-->
 	<script src="{% static 'assets/js/jquery.min.js' %}"></script>
+	<!-- Bootstrap JS -->
+	<script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/simplebar/js/simplebar.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/metismenu/js/metisMenu.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/perfect-scrollbar/js/perfect-scrollbar.js' %}"></script>
 	<!--app JS-->
 	<script src="{% static 'assets/js/app.js' %}"></script>
+	<script>
+	document.addEventListener('DOMContentLoaded', function() {
+		// Initialize all dropdowns
+		var dropdowns = [].slice.call(document.querySelectorAll('[data-bs-toggle="dropdown"]'));
+		dropdowns.map(function(dropdownToggle) {
+			return new bootstrap.Dropdown(dropdownToggle);
+		});
+	});
+	</script>
     {% block extra_js %}{% endblock %}
     {% include 'partials/footer.html' %}
 

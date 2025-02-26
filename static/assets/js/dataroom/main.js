@@ -151,31 +151,71 @@ $(function() {
         versionFileToUpload: null
     };
 
-    // Initialize all modals on page load
-    $('.modal').each(function() {
-        const modal = new bootstrap.Modal(this);
-        
-        // Add hidden.bs.modal event handler to clean up state
-        $(this).on('hidden.bs.modal', function() {
-            if (this.id === 'version-description-modal') {
-                state.versionFileToUpload = null;
-                $('#version-description').val('');
-                $('#version-upload').val('');
-                $('#version-upload-error').addClass('d-none').find('.error-message').text('');
-            } else if (this.id === 'version-history-modal') {
-                state.currentDocumentId = null;
-            } else if (this.id === 'create-folder-modal') {
-                $('#folder-name').val('');
-            } else if (this.id === 'delete-confirmation-modal') {
-                itemToDelete = null;
-            }
-        });
-    });
-
     // Initialize tooltips
     $('[data-bs-toggle="tooltip"]').tooltip();
 
-    // Initialize all toasts
+    // Initialize modals
+    $('.modal').modal({
+        backdrop: 'static',
+        keyboard: false,
+        show: false
+    });
+
+    // Initialize toasts
+    $('.toast').toast({
+        autohide: true,
+        delay: 3000
+    });
+
+    // Initialize dropdowns that don't already have an instance
+    $('[data-bs-toggle="dropdown"]').each(function() {
+        if (!bootstrap.Dropdown.getInstance(this)) {
+            const dropdown = new bootstrap.Dropdown(this);
+            
+            // Ensure dropdown is not blocked by overlays
+            $(this).on('show.bs.dropdown', function() {
+                $('.overlay').css('z-index', '1050');
+                $(this).closest('.user-box').css('z-index', '1100');
+            });
+            
+            // Reset z-index when dropdown is hidden
+            $(this).on('hide.bs.dropdown', function() {
+                $(this).closest('.user-box').css('z-index', '');
+            });
+        }
+    });
+
+    // Only initialize modals that don't already have an instance
+    $('.modal').each(function() {
+        if (!bootstrap.Modal.getInstance(this)) {
+            const modal = new bootstrap.Modal(this);
+            
+            // Add hidden.bs.modal event handler to clean up state
+            $(this).on('hidden.bs.modal', function() {
+                if (this.id === 'version-description-modal') {
+                    state.versionFileToUpload = null;
+                    $('#version-description').val('');
+                    $('#version-upload').val('');
+                    $('#version-upload-error').addClass('d-none').find('.error-message').text('');
+                } else if (this.id === 'version-history-modal') {
+                    state.currentDocumentId = null;
+                } else if (this.id === 'create-folder-modal') {
+                    $('#folder-name').val('');
+                } else if (this.id === 'delete-confirmation-modal') {
+                    itemToDelete = null;
+                }
+            });
+        }
+    });
+
+    // Only initialize tooltips that don't already have an instance
+    $('[data-bs-toggle="tooltip"]').each(function() {
+        if (!bootstrap.Tooltip.getInstance(this)) {
+            new bootstrap.Tooltip(this);
+        }
+    });
+
+    // Only initialize toasts that don't already have an instance
     $('.toast').each(function() {
         if (!bootstrap.Toast.getInstance(this)) {
             new bootstrap.Toast(this);
