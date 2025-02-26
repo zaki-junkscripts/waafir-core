@@ -1215,3 +1215,102 @@ $(function () {
   // Initialize everything
   initializeComponents();
 });
+
+ function loadDocumentPreview(data) {
+   const container = $('.document-preview-container');
+   console.log('Preview data:', data);
+   
+   if (data.document_type === 'application/pdf') {
+     // Use PDF.js viewer with watermarked URL
+     container.html(`
+                <div class="h-100" style="min-height: 500px;">
+                    <iframe 
+                        src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}"
+                        style="width: 100%; height: 100%; border: none;"
+                        data-document-id="${data.id}"
+                        allowfullscreen>
+                    </iframe>
+                </div>
+            `);
+     
+     // Update favorite button state
+     const $favoriteBtn = $('.favorite-btn');
+     // Store document ID on the button itself
+     $favoriteBtn.attr('onclick', `toggleFavorite('${data.id}')`);
+     $favoriteBtn.attr('data-document-id', data.id);
+     if (data.is_favorite) {
+       $favoriteBtn.find('i').removeClass('bi-star').addClass('bi-star-fill text-warning');
+       $favoriteBtn.find('span').text('Remove from favorites');
+     } else {
+       $favoriteBtn.find('i').removeClass('bi-star-fill text-warning').addClass('bi-star');
+       $favoriteBtn.find('span').text('Add to favorites');
+     }
+   } else if (data.document_type.startsWith('image/')) {
+     // Image preview
+     const img = new Image();
+     img.onload = function () {
+       container.html(`
+                    <img src="${data.preview_url}" class="img-fluid h-100 w-100" style="object-fit: contain;">
+                `);
+     };
+     img.src = data.preview_url;
+   } else {
+     // Unsupported format
+     container.html(`
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center">
+                        <i class="bi bi-file-earmark-x display-1 text-muted mb-3"></i>
+                        <p class="mb-0">Preview not available for this file type</p>
+                        <small class="text-muted">Download the file to view its contents</small>
+                    </div>
+                </div>
+            `);
+   }
+ }
+
+ // Document review modal handler
+ window.showDocumentReview = function (documentId, documentName) {
+   state.currentDocumentId = documentId;
+   const modal = new bootstrap.Modal("#document-review-modal");
+
+   // Update modal title
+   $(".document-name").text(documentName);
+
+   // Show loading state
+   $(".document-preview-container").html(`
+            <div class="d-flex align-items-center justify-content-center h-100">
+                <div class="text-center">
+                    <div class="spinner-border text-primary mb-3" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mb-0">Loading document preview...</p>
+                    <small class="text-muted">This may take a few moments...</small>
+                </div>
+            </div>
+        `);
+
+   // Show modal immediately
+   modal.show();
+
+   // Load document details with timeout and retry
+   const loadDetails = (retries = 3) => {
+     $.get(`/dataroom/document/${documentId}/details/`)
+       .done(function (data) {
+         $(".version-number").text(data.version);
+         $(".last-modified").text(
+           new Date(data.last_modified).toLocaleString()
+         );
+         updateFavoriteButton(data.is_favorite);
+         loadDocumentPreview(data);
+       })
+       .fail(function () {
+         if (retries > 0) {
+           setTimeout(() => loadDetails(retries - 1), 1000);
+         } else {
+           showNotification("Failed to load document details", "error");
+         }
+       });
+   };
+
+   loadDetails();
+ };

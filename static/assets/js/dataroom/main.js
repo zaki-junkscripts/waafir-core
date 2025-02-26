@@ -14,6 +14,26 @@ function getCookie(name) {
   return cookieValue;
 }
 
+// Utility functions
+  function showNotification(message, type = "error") {
+    const $toast = $("#notification-toast");
+    const $toastMessage = $("#toast-message");
+    const toastInstance = new bootstrap.Toast($toast[0]);
+
+    $toastMessage.text(message);
+
+    $toast.removeClass("bg-danger bg-success bg-warning text-white");
+    if (type === "error") {
+      $toast.addClass("bg-danger text-white");
+    } else if (type === "success") {
+      $toast.addClass("bg-success text-white");
+    } else if (type === "warning") {
+      $toast.addClass("bg-warning");
+    }
+
+    toastInstance.show();
+  }
+
 // Handle favorite toggling
 window.toggleFavorite = function (documentId) {
   $.ajax({
@@ -643,26 +663,36 @@ $(function () {
     return Math.floor(seconds) + " seconds";
   }
 
-  // Update loadDocumentPreview function to better handle image files
   
-
  function loadDocumentPreview(data) {
-   const container = $(".document-preview-container");
-   console.log("Preview data:", data);
-
-   if (data.document_type === "application/pdf") {
+   const container = $('.document-preview-container');
+   console.log('Preview data:', data);
+   
+   if (data.document_type === 'application/pdf') {
      // Use PDF.js viewer with watermarked URL
      container.html(`
                 <div class="h-100" style="min-height: 500px;">
                     <iframe 
-                        src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(
-                          data.watermarked_url
-                        )}"
+                        src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}"
                         style="width: 100%; height: 100%; border: none;"
+                        data-document-id="${data.id}"
                         allowfullscreen>
                     </iframe>
                 </div>
             `);
+
+     // Store current document ID in state
+     state.currentDocumentId = data.id;
+     
+     // Update favorite button state
+     const $favoriteBtn = $('.favorite-btn');
+     $favoriteBtn.attr('onclick', `toggleFavorite('${data.id}')`);
+     $favoriteBtn.attr('data-document-id', data.id);
+     
+     // Update download button with correct document ID
+     const $downloadBtn = $('#document-review-modal .download-btn');
+     $downloadBtn.attr('data-document-id', data.id);
+     $downloadBtn.attr('onclick', `downloadCurrentDocument('${data.id}')`);
    } else if (data.document_type.startsWith("image/")) {
      // Image preview
      const img = new Image();
@@ -686,21 +716,20 @@ $(function () {
    }
  }
 
- // Update favorite button state
- function updateFavoriteButton(isFavorite) {
-   const favoriteBtn = $(".favorite-btn");
-   if (isFavorite) {
-     favoriteBtn.html(
-       '<i class="bi bi-star-fill me-2"></i><span>Remove from favorites</span>'
-     );
-     favoriteBtn.addClass("active");
-   } else {
-     favoriteBtn.html(
-       '<i class="bi bi-star me-2"></i><span>Add to favorites</span>'
-     );
-     favoriteBtn.removeClass("active");
-   }
- }
+  function updateFavoriteButton(isFavorite) {
+    const favoriteBtn = $(".favorite-btn");
+    if (isFavorite) {
+      favoriteBtn.html(
+        '<i class="bi bi-star-fill me-2"></i><span>Remove from favorites</span>'
+      );
+      favoriteBtn.addClass("active");
+    } else {
+      favoriteBtn.html(
+        '<i class="bi bi-star me-2"></i><span>Add to favorites</span>'
+      );
+      favoriteBtn.removeClass("active");
+    }
+  }
 
  // Document review modal handler
  window.showDocumentReview = function (documentId, documentName) {
@@ -718,12 +747,10 @@ $(function () {
                         <span class="visually-hidden">Loading...</span>
                     </div>
                     <p class="mb-0">Loading document preview...</p>
-                    <small class="text-muted">This may take a few moments...</small>
                 </div>
             </div>
         `);
 
-   // Show modal immediately
    modal.show();
 
    // Load document details with timeout and retry
@@ -734,7 +761,7 @@ $(function () {
          $(".last-modified").text(
            new Date(data.last_modified).toLocaleString()
          );
-         updateFavoriteButton(data.is_favorite);
+        //  updateFavoriteButton(data.is_favorite);
          loadDocumentPreview(data);
        })
        .fail(function () {
@@ -1065,25 +1092,6 @@ $(function () {
       });
   }
 
-  // Utility functions
-  function showNotification(message, type = "error") {
-    const $toast = $("#notification-toast");
-    const $toastMessage = $("#toast-message");
-    const toastInstance = new bootstrap.Toast($toast[0]);
-
-    $toastMessage.text(message);
-
-    $toast.removeClass("bg-danger bg-success bg-warning text-white");
-    if (type === "error") {
-      $toast.addClass("bg-danger text-white");
-    } else if (type === "success") {
-      $toast.addClass("bg-success text-white");
-    } else if (type === "warning") {
-      $toast.addClass("bg-warning");
-    }
-
-    toastInstance.show();
-  }
 
   function getCurrentPath() {
     const urlParams = new URLSearchParams(window.location.search);
@@ -1165,6 +1173,13 @@ $(function () {
       const itemId = $(this).data("item-id");
       showDeleteConfirmation(itemId);
     });
+
+    // Use event delegation for dynamically added elements
+    $(document).on('click', '.review-doc-btn', function() {
+        const documentId = $(this).data('document-id');
+        const documentName = $(this).data('document-name');
+        showDocumentReview(documentId, documentName);
+    });
   }
 
   // File Upload Functions
@@ -1211,6 +1226,30 @@ $(function () {
             `);
     }
   }
+
+  // Update the download function to use the passed document ID
+  window.downloadCurrentDocument = function(documentId) {
+    if (!documentId) {
+      documentId = state.currentDocumentId;
+    }
+    if (!documentId) {
+      showNotification('Could not determine document ID', 'error');
+      return;
+    }
+    // First get the download URL from the server
+    $.get(`/dataroom/document/${documentId}/download/`)
+        .done(function(response) {
+            if (response && response.download_url) {
+                // Open the presigned URL in a new tab
+                window.open(response.download_url, '_blank');
+            } else {
+                showNotification('Download URL not available', 'error');
+            }
+        })
+        .fail(function() {
+            showNotification('Failed to get download URL', 'error');
+        });
+  };
 
   // Initialize everything
   initializeComponents();

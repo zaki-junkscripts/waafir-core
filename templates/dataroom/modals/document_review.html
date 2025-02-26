@@ -8,22 +8,21 @@
                     <p class="text-muted mb-0 small">Version <span class="version-number"></span></p>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <button type="button" 
+                    {% comment %} <button type="button" 
                             class="btn btn-light d-flex align-items-center px-3 favorite-btn"
                             onclick="toggleFavorite(currentDocumentId)">
                         <i class="bi bi-star me-2"></i>
                         <span>Add to favorites</span>
-                    </button>
+                    </button> {% endcomment %}
                     <button type="button" 
-                            class="btn btn-light d-flex align-items-center px-3"
+                            class="btn btn-primary download-btn" 
                             onclick="downloadCurrentDocument()">
-                        <i class="bi bi-download me-2"></i>
-                        Download
+                        <i class="bi bi-download"></i> Download
                     </button>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
             </div>
-            <div class="modal-body p-0">
+            <div class="modal-body pt-4">
                 <div class="document-preview-container bg-light" style="height: 70vh; min-height: 500px;">
                     <!-- Document preview will be loaded here -->
                 </div>
