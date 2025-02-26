@@ -46,6 +46,7 @@ def convert_to_pdf(file_path, output_dir=None):
         conversion_command = [
             '/usr/bin/libreoffice',  # Using snap path directly
             '--headless',
+            '--infilter=CSV:44,34,76,1',  # CSV settings: 44=comma, 34=quote, 76=newline
             '--convert-to', 'pdf',
             '--outdir', output_dir,
             input_file
@@ -54,7 +55,7 @@ def convert_to_pdf(file_path, output_dir=None):
         process = subprocess.run(conversion_command, 
                                capture_output=True, 
                                text=True,
-                               env={'HOME': tempfile.gettempdir()})
+                               env={'HOME': tempfile.gettempdir(), 'PATH': '/usr/bin:/bin'})
         
         if process.returncode != 0:
             raise Exception(f"LibreOffice conversion failed: {process.stderr}")

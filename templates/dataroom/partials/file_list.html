@@ -31,7 +31,7 @@
                                 {% else %}
                                 <div class="ms-3">
                                     <span class="fw-medium text-dark">{{ doc.document_name }}</span>
-                                    <div class="small text-muted">{{ doc.document_type|slice:"12:" }}</div>
+                                    <div class="small text-muted">{{ doc.document_type }}</div>
                                 </div>
                                 {% endif %}
                             </div>
@@ -41,7 +41,7 @@
                                 {% if doc.is_folder %}
                                 Folder
                                 {% else %}
-                                {{ doc.document_type|slice:"12:" }}
+                                {{ doc.document_type }}
                                 {% endif %}
                             </span>
                         </td>

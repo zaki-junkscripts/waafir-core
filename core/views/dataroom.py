@@ -13,7 +13,7 @@ import os
 from django.conf import settings
 from django.http import Http404
 from django.core.cache import cache
-from ..utils.watermark_utils import add_watermark_to_pdf
+from ..utils.watermark_utils import add_watermark_to_pdf, watermark_image
 from ..utils.document_converter import convert_to_pdf
 
 logger = logging.getLogger(__name__)
@@ -280,7 +280,7 @@ def upload_document(request):
             'is_new_version': True
         })
     
-    # Get file extension and simplify document type
+    # Get file extension
     file_ext = file.name.split('.')[-1].lower() if '.' in file.name else ''
     
     # Map common file extensions to simplified types
@@ -289,8 +289,8 @@ def upload_document(request):
         'xls': 'application/xlsx',
         'docx': 'application/docx',
         'doc': 'application/docx',
-        'txt': 'application/txt',
-        'csv': 'application/csv',
+        'txt': 'text/plain',
+        'csv': 'text/csv',
         'pdf': 'application/pdf',
         'png': 'image/png',
         'jpg': 'image/jpeg',
@@ -372,8 +372,25 @@ def upload_new_version(request, document_id):
     
     file = request.FILES['file']
     
+    # Get file extension
+    file_ext = file.name.split('.')[-1].lower() if '.' in file.name else ''
+    
+    # Map file extensions to document types
+    document_type = {
+        'xlsx': 'application/xlsx',
+        'xls': 'application/xlsx',
+        'docx': 'application/docx',
+        'doc': 'application/docx',
+        'txt': 'text/plain',
+        'csv': 'text/csv',
+        'pdf': 'application/pdf',
+        'png': 'image/png',
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg'
+    }.get(file_ext, file.content_type)
+    
     # Validate file type and name
-    if file.content_type != document.document_type:
+    if document_type != document.document_type:
         return JsonResponse({'error': 'New version must be the same file type as the original document'}, status=400)
     
     if file.name != document.document_name:
@@ -978,7 +995,7 @@ def get_document_details(request, document_id):
                 preview_url = download_url  # Store S3 URL for download
                 
                 # Handle PDF, XLSX, DOCX and TXT files
-                if document.document_type in ['application/pdf', 'application/xlsx', 'application/docx', 'application/txt']:
+                if document.document_type in ['application/pdf', 'application/xlsx', 'application/docx', 'text/plain', 'text/csv', 'image/jpeg', 'image/png']:
                     logger.info(f"Processing document {document_id} for watermarking")
                     import requests
                     import tempfile
@@ -988,57 +1005,66 @@ def get_document_details(request, document_id):
                     response = requests.get(download_url)
                     if response.status_code == 200:
                         logger.debug(f"Successfully downloaded content for document {document_id}")
-                        # Create temp files
-                        file_ext = '.pdf' if document.document_type == 'application/pdf' else '.tmp'
-                        temp_original = tempfile.NamedTemporaryFile(delete=False, suffix=file_ext)
-                        temp_watermarked = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
                         
                         try:
-                            # Save original file
-                            temp_original.write(response.content)
-                            temp_original.close()
-                            
-                            # Convert to PDF if not already PDF
-                            if document.document_type != 'application/pdf':
-                                logger.debug(f"Converting document {document_id} to PDF")
-                                pdf_path = convert_to_pdf(temp_original.name)
+                            if document.document_type.startswith('image/'):
+                                # Handle images
+                                user_info = {
+                                    'name': f"{request.user.first_name} {request.user.last_name}",
+                                    'email': request.user.email,
+                                    'company': request.user.business_profiles.first().company_name if request.user.business_profiles.exists() else ''
+                                }
+                                watermarked_content = watermark_image(response.content, user_info)
                             else:
-                                pdf_path = temp_original.name
-                            
-                            # Add watermark
-                            user_info = {
-                                'name': f"{request.user.first_name} {request.user.last_name}",
-                                'email': request.user.email,
-                                'company': request.user.business_profiles.first().company_name if request.user.business_profiles.exists() else ''
-                            }
-                            
-                            logger.debug(f"Adding watermark to document {document_id} for user {request.user.email}")
-                            watermarked_path = add_watermark_to_pdf(
-                                pdf_path,
-                                "CONFIDENTIAL",
-                                user_info,
-                                temp_watermarked.name
-                            )
-                            
-                            # Read watermarked content and serve directly
-                            with open(watermarked_path, 'rb') as f:
-                                watermarked_content = f.read()
-                            
-                            # Create a temporary URL for the watermarked content
-                            watermarked_url = f'/dataroom/document/{document_id}/view/'
+                                # Handle documents (PDF, XLSX, etc.)
+                                # Create temp files
+                                file_ext = '.pdf' if document.document_type == 'application/pdf' else '.tmp'
+                                temp_original = tempfile.NamedTemporaryFile(delete=False, suffix=file_ext)
+                                temp_watermarked = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
+                                
+                                # Save original file
+                                temp_original.write(response.content)
+                                temp_original.close()
+                                
+                                # Convert to PDF if not already PDF
+                                if document.document_type != 'application/pdf':
+                                    logger.debug(f"Converting document {document_id} to PDF")
+                                    pdf_path = convert_to_pdf(temp_original.name)
+                                else:
+                                    pdf_path = temp_original.name
+                                
+                                # Add watermark
+                                user_info = {
+                                    'name': f"{request.user.first_name} {request.user.last_name}",
+                                    'email': request.user.email,
+                                    'company': request.user.business_profiles.first().company_name if request.user.business_profiles.exists() else ''
+                                }
+                                
+                                logger.debug(f"Adding watermark to document {document_id} for user {request.user.email}")
+                                watermarked_path = add_watermark_to_pdf(
+                                    pdf_path,
+                                    "CONFIDENTIAL",
+                                    user_info,
+                                    temp_watermarked.name
+                                )
+                                
+                                # Read watermarked content
+                                with open(watermarked_path, 'rb') as f:
+                                    watermarked_content = f.read()
                             
                             # Store watermarked content in cache for view endpoint
                             cache.set(f'watermarked_pdf_{document_id}', watermarked_content, timeout=3600)
                             
-                        except Exception as e:
-                            logger.error(f"Error processing document {document_id}: {str(e)}")
-                            raise
+                            # Create a temporary URL for the watermarked content
+                            watermarked_url = f'/dataroom/document/{document_id}/view/'
+                            
                         finally:
-                            # Clean up temp files
-                            os.unlink(temp_original.name)
-                            if document.document_type != 'application/pdf' and 'pdf_path' in locals():
-                                os.unlink(pdf_path)
-                            os.unlink(temp_watermarked.name)
+                            # Clean up temp files for documents
+                            if not document.document_type.startswith('image/'):
+                                os.unlink(temp_original.name)
+                                if document.document_type != 'application/pdf' and 'pdf_path' in locals():
+                                    os.unlink(pdf_path)
+                                os.unlink(temp_watermarked.name)
                             logger.debug(f"Cleaned up temporary files for document {document_id}")
                 else:
                     preview_url = download_url

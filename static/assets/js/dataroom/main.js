@@ -666,54 +666,47 @@ $(function () {
   
  function loadDocumentPreview(data) {
    const container = $('.document-preview-container');
-   console.log('Preview data:', data);
    
-   if (true) {
-     // Use PDF.js viewer with watermarked URL
-     container.html(`
-                <div class="h-100" style="min-height: 500px;">
-                    <iframe 
-                        src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}"
-                        style="width: 100%; height: 100%; border: none;"
-                        data-document-id="${data.id}"
-                        allowfullscreen>
-                    </iframe>
-                </div>
-            `);
-
-     // Store current document ID in state
-     state.currentDocumentId = data.id;
-     
-     // Update favorite button state
-     const $favoriteBtn = $('.favorite-btn');
-     $favoriteBtn.attr('onclick', `toggleFavorite('${data.id}')`);
-     $favoriteBtn.attr('data-document-id', data.id);
-     
-     // Update download button with correct document ID
-     const $downloadBtn = $('#document-review-modal .download-btn');
-     $downloadBtn.attr('data-document-id', data.id);
-     $downloadBtn.attr('onclick', `downloadCurrentDocument('${data.id}')`);
-   } else if (data.document_type.startsWith("image/")) {
-     // Image preview
-     const img = new Image();
-     img.onload = function () {
+   if (data.watermarked_url) {
+     if (data.document_type.startsWith('image/')) {
+       // For images, use img tag
        container.html(`
-                    <img src="${data.preview_url}" class="img-fluid h-100 w-100" style="object-fit: contain;">
-                `);
-     };
-     img.src = data.preview_url;
+         <img src="${data.watermarked_url}" 
+              style="max-width: 100%; max-height: 100%; object-fit: contain;"
+              class="h-100 w-100">
+       `);
+     } else {
+       // Use PDF.js viewer for documents
+       container.html(`
+         <iframe 
+             src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}"
+             style="width: 100%; height: 100%; border: none;"
+             data-document-id="${data.id}"
+             allowfullscreen>
+         </iframe>
+       `);
+     }
    } else {
-     // Unsupported format
+     // Show error message
      container.html(`
-                <div class="d-flex align-items-center justify-content-center h-100">
-                    <div class="text-center">
-                        <i class="bi bi-file-earmark-x display-1 text-muted mb-3"></i>
-                        <p class="mb-0">Preview not available for this file type</p>
-                        <small class="text-muted">Download the file to view its contents</small>
-                    </div>
-                </div>
-            `);
+       <div class="alert alert-warning">
+         Preview not available for this file type
+       </div>
+     `);
    }
+
+   // Store current document ID in state
+   state.currentDocumentId = data.id;
+   
+   // Update favorite button state
+   const $favoriteBtn = $('.favorite-btn');
+   $favoriteBtn.attr('onclick', `toggleFavorite('${data.id}')`);
+   $favoriteBtn.attr('data-document-id', data.id);
+   
+   // Update download button with correct document ID
+   const $downloadBtn = $('#document-review-modal .download-btn');
+   $downloadBtn.attr('data-document-id', data.id);
+   $downloadBtn.attr('onclick', `downloadCurrentDocument('${data.id}')`);
  }
 
   function updateFavoriteButton(isFavorite) {
