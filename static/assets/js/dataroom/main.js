@@ -668,7 +668,7 @@ $(function () {
    const container = $('.document-preview-container');
    console.log('Preview data:', data);
    
-   if (data.document_type === 'application/pdf') {
+   if (true) {
      // Use PDF.js viewer with watermarked URL
      container.html(`
                 <div class="h-100" style="min-height: 500px;">

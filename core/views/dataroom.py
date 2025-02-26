@@ -13,6 +13,8 @@ import os
 from django.conf import settings
 from django.http import Http404
 from django.core.cache import cache
+from ..utils.watermark_utils import add_watermark_to_pdf
+from ..utils.document_converter import convert_to_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -278,6 +280,23 @@ def upload_document(request):
             'is_new_version': True
         })
     
+    # Get file extension and simplify document type
+    file_ext = file.name.split('.')[-1].lower() if '.' in file.name else ''
+    
+    # Map common file extensions to simplified types
+    document_type = {
+        'xlsx': 'application/xlsx',
+        'xls': 'application/xlsx',
+        'docx': 'application/docx',
+        'doc': 'application/docx',
+        'txt': 'application/txt',
+        'csv': 'application/csv',
+        'pdf': 'application/pdf',
+        'png': 'image/png',
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg'
+    }.get(file_ext, file.content_type)
+
     # Validate file for new document
     try:
         validator = FileValidators.get_validator_for_field('document')
@@ -292,7 +311,7 @@ def upload_document(request):
         owner=request.user,
         document_name=file.name,
         parent=parent_folder,
-        document_type=file.content_type,
+        document_type=document_type,
         size=file.size
     )
     
@@ -958,25 +977,33 @@ def get_document_details(request, document_id):
             if success:
                 preview_url = download_url  # Store S3 URL for download
                 
-                if document.document_type == 'application/pdf':
-                    logger.info(f"Processing PDF document {document_id} for watermarking")
+                # Handle PDF, XLSX, DOCX and TXT files
+                if document.document_type in ['application/pdf', 'application/xlsx', 'application/docx', 'application/txt']:
+                    logger.info(f"Processing document {document_id} for watermarking")
                     import requests
                     import tempfile
                     import os
-                    from ..utils.watermark_utils import add_watermark_to_pdf
                     
-                    # Download PDF content
+                    # Download content
                     response = requests.get(download_url)
                     if response.status_code == 200:
-                        logger.debug(f"Successfully downloaded PDF content for document {document_id}")
+                        logger.debug(f"Successfully downloaded content for document {document_id}")
                         # Create temp files
-                        temp_original = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
+                        file_ext = '.pdf' if document.document_type == 'application/pdf' else '.tmp'
+                        temp_original = tempfile.NamedTemporaryFile(delete=False, suffix=file_ext)
                         temp_watermarked = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
                         
                         try:
-                            # Save original PDF
+                            # Save original file
                             temp_original.write(response.content)
                             temp_original.close()
+                            
+                            # Convert to PDF if not already PDF
+                            if document.document_type != 'application/pdf':
+                                logger.debug(f"Converting document {document_id} to PDF")
+                                pdf_path = convert_to_pdf(temp_original.name)
+                            else:
+                                pdf_path = temp_original.name
                             
                             # Add watermark
                             user_info = {
@@ -987,7 +1014,7 @@ def get_document_details(request, document_id):
                             
                             logger.debug(f"Adding watermark to document {document_id} for user {request.user.email}")
                             watermarked_path = add_watermark_to_pdf(
-                                temp_original.name,
+                                pdf_path,
                                 "CONFIDENTIAL",
                                 user_info,
                                 temp_watermarked.name
@@ -1004,11 +1031,13 @@ def get_document_details(request, document_id):
                             cache.set(f'watermarked_pdf_{document_id}', watermarked_content, timeout=3600)
                             
                         except Exception as e:
-                            logger.error(f"Error watermarking document {document_id}: {str(e)}")
+                            logger.error(f"Error processing document {document_id}: {str(e)}")
                             raise
                         finally:
                             # Clean up temp files
                             os.unlink(temp_original.name)
+                            if document.document_type != 'application/pdf' and 'pdf_path' in locals():
+                                os.unlink(pdf_path)
                             os.unlink(temp_watermarked.name)
                             logger.debug(f"Cleaned up temporary files for document {document_id}")
                 else:
