@@ -181,47 +181,93 @@ window.printDocument = function(documentId) {
     // First check if we have print permission
     $.get(`/dataroom/document/${documentId}/check-print-permission/`)
         .done(function(data) {
+            // Show document review modal first
             showDocumentReview(documentId, data.document_name);
             
             // Get the preview container
             const previewContainer = $('.document-preview-container');
             
-            // Create a loading indicator
-            const loadingIndicator = $('<div class="text-center mt-4"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Loading document for printing...</p></div>');
-            previewContainer.prepend(loadingIndicator);
-            
-            // Function to check if document is loaded
-            const checkDocumentLoaded = () => {
-                const iframe = previewContainer.find('iframe');
-                const img = previewContainer.find('img');
-                
-                if (iframe.length > 0) {
-                    // For PDFs in iframe
-                    iframe.on('load', function() {
+            // Add loading indicator without clearing existing content
+            const loadingIndicator = $('<div class="position-absolute w-100 h-100 d-flex align-items-center justify-content-center bg-white bg-opacity-75" style="top: 0; left: 0; z-index: 1000;"><div class="text-center"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Loading document for printing...</p></div></div>');
+            previewContainer.append(loadingIndicator);
+
+            // Load document details to get preview URL and document type
+            $.get(`/dataroom/document/${documentId}/details/`)
+                .done(function(documentData) {
+                    if (!documentData.preview_url) {
+                        loadingIndicator.remove();
+                        showNotification('Document preview not available for printing');
+                        return;
+                    }
+
+                    // Function to handle print after document is loaded
+                    const triggerPrint = () => {
                         loadingIndicator.remove();
                         setTimeout(() => {
                             window.print();
                         }, 500);
-                    });
-                } else if (img.length > 0) {
-                    // For images
-                    img.on('load', function() {
-                        loadingIndicator.remove();
-                        setTimeout(() => {
-                            window.print();
-                        }, 500);
-                    });
-                } else {
-                    // For other document types or if preview is not available
+                    };
+
+                    // Check if preview is already loaded
+                    const existingPreview = previewContainer.find('iframe, img');
+                    if (existingPreview.length > 0) {
+                        // Preview already exists, just trigger print
+                        triggerPrint();
+                        return;
+                    }
+
+                    if (documentData.document_type.startsWith('image/')) {
+                        // For images
+                        const img = $('<img>', {
+                            src: documentData.preview_url,
+                            class: 'img-fluid',
+                            alt: 'Document preview'
+                        });
+                        previewContainer.append(img);
+                        
+                        if (img[0].complete) {
+                            triggerPrint();
+                        } else {
+                            img.on('load', triggerPrint);
+                        }
+                    } else if (documentData.document_type === 'application/pdf') {
+                        // For PDFs
+                        const iframe = $('<iframe>', {
+                            src: documentData.preview_url,
+                            style: 'width: 100%; height: 500px; border: none;'
+                        });
+                        previewContainer.append(iframe);
+                        
+                        iframe.on('load', function() {
+                            if (this.contentDocument?.readyState === 'complete') {
+                                triggerPrint();
+                            }
+                        });
+                    } else {
+                        // For other document types that might be previewable
+                        if (documentData.watermarked_url) {
+                            const iframe = $('<iframe>', {
+                                src: documentData.watermarked_url,
+                                style: 'width: 100%; height: 500px; border: none;'
+                            });
+                            previewContainer.append(iframe);
+                            
+                            iframe.on('load', function() {
+                                triggerPrint();
+                            });
+                        } else {
+                            loadingIndicator.remove();
+                            showNotification('Document preview not available for this file type');
+                            setTimeout(() => {
+                                window.print();
+                            }, 500);
+                        }
+                    }
+                })
+                .fail(function() {
                     loadingIndicator.remove();
-                    setTimeout(() => {
-                        window.print();
-                    }, 1000);
-                }
-            };
-            
-            // Start checking after a short delay to ensure modal is fully shown
-            setTimeout(checkDocumentLoaded, 300);
+                    showNotification('Failed to load document details');
+                });
         })
         .fail(function(xhr) {
             const errorMessage = xhr.responseJSON?.error || 'Failed to check print permissions';
@@ -230,30 +276,47 @@ window.printDocument = function(documentId) {
 };
 
 window.showShareModal = function(documentId, documentName) {
-    // Use existing permissions from state
-    if (!state.documentPermissions.can_share && !state.documentPermissions.is_owner) {
-        const reason = !state.documentPermissions.can_share ? "share permission denied" : "not the owner";
-        showNotification(`You don't have permission to share this document (${reason})`, "error");
-        return;
-    }
-    
-    state.currentDocumentId = documentId;
-    state.currentDocumentName = documentName;
-    
-    // Set the document ID in the hidden input
-    $('#share-document-id').val(documentId);
-    
-    // Update modal title and document name
-    $('.document-name').text(documentName);
-    
-    // Clear previous inputs
-    $('#share-email').val('');
-    $('#share-permissions input[type="checkbox"]').prop('checked', false);
-    $('#share-error').addClass('d-none');
-    
-    // Show the modal
-    const modal = new bootstrap.Modal('#share-modal');
-    modal.show();
+    // First fetch document details to get permissions
+    $.get(`/dataroom/document/${documentId}/details/`)
+        .done(function(details) {
+            // Set permissions with defaults if not provided
+            state.documentPermissions = {
+                can_edit: details.can_edit || false,
+                can_download: details.can_download || false,
+                can_share: details.can_share || false,
+                can_print: details.can_print || false,
+                is_owner: details.owner_id === state.currentUserId
+            };
+            
+            // Check permissions after we have them
+            if (!state.documentPermissions.can_share && !state.documentPermissions.is_owner) {
+                const reason = !state.documentPermissions.can_share ? "share permission denied" : "not the owner";
+                showNotification(`You don't have permission to share this document (${reason})`, "error");
+                return;
+            }
+            
+            state.currentDocumentId = documentId;
+            state.currentDocumentName = documentName;
+            
+            // Set the document ID in the hidden input
+            $('#share-document-id').val(documentId);
+            
+            // Update modal title and document name
+            $('.document-name').text(documentName);
+            
+            // Clear previous inputs
+            $('#share-email').val('');
+            $('#share-permissions input[type="checkbox"]').prop('checked', false);
+            $('#share-error').addClass('d-none');
+            
+            // Show the modal
+            const modal = new bootstrap.Modal('#share-modal');
+            modal.show();
+        })
+        .fail(function(xhr) {
+            const errorMessage = xhr.responseJSON?.error || "Failed to load document details";
+            showNotification(errorMessage, "error");
+        });
 };
 
 // Version history functionality

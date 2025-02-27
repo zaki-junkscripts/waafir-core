@@ -114,7 +114,7 @@
                                             </td>
                                             <td>
                                                 <span class="badge rounded-pill bg-light text-dark border">
-                                                    {{ document.document_type|slice:"12:" }}
+                                                    {{ document.document_type|slice:":"  }}
                                                 </span>
                                             </td>
                                             <td>
@@ -131,7 +131,8 @@
                                                 {% endif %}
                                             </td>
                                             <td>
-                                                <div class="d-flex gap-2">
+                                                <div class="d-flex gap-2 flex-wrap">
+                                                    <span class="badge bg-info text-dark">View</span>
                                                     {% if document.current_access.can_edit %}
                                                         <span class="badge bg-primary">Edit</span>
                                                     {% endif %}
@@ -142,7 +143,7 @@
                                                         <span class="badge bg-success">Download</span>
                                                     {% endif %}
                                                     {% if document.current_access.can_print %}
-                                                        <span class="badge bg-warning">Print</span>
+                                                        <span class="badge bg-warning text-dark">Print</span>
                                                     {% endif %}
                                                 </div>
                                             </td>
