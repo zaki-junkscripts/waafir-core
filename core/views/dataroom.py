@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse, FileResponse
 from django.db.models import Q, Exists, OuterRef
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from ..models import Dataroom, Document, DocumentVersion, DocumentAccess, CustomUser, Favorite
 from ..utils.s3_utils import upload_file_to_s3, upload_dataroom_file_to_s3, generate_presigned_url
 from ..utils.file_validators import FileValidators
@@ -1009,10 +1010,11 @@ def get_document_details(request, document_id):
                         try:
                             if document.document_type.startswith('image/'):
                                 # Handle images
+                                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
                                 user_info = {
                                     'name': f"{request.user.first_name} {request.user.last_name}",
                                     'email': request.user.email,
-                                    'company': request.user.business_profiles.first().company_name if request.user.business_profiles.exists() else ''
+                                    'company': user_business_profile.business_profile.company_name if user_business_profile else ''
                                 }
                                 watermarked_content = watermark_image(response.content, user_info)
                             else:
@@ -1034,10 +1036,11 @@ def get_document_details(request, document_id):
                                     pdf_path = temp_original.name
                                 
                                 # Add watermark
+                                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
                                 user_info = {
                                     'name': f"{request.user.first_name} {request.user.last_name}",
                                     'email': request.user.email,
-                                    'company': request.user.business_profiles.first().company_name if request.user.business_profiles.exists() else ''
+                                    'company': user_business_profile.business_profile.company_name if user_business_profile else ''
                                 }
                                 
                                 logger.debug(f"Adding watermark to document {document_id} for user {request.user.email}")
