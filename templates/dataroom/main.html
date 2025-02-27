@@ -12,19 +12,6 @@
 {% csrf_token %}
 
 <div class="container-fluid py-4">
-    <!-- Toast Container for Notifications -->
-    <div class="position-fixed bottom-0 end-0 p-3">
-        <div id="notification-toast" class="toast align-items-center border-0" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="d-flex">
-                <div class="toast-body d-flex align-items-center">
-                    <i class="bi bi-exclamation-circle text-danger me-2"></i>
-                    <span id="toast-message"></span>
-                </div>
-                <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-            </div>
-        </div>
-    </div>
-
     <!-- Upload Progress Container -->
     <div id="upload-progress-container" class="position-fixed bottom-0 end-0 p-3 d-none">
         <div class="card border-0 shadow">
