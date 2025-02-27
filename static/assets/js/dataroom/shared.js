@@ -116,63 +116,6 @@ function rejectInvitation(documentId) {
     });
 }
 
-// Handle document sharing
-function showShareModal(documentId, documentName) {
-    currentDocumentId = documentId;
-    const modal = new bootstrap.Modal('#share-document-modal');
-    
-    // Reset form
-    $('#share-email').val('');
-    $('input[type="checkbox"]').not('#can-view').prop('checked', false);
-    
-    // Update modal title to include document name
-    $('#share-document-modal-label').html(`
-        <i class="bi bi-share me-2"></i>
-        Share "${documentName}"
-    `);
-    
-    modal.show();
-}
-
-function shareDocument() {
-    const email = $('#share-email').val().trim();
-    if (!email) {
-        showNotification('Please enter an email address');
-        return;
-    }
-
-    const permissions = {
-        email: email,
-        can_download: $('#can-download').is(':checked'),
-        can_print: $('#can-print').is(':checked'),
-        can_edit: $('#can-edit').is(':checked'),
-        can_share: $('#can-share').is(':checked'),
-        can_screenshot: $('#can-screenshot').is(':checked')
-    };
-
-    $.ajax({
-        url: `/dataroom/document/${currentDocumentId}/share/`,
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': getCookie('csrftoken'),
-            'Content-Type': 'application/json'
-        },
-        data: JSON.stringify(permissions),
-        success: function(response) {
-            const message = response.is_new_user 
-                ? 'Document shared successfully. An invitation has been sent to the user.'
-                : 'Document shared successfully. The user has been notified.';
-            showNotification(message, 'success');
-            const modal = bootstrap.Modal.getInstance('#share-document-modal');
-            if (modal) modal.hide();
-        },
-        error: function(xhr) {
-            const message = xhr.responseJSON?.error || 'Failed to share document';
-            showNotification(message);
-        }
-    });
-}
-
 // Handle document favorites
 function toggleFavorite(documentId) {
     $.ajax({

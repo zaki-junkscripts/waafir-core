@@ -49,6 +49,7 @@ class ShareDocumentView(APIView):
         can_share = request.data.get('can_share', False)
         can_download = request.data.get('can_download', True)
         can_print = request.data.get('can_print', False)
+        can_screenshot = request.data.get('can_screenshot', False)
         
         if not email:
             return Response(
@@ -70,6 +71,7 @@ class ShareDocumentView(APIView):
                 'can_share': can_share,
                 'can_download': can_download,
                 'can_print': can_print,
+                'can_screenshot': can_screenshot,
                 'can_view': True,
                 'invitation_token': str(uuid.uuid4()) if not user else None,
                 'invitation_accepted': bool(user)
@@ -82,6 +84,7 @@ class ShareDocumentView(APIView):
             access.can_share = can_share
             access.can_download = can_download
             access.can_print = can_print
+            access.can_screenshot = can_screenshot
             access.save()
         
         # Send email notification/invitation

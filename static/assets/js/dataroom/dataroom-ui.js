@@ -72,6 +72,13 @@ window.shareDocument = function() {
         return;
     }
 
+    const shareButton = $('#share-document-modal .btn-primary');
+    const originalText = shareButton.text();
+    
+    // Disable button and show loading state
+    shareButton.prop('disabled', true)
+        .html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Sharing...');
+
     const permissions = {
         email: email,
         can_download: $('#can-download').is(':checked'),
@@ -90,16 +97,23 @@ window.shareDocument = function() {
         },
         data: JSON.stringify(permissions),
         success: function(response) {
+            // Close modal first
+            const modal = bootstrap.Modal.getInstance('#share-document-modal');
+            if (modal) modal.hide();
+            
+            // Show success message after modal is closed
             const message = response.is_new_user 
                 ? 'Document shared successfully. An invitation has been sent to the user.'
                 : 'Document shared successfully. The user has been notified.';
             showNotification(message, 'success');
-            const modal = bootstrap.Modal.getInstance('#share-document-modal');
-            if (modal) modal.hide();
         },
         error: function(xhr) {
             const message = xhr.responseJSON?.error || 'Failed to share document';
             showNotification(message);
+        },
+        complete: function() {
+            // Reset button state
+            shareButton.prop('disabled', false).html(originalText);
         }
     });
 };
