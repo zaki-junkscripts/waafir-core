@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .button {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>You've Been Invited to Access a Document</h2>
+        <p>Hello,</p>
+        <p><strong>{{ shared_by }}</strong> from <strong>{{ company_name }}</strong> has shared a document with you: <strong>{{ document_name }}</strong></p>
+        <p>To access this document, you'll need to create an account. Don't worry, it's quick and easy!</p>
+        <p>Once you sign up, you'll be automatically connected to {{ company_name }} and have access to the shared document.</p>
+        <a href="{{ invite_url }}" class="button">Create Account</a>
+        <div class="footer">
+            <p>This is an automated message, please do not reply to this email.</p>
+            <p>If you believe you received this invitation in error, you can safely ignore this email.</p>
+        </div>
+    </div>
+</body>
+</html> 

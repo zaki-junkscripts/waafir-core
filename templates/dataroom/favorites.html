@@ -149,6 +149,12 @@
 <!-- Include Modals -->
 {% include 'dataroom/modals/document_review.html' %}
 {% include 'dataroom/modals/version_history.html' %}
+
+{% if documents %}
+    {% include 'dataroom/includes/pagination.html' %}
+{% else %}
+    <p>No favorite documents found.</p>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}

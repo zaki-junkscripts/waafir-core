@@ -14,7 +14,7 @@
 			<!--navigation-->
 			<ul class="metismenu" id="menu">
 				<li>
-					<a href="javascript:;">
+					<a href="{% url 'home' %}">
 						<div class="parent-icon"><i class='bx bx-home-circle'></i>
 						</div>
 						<div class="menu-title">Dashboard</div>
@@ -38,7 +38,7 @@
 					<ul>
 						<li> <a href="{% url 'dataroom' %}"><i class="bx bx-right-arrow-alt"></i>Data Room</a>
 						</li>
-						<li> <a href="{% url 'dataroom' %}?path=/shared"><i class="bx bx-right-arrow-alt"></i>Shared with Me</a>
+						<li> <a href="{% url 'shared_documents' %}"><i class="bx bx-right-arrow-alt"></i>Shared with Me</a>
 						</li>
 						<li> <a href="{% url 'favorites' %}"><i class="bx bx-star"></i>Favorites</a>
 						</li>

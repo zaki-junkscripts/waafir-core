@@ -25,16 +25,17 @@ class CustomUser(AbstractUser):
         """Check if user has completed step 1 (Business Profile)"""
         if not self.pk:  # If instance hasn't been saved yet
             return False
-        return hasattr(self, 'business_profiles') and self.business_profiles.exists()
+        return self.user_business_profiles.exists()
 
     @property
     def has_completed_kyc(self):
         """Check if user has completed step 3 (KYC/AML)"""
         if not self.pk:  # If instance hasn't been saved yet
             return False
-        return (self.has_business_profile and 
-                hasattr(self.business_profiles.first(), 'kyc_aml_profiles') and 
-                self.business_profiles.first().kyc_aml_profiles.exists())
+        user_business_profile = self.user_business_profiles.select_related('business_profile').first()
+        if not user_business_profile:
+            return False
+        return hasattr(user_business_profile.business_profile, 'kyc_aml_profiles') and user_business_profile.business_profile.kyc_aml_profiles.exists()
 
     def update_onboarding_status(self):
         """Update onboarding completion status"""

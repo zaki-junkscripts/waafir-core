@@ -70,7 +70,13 @@ class Document(BaseModel):
         # Update document_path based on parent hierarchy
         self.document_path = self.full_path
         # No need to check document_file as it's handled through DocumentVersion
+        is_new = self.pk is None  # Check if this is a new document
         super().save(*args, **kwargs)
+        
+        # If this is a new document, grant owner access permissions
+        if is_new:
+            from .document_access import DocumentAccess
+            DocumentAccess.grant_owner_access(self)
 
     @property
     def icon_class(self):

@@ -82,6 +82,13 @@
                                         title="{% if doc.is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}">
                                     <i class="bi {% if doc.is_favorite %}bi-star-fill text-warning{% else %}bi-star{% endif %}" style="font-size: 14px;"></i>
                                 </button>
+                                <button onclick="showShareModal('{{ doc.id }}', '{{ doc.document_name }}')" 
+                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                        style="width: 32px; height: 32px;"
+                                        data-bs-toggle="tooltip" 
+                                        title="Share document">
+                                    <i class="bi bi-share" style="font-size: 14px;"></i>
+                                </button>
                                 {% endif %}
                                 <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
                                         style="width: 32px; height: 32px;"
@@ -105,7 +112,7 @@
                         <td colspan="5" class="text-center py-5">
                             <div class="text-muted">
                                 <i class="bi bi-folder-x display-4 d-block mb-3"></i>
-                                <p class="mb-0">This folder is empty</p>
+                                <p class="mb-0">No files found</p>
                                 <small class="text-muted">Upload files or create a new folder to get started</small>
                             </div>
                         </td>
