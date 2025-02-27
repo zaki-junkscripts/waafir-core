@@ -11,6 +11,7 @@ from django.db.models import Exists, OuterRef
 import uuid
 import logging
 from django.urls import reverse
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
 logger = logging.getLogger(__name__)
 
@@ -169,10 +170,20 @@ class SharedWithMeView(APIView):
             )
         ).distinct().order_by('-updated_at')
 
+        # Add pagination
+        page = request.GET.get('page', 1)
+        paginator = Paginator(shared_documents, 5)  # Show 5 documents per page
+        try:
+            documents_page = paginator.page(page)
+        except PageNotAnInteger:
+            documents_page = paginator.page(1)
+        except EmptyPage:
+            documents_page = paginator.page(paginator.num_pages)
+
         # If the request is for API response
         if request.headers.get('Accept') == 'application/json':
             documents_data = []
-            for doc in shared_documents:
+            for doc in documents_page:
                 # Get the access permission for the current user
                 access = doc.access_permissions.filter(email=request.user.email).first()
                 if access:
@@ -193,7 +204,13 @@ class SharedWithMeView(APIView):
                             'can_screenshot': access.can_screenshot
                         }
                     })
-            return Response(documents_data)
+            return Response({
+                'documents': documents_data,
+                'total_pages': paginator.num_pages,
+                'current_page': documents_page.number,
+                'has_next': documents_page.has_next(),
+                'has_previous': documents_page.has_previous()
+            })
 
         # For template rendering
         business_profile = user_business_profile.business_profile
@@ -201,7 +218,7 @@ class SharedWithMeView(APIView):
         
         # Prepare documents with their access permissions for the template
         documents_with_permissions = []
-        for doc in shared_documents:
+        for doc in documents_page:
             access = doc.access_permissions.filter(email=request.user.email).first()
             if access:
                 doc.current_access = access  # Attach access permissions to the document
@@ -211,7 +228,9 @@ class SharedWithMeView(APIView):
             'dataroom': dataroom,
             'documents': documents_with_permissions,
             'is_shared_page': True,
-            'breadcrumbs': [('Dataroom', '/'), ('Shared with Me', None)]
+            'breadcrumbs': [('Dataroom', '/'), ('Shared with Me', None)],
+            'page_obj': documents_page,
+            'is_paginated': True
         }
         return render(request, 'dataroom/shared.html', context)
 

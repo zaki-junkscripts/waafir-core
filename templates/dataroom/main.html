@@ -49,6 +49,15 @@
     {% include 'dataroom/partials/actions_bar.html' %}
     {% include 'dataroom/partials/recent_documents.html' %}
     {% include 'dataroom/partials/file_list.html' %}
+
+    {% if documents %}
+        <div class="documents-list">
+            <!-- Your documents listing code here -->
+        </div>
+        {% include 'dataroom/includes/pagination.html' %}
+    {% else %}
+        <p>No documents found.</p>
+    {% endif %}
 </div>
 
 <!-- Include Modals -->

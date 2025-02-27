@@ -233,13 +233,19 @@
 </div>
 
 <!-- Include Modals -->
+{% include 'dataroom/modals/document_review.html' %}
 {% include 'dataroom/modals/document_details_modal.html' %}
 {% include 'dataroom/modals/share_document.html' %}
+
+{% if documents %}
+    {% include 'dataroom/includes/pagination.html' %}
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
-<!-- Load our dataroom script -->
+<!-- Load our dataroom scripts -->
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 {% endblock %}
 
 {% block extra_js_bottom %}

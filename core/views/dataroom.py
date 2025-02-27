@@ -9,6 +9,7 @@ from ..utils.file_validators import FileValidators
 import json
 import logging
 from django.utils import timezone
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +74,16 @@ def dataroom_view(request):
     
     # Check if JSON response is requested
     if request.GET.get('format') == 'json':
+        # Add pagination for JSON response
+        page = request.GET.get('page', 1)
+        paginator = Paginator(documents, 5)  # Show 5 documents per page
+        try:
+            documents_page = paginator.page(page)
+        except PageNotAnInteger:
+            documents_page = paginator.page(1)
+        except EmptyPage:
+            documents_page = paginator.page(paginator.num_pages)
+
         documents_data = [{
             'id': str(doc.id),
             'document_name': doc.document_name,
@@ -85,16 +96,35 @@ def dataroom_view(request):
             'updated_at': doc.updated_at.isoformat() if doc.updated_at else None,
             'owner': f"{doc.owner.first_name} {doc.owner.last_name}",
             'children_count': doc.children.count() if doc.is_folder else None
-        } for doc in documents]
-        return JsonResponse({'documents': documents_data})
+        } for doc in documents_page]
+        
+        return JsonResponse({
+            'documents': documents_data,
+            'total_pages': paginator.num_pages,
+            'current_page': documents_page.number,
+            'has_next': documents_page.has_next(),
+            'has_previous': documents_page.has_previous()
+        })
+    
+    # Add pagination for template response
+    page = request.GET.get('page', 1)
+    paginator = Paginator(documents, 5)  # Show 5 documents per page
+    try:
+        documents_page = paginator.page(page)
+    except PageNotAnInteger:
+        documents_page = paginator.page(1)
+    except EmptyPage:
+        documents_page = paginator.page(paginator.num_pages)
     
     context = {
         'dataroom': dataroom,
-        'documents': documents,
+        'documents': documents_page,
         'current_path': current_path,
         'current_folder': current_folder,
         'breadcrumbs': get_breadcrumbs(current_path),
-        'recent_documents': recent_documents
+        'recent_documents': recent_documents,
+        'page_obj': documents_page,
+        'is_paginated': True
     }
     return render(request, 'dataroom/main.html', context)
 
@@ -110,11 +140,11 @@ def create_folder(request):
     if not folder_name:
         return JsonResponse({'error': 'Folder name is required'}, status=400)
     
-    business_profile = request.user.business_profiles.first()
+    business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     if not business_profile:
         return JsonResponse({'error': 'No business profile found'}, status=404)
     
-    dataroom = business_profile.dataroom
+    dataroom = business_profile.business_profile.dataroom
     
     # Find parent folder
     parent_folder = None
@@ -168,11 +198,11 @@ def upload_document(request):
     file = request.FILES['file']
     parent_path = request.POST.get('parent_path', '/').strip()
     
-    business_profile = request.user.business_profiles.first()
+    business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     if not business_profile:
         return JsonResponse({'error': 'No business profile found'}, status=404)
     
-    dataroom = business_profile.dataroom
+    dataroom = business_profile.business_profile.dataroom
     
     # Find parent folder
     parent_folder = None
@@ -209,8 +239,8 @@ def upload_document(request):
         # Upload file to S3
         success, result = upload_dataroom_file_to_s3(
             file,
-            business_profile.user_profile_type,
-            str(business_profile.id),
+            business_profile.business_profile.user_profile_type,
+            str(business_profile.business_profile.id),
             str(dataroom.id),
             existing_document.document_path
         )
@@ -264,11 +294,12 @@ def upload_document(request):
     )
     
     # Upload file to S3 with new folder structure
+    business_profile = document.dataroom.business_profile
     success, result = upload_dataroom_file_to_s3(
         file,
         business_profile.user_profile_type,
         str(business_profile.id),
-        str(dataroom.id),
+        str(document.dataroom.id),
         document.document_path
     )
     
@@ -993,10 +1024,44 @@ def favorites_view(request):
         )
     )
     
+    # Add pagination
+    page = request.GET.get('page', 1)
+    paginator = Paginator(favorites, 5)  # Show 5 documents per page
+    try:
+        favorites_page = paginator.page(page)
+    except PageNotAnInteger:
+        favorites_page = paginator.page(1)
+    except EmptyPage:
+        favorites_page = paginator.page(paginator.num_pages)
+    
+    # Check if JSON response is requested
+    if request.GET.get('format') == 'json':
+        favorites_data = [{
+            'id': str(doc.id),
+            'document_name': doc.document_name,
+            'document_type': doc.document_type,
+            'document_path': doc.document_path,
+            'icon_class': doc.icon_class,
+            'size': doc.size,
+            'version': doc.current_version,
+            'last_modified': doc.updated_at.isoformat() if doc.updated_at else None,
+            'owner': f"{doc.owner.first_name} {doc.owner.last_name}"
+        } for doc in favorites_page]
+        
+        return JsonResponse({
+            'favorites': favorites_data,
+            'total_pages': paginator.num_pages,
+            'current_page': favorites_page.number,
+            'has_next': favorites_page.has_next(),
+            'has_previous': favorites_page.has_previous()
+        })
+    
     context = {
         'dataroom': dataroom,
-        'documents': favorites,
+        'documents': favorites_page,
         'is_favorites_page': True,
-        'breadcrumbs': [('Dataroom', '/'), ('Favorites', None)]
+        'breadcrumbs': [('Dataroom', '/'), ('Favorites', None)],
+        'page_obj': favorites_page,
+        'is_paginated': True
     }
     return render(request, 'dataroom/favorites.html', context) 
