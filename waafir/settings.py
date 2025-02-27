@@ -206,24 +206,44 @@ LOGGING = {
             'class': 'logging.StreamHandler',
             'formatter': 'verbose',
         },
-    },
-    'root': {
-        'handlers': ['console'],
-        'level': 'DEBUG',
+        'file': {
+            'level': 'DEBUG',
+            'class': 'logging.FileHandler',
+            'filename': BASE_DIR / 'logs/django.log',
+            'formatter': 'verbose',
+        }
     },
     'loggers': {
         'django': {
-            'handlers': ['console'],
+            'handlers': ['console', 'file'],
             'level': 'INFO',
             'propagate': True,
         },
         'core': {
-            'handlers': ['console'],
+            'handlers': ['console', 'file'],
             'level': 'DEBUG',
             'propagate': True,
         },
-    },
+        # Reduce boto3/botocore noise
+        'boto3': {
+            'handlers': ['console', 'file'],
+            'level': 'WARNING',
+        },
+        'botocore': {
+            'handlers': ['console', 'file'],
+            'level': 'WARNING',
+        },
+        's3transfer': {
+            'handlers': ['console', 'file'],
+            'level': 'WARNING',
+        },
+    }
 }
+
+# Ensure the logs directory exists
+LOGS_DIR = BASE_DIR / 'logs'
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
+
 
 # Generate a new key if not exists - ensure it's a valid Fernet key
 def get_or_generate_fernet_key():

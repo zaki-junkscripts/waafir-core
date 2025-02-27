@@ -29,6 +29,12 @@
 	<link rel="stylesheet" href="{% static 'assets/css/dark-theme.css' %}" />
 	<link rel="stylesheet" href="{% static 'assets/css/semi-dark.css' %}" />
 	<link rel="stylesheet" href="{% static 'assets/css/header-colors.css' %}" />
+
+	<!-- PDF.js -->
+	<script src="{% static 'pdfjs/build/pdf.mjs' %}" type="module"></script>
+	<script src="{% static 'pdfjs/build/pdf.worker.mjs' %}" type="module"></script>
+	<script src="{% static 'assets/js/dataroom/pdfjs-init.js' %}" type="module"></script>
+
 	<title>{% block title %}My Django Project{% endblock %}</title>
 </head>
 

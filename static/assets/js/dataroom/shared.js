@@ -35,7 +35,8 @@ function loadDocumentPreview(previewUrl, documentType) {
     if (documentType.startsWith('image/')) {
         container.html(`<img src="${previewUrl}" class="img-fluid" alt="Document preview">`);
     } else if (documentType === 'application/pdf') {
-        container.html(`<iframe src="${previewUrl}" width="100%" height="100%" frameborder="0"></iframe>`);
+        // Use PDF.js for PDF files
+        loadPDF(previewUrl, container[0]);
     } else {
         container.html('<div class="d-flex align-items-center justify-content-center h-100"><p class="text-muted">Preview not available for this file type</p></div>');
     }

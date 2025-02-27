@@ -57,15 +57,21 @@ urlpatterns = [
     path('dataroom/document/<uuid:document_id>/download/', dataroom.download_document, name='download_document'),
     path('dataroom/document/<uuid:document_id>/details/', dataroom.get_document_details, name='get_document_details'),
     path('dataroom/document/<uuid:document_id>/toggle-favorite/', dataroom.toggle_favorite, name='toggle_favorite'),
+    path('dataroom/document/<uuid:document_id>/view/', dataroom.view_document, name='view_document'),
     path('dataroom/version/<uuid:version_id>/download/', dataroom.download_version, name='download_version'),
     path('dataroom/delete/<uuid:item_id>/', dataroom.delete_item, name='delete_item'),
     
-    # Document sharing URLs
-    path('api/documents/<uuid:document_id>/share/', ShareDocumentView.as_view(), name='share_document'),
-    path('api/documents/shared-with-me/', SharedWithMeView.as_view(), name='shared_with_me'),
-    path('api/documents/<uuid:document_id>/accept-invitation/', AcceptInvitationView.as_view(), name='accept_invitation'),
-    path('api/documents/<uuid:document_id>/reject-invitation/', RejectInvitationView.as_view(), name='reject_invitation'),
-    
-    # Company joining URLs
-    path('company/join-with-nda/', onboarding.join_company_with_nda, name='join_company_with_nda'),
+    # New dataroom routes
+    path('dataroom/document/<uuid:document_id>/share/', dataroom.share_document, name='share_document'),
+    path('dataroom/document/<uuid:document_id>/revoke-access/<uuid:user_id>/', dataroom.revoke_access, name='revoke_access'),
+    path('dataroom/document/<uuid:document_id>/update-access/', dataroom.update_access_permissions, name='update_access_permissions'),
+    path('dataroom/search/', dataroom.search_documents, name='search_documents'),
+    path('dataroom/document/<uuid:document_id>/move/', dataroom.move_document, name='move_document'),
+    path('dataroom/folder/<uuid:folder_id>/move/', dataroom.move_folder, name='move_folder'),
+    path('dataroom/document/<uuid:document_id>/rename/', dataroom.rename_item, name='rename_item'),
+    path('dataroom/document/<uuid:document_id>/toggle-encryption/', dataroom.toggle_encryption, name='toggle_encryption'),
+    path('dataroom/document/<uuid:document_id>/toggle-watermark/', dataroom.toggle_watermark, name='toggle_watermark'),
+    path('dataroom/document/<uuid:document_id>/toggle-favorite/', dataroom.toggle_favorite, name='toggle_favorite'),
+    path('dataroom/favorites/', dataroom.get_favorites, name='get_favorites'),
+    path('media/watermarked/<str:filename>', dataroom.serve_pdf, name='serve_pdf'),
 ]

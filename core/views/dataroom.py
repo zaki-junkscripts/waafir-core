@@ -1,15 +1,21 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse, FileResponse
 from django.db.models import Q, Exists, OuterRef
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from ..models import Dataroom, Document, DocumentVersion, DocumentAccess, CustomUser, Favorite
 from ..utils.s3_utils import upload_file_to_s3, upload_dataroom_file_to_s3, generate_presigned_url
 from ..utils.file_validators import FileValidators
 import json
 import logging
 from django.utils import timezone
-from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+import os
+from django.conf import settings
+from django.http import Http404
+from django.core.cache import cache
+from ..utils.watermark_utils import add_watermark_to_pdf, watermark_image
+from ..utils.document_converter import convert_to_pdf
 
 logger = logging.getLogger(__name__)
 
@@ -275,6 +281,23 @@ def upload_document(request):
             'is_new_version': True
         })
     
+    # Get file extension
+    file_ext = file.name.split('.')[-1].lower() if '.' in file.name else ''
+    
+    # Map common file extensions to simplified types
+    document_type = {
+        'xlsx': 'application/xlsx',
+        'xls': 'application/xlsx',
+        'docx': 'application/docx',
+        'doc': 'application/docx',
+        'txt': 'text/plain',
+        'csv': 'text/csv',
+        'pdf': 'application/pdf',
+        'png': 'image/png',
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg'
+    }.get(file_ext, file.content_type)
+
     # Validate file for new document
     try:
         validator = FileValidators.get_validator_for_field('document')
@@ -289,7 +312,7 @@ def upload_document(request):
         owner=request.user,
         document_name=file.name,
         parent=parent_folder,
-        document_type=file.content_type,
+        document_type=document_type,
         size=file.size
     )
     
@@ -350,8 +373,25 @@ def upload_new_version(request, document_id):
     
     file = request.FILES['file']
     
+    # Get file extension
+    file_ext = file.name.split('.')[-1].lower() if '.' in file.name else ''
+    
+    # Map file extensions to document types
+    document_type = {
+        'xlsx': 'application/xlsx',
+        'xls': 'application/xlsx',
+        'docx': 'application/docx',
+        'doc': 'application/docx',
+        'txt': 'text/plain',
+        'csv': 'text/csv',
+        'pdf': 'application/pdf',
+        'png': 'image/png',
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg'
+    }.get(file_ext, file.content_type)
+    
     # Validate file type and name
-    if file.content_type != document.document_type:
+    if document_type != document.document_type:
         return JsonResponse({'error': 'New version must be the same file type as the original document'}, status=400)
     
     if file.name != document.document_name:
@@ -932,49 +972,148 @@ def get_document_details(request, document_id):
     """Get document details and preview URL"""
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has access to view
-    if document.owner != request.user and not DocumentAccess.objects.filter(
-        document=document,
-        access_granted_user=request.user,
-        can_view=True
-    ).exists():
-        raise PermissionDenied("You don't have permission to view this document")
-    
-    # Get S3 pre-signed URL for preview
-    preview_url = None
-    if document.latest_version:
-        success, result = generate_presigned_url(
-            document.latest_version.document_path,
-            expiration=3600,  # 1 hour expiration
-            file_name=document.document_name
-        )
-        if success:
-            preview_url = result
-        else:
-            logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
-    
-    # Check if document is favorited by the user
-    is_favorite = Favorite.objects.filter(
-        user=request.user,
-        document=document
-    ).exists()
-    
-    return JsonResponse({
-        'id': str(document.id),
-        'name': document.document_name,
-        'document_type': document.document_type,
-        'size': document.size,
-        'version': document.current_version,
-        'last_modified': document.updated_at.isoformat(),
-        'preview_url': preview_url,
-        'owner': f"{document.owner.first_name} {document.owner.last_name}",
-        'is_favorite': is_favorite,
-        'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
+    try:
+        # Check if user has access to view
+        if document.owner != request.user and not DocumentAccess.objects.filter(
             document=document,
             access_granted_user=request.user,
-            can_edit=True
-        ).exists()
-    })
+            can_view=True
+        ).exists():
+            logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
+            raise PermissionDenied("You don't have permission to view this document")
+        
+        # Get S3 pre-signed URL for preview/download
+        preview_url = None
+        watermarked_url = None
+        if document.latest_version:
+            logger.debug(f"Generating presigned URL for document {document_id}")
+            success, download_url = generate_presigned_url(
+                document.latest_version.document_path,
+                expiration=3600,
+                file_name=document.document_name
+            )
+            if success:
+                preview_url = download_url  # Store S3 URL for download
+                
+                # Handle PDF, XLSX, DOCX and TXT files
+                if document.document_type in ['application/pdf', 'application/xlsx', 'application/docx', 'text/plain', 'text/csv', 'image/jpeg', 'image/png']:
+                    logger.info(f"Processing document {document_id} for watermarking")
+                    import requests
+                    import tempfile
+                    import os
+                    
+                    # Download content
+                    response = requests.get(download_url)
+                    if response.status_code == 200:
+                        logger.debug(f"Successfully downloaded content for document {document_id}")
+                        
+                        try:
+                            if document.document_type.startswith('image/'):
+                                # Handle images
+                                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                                user_info = {
+                                    'name': f"{request.user.first_name} {request.user.last_name}",
+                                    'email': request.user.email,
+                                    'company': user_business_profile.business_profile.company_name if user_business_profile else ''
+                                }
+                                watermarked_content = watermark_image(response.content, user_info)
+                            else:
+                                # Handle documents (PDF, XLSX, etc.)
+                                # Create temp files
+                                file_ext = '.pdf' if document.document_type == 'application/pdf' else '.tmp'
+                                temp_original = tempfile.NamedTemporaryFile(delete=False, suffix=file_ext)
+                                temp_watermarked = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
+                                
+                                # Save original file
+                                temp_original.write(response.content)
+                                temp_original.close()
+                                
+                                # Convert to PDF if not already PDF
+                                if document.document_type != 'application/pdf':
+                                    logger.debug(f"Converting document {document_id} to PDF")
+                                    pdf_path = convert_to_pdf(temp_original.name)
+                                else:
+                                    pdf_path = temp_original.name
+                                
+                                # Add watermark
+                                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                                user_info = {
+                                    'name': f"{request.user.first_name} {request.user.last_name}",
+                                    'email': request.user.email,
+                                    'company': user_business_profile.business_profile.company_name if user_business_profile else ''
+                                }
+                                
+                                logger.debug(f"Adding watermark to document {document_id} for user {request.user.email}")
+                                watermarked_path = add_watermark_to_pdf(
+                                    pdf_path,
+                                    "CONFIDENTIAL",
+                                    user_info,
+                                    temp_watermarked.name
+                                )
+                                
+                                # Read watermarked content
+                                with open(watermarked_path, 'rb') as f:
+                                    watermarked_content = f.read()
+                            
+                            # Store watermarked content in cache for view endpoint
+                            cache.set(f'watermarked_pdf_{document_id}', watermarked_content, timeout=3600)
+                            
+                            # Create a temporary URL for the watermarked content
+                            watermarked_url = f'/dataroom/document/{document_id}/view/'
+                            
+                        finally:
+                            # Clean up temp files for documents
+                            if not document.document_type.startswith('image/'):
+                                os.unlink(temp_original.name)
+                                if document.document_type != 'application/pdf' and 'pdf_path' in locals():
+                                    os.unlink(pdf_path)
+                                os.unlink(temp_watermarked.name)
+                            logger.debug(f"Cleaned up temporary files for document {document_id}")
+                else:
+                    preview_url = download_url
+            else:
+                logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
+        
+        response = JsonResponse({
+            'id': str(document.id),
+            'name': document.document_name,
+            'document_type': document.document_type,
+            'size': document.size,
+            'version': document.current_version,
+            'last_modified': document.updated_at.isoformat(),
+            'preview_url': preview_url,  # S3 URL for download
+            'watermarked_url': watermarked_url,  # Temporary URL for viewing
+            'owner': f"{document.owner.first_name} {document.owner.last_name}",
+            'is_favorite': Favorite.objects.filter(user=request.user, document=document).exists(),
+            'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
+                document=document,
+                access_granted_user=request.user,
+                can_edit=True
+            ).exists()
+        })
+        
+        # Allow iframe embedding for this response
+        response['X-Frame-Options'] = 'SAMEORIGIN'
+        return response
+        
+    except Exception as e:
+        logger.exception(f"Error processing document {document_id}: {str(e)}")
+        return JsonResponse({'error': 'Failed to process document'}, status=500)
+
+@login_required
+def view_document(request, document_id):
+    """Serve watermarked PDF from cache"""
+    try:
+        watermarked_content = cache.get(f'watermarked_pdf_{document_id}')
+        if watermarked_content:
+            response = HttpResponse(watermarked_content, content_type='application/pdf')
+            response['Content-Disposition'] = 'inline'
+            return response
+        else:
+            return HttpResponse('Document not found in cache', status=404)
+    except Exception as e:
+        logger.error(f"Error serving watermarked document {document_id}: {str(e)}")
+        return HttpResponse('Error serving document', status=500)
 
 @login_required(login_url='login')
 def get_favorites(request):
@@ -1064,4 +1203,14 @@ def favorites_view(request):
         'page_obj': favorites_page,
         'is_paginated': True
     }
-    return render(request, 'dataroom/favorites.html', context) 
+    return render(request, 'dataroom/favorites.html', context)
+
+@login_required
+def serve_pdf(request, filename):
+    file_path = os.path.join(settings.MEDIA_ROOT, 'watermarked', filename)
+    if os.path.exists(file_path):
+        response = FileResponse(open(file_path, 'rb'), content_type='application/pdf')
+        # Add caching headers
+        response['Cache-Control'] = 'public, max-age=300'  # Cache for 5 minutes
+        return response
+    raise Http404("File not found") 
