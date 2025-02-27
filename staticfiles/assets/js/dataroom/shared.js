@@ -1,4 +1,11 @@
 let currentDocumentId = null;
+let state = {
+    currentDocumentId: null,
+    currentDocumentName: null,
+    versionFileToUpload: null,
+    documentPermissions: {},
+    currentUserId: null // Will be set from template
+};
 
 window.showDocumentReview = function(documentId, documentName) {
     currentDocumentId = documentId;
@@ -35,7 +42,8 @@ function loadDocumentPreview(previewUrl, documentType) {
     if (documentType.startsWith('image/')) {
         container.html(`<img src="${previewUrl}" class="img-fluid" alt="Document preview">`);
     } else if (documentType === 'application/pdf') {
-        container.html(`<iframe src="${previewUrl}" width="100%" height="100%" frameborder="0"></iframe>`);
+        // Use PDF.js for PDF files
+        loadPDF(previewUrl, container[0]);
     } else {
         container.html('<div class="d-flex align-items-center justify-content-center h-100"><p class="text-muted">Preview not available for this file type</p></div>');
     }
@@ -49,11 +57,15 @@ function downloadCurrentDocument() {
 
 function downloadDocument(documentId) {
     $.get(`/dataroom/document/${documentId}/download/`)
-        .done(function(data) {
-            window.location.href = data.download_url;
+        .done(function(response) {
+            if (response && response.download_url) {
+                window.open(response.download_url, '_blank');
+            } else {
+                showNotification('Download URL not available', 'error');
+            }
         })
         .fail(function() {
-            showNotification('Failed to download document');
+            showNotification('Failed to get download URL', 'error');
         });
 }
 
@@ -87,13 +99,12 @@ function acceptInvitation(documentId) {
         headers: {
             'X-CSRFToken': getCookie('csrftoken')
         },
-        success: function(response) {
+        success: function(data) {
             showNotification('Invitation accepted successfully', 'success');
-            // Reload the page to show updated status
-            window.location.reload();
+            setTimeout(() => location.reload(), 1000);
         },
         error: function() {
-            showNotification('Failed to accept invitation');
+            showNotification('Failed to accept invitation', 'error');
         }
     });
 }
@@ -105,13 +116,12 @@ function rejectInvitation(documentId) {
         headers: {
             'X-CSRFToken': getCookie('csrftoken')
         },
-        success: function(response) {
-            showNotification('Invitation rejected', 'success');
-            // Reload the page to remove the rejected document
-            window.location.reload();
+        success: function(data) {
+            showNotification('Invitation rejected successfully', 'success');
+            setTimeout(() => location.reload(), 1000);
         },
         error: function() {
-            showNotification('Failed to reject invitation');
+            showNotification('Failed to reject invitation', 'error');
         }
     });
 }
@@ -164,4 +174,410 @@ function getCookie(name) {
 // Initialize tooltips when document is ready
 $(function() {
     $('[data-bs-toggle="tooltip"]').tooltip();
+});
+
+// Handle document actions
+window.printDocument = function(documentId) {
+    // First check if we have print permission
+    $.get(`/dataroom/document/${documentId}/check-print-permission/`)
+        .done(function(data) {
+            showDocumentReview(documentId, data.document_name);
+            
+            // Get the preview container
+            const previewContainer = $('.document-preview-container');
+            
+            // Create a loading indicator
+            const loadingIndicator = $('<div class="text-center mt-4"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Loading document for printing...</p></div>');
+            previewContainer.prepend(loadingIndicator);
+            
+            // Function to check if document is loaded
+            const checkDocumentLoaded = () => {
+                const iframe = previewContainer.find('iframe');
+                const img = previewContainer.find('img');
+                
+                if (iframe.length > 0) {
+                    // For PDFs in iframe
+                    iframe.on('load', function() {
+                        loadingIndicator.remove();
+                        setTimeout(() => {
+                            window.print();
+                        }, 500);
+                    });
+                } else if (img.length > 0) {
+                    // For images
+                    img.on('load', function() {
+                        loadingIndicator.remove();
+                        setTimeout(() => {
+                            window.print();
+                        }, 500);
+                    });
+                } else {
+                    // For other document types or if preview is not available
+                    loadingIndicator.remove();
+                    setTimeout(() => {
+                        window.print();
+                    }, 1000);
+                }
+            };
+            
+            // Start checking after a short delay to ensure modal is fully shown
+            setTimeout(checkDocumentLoaded, 300);
+        })
+        .fail(function(xhr) {
+            const errorMessage = xhr.responseJSON?.error || 'Failed to check print permissions';
+            showNotification(errorMessage, 'error');
+        });
+};
+
+window.showShareModal = function(documentId, documentName) {
+    // Use existing permissions from state
+    if (!state.documentPermissions.can_share && !state.documentPermissions.is_owner) {
+        const reason = !state.documentPermissions.can_share ? "share permission denied" : "not the owner";
+        showNotification(`You don't have permission to share this document (${reason})`, "error");
+        return;
+    }
+    
+    state.currentDocumentId = documentId;
+    state.currentDocumentName = documentName;
+    
+    // Set the document ID in the hidden input
+    $('#share-document-id').val(documentId);
+    
+    // Update modal title and document name
+    $('.document-name').text(documentName);
+    
+    // Clear previous inputs
+    $('#share-email').val('');
+    $('#share-permissions input[type="checkbox"]').prop('checked', false);
+    $('#share-error').addClass('d-none');
+    
+    // Show the modal
+    const modal = new bootstrap.Modal('#share-modal');
+    modal.show();
+};
+
+// Version history functionality
+window.showVersionHistory = function(documentId) {
+    state.currentDocumentId = documentId;
+    
+    // Reset and show loading state
+    $("#version-loading").removeClass("d-none");
+    $("#version-empty").addClass("d-none");
+    $("#version-list").addClass("d-none").html('');
+    
+    // Show the modal first
+    const modal = new bootstrap.Modal("#version-history-modal");
+    modal.show();
+    
+    // Get document details first to check permissions and set name
+    $.get(`/dataroom/document/${documentId}/details/`)
+        .done(function(details) {
+            // Set document details in state
+            state.currentDocumentName = details.name;
+            
+            // Set permissions with defaults if not provided
+            state.documentPermissions = {
+                can_edit: details.can_edit || false,
+                can_download: details.can_download || false,
+                can_share: details.can_share || false,
+                can_print: details.can_print || false,
+                is_owner: details.owner_id === state.currentUserId
+            };
+            
+            // Update document name in modals
+            $(".document-name").text(details.name);
+            
+            // Show/hide upload button based on edit permission or ownership
+            if (state.documentPermissions.can_edit || state.documentPermissions.is_owner) {
+                $(".upload-version-btn").removeClass("d-none");
+            } else {
+                $(".upload-version-btn").addClass("d-none");
+            }
+            
+            // Load versions
+            loadVersionHistory(documentId);
+        })
+        .fail(function(xhr) {
+            $("#version-loading").addClass("d-none");
+            const errorMessage = xhr.responseJSON?.error || "Failed to load document details";
+            showNotification(errorMessage, "error");
+            hideVersionHistory();
+        });
+};
+
+function loadVersionHistory(documentId) {
+    $.get(`/dataroom/document/${documentId}/versions/`)
+        .done(function(data) {
+            // Hide loading state
+            $("#version-loading").addClass("d-none");
+            
+            const $versionList = $("#version-list");
+            
+            if (!data.versions || data.versions.length === 0) {
+                $("#version-empty").removeClass("d-none");
+                $versionList.addClass("d-none");
+                return;
+            }
+            
+            // Populate version list
+            $versionList.html(
+                data.versions
+                    .map(
+                        (version, index) => `
+                            <div class="p-3 border-bottom position-relative ${index === 0 ? 'bg-light' : ''}">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <div class="d-flex align-items-center">
+                                            <div class="rounded-circle ${index === 0 ? 'bg-primary' : 'bg-light'} p-2 me-3">
+                                                <i class="bi bi-clock-history ${index === 0 ? 'text-white' : 'text-muted'}"></i>
+                                            </div>
+                                            <div>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <span class="fw-semibold">Version ${version.version_number}</span>
+                                                    ${index === 0 ? '<span class="badge bg-primary">Latest</span>' : ''}
+                                                </div>
+                                                <div class="text-muted small">by ${version.uploaded_by}</div>
+                                                <div class="text-muted small">${new Date(version.upload_timestamp).toLocaleString()}</div>
+                                            </div>
+                                        </div>
+                                        ${version.description ? `
+                                            <div class="mt-3">
+                                                <p class="mb-0 text-muted">${version.description}</p>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                    <div class="ms-3">
+                                        ${state.documentPermissions.can_download ? `
+                                            <button onclick="downloadVersion('${version.id}')" 
+                                                    class="btn btn-light btn-sm rounded-3">
+                                                <i class="bi bi-download me-2"></i>
+                                                Download
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        `
+                    )
+                    .join("")
+            );
+            
+            // Show the version list
+            $versionList.removeClass("d-none");
+        })
+        .fail(function(xhr) {
+            $("#version-loading").addClass("d-none");
+            $("#version-empty").removeClass("d-none");
+            const errorMessage = xhr.responseJSON?.error || "Failed to load version history";
+            showNotification(errorMessage, "error");
+        });
+}
+
+window.hideVersionHistory = function() {
+    const modal = bootstrap.Modal.getInstance("#version-history-modal");
+    if (modal) {
+        modal.hide();
+        state.currentDocumentId = null;
+        state.currentDocumentName = null;
+    }
+};
+
+// Version upload functionality
+window.showVersionDescriptionModal = function(file) {
+    if (!state.currentDocumentId || (!state.documentPermissions.can_edit && !state.documentPermissions.is_owner)) {
+        showNotification("You don't have permission to upload new versions", "error");
+        return;
+    }
+    
+    if (file) {
+        state.versionFileToUpload = file;
+    }
+    
+    const versionModal = bootstrap.Modal.getInstance("#version-history-modal");
+    if (versionModal) versionModal.hide();
+    
+    updateFileDisplay();
+    const modal = new bootstrap.Modal("#version-description-modal");
+    modal.show();
+};
+
+function updateFileDisplay() {
+    const file = state.versionFileToUpload;
+    const $fileInfo = $("#file-info-container");
+    const $noFile = $("#no-file-container");
+    const $uploadBtn = $("#upload-version-btn");
+
+    if (file) {
+        $fileInfo.removeClass("d-none");
+        $noFile.addClass("d-none");
+        $uploadBtn.prop("disabled", false);
+
+        $("#selected-file-name").text(file.name);
+        $("#selected-file-type").text(file.type || "Unknown type");
+
+        // Update icon based on file type
+        const $icon = $("#file-type-icon");
+        $icon.removeClass().addClass("bi");
+        if (file.type.startsWith("image/")) {
+            $icon.addClass("bi-file-image text-primary");
+        } else if (file.type === "application/pdf") {
+            $icon.addClass("bi-file-pdf text-danger");
+        } else if (file.type.includes("word")) {
+            $icon.addClass("bi-file-word text-primary");
+        } else if (file.type.includes("excel") || file.type.includes("spreadsheet")) {
+            $icon.addClass("bi-file-excel text-success");
+        } else if (file.type.includes("presentation") || file.type.includes("powerpoint")) {
+            $icon.addClass("bi-file-ppt text-warning");
+        } else {
+            $icon.addClass("bi-file-earmark text-primary");
+        }
+    } else {
+        $fileInfo.addClass("d-none");
+        $noFile.removeClass("d-none");
+        $uploadBtn.prop("disabled", true);
+    }
+
+    $("#version-upload-error").addClass("d-none").find(".error-message").text("");
+    $("#version-description").val("");
+}
+
+window.changeVersionFile = function() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.onchange = function() {
+        if (this.files && this.files[0]) {
+            state.versionFileToUpload = this.files[0];
+            updateFileDisplay();
+        }
+    };
+    input.click();
+};
+
+window.removeVersionFile = function() {
+    state.versionFileToUpload = null;
+    updateFileDisplay();
+};
+
+window.proceedWithVersionUpload = function() {
+    if (!state.versionFileToUpload || !state.currentDocumentId) {
+        showNotification("No file selected for upload", "error");
+        return;
+    }
+
+    const description = $("#version-description").val().trim();
+    const formData = new FormData();
+    formData.append("file", state.versionFileToUpload);
+    formData.append("description", description);
+
+    $("#upload-version-btn").prop("disabled", true);
+    $("#version-upload-error").addClass("d-none");
+
+    $.ajax({
+        url: `/dataroom/document/${state.currentDocumentId}/upload-version/`,
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        data: formData,
+        processData: false,
+        contentType: false,
+        success: function(response) {
+            if (response.error) {
+                $("#version-upload-error")
+                    .removeClass("d-none")
+                    .find(".error-message")
+                    .text(response.error);
+                $("#upload-version-btn").prop("disabled", false);
+            } else {
+                showNotification("New version uploaded successfully!", "success");
+                const modal = bootstrap.Modal.getInstance("#version-description-modal");
+                if (modal) modal.hide();
+                
+                // Refresh version history
+                showVersionHistory(state.currentDocumentId);
+            }
+        },
+        error: function(xhr) {
+            const errorMessage = xhr.responseJSON?.error || "Failed to upload new version";
+            $("#version-upload-error")
+                .removeClass("d-none")
+                .find(".error-message")
+                .text(errorMessage);
+            $("#upload-version-btn").prop("disabled", false);
+        }
+    });
+};
+
+window.downloadVersion = function(versionId) {
+    window.location.href = `/dataroom/version/${versionId}/download/`;
+};
+
+// Initialize components
+$(function() {
+    // Handle version upload modal events
+    $('#version-description-modal').on('hidden.bs.modal', function() {
+        state.versionFileToUpload = null;
+        updateFileDisplay();
+        
+        // Show version history modal again if we still have a document selected
+        if (state.currentDocumentId) {
+            showVersionHistory(state.currentDocumentId);
+        }
+    });
+
+    // Handle version upload through the hidden input in version history modal
+    $('#version-upload').on('change', function(e) {
+        if (this.files && this.files[0]) {
+            showVersionDescriptionModal(this.files[0]);
+        }
+    });
+
+    // Handle share form submission
+    $('#share-form').on('submit', function(e) {
+        e.preventDefault();
+        
+        const documentId = $('#share-document-id').val();
+        const email = $('#share-email').val();
+        const permissions = {
+            can_edit: $('#can-edit').is(':checked'),
+            can_share: $('#can-share').is(':checked'),
+            can_download: $('#can-download').is(':checked'),
+            can_print: $('#can-print').is(':checked')
+        };
+
+        // Disable submit button
+        const submitBtn = $(this).find('button[type="submit"]');
+        submitBtn.prop('disabled', true);
+
+        $.ajax({
+            url: `/dataroom/document/${documentId}/share/`,
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            data: {
+                email: email,
+                ...permissions
+            },
+            success: function(data) {
+                showNotification('Document shared successfully', 'success');
+                const modal = bootstrap.Modal.getInstance('#share-modal');
+                modal.hide();
+            },
+            error: function(xhr) {
+                const errorMessage = xhr.responseJSON?.error || 'Failed to share document';
+                $('#share-error')
+                    .removeClass('d-none')
+                    .find('.error-message')
+                    .text(errorMessage);
+            },
+            complete: function() {
+                submitBtn.prop('disabled', false);
+            }
+        });
+    });
+
+    $('#share-modal').on('hidden.bs.modal', function() {
+        $('#share-error').addClass('d-none');
+    });
 }); 

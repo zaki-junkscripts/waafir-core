@@ -15,7 +15,7 @@
                         <span>Add to favorites</span>
                     </button> {% endcomment %}
                     <button type="button" 
-                            class="btn btn-primary download-btn" 
+                            class="btn btn-primary download-btn d-none" 
                             onclick="downloadCurrentDocument()">
                         <i class="bi bi-download"></i> Download
                     </button>
@@ -35,7 +35,7 @@
                         </div>
                         <div>
                             <button type="button" 
-                                    class="btn btn-primary px-4"
+                                    class="btn btn-primary px-4 upload-version-btn d-none"
                                     onclick="document.getElementById('version-upload').click()">
                                 <i class="bi bi-cloud-upload me-2"></i>
                                 Upload New Version
@@ -62,4 +62,7 @@
             </div>
         </div>
     </div>
-</div> 
+</div>
+
+<!-- Hidden file input for version upload -->
+<input type="file" id="version-upload" style="display: none;" /> 

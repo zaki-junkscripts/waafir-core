@@ -578,7 +578,11 @@ def share_document(request, document_id):
     document = get_object_or_404(Document, id=document_id)
     
     # Check if user has permission to share
-    if document.owner != request.user:
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_share=True
+    ).exists():
         raise PermissionDenied("You don't have permission to share this document")
     
     try:
@@ -1213,4 +1217,26 @@ def serve_pdf(request, filename):
         # Add caching headers
         response['Cache-Control'] = 'public, max-age=300'  # Cache for 5 minutes
         return response
-    raise Http404("File not found") 
+    raise Http404("File not found")
+
+@login_required(login_url='login')
+def check_print_permission(request, document_id):
+    """Check if user has permission to print a document"""
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has access to print
+    has_permission = document.owner == request.user or DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_print=True
+    ).exists()
+    
+    if not has_permission:
+        return JsonResponse({
+            'error': 'You don\'t have permission to print this document'
+        }, status=403)
+    
+    return JsonResponse({
+        'can_print': True,
+        'document_name': document.document_name
+    }) 

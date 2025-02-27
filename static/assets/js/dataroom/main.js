@@ -182,6 +182,8 @@ $(function () {
     currentDocumentId: null,
     searchTimeout: null,
     versionFileToUpload: null,
+    canPrint: undefined,
+    documentPermissions: {},
   };
 
   // Initialize tooltips
@@ -664,24 +666,52 @@ $(function () {
   }
 
   
- function loadDocumentPreview(data) {
+ function loadDocumentPreview(data, documentId) {
    const container = $('.document-preview-container');
    
    if (data.watermarked_url) {
      if (data.document_type.startsWith('image/')) {
-       // For images, use img tag
+       // For images, use img tag with print prevention
        container.html(`
+         <style>
+           ${!state.documentPermissions[documentId]?.canPrint ? `
+             @media print {
+               .document-preview-container { display: none !important; }
+               .modal-content::before {
+                 content: "Printing is not allowed for this document";
+                 display: block;
+                 text-align: center;
+                 padding: 20px;
+               }
+             }
+           ` : ''}
+         </style>
          <img src="${data.watermarked_url}" 
               style="max-width: 100%; max-height: 100%; object-fit: contain;"
-              class="h-100 w-100">
+              class="h-100 w-100"
+              ${!state.documentPermissions[documentId]?.canPrint ? 'oncontextmenu="return false;"' : ''}>
        `);
      } else {
        // Use PDF.js viewer for documents
        container.html(`
+         <style>
+           ${!state.documentPermissions[documentId]?.canPrint ? `
+             @media print {
+               .document-preview-container { display: none !important; }
+               .modal-content::before {
+                 content: "Printing is not allowed for this document";
+                 display: block;
+                 text-align: center;
+                 padding: 20px;
+               }
+             }
+           ` : ''}
+         </style>
          <iframe 
-             src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}"
+             src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}${!state.documentPermissions[documentId]?.canPrint ? '&print=false' : ''}"
              style="width: 100%; height: 100%; border: none;"
              data-document-id="${data.id}"
+             ${!state.documentPermissions[documentId]?.canPrint ? 'oncontextmenu="return false;"' : ''}
              allowfullscreen>
          </iframe>
        `);
@@ -734,16 +764,21 @@ $(function () {
 
    // Show loading state
    $(".document-preview-container").html(`
-            <div class="d-flex align-items-center justify-content-center h-100">
-                <div class="text-center">
-                    <div class="spinner-border text-primary mb-3" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
-                    <p class="mb-0">Loading document preview...</p>
-                </div>
-            </div>
-        `);
+    <div class="d-flex align-items-center justify-content-center h-100">
+      <div class="text-center">
+        <div class="spinner-border text-primary mb-3" role="status">
+          <span class="visually-hidden">Loading...</span>
+        </div>
+        <p class="mb-0">Loading document preview...</p>
+        <small class="text-muted">This may take a few moments...</small>
+      </div>
+    </div>
+  `);
 
+   // Remove any existing print prevention handlers
+   cleanupPrintPrevention();
+
+   // Show modal immediately
    modal.show();
 
    // Load document details with timeout and retry
@@ -754,8 +789,38 @@ $(function () {
          $(".last-modified").text(
            new Date(data.last_modified).toLocaleString()
          );
-        //  updateFavoriteButton(data.is_favorite);
-         loadDocumentPreview(data);
+         
+         // Show/hide buttons based on permissions
+         const downloadBtn = $(".download-btn");
+         const uploadVersionBtn = $(".upload-version-btn");
+         
+         // Show download button if user has permission
+         if (data.can_download || data.owner === true) {
+           downloadBtn.removeClass("d-none");
+         } else {
+           downloadBtn.addClass("d-none");
+         }
+         
+         // Show upload version button if user has edit permission
+         if (data.can_edit || data.owner === true) {
+           uploadVersionBtn.removeClass("d-none");
+         } else {
+           uploadVersionBtn.addClass("d-none");
+         }
+
+         // Store print permission in state for current document
+         state.documentPermissions = state.documentPermissions || {};
+         state.documentPermissions[documentId] = {
+           canPrint: data.can_print || data.owner === true
+         };
+         
+         // Add print prevention if user doesn't have print permission for this document
+         if (!state.documentPermissions[documentId].canPrint) {
+           setupPrintPrevention(documentId);
+         }
+         
+         // Load document preview
+         loadDocumentPreview(data, documentId);
        })
        .fail(function () {
          if (retries > 0) {
@@ -768,6 +833,72 @@ $(function () {
 
    loadDetails();
  };
+
+ // Function to handle print attempts
+ function handlePrintAttempt(documentId) {
+   if (!state.documentPermissions[documentId]?.canPrint) {
+     showNotification('You do not have permission to print this document', 'error');
+     return false;
+   }
+   return true;
+ }
+
+ // Function to set up print prevention for a specific document
+ function setupPrintPrevention(documentId) {
+   // Prevent keyboard shortcuts
+   $(document).on('keydown.print.' + documentId, function(e) {
+     if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+       e.preventDefault();
+       handlePrintAttempt(documentId);
+     }
+   });
+
+   // Prevent right-click menu
+   $(document).on('contextmenu.print.' + documentId, function(e) {
+     if ($(e.target).closest('.document-preview-container').length) {
+       e.preventDefault();
+     }
+   });
+
+   // Prevent print function
+   window.addEventListener('beforeprint', state.beforePrintHandler = function(e) {
+     if (!handlePrintAttempt(documentId)) {
+       e.preventDefault();
+     }
+   });
+
+   // Handle iframe messages
+   window.addEventListener('message', state.printMessageHandler = function(e) {
+     if (e.data && e.data.type === 'print') {
+       handlePrintAttempt(documentId);
+     }
+   });
+ }
+
+ // Function to clean up print prevention
+ function cleanupPrintPrevention() {
+   // Remove all document-specific print prevention handlers
+   if (state.currentDocumentId) {
+     $(document).off('keydown.print.' + state.currentDocumentId);
+     $(document).off('contextmenu.print.' + state.currentDocumentId);
+   }
+   
+   // Remove global print handlers
+   if (state.beforePrintHandler) {
+     window.removeEventListener('beforeprint', state.beforePrintHandler);
+     state.beforePrintHandler = null;
+   }
+   if (state.printMessageHandler) {
+     window.removeEventListener('message', state.printMessageHandler);
+     state.printMessageHandler = null;
+   }
+ }
+
+ // Clean up print prevention when modal is closed
+ $('#document-review-modal').on('hidden.bs.modal', function () {
+   cleanupPrintPrevention();
+   state.currentDocumentId = null;
+ });
 
   // Version handling functions
   window.showVersionHistory = function (documentId) {

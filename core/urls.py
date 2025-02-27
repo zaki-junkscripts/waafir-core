@@ -46,6 +46,9 @@ urlpatterns = [
     path('2fa/', twofactor.two_factor_verification, name='two_factor_verification'),
     path('2fa/resend/', twofactor.resend_otp, name='resend_otp'),
     
+    # API endpoints
+    path('api/documents/<uuid:document_id>/share/', ShareDocumentView.as_view(), name='api_share_document'),
+    
     # Dataroom URLs
     path('dataroom/', dataroom.dataroom_view, name='dataroom'),
     path('dataroom/favorites/', dataroom.favorites_view, name='favorites'),
@@ -58,6 +61,7 @@ urlpatterns = [
     path('dataroom/document/<uuid:document_id>/details/', dataroom.get_document_details, name='get_document_details'),
     path('dataroom/document/<uuid:document_id>/toggle-favorite/', dataroom.toggle_favorite, name='toggle_favorite'),
     path('dataroom/document/<uuid:document_id>/view/', dataroom.view_document, name='view_document'),
+    path('dataroom/document/<uuid:document_id>/check-print-permission/', dataroom.check_print_permission, name='check_print_permission'),
     path('dataroom/version/<uuid:version_id>/download/', dataroom.download_version, name='download_version'),
     path('dataroom/delete/<uuid:item_id>/', dataroom.delete_item, name='delete_item'),
     
