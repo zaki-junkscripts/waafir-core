@@ -42,11 +42,15 @@ def check_onboarding_access(view_func):
 @login_required(login_url='login')
 @check_onboarding_access
 def onboarding_step_one(request):
+    logger = logging.getLogger(__name__)
+    
     # Redirect if user has already completed this step
     if request.user.has_business_profile:
+        logger.info(f"User {request.user.email} already has business profile, redirecting to {request.user.current_onboarding_url}")
         return redirect(request.user.current_onboarding_url)
     
     if request.method == 'POST':
+        logger.info("Processing step one form submission")
         company_name = request.POST.get('company_name')
         address = request.POST.get('address')
         website = request.POST.get('website')
@@ -57,9 +61,15 @@ def onboarding_step_one(request):
         current_stage = request.POST.get('current_stage')
         user_type = request.POST.get('user_profile_type')
         
+        logger.info(f"Form data received: company_name={company_name}, address={address}, website={website}, "
+                   f"business_segment={business_segment}, countries_operated={countries_operated}, "
+                   f"team_size={team_size}, founded_date={founded_date}, current_stage={current_stage}, "
+                   f"user_type={user_type}")
+        
         # Basic validation
         if not all([company_name, address, website, business_segment, countries_operated, 
                    team_size, founded_date, current_stage, user_type]):
+            logger.warning("Missing required fields")
             messages.error(request, 'All fields are required.')
             return render(request, 'onboarding/step_one.html')
         
@@ -69,7 +79,9 @@ def onboarding_step_one(request):
             BusinessProfile.UserProfileType.STARTUP.value
         }
         
+        logger.info(f"Valid user types: {valid_types}")
         if user_type not in valid_types:
+            logger.warning(f"Invalid user type: {user_type}")
             messages.error(request, 'Invalid user type selected.')
             return render(request, 'onboarding/step_one.html')
         
@@ -78,9 +90,10 @@ def onboarding_step_one(request):
             founded_date = datetime.strptime(founded_date, '%Y-%m-%d').date()
             team_size = int(team_size)
             
+            logger.info("Creating business profile")
             # Create business profile
             business_profile = BusinessProfile.objects.create(
-                user=request.user,
+                owner=request.user,  # Only use owner, not user
                 company_name=company_name,
                 address=address,
                 website=website,
@@ -92,16 +105,33 @@ def onboarding_step_one(request):
                 user_profile_type=user_type
             )
 
+            logger.info(f"Business profile created with ID: {business_profile.id}")
+
+            # Create UserBusinessProfile for owner
+            UserBusinessProfile.objects.create(
+                user=request.user,
+                business_profile=business_profile,
+                role=UserBusinessProfile.UserRole.OWNER
+            )
+            logger.info("Created UserBusinessProfile with owner role")
+
             # Create dataroom for the business profile
-            Dataroom.objects.create(
+            dataroom = Dataroom.objects.create(
                 name=f"{company_name}'s Dataroom",
                 business_profile=business_profile
             )
+            logger.info(f"Dataroom created with ID: {dataroom.id}")
             
+            logger.info("Redirecting to step two")
             return redirect('onboarding_step_two')
             
         except (ValueError, TypeError) as e:
+            logger.error(f"Error creating business profile - ValueError/TypeError: {str(e)}")
             messages.error(request, 'Invalid data provided. Please check your inputs.')
+            return render(request, 'onboarding/step_one.html')
+        except Exception as e:
+            logger.error(f"Unexpected error creating business profile: {str(e)}", exc_info=True)
+            messages.error(request, 'An unexpected error occurred. Please try again.')
             return render(request, 'onboarding/step_one.html')
     
     context = {
@@ -185,6 +215,13 @@ def onboarding_step_three(request):
             'shareholder_phones': request.POST.getlist('shareholder_phones[]'),
         }
         
+        # Get the business profile using owner field instead of user
+        try:
+            business_profile = BusinessProfile.objects.get(owner=request.user)
+        except BusinessProfile.DoesNotExist:
+            messages.error(request, 'Business profile not found.')
+            return redirect('onboarding_step_one')
+            
         # Validate required fields
         required_fields = {
             'registration_country_id': 'Registration Country',
@@ -209,7 +246,6 @@ def onboarding_step_three(request):
         
         # Store S3 URLs for uploaded files
         s3_urls = {}
-        business_profile = BusinessProfile.objects.get(user=request.user)
         profile_type = business_profile.user_profile_type
         business_profile_id = str(business_profile.id)
         

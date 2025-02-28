@@ -671,47 +671,34 @@ $(function () {
    
    if (data.watermarked_url) {
      if (data.document_type.startsWith('image/')) {
-       // For images, use img tag with print prevention
        container.html(`
          <style>
            ${!state.documentPermissions[documentId]?.canPrint ? `
              @media print {
                .document-preview-container { display: none !important; }
-               .modal-content::before {
-                 content: "Printing is not allowed for this document";
-                 display: block;
-                 text-align: center;
-                 padding: 20px;
-               }
              }
            ` : ''}
          </style>
          <img src="${data.watermarked_url}" 
               style="max-width: 100%; max-height: 100%; object-fit: contain;"
               class="h-100 w-100"
-              ${!state.documentPermissions[documentId]?.canPrint ? 'oncontextmenu="return false;"' : ''}>
+              oncontextmenu="return false;">
        `);
      } else {
-       // Use PDF.js viewer for documents
        container.html(`
          <style>
            ${!state.documentPermissions[documentId]?.canPrint ? `
              @media print {
                .document-preview-container { display: none !important; }
-               .modal-content::before {
-                 content: "Printing is not allowed for this document";
-                 display: block;
-                 text-align: center;
-                 padding: 20px;
-               }
              }
            ` : ''}
          </style>
          <iframe 
-             src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}${!state.documentPermissions[documentId]?.canPrint ? '&print=false' : ''}"
+             src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}${!state.documentPermissions[documentId]?.canPrint ? '&print=false' : ''}&select=false&copy=false"
              style="width: 100%; height: 100%; border: none;"
              data-document-id="${data.id}"
-             ${!state.documentPermissions[documentId]?.canPrint ? 'oncontextmenu="return false;"' : ''}
+             oncontextmenu="return false;"
+             class="secure-pdf-viewer"
              allowfullscreen>
          </iframe>
        `);
