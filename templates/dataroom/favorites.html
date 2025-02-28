@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Favorites - Dataroom{% endblock %}
+
+{% block content %}
+<!-- Add CSRF Token input -->
+{% csrf_token %}
+
+<div class="container-fluid py-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0 fw-semibold">
+                            <i class="bi bi-star-fill text-warning me-2"></i>
+                            Favorite Documents
+                        </h4>
+                        <a href="{% url 'dataroom' %}" class="btn btn-light">
+                            <i class="bi bi-arrow-left me-2"></i>
+                            Back to Dataroom
+                        </a>
+                    </div>
+                    <!-- Breadcrumb Navigation -->
+                    <nav aria-label="breadcrumb" class="mt-2">
+                        <ol class="breadcrumb mb-0">
+                            {% for name, path in breadcrumbs %}
+                            <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
+                                {% if not forloop.last %}
+                                <a href="{% if path %}?path={{ path }}{% else %}{% url 'dataroom' %}{% endif %}" class="text-decoration-none">{{ name }}</a>
+                                {% else %}
+                                {{ name }}
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ol>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- File List -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+                    {% include 'dataroom/partials/file_search.html' %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 file-list-table">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th class="border-0 ps-4" style="width: 40%;">Name</th>
+                                    <th class="border-0" style="width: 15%;">Type</th>
+                                    <th class="border-0" style="width: 15%;">Size</th>
+                                    <th class="border-0" style="width: 15%;">Modified</th>
+                                    <th class="border-0 text-end pe-4" style="width: 15%;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for doc in documents %}
+                                <tr>
+                                    <td class="ps-4">
+                                        <div class="d-flex align-items-center">
+                                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px;">
+                                                <i class="bi {{ doc.icon_class }}" style="font-size: 18px;"></i>
+                                            </div>
+                                            <div class="ms-3">
+                                                <span class="fw-medium text-dark">{{ doc.document_name }}</span>
+                                                <div class="small text-muted">{{ doc.document_type|slice:"12:" }}</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge rounded-pill bg-light text-dark border">
+                                            {{ doc.document_type|slice:":" }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="text-muted">{{ doc.size|filesizeformat }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="text-muted" title="{{ doc.updated_at|date:'Y-m-d H:i:s' }}">
+                                            {{ doc.updated_at|timesince }} ago
+                                        </span>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group">
+                                            <button onclick="showVersionHistory('{{ doc.id }}')" 
+                                                    class="btn btn-light d-flex align-items-center justify-content-center" 
+                                                    style="width: 32px; height: 32px;"
+                                                    data-bs-toggle="tooltip" 
+                                                    title="View version history">
+                                                <i class="bi bi-clock-history" style="font-size: 14px;"></i>
+                                            </button>
+                                            <button onclick="showDocumentReview('{{ doc.id }}', '{{ doc.document_name }}')" 
+                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                    style="width: 32px; height: 32px;"
+                                                    data-bs-toggle="tooltip" 
+                                                    title="Review document">
+                                                <i class="bi bi-eye" style="font-size: 14px;"></i>
+                                            </button>
+                                            <button onclick="toggleFavorite('{{ doc.id }}')" 
+                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
+                                                    style="width: 32px; height: 32px;"
+                                                    data-document-id="{{ doc.id }}"
+                                                    data-bs-toggle="tooltip" 
+                                                    title="Remove from favorites">
+                                                <i class="bi bi-star-fill text-warning" style="font-size: 14px;"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-5">
+                                        <div class="text-muted">
+                                            <i class="bi bi-star display-4 d-block mb-3"></i>
+                                            <p class="mb-0">No favorite documents yet</p>
+                                            <small class="text-muted">Mark documents as favorites to see them here</small>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Include Modals -->
+{% include 'dataroom/modals/document_review.html' %}
+{% include 'dataroom/modals/version_history.html' %}
+
+{% if documents %}
+    {% include 'dataroom/includes/pagination.html' %}
+{% else %}
+    <p>No favorite documents found.</p>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<!-- Load our dataroom script -->
+<script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script>
+    let currentDocumentId = null;
+
+    window.showDocumentReview = function(documentId, documentName) {
+        currentDocumentId = documentId;
+        const modal = new bootstrap.Modal('#document-review-modal');
+        
+        // Update modal title
+        $('.document-name').text(documentName);
+        
+        // Show modal
+        modal.show();
+        
+        // Load document details
+        $.get(`/dataroom/document/${documentId}/details/`)
+            .done(function(data) {
+                $('.version-number').text(data.version);
+                $('.last-modified').text(new Date(data.last_modified).toLocaleString());
+                
+                // Load document preview based on type
+                loadDocumentPreview(data.preview_url, data.document_type);
+            })
+            .fail(function() {
+                showNotification('Failed to load document details');
+            });
+    };
+
+    function loadDocumentPreview(previewUrl, documentType) {
+        const container = $('.document-preview-container');
+        
+        if (documentType.startsWith('image/')) {
+            // Image preview
+            container.html(`
+                <img src="${previewUrl}" class="img-fluid h-100 w-100" style="object-fit: contain;">
+            `);
+        } else if (documentType === 'application/pdf') {
+            // PDF preview
+            container.html(`
+                <embed src="${previewUrl}" type="application/pdf" width="100%" height="100%">
+            `);
+        } else {
+            // Unsupported format
+            container.html(`
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center">
+                        <i class="bi bi-file-earmark-x display-1 text-muted mb-3"></i>
+                        <p class="mb-0">Preview not available for this file type</p>
+                        <small class="text-muted">Download the file to view its contents</small>
+                    </div>
+                </div>
+            `);
+        }
+    }
+
+    window.downloadCurrentDocument = function() {
+        if (currentDocumentId) {
+            window.location.href = `/dataroom/document/${currentDocumentId}/download/`;
+        }
+    };
+</script>
+{% endblock %}
+
+{% block extra_js_bottom %}
+<style>
+/* Custom scrollbar styles */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #999;
+}
+</style>
+{% endblock %} 

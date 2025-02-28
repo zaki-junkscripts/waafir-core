@@ -1,0 +1,408 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Shared Documents - {{ dataroom.name }}{% endblock %}
+
+{% block extra_css %}
+<!-- Only include Bootstrap Icons since Bootstrap CSS is already in base template -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+<link rel="stylesheet" href="{% static 'assets/css/dataroom.css' %}">
+{% endblock %}
+
+{% block content %}
+<!-- Add CSRF Token input -->
+{% csrf_token %}
+
+<div class="container-fluid py-4">
+    <!-- Page Header with Breadcrumb -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h4 class="mb-0 fw-semibold">
+                                <i class="bi bi-share me-2"></i>
+                                Shared with Me
+                            </h4>
+                            <div class="mt-2">
+                                <span class="badge bg-success me-2">
+                                    <i class="bi bi-check-circle me-1"></i>
+                                    Accepted
+                                </span>
+                                <span class="badge bg-warning">
+                                    <i class="bi bi-clock me-1"></i>
+                                    Pending
+                                </span>
+                            </div>
+                        </div>
+                        <a href="{% url 'dataroom' %}" class="btn btn-light">
+                            <i class="bi bi-arrow-left me-2"></i>
+                            Back to Dataroom
+                        </a>
+                    </div>
+                    <!-- Breadcrumb Navigation -->
+                    <nav aria-label="breadcrumb" class="mt-2">
+                        <ol class="breadcrumb mb-0">
+                            {% for name, path in breadcrumbs %}
+                            <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
+                                {% if not forloop.last %}
+                                <a href="{% if path %}{{ path }}{% else %}{% url 'dataroom' %}{% endif %}" class="text-decoration-none">{{ name }}</a>
+                                {% else %}
+                                {{ name }}
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ol>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Documents list -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+                    {% include 'dataroom/partials/file_search.html' %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 file-list-table">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th class="border-0 ps-4" style="width: 35%;">Name</th>
+                                    <th class="border-0" style="width: 15%;">Shared By</th>
+                                    <th class="border-0" style="width: 10%;">Type</th>
+                                    <th class="border-0" style="width: 15%;">Status</th>
+                                    <th class="border-0" style="width: 10%;">Permissions</th>
+                                    <th class="border-0 text-end pe-4" style="width: 15%;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% if documents %}
+                                    {% for document in documents %}
+                                        <tr>
+                                            <td class="ps-4">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px;">
+                                                        <i class="bi {{ document.icon_class }}" style="font-size: 18px;"></i>
+                                                    </div>
+                                                    <div class="ms-3">
+                                                        <span class="fw-medium text-dark">{{ document.document_name }}</span>
+                                                        <div class="small text-muted">Shared {{ document.current_access.created_at|timesince }} ago</div>
+                                                    </div>
+                                                    {% if document.is_favorite %}
+                                                        <i class="bi bi-star-fill text-warning ms-2"></i>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted">{{ document.current_access.granted_by.get_full_name }}</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge rounded-pill bg-light text-dark border">
+                                                    {{ document.document_type|slice:":"  }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                {% if document.current_access.invitation_accepted %}
+                                                    <span class="badge bg-success">
+                                                        <i class="bi bi-check-circle me-1"></i>
+                                                        Accepted
+                                                    </span>
+                                                {% else %}
+                                                    <span class="badge bg-warning">
+                                                        <i class="bi bi-clock me-1"></i>
+                                                        Pending
+                                                    </span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <div class="d-flex gap-2 flex-wrap">
+                                                    <span class="badge bg-info text-dark">View</span>
+                                                    {% if document.current_access.can_edit %}
+                                                        <span class="badge bg-primary">Edit</span>
+                                                    {% endif %}
+                                                    {% if document.current_access.can_share %}
+                                                        <span class="badge bg-info">Share</span>
+                                                    {% endif %}
+                                                    {% if document.current_access.can_download %}
+                                                        <span class="badge bg-success">Download</span>
+                                                    {% endif %}
+                                                    {% if document.current_access.can_print %}
+                                                        <span class="badge bg-warning text-dark">Print</span>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                            <td class="text-end pe-4">
+                                                <div class="btn-group">
+                                                    {% if document.current_access.invitation_accepted %}
+                                                        <!-- Actions for accepted documents -->
+                                                        {% if document.current_access.can_download %}
+                                                        <button onclick="downloadDocument('{{ document.id }}')" 
+                                                                class="btn btn-light d-flex align-items-center justify-content-center" 
+                                                                style="width: 32px; height: 32px;"
+                                                                data-bs-toggle="tooltip" 
+                                                                title="Download document">
+                                                            <i class="bi bi-download" style="font-size: 14px;"></i>
+                                                        </button>
+                                                        {% endif %}
+                                                        <button onclick="showDocumentReview('{{ document.id }}', '{{ document.document_name }}')" 
+                                                                class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                                style="width: 32px; height: 32px;"
+                                                                data-bs-toggle="tooltip" 
+                                                                title="Review document">
+                                                            <i class="bi bi-eye" style="font-size: 14px;"></i>
+                                                        </button>
+                                                        {% if document.current_access.can_edit %}
+                                                        <button onclick="showVersionHistory('{{ document.id }}')" 
+                                                                class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                                                                style="width: 32px; height: 32px;"
+                                                                data-bs-toggle="tooltip" 
+                                                                title="Version history">
+                                                            <i class="bi bi-clock-history" style="font-size: 14px;"></i>
+                                                        </button>
+                                                        {% endif %}
+                                                        {% if document.current_access.can_share %}
+                                                        <button onclick="showShareModal('{{ document.id }}', '{{ document.document_name }}')" 
+                                                                class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                                style="width: 32px; height: 32px;"
+                                                                data-bs-toggle="tooltip" 
+                                                                title="Share document">
+                                                            <i class="bi bi-share" style="font-size: 14px;"></i>
+                                                        </button>
+                                                        {% endif %}
+                                                        {% if document.current_access.can_print %}
+                                                        <button onclick="printDocument('{{ document.id }}')" 
+                                                                class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                                style="width: 32px; height: 32px;"
+                                                                data-bs-toggle="tooltip" 
+                                                                title="Print document">
+                                                            <i class="bi bi-printer" style="font-size: 14px;"></i>
+                                                        </button>
+                                                        {% endif %}
+                                                        <button onclick="toggleFavorite('{{ document.id }}')" 
+                                                                class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
+                                                                style="width: 32px; height: 32px;"
+                                                                data-document-id="{{ document.id }}"
+                                                                data-bs-toggle="tooltip" 
+                                                                title="{% if document.is_favorite %}Remove from{% else %}Add to{% endif %} favorites">
+                                                            <i class="bi bi-star{% if document.is_favorite %}-fill text-warning{% endif %}" style="font-size: 14px;"></i>
+                                                        </button>
+                                                    {% else %}
+                                                        <!-- Actions for pending invitations -->
+                                                        <button onclick="acceptInvitation('{{ document.id }}')" 
+                                                                class="btn btn-success d-flex align-items-center justify-content-center" 
+                                                                style="width: 32px; height: 32px;"
+                                                                data-bs-toggle="tooltip" 
+                                                                title="Accept invitation">
+                                                            <i class="bi bi-check-lg" style="font-size: 14px;"></i>
+                                                        </button>
+                                                        <button onclick="rejectInvitation('{{ document.id }}')" 
+                                                                class="btn btn-danger ms-1 d-flex align-items-center justify-content-center"
+                                                                style="width: 32px; height: 32px;"
+                                                                data-bs-toggle="tooltip" 
+                                                                title="Reject invitation">
+                                                            <i class="bi bi-x-lg" style="font-size: 14px;"></i>
+                                                        </button>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                {% else %}
+                                    <tr>
+                                        <td colspan="6" class="text-center py-5">
+                                            <div class="text-muted">
+                                                <i class="bi bi-share display-4 d-block mb-3"></i>
+                                                <p class="mb-0">No Shared Documents</p>
+                                                <small class="text-muted">Documents shared with you will appear here</small>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Include Modals -->
+{% include 'dataroom/modals/document_review.html' %}
+{% include 'dataroom/modals/document_details_modal.html' %}
+{% include 'dataroom/modals/share_document.html' %}
+
+<!-- Version History Modal -->
+<div class="modal fade" id="version-history-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <div class="d-flex justify-content-between align-items-center w-100">
+                    <div>
+                        <h5 class="modal-title fw-semibold">Version History</h5>
+                        <p class="text-muted mb-0 small document-name"></p>
+                    </div>
+                    <div>
+                        <button type="button" 
+                                class="btn btn-primary upload-version-btn d-none"
+                                onclick="showVersionDescriptionModal()">
+                            <i class="bi bi-cloud-upload me-2"></i>
+                            Upload New Version
+                        </button>
+                    </div>
+                </div>
+                <button type="button" class="btn-close ms-3" onclick="hideVersionHistory()"></button>
+            </div>
+            <div class="modal-body pt-4">
+                <!-- Loading State -->
+                <div id="version-loading" class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="text-muted mt-2">Loading version history...</p>
+                </div>
+                
+                <!-- Empty State -->
+                <div id="version-empty" class="text-center py-5 d-none">
+                    <i class="bi bi-clock-history display-4 text-muted"></i>
+                    <p class="mt-3 mb-0">No versions available</p>
+                    <p class="text-muted small">Upload a new version to start tracking changes</p>
+                </div>
+                
+                <!-- Version List -->
+                <div id="version-list" class="d-none">
+                    <!-- Version list will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Version Description Modal -->
+<div class="modal fade" id="version-description-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <div>
+                    <h5 class="modal-title fw-semibold">Upload New Version</h5>
+                    <p class="text-muted mb-0 small document-name"></p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body pt-4">
+                <div id="no-file-container" class="text-center py-4">
+                    <div class="mb-3">
+                        <i class="bi bi-cloud-upload display-4 text-primary"></i>
+                    </div>
+                    <p class="text-muted mb-0">No file selected</p>
+                    <button onclick="changeVersionFile()" class="btn btn-primary mt-3">
+                        <i class="bi bi-plus-lg me-2"></i>
+                        Select File
+                    </button>
+                </div>
+                <div id="file-info-container" class="d-none">
+                    <div class="d-flex align-items-center mb-4">
+                        <div class="rounded-circle bg-light p-3 me-3">
+                            <i id="file-type-icon" class="bi bi-file-earmark text-primary" style="font-size: 24px;"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-1" id="selected-file-name"></h6>
+                            <p class="text-muted small mb-0" id="selected-file-type"></p>
+                        </div>
+                        <button onclick="removeVersionFile()" class="btn btn-light btn-sm ms-3">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                    <div class="mb-3">
+                        <label for="version-description" class="form-label">Version Description</label>
+                        <textarea id="version-description" class="form-control" rows="3" placeholder="Describe the changes in this version..."></textarea>
+                    </div>
+                    <div id="version-upload-error" class="alert alert-danger d-none">
+                        <i class="bi bi-exclamation-circle me-2"></i>
+                        <span class="error-message"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" id="upload-version-btn" class="btn btn-primary" onclick="proceedWithVersionUpload()" disabled>
+                    <i class="bi bi-cloud-upload me-2"></i>
+                    Upload Version
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Share Modal -->
+<div class="modal fade" id="share-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <div>
+                    <h5 class="modal-title fw-semibold">Share Document</h5>
+                    <p class="text-muted mb-0 small document-name"></p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body pt-4">
+                <form id="share-form">
+                    <input type="hidden" id="share-document-id">
+                    <div class="mb-4">
+                        <label for="share-email" class="form-label">Email Address</label>
+                        <input type="email" class="form-control" id="share-email" required placeholder="Enter email address">
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Permissions</label>
+                        <div class="d-flex flex-wrap gap-3">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="can-edit">
+                                <label class="form-check-label" for="can-edit">Can Edit</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="can-share">
+                                <label class="form-check-label" for="can-share">Can Share</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="can-download">
+                                <label class="form-check-label" for="can-download">Can Download</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="can-print">
+                                <label class="form-check-label" for="can-print">Can Print</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="share-error" class="alert alert-danger d-none">
+                        <i class="bi bi-exclamation-circle me-2"></i>
+                        <span class="error-message"></span>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" form="share-form" class="btn btn-primary">
+                    <i class="bi bi-share me-2"></i>
+                    Share Document
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if documents %}
+    {% include 'dataroom/includes/pagination.html' %}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<!-- Load our dataroom scripts -->
+<script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+{% endblock %}
+
+{% block extra_js_bottom %}
+{% endblock %} 

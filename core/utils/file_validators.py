@@ -10,6 +10,7 @@ class FileValidators:
     PDF_TYPE = ['pdf']
     DOCUMENT_TYPES = ['pdf', 'doc', 'docx', 'xls', 'xlsx']
     IMAGE_AND_PDF = ['pdf', 'jpg', 'jpeg', 'png']
+    DATAROOM_TYPES = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'csv', 'jpg', 'jpeg', 'png', 'ppt', 'pptx']
 
     # Field type mappings
     FIELD_TYPES = {
@@ -17,7 +18,8 @@ class FileValidators:
         'group_structure_file': PDF_TYPE,
         'shareholder_file': DOCUMENT_TYPES,
         'shareholder_picture': IMAGE_TYPES,
-        'shareholder_address_proof': IMAGE_AND_PDF
+        'shareholder_address_proof': IMAGE_AND_PDF,
+        'document': DATAROOM_TYPES
     }
 
     # Friendly type descriptions
@@ -26,7 +28,8 @@ class FileValidators:
         'group_structure_file': 'PDF',
         'shareholder_file': 'PDF, DOC, DOCX, XLS, or XLSX',
         'shareholder_pictures': 'Image files (JPG, JPEG, PNG)',
-        'shareholder_address_proofs': 'PDF, JPG, JPEG, or PNG'
+        'shareholder_address_proofs': 'PDF, JPG, JPEG, or PNG',
+        'document': 'PDF, DOC, DOCX, XLS, XLSX, TXT, CSV, JPG, JPEG, PNG, PPT, or PPTX'
     }
 
     @classmethod

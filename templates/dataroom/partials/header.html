@@ -1,0 +1,26 @@
+<!-- Page Header -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0 fw-semibold">Dataroom</h4>
+                </div>
+                <!-- Breadcrumb Navigation -->
+                <nav aria-label="breadcrumb" class="mt-2">
+                    <ol class="breadcrumb mb-0">
+                        {% for name, path in breadcrumbs %}
+                        <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
+                            {% if not forloop.last %}
+                            <a href="?path={{ path }}" class="text-decoration-none">{{ name }}</a>
+                            {% else %}
+                            {{ name }}
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div> 

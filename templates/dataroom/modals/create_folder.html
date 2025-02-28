@@ -1,0 +1,21 @@
+<!-- Create Folder Modal -->
+<div class="modal fade" id="create-folder-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold">Create New Folder</h5>
+                <button type="button" class="btn-close" onclick="hideCreateFolderModal()"></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-floating">
+                    <input type="text" id="folder-name" class="form-control" placeholder="Folder name">
+                    <label for="folder-name">Folder name</label>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light px-4" onclick="hideCreateFolderModal()">Cancel</button>
+                <button type="button" class="btn btn-primary px-4" onclick="createFolder()">Create</button>
+            </div>
+        </div>
+    </div>
+</div> 

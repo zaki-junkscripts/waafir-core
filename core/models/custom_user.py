@@ -1,7 +1,9 @@
 import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+import logging
 
+logger = logging.getLogger(__name__)
 
 class CustomUser(AbstractUser):
 
@@ -23,16 +25,30 @@ class CustomUser(AbstractUser):
         """Check if user has completed step 1 (Business Profile)"""
         if not self.pk:  # If instance hasn't been saved yet
             return False
-        return hasattr(self, 'business_profiles') and self.business_profiles.exists()
+        return self.user_business_profiles.exists()
 
     @property
     def has_completed_kyc(self):
         """Check if user has completed step 3 (KYC/AML)"""
         if not self.pk:  # If instance hasn't been saved yet
             return False
-        return (self.has_business_profile and 
-                hasattr(self.business_profiles.first(), 'kyc_aml_profiles') and 
-                self.business_profiles.first().kyc_aml_profiles.exists())
+        user_business_profile = self.user_business_profiles.select_related('business_profile').first()
+        if not user_business_profile:
+            return False
+        return hasattr(user_business_profile.business_profile, 'kyc_aml_profiles') and user_business_profile.business_profile.kyc_aml_profiles.exists()
+
+    def update_onboarding_status(self):
+        """Update onboarding completion status"""
+        was_completed = self.is_onboarding_completed
+        self.is_onboarding_completed = bool(
+            self.has_business_profile and 
+            self.nda_signed and 
+            self.has_completed_kyc
+        )
+        if self.is_onboarding_completed != was_completed:
+            logger.info(f"User {self.email} onboarding status changed to: {self.is_onboarding_completed}")
+            self.save(update_fields=['is_onboarding_completed', 'updated_at'])
+        return self.is_onboarding_completed
 
     def save(self, *args, **kwargs):
         """Override save to update username and onboarding status"""
@@ -44,12 +60,14 @@ class CustomUser(AbstractUser):
             self.is_onboarding_completed = False
             return super().save(*args, **kwargs)
         
-        # For existing instances, check completion status
-        self.is_onboarding_completed = bool(
-            self.has_business_profile and 
-            self.nda_signed and 
-            self.has_completed_kyc
-        )
+        # Only update onboarding status if we're not already updating it
+        update_fields = kwargs.get('update_fields', None)
+        if update_fields is None or 'is_onboarding_completed' not in update_fields:
+            self.is_onboarding_completed = bool(
+                self.has_business_profile and 
+                self.nda_signed and 
+                self.has_completed_kyc
+            )
         return super().save(*args, **kwargs)
 
     @property
@@ -61,6 +79,9 @@ class CustomUser(AbstractUser):
             return 'step_two'
         if not self.has_completed_kyc:
             return 'step_three'
+        # If all steps are completed, update the status
+        if not self.is_onboarding_completed:
+            self.update_onboarding_status()
         return 'completed'
 
     @property

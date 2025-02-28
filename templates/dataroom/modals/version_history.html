@@ -1,0 +1,23 @@
+<!-- Version History Modal -->
+<div class="modal fade" id="version-history-modal" tabindex="-1" style="z-index: 1050;">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold">Version History</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="version-list" class="custom-scrollbar" style="max-height: 400px; overflow-y: auto;">
+                    <!-- Version list will be populated dynamically -->
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button onclick="document.getElementById('version-upload').click()" class="btn btn-primary px-4">
+                    <i class="bi bi-cloud-upload me-2"></i>
+                    Upload New Version
+                </button>
+                <input type="file" id="version-upload" class="d-none" onchange="showVersionDescriptionModal(this.files[0])">
+            </div>
+        </div>
+    </div>
+</div> 

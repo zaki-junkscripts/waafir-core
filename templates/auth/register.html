@@ -16,7 +16,11 @@
                             </div>
                             <div class="text-center mb-4">
                                 <h5 class="mb-0">Create Account</h5>
+                                {% if company_info %}
+                                <p class="mb-0">Join {{ company_info.company_name }} on Waafir</p>
+                                {% else %}
                                 <p class="mb-0">Get started with your free account</p>
+                                {% endif %}
                             </div>
                             <div class="form-body">
                                 <form class="row g-3" method="post">
@@ -26,6 +30,17 @@
                                         {% for message in messages %}
                                             <p>{{ message }}</p>
                                         {% endfor %}
+                                    </div>
+                                    {% endif %}
+                                    {% if company_info %}
+                                    <div class="col-12">
+                                        <div class="alert alert-info">
+                                            <h6 class="mb-2">You've been invited to join:</h6>
+                                            <p class="mb-1"><strong>Company:</strong> {{ company_info.company_name }}</p>
+                                            <p class="mb-1"><strong>Invited by:</strong> {{ company_info.invited_by }}</p>
+                                            <input type="hidden" name="invitation_token" value="{{ company_info.token }}">
+                                            <input type="hidden" name="join_company" value="true">
+                                        </div>
                                     </div>
                                     {% endif %}
                                     <div class="col-sm-6">

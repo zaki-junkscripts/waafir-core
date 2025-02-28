@@ -1,0 +1,33 @@
+<!-- Quick Links - Recent Documents -->
+{% if recent_documents %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h6 class="fw-semibold mb-3">
+                    <i class="bi bi-clock-history me-2"></i>
+                    Recent Documents
+                </h6>
+                <div class="d-flex flex-wrap gap-3">
+                    {% for doc in recent_documents %}
+                    <a href="#" 
+                       onclick="showDocumentReview('{{ doc.id }}', '{{ doc.document_name }}')" 
+                       class="text-decoration-none">
+                        <div class="d-flex align-items-center p-2 rounded-3 bg-light" style="min-width: 200px;">
+                            <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-2" 
+                                 style="width: 32px; height: 32px;">
+                                <i class="bi {{ doc.icon_class }}" style="font-size: 16px;"></i>
+                            </div>
+                            <div class="text-truncate">
+                                <div class="text-dark text-truncate" style="max-width: 150px;">{{ doc.document_name }}</div>
+                                <small class="text-muted">{{ doc.updated_at|timesince }} ago</small>
+                            </div>
+                        </div>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %} 

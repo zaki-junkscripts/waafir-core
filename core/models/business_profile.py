@@ -15,7 +15,7 @@ class BusinessProfile(BaseModel):
         STARTUP = 'startup'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.ForeignKey('core.CustomUser', on_delete=models.CASCADE, related_name='business_profiles')
+    owner = models.ForeignKey('core.CustomUser', on_delete=models.CASCADE, related_name='owned_business_profiles')
 
     company_name = models.CharField(max_length=255)
     address = models.TextField()

@@ -12,7 +12,8 @@ from .kyc_aml import KYC_AML
 from .otp_code import OTPCode
 from .sharelink import Sharelink
 from .shareholders import Shareholders
-from .user_role import UserRole
+from .user_business_profile import UserBusinessProfile
+from .company_invitation import CompanyInvitation
 
 __all__ = [
     'BaseModel',
@@ -29,5 +30,6 @@ __all__ = [
     'OTPCode',
     'Sharelink',
     'Shareholders',
-    'UserRole',
+    'UserBusinessProfile',
+    'CompanyInvitation',
 ]

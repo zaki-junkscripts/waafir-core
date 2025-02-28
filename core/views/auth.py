@@ -1,20 +1,22 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
-from django.contrib.auth.views import PasswordResetView, PasswordResetDoneView, PasswordResetConfirmView, PasswordResetCompleteView
-from django.contrib.auth.forms import PasswordResetForm
-from django.urls import reverse_lazy
 from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
-from ..models import CustomUser, UserRole
+from ..models import CustomUser, DocumentAccess, UserBusinessProfile
 from ..utils.error_handlers import handle_exception
 from ..utils.messages import ErrorMessages, SuccessMessages
-from ..utils.theme import get_theme_context
-from datetime import datetime
-from django.template.loader import render_to_string
 import logging
+from rest_framework import status
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from django.contrib.auth import get_user_model
+from core.models import BusinessProfile
+from django.db import transaction
 
 logger = logging.getLogger(__name__)
+
+User = get_user_model()
 
 def login_view(request):    
     # If user is already authenticated
@@ -87,6 +89,9 @@ def login_view(request):
     return render(request, 'auth/login.html', context)
 
 def register_view(request):
+    # Get invitation token from query params
+    invitation_token = request.GET.get('token')
+    
     # Store form data to pass back to template
     context = {
         'form_data': {
@@ -96,6 +101,27 @@ def register_view(request):
         }
     }
     
+    # If there's an invitation token, get company info
+    if invitation_token:
+        access = DocumentAccess.objects.filter(
+            invitation_token=invitation_token,
+            invitation_accepted=False
+        ).select_related('document__owner', 'granted_by').first()
+        
+        if access:
+            # Get the business profile by owner ID
+            business_profile = BusinessProfile.objects.filter(
+                owner_id=access.document.owner_id
+            ).first()
+            
+            if business_profile:
+                context['company_info'] = {
+                    'company_name': business_profile.company_name,
+                    'invited_by': access.granted_by.get_full_name() or access.granted_by.email,
+                    'token': invitation_token
+                }
+                context['form_data']['email'] = access.email
+    
     if request.method == 'POST':
         try:
             first_name = request.POST.get('first_name')
@@ -103,6 +129,8 @@ def register_view(request):
             email = request.POST.get('email')
             password1 = request.POST.get('password1')
             password2 = request.POST.get('password2')
+            invitation_token = request.POST.get('invitation_token')
+            join_company = request.POST.get('join_company') == 'true'
 
             # Update context with submitted values
             context['form_data'].update({
@@ -138,45 +166,59 @@ def register_view(request):
                 return render(request, 'auth/register.html', context)
 
             # Create user with email as username
-            user = CustomUser.objects.create_user(
-                username=email,  # Use email as username
-                email=email,
-                password=password1,
-                first_name=first_name,
-                last_name=last_name,
-                nda_signed=False,
-                is_onboarding_completed=False,
-                two_factor_enabled=True
-            )
+            with transaction.atomic():
+                user = CustomUser.objects.create_user(
+                    username=email,  # Use email as username
+                    email=email,
+                    password=password1,
+                    first_name=first_name,
+                    last_name=last_name,
+                    nda_signed=False,
+                    is_onboarding_completed=False,
+                    two_factor_enabled=True
+                )
 
-            # Create UserRole for the new user with SUPER_ADMIN role
-            UserRole.objects.create(
-                user=user,
-                role=UserRole.UserRoles.ADMIN
-            )
+                # If there's an invitation token, store it in session for later use
+                if invitation_token:
+                    access = DocumentAccess.objects.filter(
+                        invitation_token=invitation_token,
+                        email=email,
+                        invitation_accepted=False
+                    ).select_related('document__owner', 'granted_by').first()
+                    
+                    if access:
+                        # Get business profile by owner ID
+                        business_profile = BusinessProfile.objects.filter(
+                            owner_id=access.document.owner_id
+                        ).first()
+                        
+                        if business_profile:
+                            # Create UserBusinessProfile entry linking to existing business profile
+                            UserBusinessProfile.objects.create(
+                                user=user,
+                                business_profile=business_profile,  # Use existing business profile
+                                role=UserBusinessProfile.UserRole.MEMBER
+                            )
+                            
+                            # Store invitation info in session for the company choice step
+                            request.session['invitation_info'] = {
+                                'token': invitation_token,
+                                'company_id': str(business_profile.id),
+                                'company_name': business_profile.company_name,
+                                'invited_by': access.granted_by.get_full_name() or access.granted_by.email
+                            }
+                            login(request, user)
+                            return redirect('company_choice')
 
-            login(request, user)
-            return redirect('onboarding_step_one')
-
+            messages.success(request, SuccessMessages.REGISTRATION_SUCCESS)
+            return redirect('login')
+            
         except ValidationError as e:
-            # Handle validation errors more cleanly
-            if hasattr(e, 'error_list'):
-                for error in e.error_list:
-                    if hasattr(error, 'messages'):
-                        for message in error.messages:
-                            messages.error(request, message)
-                    else:
-                        messages.error(request, str(error))
-            elif hasattr(e, 'messages'):
-                for message in e.messages:
-                    messages.error(request, message)
-            else:
-                messages.error(request, str(e))
-            return render(request, 'auth/register.html', context)
+            messages.error(request, str(e))
         except Exception as e:
-            handle_exception(request, e, ErrorMessages.REGISTRATION_FAILED)
-            return render(request, 'auth/register.html', context)
-
+            handle_exception(e)
+            messages.error(request, ErrorMessages.REGISTRATION_FAILED)
+    
     return render(request, 'auth/register.html', context)
 
 def logout_view(request):
@@ -187,3 +229,67 @@ def logout_view(request):
     except Exception as e:
         handle_exception(request, e, ErrorMessages.LOGOUT_ERROR)
     return redirect('login')
+
+class SignupView(APIView):
+    def post(self, request):
+        email = request.data.get('email')
+        password = request.data.get('password')
+        first_name = request.data.get('first_name')
+        last_name = request.data.get('last_name')
+        invitation_token = request.data.get('invitation_token')
+        
+        if not all([email, password]):
+            return Response({
+                'error': 'Email and password are required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+            
+        if User.objects.filter(email=email).exists():
+            return Response({
+                'error': 'User with this email already exists'
+            }, status=status.HTTP_400_BAD_REQUEST)
+            
+        with transaction.atomic():
+            # Create the user
+            user = User.objects.create_user(
+                username=email,
+                email=email,
+                password=password,
+                first_name=first_name,
+                last_name=last_name
+            )
+            
+            # If there's an invitation token, process it
+            if invitation_token:
+                access = DocumentAccess.objects.filter(
+                    invitation_token=invitation_token,
+                    email=email,
+                    invitation_accepted=False
+                ).select_related('document__owner', 'granted_by').first()
+                
+                if access:
+                    # Update all access permissions for this email
+                    DocumentAccess.objects.filter(
+                        email=email,
+                        invitation_accepted=False
+                    ).update(
+                        access_granted_user=user,
+                        invitation_accepted=True
+                    )
+                    
+                    # Get business profile by owner ID
+                    business_profile = BusinessProfile.objects.filter(
+                        owner_id=access.granted_by_id
+                    ).first()
+                    
+                    if business_profile:
+                        # Create UserBusinessProfile entry linking to existing business profile
+                        UserBusinessProfile.objects.create(
+                            user=user,
+                            business_profile=business_profile,  # Use existing business profile
+                            role=UserBusinessProfile.UserRole.MEMBER
+                        )
+            
+        return Response({
+            'message': 'User created successfully',
+            'email': user.email
+        }, status=status.HTTP_201_CREATED)

@@ -7,50 +7,9 @@
 <div class="onboarding-content">
     <h4 class="mb-4">Platform Non-Disclosure Agreement</h4>
     <div class="nda-content mb-4">
-        <div class="nda-text bg-light p-4 rounded mb-4" style="max-height: 400px; overflow-y: auto;">
-            <h5>NON-DISCLOSURE AGREEMENT</h5>
-            <p class="mb-3">This Non-Disclosure Agreement (the "Agreement") is entered into between:</p>
-            <p><strong>Waafir</strong> ("Platform Provider")</p>
-            <p>and</p>
-            <p><strong>{{ company_name }}</strong> ("Company")</p>
-            
-            <h6 class="mt-4">1. Purpose</h6>
-            <p>The parties wish to explore a business relationship in connection with the Waafir platform services. In connection with this opportunity, the Platform Provider may disclose to the Company certain confidential technical and business information which the Platform Provider desires the Company to treat as confidential.</p>
-            
-            <h6 class="mt-4">2. Confidential Information</h6>
-            <p>"Confidential Information" means any information disclosed by either party to the other party, either directly or indirectly, in writing, orally or by inspection of tangible objects, including without limitation:</p>
-            <ul>
-                <li>Trade secrets</li>
-                <li>Technical data and know-how</li>
-                <li>Business plans and strategies</li>
-                <li>Customer information</li>
-                <li>Financial information</li>
-                <li>Product plans and designs</li>
-            </ul>
-            
-            <h6 class="mt-4">3. Term</h6>
-            <p>This Agreement shall remain in effect for a period of 5 years from the date of signing.</p>
-            
-            <!-- Add more NDA content as needed -->
-        </div>
-        
-        <form method="POST" class="nda-form">
-            {% csrf_token %}
-            <div class="row g-3">
-                <div class="col-12">
-                    <div class="form-check mb-4">
-                        <input class="form-check-input" type="checkbox" id="accept_nda" name="accept_nda" value="true" required>
-                        <label class="form-check-label" for="accept_nda">
-                            <strong>I acknowledge that I have read, understood, and agree to be bound by the terms of this Non-Disclosure Agreement on behalf of {{ company_name }}.</strong>
-                        </label>
-                    </div>
-                </div>
-                
-                <div class="col-12 mt-4">
-                    <button type="submit" class="btn btn-primary float-end">Continue to KYC/AML</button>
-                </div>
-            </div>
-        </form>
+        {% with show_cancel=False %}
+            {% include 'partials/nda_content.html' %}
+        {% endwith %}
     </div>
 </div>
 {% endblock %} 

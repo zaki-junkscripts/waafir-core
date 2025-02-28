@@ -1,0 +1,48 @@
+{% extends 'onboarding/base_onboarding.html' %}
+{% load static %}
+
+{% block title %}Choose Company - Waafir{% endblock %}
+
+{% block content %}
+<div class="onboarding-content">
+    <h4 class="mb-4">Welcome to Waafir</h4>
+    <p class="text-muted mb-4">You've been invited to join a company. Please choose how you'd like to proceed.</p>
+
+    {% if messages %}
+    <div class="alert alert-danger mb-4">
+        {% for message in messages %}
+            <p class="mb-0">{{ message }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="row g-4">
+        <div class="col-12">
+            <div class="border p-4 rounded bg-white">
+                <h5 class="mb-4">Join Existing Company</h5>
+                <p>You've been invited to join:</p>
+                <div class="alert alert-info">
+                    <p class="mb-1"><strong>Company:</strong> {{ invitation_info.company_name }}</p>
+                    <p class="mb-0"><strong>Invited by:</strong> {{ invitation_info.invited_by }}</p>
+                </div>
+                <p class="text-muted small">By joining, you'll be added as a team member and get access to shared documents.</p>
+                <form method="post" action="{% url 'join_company' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary w-100">
+                        Join {{ invitation_info.company_name }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="border p-4 rounded bg-white">
+                <h5 class="mb-4">Create New Company</h5>
+                <p>Want to set up your own company profile instead?</p>
+                <p class="text-muted small">You'll need to complete the onboarding process to set up your company profile.</p>
+                <a href="{% url 'onboarding_step_one' %}" class="btn btn-outline-primary w-100">Create New Company</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

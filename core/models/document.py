@@ -3,6 +3,7 @@ from django.db import models
 from .base_model import BaseModel
 from .custom_user import CustomUser
 from .dataroom import Dataroom
+from core.utils.document_utils import get_document_icon_class
 
 
 class Document(BaseModel):
@@ -11,6 +12,13 @@ class Document(BaseModel):
         Dataroom,
         on_delete=models.CASCADE,
         related_name='documents'
+    )
+    parent = models.ForeignKey(
+        'self',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='children'
     )
     owner = models.ForeignKey(
         CustomUser,
@@ -49,7 +57,32 @@ class Document(BaseModel):
         """Returns the total number of versions for this document"""
         return self.versions.count()
 
+    @property
+    def full_path(self):
+        """Dynamically generate the full path based on parent hierarchy"""
+        if not self.parent:
+            return f"/{self.document_name}" if self.document_name != '/' else '/'
+        
+        parent_path = self.parent.full_path.rstrip('/')
+        return f"{parent_path}/{self.document_name}"
+
     def save(self, *args, **kwargs):
-        if self.document_file:
-            self.document_size = self.document_file.size
+        # Update document_path based on parent hierarchy
+        self.document_path = self.full_path
+        # No need to check document_file as it's handled through DocumentVersion
+        is_new = self.pk is None  # Check if this is a new document
         super().save(*args, **kwargs)
+        
+        # If this is a new document, grant owner access permissions
+        if is_new:
+            from .document_access import DocumentAccess
+            DocumentAccess.grant_owner_access(self)
+
+    @property
+    def icon_class(self):
+        """Returns the appropriate Bootstrap icon class based on document type"""
+        return get_document_icon_class(
+            is_folder=self.is_folder,
+            document_type=self.document_type,
+            document_name=self.document_name
+        )

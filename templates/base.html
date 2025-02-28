@@ -7,10 +7,12 @@
 	<!-- Required meta tags -->
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
+	{% csrf_token %}
 	<!--favicon-->
 	<link rel="icon" href="{% static 'assets/images/favicon-32x32.png' %}" type="image/png" />
+	<!-- Bootstrap Icons -->
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 	<!--plugins-->
-	<link href="{% static 'assets/plugins/simplebar/css/simplebar.css' %}" rel="stylesheet" />
 	<link href="{% static 'assets/plugins/simplebar/css/simplebar.css' %}" rel="stylesheet" />
 	<link href="{% static 'assets/plugins/perfect-scrollbar/css/perfect-scrollbar.css' %}" rel="stylesheet" />
 	<link href="{% static 'assets/plugins/metismenu/css/metisMenu.min.css' %}" rel="stylesheet" />
@@ -27,12 +29,32 @@
 	<link rel="stylesheet" href="{% static 'assets/css/dark-theme.css' %}" />
 	<link rel="stylesheet" href="{% static 'assets/css/semi-dark.css' %}" />
 	<link rel="stylesheet" href="{% static 'assets/css/header-colors.css' %}" />
+
+	<!-- PDF.js -->
+	<script src="{% static 'pdfjs/build/pdf.mjs' %}" type="module"></script>
+	<script src="{% static 'pdfjs/build/pdf.worker.mjs' %}" type="module"></script>
+	<script src="{% static 'assets/js/dataroom/pdfjs-init.js' %}" type="module"></script>
+	<script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
+
 	<title>{% block title %}My Django Project{% endblock %}</title>
 </head>
 
 <body>
 	<!--wrapper-->
 	<div class="wrapper">
+        <!-- Global Toast Container -->
+        <div style="position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; width: auto;">
+            <div id="notification-toast" class="toast align-items-center border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body d-flex align-items-center">
+                        <i class="bi bi-exclamation-circle text-danger me-2"></i>
+                        <span id="toast-message"></span>
+                    </div>
+                    <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                </div>
+            </div>
+        </div>
+
         {% include 'partials/header.html' %}
         {% include 'partials/left-menu.html' %}
         <div class="page-wrapper">
@@ -46,15 +68,17 @@
        
     </div>    
 	<!--end switcher-->
-	<!-- Bootstrap JS -->
-	<script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
 	<!--plugins-->
 	<script src="{% static 'assets/js/jquery.min.js' %}"></script>
+	<!-- Bootstrap JS -->
+	<script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/simplebar/js/simplebar.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/metismenu/js/metisMenu.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/perfect-scrollbar/js/perfect-scrollbar.js' %}"></script>
 	<!--app JS-->
 	<script src="{% static 'assets/js/app.js' %}"></script>
+	<script src="{% static 'assets/js/base-ui.js' %}"></script>
+    {% block extra_js %}{% endblock %}
     {% include 'partials/footer.html' %}
 
 </body>
