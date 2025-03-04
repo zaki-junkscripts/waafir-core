@@ -1231,6 +1231,7 @@ def favorites_view(request):
                 document=OuterRef('pk')
             )
         )
+    )
     
     # Add pagination
     page = request.GET.get('page', 1)
