@@ -990,7 +990,7 @@ def get_document_details(request, document_id):
         preview_url = None
         watermarked_url = None
         if document.latest_version:
-            logger.debug(f"Generating presigned URL for document {document_id}")
+            logger.debug(f"Generating presigned URL for document {document_id} of type {document.document_type}")
             success, download_url = generate_presigned_url(
                 document.latest_version.document_path,
                 expiration=3600,
@@ -1001,78 +1001,144 @@ def get_document_details(request, document_id):
                 
                 # Handle PDF, XLSX, DOCX and TXT files
                 if document.document_type in ['application/pdf', 'application/xlsx', 'application/docx', 'text/plain', 'text/csv', 'image/jpeg', 'image/png']:
-                    logger.info(f"Processing document {document_id} for watermarking")
+                    logger.info(f"Processing document {document_id} for watermarking, type: {document.document_type}, size: {document.size} bytes")
                     import requests
                     import tempfile
                     import os
                     
                     # Download content
-                    response = requests.get(download_url)
-                    if response.status_code == 200:
-                        logger.debug(f"Successfully downloaded content for document {document_id}")
+                    try:
+                        response = requests.get(download_url)
+                        response.raise_for_status()  # Will raise an exception for 4XX/5XX status codes
+                        content_size = len(response.content)
+                        logger.debug(f"Successfully downloaded content for document {document_id} (size: {content_size} bytes)")
                         
-                        try:
-                            if document.document_type.startswith('image/'):
-                                # Handle images
-                                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-                                user_info = {
-                                    'name': f"{request.user.first_name} {request.user.last_name}",
-                                    'email': request.user.email,
-                                    'company': user_business_profile.business_profile.company_name if user_business_profile else ''
-                                }
+                        if content_size == 0:
+                            raise Exception("Downloaded content is empty")
+                            
+                    except requests.exceptions.RequestException as e:
+                        logger.error(f"Failed to download document {document_id} from S3: {str(e)}")
+                        raise Exception(f"Failed to download document: {str(e)}")
+                    
+                    try:
+                        if document.document_type.startswith('image/'):
+                            logger.debug(f"Processing image watermark for document {document_id}")
+                            # Handle images
+                            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                            if not user_business_profile:
+                                logger.error(f"No business profile found for user {request.user.id}")
+                                raise Exception("User business profile not found")
+                                
+                            user_info = {
+                                'name': f"{request.user.first_name} {request.user.last_name}",
+                                'email': request.user.email,
+                                'company': user_business_profile.business_profile.company_name if user_business_profile else ''
+                            }
+                            logger.debug(f"Applying image watermark with user info: {user_info}")
+                            try:
                                 watermarked_content = watermark_image(response.content, user_info)
-                            else:
-                                # Handle documents (PDF, XLSX, etc.)
+                                logger.debug(f"Successfully watermarked image for document {document_id}")
+                            except Exception as e:
+                                logger.error(f"Failed to watermark image for document {document_id}: {str(e)}")
+                                raise Exception(f"Failed to watermark image: {str(e)}")
+                        else:
+                            # Handle documents (PDF, XLSX, etc.)
+                            try:
                                 # Create temp files
                                 file_ext = '.pdf' if document.document_type == 'application/pdf' else '.tmp'
                                 temp_original = tempfile.NamedTemporaryFile(delete=False, suffix=file_ext)
                                 temp_watermarked = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
                                 
+                                logger.debug(f"Created temporary files for document {document_id}: original={temp_original.name}, watermarked={temp_watermarked.name}")
+                                
                                 # Save original file
                                 temp_original.write(response.content)
                                 temp_original.close()
+                                logger.debug(f"Saved original content to temporary file for document {document_id}")
                                 
                                 # Convert to PDF if not already PDF
                                 if document.document_type != 'application/pdf':
-                                    logger.debug(f"Converting document {document_id} to PDF")
-                                    pdf_path = convert_to_pdf(temp_original.name)
+                                    logger.debug(f"Converting document {document_id} to PDF using LibreOffice")
+                                    try:
+                                        pdf_path = convert_to_pdf(temp_original.name)
+                                        if not os.path.exists(pdf_path):
+                                            raise Exception(f"PDF conversion failed - output file not found at {pdf_path}")
+                                        logger.debug(f"Successfully converted document {document_id} to PDF at {pdf_path}")
+                                    except Exception as e:
+                                        logger.error(f"Failed to convert document {document_id} to PDF: {str(e)}")
+                                        raise Exception(f"PDF conversion failed: {str(e)}")
                                 else:
                                     pdf_path = temp_original.name
                                 
                                 # Add watermark
                                 user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                                if not user_business_profile:
+                                    logger.error(f"No business profile found for user {request.user.id}")
+                                    raise Exception("User business profile not found")
+                                    
                                 user_info = {
                                     'name': f"{request.user.first_name} {request.user.last_name}",
                                     'email': request.user.email,
                                     'company': user_business_profile.business_profile.company_name if user_business_profile else ''
                                 }
                                 
-                                logger.debug(f"Adding watermark to document {document_id} for user {request.user.email}")
-                                watermarked_path = add_watermark_to_pdf(
-                                    pdf_path,
-                                    "CONFIDENTIAL",
-                                    user_info,
-                                    temp_watermarked.name
-                                )
+                                logger.debug(f"Adding watermark to PDF for document {document_id} with user info: {user_info}")
+                                try:
+                                    watermarked_path = add_watermark_to_pdf(
+                                        pdf_path,
+                                        "CONFIDENTIAL",
+                                        user_info,
+                                        temp_watermarked.name
+                                    )
+                                    if not os.path.exists(watermarked_path):
+                                        raise Exception(f"Watermarked PDF not found at {watermarked_path}")
+                                    logger.debug(f"Successfully added watermark to PDF for document {document_id}")
+                                except Exception as e:
+                                    logger.error(f"Failed to add watermark to PDF for document {document_id}: {str(e)}")
+                                    raise Exception(f"Failed to add watermark: {str(e)}")
                                 
                                 # Read watermarked content
-                                with open(watermarked_path, 'rb') as f:
-                                    watermarked_content = f.read()
-                            
-                            # Store watermarked content in cache for view endpoint
+                                try:
+                                    with open(watermarked_path, 'rb') as f:
+                                        watermarked_content = f.read()
+                                        if len(watermarked_content) == 0:
+                                            raise Exception("Watermarked content is empty")
+                                        logger.debug(f"Successfully read watermarked content for document {document_id} (size: {len(watermarked_content)} bytes)")
+                                except Exception as e:
+                                    logger.error(f"Failed to read watermarked content for document {document_id}: {str(e)}")
+                                    raise Exception(f"Failed to read watermarked content: {str(e)}")
+                            except Exception as e:
+                                logger.error(f"Error in document processing for {document_id}: {str(e)}")
+                                raise
+                            finally:
+                                # Clean up temp files for documents
+                                try:
+                                    if os.path.exists(temp_original.name):
+                                        os.unlink(temp_original.name)
+                                    if document.document_type != 'application/pdf' and 'pdf_path' in locals() and os.path.exists(pdf_path):
+                                        os.unlink(pdf_path)
+                                    if os.path.exists(temp_watermarked.name):
+                                        os.unlink(temp_watermarked.name)
+                                    logger.debug(f"Cleaned up temporary files for document {document_id}")
+                                except Exception as e:
+                                    logger.error(f"Error cleaning up temporary files for document {document_id}: {str(e)}")
+                        
+                        # Store watermarked content in cache for view endpoint
+                        try:
+                            if not watermarked_content:
+                                raise Exception("No watermarked content to cache")
                             cache.set(f'watermarked_pdf_{document_id}', watermarked_content, timeout=3600)
-                            
-                            # Create a temporary URL for the watermarked content
-                            watermarked_url = f'/dataroom/document/{document_id}/view/'
-                            
-                        finally:
-                            # Clean up temp files for documents
-                            if not document.document_type.startswith('image/'):
-                                os.unlink(temp_original.name)
-                                if document.document_type != 'application/pdf' and 'pdf_path' in locals():
-                                    os.unlink(pdf_path)
-                                os.unlink(temp_watermarked.name)
-                            logger.debug(f"Cleaned up temporary files for document {document_id}")
+                            logger.debug(f"Successfully stored watermarked content in cache for document {document_id}")
+                        except Exception as e:
+                            logger.error(f"Failed to store watermarked content in cache for document {document_id}: {str(e)}")
+                            raise Exception(f"Failed to cache watermarked content: {str(e)}")
+                        
+                        # Create a temporary URL for the watermarked content
+                        watermarked_url = f'/dataroom/document/{document_id}/view/'
+                        
+                    except Exception as e:
+                        logger.error(f"Error in watermarking process for document {document_id}: {str(e)}")
+                        raise
                 else:
                     preview_url = download_url
             else:
@@ -1102,7 +1168,7 @@ def get_document_details(request, document_id):
         
     except Exception as e:
         logger.exception(f"Error processing document {document_id}: {str(e)}")
-        return JsonResponse({'error': 'Failed to process document'}, status=500)
+        return JsonResponse({'error': str(e)}, status=500)
 
 @login_required
 def view_document(request, document_id):
@@ -1165,7 +1231,6 @@ def favorites_view(request):
                 document=OuterRef('pk')
             )
         )
-    )
     
     # Add pagination
     page = request.GET.get('page', 1)
