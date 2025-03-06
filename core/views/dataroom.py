@@ -1305,4 +1305,25 @@ def check_print_permission(request, document_id):
     return JsonResponse({
         'can_print': True,
         'document_name': document.document_name
-    }) 
+    })
+
+@login_required(login_url='login')
+def document_preview(request, document_id):
+    """Standalone document preview page"""
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has access to view
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_view=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to view this document")
+    
+    context = {
+        'document': document,
+        'document_id': document_id,
+        'document_name': document.document_name,
+    }
+    
+    return render(request, 'dataroom/document_preview.html', context) 

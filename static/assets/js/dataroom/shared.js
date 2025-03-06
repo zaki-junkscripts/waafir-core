@@ -7,48 +7,6 @@ let state = {
     currentUserId: null // Will be set from template
 };
 
-window.showDocumentReview = function(documentId, documentName) {
-    currentDocumentId = documentId;
-    const modal = new bootstrap.Modal('#document-review-modal');
-    
-    // Update modal title
-    $('.document-name').text(documentName);
-    
-    // Show modal
-    modal.show();
-    
-    // Load document details
-    $.get(`/dataroom/document/${documentId}/details/`)
-        .done(function(data) {
-            $('.version-number').text(data.version);
-            $('.last-modified').text(new Date(data.last_modified).toLocaleString());
-            
-            // Load document preview based on type
-            loadDocumentPreview(data.preview_url, data.document_type);
-        })
-        .fail(function() {
-            showNotification('Failed to load document details');
-        });
-};
-
-function loadDocumentPreview(previewUrl, documentType) {
-    const container = $('.document-preview-container');
-    
-    if (!previewUrl) {
-        container.html('<div class="d-flex align-items-center justify-content-center h-100"><p class="text-muted">Preview not available</p></div>');
-        return;
-    }
-
-    if (documentType.startsWith('image/')) {
-        container.html(`<img src="${previewUrl}" class="img-fluid" alt="Document preview">`);
-    } else if (documentType === 'application/pdf') {
-        // Use PDF.js for PDF files
-        loadPDF(previewUrl, container[0]);
-    } else {
-        container.html('<div class="d-flex align-items-center justify-content-center h-100"><p class="text-muted">Preview not available for this file type</p></div>');
-    }
-}
-
 function downloadCurrentDocument() {
     if (currentDocumentId) {
         downloadDocument(currentDocumentId);

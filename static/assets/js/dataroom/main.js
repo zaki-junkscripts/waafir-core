@@ -668,7 +668,7 @@ $(function () {
   
  function loadDocumentPreview(data, documentId) {
    const container = $('.document-preview-container');
-   
+   console.log("in main js")
    if (data.watermarked_url) {
      if (data.document_type.startsWith('image/')) {
        container.html(`
@@ -748,6 +748,15 @@ $(function () {
 
    // Update modal title
    $(".document-name").text(documentName);
+
+   // Initialize preview button
+   $('.preview-btn').off('click').on('click', function() {
+       if (state.currentDocumentId) {
+           window.open(`/dataroom/document/${state.currentDocumentId}/preview/`, '_blank');
+       } else {
+           showNotification('Document ID not found', 'error');
+       }
+   });
 
    // Show loading state
    $(".document-preview-container").html(`

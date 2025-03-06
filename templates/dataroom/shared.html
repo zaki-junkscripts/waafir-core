@@ -154,6 +154,13 @@
                                                                 title="Review document">
                                                             <i class="bi bi-eye" style="font-size: 14px;"></i>
                                                         </button>
+                                                        <button onclick="window.open('/dataroom/document/{{ document.id }}/preview/', '_blank')"
+                                                                class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                                style="width: 32px; height: 32px;"
+                                                                data-bs-toggle="tooltip"
+                                                                title="Open in new page">
+                                                            <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
+                                                        </button>
                                                         {% if document.current_access.can_edit %}
                                                         <button onclick="showVersionHistory('{{ document.id }}')" 
                                                                 class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
