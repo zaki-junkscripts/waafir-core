@@ -42,6 +42,12 @@
 						</li>
 						<li> <a href="{% url 'favorites' %}"><i class="bx bx-star"></i>Favorites</a>
 						</li>
+						{% with user_business_profile=user.user_business_profiles.first %}
+						{% if user_business_profile and user_business_profile.role == 'owner' %}
+						<li> <a href="{% url 'dataroom_security' %}"><i class="bx bx-shield"></i>Security Settings</a>
+						</li>
+						{% endif %}
+						{% endwith %}
 					</ul>
 				</li>
 				<li class="menu-label">Pages</li>

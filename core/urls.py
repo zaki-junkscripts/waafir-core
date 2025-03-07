@@ -53,6 +53,7 @@ urlpatterns = [
     path('dataroom/', dataroom.dataroom_view, name='dataroom'),
     path('dataroom/favorites/', dataroom.favorites_view, name='favorites'),
     path('dataroom/shared/', SharedWithMeView.as_view(), name='shared_documents'),
+    path('dataroom/security/', dataroom.security_settings_view, name='dataroom_security'),
     path('dataroom/document/<uuid:document_id>/preview/', dataroom.document_preview, name='document_preview'),
     path('dataroom/create-folder/', dataroom.create_folder, name='create_folder'),
     path('dataroom/upload/', dataroom.upload_document, name='upload_document'),
