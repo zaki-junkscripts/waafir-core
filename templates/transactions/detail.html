@@ -1,0 +1,511 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load document_filters %}
+
+{% block title %}{{ transaction.startup.company_name }} - Transaction Details{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/transactions.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
+    <div class="breadcrumb-title pe-3 fw-semibold">Transactions</div>
+    <div class="ps-3">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 p-0">
+                <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none"><i class="bx bx-home-alt"></i></a></li>
+                <li class="breadcrumb-item"><a href="{% url 'transaction-list' %}" class="text-decoration-none">Manage Transactions</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ transaction.startup.company_name }}</li>
+            </ol>
+        </nav>
+    </div>
+    <div class="ms-auto">
+        <div class="btn-group gap-2">
+            <button type="button" class="btn btn-primary px-4 rounded-3" data-bs-toggle="modal" data-bs-target="#addDocumentsModal">
+                <i class="bx bx-plus"></i> Add Documents
+            </button>
+            <a href="{% url 'transaction-edit' transaction.id %}" class="btn btn-light px-4 rounded-3">
+                <i class="bx bx-edit"></i> Edit Transaction
+            </a>
+            {% if transaction.status == 'ACTIVE' %}
+            <form method="POST" action="{% url 'transaction-deactivate' transaction.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-light px-4 rounded-3" onclick="return confirm('Are you sure you want to archive this transaction?')">
+                    <i class="bx bx-archive"></i> Archive
+                </button>
+            </form>
+            {% else %}
+            <form method="POST" action="{% url 'transaction-activate' transaction.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary px-4 rounded-3">
+                    <i class="bx bx-refresh"></i> Activate
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Transaction Overview -->
+    <div class="col-12 col-lg-8 mb-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3 me-3">
+                        <i class="bx bx-building text-primary fs-4"></i>
+                    </div>
+                    <div>
+                        <h5 class="mb-1 fw-semibold">{{ transaction.startup.company_name }}</h5>
+                        <p class="mb-0 text-muted">
+                            <span class="badge rounded-pill px-3 py-2 status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% else %}status-closed{% endif %}">
+                                {{ transaction.get_status_display }}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row g-4">
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 border rounded-3">
+                            <p class="text-muted mb-1">Transaction Type</p>
+                            <h6 class="mb-0">
+                                <span class="badge rounded-pill px-3 py-2" style="background-color: rgba(13, 110, 253, 0.1); color: #0d6efd;">
+                                    {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                                        {{ transaction.custom_transaction_type }}
+                                    {% else %}
+                                        {{ transaction.get_transaction_type_display }}
+                                    {% endif %}
+                                </span>
+                            </h6>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 border rounded-3">
+                            <p class="text-muted mb-1">Target Size</p>
+                            <h6 class="mb-0 fw-bold">{{ transaction.currency }} {{ transaction.target_size|floatformat:2 }}</h6>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 border rounded-3">
+                            <p class="text-muted mb-1">Target Closing Date</p>
+                            <h6 class="mb-0">{{ transaction.target_closing_date|date:"M d, Y" }}</h6>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="p-3 border rounded-3">
+                            <p class="text-muted mb-1">Total Commitment</p>
+                            <h6 class="mb-0">{{ transaction.currency }} {{ transaction.total_commitment_size|floatformat:2 }}</h6>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="p-3 border rounded-3">
+                            <p class="text-muted mb-1">Progress</p>
+                            <div class="progress" style="height: 10px;">
+                                <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress_percentage|floatformat:0 }}%" aria-valuenow="{{ progress_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                            <small class="text-muted mt-2 d-block">
+                                {{ transaction.total_commitment_size|floatformat:2 }} of {{ transaction.target_size|floatformat:2 }} {{ transaction.currency }}
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transaction Timeline -->
+    <div class="col-12 col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2">
+                <h5 class="mb-0 fw-semibold">Transaction Timeline</h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline-vertical">
+                    <div class="timeline-item">
+                        <div class="timeline-point bg-primary"></div>
+                        <div class="timeline-content">
+                            <h6 class="mb-1 fw-semibold">Transaction Created</h6>
+                            <p class="text-muted mb-0 small">{{ transaction.created_at|date:"M d, Y" }}</p>
+                        </div>
+                    </div>
+                    {% if transaction.modified_at and transaction.modified_at != transaction.created_at %}
+                    <div class="timeline-item">
+                        <div class="timeline-point bg-info"></div>
+                        <div class="timeline-content">
+                            <h6 class="mb-1 fw-semibold">Last Updated</h6>
+                            <p class="text-muted mb-0 small">{{ transaction.modified_at|date:"M d, Y" }}</p>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if transaction.status == 'ARCHIVED' %}
+                    <div class="timeline-item">
+                        <div class="timeline-point bg-warning"></div>
+                        <div class="timeline-content">
+                            <h6 class="mb-1 fw-semibold">Transaction Archived</h6>
+                            <p class="text-muted mb-0 small">{{ transaction.modified_at|date:"M d, Y" }}</p>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if transaction.status == 'CLOSED' %}
+                    <div class="timeline-item">
+                        <div class="timeline-point bg-success"></div>
+                        <div class="timeline-content">
+                            <h6 class="mb-1 fw-semibold">Transaction Closed</h6>
+                            <p class="text-muted mb-0 small">{{ transaction.modified_at|date:"M d, Y" }}</p>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transaction Documents -->
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h5 class="mb-0 fw-semibold">Transaction Documents</h5>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Folder navigation breadcrumb -->
+                <nav aria-label="Folder navigation" class="mb-3">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item">
+                            <a href="{% url 'transaction-detail' transaction.id %}" class="text-decoration-none">
+                                <i class="bi bi-folder"></i> Root
+                            </a>
+                        </li>
+                        {% for folder in breadcrumbs %}
+                            <li class="breadcrumb-item {% if folder == current_folder %}active{% endif %}">
+                                {% if folder == current_folder %}
+                                    {{ folder.document_name }}
+                                {% else %}
+                                    <a href="{% url 'transaction-detail' transaction.id %}?folder={{ folder.id }}" class="text-decoration-none">
+                                        {{ folder.document_name }}
+                                    </a>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ol>
+                </nav>
+                {% if transaction.documents.exists %}
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Name</th>
+                                <th>Type</th>
+                                <th>Version</th>
+                                <th>Uploaded By</th>
+                                <th>Uploaded At</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if not current_folder_docs %}
+                            <tr>
+                                <td colspan="6">
+                                    <div class="text-center py-4">
+                                        <div class="mb-3">
+                                            <i class="bi bi-folder text-muted" style="font-size: 48px;"></i>
+                                        </div>
+                                        <h6 class="fw-semibold">This Folder is Empty</h6>
+                                        <p class="text-muted mb-0">Use "Add Documents" to add content to this folder.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <!-- Folders First -->
+                            {% for doc in current_folder_docs %}
+                                {% if doc.document.is_folder %}
+                                <tr>
+                                    <td>
+                                        <a href="{% url 'transaction-detail' transaction.id %}?folder={{ doc.document.id }}" class="text-decoration-none text-dark">
+                                            <div class="d-flex align-items-center">
+                                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                                    <i class="bi bi-folder" style="font-size: 18px;"></i>
+                                                </div>
+                                                <div>
+                                                    <span class="fw-medium">{{ doc.document.document_name }}</span>
+                                                    {% with folder_count=transaction.documents.all|filter_by_parent:doc.document|length %}
+                                                    <small class="text-muted d-block">{{ folder_count }} item{{ folder_count|pluralize }}</small>
+                                                    {% endwith %}
+                                                </div>
+                                            </div>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <span class="badge rounded-pill bg-light text-dark border">
+                                            Folder
+                                        </span>
+                                    </td>
+                                    <td>-</td>
+                                    <td>{{ doc.uploaded_by.get_full_name }}</td>
+                                    <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
+                                    <td>
+                                        <div class="btn-group">
+                                            <button type="button" class="btn btn-sm btn-light rounded-3"
+                                                    data-bs-toggle="modal" 
+                                                    data-bs-target="#removeDocumentModal"
+                                                    data-document-id="{{ doc.id }}"
+                                                    data-document-name="{{ doc.document.document_name }}"
+                                                    title="Remove folder and its contents from transaction">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endif %}
+                            {% endfor %}
+
+                            <!-- Then Documents -->
+                            {% for doc in current_folder_docs %}
+                                {% if not doc.document.is_folder %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                                <i class="bi {{ doc.document.icon_class }}" style="font-size: 18px;"></i>
+                                            </div>
+                                            <div>
+                                                <span class="fw-medium">{{ doc.document.document_name }}</span>
+                                                <small class="text-muted d-block">{{ doc.document.document_type }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge rounded-pill bg-light text-dark border">
+                                            {{ doc.document.document_type }}
+                                        </span>
+                                    </td>
+                                    <td>v{{ doc.version }}</td>
+                                    <td>{{ doc.uploaded_by.get_full_name }}</td>
+                                    <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
+                                    <td>
+                                        <div class="btn-group">
+                                            <a href="#" class="btn btn-sm btn-light rounded-3" onclick="window.open('/dataroom/document/{{ doc.document.id }}/preview/', '_blank')">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            <a href="{% url 'download_document' doc.document.id %}" class="btn btn-sm btn-light rounded-3">
+                                                <i class="bi bi-download"></i>
+                                            </a>
+                                            <button type="button" class="btn btn-sm btn-light rounded-3"
+                                                    data-bs-toggle="modal" 
+                                                    data-bs-target="#removeDocumentModal"
+                                                    data-document-id="{{ doc.id }}"
+                                                    data-document-name="{{ doc.document.document_name }}"
+                                                    title="Remove from transaction">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endif %}
+                            {% endfor %}
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <div class="mb-3">
+                        <i class="bi bi-file-earmark-text text-muted" style="font-size: 48px;"></i>
+                    </div>
+                    <h6 class="fw-semibold">No Documents Yet</h6>
+                    <p class="text-muted mb-0">Click "Add Documents" to add documents from your dataroom.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Documents Modal -->
+<div class="modal fade" id="addDocumentsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Documents from {{ transaction.startup.company_name }}'s Dataroom</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{% url 'transaction-add-documents' transaction.id %}" id="addDocumentsForm">
+                {% csrf_token %}
+                <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
+                <div class="modal-body">
+                    <div class="dataroom-documents">
+                        {% if transaction.startup.dataroom %}
+                            <!-- Breadcrumb Navigation -->
+                            <nav aria-label="Folder navigation" class="mb-3">
+                                <ol class="breadcrumb mb-0">
+                                    <li class="breadcrumb-item">
+                                        <a href="javascript:void(0);" onclick="navigateFolder(null)" class="text-decoration-none">
+                                            <i class="bi bi-folder"></i> Root
+                                        </a>
+                                    </li>
+                                    {% for folder in breadcrumbs %}
+                                        <li class="breadcrumb-item {% if folder == current_folder %}active{% endif %}">
+                                            {% if folder == current_folder %}
+                                                {{ folder.document_name }}
+                                            {% else %}
+                                                <a href="javascript:void(0);" onclick="navigateFolder('{{ folder.id }}')" class="text-decoration-none">
+                                                    {{ folder.document_name }}
+                                                </a>
+                                            {% endif %}
+                                        </li>
+                                    {% endfor %}
+                                </ol>
+                            </nav>
+
+                            {% if folders.exists or available_documents %}
+                            <div class="table-responsive">
+                                <table class="table align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width: 40px;">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="selectAllDocuments">
+                                                </div>
+                                            </th>
+                                            <th>Name</th>
+                                            <th>Type</th>
+                                            <th>Size</th>
+                                            <th>Last Modified</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- Folders First -->
+                                        {% for folder in folders %}
+                                        <tr>
+                                            <td>
+                                                <div class="form-check">
+                                                    <input class="form-check-input document-checkbox" type="checkbox" name="document_ids" value="{{ folder.id }}" data-is-folder="true">
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <a href="javascript:void(0);" onclick="navigateFolder('{{ folder.id }}')" class="text-decoration-none text-dark">
+                                                    <div class="d-flex align-items-center">
+                                                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                                            <i class="bi bi-folder" style="font-size: 18px;"></i>
+                                                        </div>
+                                                        <div>
+                                                            <span class="fw-medium">{{ folder.document_name }}</span>
+                                                        </div>
+                                                    </div>
+                                                </a>
+                                            </td>
+                                            <td>
+                                                <span class="badge rounded-pill bg-light text-dark border">
+                                                    Folder
+                                                </span>
+                                            </td>
+                                            <td>-</td>
+                                            <td>{{ folder.updated_at|date:"M d, Y" }}</td>
+                                        </tr>
+                                        {% endfor %}
+
+                                        <!-- Then Documents -->
+                                        {% for doc in available_documents %}
+                                        <tr>
+                                            <td>
+                                                <div class="form-check">
+                                                    <input class="form-check-input document-checkbox" type="checkbox" name="document_ids" value="{{ doc.id }}" data-is-folder="false">
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                                        <i class="bi {{ doc.icon_class }}" style="font-size: 18px;"></i>
+                                                    </div>
+                                                    <div>
+                                                        <span class="fw-medium">{{ doc.document_name }}</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                        <span class="badge rounded-pill bg-light text-dark border">
+                                                            {{ doc.document_type }}
+                                                        </span>
+                                                    </td>
+                                                    <td>{{ doc.size|filesizeformat }}</td>
+                                                    <td>{{ doc.updated_at|date:"M d, Y" }}</td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                            <div class="text-center py-5">
+                                <div class="mb-3">
+                                    <i class="bi bi-file-earmark-text text-muted" style="font-size: 48px;"></i>
+                                </div>
+                                <h6 class="fw-semibold">No Items Found</h6>
+                                <p class="text-muted mb-0">
+                                    {% if current_folder %}
+                                        This folder is empty.
+                                    {% else %}
+                                        All documents from {{ transaction.startup.company_name }}'s dataroom have already been added to this transaction.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            {% endif %}
+                        {% else %}
+                        <div class="text-center py-5">
+                            <div class="mb-3">
+                                <i class="bi bi-folder-x text-muted" style="font-size: 48px;"></i>
+                            </div>
+                            <h6 class="fw-semibold">No Dataroom Found</h6>
+                            <p class="text-muted mb-0">{{ transaction.startup.company_name }} needs to set up their dataroom first.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    {% if folders.exists or available_documents %}
+                    <button type="submit" class="btn btn-primary">Add Selected Items</button>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Remove Document Modal -->
+<div class="modal fade" id="removeDocumentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center py-4">
+                <div class="mb-4">
+                    <div class="avatar avatar-lg bg-light-danger rounded-circle">
+                        <i class="bi bi-exclamation-triangle fs-3 text-danger"></i>
+                    </div>
+                </div>
+                <h5 class="fw-semibold mb-3">Remove Document</h5>
+                <p class="text-muted mb-4">
+                    Are you sure you want to remove "<span id="documentName"></span>" from this transaction? 
+                    This will not delete the document from the dataroom.
+                </p>
+                <form id="removeDocumentForm" method="POST" action="">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-light px-4 rounded-3" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger px-4 rounded-3">Remove Document</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script src="{% static 'js/transactions.js' %}"></script>
+{% endblock %}
+{% endblock %} 

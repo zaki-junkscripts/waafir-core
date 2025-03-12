@@ -1,0 +1,20 @@
+from django import template
+from django.template.defaultfilters import stringfilter
+from operator import attrgetter
+
+register = template.Library()
+
+@register.filter
+def filter_folders(documents, current_folder):
+    """Filter documents to get only folders in the current folder"""
+    return [doc for doc in documents if doc.document.is_folder and doc.document.parent == current_folder]
+
+@register.filter
+def filter_files(documents, current_folder):
+    """Filter documents to get only files in the current folder"""
+    return [doc for doc in documents if not doc.document.is_folder and doc.document.parent == current_folder]
+
+@register.filter
+def filter_by_parent(documents, parent_folder):
+    """Filter documents to get all items (files and folders) in the given folder"""
+    return [doc for doc in documents if doc.document.parent == parent_folder] 

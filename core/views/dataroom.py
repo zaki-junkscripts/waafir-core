@@ -540,6 +540,26 @@ def delete_item(request, item_id):
     if item.owner != request.user:
         raise PermissionDenied("You don't have permission to delete this item")
     
+    # Check for transaction linkages
+    transaction_links = item.transaction_documents.select_related('transaction').all()
+    if transaction_links.exists():
+        # If deletion is confirmed, proceed with deletion
+        if request.POST.get('confirmed') == 'true':
+            # Delete the item (this will cascade delete the transaction links)
+            item.delete()
+            return JsonResponse({'success': True})
+            
+        # Otherwise, return transaction information
+        transaction_info = [{
+            'id': td.transaction.id,
+            'name': str(td.transaction)
+        } for td in transaction_links]
+        return JsonResponse({
+            'has_transaction_links': True,
+            'transaction_count': len(transaction_info),
+            'transactions': transaction_info
+        }, status=200)
+    
     # If it's a folder, check if it's empty
     if item.is_folder:
         has_children = Document.objects.filter(

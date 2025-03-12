@@ -1,5 +1,6 @@
 from django.core.exceptions import PermissionDenied
 from .models import UserBusinessProfile, BusinessProfile
+from rest_framework import permissions
 
 def is_system_admin(user):
     """Check if user has system-wide admin privileges"""
@@ -58,4 +59,20 @@ def manage_team_view(request, business_profile_id):
     if not can_manage_business_team(request.user, business_profile):
         raise PermissionDenied("You don't have permission to manage this team")
     
-    # Continue with team management logic... 
+    # Continue with team management logic...
+
+class IsStartupOwner(permissions.BasePermission):
+    """
+    Custom permission to only allow owners of a startup to manage its transactions.
+    """
+    def has_permission(self, request, view):
+        # Allow read operations for authenticated users
+        if request.method in permissions.SAFE_METHODS:
+            return request.user.is_authenticated
+        
+        # For write operations, check if user owns any startup
+        return BusinessProfile.objects.filter(owner=request.user).exists()
+
+    def has_object_permission(self, request, view, obj):
+        # Check if the user is the owner of the startup associated with the transaction
+        return obj.startup.owner == request.user 

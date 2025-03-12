@@ -14,6 +14,10 @@ from .sharelink import Sharelink
 from .shareholders import Shareholders
 from .user_business_profile import UserBusinessProfile
 from .company_invitation import CompanyInvitation
+from .transaction.transaction import Transaction
+from .transaction.investor_commitment import InvestorCommitment
+from .transaction.transaction_document import TransactionDocument
+from .transaction.transaction_access import TransactionAccess
 
 __all__ = [
     'BaseModel',
@@ -32,4 +36,8 @@ __all__ = [
     'Shareholders',
     'UserBusinessProfile',
     'CompanyInvitation',
+    'Transaction',
+    'InvestorCommitment',
+    'TransactionDocument',
+    'TransactionAccess',
 ]

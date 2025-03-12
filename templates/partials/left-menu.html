@@ -21,13 +21,25 @@
 					</a>
 				</li>
 				<li class="menu-label">Transactions</li>
+				{% with user_business_profile=user.user_business_profiles.first %}
+				{% if user_business_profile and user_business_profile.role == 'owner' %}
 				<li>
-					<a href="javascript:;">
-						<div><i class='bx bx-message-square-edit'></i>
+					<a class="has-arrow" href="javascript:;">
+						<div class="parent-icon"><i class='bx bx-money'></i>
 						</div>
-						<div class="menu-title">View Transactions</div>
+						<div class="menu-title">Transactions</div>
 					</a>
+					<ul>
+						<li> <a href="{% url 'transaction-dashboard' %}"><i class="bx bx-right-arrow-alt"></i>Dashboard</a>
+						</li>
+						<li> <a href="{% url 'transaction-list' %}"><i class="bx bx-right-arrow-alt"></i>All Transactions</a>
+						</li>
+						<li> <a href="{% url 'transaction-create' %}"><i class="bx bx-plus"></i>New Transaction</a>
+						</li>
+					</ul>
 				</li>
+				{% endif %}
+				{% endwith %}
 				<li class="menu-label">Data Room</li>
 				<li>
 					<a class="has-arrow" href="javascript:;">

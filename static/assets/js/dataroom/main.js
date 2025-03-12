@@ -1118,15 +1118,55 @@ $(function () {
 
   // Delete functionality
   let itemToDelete = null;
+  let deleteConfirmed = false;
 
   window.showDeleteConfirmation = function (itemId) {
     itemToDelete = itemId;
-    const modal = new bootstrap.Modal("#delete-confirmation-modal");
-    modal.show();
+    deleteConfirmed = false;
+    
+    // Reset transaction warning
+    $("#transaction-links-warning").addClass("d-none");
+    $("#transaction-list").empty();
+    
+    // First check for transaction links
+    $.ajax({
+      url: `/dataroom/delete/${itemId}/`,
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+      },
+      success: function (data) {
+        if (data.has_transaction_links) {
+          // Show transaction warning
+          $("#transaction-links-warning").removeClass("d-none");
+          $("#transaction-count").text(data.transaction_count);
+          
+          // Populate transaction list
+          const transactionList = $("#transaction-list");
+          data.transactions.forEach(function(transaction) {
+            transactionList.append(
+              `<div class="mb-1">• ${transaction.name}</div>`
+            );
+          });
+        }
+        
+        // Show the modal
+        const modal = new bootstrap.Modal("#delete-confirmation-modal");
+        modal.show();
+      },
+      error: function () {
+        showNotification("Failed to check item status", "error");
+      },
+    });
   };
 
   window.confirmDelete = function () {
     if (!itemToDelete) return;
+
+    // If this is the first confirmation for an item with transaction links
+    if (!deleteConfirmed) {
+      deleteConfirmed = true;
+    }
 
     $.ajax({
       url: `/dataroom/delete/${itemToDelete}/`,
@@ -1134,21 +1174,42 @@ $(function () {
       headers: {
         "X-CSRFToken": getCookie("csrftoken"),
       },
+      data: deleteConfirmed ? { confirmed: true } : {},
       success: function (data) {
-        if (data.error) {
-          showNotification(data.error);
-        } else {
+        if (data.has_transaction_links && !deleteConfirmed) {
+          // If this is the first check and we found transaction links, show the warning
+          $("#transaction-links-warning").removeClass("d-none");
+          $("#transaction-count").text(data.transaction_count);
+          
+          // Populate transaction list
+          const transactionList = $("#transaction-list");
+          transactionList.empty();
+          data.transactions.forEach(function(transaction) {
+            transactionList.append(
+              `<div class="mb-1">• ${transaction.name}</div>`
+            );
+          });
+        } else if (data.success) {
           showNotification("Item deleted successfully!", "success");
+          const modal = bootstrap.Modal.getInstance("#delete-confirmation-modal");
+          if (modal) modal.hide();
           setTimeout(() => location.reload(), 1000);
+        } else if (data.error) {
+          showNotification(data.error, "error");
+          const modal = bootstrap.Modal.getInstance("#delete-confirmation-modal");
+          if (modal) modal.hide();
         }
       },
       error: function () {
-        showNotification("Failed to delete item");
-      },
-      complete: function () {
+        showNotification("Failed to delete item", "error");
         const modal = bootstrap.Modal.getInstance("#delete-confirmation-modal");
         if (modal) modal.hide();
-        itemToDelete = null;
+      },
+      complete: function () {
+        if (deleteConfirmed || !data?.has_transaction_links) {
+          itemToDelete = null;
+          deleteConfirmed = false;
+        }
       },
     });
   };
