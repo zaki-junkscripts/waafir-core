@@ -7,15 +7,23 @@ from django.views.generic import ListView, CreateView, UpdateView, TemplateView,
 from django.urls import reverse_lazy
 from django.db.models import Count, Sum, Q
 from django.utils import timezone
-from datetime import timedelta
+from datetime import timedelta, datetime
 from decimal import Decimal
-from core.models import Transaction, BusinessProfile, Document, TransactionDocument
+from django.template.loader import render_to_string
+from django.core.mail import send_mail
+from django.conf import settings
+import uuid
+from core.models import (
+    Transaction, BusinessProfile, Document, TransactionDocument,
+    TransactionAccess
+)
 from core.serializers.transaction_serializer import TransactionSerializer
 from core.permissions import IsStartupOwner
 from django.contrib import messages
 from django import forms
 from rest_framework.renderers import JSONRenderer, TemplateHTMLRenderer
 import logging
+from ..utils.theme import get_theme_context
 
 logger = logging.getLogger(__name__)
 
@@ -322,6 +330,173 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 {'error': 'Document not found in transaction'}, 
                 status=status.HTTP_404_NOT_FOUND
             )
+
+    @action(detail=True, methods=['get'])
+    def search_investors(self, request, pk=None):
+        """
+        Search for investors to invite to the transaction.
+        """
+        query = request.GET.get('q', '')
+        if not query:
+            return Response([])
+
+        transaction = self.get_object()
+        
+        # Search for business profiles of type investor where owner's name matches query
+        name_query = Q(owner__first_name__icontains=query) | Q(owner__last_name__icontains=query)
+        investors = BusinessProfile.objects.select_related('owner').filter(
+            name_query,
+            user_profile_type=BusinessProfile.UserProfileType.INVESTOR
+        ).exclude(
+            # Exclude investors who already have access to this transaction
+            transaction_access__transaction=transaction
+        )[:5]  # Limit to 5 results
+
+        results = [{
+            'id': str(investor.id),
+            'company_name': investor.company_name,
+            'owner_name': investor.owner.get_full_name(),
+            'email': investor.owner.email
+        } for investor in investors]
+
+        return Response(results)
+
+    @action(detail=True, methods=['post'])
+    def invite_investor(self, request, pk=None):
+        """
+        Invite an investor to the transaction with specified access permissions.
+        """
+        transaction = self.get_object()
+        investor_id = request.data.get('investor_id')
+        can_view = request.data.get('can_view', True)
+        can_download = request.data.get('can_download', False)
+        can_edit = request.data.get('can_edit', False)
+
+        if not investor_id:
+            return Response({
+                'error': 'Investor ID is required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            investor = BusinessProfile.objects.get(
+                id=investor_id,
+                user_profile_type=BusinessProfile.UserProfileType.INVESTOR
+            )
+        except BusinessProfile.DoesNotExist:
+            return Response({
+                'error': 'Invalid investor ID'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        # Check if invitation already exists
+        existing_access = TransactionAccess.objects.filter(
+            transaction=transaction,
+            investor=investor
+        ).first()
+
+        if existing_access:
+            # Update existing access permissions
+            existing_access.can_view = can_view
+            existing_access.can_download = can_download
+            existing_access.can_edit = can_edit
+            existing_access.save()
+            return Response({
+                'message': 'Access permissions updated successfully'
+            })
+
+        # Create new access permission
+        access = TransactionAccess.objects.create(
+            transaction=transaction,
+            investor=investor,
+            granted_by=request.user,
+            can_view=can_view,
+            can_download=can_download,
+            can_edit=can_edit
+        )
+
+        # Send notification email
+        context = {
+            'transaction_name': str(transaction),
+            'shared_by': request.user.get_full_name() or request.user.email,
+            'company_name': transaction.startup.company_name,
+            'can_view': can_view,
+            'can_download': can_download,
+            'can_edit': can_edit,
+            'year': datetime.now().year,
+            **get_theme_context()  # Include theme colors
+        }
+        
+        # Render HTML email
+        html_message = render_to_string('emails/transaction_access_notification.html', context)
+        
+        # Create plain text version
+        plain_message = f"""
+Access granted to transaction: {transaction}
+
+{context['shared_by']} has granted you access to a transaction for {context['company_name']}.
+
+Access Permissions:
+{' - View transaction details' if can_view else ''}
+{' - Download transaction documents' if can_download else ''}
+{' - Upload new document versions' if can_edit else ''}
+
+You can access this transaction from your dashboard.
+
+Best regards,
+The Waafir Team
+        """
+        
+        send_mail(
+            subject=f'Access granted to transaction: {transaction}',
+            message=plain_message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[investor.owner.email],
+            html_message=html_message,
+            fail_silently=False
+        )
+
+        return Response({
+            'message': 'Access granted successfully'
+        }, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def accept_invitation(self, request, pk=None):
+        """
+        Accept an invitation to access a transaction.
+        """
+        transaction = self.get_object()
+        invitation_token = request.data.get('invitation_token')
+
+        if not invitation_token:
+            return Response({
+                'error': 'Invitation token is required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        access = get_object_or_404(
+            TransactionAccess,
+            transaction=transaction,
+            invitation_token=invitation_token,
+            email=request.user.email,
+            invitation_accepted=False
+        )
+
+        # Get or create investor's business profile
+        business_profile = BusinessProfile.objects.filter(
+            owner=request.user
+        ).first()
+
+        if not business_profile:
+            return Response({
+                'error': 'You need to create a business profile first'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        # Update access permission
+        access.investor = business_profile
+        access.invitation_accepted = True
+        access.save()
+
+        return Response({
+            'message': 'Invitation accepted successfully'
+        })
 
 class TransactionForm(forms.ModelForm):
     class Meta:
