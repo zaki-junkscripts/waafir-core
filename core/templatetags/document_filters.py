@@ -17,4 +17,14 @@ def filter_files(documents, current_folder):
 @register.filter
 def filter_by_parent(documents, parent_folder):
     """Filter documents to get all items (files and folders) in the given folder"""
-    return [doc for doc in documents if doc.document.parent == parent_folder] 
+    return [doc for doc in documents if doc.document.parent == parent_folder]
+
+@register.filter
+def count_pending_invitations(permissions):
+    """Count the number of pending invitations"""
+    return len([p for p in permissions if not p.invitation_accepted])
+
+@register.filter
+def count_accepted_invitations(permissions):
+    """Count the number of accepted invitations"""
+    return len([p for p in permissions if p.invitation_accepted]) 

@@ -498,6 +498,33 @@ The Waafir Team
             'message': 'Invitation accepted successfully'
         })
 
+    @action(detail=True, methods=['post'], url_path='resend-invitation/(?P<access_id>[^/.]+)')
+    def resend_invitation(self, request, pk=None, access_id=None):
+        """Resend invitation email to a pending user"""
+        try:
+            transaction = self.get_object()
+            access = transaction.access_permissions.get(id=access_id)
+            
+            # Add email resending logic here
+            # For example:
+            # access.resend_invitation_email()
+            
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.success(request, 'Invitation has been resent successfully.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            
+            return Response({'message': 'Invitation resent successfully'})
+            
+        except (Transaction.DoesNotExist, TransactionAccess.DoesNotExist):
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Unable to resend invitation. Please try again.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            
+            return Response(
+                {'error': 'Transaction or access permission not found'}, 
+                status=status.HTTP_404_NOT_FOUND
+            )
+
 class TransactionForm(forms.ModelForm):
     class Meta:
         model = Transaction

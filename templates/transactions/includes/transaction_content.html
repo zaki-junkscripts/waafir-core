@@ -241,10 +241,10 @@
                                     <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
                                     <td>
                                         <div class="btn-group">
-                                            <a href="#" class="btn btn-sm btn-light rounded-3" onclick="window.open('/dataroom/document/{{ doc.document.id }}/preview/', '_blank')">
+                                            <a href="{% url 'document-preview' doc.document.id %}" class="btn btn-sm btn-light rounded-3" target="_blank">
                                                 <i class="bi bi-eye"></i>
                                             </a>
-                                            <a href="{% url 'download_document' doc.document.id %}" class="btn btn-sm btn-light rounded-3">
+                                            <a href="{% url 'document-download' doc.document.id %}" class="btn btn-sm btn-light rounded-3">
                                                 <i class="bi bi-download"></i>
                                             </a>
                                             <button type="button" class="btn btn-sm btn-light rounded-3"
@@ -271,6 +271,195 @@
                     </div>
                     <h6 class="fw-semibold">No Documents Yet</h6>
                     <p class="text-muted mb-0">Click "Add Documents" to add documents from your dataroom.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Sent Invitations -->
+    <div class="col-12 mt-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h5 class="mb-0 fw-semibold">Sent Invitations</h5>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if transaction.access_permissions.exists %}
+                <ul class="nav nav-tabs mb-3" id="invitationTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-invitations" type="button" role="tab" aria-controls="pending-invitations" aria-selected="true">
+                            Pending
+                            <span class="badge rounded-pill bg-warning text-dark ms-2">
+                                {{ transaction.access_permissions.all|count_pending_invitations }}
+                            </span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="accepted-tab" data-bs-toggle="tab" data-bs-target="#accepted-invitations" type="button" role="tab" aria-controls="accepted-invitations" aria-selected="false">
+                            Accepted
+                            <span class="badge rounded-pill bg-success text-white ms-2">
+                                {{ transaction.access_permissions.all|count_accepted_invitations }}
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content" id="invitationTabsContent">
+                    <!-- Pending Invitations Tab -->
+                    <div class="tab-pane fade show active" id="pending-invitations" role="tabpanel" aria-labelledby="pending-tab">
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Invited User</th>
+                                        <th>Company</th>
+                                        <th>Email</th>
+                                        <th>Sent At</th>
+                                        <th>Permissions</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for access in transaction.access_permissions.all %}
+                                        {% if not access.invitation_accepted %}
+                                        <tr>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                                        <i class="bi bi-person" style="font-size: 18px;"></i>
+                                                    </div>
+                                                    <div>
+                                                        <span class="fw-medium">Invited User</span>
+                                                        <small class="text-muted d-block">Pending Registration</small>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                {% if access.investor %}
+                                                    <span class="fw-medium">{{ access.investor.company_name }}</span>
+                                                {% else %}
+                                                    <span class="text-muted">Pending Registration</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if access.investor %}
+                                                    <span class="fw-medium">{{ access.investor.owner.email }}</span>
+                                                {% else %}
+                                                    <span class="text-muted">{{ access.email }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ access.created_at|date:"M d, Y" }}</td>
+                                            <td>
+                                                <div class="d-flex flex-column gap-1">
+                                                    <div class="permission-item {% if access.can_view %}text-success{% else %}text-muted{% endif %}">
+                                                        <i class="bi {% if access.can_view %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                        View transaction details
+                                                    </div>
+                                                    <div class="permission-item {% if access.can_download %}text-success{% else %}text-muted{% endif %}">
+                                                        <i class="bi {% if access.can_download %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                        Download documents
+                                                    </div>
+                                                    <div class="permission-item {% if access.can_edit %}text-success{% else %}text-muted{% endif %}">
+                                                        <i class="bi {% if access.can_edit %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                        Upload new versions
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <form method="POST" action="{% url 'transaction-resend-invitation' transaction.id access.id %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-sm btn-light rounded-3" title="Resend invitation">
+                                                        <i class="bi bi-arrow-clockwise"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                        {% endif %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- Accepted Invitations Tab -->
+                    <div class="tab-pane fade" id="accepted-invitations" role="tabpanel" aria-labelledby="accepted-tab">
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>User</th>
+                                        <th>Company</th>
+                                        <th>Email</th>
+                                        <th>Accepted At</th>
+                                        <th>Permissions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for access in transaction.access_permissions.all %}
+                                        {% if access.invitation_accepted %}
+                                        <tr>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                                        <i class="bi bi-person" style="font-size: 18px;"></i>
+                                                    </div>
+                                                    <div>
+                                                        <span class="fw-medium">{{ access.investor.owner.get_full_name }}</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                {% if access.investor %}
+                                                    <div class="d-flex align-items-center">
+                                                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 32px; height: 32px;">
+                                                            <i class="bi bi-building" style="font-size: 16px;"></i>
+                                                        </div>
+                                                        <span class="fw-medium">{{ access.investor.company_name }}</span>
+                                                    </div>
+                                                {% else %}
+                                                    <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if access.investor %}
+                                                    <span class="fw-medium">{{ access.investor.owner.email }}</span>
+                                                {% else %}
+                                                    <span class="text-muted">{{ access.email }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ access.accepted_at|date:"M d, Y" }}</td>
+                                            <td>
+                                                <div class="d-flex flex-column gap-1">
+                                                    <div class="permission-item {% if access.can_view %}text-success{% else %}text-muted{% endif %}">
+                                                        <i class="bi {% if access.can_view %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                        View transaction details
+                                                    </div>
+                                                    <div class="permission-item {% if access.can_download %}text-success{% else %}text-muted{% endif %}">
+                                                        <i class="bi {% if access.can_download %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                        Download documents
+                                                    </div>
+                                                    <div class="permission-item {% if access.can_edit %}text-success{% else %}text-muted{% endif %}">
+                                                        <i class="bi {% if access.can_edit %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                        Upload new versions
+                                                    </div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endif %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <div class="mb-3">
+                        <i class="bi bi-envelope text-muted" style="font-size: 48px;"></i>
+                    </div>
+                    <h6 class="fw-semibold">No Invitations Sent</h6>
+                    <p class="text-muted mb-0">Use "Invite Investor" to share this transaction with investors.</p>
                 </div>
                 {% endif %}
             </div>
