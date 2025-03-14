@@ -1,0 +1,122 @@
+.description-cell {
+    max-width: 500px;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.invalid-feedback {
+    display: none;
+    color: #dc3545;
+    font-size: 0.875em;
+    margin-top: 0.25rem;
+}
+
+.form-control.is-invalid {
+    border-color: #dc3545;
+}
+
+.form-control.is-invalid:focus {
+    border-color: #dc3545;
+    box-shadow: 0 0 0 0.25rem rgba(220, 53, 69, 0.25);
+}
+
+#noDataMessage {
+    background-color: #f8f9fa;
+    border-radius: 0.25rem;
+}
+
+#auditLogsTable:empty {
+    display: none;
+}
+
+/* Modern Search Button Styles */
+.btn.btn-search {
+    position: relative !important;
+    padding: 8px 20px !important;
+    background-color: #6366f1 !important;
+    border: none !important;
+    border-radius: 4px !important;
+    color: white !important;
+    font-weight: 500 !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+    transition: all 0.2s ease !important;
+    min-width: 100px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+}
+
+.btn.btn-search:hover {
+    background-color: #4f46e5 !important;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+.btn.btn-search:active {
+    transform: translateY(1px) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+}
+
+.btn.btn-search .button-content {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: opacity 0.2s ease !important;
+}
+
+.btn.btn-search .loading-spinner {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    opacity: 0 !important;
+    transition: opacity 0.2s ease !important;
+}
+
+.btn.btn-search.loading .button-content {
+    opacity: 0 !important;
+}
+
+.btn.btn-search.loading .loading-spinner {
+    opacity: 1 !important;
+}
+
+.spinner-border-sm {
+    width: 1.2rem !important;
+    height: 1.2rem !important;
+    border-width: 0.15em !important;
+}
+
+/* Search button styling */
+.btn-search {
+    background-color: #0d6efd;
+    color: white;
+    min-width: 90px;
+    transition: background-color 0.2s;
+}
+
+.btn-search:hover {
+    background-color: #0b5ed7;
+    color: white;
+}
+
+/* Loading spinner states */
+.btn-search .loading-spinner {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.btn-search:disabled {
+    background-color: #0d6efd;
+    opacity: 0.65;
+}
+
+/* When loading, hide the button text */
+.btn-search.loading .button-content {
+    visibility: hidden;
+}
+
+.btn-search.loading .loading-spinner {
+    display: block !important;
+} 

@@ -49,6 +49,8 @@ INSTALLED_APPS = [
     "core",
     "storages",
     "rest_framework",
+    "auditlog",
+    "audit",
 ]
 
 MIDDLEWARE = [
@@ -61,6 +63,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.TwoFactorMiddleware",
     "core.middleware.OnboardingMiddleware",
+    "auditlog.middleware.AuditlogMiddleware",
 ]
 
 ROOT_URLCONF = "waafir.urls"
