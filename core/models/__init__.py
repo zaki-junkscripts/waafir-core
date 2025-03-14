@@ -18,6 +18,29 @@ from .transaction.transaction import Transaction
 from .transaction.investor_commitment import InvestorCommitment
 from .transaction.transaction_document import TransactionDocument
 from .transaction.transaction_access import TransactionAccess
+from auditlog.registry import auditlog
+
+# Register models for audit logging
+auditlog.register(CustomUser)
+auditlog.register(BusinessProfile)
+auditlog.register(Document)
+auditlog.register(DocumentVersion)
+auditlog.register(DocumentAccess)
+auditlog.register(KYC_AML)
+auditlog.register(Shareholders)
+auditlog.register(Invoice)
+auditlog.register(CompanyInvitation)
+auditlog.register(TransactionDocument)
+auditlog.register(TransactionAccess)
+
+# Register additional models for audit logging
+auditlog.register(Countries)
+auditlog.register(Dataroom)
+auditlog.register(Favorite)
+auditlog.register(Sharelink)
+auditlog.register(UserBusinessProfile)
+auditlog.register(Transaction)
+auditlog.register(InvestorCommitment)
 
 __all__ = [
     'BaseModel',

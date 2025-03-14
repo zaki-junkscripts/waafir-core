@@ -17,9 +17,12 @@ from .views.document_share import (
     ShareDocumentView, SharedWithMeView,
     AcceptInvitationView, RejectInvitationView
 )
-from .views.transaction_views import TransactionViewSet
-from .views.transaction_views import TransactionDashboardView
-from .views.transaction_views import TransactionDetailView
+from .views.transaction_views import (
+    TransactionViewSet, 
+    TransactionDashboardView,
+    TransactionDetailView,
+)
+from . import views
 
 # API Router
 router = DefaultRouter()
@@ -99,6 +102,7 @@ urlpatterns = [
     path('transactions/<int:pk>/deactivate/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
     path('transactions/<int:pk>/add-documents/', TransactionViewSet.as_view({'post': 'add_documents'}), name='transaction-add-documents'),
     path('transactions/<int:pk>/remove-document/<int:doc_id>/', TransactionViewSet.as_view({'post': 'remove_document'}), name='transaction-remove-document'),
+    path('transactions/<int:pk>/resend-invitation/<int:access_id>/', TransactionViewSet.as_view({'post': 'resend_invitation'}), name='transaction-resend-invitation'),
     
     # API endpoints
     path('api/v1/', include(router.urls)),

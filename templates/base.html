@@ -41,7 +41,7 @@
 	<script src="{% static 'assets/js/dataroom/pdfjs-init.js' %}" type="module"></script>
 	<script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
 
-	<title>{% block title %}My Django Project{% endblock %}</title>
+	<title>{% block title %}Waafir{% endblock %}</title>
 </head>
 
 <body>
@@ -83,6 +83,8 @@
 	<script src="{% static 'assets/js/base-ui.js' %}"></script>
     {% block extra_js %}{% endblock %}
     {% include 'partials/footer.html' %}
+
+    {% include "includes/toasts.html" %}
 
 </body>
 </html>

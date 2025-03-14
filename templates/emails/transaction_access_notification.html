@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transaction Access Granted</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: {{ theme.colors.background }};">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" width="100%" style="max-width: 600px; margin: auto; background-color: {{ theme.colors.white }};">
+        <!-- Header -->
+        <tr>
+            <td style="padding: 40px 30px; background-color: {{ theme.colors.primary }}; text-align: center;">
+                <h1 style="color: {{ theme.colors.white }}; margin: 0; font-size: 24px;">Waafir</h1>
+            </td>
+        </tr>
+        
+        <!-- Main Content -->
+        <tr>
+            <td style="padding: 40px 30px;">
+                <h2 style="color: {{ theme.colors.primary }}; margin-bottom: 20px; font-size: 20px;">Transaction Access Granted</h2>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">Hello,</p>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">{{ shared_by }} has granted you access to a transaction for {{ company_name }}.</p>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">Transaction: {{ transaction_name }}</p>
+                
+                <div style="background-color: {{ theme.colors.gray_lighter }}; border-radius: 8px; padding: 20px; margin: 30px 0;">
+                    <h3 style="color: {{ theme.colors.primary }}; margin-top: 0; margin-bottom: 15px;">Access Permissions:</h3>
+                    <ul style="color: {{ theme.colors.gray_text }}; margin: 0; padding-left: 20px;">
+                        {% if can_view %}<li>View transaction details and documents</li>{% endif %}
+                        {% if can_download %}<li>Download transaction documents</li>{% endif %}
+                        {% if can_edit %}<li>Upload new document versions</li>{% endif %}
+                    </ul>
+                </div>
+
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">You can access this transaction from your dashboard.</p>
+            </td>
+        </tr>
+        
+        <!-- Footer -->
+        <tr>
+            <td style="padding: 30px; background-color: {{ theme.colors.gray_lighter }}; text-align: center; border-top: 1px solid {{ theme.colors.border }};">
+                <p style="color: {{ theme.colors.gray_light }}; font-size: 14px; margin: 0;">
+                    Best regards,<br>The Waafir Team
+                </p>
+                <p style="color: {{ theme.colors.gray_light }}; font-size: 14px; margin: 10px 0 0;">
+                    &copy; {{ year }} Waafir. All rights reserved.
+                </p>
+            </td>
+        </tr>
+    </table>
+</body>
+</html> 

@@ -23,6 +23,7 @@ from django.conf.urls.static import static
 urlpatterns = [
     path("admin/", admin.site.urls),
     path('', include('core.urls')),  # Add the core app URLs here
+    path('api/audit/', include('audit.urls')),  # Add the audit app URLs
 ]
 
 if settings.DEBUG:
