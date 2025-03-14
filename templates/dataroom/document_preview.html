@@ -1,0 +1,305 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ document_name }} - Document Preview{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/css/dataroom.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="mb-0 document-name">{{ document_name }}</h5>
+                            <p class="text-muted mb-0 small">Version <span class="version-number"></span></p>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-primary download-btn d-none">
+                                <i class="bi bi-download"></i> Download
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="secure-overlay" style="display: none;">
+                        Press Esc or click anywhere to return to document
+                    </div>
+                    <div class="document-preview-container bg-light" style="height: 85vh; min-height: 600px;">
+                        <!-- Document preview will be loaded here -->
+                    </div>
+                </div>
+                <div class="card-footer bg-white border-0">
+                    <div class="text-muted small">
+                        Last modified: <span class="last-modified"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Enhanced overlay styling */
+    #secure-overlay {
+        position: fixed;
+        top: 0; 
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.85);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        cursor: pointer;
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: 24px;
+        font-weight: 300;
+        letter-spacing: 0.5px;
+        text-align: center;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        padding: 20px;
+        line-height: 1.5;
+        transition: background 0.3s ease;
+    }
+    #secure-overlay:hover {
+        background: rgba(0, 0, 0, 0.9);
+    }
+    /* Prevent text selection */
+    .document-preview-container {
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+    }
+    /* Allow scrolling but prevent selection */
+    .document-preview-container iframe {
+        pointer-events: auto !important;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script>
+    // Initialize state object
+    const state = {
+        documentPermissions: {},
+        beforePrintHandler: null,
+        printMessageHandler: null,
+        securitySettings: {} // Add security settings to state
+    };
+
+    $(function() {
+        // Get document ID from URL path using regex
+        const match = window.location.pathname.match(/\/dataroom\/document\/([\w-]+)\/preview\//);
+        const documentId = match ? match[1] : null;
+        
+        if (!documentId || documentId === 'null') {
+            showNotification('Invalid document ID', 'error');
+            setTimeout(() => {
+                window.location.href = '/dataroom/';  // Redirect to dataroom after 2 seconds
+            }, 2000);
+            return;
+        }
+
+        // Load document details
+        $.get(`/dataroom/document/${documentId}/details/`)
+            .done(function(data) {
+                if (!data || !data.name) {
+                    showNotification('Invalid document data received', 'error');
+                    return;
+                }
+
+                // Store and log security settings
+                state.securitySettings = data.security_settings || {};
+                console.log('Security Settings:', state.securitySettings);
+
+                // Apply security settings
+                if (state.securitySettings.disable_right_click) {
+                    console.log('Applying right-click protection');
+                    $(document).on('contextmenu', function(e) {
+                        e.preventDefault();
+                        return false;
+                    });
+                }
+
+                if (state.securitySettings.disable_left_click) {
+                    console.log('Applying left-click protection');
+                    $('.document-preview-container').on('click', function(e) {
+                        e.preventDefault();
+                        return false;
+                    });
+                }
+
+                if (state.securitySettings.enable_secure_overlay) {
+                    console.log('Enabling secure overlay');
+                    // Handle window/tab switching
+                    document.addEventListener('visibilitychange', function() {
+                        if (document.hidden) {
+                            console.log('Tab hidden, showing overlay');
+                            $('#secure-overlay').css('display', 'flex');
+                        }
+                    });
+
+                    // Handle overlay dismissal
+                    $(document).on('keydown', function(e) {
+                        if (e.key === 'Escape' && !document.hidden) {
+                            console.log('Escape pressed, hiding overlay');
+                            $('#secure-overlay').hide();
+                        }
+                    });
+
+                    $('#secure-overlay').on('click', function() {
+                        if (!document.hidden) {
+                            console.log('Overlay clicked, hiding overlay');
+                            $(this).hide();
+                        }
+                    });
+                }
+
+                $('.document-name').text(data.name);
+                $('.version-number').text(data.version || '1');
+                $('.last-modified').text(data.last_modified ? new Date(data.last_modified).toLocaleString() : 'N/A');
+                
+                // Show/hide buttons based on permissions
+                if (data.can_download) {
+                    $('.download-btn').removeClass('d-none');
+                }
+
+                // Store print permission in state
+                state.documentPermissions[documentId] = {
+                    canPrint: data.can_print || false
+                };
+                
+                // Add print prevention if needed
+                if (!state.documentPermissions[documentId].canPrint) {
+                    setupPrintPrevention(documentId);
+                }
+                
+                // Load document preview
+                loadPreview(data, documentId);
+            })
+            .fail(function(jqXHR) {
+                const errorMessage = jqXHR.status === 404 ? 'Document not found' : 
+                                   jqXHR.status === 403 ? 'Access denied' : 
+                                   'Failed to load document details';
+                showNotification(errorMessage, 'error');
+                
+                // Redirect to dataroom after error
+                setTimeout(() => {
+                    window.location.href = '/dataroom/';
+                }, 2000);
+            });
+
+        // Handle download button click
+        $('.download-btn').click(function() {
+            if (!documentId || documentId === 'null') {
+                showNotification('Invalid document ID', 'error');
+                return;
+            }
+            downloadDocument(documentId);
+        });
+    });
+
+    // Function to load preview
+    function loadPreview(data, documentId) {
+        const container = $('.document-preview-container');
+        
+        if (data.watermarked_url) {
+            if (data.document_type && data.document_type.startsWith('image/')) {
+                container.html(`
+                    <style>
+                        ${!state.documentPermissions[documentId]?.canPrint ? `
+                            @media print {
+                                .document-preview-container { display: none !important; }
+                            }
+                        ` : ''}
+                    </style>
+                    <img src="${data.watermarked_url}" 
+                         style="max-width: 100%; max-height: 100%; object-fit: contain;"
+                         class="h-100 w-100"
+                         oncontextmenu="return false;">
+                `);
+            } else {
+                container.html(`
+                    <style>
+                        ${!state.documentPermissions[documentId]?.canPrint ? `
+                            @media print {
+                                .document-preview-container { display: none !important; }
+                            }
+                        ` : ''}
+                    </style>
+                    <iframe 
+                        src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}${!state.documentPermissions[documentId]?.canPrint ? '&print=false' : ''}&select=false&copy=false"
+                        style="width: 100%; height: 100%; border: none;"
+                        data-document-id="${documentId}"
+                        oncontextmenu="return false;"
+                        class="secure-pdf-viewer"
+                        allowfullscreen>
+                    </iframe>
+                `);
+            }
+        } else {
+            container.html(`
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center text-muted">
+                        <i class="bi bi-file-earmark-x display-1 mb-3"></i>
+                        <h5>Preview not available</h5>
+                        <p class="mb-0">This file type cannot be previewed</p>
+                    </div>
+                </div>
+            `);
+        }
+    }
+
+    // Function to handle print attempts
+    function setupPrintPrevention(documentId) {
+        // Prevent keyboard shortcuts
+        $(document).on('keydown.print.' + documentId, function(e) {
+            if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+                e.preventDefault();
+                showNotification('You do not have permission to print this document', 'error');
+            }
+        });
+
+        // Prevent right-click menu
+        $(document).on('contextmenu.print.' + documentId, function(e) {
+            if ($(e.target).closest('.document-preview-container').length) {
+                e.preventDefault();
+            }
+        });
+
+        // Prevent print function
+        window.addEventListener('beforeprint', state.beforePrintHandler = function(e) {
+            e.preventDefault();
+            showNotification('You do not have permission to print this document', 'error');
+        });
+    }
+
+    // Function to download document
+    function downloadDocument(documentId) {
+        $.get(`/dataroom/document/${documentId}/download/`)
+            .done(function(response) {
+                if (response && response.download_url) {
+                    window.open(response.download_url, '_blank');
+                } else {
+                    showNotification('Download URL not available', 'error');
+                }
+            })
+            .fail(function() {
+                showNotification('Failed to get download URL', 'error');
+            });
+    }
+</script>
+{% endblock %} 

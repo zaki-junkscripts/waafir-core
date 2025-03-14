@@ -95,12 +95,12 @@
                                                     title="View version history">
                                                 <i class="bi bi-clock-history" style="font-size: 14px;"></i>
                                             </button>
-                                            <button onclick="showDocumentReview('{{ doc.id }}', '{{ doc.document_name }}')" 
-                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                            <button onclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')"
+                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
                                                     style="width: 32px; height: 32px;"
-                                                    data-bs-toggle="tooltip" 
-                                                    title="Review document">
-                                                <i class="bi bi-eye" style="font-size: 14px;"></i>
+                                                    data-bs-toggle="tooltip"
+                                                    title="Open in new page">
+                                                <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
                                             </button>
                                             <button onclick="toggleFavorite('{{ doc.id }}')" 
                                                     class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
@@ -147,66 +147,7 @@
 {% block extra_js %}
 <!-- Load our dataroom script -->
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
-<script>
-    let currentDocumentId = null;
 
-    window.showDocumentReview = function(documentId, documentName) {
-        currentDocumentId = documentId;
-        const modal = new bootstrap.Modal('#document-review-modal');
-        
-        // Update modal title
-        $('.document-name').text(documentName);
-        
-        // Show modal
-        modal.show();
-        
-        // Load document details
-        $.get(`/dataroom/document/${documentId}/details/`)
-            .done(function(data) {
-                $('.version-number').text(data.version);
-                $('.last-modified').text(new Date(data.last_modified).toLocaleString());
-                
-                // Load document preview based on type
-                loadDocumentPreview(data.preview_url, data.document_type);
-            })
-            .fail(function() {
-                showNotification('Failed to load document details');
-            });
-    };
-
-    function loadDocumentPreview(previewUrl, documentType) {
-        const container = $('.document-preview-container');
-        
-        if (documentType.startsWith('image/')) {
-            // Image preview
-            container.html(`
-                <img src="${previewUrl}" class="img-fluid h-100 w-100" style="object-fit: contain;">
-            `);
-        } else if (documentType === 'application/pdf') {
-            // PDF preview
-            container.html(`
-                <embed src="${previewUrl}" type="application/pdf" width="100%" height="100%">
-            `);
-        } else {
-            // Unsupported format
-            container.html(`
-                <div class="d-flex align-items-center justify-content-center h-100">
-                    <div class="text-center">
-                        <i class="bi bi-file-earmark-x display-1 text-muted mb-3"></i>
-                        <p class="mb-0">Preview not available for this file type</p>
-                        <small class="text-muted">Download the file to view its contents</small>
-                    </div>
-                </div>
-            `);
-        }
-    }
-
-    window.downloadCurrentDocument = function() {
-        if (currentDocumentId) {
-            window.location.href = `/dataroom/document/${currentDocumentId}/download/`;
-        }
-    };
-</script>
 {% endblock %}
 
 {% block extra_js_bottom %}

@@ -540,6 +540,26 @@ def delete_item(request, item_id):
     if item.owner != request.user:
         raise PermissionDenied("You don't have permission to delete this item")
     
+    # Check for transaction linkages
+    transaction_links = item.transaction_documents.select_related('transaction').all()
+    if transaction_links.exists():
+        # If deletion is confirmed, proceed with deletion
+        if request.POST.get('confirmed') == 'true':
+            # Delete the item (this will cascade delete the transaction links)
+            item.delete()
+            return JsonResponse({'success': True})
+            
+        # Otherwise, return transaction information
+        transaction_info = [{
+            'id': td.transaction.id,
+            'name': str(td.transaction)
+        } for td in transaction_links]
+        return JsonResponse({
+            'has_transaction_links': True,
+            'transaction_count': len(transaction_info),
+            'transactions': transaction_info
+        }, status=200)
+    
     # If it's a folder, check if it's empty
     if item.is_folder:
         has_children = Document.objects.filter(
@@ -1144,7 +1164,16 @@ def get_document_details(request, document_id):
             else:
                 logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
         
-        response = JsonResponse({
+        dataroom = document.dataroom
+        security_settings = {
+            'enable_secure_overlay': dataroom.enable_secure_overlay,
+            'disable_right_click': dataroom.disable_right_click,
+            'disable_left_click': dataroom.disable_left_click
+        }
+
+        logger.debug(f"Security settings for document {document_id}: {security_settings}")
+
+        response_data = {
             'id': str(document.id),
             'name': document.document_name,
             'document_type': document.document_type,
@@ -1159,12 +1188,16 @@ def get_document_details(request, document_id):
                 document=document,
                 access_granted_user=request.user,
                 can_edit=True
-            ).exists()
-        })
-        
-        # Allow iframe embedding for this response
-        response['X-Frame-Options'] = 'SAMEORIGIN'
-        return response
+            ).exists(),
+            'security_settings': security_settings
+        }
+
+        logger.info(f"Sending document details for {document_id} with security settings enabled: " +
+                   f"overlay={security_settings['enable_secure_overlay']}, " +
+                   f"right_click={security_settings['disable_right_click']}, " +
+                   f"left_click={security_settings['disable_left_click']}")
+
+        return JsonResponse(response_data)
         
     except Exception as e:
         logger.exception(f"Error processing document {document_id}: {str(e)}")
@@ -1305,4 +1338,68 @@ def check_print_permission(request, document_id):
     return JsonResponse({
         'can_print': True,
         'document_name': document.document_name
-    }) 
+    })
+
+@login_required(login_url='login')
+def document_preview(request, document_id):
+    """Standalone document preview page"""
+    document = get_object_or_404(Document, id=document_id)
+    
+    # Check if user has access to view
+    if document.owner != request.user and not DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_view=True
+    ).exists():
+        raise PermissionDenied("You don't have permission to view this document")
+    
+    # Get dataroom security settings
+    dataroom = document.dataroom
+    security_settings = {
+        'enable_secure_overlay': dataroom.enable_secure_overlay,
+        'disable_right_click': dataroom.disable_right_click,
+        'disable_left_click': dataroom.disable_left_click
+    }
+    
+    context = {
+        'document': document,
+        'document_id': document_id,
+        'document_name': document.document_name,
+        'security_settings': security_settings
+    }
+    
+    return render(request, 'dataroom/document_preview.html', context)
+
+@login_required(login_url='login')
+def security_settings_view(request):
+    """View for dataroom security settings"""
+    if not request.user.is_onboarding_completed:
+        next_url = request.user.current_onboarding_url
+        return redirect(next_url)
+    
+    # Get the first business profile through user_business_profiles
+    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    if not user_business_profile:
+        return redirect('onboarding_step_one')
+    
+    business_profile = user_business_profile.business_profile
+    dataroom = ensure_dataroom_exists(business_profile)
+    
+    # Check if user has owner role
+    if user_business_profile.role != 'owner':
+        raise PermissionDenied("Only business owners can access security settings")
+    
+    if request.method == 'POST':
+        # Update security settings
+        dataroom.enable_secure_overlay = request.POST.get('enable_secure_overlay') == 'on'
+        dataroom.disable_right_click = request.POST.get('disable_right_click') == 'on'
+        dataroom.disable_left_click = request.POST.get('disable_left_click') == 'on'
+        dataroom.save()
+        
+        return JsonResponse({'success': True})
+    
+    context = {
+        'dataroom': dataroom,
+        'breadcrumbs': [('Dataroom', '/'), ('Security Settings', None)],
+    }
+    return render(request, 'dataroom/security_settings.html', context) 

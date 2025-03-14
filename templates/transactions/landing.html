@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Transaction Dashboard{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/transactions.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
+    <div class="breadcrumb-title pe-3 fw-semibold">Transactions</div>
+    <div class="ps-3">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 p-0">
+                <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none"><i class="bx bx-home-alt"></i></a></li>
+                <li class="breadcrumb-item active" aria-current="page">Transaction Dashboard</li>
+            </ol>
+        </nav>
+    </div>
+    <div class="ms-auto">
+        <div class="btn-group">
+            <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-flex align-items-center gap-2">
+                <i class="bx bx-plus"></i> Create Transaction
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Transaction Summary Cards -->
+    <div class="col-12 col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="bx bx-money text-primary fs-4"></i>
+                    </div>
+                    <div class="ms-3">
+                        <p class="mb-1 text-muted">Total Active Transactions</p>
+                        <h4 class="mb-0 fw-bold">{{ active_transactions_count }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-12 col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-circle bg-success bg-opacity-10 p-3">
+                        <i class="bx bx-dollar-circle text-success fs-4"></i>
+                    </div>
+                    <div class="ms-3">
+                        <p class="mb-1 text-muted">Total Transaction Value</p>
+                        <h4 class="mb-0 fw-bold">{{ total_transaction_value|floatformat:2 }} USD</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-12 col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="rounded-circle bg-warning bg-opacity-10 p-3">
+                        <i class="bx bx-time text-warning fs-4"></i>
+                    </div>
+                    <div class="ms-3">
+                        <p class="mb-1 text-muted">Upcoming Closings</p>
+                        <h4 class="mb-0 fw-bold">{{ upcoming_closings_count }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="col-12 col-lg-8 mb-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h5 class="mb-0 fw-semibold">Recent Transactions</h5>
+                    <a href="{% url 'transaction-list' %}" class="btn btn-link text-decoration-none">View All</a>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if recent_transactions %}
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr class="bg-light">
+                                <th class="py-3 text-dark">Startup</th>
+                                <th class="py-3 text-dark">Type</th>
+                                <th class="py-3 text-dark">Amount</th>
+                                <th class="py-3 text-dark">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for transaction in recent_transactions %}
+                            <tr>
+                                <td>{{ transaction.startup.company_name }}</td>
+                                <td>
+                                    <span class="badge transaction-type-badge">
+                                        {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                                            {{ transaction.custom_transaction_type }}
+                                        {% else %}
+                                            {{ transaction.get_transaction_type_display }}
+                                        {% endif %}
+                                    </span>
+                                </td>
+                                <td>{{ transaction.currency }} {{ transaction.target_size|floatformat:2 }}</td>
+                                <td>
+                                    <span class="badge status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% else %}status-closed{% endif %}">
+                                        {{ transaction.get_status_display }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <div class="mb-4">
+                        <div class="empty-state-icon">
+                            <i class="bi bi-file-earmark-text"></i>
+                        </div>
+                    </div>
+                    <h5 class="fw-semibold mb-2">No transactions found</h5>
+                    <p class="text-muted mb-4">Create your first transaction to get started!</p>
+                    <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-inline-flex align-items-center gap-2">
+                        <i class="bx bx-plus"></i> Create Transaction
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Transaction Types Distribution -->
+    <div class="col-12 col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2">
+                <h5 class="mb-0 fw-semibold">Transaction Types</h5>
+            </div>
+            <div class="card-body">
+                {% if transaction_types %}
+                <div class="list-group list-group-flush">
+                    {% for type, count in transaction_types.items %}
+                    <div class="list-group-item border-0 d-flex align-items-center justify-content-between px-0">
+                        <div class="d-flex align-items-center">
+                            <span class="badge transaction-type-badge me-2">
+                                {{ type }}
+                            </span>
+                        </div>
+                        <span class="badge bg-light text-dark">{{ count }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <p class="text-muted mb-0">No transaction data available</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

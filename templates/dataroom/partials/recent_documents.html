@@ -11,7 +11,7 @@
                 <div class="d-flex flex-wrap gap-3">
                     {% for doc in recent_documents %}
                     <a href="#" 
-                       onclick="showDocumentReview('{{ doc.id }}', '{{ doc.document_name }}')" 
+                       onclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')"
                        class="text-decoration-none">
                         <div class="d-flex align-items-center p-2 rounded-3 bg-light" style="min-width: 200px;">
                             <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-2" 

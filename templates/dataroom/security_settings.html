@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Security Settings - {{ dataroom.name }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/css/dataroom.css' %}">
+{% endblock %}
+
+{% block content %}
+<!-- Add CSRF Token input -->
+{% csrf_token %}
+
+<div class="container-fluid py-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0 fw-semibold">
+                            <i class="bi bi-shield-lock me-2"></i>
+                            Security Settings
+                        </h4>
+                        <a href="{% url 'dataroom' %}" class="btn btn-light">
+                            <i class="bi bi-arrow-left me-2"></i>
+                            Back to Dataroom
+                        </a>
+                    </div>
+                    <!-- Breadcrumb Navigation -->
+                    <nav aria-label="breadcrumb" class="mt-2">
+                        <ol class="breadcrumb mb-0">
+                            {% for name, path in breadcrumbs %}
+                            <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
+                                {% if not forloop.last %}
+                                <a href="{% if path %}{{ path }}{% else %}{% url 'dataroom' %}{% endif %}" class="text-decoration-none">{{ name }}</a>
+                                {% else %}
+                                {{ name }}
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ol>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Security Settings Form -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <form id="security-settings-form">
+                        <div class="mb-4">
+                            <h5 class="fw-semibold mb-3">Document Protection</h5>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="enable_secure_overlay" name="enable_secure_overlay" {% if dataroom.enable_secure_overlay %}checked{% endif %}>
+                                <label class="form-check-label" for="enable_secure_overlay">
+                                    Enable Secure Overlay
+                                    <small class="d-block text-muted">Shows a secure overlay when users switch windows/tabs while viewing documents</small>
+                                </label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="disable_right_click" name="disable_right_click" {% if dataroom.disable_right_click %}checked{% endif %}>
+                                <label class="form-check-label" for="disable_right_click">
+                                    Disable Right-Click
+                                    <small class="d-block text-muted">Prevents users from accessing the context menu while viewing documents</small>
+                                </label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="disable_left_click" name="disable_left_click" {% if dataroom.disable_left_click %}checked{% endif %}>
+                                <label class="form-check-label" for="disable_left_click">
+                                    Disable Left-Click
+                                    <small class="d-block text-muted">Prevents users from interacting with documents using left-click</small>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="border-top pt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save me-2"></i>
+                                Save Changes
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Load our dataroom scripts -->
+<script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script>
+$(function() {
+    $('#security-settings-form').on('submit', function(e) {
+        e.preventDefault();
+        
+        $.ajax({
+            url: '{% url "dataroom_security" %}',
+            method: 'POST',
+            data: $(this).serialize(),
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            success: function(response) {
+                if (response.success) {
+                    showNotification('Security settings updated successfully', 'success');
+                } else {
+                    showNotification('Failed to update security settings', 'error');
+                }
+            },
+            error: function() {
+                showNotification('Failed to update security settings', 'error');
+            }
+        });
+    });
+});
+</script>
+{% endblock %} 

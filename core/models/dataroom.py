@@ -12,6 +12,11 @@ class Dataroom(BaseModel):
         on_delete=models.CASCADE,
         related_name='dataroom'
     )
+    
+    # Security configurations
+    enable_secure_overlay = models.BooleanField(default=True, help_text="Enable secure overlay when switching windows/tabs")
+    disable_right_click = models.BooleanField(default=True, help_text="Disable right-click context menu")
+    disable_left_click = models.BooleanField(default=True, help_text="Disable left-click interactions")
 
     class Meta:
         db_table = 'datarooms'
