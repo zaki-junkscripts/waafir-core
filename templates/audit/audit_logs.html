@@ -3,6 +3,11 @@
 
 {% block title %}Audit Logs{% endblock %}
 
+{% block extra_css %}
+<!-- Audit logs CSS -->
+<link rel="stylesheet" href="{% static 'css/audit_logs.css' %}" type="text/css">
+{% endblock %}
+
 {% block content %}
 <div class="container-fluid px-4">
     <h1 class="mt-4">Audit Logs</h1>
@@ -93,10 +98,6 @@
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/audit_logs.css' %}">
 {% endblock %}
 
 {% block extra_js %}
