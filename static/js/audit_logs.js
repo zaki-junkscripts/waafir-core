@@ -58,25 +58,16 @@ $(document).ready(function() {
         e.preventDefault();
         if (validateDates()) {
             const searchButton = $('#searchButton');
-            const loadingSpinner = searchButton.find('.loading-spinner');
-            const buttonContent = searchButton.find('.button-content');
-            
-            // Show loading state
-            buttonContent.hide();
-            loadingSpinner.removeClass('d-none');
+            searchButton.addClass('loading');
             
             loadAuditLogs(1)
                 .then(() => {
                     setTimeout(() => {
-                        // Hide loading state
-                        loadingSpinner.addClass('d-none');
-                        buttonContent.show();
+                        searchButton.removeClass('loading');
                     }, 500);
                 })
                 .catch(() => {
-                    // Hide loading state on error too
-                    loadingSpinner.addClass('d-none');
-                    buttonContent.show();
+                    searchButton.removeClass('loading');
                 });
         }
     });
