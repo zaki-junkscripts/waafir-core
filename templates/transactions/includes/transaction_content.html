@@ -517,6 +517,7 @@
                                             <th>Type</th>
                                             <th>Size</th>
                                             <th>Last Modified</th>
+                                            <th>Status</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -547,6 +548,7 @@
                                             </td>
                                             <td>-</td>
                                             <td>{{ folder.updated_at|date:"M d, Y" }}</td>
+                                            <td>-</td>
                                         </tr>
                                         {% endfor %}
 
@@ -575,6 +577,11 @@
                                             </td>
                                             <td>{{ doc.size|filesizeformat }}</td>
                                             <td>{{ doc.updated_at|date:"M d, Y" }}</td>
+                                            <td>
+                                                <span class="badge rounded-pill bg-light text-dark border">
+                                                    Available
+                                                </span>
+                                            </td>
                                         </tr>
                                         {% endfor %}
                                     </tbody>
@@ -620,10 +627,10 @@
 <script>
 function navigateFolder(folderId) {
     const modal = document.getElementById('addDocumentsModal');
-    const modalBody = modal.querySelector('.modal-body');
+    const dataRoomDocuments = modal.querySelector('.dataroom-documents');
     
     // Show loading state
-    modalBody.querySelector('.dataroom-documents').innerHTML = `
+    dataRoomDocuments.innerHTML = `
         <div class="text-center py-5">
             <div class="spinner-border text-primary" role="status">
                 <span class="visually-hidden">Loading...</span>
@@ -632,9 +639,10 @@ function navigateFolder(folderId) {
         </div>
     `;
 
-    // Build URL
+    // Build URL with AJAX parameter to indicate we only want the folder contents
     const url = new URL(window.location.href);
     url.searchParams.set('modal', 'add_documents');
+    url.searchParams.set('ajax', 'true'); // Add this parameter to indicate AJAX request
     if (folderId) {
         url.searchParams.set('folder', folderId);
     } else {
@@ -642,13 +650,19 @@ function navigateFolder(folderId) {
     }
 
     // Fetch new content
-    fetch(url.toString())
+    fetch(url.toString(), {
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest' // Add this header to identify AJAX requests
+        }
+    })
         .then(response => response.text())
         .then(html => {
-            modalBody.innerHTML = html;
+            // Update only the dataroom-documents div
+            dataRoomDocuments.innerHTML = html;
+            
             // Reinitialize select all checkbox
             const selectAll = document.getElementById('selectAllDocuments');
-            const checkboxes = document.querySelectorAll('.document-checkbox');
+            const checkboxes = document.querySelectorAll('.document-checkbox:not([disabled])');
             if (selectAll && checkboxes.length) {
                 selectAll.onchange = function() {
                     checkboxes.forEach(cb => cb.checked = this.checked);
@@ -662,7 +676,7 @@ function navigateFolder(folderId) {
         })
         .catch(error => {
             console.error('Error navigating folder:', error);
-            modalBody.querySelector('.dataroom-documents').innerHTML = `
+            dataRoomDocuments.innerHTML = `
                 <div class="text-center py-5">
                     <div class="mb-3">
                         <i class="bi bi-exclamation-circle text-danger" style="font-size: 48px;"></i>
@@ -680,6 +694,20 @@ document.addEventListener('DOMContentLoaded', function() {
     tooltipTriggerList.map(function(tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
+    
+    // Initialize select all checkbox
+    const selectAll = document.getElementById('selectAllDocuments');
+    if (selectAll) {
+        const checkboxes = document.querySelectorAll('.document-checkbox:not([disabled])');
+        selectAll.onchange = function() {
+            checkboxes.forEach(cb => cb.checked = this.checked);
+        };
+        checkboxes.forEach(cb => {
+            cb.onchange = function() {
+                selectAll.checked = Array.from(checkboxes).every(cb => cb.checked);
+            };
+        });
+    }
 });
 </script>
 
