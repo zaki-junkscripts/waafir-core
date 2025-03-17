@@ -37,7 +37,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Invite Investor</h5>
+                <h5 class="modal-title">Invite Investors</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form id="inviteInvestorForm">
@@ -52,18 +52,8 @@
                                  style="z-index: 1000; max-height: 200px; overflow-y: auto;">
                             </div>
                         </div>
-                        <input type="hidden" id="selectedInvestorId" name="investor_id">
-                        <div id="selectedInvestor" class="mt-2 d-none">
-                            <div class="d-flex align-items-center p-2 border rounded">
-                                <div>
-                                    <strong id="selectedInvestorName"></strong>
-                                    <div class="text-muted">
-                                        <small id="selectedInvestorCompany"></small><br>
-                                        <small id="selectedInvestorEmail"></small>
-                                    </div>
-                                </div>
-                                <button type="button" class="btn-close ms-auto" id="clearSelection"></button>
-                            </div>
+                        <div id="selectedInvestors" class="mt-2">
+                            <!-- Selected investors will be added here -->
                         </div>
                     </div>
                     <div class="mb-3">
@@ -104,13 +94,9 @@ document.addEventListener('DOMContentLoaded', function() {
     let searchTimeout;
     const investorSearch = document.getElementById('investorSearch');
     const investorResults = document.getElementById('investorResults');
-    const selectedInvestor = document.getElementById('selectedInvestor');
-    const selectedInvestorId = document.getElementById('selectedInvestorId');
-    const selectedInvestorName = document.getElementById('selectedInvestorName');
-    const selectedInvestorCompany = document.getElementById('selectedInvestorCompany');
-    const selectedInvestorEmail = document.getElementById('selectedInvestorEmail');
-    const clearSelection = document.getElementById('clearSelection');
+    const selectedInvestors = document.getElementById('selectedInvestors');
     const inviteButton = document.getElementById('inviteButton');
+    const selectedInvestorIds = new Set();
 
     // Handle investor search
     investorSearch.addEventListener('input', function() {
@@ -151,24 +137,60 @@ document.addEventListener('DOMContentLoaded', function() {
     investorResults.addEventListener('click', function(e) {
         const result = e.target.closest('.investor-result');
         if (result) {
-            selectedInvestorId.value = result.dataset.id;
-            selectedInvestorName.textContent = result.dataset.name;
-            selectedInvestorCompany.textContent = result.dataset.company;
-            selectedInvestorEmail.textContent = result.dataset.email;
+            const investorId = result.dataset.id;
             
+            // Skip if already selected
+            if (selectedInvestorIds.has(investorId)) {
+                investorSearch.value = '';
+                investorResults.classList.add('d-none');
+                return;
+            }
+            
+            // Add to selected set
+            selectedInvestorIds.add(investorId);
+            
+            // Create selected investor element
+            const investorElement = document.createElement('div');
+            investorElement.className = 'd-flex align-items-center p-2 border rounded mb-2';
+            investorElement.dataset.id = investorId;
+            investorElement.innerHTML = `
+                <div>
+                    <strong>${result.dataset.name}</strong>
+                    <div class="text-muted">
+                        <small>${result.dataset.company}</small><br>
+                        <small>${result.dataset.email}</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close ms-auto remove-investor" data-id="${investorId}"></button>
+            `;
+            
+            // Add to selected investors container
+            selectedInvestors.appendChild(investorElement);
+            
+            // Clear search
             investorSearch.value = '';
             investorResults.classList.add('d-none');
-            selectedInvestor.classList.remove('d-none');
-            inviteButton.disabled = false;
+            
+            // Enable invite button if at least one investor is selected
+            inviteButton.disabled = selectedInvestorIds.size === 0;
         }
     });
 
-    // Handle clear selection
-    clearSelection.addEventListener('click', function() {
-        selectedInvestorId.value = '';
-        selectedInvestor.classList.add('d-none');
-        investorSearch.value = '';
-        inviteButton.disabled = true;
+    // Handle removing selected investor
+    selectedInvestors.addEventListener('click', function(e) {
+        if (e.target.classList.contains('remove-investor') || e.target.classList.contains('btn-close')) {
+            const investorElement = e.target.closest('div[data-id]');
+            const investorId = investorElement.dataset.id;
+            
+            // Remove from selected set
+            selectedInvestorIds.delete(investorId);
+            
+            // Remove element
+            investorElement.remove();
+            
+            // Disable invite button if no investors selected
+            inviteButton.disabled = selectedInvestorIds.size === 0;
+        }
     });
 
     // Handle invite form submission
@@ -176,14 +198,20 @@ document.addEventListener('DOMContentLoaded', function() {
     inviteForm.addEventListener('submit', function(e) {
         e.preventDefault();
         
+        // Show loading spinner
+        const inviteButton = document.getElementById('inviteButton');
+        const originalButtonText = inviteButton.innerHTML;
+        inviteButton.disabled = true;
+        inviteButton.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...`;
+        
         const formData = {
-            investor_id: document.getElementById('selectedInvestorId').value,
+            investor_ids: Array.from(selectedInvestorIds),
             can_view: document.getElementById('canView').checked,
             can_download: document.getElementById('canDownload').checked,
             can_edit: document.getElementById('canEdit').checked
         };
 
-        fetch(`/api/v1/transactions/{{ transaction.id }}/invite_investor/`, {
+        fetch(`/api/v1/transactions/{{ transaction.id }}/invite_investors/`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -193,29 +221,204 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .then(response => response.json())
         .then(data => {
+            // Reset button state
+            inviteButton.innerHTML = originalButtonText;
+            
             if (data.message) {
                 // Show success toast
                 const toast = new bootstrap.Toast(document.getElementById('successToast'));
                 document.getElementById('successToastMessage').textContent = data.message;
                 toast.show();
                 
+                // Update the invitations list without refreshing
+                if (data.invitations && data.invitations.length > 0) {
+                    console.log('Updating invitations list with:', data.invitations);
+                    updateInvitationsList(data.invitations);
+                }
+                
                 // Close modal and reset form
                 const modal = bootstrap.Modal.getInstance(document.getElementById('inviteInvestorModal'));
                 modal.hide();
-                inviteForm.reset();
-                selectedInvestor.classList.add('d-none');
+                
+                // Clear selected investors
+                selectedInvestors.innerHTML = '';
+                selectedInvestorIds.clear();
                 inviteButton.disabled = true;
             } else {
                 throw new Error(data.error || 'Failed to grant access');
             }
         })
         .catch(error => {
+            // Reset button state
+            inviteButton.innerHTML = originalButtonText;
+            inviteButton.disabled = false;
+            
             // Show error toast
             const toast = new bootstrap.Toast(document.getElementById('errorToast'));
             document.getElementById('errorToastMessage').textContent = error.message;
             toast.show();
         });
     });
+    
+    // Function to update invitations list in the UI
+    function updateInvitationsList(invitations) {
+        // Find the Sent Invitations section by looking for the heading text
+        const sentInvitationsSections = Array.from(document.querySelectorAll('.card-header .fw-semibold')).filter(
+            el => el.textContent.trim() === 'Sent Invitations'
+        );
+        
+        if (sentInvitationsSections.length === 0) {
+            console.error('Could not find Sent Invitations section');
+            return;
+        }
+        
+        const sentInvitationsSection = sentInvitationsSections[0];
+        const sentInvitationsCard = sentInvitationsSection.closest('.card');
+        
+        if (!sentInvitationsCard) {
+            console.error('Could not find Sent Invitations card');
+            return;
+        }
+        
+        const cardBody = sentInvitationsCard.querySelector('.card-body');
+        const noInvitationsMessage = cardBody.querySelector('.text-center');
+        
+        // If there are no invitations yet, we need to initialize the section
+        if (noInvitationsMessage) {
+            console.log('Initializing invitations section');
+            // Hide the "No Invitations Sent" message
+            noInvitationsMessage.style.display = 'none';
+            
+            // Create the tabs and content structure
+            const tabsHtml = `
+                <ul class="nav nav-tabs mb-3" id="invitationTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-invitations" type="button" role="tab" aria-controls="pending-invitations" aria-selected="true">
+                            Pending
+                            <span class="badge rounded-pill bg-warning text-dark ms-2">
+                                ${invitations.length}
+                            </span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="accepted-tab" data-bs-toggle="tab" data-bs-target="#accepted-invitations" type="button" role="tab" aria-controls="accepted-invitations" aria-selected="false">
+                            Accepted
+                            <span class="badge rounded-pill bg-success text-white ms-2">
+                                0
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content" id="invitationTabsContent">
+                    <!-- Pending Invitations Tab -->
+                    <div class="tab-pane fade show active" id="pending-invitations" role="tabpanel" aria-labelledby="pending-tab">
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Invited User</th>
+                                        <th>Company</th>
+                                        <th>Email</th>
+                                        <th>Sent At</th>
+                                        <th>Permissions</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Invitations will be added here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <!-- Accepted Invitations Tab -->
+                    <div class="tab-pane fade" id="accepted-invitations" role="tabpanel" aria-labelledby="accepted-tab">
+                        <div class="table-responsive">
+                            <table class="table align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Investor</th>
+                                        <th>Company</th>
+                                        <th>Email</th>
+                                        <th>Accepted At</th>
+                                        <th>Permissions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- No accepted invitations yet -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Add the tabs to the card body
+            cardBody.innerHTML = tabsHtml;
+        }
+        
+        // Now update the pending invitations table
+        const pendingInvitationsTable = sentInvitationsCard.querySelector('#pending-invitations table tbody');
+        console.log('Pending invitations table found:', !!pendingInvitationsTable);
+        
+        if (pendingInvitationsTable) {
+            console.log('Adding', invitations.length, 'invitations to the table');
+            invitations.forEach(invitation => {
+                const newRow = document.createElement('tr');
+                newRow.innerHTML = `
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                <i class="bi bi-person" style="font-size: 18px;"></i>
+                            </div>
+                            <div>
+                                <span class="fw-medium">Invited User</span>
+                                <small class="text-muted d-block">Pending Registration</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="fw-medium">${invitation.company_name || 'Pending Registration'}</span>
+                    </td>
+                    <td>
+                        <span class="text-muted">${invitation.email}</span>
+                    </td>
+                    <td>${new Date().toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})}</td>
+                    <td>
+                        <div class="d-flex flex-column gap-1">
+                            <div class="permission-item ${invitation.can_view ? 'text-success' : 'text-muted'}">
+                                <i class="bi ${invitation.can_view ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
+                                View transaction details
+                            </div>
+                            <div class="permission-item ${invitation.can_download ? 'text-success' : 'text-muted'}">
+                                <i class="bi ${invitation.can_download ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
+                                Download documents
+                            </div>
+                            <div class="permission-item ${invitation.can_edit ? 'text-success' : 'text-muted'}">
+                                <i class="bi ${invitation.can_edit ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
+                                Upload new versions
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <form id="resendInvitationForm-${invitation.access_id}" action="/api/v1/transactions/{{ transaction.id }}/resend-invitation/${invitation.access_id}/" method="POST">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-light rounded-3" title="Resend invitation">
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </button>
+                        </form>
+                    </td>
+                `;
+                pendingInvitationsTable.appendChild(newRow);
+            });
+            
+            // Update the pending invitations count if it exists
+            const pendingCount = document.querySelector('#pending-tab .badge');
+            if (pendingCount) {
+                const currentCount = parseInt(pendingCount.textContent) || 0;
+                pendingCount.textContent = currentCount + invitations.length;
+            }
+        }
+    }
 
     // Handle document removal
     const removeDocumentModal = document.getElementById('removeDocumentModal');
