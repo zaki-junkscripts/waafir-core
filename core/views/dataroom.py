@@ -472,11 +472,40 @@ def download_document(request, document_id):
     document = get_object_or_404(Document, id=document_id)
     
     # Check if user has access to download
-    if document.owner != request.user and not DocumentAccess.objects.filter(
+    has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
         document=document,
         access_granted_user=request.user,
         can_download=True
-    ).exists():
+    ).exists()
+    
+    # Check if user has access through a transaction
+    has_transaction_access = False
+    from core.models.transaction.transaction_document import TransactionDocument
+    from core.models.transaction.transaction_access import TransactionAccess
+    
+    # Get all transactions this document is part of
+    transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
+    
+    # Check if user has access to any of these transactions
+    if transactions:
+        # Check if user is the transaction owner
+        from core.models.transaction.transaction import Transaction
+        transaction_owner_access = Transaction.objects.filter(
+            id__in=transactions,
+            owner=request.user
+        ).exists()
+        
+        # Check if user has explicit download permission through TransactionAccess
+        transaction_explicit_access = TransactionAccess.objects.filter(
+            transaction_id__in=transactions,
+            investor__owner=request.user,
+            can_download=True,
+            invitation_accepted=True
+        ).exists()
+        
+        has_transaction_access = transaction_owner_access or transaction_explicit_access
+    
+    if not (has_direct_access or has_transaction_access):
         raise PermissionDenied("You don't have permission to download this document")
     
     if not document.latest_version:
@@ -493,10 +522,17 @@ def download_document(request, document_id):
         logger.error(f"Failed to generate download URL for document {document.id}: {result}")
         return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
     
-    return JsonResponse({
-        'download_url': result,
-        'filename': document.document_name
-    })
+    # Check if this is an AJAX request
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        # Return JSON for AJAX requests
+        return JsonResponse({
+            'download_url': result,
+            'filename': document.document_name
+        })
+    else:
+        # Redirect to the pre-signed URL directly
+        # Since the link has target="_blank", this will open in a new tab
+        return redirect(result)
 
 @login_required(login_url='login')
 def download_version(request, version_id):
@@ -523,10 +559,17 @@ def download_version(request, version_id):
         logger.error(f"Failed to generate download URL for version {version.id}: {result}")
         return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
     
-    return JsonResponse({
-        'download_url': result,
-        'filename': f"{document.document_name} (v{version.version_number})"
-    })
+    # Check if this is an AJAX request
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        # Return JSON for AJAX requests
+        return JsonResponse({
+            'download_url': result,
+            'filename': f"{document.document_name} (v{version.version_number})"
+        })
+    else:
+        # Redirect to the pre-signed URL directly
+        # Since the link has target="_blank", this will open in a new tab
+        return redirect(result)
 
 @login_required(login_url='login')
 def delete_item(request, item_id):
