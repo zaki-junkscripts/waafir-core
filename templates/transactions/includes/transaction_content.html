@@ -201,14 +201,14 @@
                                     <td>{{ doc.uploaded_by.get_full_name }}</td>
                                     <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
                                     <td>
-                                        <div class="btn-group">
-                                            <button type="button" class="btn btn-sm btn-light rounded-3"
+                                        <div class="d-flex gap-2">
+                                            <button type="button" class="btn btn-sm btn-outline-danger d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;"
                                                     data-bs-toggle="modal" 
                                                     data-bs-target="#removeDocumentModal"
                                                     data-document-id="{{ doc.id }}"
                                                     data-document-name="{{ doc.document.document_name }}"
                                                     title="Remove folder and its contents from transaction">
-                                                <i class="bi bi-x-lg"></i>
+                                                <i class="bi bi-x-lg m-auto" style="font-size: 14px;"></i>
                                             </button>
                                         </div>
                                     </td>
@@ -240,20 +240,20 @@
                                     <td>{{ doc.uploaded_by.get_full_name }}</td>
                                     <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
                                     <td>
-                                        <div class="btn-group">
-                                            <a href="{% url 'document_preview' doc.document.id %}" class="btn btn-sm btn-light rounded-3" target="_blank">
-                                                <i class="bi bi-eye"></i>
+                                        <div class="d-flex gap-2">
+                                            <a href="{% url 'document_preview' doc.document.id %}" class="btn btn-sm btn-outline-primary d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;" target="_blank" data-bs-toggle="tooltip" title="Open in new tab">
+                                                <i class="bi bi-box-arrow-up-right m-auto" style="font-size: 14px;"></i>
                                             </a>
-                                            <a href="{% url 'download_document' doc.document.id %}" class="btn btn-sm btn-light rounded-3">
-                                                <i class="bi bi-download"></i>
+                                            <a href="{% url 'download_document' doc.document.id %}" class="btn btn-sm btn-outline-success d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;" target="_blank" data-bs-toggle="tooltip" title="Download document">
+                                                <i class="bi bi-download m-auto" style="font-size: 14px;"></i>
                                             </a>
-                                            <button type="button" class="btn btn-sm btn-light rounded-3"
+                                            <button type="button" class="btn btn-sm btn-outline-danger d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;"
                                                     data-bs-toggle="modal" 
                                                     data-bs-target="#removeDocumentModal"
                                                     data-document-id="{{ doc.id }}"
                                                     data-document-name="{{ doc.document.document_name }}"
                                                     title="Remove from transaction">
-                                                <i class="bi bi-x-lg"></i>
+                                                <i class="bi bi-x-lg m-auto" style="font-size: 14px;"></i>
                                             </button>
                                         </div>
                                     </td>
@@ -673,6 +673,14 @@ function navigateFolder(folderId) {
             `;
         });
 }
+
+// Initialize tooltips
+document.addEventListener('DOMContentLoaded', function() {
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.map(function(tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
 </script>
 
 <!-- Remove Document Modal -->
