@@ -507,6 +507,162 @@ The Waafir Team
         }, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'])
+    def invite_investors(self, request, pk=None):
+        """
+        Invite multiple investors to the transaction with specified access permissions.
+        """
+        transaction = self.get_object()
+        investor_ids = request.data.get('investor_ids', [])
+        can_view = request.data.get('can_view', True)
+        can_download = request.data.get('can_download', False)
+        can_edit = request.data.get('can_edit', False)
+
+        if not investor_ids or not isinstance(investor_ids, list) or len(investor_ids) == 0:
+            return Response({
+                'error': 'At least one investor ID is required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        successful_invitations = []
+        failed_invitations = []
+
+        for investor_id in investor_ids:
+            try:
+                investor = BusinessProfile.objects.get(
+                    id=investor_id,
+                    user_profile_type=BusinessProfile.UserProfileType.INVESTOR
+                )
+            except BusinessProfile.DoesNotExist:
+                failed_invitations.append({
+                    'investor_id': investor_id,
+                    'reason': 'Invalid investor ID'
+                })
+                continue
+
+            # Check if invitation already exists
+            existing_access = TransactionAccess.objects.filter(
+                transaction=transaction,
+                investor=investor
+            ).first()
+
+            if existing_access:
+                # Update existing access permissions
+                existing_access.can_view = can_view
+                existing_access.can_download = can_download
+                existing_access.can_edit = can_edit
+                existing_access.save()
+                
+                successful_invitations.append({
+                    'investor_id': investor_id,
+                    'access_id': str(existing_access.id),
+                    'email': investor.owner.email,
+                    'company_name': investor.company_name,
+                    'can_view': can_view,
+                    'can_download': can_download,
+                    'can_edit': can_edit,
+                    'updated': True
+                })
+                continue
+
+            # Generate invitation token
+            invitation_token = str(uuid.uuid4())
+
+            # Create new access permission
+            access = TransactionAccess.objects.create(
+                transaction=transaction,
+                investor=investor,
+                granted_by=request.user,
+                can_view=can_view,
+                can_download=can_download,
+                can_edit=can_edit,
+                invitation_token=invitation_token,
+                email=investor.owner.email,
+                invitation_accepted=False
+            )
+
+            # Send notification email
+            context = {
+                'transaction_name': str(transaction),
+                'shared_by': request.user.get_full_name() or request.user.email,
+                'company_name': transaction.startup.company_name,
+                'can_view': can_view,
+                'can_download': can_download,
+                'can_edit': can_edit,
+                'invitation_token': invitation_token,
+                'year': datetime.now().year,
+                **get_theme_context()  # Include theme colors
+            }
+            
+            # Render HTML email
+            html_message = render_to_string('emails/transaction_access_notification.html', context)
+            
+            # Create plain text version
+            plain_message = f"""
+Access granted to transaction: {transaction}
+
+{context['shared_by']} has granted you access to a transaction for {context['company_name']}.
+
+Access Permissions:
+{' - View transaction details' if can_view else ''}
+{' - Download transaction documents' if can_download else ''}
+{' - Upload new document versions' if can_edit else ''}
+
+You can access this transaction from your dashboard.
+
+Best regards,
+The Waafir Team
+            """
+            
+            try:
+                send_mail(
+                    subject=f'Access granted to transaction: {transaction}',
+                    message=plain_message,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[investor.owner.email],
+                    html_message=html_message,
+                    fail_silently=False
+                )
+                
+                successful_invitations.append({
+                    'investor_id': investor_id,
+                    'access_id': str(access.id),
+                    'email': investor.owner.email,
+                    'company_name': investor.company_name,
+                    'can_view': can_view,
+                    'can_download': can_download,
+                    'can_edit': can_edit,
+                    'updated': False
+                })
+            except Exception as e:
+                logger.error(f"Failed to send invitation email: {str(e)}")
+                # Delete the access if email fails
+                access.delete()
+                failed_invitations.append({
+                    'investor_id': investor_id,
+                    'reason': 'Failed to send invitation email'
+                })
+
+        # Prepare response message
+        if len(successful_invitations) > 0:
+            if len(successful_invitations) == 1:
+                message = 'Access granted successfully to 1 investor'
+            else:
+                message = f'Access granted successfully to {len(successful_invitations)} investors'
+                
+            if len(failed_invitations) > 0:
+                message += f' ({len(failed_invitations)} failed)'
+                
+            return Response({
+                'message': message,
+                'invitations': successful_invitations,
+                'failed': failed_invitations if len(failed_invitations) > 0 else None
+            }, status=status.HTTP_201_CREATED)
+        else:
+            return Response({
+                'error': 'Failed to grant access to any investors',
+                'failed': failed_invitations
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['post'])
     def accept_invitation(self, request, pk=None):
         """
         Accept an invitation to access a transaction.
