@@ -16,4 +16,4 @@ class TransactionDocument(BaseModel):
         ordering = ['-version']
 
     def __str__(self):
-        return f"Document {self.document.name} - Version {self.version}" 
+        return f"Document {self.document.document_name} - Version {self.version}" 

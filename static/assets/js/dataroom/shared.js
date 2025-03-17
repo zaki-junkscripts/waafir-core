@@ -1,15 +1,17 @@
-let currentDocumentId = null;
-let state = {
-    currentDocumentId: null,
-    currentDocumentName: null,
-    versionFileToUpload: null,
-    documentPermissions: {},
-    currentUserId: null // Will be set from template
-};
+// Initialize state if it doesn't exist yet
+if (!window.state) {
+    window.state = {
+        currentDocumentId: null,
+        currentDocumentName: null,
+        versionFileToUpload: null,
+        documentPermissions: {},
+        currentUserId: null // Will be set from template
+    };
+}
 
 function downloadCurrentDocument() {
-    if (currentDocumentId) {
-        downloadDocument(currentDocumentId);
+    if (window.state.currentDocumentId) {
+        downloadDocument(window.state.currentDocumentId);
     }
 }
 
@@ -237,24 +239,31 @@ window.showShareModal = function(documentId, documentName) {
     // First fetch document details to get permissions
     $.get(`/dataroom/document/${documentId}/details/`)
         .done(function(details) {
+            // Compare IDs as strings to avoid type issues
+            const isOwner = String(details.owner_id) === String(window.state.currentUserId);
+            
             // Set permissions with defaults if not provided
-            state.documentPermissions = {
+            const permissions = {
                 can_edit: details.can_edit || false,
                 can_download: details.can_download || false,
                 can_share: details.can_share || false,
                 can_print: details.can_print || false,
-                is_owner: details.owner_id === state.currentUserId
+                is_owner: isOwner
             };
+            window.state.documentPermissions = permissions;
             
             // Check permissions after we have them
-            if (!state.documentPermissions.can_share && !state.documentPermissions.is_owner) {
-                const reason = !state.documentPermissions.can_share ? "share permission denied" : "not the owner";
+            const canShare = permissions.can_share;
+            const isOwnerPerm = permissions.is_owner;
+            
+            if (!canShare && !isOwnerPerm) {
+                const reason = !canShare ? "share permission denied" : "not the owner";
                 showNotification(`You don't have permission to share this document (${reason})`, "error");
                 return;
             }
             
-            state.currentDocumentId = documentId;
-            state.currentDocumentName = documentName;
+            window.state.currentDocumentId = documentId;
+            window.state.currentDocumentName = documentName;
             
             // Set the document ID in the hidden input
             $('#share-document-id').val(documentId);
@@ -268,7 +277,7 @@ window.showShareModal = function(documentId, documentName) {
             $('#share-error').addClass('d-none');
             
             // Show the modal
-            const modal = new bootstrap.Modal('#share-modal');
+            const modal = new bootstrap.Modal('#share-document-modal');
             modal.show();
         })
         .fail(function(xhr) {
@@ -279,7 +288,7 @@ window.showShareModal = function(documentId, documentName) {
 
 // Version history functionality
 window.showVersionHistory = function(documentId) {
-    state.currentDocumentId = documentId;
+    window.state.currentDocumentId = documentId;
     
     // Reset and show loading state
     $("#version-loading").removeClass("d-none");
@@ -294,22 +303,22 @@ window.showVersionHistory = function(documentId) {
     $.get(`/dataroom/document/${documentId}/details/`)
         .done(function(details) {
             // Set document details in state
-            state.currentDocumentName = details.name;
+            window.state.currentDocumentName = details.name;
             
             // Set permissions with defaults if not provided
-            state.documentPermissions = {
+            window.state.documentPermissions = {
                 can_edit: details.can_edit || false,
                 can_download: details.can_download || false,
                 can_share: details.can_share || false,
                 can_print: details.can_print || false,
-                is_owner: details.owner_id === state.currentUserId
+                is_owner: String(details.owner_id) === String(window.state.currentUserId)
             };
             
             // Update document name in modals
             $(".document-name").text(details.name);
             
             // Show/hide upload button based on edit permission or ownership
-            if (state.documentPermissions.can_edit || state.documentPermissions.is_owner) {
+            if (window.state.documentPermissions.can_edit || window.state.documentPermissions.is_owner) {
                 $(".upload-version-btn").removeClass("d-none");
             } else {
                 $(".upload-version-btn").addClass("d-none");
@@ -368,7 +377,7 @@ function loadVersionHistory(documentId) {
                                         ` : ''}
                                     </div>
                                     <div class="ms-3">
-                                        ${state.documentPermissions.can_download ? `
+                                        ${window.state.documentPermissions.can_download ? `
                                             <button onclick="downloadVersion('${version.id}')" 
                                                     class="btn btn-light btn-sm rounded-3">
                                                 <i class="bi bi-download me-2"></i>
@@ -398,20 +407,20 @@ window.hideVersionHistory = function() {
     const modal = bootstrap.Modal.getInstance("#version-history-modal");
     if (modal) {
         modal.hide();
-        state.currentDocumentId = null;
-        state.currentDocumentName = null;
+        window.state.currentDocumentId = null;
+        window.state.currentDocumentName = null;
     }
 };
 
 // Version upload functionality
 window.showVersionDescriptionModal = function(file) {
-    if (!state.currentDocumentId || (!state.documentPermissions.can_edit && !state.documentPermissions.is_owner)) {
+    if (!window.state.currentDocumentId || (!window.state.documentPermissions.can_edit && !window.state.documentPermissions.is_owner)) {
         showNotification("You don't have permission to upload new versions", "error");
         return;
     }
     
     if (file) {
-        state.versionFileToUpload = file;
+        window.state.versionFileToUpload = file;
     }
     
     const versionModal = bootstrap.Modal.getInstance("#version-history-modal");
@@ -423,7 +432,7 @@ window.showVersionDescriptionModal = function(file) {
 };
 
 function updateFileDisplay() {
-    const file = state.versionFileToUpload;
+    const file = window.state.versionFileToUpload;
     const $fileInfo = $("#file-info-container");
     const $noFile = $("#no-file-container");
     const $uploadBtn = $("#upload-version-btn");
@@ -467,7 +476,7 @@ window.changeVersionFile = function() {
     input.type = "file";
     input.onchange = function() {
         if (this.files && this.files[0]) {
-            state.versionFileToUpload = this.files[0];
+            window.state.versionFileToUpload = this.files[0];
             updateFileDisplay();
         }
     };
@@ -475,26 +484,26 @@ window.changeVersionFile = function() {
 };
 
 window.removeVersionFile = function() {
-    state.versionFileToUpload = null;
+    window.state.versionFileToUpload = null;
     updateFileDisplay();
 };
 
 window.proceedWithVersionUpload = function() {
-    if (!state.versionFileToUpload || !state.currentDocumentId) {
+    if (!window.state.versionFileToUpload || !window.state.currentDocumentId) {
         showNotification("No file selected for upload", "error");
         return;
     }
 
     const description = $("#version-description").val().trim();
     const formData = new FormData();
-    formData.append("file", state.versionFileToUpload);
+    formData.append("file", window.state.versionFileToUpload);
     formData.append("description", description);
 
     $("#upload-version-btn").prop("disabled", true);
     $("#version-upload-error").addClass("d-none");
 
     $.ajax({
-        url: `/dataroom/document/${state.currentDocumentId}/upload-version/`,
+        url: `/dataroom/document/${window.state.currentDocumentId}/upload-version/`,
         method: "POST",
         headers: {
             "X-CSRFToken": getCookie("csrftoken")
@@ -515,7 +524,7 @@ window.proceedWithVersionUpload = function() {
                 if (modal) modal.hide();
                 
                 // Refresh version history
-                showVersionHistory(state.currentDocumentId);
+                showVersionHistory(window.state.currentDocumentId);
             }
         },
         error: function(xhr) {
@@ -537,12 +546,12 @@ window.downloadVersion = function(versionId) {
 $(function() {
     // Handle version upload modal events
     $('#version-description-modal').on('hidden.bs.modal', function() {
-        state.versionFileToUpload = null;
+        window.state.versionFileToUpload = null;
         updateFileDisplay();
         
         // Show version history modal again if we still have a document selected
-        if (state.currentDocumentId) {
-            showVersionHistory(state.currentDocumentId);
+        if (window.state.currentDocumentId) {
+            showVersionHistory(window.state.currentDocumentId);
         }
     });
 
@@ -574,15 +583,16 @@ $(function() {
             url: `/dataroom/document/${documentId}/share/`,
             method: 'POST',
             headers: {
-                'X-CSRFToken': getCookie('csrftoken')
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json'
             },
-            data: {
-                email: email,
-                ...permissions
-            },
+            data: JSON.stringify({
+                users: [email],
+                permissions: permissions
+            }),
             success: function(data) {
                 showNotification('Document shared successfully', 'success');
-                const modal = bootstrap.Modal.getInstance('#share-modal');
+                const modal = bootstrap.Modal.getInstance('#share-document-modal');
                 modal.hide();
             },
             error: function(xhr) {
@@ -598,7 +608,7 @@ $(function() {
         });
     });
 
-    $('#share-modal').on('hidden.bs.modal', function() {
+    $('#share-document-modal').on('hidden.bs.modal', function() {
         $('#share-error').addClass('d-none');
     });
 }); 

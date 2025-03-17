@@ -59,11 +59,19 @@
 {% block extra_js %}
 <!-- Load our dataroom scripts -->
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <script>
-    let currentDocumentId = null;
+    // Initialize state with current user ID
+    window.state = {
+        currentUserId: "{{ request.user.id }}",
+        documentPermissions: {},
+        currentDocumentId: null,
+        currentDocumentName: null
+    };
+    console.log("Initializing currentUserId:", window.state.currentUserId);
 
     window.showDocumentReview = function(documentId, documentName) {
-        currentDocumentId = documentId;
+        state.currentDocumentId = documentId;
         const modal = new bootstrap.Modal('#document-review-modal');
         
         // Update modal title
@@ -87,8 +95,8 @@
     };
 
     window.downloadCurrentDocument = function() {
-        if (currentDocumentId) {
-            window.location.href = `/dataroom/document/${currentDocumentId}/download/`;
+        if (state.currentDocumentId) {
+            window.location.href = `/dataroom/document/${state.currentDocumentId}/download/`;
         }
     };
 

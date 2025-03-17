@@ -123,11 +123,9 @@
 
                 // Store and log security settings
                 state.securitySettings = data.security_settings || {};
-                console.log('Security Settings:', state.securitySettings);
 
                 // Apply security settings
                 if (state.securitySettings.disable_right_click) {
-                    console.log('Applying right-click protection');
                     $(document).on('contextmenu', function(e) {
                         e.preventDefault();
                         return false;
@@ -135,7 +133,6 @@
                 }
 
                 if (state.securitySettings.disable_left_click) {
-                    console.log('Applying left-click protection');
                     $('.document-preview-container').on('click', function(e) {
                         e.preventDefault();
                         return false;
@@ -143,11 +140,9 @@
                 }
 
                 if (state.securitySettings.enable_secure_overlay) {
-                    console.log('Enabling secure overlay');
                     // Handle window/tab switching
                     document.addEventListener('visibilitychange', function() {
                         if (document.hidden) {
-                            console.log('Tab hidden, showing overlay');
                             $('#secure-overlay').css('display', 'flex');
                         }
                     });
@@ -155,14 +150,12 @@
                     // Handle overlay dismissal
                     $(document).on('keydown', function(e) {
                         if (e.key === 'Escape' && !document.hidden) {
-                            console.log('Escape pressed, hiding overlay');
                             $('#secure-overlay').hide();
                         }
                     });
 
                     $('#secure-overlay').on('click', function() {
                         if (!document.hidden) {
-                            console.log('Overlay clicked, hiding overlay');
                             $(this).hide();
                         }
                     });

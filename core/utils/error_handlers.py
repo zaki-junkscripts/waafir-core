@@ -2,6 +2,9 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from .messages import ErrorMessages
+import logging
+
+logger = logging.getLogger(__name__)
 
 def handle_exception(request, exception, default_message=None):
     """
@@ -17,6 +20,6 @@ def handle_exception(request, exception, default_message=None):
     elif isinstance(exception, IntegrityError):
         messages.error(request, ErrorMessages.INTEGRITY_ERROR)
     else:
-        # Log the actual error here (you may want to add proper logging)
-        print(f"Unexpected error: {str(exception)}")
+        # Log the actual error
+        logger.error(f"Unexpected error: {str(exception)}", exc_info=True)
         messages.error(request, default_message or str(exception)) 

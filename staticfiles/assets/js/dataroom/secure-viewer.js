@@ -23,11 +23,14 @@
     function setupSecurityHandlers() {
         // Disable context menu
         document.addEventListener('contextmenu', function(e) {
-            e.preventDefault();
+            if (e.target && e.target.closest('.document-preview-container')) {
+                e.preventDefault();
+            }
         });
 
         // Prevent text selection
         document.addEventListener('selectstart', function(e) {
+            if (!e.target) return;
             const container = e.target.closest('.document-preview-container');
             const iframe = container?.querySelector('iframe');
             if (container && !iframe?.contains(e.target)) {
@@ -37,14 +40,14 @@
 
         // Prevent copy
         document.addEventListener('copy', function(e) {
-            if (e.target.closest('.document-preview-container')) {
+            if (e.target && e.target.closest('.document-preview-container')) {
                 e.preventDefault();
             }
         });
 
         // Prevent drag
         document.addEventListener('dragstart', function(e) {
-            if (e.target.closest('.document-preview-container')) {
+            if (e.target && e.target.closest('.document-preview-container')) {
                 e.preventDefault();
             }
         });
@@ -85,7 +88,7 @@
 
         // Handle iframe load
         document.addEventListener('load', function(e) {
-            if (e.target.tagName === 'IFRAME' && e.target.classList.contains('secure-pdf-viewer')) {
+            if (e.target && e.target.tagName === 'IFRAME' && e.target.classList.contains('secure-pdf-viewer')) {
                 try {
                     const iframeDoc = e.target.contentDocument || e.target.contentWindow.document;
                     iframeDoc.addEventListener('selectstart', function(e) {

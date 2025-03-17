@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import ListView, CreateView, UpdateView, TemplateView, DetailView
-from django.urls import reverse_lazy
+from django.urls import reverse_lazy, reverse
 from django.db.models import Count, Sum, Q
 from django.utils import timezone
 from datetime import timedelta, datetime
@@ -307,6 +307,7 @@ class TransactionViewSet(viewsets.ModelViewSet):
     def remove_document(self, request, pk=None, doc_id=None):
         """Remove a document from the transaction (soft delete)"""
         transaction = self.get_object()
+        current_folder = request.GET.get('folder', '')
         
         try:
             transaction_document = TransactionDocument.objects.get(
@@ -317,14 +318,20 @@ class TransactionViewSet(viewsets.ModelViewSet):
             
             if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.success(request, 'Document removed from transaction successfully.')
-                return redirect('transaction-detail', pk=transaction.pk)
+                redirect_url = reverse('transaction-detail', kwargs={'pk': transaction.pk})
+                if current_folder:
+                    redirect_url = f"{redirect_url}?folder={current_folder}"
+                return redirect(redirect_url)
             
             return Response({'message': 'Document removed from transaction'}, status=status.HTTP_200_OK)
             
         except TransactionDocument.DoesNotExist:
             if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'Document not found in transaction.')
-                return redirect('transaction-detail', pk=transaction.pk)
+                redirect_url = reverse('transaction-detail', kwargs={'pk': transaction.pk})
+                if current_folder:
+                    redirect_url = f"{redirect_url}?folder={current_folder}"
+                return redirect(redirect_url)
             
             return Response(
                 {'error': 'Document not found in transaction'}, 
@@ -342,15 +349,41 @@ class TransactionViewSet(viewsets.ModelViewSet):
 
         transaction = self.get_object()
         
-        # Search for business profiles of type investor where owner's name matches query
-        name_query = Q(owner__first_name__icontains=query) | Q(owner__last_name__icontains=query)
+        # Search for business profiles of type investor where owner's name or company name matches query
+        name_parts = query.split()
+        name_query = Q()
+        
+        # Handle full name search
+        if len(name_parts) > 1:
+            # Search for "first_name last_name" and "last_name first_name" combinations
+            for i in range(len(name_parts) - 1):
+                possible_first = ' '.join(name_parts[:i + 1])
+                possible_last = ' '.join(name_parts[i + 1:])
+                name_query |= (
+                    Q(owner__first_name__icontains=possible_first) & 
+                    Q(owner__last_name__icontains=possible_last)
+                ) | (
+                    Q(owner__first_name__icontains=possible_last) & 
+                    Q(owner__last_name__icontains=possible_first)
+                )
+        
+        # Add single name search
+        for name_part in name_parts:
+            name_query |= (
+                Q(owner__first_name__icontains=name_part) |
+                Q(owner__last_name__icontains=name_part)
+            )
+        
+        # Add company name search
+        name_query |= Q(company_name__icontains=query)
+        
         investors = BusinessProfile.objects.select_related('owner').filter(
             name_query,
             user_profile_type=BusinessProfile.UserProfileType.INVESTOR
         ).exclude(
             # Exclude investors who already have access to this transaction
             transaction_access__transaction=transaction
-        )[:5]  # Limit to 5 results
+        ).distinct()[:5]  # Limit to 5 results
 
         results = [{
             'id': str(investor.id),
@@ -403,6 +436,9 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 'message': 'Access permissions updated successfully'
             })
 
+        # Generate invitation token
+        invitation_token = str(uuid.uuid4())
+
         # Create new access permission
         access = TransactionAccess.objects.create(
             transaction=transaction,
@@ -410,7 +446,10 @@ class TransactionViewSet(viewsets.ModelViewSet):
             granted_by=request.user,
             can_view=can_view,
             can_download=can_download,
-            can_edit=can_edit
+            can_edit=can_edit,
+            invitation_token=invitation_token,
+            email=investor.owner.email,
+            invitation_accepted=False
         )
 
         # Send notification email
@@ -421,6 +460,7 @@ class TransactionViewSet(viewsets.ModelViewSet):
             'can_view': can_view,
             'can_download': can_download,
             'can_edit': can_edit,
+            'invitation_token': invitation_token,
             'year': datetime.now().year,
             **get_theme_context()  # Include theme colors
         }
@@ -445,14 +485,22 @@ Best regards,
 The Waafir Team
         """
         
-        send_mail(
-            subject=f'Access granted to transaction: {transaction}',
-            message=plain_message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[investor.owner.email],
-            html_message=html_message,
-            fail_silently=False
-        )
+        try:
+            send_mail(
+                subject=f'Access granted to transaction: {transaction}',
+                message=plain_message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[investor.owner.email],
+                html_message=html_message,
+                fail_silently=False
+            )
+        except Exception as e:
+            logger.error(f"Failed to send invitation email: {str(e)}")
+            # Delete the access if email fails
+            access.delete()
+            return Response({
+                'error': 'Failed to send invitation email'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({
             'message': 'Access granted successfully'
@@ -596,7 +644,10 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         """
         Filter transactions based on user's startup ownership or permissions
         """
-        return Transaction.objects.filter(startup__owner=self.request.user)
+        return Transaction.objects.filter(
+            Q(startup__owner=self.request.user) |
+            Q(access_permissions__investor__owner=self.request.user)
+        ).distinct()
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -638,6 +689,9 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 'uploaded_by'
             ).all()
             
+            # Get existing document IDs in the transaction
+            existing_document_ids = set(doc.document.id for doc in transaction_docs)
+            
             # Filter documents based on current folder
             current_folder_docs = [
                 doc for doc in transaction_docs 
@@ -652,13 +706,6 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 )
             )
             
-            # Debug logging
-            logger.debug(f"Current folder: {current_folder.document_name if current_folder else 'Root'}")
-            logger.debug(f"Found {len(current_folder_docs)} documents in current folder")
-            logger.debug(f"Folders: {[doc.document.document_name for doc in current_folder_docs if doc.document.is_folder]}")
-            logger.debug(f"Files: {[doc.document.document_name for doc in current_folder_docs if not doc.document.is_folder]}")
-            
-            # Add to context
             context.update({
                 'current_folder': current_folder,
                 'breadcrumbs': breadcrumbs,
@@ -667,20 +714,17 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             
             # For the Add Documents modal
             if hasattr(transaction.startup, 'dataroom') and transaction.startup.dataroom:
-                # Get available documents and folders in current directory
+                # Get all documents and folders in current directory
                 base_query = Document.objects.filter(
                     dataroom=transaction.startup.dataroom,
                     parent=current_folder
                 )
                 
                 # Get folders first
-                folders = base_query.filter(
-                    is_folder=True
-                ).order_by('document_name')
+                folders = base_query.filter(is_folder=True).order_by('document_name')
                 
-                # Then get documents (excluding ones already in transaction)
-                existing_document_ids = set(doc.document.id for doc in transaction_docs)
-                documents = base_query.filter(
+                # Get available documents (not already in transaction)
+                available_documents = base_query.filter(
                     is_folder=False
                 ).exclude(
                     id__in=existing_document_ids
@@ -688,7 +732,7 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 
                 context.update({
                     'folders': folders,
-                    'available_documents': documents,
+                    'available_documents': available_documents,
                 })
             
         except Exception as e:
@@ -701,4 +745,10 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 'available_documents': []
             })
         
-        return context 
+        return context
+
+    def get_template_names(self):
+        """Return different template for modal view"""
+        if self.request.GET.get('modal') == 'add_documents':
+            return ['transactions/includes/transaction_content.html']
+        return [self.template_name] 

@@ -606,12 +606,25 @@ def share_document(request, document_id):
         raise PermissionDenied("You don't have permission to share this document")
     
     try:
-        data = json.loads(request.body)
-        user_emails = data.get('users', [])
-        permissions = data.get('permissions', {})
+        # Try to parse JSON data first
+        if request.content_type == 'application/json':
+            data = json.loads(request.body)
+            user_emails = data.get('users', [])
+            permissions = data.get('permissions', {})
+        else:
+            # Handle form data
+            email = request.POST.get('email')
+            user_emails = [email] if email else []
+            permissions = {
+                'can_view': True,  # Always grant view permission
+                'can_edit': request.POST.get('can_edit') == 'true',
+                'can_download': request.POST.get('can_download') == 'true',
+                'can_share': request.POST.get('can_share') == 'true',
+                'can_print': request.POST.get('can_print') == 'true'
+            }
         
         # Validate permissions
-        valid_permissions = {'can_view', 'can_edit', 'can_download'}
+        valid_permissions = {'can_view', 'can_edit', 'can_download', 'can_share', 'can_print'}
         if not all(perm in valid_permissions for perm in permissions.keys()):
             return JsonResponse({'error': 'Invalid permissions specified'}, status=400)
         
@@ -645,6 +658,8 @@ def share_document(request, document_id):
         })
     except json.JSONDecodeError:
         return JsonResponse({'error': 'Invalid JSON data'}, status=400)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=400)
 
 @login_required(login_url='login')
 def revoke_access(request, document_id, user_id):
@@ -1183,6 +1198,7 @@ def get_document_details(request, document_id):
             'preview_url': preview_url,  # S3 URL for download
             'watermarked_url': watermarked_url,  # Temporary URL for viewing
             'owner': f"{document.owner.first_name} {document.owner.last_name}",
+            'owner_id': str(document.owner.id),  # Ensure owner_id is a string
             'is_favorite': Favorite.objects.filter(user=request.user, document=document).exists(),
             'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
                 document=document,
