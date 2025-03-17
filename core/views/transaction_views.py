@@ -886,9 +886,16 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     id__in=existing_document_ids
                 ).order_by('document_name')
                 
+                # Get all documents in the folder (including those already in transaction)
+                all_folder_documents = base_query.filter(
+                    is_folder=False
+                ).order_by('document_name')
+                
                 context.update({
                     'folders': folders,
                     'available_documents': available_documents,
+                    'all_folder_documents': all_folder_documents,
+                    'existing_document_ids': existing_document_ids,
                 })
             
         except Exception as e:
@@ -898,7 +905,9 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 'breadcrumbs': [],
                 'current_folder_docs': [],
                 'folders': [],
-                'available_documents': []
+                'available_documents': [],
+                'all_folder_documents': [],
+                'existing_document_ids': []
             })
         
         return context
@@ -906,5 +915,8 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
     def get_template_names(self):
         """Return different template for modal view"""
         if self.request.GET.get('modal') == 'add_documents':
+            # If it's an AJAX request, return only the modal content template
+            if self.request.GET.get('ajax') == 'true' or self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return ['transactions/includes/modal_folder_content.html']
             return ['transactions/includes/transaction_content.html']
         return [self.template_name] 
