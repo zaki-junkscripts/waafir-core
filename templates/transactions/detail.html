@@ -226,7 +226,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const documentName = button.getAttribute('data-document-name');
             
             document.getElementById('documentName').textContent = documentName;
-            document.getElementById('removeDocumentForm').action = `/api/v1/transactions/{{ transaction.id }}/documents/${documentId}/remove/`;
+            document.getElementById('removeDocumentForm').action = `/api/v1/transactions/{{ transaction.id }}/remove-document/${documentId}/`;
         });
     }
 });

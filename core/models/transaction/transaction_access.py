@@ -20,5 +20,5 @@ class TransactionAccess(BaseModel):
 
     def __str__(self):
         if self.investor:
-            return f"Access for {self.investor.name} on Transaction {self.transaction.id}"
+            return f"Access for {self.investor.company_name} on Transaction {self.transaction.id}"
         return f"Pending invitation for {self.email} on Transaction {self.transaction.id}" 

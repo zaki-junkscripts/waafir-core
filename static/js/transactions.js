@@ -1,10 +1,11 @@
 // Transaction Document Management
-const TransactionDocuments = {
+window.TransactionDocuments = {
     init() {
         this.bindSelectAllCheckbox();
         this.initializeModals();
         this.bindFormValidation();
         this.bindRemoveDocument();
+        this.bindFolderNavigation();
     },
 
     bindSelectAllCheckbox() {
@@ -29,6 +30,7 @@ const TransactionDocuments = {
         });
 
         $('#addDocumentsModal').on('show.bs.modal', () => {
+            // Always start from root
             this.navigateFolder(null);
         });
 
@@ -55,34 +57,54 @@ const TransactionDocuments = {
             const button = $(event.relatedTarget);
             const documentId = button.data('document-id');
             const documentName = button.data('document-name');
+            const transactionId = window.location.pathname.split('/')[2];
+            const currentFolder = new URLSearchParams(window.location.search).get('folder');
             const modal = $(this);
             
             modal.find('#documentName').text(documentName);
             
             const form = modal.find('#removeDocumentForm');
-            form.attr('action', `${window.location.pathname}remove-document/${documentId}/`);
+            const baseUrl = `/api/v1/transactions/${transactionId}/remove-document/${documentId}/`;
+            const url = currentFolder ? `${baseUrl}?folder=${currentFolder}` : baseUrl;
+            form.attr('action', url);
+        });
+    },
+
+    bindFolderNavigation() {
+        document.addEventListener('click', (event) => {
+            const folderLink = event.target.closest('.folder-navigate');
+            if (folderLink) {
+                event.preventDefault();
+                const folderId = folderLink.dataset.folderId || null;
+                this.navigateFolder(folderId);
+            }
         });
     },
 
     navigateFolder(folderId) {
+        this.showLoadingState();
+        const modal = document.getElementById('addDocumentsModal');
         const url = new URL(window.location.href);
+        url.searchParams.set('modal', 'add_documents');
         if (folderId) {
             url.searchParams.set('folder', folderId);
         } else {
             url.searchParams.delete('folder');
         }
-        
-        const modalBody = document.querySelector('.dataroom-documents');
-        this.showLoadingState(modalBody);
-        
-        fetch(url)
+
+        fetch(url.toString())
             .then(response => response.text())
-            .then(html => this.updateModalContent(html))
+            .then(html => {
+                const modalBody = modal.querySelector('.modal-body');
+                modalBody.innerHTML = html;
+                this.bindSelectAllCheckbox();
+            })
             .catch(error => this.handleError(error));
     },
 
-    showLoadingState(container) {
-        container.innerHTML = `
+    showLoadingState() {
+        const modalBody = document.querySelector('.dataroom-documents');
+        modalBody.innerHTML = `
             <div class="text-center py-5">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">Loading...</span>
@@ -100,6 +122,12 @@ const TransactionDocuments = {
         const newModalBody = temp.querySelector('.dataroom-documents');
         
         modalBody.innerHTML = newModalBody.innerHTML;
+        
+        // Initialize tooltips
+        const tooltips = modalBody.querySelectorAll('[data-bs-toggle="tooltip"]');
+        tooltips.forEach(element => {
+            new bootstrap.Tooltip(element);
+        });
         
         // Reinitialize event handlers
         this.bindSelectAllCheckbox();
@@ -221,7 +249,7 @@ const TransactionForm = {
 
 // Initialize all transaction functionality
 $(document).ready(function() {
-    TransactionDocuments.init();
+    window.TransactionDocuments.init();
     TransactionStatus.init();
     TransactionForm.init();
 }); 
