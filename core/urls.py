@@ -6,7 +6,8 @@ from .views import (
     onboarding,
     twofactor,
     password_reset,
-    dataroom
+    dataroom,
+    user_management
 )
 from .views.home import dashboard_view
 from .views.password_reset import (
@@ -60,6 +61,14 @@ urlpatterns = [
     # API endpoints
     path('api/documents/<uuid:document_id>/share/', ShareDocumentView.as_view(), name='api_share_document'),
     
+    # User Management URLs
+    path('users/', user_management.user_list, name='user_list'),
+    path('users/invite/', user_management.invite_user, name='invite_user'),
+    path('users/cancel-invitation/<uuid:invitation_id>/', user_management.cancel_invitation, name='cancel_invitation'),
+    path('users/update-role/<int:user_id>/', user_management.update_user_role, name='update_user_role'),
+    path('users/deactivate/<int:user_id>/', user_management.deactivate_user, name='deactivate_user'),
+    path('users/resend-invitation/<uuid:invitation_id>/', user_management.resend_invitation, name='resend_invitation'),
+    
     # Dataroom URLs
     path('dataroom/', dataroom.dataroom_view, name='dataroom'),
     path('dataroom/favorites/', dataroom.favorites_view, name='favorites'),
@@ -80,6 +89,8 @@ urlpatterns = [
     
     # New dataroom routes
     path('dataroom/document/<uuid:document_id>/share/', dataroom.share_document, name='share_document'),
+    path('dataroom/document/<uuid:document_id>/accept-invitation/', AcceptInvitationView.as_view(), name='accept_invitation'),
+    path('dataroom/document/<uuid:document_id>/reject-invitation/', RejectInvitationView.as_view(), name='reject_invitation'),
     path('dataroom/document/<uuid:document_id>/revoke-access/<uuid:user_id>/', dataroom.revoke_access, name='revoke_access'),
     path('dataroom/document/<uuid:document_id>/update-access/', dataroom.update_access_permissions, name='update_access_permissions'),
     path('dataroom/search/', dataroom.search_documents, name='search_documents'),

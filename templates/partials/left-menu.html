@@ -63,19 +63,17 @@
 					</ul>
 				</li>
 				<li class="menu-label">Pages</li>
-				<!-- <li>
-					<a class="has-arrow" href="javascript:;">
+				{% with user_business_profile=user.user_business_profiles.first %}
+				{% if user_business_profile and user_business_profile.role in 'owner,admin' %}
+				<li>
+					<a href="{% url 'user_list' %}">
 						<div class="parent-icon"><i class="bx bx-user-circle"></i>
 						</div>
 						<div class="menu-title">User Management</div>
 					</a>
-					<ul>
-						<li> <a href="authentication-signin.html" target="_blank"><i class="bx bx-right-arrow-alt"></i>View Users</a>
-						</li>
-						<li> <a href="authentication-signup.html" target="_blank"><i class="bx bx-right-arrow-alt"></i>Add Users</a>
-						</li>
-					</ul>
-				</li> -->
+				</li>
+				{% endif %}
+				{% endwith %}
 				<li>
 					<a href="{% url 'audit-logs' %}">
 						<div class="parent-icon"><i class="bx bx-history"></i>

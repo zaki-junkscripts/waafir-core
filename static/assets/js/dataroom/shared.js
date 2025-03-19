@@ -5,7 +5,8 @@ if (!window.state) {
         currentDocumentName: null,
         versionFileToUpload: null,
         documentPermissions: {},
-        currentUserId: null // Will be set from template
+        currentUserId: null, // Will be set from template
+        shareModal: null
     };
 }
 
@@ -277,8 +278,10 @@ window.showShareModal = function(documentId, documentName) {
             $('#share-error').addClass('d-none');
             
             // Show the modal
-            const modal = new bootstrap.Modal('#share-document-modal');
-            modal.show();
+            if (!window.state.shareModal) {
+                window.state.shareModal = new bootstrap.Modal('#share-document-modal');
+            }
+            window.state.shareModal.show();
         })
         .fail(function(xhr) {
             const errorMessage = xhr.responseJSON?.error || "Failed to load document details";
@@ -592,8 +595,20 @@ $(function() {
             }),
             success: function(data) {
                 showNotification('Document shared successfully', 'success');
-                const modal = bootstrap.Modal.getInstance('#share-document-modal');
-                modal.hide();
+                if (window.state.shareModal) {
+                    window.state.shareModal.hide();
+                } else {
+                    // Fallback in case the modal instance isn't stored
+                    const modalElement = document.getElementById('share-document-modal');
+                    if (modalElement) {
+                        const bsModal = bootstrap.Modal.getInstance(modalElement);
+                        if (bsModal) {
+                            bsModal.hide();
+                        } else {
+                            $(modalElement).modal('hide');
+                        }
+                    }
+                }
             },
             error: function(xhr) {
                 const errorMessage = xhr.responseJSON?.error || 'Failed to share document';
