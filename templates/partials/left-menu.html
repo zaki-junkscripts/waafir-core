@@ -11,18 +11,51 @@
 				<div class="toggle-icon ms-auto"><i class='bx bx-arrow-to-left'></i>
 				</div>
 			</div>
+			
+			{% if user.is_authenticated %}
+			<!-- Current business profile info -->
+			{% if active_business_profile %}
+			<div class="p-3 border-bottom">
+				<div class="d-flex align-items-center">
+					<div class="widget-icon-small bg-light-success text-success">
+						{% if active_business_profile.business_profile.user_profile_type == 'startup' %}
+						<i class="bx bx-buildings"></i>
+						{% else %}
+						<i class="bx bx-money"></i>
+						{% endif %}
+					</div>
+					<div class="ms-2 flex-grow-1">
+						<h6 class="mb-0 text-truncate">{{ active_business_profile.business_profile.company_name }}</h6>
+						<small class="text-secondary">{{ active_business_profile.get_role_display }}</small>
+					</div>
+					<a href="{% url 'home' %}" class="btn btn-sm btn-outline-primary" title="Switch Profile">
+						<i class="bx bx-transfer"></i>
+					</a>
+				</div>
+			</div>
+			{% endif %}
+			{% endif %}
 			<!--navigation-->
 			<ul class="metismenu" id="menu">
 				<li>
 					<a href="{% url 'home' %}">
 						<div class="parent-icon"><i class='bx bx-home-circle'></i>
 						</div>
+						<div class="menu-title">Organizations</div>
+					</a>
+				</li>
+				
+				{% if active_business_profile %}
+				<li>
+					<a href="{% url 'dashboard' %}">
+						<div class="parent-icon"><i class='bx bx-category'></i>
+						</div>
 						<div class="menu-title">Dashboard</div>
 					</a>
 				</li>
+				
 				<li class="menu-label">Transactions</li>
-				{% with user_business_profile=user.user_business_profiles.first %}
-				{% if user_business_profile and user_business_profile.role == 'owner' %}
+				{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
 				<li>
 					<a class="has-arrow" href="javascript:;">
 						<div class="parent-icon"><i class='bx bx-money'></i>
@@ -39,48 +72,39 @@
 					</ul>
 				</li>
 				{% endif %}
-				{% endwith %}
+				
 				<li class="menu-label">Data Room</li>
 				<li>
 					<a class="has-arrow" href="javascript:;">
 						<div class="parent-icon"><i class='bx bx-folder'></i>
 						</div>
-						<div class="menu-title">Document Storage</div>
+						<div class="menu-title">Data Room</div>
 					</a>
 					<ul>
-						<li> <a href="{% url 'dataroom' %}"><i class="bx bx-right-arrow-alt"></i>Data Room</a>
+						<li> <a href="{% url 'dataroom' %}"><i class="bx bx-right-arrow-alt"></i>My Files</a>
 						</li>
-						<li> <a href="{% url 'shared_documents' %}"><i class="bx bx-right-arrow-alt"></i>Shared with Me</a>
+						<li> <a href="{% url 'shared_with_me' %}"><i class="bx bx-right-arrow-alt"></i>Shared with Me</a>
 						</li>
-						<li> <a href="{% url 'favorites' %}"><i class="bx bx-star"></i>Favorites</a>
-						</li>
-						{% with user_business_profile=user.user_business_profiles.first %}
-						{% if user_business_profile and user_business_profile.role == 'owner' %}
-						<li> <a href="{% url 'dataroom_security' %}"><i class="bx bx-shield"></i>Security Settings</a>
+						{% comment %}
+						{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+						<li> <a href="{% url 'update_access_permissions' '00000000-0000-0000-0000-000000000000' %}"><i class="bx bx-right-arrow-alt"></i>Access Management</a>
 						</li>
 						{% endif %}
-						{% endwith %}
+						{% endcomment %}
 					</ul>
 				</li>
-				<li class="menu-label">Pages</li>
-				{% with user_business_profile=user.user_business_profiles.first %}
-				{% if user_business_profile and user_business_profile.role in 'owner,admin' %}
+				
+				<li class="menu-label">Users</li>
+				{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
 				<li>
 					<a href="{% url 'user_list' %}">
-						<div class="parent-icon"><i class="bx bx-user-circle"></i>
+						<div class="parent-icon"><i class='bx bx-user'></i>
 						</div>
 						<div class="menu-title">User Management</div>
 					</a>
 				</li>
 				{% endif %}
-				{% endwith %}
-				<li>
-					<a href="{% url 'audit-logs' %}">
-						<div class="parent-icon"><i class="bx bx-history"></i>
-						</div>
-						<div class="menu-title">Audit Logs</div>
-					</a>
-				</li>
+				{% endif %}
 			</ul>
 			<!--end navigation-->
 		</div>
