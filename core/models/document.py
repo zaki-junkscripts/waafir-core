@@ -40,6 +40,7 @@ class Document(BaseModel):
     restricted_access = models.BooleanField(default=False)
     encrypted = models.BooleanField(default=False)
     watermark_enabled = models.BooleanField(default=False)
+    archived = models.BooleanField(default=False)  # New field to indicate if document is archived
 
     class Meta:
         db_table = 'documents'
@@ -56,6 +57,11 @@ class Document(BaseModel):
     def version_count(self):
         """Returns the total number of versions for this document"""
         return self.versions.count()
+
+    @property
+    def latest_unarchived_version(self):
+        """Returns the latest non-archived version of the document"""
+        return self.versions.filter(archived=False).order_by('-version_number').first()
 
     @property
     def full_path(self):

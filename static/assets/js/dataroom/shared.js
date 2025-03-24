@@ -359,22 +359,35 @@ function loadVersionHistory(documentId) {
                 return;
             }
             
+            // Update archive note to inform about both archived and unarchived versions
+            if (data.document_archived) {
+                $("#archive-note").removeClass("d-none");
+                $("#archive-note span").text("This document has been archived. Both archived and unarchived versions are shown here. Uploading a new version will unarchive this document.");
+            } else {
+                $("#archive-note").addClass("d-none");
+            }
+            
             // Populate version list
             $versionList.html(
                 data.versions
                     .map(
-                        (version, index) => `
-                            <div class="p-3 border-bottom position-relative ${index === 0 ? 'bg-light' : ''}">
+                        (version, index) => {
+                            const isLatest = index === 0;
+                            const isArchived = version.archived;
+                            
+                            return `
+                            <div class="p-3 border-bottom position-relative ${isLatest ? 'bg-light' : ''} ${isArchived ? 'bg-light-subtle' : ''}">
                                 <div class="d-flex justify-content-between align-items-start">
                                     <div>
                                         <div class="d-flex align-items-center">
-                                            <div class="rounded-circle ${index === 0 ? 'bg-primary' : 'bg-light'} p-2 me-3">
-                                                <i class="bi bi-clock-history ${index === 0 ? 'text-white' : 'text-muted'}"></i>
+                                            <div class="rounded-circle ${isLatest ? 'bg-primary' : isArchived ? 'bg-secondary' : 'bg-light'} p-2 me-3">
+                                                <i class="bi ${isArchived ? 'bi-archive' : 'bi-clock-history'} ${isLatest ? 'text-white' : isArchived ? 'text-white' : 'text-muted'}"></i>
                                             </div>
                                             <div>
                                                 <div class="d-flex align-items-center gap-2">
                                                     <span class="fw-semibold">Version ${version.version_number}</span>
-                                                    ${index === 0 ? '<span class="badge bg-primary">Latest</span>' : ''}
+                                                    ${isLatest ? '<span class="badge bg-primary">Latest</span>' : ''}
+                                                    ${isArchived ? '<span class="badge bg-secondary">Archived</span>' : ''}
                                                 </div>
                                                 <div class="text-muted small">by ${version.uploaded_by}</div>
                                                 <div class="text-muted small">${new Date(version.upload_timestamp).toLocaleString()}</div>
@@ -386,7 +399,7 @@ function loadVersionHistory(documentId) {
                                             </div>
                                         ` : ''}
                                     </div>
-                                    <div class="ms-3">
+                                    <div class="ms-3 d-flex gap-2">
                                         ${window.state.documentPermissions.can_download ? `
                                             <button onclick="downloadVersion('${version.id}')" 
                                                     class="btn btn-light btn-sm rounded-3">
@@ -394,10 +407,18 @@ function loadVersionHistory(documentId) {
                                                 Download
                                             </button>
                                         ` : ''}
+                                        ${isArchived && (window.state.documentPermissions.can_edit || window.state.documentPermissions.is_owner) ? `
+                                            <button onclick="unarchiveVersion('${version.id}')" 
+                                                    class="btn btn-outline-success btn-sm rounded-3">
+                                                <i class="bi bi-arrow-return-left me-2"></i>
+                                                Unarchive
+                                            </button>
+                                        ` : ''}
                                     </div>
                                 </div>
                             </div>
-                        `
+                            `;
+                        }
                     )
                     .join("")
             );
@@ -552,6 +573,50 @@ window.proceedWithVersionUpload = function() {
 window.downloadVersion = function(versionId) {
     window.location.href = `/dataroom/version/${versionId}/download/`;
 };
+
+// Function to unarchive a specific version
+function unarchiveVersion(versionId) {
+    if (!versionId) return;
+    
+    $.ajax({
+        url: `/dataroom/version/${versionId}/unarchive/`,
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        beforeSend: function() {
+            // Disable the button and show loading state
+            $(`button[onclick="unarchiveVersion('${versionId}')"]`).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Unarchiving...');
+        },
+        success: function(data) {
+            if (data.success) {
+                showNotification('Version unarchived successfully!', 'success');
+                
+                // If the document itself was unarchived, we should refresh the page
+                if (data.document_unarchived) {
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                } else {
+                    // Otherwise just reload the version history
+                    loadVersionHistory(window.state.currentDocumentId);
+                }
+            } else if (data.error) {
+                showNotification(data.error, 'error');
+                // Re-enable the button
+                $(`button[onclick="unarchiveVersion('${versionId}')"]`).prop('disabled', false).html('<i class="bi bi-arrow-return-left me-2"></i>Unarchive');
+            }
+        },
+        error: function(xhr) {
+            const errorMessage = xhr.responseJSON?.error || 'Failed to unarchive version';
+            showNotification(errorMessage, 'error');
+            // Re-enable the button
+            $(`button[onclick="unarchiveVersion('${versionId}')"]`).prop('disabled', false).html('<i class="bi bi-arrow-return-left me-2"></i>Unarchive');
+        }
+    });
+}
+
+window.unarchiveVersion = unarchiveVersion;
 
 // Initialize components
 $(function() {

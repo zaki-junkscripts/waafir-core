@@ -20,6 +20,7 @@ class DocumentVersion(BaseModel):
     document_path = models.CharField(max_length=1024)
     upload_timestamp = models.DateTimeField(auto_now_add=True)
     change_description = models.TextField(null=True, blank=True)
+    archived = models.BooleanField(default=False)  # New field to indicate if version is archived
 
     class Meta:
         db_table = 'document_versions'
@@ -37,7 +38,36 @@ class DocumentVersion(BaseModel):
         
         super().save(*args, **kwargs)
         
-        # Update the document's latest_version reference
-        if self.document.latest_version_id != self.id:
-            self.document.latest_version = self
-            self.document.save(update_fields=['latest_version']) 
+        # Update the document's latest_version reference 
+        # Always use the latest unarchived version if available
+        if not self.archived:
+            # If this version is not archived and it's the highest version number
+            # or the current latest_version is archived, make this the latest_version
+            is_highest_version = not self.document.versions.filter(
+                version_number__gt=self.version_number
+            ).exists()
+            
+            current_latest_is_archived = (
+                self.document.latest_version and 
+                self.document.latest_version.archived
+            )
+            
+            if is_highest_version or current_latest_is_archived or self.document.latest_version_id != self.id:
+                # Find the latest unarchived version
+                latest_unarchived = self.document.versions.filter(
+                    archived=False
+                ).order_by('-version_number').first()
+                
+                if latest_unarchived:
+                    self.document.latest_version = latest_unarchived
+                    self.document.save(update_fields=['latest_version'])
+        elif self.document.latest_version_id == self.id:
+            # If this version is being archived and it's currently the latest_version,
+            # we need to find a new latest_version among unarchived versions
+            latest_unarchived = self.document.versions.filter(
+                archived=False
+            ).order_by('-version_number').first()
+            
+            if latest_unarchived:
+                self.document.latest_version = latest_unarchived
+                self.document.save(update_fields=['latest_version']) 

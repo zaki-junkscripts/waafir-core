@@ -551,153 +551,135 @@ $(function () {
     });
   }
 
-  // Function to update document list
+  // Function to update document list after loading
   function updateDocumentList(documents) {
-    const $tbody = $("tbody");
-    if (documents.length === 0) {
-      $tbody.html(`
-                <tr>
-                    <td colspan="5" class="text-center py-5">
-                        <div class="text-muted">
-                            <i class="bi bi-folder-x display-4 d-block mb-3"></i>
-                            <p class="mb-0">This folder is empty</p>
-                            <small class="text-muted">Upload files or create a new folder to get started</small>
-                        </div>
-                    </td>
-                </tr>
-            `);
-    } else {
-      $tbody.html(
-        documents
-          .map(
-            (doc) => `
-                <tr>
-                    <td class="ps-4">
-                        <div class="d-flex align-items-center">
-                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px;">
-                                <i class="bi ${
-                                  doc.icon_class
-                                }" style="font-size: 18px;"></i>
-                            </div>
-                            ${
-                              doc.is_folder
-                                ? `
-                                <a href="?path=${encodeURIComponent(
-                                  doc.document_path
-                                )}" class="text-decoration-none ms-3">
-                                    <div>
-                                        <span class="fw-medium text-dark">${
-                                          doc.document_name
-                                        }</span>
-                                        <div class="small text-muted">${
-                                          doc.children_count
-                                        } items</div>
-                                    </div>
-                                </a>
-                            `
-                                : `
-                                <div class="ms-3">
-                                    <span class="fw-medium text-dark">${doc.document_name}</span>
-                                    <div class="small text-muted">${doc.document_type}</div>
-                                </div>
-                            `
-                            }
-                        </div>
-                    </td>
-                    <td>
-                        <span class="badge rounded-pill bg-light text-dark border">
-                            ${doc.is_folder ? "Folder" : doc.document_type}
-                        </span>
-                    </td>
-                    <td>
-                        ${
-                          doc.is_folder
-                            ? `
-                            <span class="text-muted">--</span>
-                        `
-                            : `
-                            <span class="text-muted">${formatFileSize(
-                              doc.size
-                            )}</span>
-                        `
-                        }
-                    </td>
-                    <td>
-                        <span class="text-muted" title="${new Date(
-                          doc.updated_at
-                        ).toLocaleString()}">
-                            ${timeSince(new Date(doc.updated_at))} ago
-                        </span>
-                    </td>
-                    <td class="text-end pe-4">
-                        <div class="btn-group">
-                            ${
-                              !doc.is_folder
-                                ? `
-                                <button onclick="showVersionHistory('${
-                                  doc.id
-                                }')" 
-                                        class="btn btn-light d-flex align-items-center justify-content-center" 
-                                        style="width: 32px; height: 32px;"
-                                        data-bs-toggle="tooltip" 
-                                        title="View version history">
-                                    <i class="bi bi-clock-history" style="font-size: 14px;"></i>
-                                </button>
-                                <button onclick="showDocumentReview('${
-                                  doc.id
-                                }', '${doc.document_name}')" 
-                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                        style="width: 32px; height: 32px;"
-                                        data-bs-toggle="tooltip" 
-                                        title="Review document">
-                                    <i class="bi bi-eye" style="font-size: 14px;"></i>
-                                </button>
-                                <button onclick="toggleFavorite('${doc.id}')" 
-                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
-                                        style="width: 32px; height: 32px;"
-                                        data-document-id="${doc.id}"
-                                        data-bs-toggle="tooltip" 
-                                        title="${
-                                          doc.is_favorite
-                                            ? "Remove from favorites"
-                                            : "Add to favorites"
-                                        }">
-                                    <i class="bi ${
-                                      doc.is_favorite
-                                        ? "bi-star-fill text-warning"
-                                        : "bi-star"
-                                    }" style="font-size: 14px;"></i>
-                                </button>
-                            `
-                                : ""
-                            }
-                            <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                    style="width: 32px; height: 32px;"
-                                    onclick="showRenameModal('${doc.id}', '${
-              doc.document_name
-            }')"
-                                    data-bs-toggle="tooltip" 
-                                    title="Rename">
-                                <i class="bi bi-pencil" style="font-size: 14px;"></i>
-                            </button>
-                            <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center delete-trigger"
-                                    style="width: 32px; height: 32px;"
-                                    data-item-id="${doc.id}" 
-                                    data-bs-toggle="tooltip" 
-                                    title="Delete">
-                                <i class="bi bi-trash text-danger" style="font-size: 14px;"></i>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `
-          )
-          .join("")
-      );
-
-      // Reinitialize tooltips
-      $('[data-bs-toggle="tooltip"]').tooltip();
+    // Check if we have the table element
+    const tableBody = $('.document-list tbody');
+    if (tableBody.length === 0) return;
+    
+    // Clear existing rows
+    tableBody.empty();
+    
+    // Populate table with new data
+    if (!documents || documents.length === 0) {
+        tableBody.append(`
+            <tr>
+                <td colspan="6" class="text-center py-5">
+                    <div class="text-muted">
+                        <i class="bi bi-folder2-open display-1 mb-3"></i>
+                        <h5>This folder is empty</h5>
+                        <p>Upload files or create folders to get started</p>
+                    </div>
+                </td>
+            </tr>
+        `);
+        return;
     }
+    
+    // Iterate through documents
+    documents.forEach(doc => {
+        // Don't display archived documents in the main view
+        if (doc.archived) return;
+        
+        // Variables for icon and styling
+        const isFolder = doc.is_folder || false;
+        const iconClass = doc.icon_class || {
+            bg: isFolder ? 'primary' : 'secondary',
+            icon: isFolder ? 'folder' : 'file-earmark'
+        };
+        
+        // Format date
+        const formattedDate = doc.last_modified ? timeSince(new Date(doc.last_modified)) : 'N/A';
+        
+        // Favorite star
+        const favoriteIcon = doc.is_favorite ? 
+            '<i class="bi bi-star-fill text-warning"></i>' : 
+            '<i class="bi bi-star"></i>';
+        
+        // Create row
+        const row = $(`
+            <tr data-id="${doc.id}" class="document-item ${isFolder ? 'folder-item' : 'file-item'}">
+                <td style="width: 45%;">
+                    <div class="d-flex align-items-center">
+                        <div class="rounded-circle bg-${iconClass.bg} bg-opacity-10 d-flex justify-content-center align-items-center" style="width: 40px; height: 40px;">
+                            <i class="bi bi-${iconClass.icon} text-${iconClass.bg}"></i>
+                        </div>
+                        <div class="ms-3">
+                            <div class="document-name fw-medium">${doc.name}</div>
+                            ${doc.version ? `<div class="small text-muted">Version ${doc.version}</div>` : ''}
+                        </div>
+                    </div>
+                </td>
+                <td style="width: 12%;">${isFolder ? `<span class="text-muted small">Folder</span>` : formatFileSize(doc.size || 0)}</td>
+                <td style="width: 18%;" class="text-muted small">${formattedDate}</td>
+                <td style="width: 15%;" class="text-muted small">${doc.owner || 'Unknown'}</td>
+                <td style="width: 5%;" class="text-center">
+                    <button class="btn btn-sm btn-link favorite-btn p-0" 
+                            data-document-id="${doc.id}" 
+                            onclick="toggleFavorite('${doc.id}')"
+                            data-bs-toggle="tooltip" 
+                            title="${doc.is_favorite ? 'Remove from favorites' : 'Add to favorites'}">
+                        ${favoriteIcon}
+                    </button>
+                </td>
+                <td style="width: 5%;" class="text-end">
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-primary dropdown-toggle" 
+                                type="button" 
+                                id="dropdownMenuButton-${doc.id}" 
+                                data-bs-toggle="dropdown" 
+                                aria-expanded="false">
+                            Actions
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton-${doc.id}">
+                            ${isFolder ? 
+                                `<li><a class="dropdown-item" href="#" onclick="navigateToFolder('${doc.path}')"><i class="bi bi-folder me-2"></i>Open</a></li>` : 
+                                `<li><a class="dropdown-item" href="/dataroom/document/${doc.id}/preview/"><i class="bi bi-eye me-2"></i>Preview</a></li>`
+                            }
+                            ${doc.can_download && !isFolder ? 
+                                `<li><a class="dropdown-item" href="#" onclick="downloadDocument('${doc.id}')"><i class="bi bi-download me-2"></i>Download</a></li>` : 
+                                ''
+                            }
+                            ${doc.can_edit || isFolder ? 
+                                `<li><a class="dropdown-item" href="#" onclick="showRenameModal('${doc.id}', '${doc.name.replace(/'/g, "\\'")}')"><i class="bi bi-pencil me-2"></i>Rename</a></li>` : 
+                                ''
+                            }
+                            ${!isFolder ? 
+                                `<li><a class="dropdown-item" href="#" onclick="showVersionHistory('${doc.id}')"><i class="bi bi-clock-history me-2"></i>Version History</a></li>` : 
+                                ''
+                            }
+                            ${doc.can_edit || isFolder ? 
+                                `<li><a class="dropdown-item" href="#" onclick="showMoveModal('${doc.id}', '${doc.name.replace(/'/g, "\\'")}')"><i class="bi bi-arrow-right me-2"></i>Move</a></li>` : 
+                                ''
+                            }
+                            ${doc.can_edit ? 
+                                `<li><a class="dropdown-item" href="#" onclick="showShareModal('${doc.id}', '${doc.name.replace(/'/g, "\\'")}')"><i class="bi bi-share me-2"></i>Share</a></li>` : 
+                                ''
+                            }
+                            ${doc.can_edit ? 
+                                `<li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item text-danger" href="#" onclick="showDeleteConfirmation('${doc.id}', '${doc.name.replace(/'/g, "\\'")}')"><i class="bi bi-archive me-2"></i>Archive</a></li>` : 
+                                ''
+                            }
+                        </ul>
+                    </div>
+                </td>
+            </tr>
+        `);
+        
+        // Make the name clickable
+        if (isFolder) {
+            row.find('.document-name').wrap(`<a href="#" onclick="navigateToFolder('${doc.path}')" class="text-decoration-none text-dark"></a>`);
+        } else {
+            row.find('.document-name').wrap(`<a href="/dataroom/document/${doc.id}/preview/" class="text-decoration-none text-dark"></a>`);
+        }
+        
+        // Add to table
+        tableBody.append(row);
+    });
+    
+    // Initialize tooltips
+    $('[data-bs-toggle="tooltip"]').tooltip();
   }
 
   // Utility function to format file size
@@ -1215,7 +1197,7 @@ $(function () {
     window.location.href = `/dataroom/version/${versionId}/download/`;
   };
 
-  // Delete functionality
+  // Delete functionality (now Archive)
   let itemToDelete = null;
   let deleteConfirmed = false;
 
@@ -1246,7 +1228,7 @@ $(function () {
       },
       success: function (data) {
         if (data.success) {
-          showNotification("Item deleted successfully!", "success");
+          showNotification("Item archived successfully!", "success");
           
           // Try multiple approaches to close the modal
           try {

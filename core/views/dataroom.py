@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse, FileResponse
-from django.db.models import Q, Exists, OuterRef, Case, When, Value, BooleanField
+from django.db.models import Q, Exists, OuterRef, Case, When, Value, BooleanField, Subquery
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from ..models import Dataroom, Document, DocumentVersion, DocumentAccess, CustomUser, Favorite
@@ -39,11 +39,10 @@ def ensure_dataroom_exists(business_profile):
 @login_required(login_url='login')
 def dataroom_view(request):
     """Main dataroom view"""
-    # Get user's business profile
     user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     if not user_business_profile:
-        messages.error(request, 'You do not have a business profile. Please complete your onboarding first.')
-        return redirect('onboarding_step_one')
+        messages.error(request, 'No business profile found')
+        return redirect('home')
     
     business_profile = user_business_profile.business_profile
     
@@ -71,17 +70,25 @@ def dataroom_view(request):
         parent_folder = Document.objects.filter(
             dataroom=dataroom,
             document_path=current_path,
-            is_folder=True
+            is_folder=True,
+            archived=False  # Only include non-archived folders
         ).first()
         
         if not parent_folder:
             messages.error(request, 'Folder not found')
             return redirect('dataroom')
     
+    # Get the latest unarchived version for each document using a subquery
+    latest_unarchived_version = DocumentVersion.objects.filter(
+        document=OuterRef('pk'),
+        archived=False
+    ).order_by('-version_number').values('id')[:1]
+    
     # Get all documents in the current folder
     documents = Document.objects.filter(
         dataroom=dataroom,
-        parent=parent_folder
+        parent=parent_folder,
+        archived=False  # Only include non-archived documents
     ).select_related(
         'latest_version', 
         'owner'
@@ -92,6 +99,7 @@ def dataroom_view(request):
                 document=OuterRef('pk')
             )
         ),
+        latest_unarchived_version_id=Subquery(latest_unarchived_version),
         can_edit=Case(
             When(owner=request.user, then=Value(True)),
             default=Exists(
@@ -119,7 +127,8 @@ def dataroom_view(request):
     # Get recent documents, excluding folders
     recent_documents = Document.objects.filter(
         dataroom=dataroom,
-        is_folder=False
+        is_folder=False,
+        archived=False  # Only include non-archived documents
     ).select_related(
         'latest_version',
         'owner'
@@ -129,11 +138,45 @@ def dataroom_view(request):
                 user=request.user,
                 document=OuterRef('pk')
             )
-        )
+        ),
+        latest_unarchived_version_id=Subquery(latest_unarchived_version)
     ).order_by('-updated_at')[:5]
     
     # Build breadcrumb trail
     breadcrumbs = get_breadcrumbs(current_path)
+    
+    # Prefetch the actual unarchived version objects for each document
+    document_ids = [doc.id for doc in documents]
+    version_map = {
+        str(v.document_id): v 
+        for v in DocumentVersion.objects.filter(
+            document_id__in=document_ids,
+            id__in=[doc.latest_unarchived_version_id for doc in documents if doc.latest_unarchived_version_id]
+        )
+    }
+    
+    # Attach the unarchived version object to each document
+    for doc in documents:
+        if hasattr(doc, 'latest_unarchived_version_id') and doc.latest_unarchived_version_id:
+            doc.display_version = version_map.get(str(doc.id))
+        else:
+            doc.display_version = doc.latest_version
+    
+    # Do the same for recent documents
+    recent_document_ids = [doc.id for doc in recent_documents]
+    recent_version_map = {
+        str(v.document_id): v 
+        for v in DocumentVersion.objects.filter(
+            document_id__in=recent_document_ids,
+            id__in=[doc.latest_unarchived_version_id for doc in recent_documents if doc.latest_unarchived_version_id]
+        )
+    }
+    
+    for doc in recent_documents:
+        if hasattr(doc, 'latest_unarchived_version_id') and doc.latest_unarchived_version_id:
+            doc.display_version = recent_version_map.get(str(doc.id))
+        else:
+            doc.display_version = doc.latest_version
     
     return render(request, 'dataroom/main.html', {
         'dataroom': dataroom,
@@ -458,11 +501,17 @@ def upload_new_version(request, document_id):
         uploaded_by=request.user,
         document_path=result,  # S3 URL
         change_description=request.POST.get('description', ''),
-        version_number=next_version_number
+        version_number=next_version_number,
+        archived=False  # Ensure new version is not archived, even if document is
     )
     
-    # Update document with latest version
+    # Update document with latest version and unarchive if it was archived
     document.latest_version = version
+    
+    # If document was archived, unarchive it when a new version is uploaded
+    if document.archived:
+        document.archived = False
+    
     document.save()
     
     return JsonResponse({
@@ -495,16 +544,21 @@ def get_versions(request, document_id):
     if not (is_owner or has_direct_access or has_role_permission):
         raise PermissionDenied("You don't have permission to view versions of this document. Only document owners and users with view access can see version history.")
     
+    # Get all versions, including archived ones
     versions = document.versions.all().order_by('-version_number')
     versions_data = [{
         'id': str(version.id),
         'version_number': version.version_number,
         'uploaded_by': f"{version.uploaded_by.first_name} {version.uploaded_by.last_name}",
         'upload_timestamp': version.upload_timestamp.isoformat(),
-        'description': version.change_description
+        'description': version.change_description,
+        'archived': version.archived
     } for version in versions]
     
-    return JsonResponse({'versions': versions_data})
+    return JsonResponse({
+        'versions': versions_data,
+        'document_archived': document.archived
+    })
 
 @login_required(login_url='login')
 def download_document(request, document_id):
@@ -613,7 +667,7 @@ def download_version(request, version_id):
 
 @login_required(login_url='login')
 def delete_item(request, document_id):
-    """Delete a document or folder"""
+    """Archive a document or folder instead of deleting it"""
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     
@@ -633,7 +687,7 @@ def delete_item(request, document_id):
     has_edit_access = document_access and document_access.can_edit
     
     if not (has_role_permission or has_direct_permission or has_edit_access):
-        raise PermissionDenied("You don't have permission to delete this item. Only Owners, Admins, and Editors can delete documents and folders.")
+        raise PermissionDenied("You don't have permission to archive this item. Only Owners, Admins, and Editors can archive documents and folders.")
     
     # Check if the item has transaction linkages
     transactions = None
@@ -656,7 +710,7 @@ def delete_item(request, document_id):
                 'transactions': transaction_data
             })
     
-    # For folders, check if it's empty before deletion
+    # For folders, check if it's empty before archiving
     if document_item.is_folder:
         children = Document.objects.filter(parent=document_item)
         if children.exists():
@@ -665,8 +719,29 @@ def delete_item(request, document_id):
                 'folder_id': str(document_item.id)
             }, status=400)
     
-    # If we reach here, we can delete the item
-    document_item.delete()
+    # If we reach here, we can archive the item instead of deleting it
+    document_item.archived = True
+    document_item.save()
+    
+    # If it's a document, also archive all its versions
+    if not document_item.is_folder:
+        for version in document_item.versions.all():
+            version.archived = True
+            version.save()
+            
+        # After archiving all versions, find the latest non-archived version if any
+        latest_unarchived = DocumentVersion.objects.filter(
+            document=document_item,
+            archived=False
+        ).order_by('-version_number').first()
+        
+        # If we found an unarchived version, make it the latest_version
+        if latest_unarchived:
+            document_item.latest_version = latest_unarchived
+            document_item.save(update_fields=['latest_version'])
+    
+    # Remove document from favorites when archived
+    Favorite.objects.filter(document=document_item).delete()
     
     return JsonResponse({
         'success': True,
@@ -1252,9 +1327,14 @@ def get_document_details(request, document_id):
             logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
             raise PermissionDenied("You don't have permission to view this document")
         
+        # Debug logging for archived documents
+        if document.archived:
+            logger.info(f"Accessing archived document: {document_id}, user: {request.user.id}")
+        
         # Get S3 pre-signed URL for preview/download
         preview_url = None
         watermarked_url = None
+        
         if document.latest_version:
             logger.debug(f"Generating presigned URL for document {document_id} of type {document.document_type}")
             success, download_url = generate_presigned_url(
@@ -1425,16 +1505,27 @@ def get_document_details(request, document_id):
             'document_type': document.document_type,
             'size': document.size,
             'version': document.current_version,
-            'last_modified': document.updated_at.isoformat(),
+            'last_modified': document.updated_at.isoformat() if document.updated_at else None,
             'preview_url': preview_url,  # S3 URL for download
             'watermarked_url': watermarked_url,  # Temporary URL for viewing
             'owner': f"{document.owner.first_name} {document.owner.last_name}",
             'owner_id': str(document.owner.id),  # Ensure owner_id is a string
             'is_favorite': Favorite.objects.filter(user=request.user, document=document).exists(),
+            'is_archived': document.archived,  # Add archived status
             'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
                 document=document,
                 access_granted_user=request.user,
                 can_edit=True
+            ).exists(),
+            'can_download': document.owner == request.user or DocumentAccess.objects.filter(
+                document=document,
+                access_granted_user=request.user,
+                can_download=True
+            ).exists(),
+            'can_print': document.owner == request.user or DocumentAccess.objects.filter(
+                document=document,
+                access_granted_user=request.user,
+                can_print=True
             ).exists(),
             'security_settings': security_settings
         }
@@ -1454,13 +1545,55 @@ def get_document_details(request, document_id):
 def view_document(request, document_id):
     """Serve watermarked PDF from cache"""
     try:
+        # First, check if document exists and if it's archived
+        document = get_object_or_404(Document, id=document_id)
+        is_archived = document.archived
+        
+        # Log access to archived document
+        if is_archived:
+            logger.info(f"Accessing archived document: {document_id}, user: {request.user.id}")
+        
+        # Try to get watermarked content from cache
         watermarked_content = cache.get(f'watermarked_pdf_{document_id}')
+        
         if watermarked_content:
             response = HttpResponse(watermarked_content, content_type='application/pdf')
             response['Content-Disposition'] = 'inline'
             return response
         else:
-            return HttpResponse('Document not found in cache', status=404)
+            # If not in cache but document exists, check permissions and regenerate
+            if document.latest_version:
+                logger.info(f"Watermarked content not found in cache for document {document_id}, regenerating...")
+                
+                # Check if user has permission to view this document
+                has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
+                    document=document,
+                    access_granted_user=request.user,
+                    can_view=True
+                ).exists()
+                
+                has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
+                
+                if not (has_direct_access or has_business_access):
+                    logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
+                    return HttpResponse('Access denied', status=403)
+                
+                # Generate presigned URL for document
+                success, download_url = generate_presigned_url(
+                    document.latest_version.document_path,
+                    expiration=3600,
+                    file_name=document.document_name
+                )
+                
+                if not success:
+                    logger.error(f"Failed to generate presigned URL for document {document_id}")
+                    return HttpResponse('Error generating document URL', status=500)
+                
+                # Return redirect to document viewer
+                return HttpResponse(f'Document cache expired. Please <a href="/dataroom/document/{document_id}/preview/">refresh</a> to view.', status=404)
+            else:
+                logger.error(f"No latest version found for document {document_id}")
+                return HttpResponse('Document version not found', status=404)
     except Exception as e:
         logger.error(f"Error serving watermarked document {document_id}: {str(e)}")
         return HttpResponse('Error serving document', status=500)
@@ -1469,7 +1602,8 @@ def view_document(request, document_id):
 def get_favorites(request):
     """Get user's favorite documents"""
     favorites = Document.objects.filter(
-        favorited_by__user=request.user
+        favorited_by__user=request.user,
+        archived=False  # Only include non-archived documents
     ).select_related('latest_version', 'owner')
     
     favorites_data = [{
@@ -1503,7 +1637,8 @@ def favorites_view(request):
     
     # Get favorite documents
     favorites = Document.objects.filter(
-        favorited_by__user=request.user
+        favorited_by__user=request.user,
+        archived=False  # Only include non-archived documents
     ).select_related('latest_version', 'owner').annotate(
         is_favorite=Exists(
             Favorite.objects.filter(
@@ -1589,41 +1724,59 @@ def check_print_permission(request, document_id):
 
 @login_required(login_url='login')
 def document_preview(request, document_id):
-    """Standalone document preview page"""
+    """Preview a document"""
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has access to view:
-    # 1. They own the document, OR
-    # 2. They have explicit document access, OR 
-    # 3. They are a member of the business profile that owns the dataroom
-    has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
+    # Check if user has access to the document
+    is_owner = document.owner == request.user
+    
+    has_direct_access = DocumentAccess.objects.filter(
         document=document,
         access_granted_user=request.user,
         can_view=True
     ).exists()
     
-    # Check if user has access through business profile membership
-    has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
+    # Check if user has access through a transaction
+    has_transaction_access = False
+    from core.models.transaction.transaction_document import TransactionDocument
+    from core.models.transaction.transaction_access import TransactionAccess
     
-    if not (has_direct_access or has_business_access):
-        raise PermissionDenied("You don't have permission to view this document")
+    # Get all transactions this document is part of
+    transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
     
-    # Get dataroom security settings
-    dataroom = document.dataroom
-    security_settings = {
-        'enable_secure_overlay': dataroom.enable_secure_overlay,
-        'disable_right_click': dataroom.disable_right_click,
-        'disable_left_click': dataroom.disable_left_click
-    }
+    # Check if user has access to any of these transactions
+    if transactions.exists():
+        has_transaction_access = TransactionAccess.objects.filter(
+            transaction_id__in=transactions,
+            access_granted_user=request.user,
+            can_view=True
+        ).exists()
     
-    context = {
+    # Get business profile from dataroom
+    business_profile = document.dataroom.business_profile
+    
+    # Check if user has role-based access to the dataroom
+    has_role_permission = can_view_dataroom_documents(request.user, business_profile)
+    
+    if not (is_owner or has_direct_access or has_transaction_access or has_role_permission):
+        messages.error(request, 'You do not have permission to view this document.')
+        return redirect('home')
+    
+    # Get the latest unarchived version if it exists, otherwise use the latest version
+    latest_unarchived_version = document.versions.filter(archived=False).order_by('-version_number').first()
+    display_version = latest_unarchived_version or document.latest_version
+
+    # If document is archived, add a note in the context
+    is_using_unarchived = document.archived and display_version and not display_version.archived
+
+    return render(request, 'dataroom/document_preview.html', {
         'document': document,
-        'document_id': document_id,
-        'document_name': document.document_name,
-        'security_settings': security_settings
-    }
-    
-    return render(request, 'dataroom/document_preview.html', context)
+        'version': display_version,
+        'is_using_unarchived': is_using_unarchived,
+        'can_edit': is_owner or has_direct_access or has_role_permission,
+        'breadcrumbs': get_breadcrumbs(document.document_path),
+        'can_modify_documents': is_owner or has_direct_access or has_role_permission
+    })
 
 @login_required(login_url='login')
 def security_settings_view(request):
@@ -1657,4 +1810,193 @@ def security_settings_view(request):
         'dataroom': dataroom,
         'breadcrumbs': [('Dataroom', '/'), ('Security Settings', None)],
     }
-    return render(request, 'dataroom/security_settings.html', context) 
+    return render(request, 'dataroom/security_settings.html', context)
+
+@login_required(login_url='login')
+def archived_files_view(request):
+    """View for archived files"""
+    # Get user's business profile
+    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    if not user_business_profile:
+        messages.error(request, 'You do not have a business profile. Please complete your onboarding first.')
+        return redirect('onboarding_step_one')
+    
+    business_profile = user_business_profile.business_profile
+    
+    # Check if the business profile has a dataroom
+    try:
+        dataroom = Dataroom.objects.get(business_profile=business_profile)
+    except Dataroom.DoesNotExist:
+        # Create a dataroom if it doesn't exist
+        dataroom = ensure_dataroom_exists(business_profile)
+    
+    # Check if user has permission to view the dataroom
+    if not can_view_dataroom_documents(request.user, business_profile):
+        messages.error(request, 'You do not have permission to view this dataroom.')
+        return redirect('home')
+    
+    # Check if user can modify documents (for UI controls)
+    has_modify_permission = can_modify_documents(request.user, business_profile)
+    
+    # Get all archived documents
+    archived_documents = Document.objects.filter(
+        dataroom=dataroom,
+        archived=True  # Only include archived documents
+    ).select_related(
+        'latest_version', 
+        'owner',
+        'parent'
+    ).annotate(
+        is_favorite=Exists(
+            Favorite.objects.filter(
+                user=request.user,
+                document=OuterRef('pk')
+            )
+        ),
+        can_edit=Case(
+            When(owner=request.user, then=Value(True)),
+            default=Exists(
+                DocumentAccess.objects.filter(
+                    document=OuterRef('pk'),
+                    access_granted_user=request.user,
+                    can_edit=True
+                )
+            ),
+            output_field=BooleanField()
+        ),
+        can_download=Case(
+            When(owner=request.user, then=Value(True)),
+            default=Exists(
+                DocumentAccess.objects.filter(
+                    document=OuterRef('pk'),
+                    access_granted_user=request.user,
+                    can_download=True
+                )
+            ),
+            output_field=BooleanField()
+        )
+    ).order_by('is_folder', 'document_name')
+    
+    return render(request, 'dataroom/archived_files.html', {
+        'dataroom': dataroom,
+        'archived_documents': archived_documents,
+        'can_modify_documents': has_modify_permission
+    })
+
+@login_required(login_url='login')
+def unarchive_item(request, document_id):
+    """Unarchive a document or folder"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    try:
+        document_item = get_object_or_404(Document, id=document_id)
+        
+        # Get business profile from dataroom
+        business_profile = document_item.dataroom.business_profile
+        
+        # Check role-based permissions (Owners, Admins, Editors can modify)
+        has_role_permission = can_modify_documents(request.user, business_profile)
+        
+        # Check direct document permissions
+        has_direct_permission = document_item.owner == request.user
+        
+        # Get document access if it exists
+        document_access = DocumentAccess.objects.filter(document=document_item, access_granted_user=request.user).first()
+        has_edit_access = document_access and document_access.can_edit
+        
+        if not (has_role_permission or has_direct_permission or has_edit_access):
+            # Return a proper JSON response for permissions error instead of raising exception
+            return JsonResponse({
+                'error': "You don't have permission to unarchive this item. Only Owners, Admins, and Editors can unarchive documents and folders."
+            }, status=403)
+        
+        # Unarchive the document
+        document_item.archived = False
+        document_item.save()
+        
+        # If it's a document, also unarchive all its versions
+        if not document_item.is_folder:
+            all_versions = list(document_item.versions.all())
+            highest_version = None
+            
+            # Find the highest version number while unarchiving versions
+            for version in all_versions:
+                if highest_version is None or version.version_number > highest_version.version_number:
+                    highest_version = version
+                
+                version.archived = False
+                version.save()
+            
+            # Update the document's latest_version reference to the highest version
+            if highest_version:
+                document_item.latest_version = highest_version
+                document_item.save(update_fields=['latest_version'])
+        
+        # Log the successful unarchive
+        logger.info(f"Document {document_id} successfully unarchived by user {request.user.id}")
+        
+        # Note: We don't re-add to favorites when unarchiving to be consistent
+        # Users need to manually re-favorite if desired
+        
+        return JsonResponse({
+            'success': True,
+            'id': str(document_id)
+        })
+    except Exception as e:
+        logger.error(f"Error unarchiving document {document_id}: {str(e)}")
+        return JsonResponse({
+            'error': f"An error occurred while unarchiving: {str(e)}"
+        }, status=500)
+
+@login_required(login_url='login')
+def unarchive_version(request, version_id):
+    """Unarchive a specific document version"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    try:
+        version = get_object_or_404(DocumentVersion, id=version_id)
+        document = version.document
+        
+        # Get business profile from dataroom
+        business_profile = document.dataroom.business_profile
+        
+        # Check role-based permissions (Owners, Admins, Editors can modify)
+        has_role_permission = can_modify_documents(request.user, business_profile)
+        
+        # Check direct document permissions
+        has_direct_permission = document.owner == request.user
+        
+        # Get document access if it exists
+        document_access = DocumentAccess.objects.filter(document=document, access_granted_user=request.user).first()
+        has_edit_access = document_access and document_access.can_edit
+        
+        if not (has_role_permission or has_direct_permission or has_edit_access):
+            return JsonResponse({
+                'error': "You don't have permission to unarchive this version. Only Owners, Admins, and Editors can unarchive document versions."
+            }, status=403)
+        
+        # Unarchive the version
+        version.archived = False
+        version.save()
+        
+        # If this is the latest version, also unarchive the document itself
+        if document.latest_version_id == version.id and document.archived:
+            document.archived = False
+            document.save()
+            
+            # Log the successful unarchive
+            logger.info(f"Document {document.id} unarchived via version {version_id} by user {request.user.id}")
+        else:
+            # Log the version unarchive
+            logger.info(f"Version {version_id} of document {document.id} unarchived by user {request.user.id}")
+        
+        return JsonResponse({
+            'success': True,
+            'id': str(version_id),
+            'document_unarchived': not document.archived
+        })
+    except Exception as e:
+        logger.error(f"Error unarchiving version {version_id}: {str(e)}")
+        return JsonResponse({'error': str(e)}, status=500) 

@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Archived Files - Dataroom{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/css/dataroom.css' %}">
+<link rel="stylesheet" href="{% static 'assets/css/archived-files.css' %}?v={% now 'U' %}">
+{% endblock %}
+
+{% block content %}
+<!-- Add CSRF Token input -->
+{% csrf_token %}
+
+<!-- Hidden file upload input for compatibility with main.js -->
+<input type="file" id="file-upload-input" style="display: none;" multiple>
+
+<div class="container-fluid py-4">
+    <!-- Improved Toast Notification Component -->
+    <div class="position-fixed top-0 end-0 p-3" style="z-index: 1080">
+        <div id="notification-toast" class="toast shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header d-flex justify-content-between align-items-center">
+                <strong class="me-auto">Notification</strong>
+                <small class="text-muted toast-time"></small>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body d-flex align-items-start">
+                <i class="bi bi-exclamation-circle text-danger me-2"></i>
+                <span id="toast-message"><!-- Toast message will be dynamically set --></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Include Dataroom-specific header -->
+    {% include 'dataroom/partials/header.html' %}
+
+    <!-- Archived Files Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1 class="h3 mb-0">Archived Files</h1>
+                <a href="{% url 'dataroom' %}" class="btn btn-primary">
+                    <i class="bi bi-arrow-left me-2"></i>Back to Dataroom
+                </a>
+            </div>
+            <p class="text-muted">View and manage your archived files and folders</p>
+        </div>
+    </div>
+
+    <!-- Archived Files List -->
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th scope="col" style="width: 40%">Name</th>
+                            <th scope="col" style="width: 15%">Size</th>
+                            <th scope="col" style="width: 15%">Last Modified</th>
+                            <th scope="col" style="width: 15%">Owner</th>
+                            <th scope="col" style="width: 15%" class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if archived_documents %}
+                            {% for document in archived_documents %}
+                                <tr style="height: 60px;">
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="rounded-circle bg-{{ document.icon_class.bg }} bg-opacity-10 p-2 me-3">
+                                                <i class="bi bi-{{ document.icon_class.icon }} text-{{ document.icon_class.bg }}"></i>
+                                            </div>
+                                            <div>
+                                                {% if document.is_folder %}
+                                                    <a href="{% url 'dataroom' %}?path={{ document.document_path }}" class="text-decoration-none">{{ document.document_name }}</a>
+                                                {% else %}
+                                                    <a href="{% url 'document_preview' document.id %}" class="text-decoration-none document-preview-link">{{ document.document_name }}</a>
+                                                {% endif %}
+                                                {% if document.is_favorite %}
+                                                    <i class="bi bi-star-fill text-warning ms-2"></i>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if document.is_folder %}
+                                            Folder
+                                        {% else %}
+                                            {{ document.size|filesizeformat }}
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ document.updated_at|date:"M d, Y" }}</td>
+                                    <td>{{ document.owner.get_full_name }}</td>
+                                    <td class="text-center">
+                                        <div class="d-flex justify-content-center gap-2">
+                                            <a href="{% url 'document_preview' document.id %}" class="btn btn-sm btn-outline-primary rounded-pill document-preview-link" data-bs-toggle="tooltip" title="View Details">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            <button type="button" class="btn btn-sm btn-outline-success rounded-pill unarchive-trigger" data-item-id="{{ document.id }}" data-bs-toggle="tooltip" title="Unarchive">
+                                                <i class="bi bi-arrow-return-left"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4">
+                                    <div class="text-muted">
+                                        <i class="bi bi-archive fs-1 mb-3"></i>
+                                        <p>No archived files found</p>
+                                        <p class="small">When you archive files or folders, they will appear here</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Include Unarchive Confirmation Modal -->
+<div class="modal fade" id="unarchive-confirmation-modal" tabindex="-1" aria-labelledby="unarchiveConfirmationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="unarchiveConfirmationModalLabel">Unarchive Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">Are you sure you want to unarchive this item? It will be restored to its original location in the dataroom.</p>
+                
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Only Owners, Admins, and Editors can unarchive files and folders.
+                </div>
+                
+                <input type="hidden" id="unarchive-item-id">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="confirmUnarchive()">Unarchive</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Load shared scripts -->
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+
+<!-- Load our custom archived-files.js script -->
+<script src="{% static 'assets/js/dataroom/archived-files.js' %}?v={% now 'U' %}"></script>
+
+<script>
+    // Initialize state with current user ID
+    if (window.state) {
+        window.state.currentUserId = "{{ request.user.id }}";
+    }
+</script>
+{% endblock %} 
