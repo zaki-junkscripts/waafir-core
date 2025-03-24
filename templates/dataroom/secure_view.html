@@ -106,18 +106,21 @@
 
     // Modify keydown event listener for specific keys only
     document.addEventListener('keydown', function(e) {
-      // Show overlay only for modifier keys and function keys
-      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || 
-          (e.key && e.key.match(/^F\d+$/)) || 
-          (e.keyCode >= 112 && e.keyCode <= 123)) {
-        e.preventDefault();
-        showOverlay();
-        return;
-      }
+      // Only apply restrictions if we're inside or interacting with the document viewer
+      if (e.target && (e.target.closest('.document-preview-container') || e.target.closest('#documentViewer'))) {
+        // Show overlay only for modifier keys and function keys
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || 
+            (e.key && e.key.match(/^F\d+$/)) || 
+            (e.keyCode >= 112 && e.keyCode <= 123)) {
+          e.preventDefault();
+          showOverlay();
+          return;
+        }
 
-      // Hide overlay on Escape
-      if (e.key === 'Escape') {
-        hideOverlay();
+        // Hide overlay on Escape
+        if (e.key === 'Escape') {
+          hideOverlay();
+        }
       }
     });
 

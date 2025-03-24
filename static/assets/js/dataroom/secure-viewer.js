@@ -54,18 +54,21 @@
 
         // Handle keyboard shortcuts
         document.addEventListener('keydown', function(e) {
-            // Show overlay for modifier keys and function keys
-            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || 
-                (e.key && e.key.match(/^F\d+$/)) || 
-                (e.keyCode >= 112 && e.keyCode <= 123)) {
-                e.preventDefault();
-                showOverlay();
-                return;
-            }
+            // Only apply restrictions if we're inside a document preview container
+            if (e.target && e.target.closest('.document-preview-container')) {
+                // Show overlay for modifier keys and function keys
+                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || 
+                    (e.key && e.key.match(/^F\d+$/)) || 
+                    (e.keyCode >= 112 && e.keyCode <= 123)) {
+                    e.preventDefault();
+                    showOverlay();
+                    return;
+                }
 
-            // Hide overlay on Escape
-            if (e.key === 'Escape') {
-                hideOverlay();
+                // Hide overlay on Escape
+                if (e.key === 'Escape') {
+                    hideOverlay();
+                }
             }
         });
 

@@ -149,8 +149,12 @@
 
                     // Handle overlay dismissal
                     $(document).on('keydown', function(e) {
-                        if (e.key === 'Escape' && !document.hidden) {
-                            $('#secure-overlay').hide();
+                        // Only handle Escape key if we're inside or interacting with the document viewer
+                        if ($(e.target).closest('.document-preview-container').length || 
+                            $(e.target).closest('#secure-overlay').length) {
+                            if (e.key === 'Escape' && !document.hidden) {
+                                $('#secure-overlay').hide();
+                            }
                         }
                     });
 
@@ -260,9 +264,12 @@
     function setupPrintPrevention(documentId) {
         // Prevent keyboard shortcuts
         $(document).on('keydown.print.' + documentId, function(e) {
-            if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
-                e.preventDefault();
-                showNotification('You do not have permission to print this document', 'error');
+            // Only prevent printing if we're inside or interacting with the document viewer
+            if ($(e.target).closest('.document-preview-container').length) {
+                if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+                    e.preventDefault();
+                    showNotification('You do not have permission to print this document', 'error');
+                }
             }
         });
 

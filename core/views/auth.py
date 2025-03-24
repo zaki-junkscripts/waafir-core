@@ -13,6 +13,8 @@ from rest_framework.response import Response
 from django.contrib.auth import get_user_model
 from core.models import BusinessProfile
 from django.db import transaction
+from django.utils import timezone
+from core.models import CompanyInvitation
 
 logger = logging.getLogger(__name__)
 
@@ -103,24 +105,18 @@ def register_view(request):
     
     # If there's an invitation token, get company info
     if invitation_token:
-        access = DocumentAccess.objects.filter(
-            invitation_token=invitation_token,
-            invitation_accepted=False
-        ).select_related('document__owner', 'granted_by').first()
+        invitation = CompanyInvitation.objects.filter(
+            token=invitation_token,
+            is_accepted=False
+        ).select_related('business_profile', 'invited_by').first()
         
-        if access:
-            # Get the business profile by owner ID
-            business_profile = BusinessProfile.objects.filter(
-                owner_id=access.document.owner_id
-            ).first()
-            
-            if business_profile:
-                context['company_info'] = {
-                    'company_name': business_profile.company_name,
-                    'invited_by': access.granted_by.get_full_name() or access.granted_by.email,
-                    'token': invitation_token
-                }
-                context['form_data']['email'] = access.email
+        if invitation and not invitation.is_expired:
+            context['company_info'] = {
+                'company_name': invitation.business_profile.company_name,
+                'invited_by': invitation.invited_by.get_full_name() or invitation.invited_by.email,
+                'token': invitation_token
+            }
+            context['form_data']['email'] = invitation.email
     
     if request.method == 'POST':
         try:
@@ -130,7 +126,6 @@ def register_view(request):
             password1 = request.POST.get('password1')
             password2 = request.POST.get('password2')
             invitation_token = request.POST.get('invitation_token')
-            join_company = request.POST.get('join_company') == 'true'
 
             # Update context with submitted values
             context['form_data'].update({
@@ -173,42 +168,43 @@ def register_view(request):
                     password=password1,
                     first_name=first_name,
                     last_name=last_name,
-                    nda_signed=False,
-                    is_onboarding_completed=False,
                     two_factor_enabled=True
                 )
 
-                # If there's an invitation token, store it in session for later use
+                # If there's an invitation token, process it
                 if invitation_token:
-                    access = DocumentAccess.objects.filter(
-                        invitation_token=invitation_token,
+                    invitation = CompanyInvitation.objects.filter(
+                        token=invitation_token,
                         email=email,
-                        invitation_accepted=False
-                    ).select_related('document__owner', 'granted_by').first()
+                        is_accepted=False
+                    ).select_related('business_profile').first()
                     
-                    if access:
-                        # Get business profile by owner ID
-                        business_profile = BusinessProfile.objects.filter(
-                            owner_id=access.document.owner_id
-                        ).first()
+                    if invitation and not invitation.is_expired:
+                        # Get role from session or default to VIEWER
+                        role = request.session.get(f'invitation_role_{invitation.token}', UserBusinessProfile.UserRole.VIEWER)
                         
-                        if business_profile:
-                            # Create UserBusinessProfile entry linking to existing business profile
-                            UserBusinessProfile.objects.create(
-                                user=user,
-                                business_profile=business_profile,  # Use existing business profile
-                                role=UserBusinessProfile.UserRole.MEMBER
-                            )
-                            
-                            # Store invitation info in session for the company choice step
-                            request.session['invitation_info'] = {
-                                'token': invitation_token,
-                                'company_id': str(business_profile.id),
-                                'company_name': business_profile.company_name,
-                                'invited_by': access.granted_by.get_full_name() or access.granted_by.email
-                            }
-                            login(request, user)
-                            return redirect('company_choice')
+                        # Create UserBusinessProfile entry with the invited role
+                        UserBusinessProfile.objects.create(
+                            user=user,
+                            business_profile=invitation.business_profile,
+                            role=role
+                        )
+                        
+                        # Mark invitation as accepted
+                        invitation.is_accepted = True
+                        invitation.accepted_at = timezone.now()
+                        invitation.save()
+                        
+                        # Store business profile info in session for NDA signing
+                        request.session['pending_company_join'] = {
+                            'business_profile_id': str(invitation.business_profile.id),
+                            'company_name': invitation.business_profile.company_name
+                        }
+                        
+                        # Log in the user
+                        login(request, user)
+                        messages.success(request, f'Please review and sign the NDA to join {invitation.business_profile.company_name}')
+                        return redirect('onboarding_step_two')
 
             messages.success(request, SuccessMessages.REGISTRATION_SUCCESS)
             return redirect('login')
@@ -216,7 +212,7 @@ def register_view(request):
         except ValidationError as e:
             messages.error(request, str(e))
         except Exception as e:
-            handle_exception(e)
+            handle_exception(request, e)
             messages.error(request, ErrorMessages.REGISTRATION_FAILED)
     
     return render(request, 'auth/register.html', context)

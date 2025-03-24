@@ -4,9 +4,8 @@ import uuid
 
 class UserBusinessProfile(BaseModel):
     class UserRole(models.TextChoices):
-        OWNER = 'owner', 'Owner'
-        ADMIN = 'admin', 'Admin'
-        MEMBER = 'member', 'Member'
+        VIEWER = 'viewer', 'Viewer'
+        EDITOR = 'editor', 'Editor'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey('core.CustomUser', on_delete=models.CASCADE, related_name='user_business_profiles')
@@ -14,7 +13,7 @@ class UserBusinessProfile(BaseModel):
     role = models.CharField(
         max_length=20,
         choices=UserRole.choices,
-        default=UserRole.MEMBER
+        default=UserRole.VIEWER
     )
 
     class Meta:

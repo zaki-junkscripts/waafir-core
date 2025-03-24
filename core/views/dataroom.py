@@ -16,6 +16,9 @@ from django.http import Http404
 from django.core.cache import cache
 from ..utils.watermark_utils import add_watermark_to_pdf, watermark_image
 from ..utils.document_converter import convert_to_pdf
+from django.core.mail import send_mail
+from django.template.loader import render_to_string
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -674,26 +677,84 @@ def share_document(request, document_id):
         # Get users and create access
         shared_with = []
         for email in user_emails:
-            try:
-                user = CustomUser.objects.get(email=email)
-                access, created = DocumentAccess.objects.get_or_create(
-                    document=document,
-                    access_granted_user=user,
-                    defaults=permissions
-                )
-                if not created:
-                    # Update existing permissions
-                    for perm, value in permissions.items():
-                        setattr(access, perm, value)
-                    access.save()
-                
+            # Check if user already exists
+            user = CustomUser.objects.filter(email=email).first()
+            
+            # Create or get the access permission
+            access, created = DocumentAccess.objects.get_or_create(
+                document=document,
+                email=email,
+                defaults={
+                    'granted_by': request.user,
+                    'access_granted_user': user,
+                    'can_edit': permissions.get('can_edit', False),
+                    'can_share': permissions.get('can_share', False),
+                    'can_download': permissions.get('can_download', True),
+                    'can_print': permissions.get('can_print', False),
+                    'can_screenshot': permissions.get('can_screenshot', False),
+                    'can_view': True,
+                    'invitation_token': str(uuid.uuid4()) if not user else None,
+                    'invitation_accepted': bool(user)
+                }
+            )
+            
+            if not created:
+                # Update existing permissions
+                for perm, value in permissions.items():
+                    setattr(access, perm, value)
+                access.save()
+            
+            # Add to shared_with list
+            if user:
                 shared_with.append({
                     'email': email,
                     'name': f"{user.first_name} {user.last_name}",
                     'permissions': permissions
                 })
-            except CustomUser.DoesNotExist:
-                return JsonResponse({'error': f'User not found: {email}'}, status=404)
+            else:
+                shared_with.append({
+                    'email': email,
+                    'is_new_user': True,
+                    'permissions': permissions
+                })
+            
+            # Send email notification/invitation
+            if user:
+                # Send notification to existing user
+                context = {
+                    'document_name': document.document_name,
+                    'shared_by': request.user.get_full_name() or request.user.email,
+                    'login_url': f"{settings.FRONTEND_URL}/login"
+                }
+                
+                email_body = render_to_string('emails/document_shared.html', context)
+                
+                send_mail(
+                    subject=f'Document shared with you: {document.document_name}',
+                    message=email_body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[email],
+                    html_message=email_body
+                )
+            else:
+                # Send invitation to new user
+                invite_url = f"{settings.FRONTEND_URL}/register?token={access.invitation_token}"
+                context = {
+                    'document_name': document.document_name,
+                    'shared_by': request.user.get_full_name() or request.user.email,
+                    'company_name': request.user.user_business_profiles.select_related('business_profile').first().business_profile.company_name,
+                    'invite_url': invite_url
+                }
+                
+                email_body = render_to_string('emails/document_share_invitation.html', context)
+                
+                send_mail(
+                    subject=f'Invitation to access shared document: {document.document_name}',
+                    message=email_body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[email],
+                    html_message=email_body
+                )
         
         return JsonResponse({
             'message': 'Document shared successfully',
