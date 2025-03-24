@@ -28,7 +28,8 @@ def dashboard_view(request):
     
     # Add display role to pending invitations
     for invitation in pending_invitations:
-        role = request.session.get(f'invitation_role_{invitation.token}', 'viewer')
+        # Get role from session or from the invitation model or default to viewer
+        role = request.session.get(f'invitation_role_{invitation.token}', invitation.role or 'viewer')
         role_choices = dict(UserBusinessProfile.UserRole.choices)
         invitation.role_display = role_choices.get(role, 'Viewer')
     
@@ -125,8 +126,11 @@ def accept_invitation(request, invitation_id):
         expires_at__gt=timezone.now()
     )
     
-    # Get role from session or default to viewer
-    role = request.session.get(f'invitation_role_{invitation.token}', UserBusinessProfile.UserRole.VIEWER)
+    # Get role from session or from the invitation model or default to viewer
+    role = request.session.get(
+        f'invitation_role_{invitation.token}', 
+        invitation.role or UserBusinessProfile.UserRole.VIEWER
+    )
     
     # Create the user business profile
     UserBusinessProfile.objects.create(

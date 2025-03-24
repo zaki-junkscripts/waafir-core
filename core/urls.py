@@ -101,6 +101,9 @@ urlpatterns = [
     path('dataroom/document/<uuid:document_id>/preview/', dataroom.document_preview, name='document_preview_with_suffix'),
     path('dataroom/document/<uuid:document_id>/view/', dataroom.view_document, name='view_document'),
     path('dataroom/document/<uuid:document_id>/details/', dataroom.get_document_details, name='get_document_details'),
+    path('dataroom/document/<uuid:document_id>/versions/', dataroom.get_versions, name='get_document_versions'),
+    path('dataroom/document/<uuid:document_id>/upload-version/', dataroom.upload_new_version, name='upload_new_version'),
+    path('dataroom/version/<uuid:version_id>/download/', dataroom.download_version, name='download_version'),
     
     # Legacy document invitation paths (to be updated)
     path('dataroom/document/<uuid:document_id>/accept-invitation/', AcceptInvitationView.as_view(), name='document_accept_invitation'),

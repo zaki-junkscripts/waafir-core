@@ -55,7 +55,7 @@ window.toggleFavorite = function (documentId) {
       }
 
       // Update favorite button in the modal if it's open
-      if (currentDocumentId === documentId) {
+      if (window.state.currentDocumentId === documentId) {
         const modalBtn = $("#document-review-modal .favorite-btn");
         const modalIcon = modalBtn.find("i");
         const modalText = modalBtn.find("span");
@@ -96,6 +96,12 @@ window.toggleFavorite = function (documentId) {
         });
       }
 
+      // Update favorites section if it exists
+      const $favoritesSection = $("#favorites-section");
+      if ($favoritesSection.length) {
+        loadFavorites();
+      }
+
       // Reinitialize tooltips
       $('[data-bs-toggle="tooltip"]').tooltip();
     },
@@ -110,6 +116,8 @@ function loadFavorites() {
   $.get("/dataroom/favorites/")
     .done(function (data) {
       const $favoritesList = $("#favorites-list");
+      const $favoritesSection = $("#favorites-section");
+      
       if (data.favorites && data.favorites.length > 0) {
         $favoritesList.html(
           data.favorites
@@ -147,14 +155,41 @@ function loadFavorites() {
             )
             .join("")
         );
-        $("#favorites-section").show();
+        
+        // Show section and ensure content is visible
+        $favoritesSection.removeClass("d-none").show();
+        $favoritesList.show();
+        
+        // Update section header to show count
+        $("#favorites-count").text(data.favorites.length);
       } else {
-        $("#favorites-section").hide();
+        // Show empty state
+        $favoritesList.html(`
+          <div class="col-12">
+            <div class="text-center py-5">
+              <div class="text-muted">
+                <i class="bi bi-star display-4 d-block mb-3"></i>
+                <p class="mb-0">No favorite documents yet</p>
+                <small class="text-muted">Mark documents as favorites to see them here</small>
+              </div>
+            </div>
+          </div>
+        `);
+        
+        // Hide section if configured to do so
+        if ($favoritesSection.data("hide-when-empty")) {
+          $favoritesSection.addClass("d-none");
+        } else {
+          $favoritesSection.removeClass("d-none").show();
+        }
+        
+        // Update count to zero
+        $("#favorites-count").text("0");
       }
     })
     .fail(function () {
       console.error("Failed to load favorites");
-      $("#favorites-section").hide();
+      $("#favorites-section").addClass("d-none");
     });
 }
 
@@ -292,7 +327,7 @@ $(function () {
     if (!name) return;
 
     $.ajax({
-      url: "/dataroom/create-folder/",
+      url: "/dataroom/folder/create/",
       method: "POST",
       headers: {
         "X-CSRFToken": getCookie("csrftoken"),
@@ -306,7 +341,8 @@ $(function () {
           showNotification(data.error);
         } else {
           showNotification("Folder created successfully!", "success");
-          setTimeout(() => location.reload(), 1000);
+          // Load documents without refreshing the page
+          loadDocuments();
         }
       },
       error: function () {
@@ -423,7 +459,7 @@ $(function () {
 
     // Start upload with progress tracking
     $.ajax({
-      url: "/dataroom/upload/",
+      url: "/dataroom/document/upload/",
       method: "POST",
       headers: {
         "X-CSRFToken": getCookie("csrftoken"),
@@ -479,15 +515,40 @@ $(function () {
 
   // Function to load documents without page refresh
   function loadDocuments() {
-    const currentPath = getCurrentPath();
-    $.get(`/dataroom/?path=${encodeURIComponent(currentPath)}&format=json`)
-      .done(function (data) {
-        // Update document list
-        updateDocumentList(data.documents);
-      })
-      .fail(function () {
+    // Use a regular page load approach but prevent full page reload
+    $.ajax({
+      url: `/dataroom/?path=${encodeURIComponent(getCurrentPath())}`,
+      method: "GET",
+      success: function(html) {
+        // Extract the document table HTML from the response
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        const newTbody = $(doc).find('tbody').html();
+        
+        if (newTbody) {
+          // Replace the current table with the new one
+          $('tbody').html(newTbody);
+          
+          // Reinitialize tooltips and event handlers
+          $('[data-bs-toggle="tooltip"]').tooltip();
+          
+          // Reinitialize delete triggers for dynamically added elements
+          $(".delete-trigger").off('click').on("click", function(e) {
+            e.preventDefault();
+            const itemId = $(this).data("item-id");
+            showDeleteConfirmation(itemId);
+          });
+          
+          console.log("Document list refreshed successfully");
+        } else {
+          console.error("Could not find document table in the response");
+          showNotification("Failed to refresh document list");
+        }
+      },
+      error: function() {
         showNotification("Failed to refresh document list");
-      });
+      }
+    });
   }
 
   // Function to update document list
@@ -896,80 +957,118 @@ $(function () {
    state.currentDocumentId = null;
  });
 
-  // Version handling functions
-  window.showVersionHistory = function (documentId) {
-    state.currentDocumentId = documentId;
-    $.get(`/dataroom/document/${documentId}/versions/`)
-      .done(function (data) {
-        const $versionList = $("#version-list");
-        $versionList.html(
-          data.versions
-            .map(
-              (version) => `
-                    <div class="p-3 border-bottom">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="d-flex align-items-center">
-                                    <div class="rounded-circle bg-primary bg-opacity-10 p-2 me-3">
-                                        <i class="bi bi-clock-history text-primary"></i>
-                                    </div>
-                                    <div>
-                                        <span class="fw-semibold">Version ${
-                                          version.version_number
-                                        }</span>
-                                        <div class="text-muted small">by ${
-                                          version.uploaded_by
-                                        }</div>
+  // Version handling functions - only define if not already defined in shared.js
+  if (!window.showVersionHistory) {
+    console.log("Defining fallback version history functions in main.js");
+    
+    window.showVersionHistory = function (documentId) {
+      console.log("Using fallback showVersionHistory from main.js");
+      state.currentDocumentId = documentId;
+      
+      // Reset and show loading state
+      $("#version-loading").removeClass("d-none");
+      $("#version-empty").addClass("d-none");
+      $("#version-list").addClass("d-none").html('');
+      
+      // Show the modal first
+      const modal = new bootstrap.Modal("#version-history-modal");
+      modal.show();
+      
+      $.get(`/dataroom/document/${documentId}/versions/`)
+        .done(function (data) {
+          console.log("Version history data received:", data);
+          // Hide loading state
+          $("#version-loading").addClass("d-none");
+          
+          const $versionList = $("#version-list");
+          
+          if (!data.versions || data.versions.length === 0) {
+            console.log("No versions found");
+            $("#version-empty").removeClass("d-none");
+            $versionList.addClass("d-none");
+            return;
+          }
+          
+          $versionList.html(
+            data.versions
+              .map(
+                (version) => `
+                        <div class="p-3 border-bottom">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="d-flex align-items-center">
+                                        <div class="rounded-circle bg-primary bg-opacity-10 p-2 me-3">
+                                            <i class="bi bi-clock-history text-primary"></i>
+                                        </div>
+                                        <div>
+                                            <span class="fw-semibold">Version ${
+                                              version.version_number
+                                            }</span>
+                                            <div class="text-muted small">by ${
+                                              version.uploaded_by
+                                            }</div>
+                                        </div>
                                     </div>
                                 </div>
+                                <div class="text-muted small">${new Date(
+                                  version.upload_timestamp
+                                ).toLocaleString()}</div>
                             </div>
-                            <div class="text-muted small">${new Date(
-                              version.upload_timestamp
-                            ).toLocaleString()}</div>
+                            ${
+                              version.description
+                                ? `<p class="mt-3 mb-2 text-muted">${version.description}</p>`
+                                : ""
+                            }
+                            <div class="mt-2">
+                                <button onclick="downloadVersion('${
+                                  version.id
+                                }')" class="btn btn-light btn-sm rounded-3">
+                                    <i class="bi bi-download me-2"></i>
+                                    Download
+                                </button>
+                            </div>
                         </div>
-                        ${
-                          version.description
-                            ? `<p class="mt-3 mb-2 text-muted">${version.description}</p>`
-                            : ""
-                        }
-                        <div class="mt-2">
-                            <button onclick="downloadVersion('${
-                              version.id
-                            }')" class="btn btn-light btn-sm rounded-3">
-                                <i class="bi bi-download me-2"></i>
-                                Download
-                            </button>
-                        </div>
-                    </div>
-                `
-            )
-            .join("")
-        );
-        const modal = new bootstrap.Modal("#version-history-modal");
-        modal.show();
-      })
-      .fail(function () {
-        showNotification("Failed to load version history");
-      });
-  };
+                    `
+              )
+              .join("")
+          );
+          
+          // Show the version list
+          $versionList.removeClass("d-none");
+        })
+        .fail(function (xhr) {
+          console.error("Failed to load version history:", xhr);
+          $("#version-loading").addClass("d-none");
+          $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading version history</p>');
+          const errorMessage = xhr.responseJSON?.error || "Failed to load version history";
+          showNotification(errorMessage, "error");
+        });
+    };
+  }
 
-  window.hideVersionHistory = function () {
-    const modal = bootstrap.Modal.getInstance("#version-history-modal");
-    if (modal) {
-      modal.hide();
-      state.currentDocumentId = null;
-    }
-  };
+  if (!window.hideVersionHistory) {
+    window.hideVersionHistory = function () {
+      console.log("Using fallback hideVersionHistory from main.js");
+      const modal = bootstrap.Modal.getInstance("#version-history-modal");
+      if (modal) {
+        modal.hide();
+        state.currentDocumentId = null;
+      }
+    };
+  }
 
   let currentFile = null;
 
-  window.showVersionDescriptionModal = function (file) {
-    state.versionFileToUpload = file;
-    updateFileDisplay();
+  if (!window.showVersionDescriptionModal) {
+    window.showVersionDescriptionModal = function (file) {
+      console.log("Using fallback showVersionDescriptionModal from main.js");
+      state.versionFileToUpload = file;
+      updateFileDisplay();
 
-    const modal = new bootstrap.Modal("#version-description-modal");
-    modal.show();
-  };
+      const modal = new bootstrap.Modal("#version-description-modal");
+      modal.show();
+    };
+  }
 
   function updateFileDisplay() {
     const file = state.versionFileToUpload;
@@ -1128,85 +1227,104 @@ $(function () {
     $("#transaction-links-warning").addClass("d-none");
     $("#transaction-list").empty();
     
-    // First check for transaction links
-    $.ajax({
-      url: `/dataroom/delete/${itemId}/`,
-      method: "POST",
-      headers: {
-        "X-CSRFToken": getCookie("csrftoken"),
-      },
-      success: function (data) {
-        if (data.has_transaction_links) {
-          // Show transaction warning
-          $("#transaction-links-warning").removeClass("d-none");
-          $("#transaction-count").text(data.transaction_count);
-          
-          // Populate transaction list
-          const transactionList = $("#transaction-list");
-          data.transactions.forEach(function(transaction) {
-            transactionList.append(
-              `<div class="mb-1">• ${transaction.name}</div>`
-            );
-          });
-        }
-        
-        // Show the modal
-        const modal = new bootstrap.Modal("#delete-confirmation-modal");
-        modal.show();
-      },
-      error: function () {
-        showNotification("Failed to check item status", "error");
-      },
-    });
+    // Show the modal immediately without checking for transaction links
+    const modal = new bootstrap.Modal("#delete-confirmation-modal");
+    modal.show();
   };
 
   window.confirmDelete = function () {
     if (!itemToDelete) return;
 
-    // If this is the first confirmation for an item with transaction links
-    if (!deleteConfirmed) {
-      deleteConfirmed = true;
-    }
-
     $.ajax({
-      url: `/dataroom/delete/${itemToDelete}/`,
+      url: `/dataroom/document/${itemToDelete}/delete/`,
       method: "POST",
       headers: {
         "X-CSRFToken": getCookie("csrftoken"),
       },
-      data: deleteConfirmed ? { confirmed: true } : {},
+      data: {
+        confirmed: deleteConfirmed
+      },
       success: function (data) {
-        if (data.has_transaction_links && !deleteConfirmed) {
-          // If this is the first check and we found transaction links, show the warning
-          $("#transaction-links-warning").removeClass("d-none");
-          $("#transaction-count").text(data.transaction_count);
+        if (data.success) {
+          showNotification("Item deleted successfully!", "success");
           
-          // Populate transaction list
+          // Try multiple approaches to close the modal
+          try {
+            // 1. Try the Bootstrap 5 API
+            const modal = bootstrap.Modal.getInstance(document.getElementById('delete-confirmation-modal'));
+            if (modal) {
+              modal.hide();
+            } else {
+              // 2. If no instance found, try jQuery
+              $('#delete-confirmation-modal').modal('hide');
+            }
+          } catch (e) {
+            console.error("Error closing modal:", e);
+          }
+          
+          // 3. Force close with attribute and class removal as fallback
+          $('#delete-confirmation-modal').removeClass('show').css('display', 'none');
+          $('.modal-backdrop').remove();
+          $('body').removeClass('modal-open').css('padding-right', '');
+          
+          // Load documents instead of refreshing the page
+          loadDocuments();
+        } else if (data.require_confirmation) {
+          // Show transaction warning
+          $("#transaction-links-warning").removeClass("d-none");
           const transactionList = $("#transaction-list");
           transactionList.empty();
-          data.transactions.forEach(function(transaction) {
-            transactionList.append(
-              `<div class="mb-1">• ${transaction.name}</div>`
-            );
+          
+          // Add transaction items to the list
+          data.transactions.forEach(transaction => {
+            transactionList.append(`<li>${transaction.name}</li>`);
           });
-        } else if (data.success) {
-          showNotification("Item deleted successfully!", "success");
-          const modal = bootstrap.Modal.getInstance("#delete-confirmation-modal");
-          if (modal) modal.hide();
-          setTimeout(() => location.reload(), 1000);
+          
+          // Set confirmed flag
+          deleteConfirmed = true;
         } else if (data.error) {
           showNotification(data.error, "error");
-          const modal = bootstrap.Modal.getInstance("#delete-confirmation-modal");
-          if (modal) modal.hide();
+          
+          // Close modal with same approaches
+          try {
+            const modal = bootstrap.Modal.getInstance(document.getElementById('delete-confirmation-modal'));
+            if (modal) {
+              modal.hide();
+            } else {
+              $('#delete-confirmation-modal').modal('hide');
+            }
+          } catch (e) {
+            console.error("Error closing modal:", e);
+          }
+          
+          $('#delete-confirmation-modal').removeClass('show').css('display', 'none');
+          $('.modal-backdrop').remove();
+          $('body').removeClass('modal-open').css('padding-right', '');
         }
       },
-      error: function () {
-        showNotification("Failed to delete item", "error");
-        const modal = bootstrap.Modal.getInstance("#delete-confirmation-modal");
-        if (modal) modal.hide();
+      error: function (xhr) {
+        const errorMessage = xhr.responseJSON?.error || "Failed to delete item";
+        showNotification(errorMessage, "error");
+        
+        // Close modal with same approaches
+        try {
+          const modal = bootstrap.Modal.getInstance(document.getElementById('delete-confirmation-modal'));
+          if (modal) {
+            modal.hide();
+          } else {
+            $('#delete-confirmation-modal').modal('hide');
+          }
+        } catch (e) {
+          console.error("Error closing modal:", e);
+        }
+        
+        $('#delete-confirmation-modal').removeClass('show').css('display', 'none');
+        $('.modal-backdrop').remove();
+        $('body').removeClass('modal-open').css('padding-right', '');
       },
       complete: function () {
-        if (deleteConfirmed || !data?.has_transaction_links) {
+        // Only reset these variables if the deletion was completed (not on require_confirmation)
+        if (!deleteConfirmed) {
           itemToDelete = null;
           deleteConfirmed = false;
         }

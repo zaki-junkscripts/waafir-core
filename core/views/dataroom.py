@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse, FileResponse
-from django.db.models import Q, Exists, OuterRef
+from django.db.models import Q, Exists, OuterRef, Case, When, Value, BooleanField
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from ..models import Dataroom, Document, DocumentVersion, DocumentAccess, CustomUser, Favorite
@@ -19,6 +19,9 @@ from ..utils.document_converter import convert_to_pdf
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 import uuid
+from ..permissions import can_modify_documents, can_view_dataroom_documents
+from django.contrib import messages
+from core.models.transaction.transaction_document import TransactionDocument
 
 logger = logging.getLogger(__name__)
 
@@ -35,36 +38,91 @@ def ensure_dataroom_exists(business_profile):
 
 @login_required(login_url='login')
 def dataroom_view(request):
-    """Main view for the dataroom interface"""
-    if not request.user.is_onboarding_completed:
-        next_url = request.user.current_onboarding_url
-        return redirect(next_url)
-    
-    # Get the first business profile through user_business_profiles
+    """Main dataroom view"""
+    # Get user's business profile
     user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     if not user_business_profile:
+        messages.error(request, 'You do not have a business profile. Please complete your onboarding first.')
         return redirect('onboarding_step_one')
     
     business_profile = user_business_profile.business_profile
-    dataroom = ensure_dataroom_exists(business_profile)
-    current_path = request.GET.get('path', '/').rstrip('/')
     
-    # Find the current folder based on the path
-    current_folder = None
-    if current_path and current_path != '/':
-        current_folder = Document.objects.filter(
+    # Check if the business profile has a dataroom
+    try:
+        dataroom = Dataroom.objects.get(business_profile=business_profile)
+    except Dataroom.DoesNotExist:
+        # Create a dataroom if it doesn't exist
+        dataroom = ensure_dataroom_exists(business_profile)
+    
+    # Check if user has permission to view the dataroom
+    if not can_view_dataroom_documents(request.user, business_profile):
+        messages.error(request, 'You do not have permission to view this dataroom.')
+        return redirect('home')
+    
+    # Check if user can modify documents (for UI controls)
+    has_modify_permission = can_modify_documents(request.user, business_profile)
+    
+    # Get the current path from the query parameter, defaulting to root
+    current_path = request.GET.get('path', '/')
+    
+    # Get parent folder if not at root
+    parent_folder = None
+    if current_path != '/':
+        parent_folder = Document.objects.filter(
             dataroom=dataroom,
             document_path=current_path,
             is_folder=True
         ).first()
-        if not current_folder:
-            return redirect('dataroom')  # Redirect to root if folder not found
+        
+        if not parent_folder:
+            messages.error(request, 'Folder not found')
+            return redirect('dataroom')
     
-    # Get documents in the current folder
+    # Get all documents in the current folder
     documents = Document.objects.filter(
         dataroom=dataroom,
-        parent=current_folder,
-        owner=request.user  # Filter by owner at database level
+        parent=parent_folder
+    ).select_related(
+        'latest_version', 
+        'owner'
+    ).annotate(
+        is_favorite=Exists(
+            Favorite.objects.filter(
+                user=request.user,
+                document=OuterRef('pk')
+            )
+        ),
+        can_edit=Case(
+            When(owner=request.user, then=Value(True)),
+            default=Exists(
+                DocumentAccess.objects.filter(
+                    document=OuterRef('pk'),
+                    access_granted_user=request.user,
+                    can_edit=True
+                )
+            ),
+            output_field=BooleanField()
+        ),
+        can_download=Case(
+            When(owner=request.user, then=Value(True)),
+            default=Exists(
+                DocumentAccess.objects.filter(
+                    document=OuterRef('pk'),
+                    access_granted_user=request.user,
+                    can_download=True
+                )
+            ),
+            output_field=BooleanField()
+        )
+    ).order_by('is_folder', 'document_name')
+    
+    # Get recent documents, excluding folders
+    recent_documents = Document.objects.filter(
+        dataroom=dataroom,
+        is_folder=False
+    ).select_related(
+        'latest_version',
+        'owner'
     ).annotate(
         is_favorite=Exists(
             Favorite.objects.filter(
@@ -72,70 +130,21 @@ def dataroom_view(request):
                 document=OuterRef('pk')
             )
         )
-    )
-    
-    # Get recent documents (max 5)
-    recent_documents = Document.objects.filter(
-        dataroom=dataroom,
-        is_folder=False,
-        owner=request.user
     ).order_by('-updated_at')[:5]
     
-    # Check if JSON response is requested
-    if request.GET.get('format') == 'json':
-        # Add pagination for JSON response
-        page = request.GET.get('page', 1)
-        paginator = Paginator(documents, 5)  # Show 5 documents per page
-        try:
-            documents_page = paginator.page(page)
-        except PageNotAnInteger:
-            documents_page = paginator.page(1)
-        except EmptyPage:
-            documents_page = paginator.page(paginator.num_pages)
-
-        documents_data = [{
-            'id': str(doc.id),
-            'document_name': doc.document_name,
-            'document_type': doc.document_type,
-            'document_path': doc.document_path,
-            'icon_class': doc.icon_class,
-            'size': doc.size,
-            'is_folder': doc.is_folder,
-            'is_favorite': doc.is_favorite,
-            'updated_at': doc.updated_at.isoformat() if doc.updated_at else None,
-            'owner': f"{doc.owner.first_name} {doc.owner.last_name}",
-            'children_count': doc.children.count() if doc.is_folder else None
-        } for doc in documents_page]
-        
-        return JsonResponse({
-            'documents': documents_data,
-            'total_pages': paginator.num_pages,
-            'current_page': documents_page.number,
-            'has_next': documents_page.has_next(),
-            'has_previous': documents_page.has_previous()
-        })
+    # Build breadcrumb trail
+    breadcrumbs = get_breadcrumbs(current_path)
     
-    # Add pagination for template response
-    page = request.GET.get('page', 1)
-    paginator = Paginator(documents, 5)  # Show 5 documents per page
-    try:
-        documents_page = paginator.page(page)
-    except PageNotAnInteger:
-        documents_page = paginator.page(1)
-    except EmptyPage:
-        documents_page = paginator.page(paginator.num_pages)
-    
-    context = {
+    return render(request, 'dataroom/main.html', {
         'dataroom': dataroom,
-        'documents': documents_page,
-        'current_path': current_path,
-        'current_folder': current_folder,
-        'breadcrumbs': get_breadcrumbs(current_path),
+        'documents': documents,
         'recent_documents': recent_documents,
-        'page_obj': documents_page,
-        'is_paginated': True
-    }
-    return render(request, 'dataroom/main.html', context)
+        'breadcrumbs': breadcrumbs,
+        'current_path': current_path,
+        'current_folder': parent_folder,
+        'parent_folder': parent_folder,
+        'can_modify_documents': has_modify_permission
+    })
 
 @login_required(login_url='login')
 def create_folder(request):
@@ -152,6 +161,10 @@ def create_folder(request):
     business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     if not business_profile:
         return JsonResponse({'error': 'No business profile found'}, status=404)
+    
+    # Check if user has permission to create folders (Owners, Admins, Editors)
+    if not can_modify_documents(request.user, business_profile.business_profile):
+        raise PermissionDenied("You don't have permission to create folders. Only Owners, Admins, and Editors can create folders.")
     
     dataroom = business_profile.business_profile.dataroom
     
@@ -210,6 +223,11 @@ def upload_document(request):
     business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     if not business_profile:
         return JsonResponse({'error': 'No business profile found'}, status=404)
+    
+    # Check if user has permission to upload documents (Owners, Admins, Editors)
+    if not can_modify_documents(request.user, business_profile.business_profile):
+        return JsonResponse({'error': 'You do not have permission to upload documents. Only Owners, Admins, and Editors can upload.'},
+                         status=403)
     
     dataroom = business_profile.business_profile.dataroom
     
@@ -366,13 +384,22 @@ def upload_new_version(request, document_id):
     
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has access to upload new version
-    if document.owner != request.user and not DocumentAccess.objects.filter(
+    # Get business profile from dataroom
+    business_profile = document.dataroom.business_profile
+    
+    # Check if user has permission to upload (Owners, Admins, Editors)
+    is_owner = document.owner == request.user
+    has_direct_access = DocumentAccess.objects.filter(
         document=document,
         access_granted_user=request.user,
         can_edit=True
-    ).exists():
-        raise PermissionDenied("You don't have permission to upload new versions")
+    ).exists()
+    
+    from ..permissions import can_modify_documents
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    if not (is_owner or has_direct_access or has_role_permission):
+        raise PermissionDenied("You don't have permission to upload new versions. Only Owners, Admins, and Editors can upload new versions.")
     
     file = request.FILES['file']
     
@@ -451,12 +478,22 @@ def get_versions(request, document_id):
     document = get_object_or_404(Document, id=document_id)
     
     # Check if user has access to view versions
-    if document.owner != request.user and not DocumentAccess.objects.filter(
+    is_owner = document.owner == request.user
+    has_direct_access = DocumentAccess.objects.filter(
         document=document,
         access_granted_user=request.user,
         can_view=True
-    ).exists():
-        raise PermissionDenied("You don't have permission to view this document")
+    ).exists()
+    
+    # Get business profile from dataroom
+    business_profile = document.dataroom.business_profile
+    
+    # Check if user has permission to view this document based on role
+    from ..permissions import can_view_dataroom_documents
+    has_role_permission = can_view_dataroom_documents(request.user, business_profile)
+    
+    if not (is_owner or has_direct_access or has_role_permission):
+        raise PermissionDenied("You don't have permission to view versions of this document. Only document owners and users with view access can see version history.")
     
     versions = document.versions.all().order_by('-version_number')
     versions_data = [{
@@ -575,50 +612,66 @@ def download_version(request, version_id):
         return redirect(result)
 
 @login_required(login_url='login')
-def delete_item(request, item_id):
+def delete_item(request, document_id):
     """Delete a document or folder"""
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     
-    item = get_object_or_404(Document, id=item_id)
+    document_item = get_object_or_404(Document, id=document_id)
     
-    # Check if user has permission to delete
-    if item.owner != request.user:
-        raise PermissionDenied("You don't have permission to delete this item")
+    # Get business profile from dataroom
+    business_profile = document_item.dataroom.business_profile
     
-    # Check for transaction linkages
-    transaction_links = item.transaction_documents.select_related('transaction').all()
-    if transaction_links.exists():
-        # If deletion is confirmed, proceed with deletion
-        if request.POST.get('confirmed') == 'true':
-            # Delete the item (this will cascade delete the transaction links)
-            item.delete()
-            return JsonResponse({'success': True})
+    # Check role-based permissions (Owners, Admins, Editors can modify)
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    # Check direct document permissions
+    has_direct_permission = document_item.owner == request.user
+    
+    # Get document access if it exists
+    document_access = DocumentAccess.objects.filter(document=document_item, access_granted_user=request.user).first()
+    has_edit_access = document_access and document_access.can_edit
+    
+    if not (has_role_permission or has_direct_permission or has_edit_access):
+        raise PermissionDenied("You don't have permission to delete this item. Only Owners, Admins, and Editors can delete documents and folders.")
+    
+    # Check if the item has transaction linkages
+    transactions = None
+    confirmed = request.POST.get('confirmed', '').lower() == 'true'
+    
+    if not document_item.is_folder:
+        transactions = TransactionDocument.objects.filter(document=document_item)
+        
+        if transactions.exists() and not confirmed:
+            # Return information about linked transactions
+            transaction_data = []
+            for td in transactions:
+                transaction_data.append({
+                    'id': str(td.transaction.id),
+                    'name': td.transaction.name
+                })
             
-        # Otherwise, return transaction information
-        transaction_info = [{
-            'id': td.transaction.id,
-            'name': str(td.transaction)
-        } for td in transaction_links]
-        return JsonResponse({
-            'has_transaction_links': True,
-            'transaction_count': len(transaction_info),
-            'transactions': transaction_info
-        }, status=200)
+            return JsonResponse({
+                'require_confirmation': True,
+                'transactions': transaction_data
+            })
     
-    # If it's a folder, check if it's empty
-    if item.is_folder:
-        has_children = Document.objects.filter(
-            dataroom=item.dataroom,
-            document_path__startswith=f"{item.document_path}/"
-        ).exists()
-        if has_children:
-            return JsonResponse({'error': 'Cannot delete non-empty folder'}, status=400)
+    # For folders, check if it's empty before deletion
+    if document_item.is_folder:
+        children = Document.objects.filter(parent=document_item)
+        if children.exists():
+            return JsonResponse({
+                'error': 'Folder is not empty',
+                'folder_id': str(document_item.id)
+            }, status=400)
     
-    # Delete the item
-    item.delete()
+    # If we reach here, we can delete the item
+    document_item.delete()
     
-    return JsonResponse({'success': True})
+    return JsonResponse({
+        'success': True,
+        'id': str(document_id)
+    })
 
 def get_breadcrumbs(path):
     """Helper function to generate breadcrumb navigation"""
@@ -643,13 +696,24 @@ def share_document(request, document_id):
     
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has permission to share
-    if document.owner != request.user and not DocumentAccess.objects.filter(
+    # Get business profile from dataroom
+    business_profile = document.dataroom.business_profile
+    
+    # Check role-based permissions (Owners, Admins, Editors can modify)
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    # Check direct document permissions
+    has_direct_permission = document.owner == request.user
+    
+    # Check if user has explicit share permission
+    has_share_permission = DocumentAccess.objects.filter(
         document=document,
         access_granted_user=request.user,
         can_share=True
-    ).exists():
-        raise PermissionDenied("You don't have permission to share this document")
+    ).exists()
+    
+    if not (has_role_permission or has_direct_permission or has_share_permission):
+        raise PermissionDenied("You don't have permission to share this document. Only Owners, Admins, and Editors can share documents.")
     
     try:
         # Try to parse JSON data first
@@ -773,9 +837,17 @@ def revoke_access(request, document_id, user_id):
     
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has permission to revoke access
-    if document.owner != request.user:
-        raise PermissionDenied("You don't have permission to revoke access")
+    # Get business profile from dataroom
+    business_profile = document.dataroom.business_profile
+    
+    # Check role-based permissions (Owners, Admins, Editors can modify)
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    # Check direct document permissions
+    has_direct_permission = document.owner == request.user
+    
+    if not (has_role_permission or has_direct_permission):
+        raise PermissionDenied("You don't have permission to revoke access. Only Owners, Admins, and Editors can manage document access.")
     
     access = get_object_or_404(DocumentAccess, 
                               document=document,
@@ -792,9 +864,17 @@ def update_access_permissions(request, document_id):
     
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has permission to update access
-    if document.owner != request.user:
-        raise PermissionDenied("You don't have permission to update access")
+    # Get business profile from dataroom
+    business_profile = document.dataroom.business_profile
+    
+    # Check role-based permissions (Owners, Admins, Editors can modify)
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    # Check direct document permissions
+    has_direct_permission = document.owner == request.user
+    
+    if not (has_role_permission or has_direct_permission):
+        raise PermissionDenied("You don't have permission to update access. Only Owners, Admins, and Editors can manage document access.")
     
     try:
         data = json.loads(request.body)
@@ -919,13 +999,21 @@ def move_document(request, document_id):
     
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has permission to move
-    if document.owner != request.user and not DocumentAccess.objects.filter(
+    # Get business profile from dataroom
+    business_profile = document.dataroom.business_profile
+    
+    # Check role-based permissions (Owners, Admins, Editors can modify)
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    # Check direct document permissions
+    has_direct_permission = (document.owner == request.user or DocumentAccess.objects.filter(
         document=document,
         access_granted_user=request.user,
         can_edit=True
-    ).exists():
-        raise PermissionDenied("You don't have permission to move this document")
+    ).exists())
+    
+    if not (has_role_permission or has_direct_permission):
+        raise PermissionDenied("You don't have permission to move this document. Only Owners, Admins, and Editors can move documents.")
     
     try:
         data = json.loads(request.body)
@@ -954,9 +1042,17 @@ def move_folder(request, folder_id):
     
     folder = get_object_or_404(Document, id=folder_id, is_folder=True)
     
-    # Check if user has permission to move
-    if folder.owner != request.user:
-        raise PermissionDenied("You don't have permission to move this folder")
+    # Get business profile from dataroom
+    business_profile = folder.dataroom.business_profile
+    
+    # Check role-based permissions (Owners, Admins, Editors can modify)
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    # Check direct document permissions
+    has_direct_permission = folder.owner == request.user
+    
+    if not (has_role_permission or has_direct_permission):
+        raise PermissionDenied("You don't have permission to move this folder. Only Owners, Admins, and Editors can move folders.")
     
     try:
         data = json.loads(request.body)
@@ -996,13 +1092,25 @@ def rename_item(request, document_id):
     
     item = get_object_or_404(Document, id=document_id)
     
-    # Check if user has permission to rename
-    if item.owner != request.user and not DocumentAccess.objects.filter(
+    # Check if user has permission to rename:
+    # 1. User must have modify permissions (Owner, Admin, Editor) OR
+    # 2. Have explicit edit permission on this document
+    
+    # Get business profile from dataroom
+    business_profile = item.dataroom.business_profile
+    
+    # Check role-based permissions (Owners, Admins, Editors can modify)
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    # Check direct document permissions
+    has_direct_permission = (item.owner == request.user or DocumentAccess.objects.filter(
         document=item,
         access_granted_user=request.user,
         can_edit=True
-    ).exists():
-        raise PermissionDenied("You don't have permission to rename this item")
+    ).exists())
+    
+    if not (has_role_permission or has_direct_permission):
+        raise PermissionDenied("You don't have permission to rename this item. Only Owners, Admins, and Editors can rename documents.")
     
     try:
         data = json.loads(request.body)
@@ -1048,9 +1156,17 @@ def toggle_encryption(request, document_id):
     
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has permission
-    if document.owner != request.user:
-        raise PermissionDenied("You don't have permission to modify this document")
+    # Get business profile from dataroom
+    business_profile = document.dataroom.business_profile
+    
+    # Check role-based permissions (Owners, Admins, Editors can modify)
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    # Check direct document permissions
+    has_direct_permission = document.owner == request.user
+    
+    if not (has_role_permission or has_direct_permission):
+        raise PermissionDenied("You don't have permission to modify this document. Only Owners, Admins, and Editors can change document settings.")
     
     document.encrypted = not document.encrypted
     document.save()
@@ -1068,9 +1184,17 @@ def toggle_watermark(request, document_id):
     
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has permission
-    if document.owner != request.user:
-        raise PermissionDenied("You don't have permission to modify this document")
+    # Get business profile from dataroom
+    business_profile = document.dataroom.business_profile
+    
+    # Check role-based permissions (Owners, Admins, Editors can modify)
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    
+    # Check direct document permissions
+    has_direct_permission = document.owner == request.user
+    
+    if not (has_role_permission or has_direct_permission):
+        raise PermissionDenied("You don't have permission to modify this document. Only Owners, Admins, and Editors can change document settings.")
     
     document.watermark_enabled = not document.watermark_enabled
     document.save()
@@ -1088,13 +1212,8 @@ def toggle_favorite(request, document_id):
     
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has access to view the document
-    if document.owner != request.user and not DocumentAccess.objects.filter(
-        document=document,
-        access_granted_user=request.user,
-        can_view=True
-    ).exists():
-        raise PermissionDenied("You don't have permission to favorite this document")
+    # Note: We're removing the permission check to allow all authenticated users
+    # to mark any document as favorite regardless of their access level
     
     # Toggle favorite status
     favorite, created = Favorite.objects.get_or_create(
@@ -1116,12 +1235,20 @@ def get_document_details(request, document_id):
     document = get_object_or_404(Document, id=document_id)
     
     try:
-        # Check if user has access to view
-        if document.owner != request.user and not DocumentAccess.objects.filter(
+        # Check if user has access to view:
+        # 1. They own the document, OR
+        # 2. They have explicit document access, OR 
+        # 3. They are a member of the business profile that owns the dataroom
+        has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
             document=document,
             access_granted_user=request.user,
             can_view=True
-        ).exists():
+        ).exists()
+        
+        # Check if user has access through business profile membership
+        has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
+        
+        if not (has_direct_access or has_business_access):
             logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
             raise PermissionDenied("You don't have permission to view this document")
         
@@ -1465,12 +1592,20 @@ def document_preview(request, document_id):
     """Standalone document preview page"""
     document = get_object_or_404(Document, id=document_id)
     
-    # Check if user has access to view
-    if document.owner != request.user and not DocumentAccess.objects.filter(
+    # Check if user has access to view:
+    # 1. They own the document, OR
+    # 2. They have explicit document access, OR 
+    # 3. They are a member of the business profile that owns the dataroom
+    has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
         document=document,
         access_granted_user=request.user,
         can_view=True
-    ).exists():
+    ).exists()
+    
+    # Check if user has access through business profile membership
+    has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
+    
+    if not (has_direct_access or has_business_access):
         raise PermissionDenied("You don't have permission to view this document")
     
     # Get dataroom security settings

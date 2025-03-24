@@ -12,6 +12,7 @@ class CompanyInvitation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     accepted_at = models.DateTimeField(null=True, blank=True)
+    role = models.CharField(max_length=20, default='viewer')
 
     class Meta:
         db_table = 'company_invitations'

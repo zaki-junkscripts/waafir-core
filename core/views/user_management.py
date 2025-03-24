@@ -11,6 +11,7 @@ from django.utils import timezone
 import uuid
 
 from ..models import CustomUser, BusinessProfile, UserBusinessProfile, CompanyInvitation
+from ..utils.theme import ThemeColors
 
 @login_required(login_url='login')
 def user_list(request):
@@ -143,7 +144,8 @@ def invite_user(request):
         invited_by=request.user,
         email=email,
         token=uuid.uuid4(),
-        expires_at=timezone.now() + timezone.timedelta(days=7)
+        expires_at=timezone.now() + timezone.timedelta(days=7),
+        role=role  # Store role directly in the invitation model
     )
     
     # Store role in session for later use when the user accepts the invitation
@@ -151,11 +153,30 @@ def invite_user(request):
     
     # Send invitation email
     invite_url = f"{settings.FRONTEND_URL}/register?token={invitation.token}"
+    
+    # Prepare theme colors for the template
+    theme_context = {
+        'theme': {
+            'colors': {
+                'primary': ThemeColors.PRIMARY,
+                'primary_light': ThemeColors.PRIMARY_LIGHT,
+                'primary_dark': ThemeColors.PRIMARY_DARK,
+                'gray_text': ThemeColors.GRAY_TEXT,
+                'gray_light': ThemeColors.GRAY_LIGHT,
+                'gray_lighter': ThemeColors.GRAY_LIGHTER,
+                'white': ThemeColors.WHITE,
+                'border': ThemeColors.BORDER,
+                'background': ThemeColors.BACKGROUND,
+            }
+        }
+    }
+    
     context = {
         'company_name': business_profile.company_name,
         'invited_by': request.user.get_full_name() or request.user.email,
         'invite_url': invite_url,
-        'role': dict(UserBusinessProfile.UserRole.choices)[role]
+        'role': dict(UserBusinessProfile.UserRole.choices)[role],
+        **theme_context  # Include theme colors
     }
     
     email_body = render_to_string('emails/company_invitation.html', context)
@@ -346,16 +367,38 @@ def resend_invitation(request, invitation_id):
     invitation.expires_at = timezone.now() + timezone.timedelta(days=7)
     invitation.save()
     
-    # Get role from session
-    role = request.session.get(f'invitation_role_{invitation.token}', UserBusinessProfile.UserRole.VIEWER)
+    # Get role from the invitation model or use the default VIEWER role
+    role = invitation.role or UserBusinessProfile.UserRole.VIEWER
+    
+    # Update role in session for consistency
+    request.session[f'invitation_role_{invitation.token}'] = role
     
     # Send invitation email
     invite_url = f"{settings.FRONTEND_URL}/register?token={invitation.token}"
+    
+    # Prepare theme colors for the template
+    theme_context = {
+        'theme': {
+            'colors': {
+                'primary': ThemeColors.PRIMARY,
+                'primary_light': ThemeColors.PRIMARY_LIGHT,
+                'primary_dark': ThemeColors.PRIMARY_DARK,
+                'gray_text': ThemeColors.GRAY_TEXT,
+                'gray_light': ThemeColors.GRAY_LIGHT,
+                'gray_lighter': ThemeColors.GRAY_LIGHTER,
+                'white': ThemeColors.WHITE,
+                'border': ThemeColors.BORDER,
+                'background': ThemeColors.BACKGROUND,
+            }
+        }
+    }
+    
     context = {
         'company_name': business_profile.company_name,
         'invited_by': request.user.get_full_name() or request.user.email,
         'invite_url': invite_url,
-        'role': dict(UserBusinessProfile.UserRole.choices)[role]
+        'role': dict(UserBusinessProfile.UserRole.choices)[role],
+        **theme_context  # Include theme colors
     }
     
     email_body = render_to_string('emails/company_invitation.html', context)

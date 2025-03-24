@@ -31,7 +31,7 @@ def team_management(request, business_profile_id):
                 UserBusinessProfile.objects.create(
                     user=user,
                     business_profile=business_profile,
-                    role=UserBusinessProfile.UserRole.MEMBER
+                    role=UserBusinessProfile.UserRole.VIEWER
                 )
                 messages.success(request, f'{email} added to the team')
             except CustomUser.DoesNotExist:

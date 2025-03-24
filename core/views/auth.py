@@ -158,38 +158,67 @@ def register_view(request):
 
                 # If there's an invitation token, process it
                 if invitation_token:
-                    invitation = CompanyInvitation.objects.filter(
-                        token=invitation_token,
+                    # First check for document access
+                    access = DocumentAccess.objects.filter(
+                        invitation_token=invitation_token,
                         email=email,
-                        is_accepted=False
-                    ).select_related('business_profile').first()
+                        invitation_accepted=False
+                    ).select_related('document__owner', 'granted_by').first()
                     
-                    if invitation and not invitation.is_expired:
-                        # Get role from session or default to VIEWER
-                        role = request.session.get(f'invitation_role_{invitation.token}', UserBusinessProfile.UserRole.VIEWER)
-                        
-                        # Create UserBusinessProfile entry with the invited role
-                        UserBusinessProfile.objects.create(
-                            user=user,
-                            business_profile=invitation.business_profile,
-                            role=role
+                    if access:
+                        # Update all access permissions for this email
+                        DocumentAccess.objects.filter(
+                            email=email,
+                            invitation_accepted=False
+                        ).update(
+                            access_granted_user=user,
+                            invitation_accepted=True
                         )
                         
-                        # Mark invitation as accepted
-                        invitation.is_accepted = True
-                        invitation.accepted_at = timezone.now()
-                        invitation.save()
+                        # Get business profile by owner ID
+                        business_profile = BusinessProfile.objects.filter(
+                            owner_id=access.granted_by_id
+                        ).first()
                         
-                        # Store business profile info in session for NDA signing
-                        request.session['pending_company_join'] = {
-                            'business_profile_id': str(invitation.business_profile.id),
-                            'company_name': invitation.business_profile.company_name
-                        }
-                        
-                        # Log in the user
-                        login(request, user)
-                        messages.success(request, f'Please review and sign the NDA to join {invitation.business_profile.company_name}')
-                        return redirect('onboarding_step_two')
+                        if business_profile:
+                            # Get the role from session or fallback to VIEWER
+                            role = self.request.session.get(
+                                f'invitation_role_{invitation_token}', 
+                                UserBusinessProfile.UserRole.VIEWER
+                            )
+                            
+                            # Create UserBusinessProfile entry linking to existing business profile
+                            UserBusinessProfile.objects.create(
+                                user=user,
+                                business_profile=business_profile,
+                                role=role  # Use the role from session instead of hardcoding
+                            )
+                    else:
+                        # Check for company invitation
+                        try:
+                            invitation = CompanyInvitation.objects.get(
+                                token=invitation_token,
+                                email=email,
+                                is_accepted=False
+                            )
+                            
+                            # Get role from invitation model
+                            role = invitation.role
+                            
+                            # Create UserBusinessProfile entry
+                            UserBusinessProfile.objects.create(
+                                user=user,
+                                business_profile=invitation.business_profile,
+                                role=role
+                            )
+                            
+                            # Mark invitation as accepted
+                            invitation.is_accepted = True
+                            invitation.accepted_at = timezone.now()
+                            invitation.save()
+                        except CompanyInvitation.DoesNotExist:
+                            # No valid invitation found
+                            pass
 
             messages.success(request, SuccessMessages.REGISTRATION_SUCCESS)
             return redirect('login')
@@ -241,6 +270,7 @@ class SignupView(APIView):
             
             # If there's an invitation token, process it
             if invitation_token:
+                # First check for document access
                 access = DocumentAccess.objects.filter(
                     invitation_token=invitation_token,
                     email=email,
@@ -263,12 +293,44 @@ class SignupView(APIView):
                     ).first()
                     
                     if business_profile:
+                        # Get the role from session or fallback to VIEWER
+                        role = self.request.session.get(
+                            f'invitation_role_{invitation_token}', 
+                            UserBusinessProfile.UserRole.VIEWER
+                        )
+                        
                         # Create UserBusinessProfile entry linking to existing business profile
                         UserBusinessProfile.objects.create(
                             user=user,
-                            business_profile=business_profile,  # Use existing business profile
-                            role=UserBusinessProfile.UserRole.MEMBER
+                            business_profile=business_profile,
+                            role=role  # Use the role from session instead of hardcoding
                         )
+                else:
+                    # Check for company invitation
+                    try:
+                        invitation = CompanyInvitation.objects.get(
+                            token=invitation_token,
+                            email=email,
+                            is_accepted=False
+                        )
+                        
+                        # Get role from invitation model
+                        role = invitation.role
+                        
+                        # Create UserBusinessProfile entry
+                        UserBusinessProfile.objects.create(
+                            user=user,
+                            business_profile=invitation.business_profile,
+                            role=role
+                        )
+                        
+                        # Mark invitation as accepted
+                        invitation.is_accepted = True
+                        invitation.accepted_at = timezone.now()
+                        invitation.save()
+                    except CompanyInvitation.DoesNotExist:
+                        # No valid invitation found
+                        pass
             
         return Response({
             'message': 'User created successfully',

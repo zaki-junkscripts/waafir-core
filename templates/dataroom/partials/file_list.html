@@ -67,13 +67,6 @@
                                         title="View version history">
                                     <i class="bi bi-clock-history" style="font-size: 14px;"></i>
                                 </button>
-                                <!-- <button onclick="showDocumentReview('{{ doc.id }}', '{{ doc.document_name }}')" 
-                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                        style="width: 32px; height: 32px;"
-                                        data-bs-toggle="tooltip" 
-                                        title="Review document">
-                                    <i class="bi bi-eye" style="font-size: 14px;"></i>
-                                </button> -->
                                 <button onclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')"
                                         class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
                                         style="width: 32px; height: 32px;"
@@ -89,6 +82,7 @@
                                         title="{% if doc.is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}">
                                     <i class="bi {% if doc.is_favorite %}bi-star-fill text-warning{% else %}bi-star{% endif %}" style="font-size: 14px;"></i>
                                 </button>
+                                {% if can_modify_documents %}
                                 <button onclick="showShareModal('{{ doc.id }}', '{{ doc.document_name }}')" 
                                         class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
                                         style="width: 32px; height: 32px;"
@@ -97,6 +91,9 @@
                                     <i class="bi bi-share" style="font-size: 14px;"></i>
                                 </button>
                                 {% endif %}
+                                {% endif %}
+                                
+                                {% if can_modify_documents %}
                                 <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
                                         style="width: 32px; height: 32px;"
                                         onclick="showRenameModal('{{ doc.id }}', '{{ doc.document_name }}')"
@@ -111,6 +108,7 @@
                                         title="Delete">
                                     <i class="bi bi-trash text-danger" style="font-size: 14px;"></i>
                                 </button>
+                                {% endif %}
                             </div>
                         </td>
                     </tr>

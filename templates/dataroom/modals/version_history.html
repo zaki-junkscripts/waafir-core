@@ -3,20 +3,34 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow">
             <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-semibold">Version History</h5>
+                <h5 class="modal-title fw-semibold">Version History 11</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div id="version-list" class="custom-scrollbar" style="max-height: 400px; overflow-y: auto;">
-                    <!-- Version list will be populated dynamically -->
+                <!-- Loading state -->
+                <div id="version-loading" class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3 text-muted">Loading version history...</p>
+                </div>
+                
+                <!-- Empty state when no versions exist -->
+                <div id="version-empty" class="text-center py-5 d-none">
+                    <i class="bi bi-clock-history text-muted" style="font-size: 48px;"></i>
+                    <p class="mt-3 text-muted">No previous versions found</p>
+                </div>
+                
+                <!-- Version list will be populated dynamically -->
+                <div id="version-list" class="custom-scrollbar d-none" style="max-height: 400px; overflow-y: auto;">
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0">
-                <button onclick="document.getElementById('version-upload').click()" class="btn btn-primary px-4">
+                <button onclick="document.getElementById('version-upload').click()" class="btn btn-primary px-4 upload-version-btn d-none">
                     <i class="bi bi-cloud-upload me-2"></i>
                     Upload New Version
                 </button>
-                <input type="file" id="version-upload" class="d-none" onchange="showVersionDescriptionModal(this.files[0])">
+                <input type="file" id="version-upload" class="d-none" onchange="showVersionDescriptionModal(this.files[0])" disabled>
             </div>
         </div>
     </div>

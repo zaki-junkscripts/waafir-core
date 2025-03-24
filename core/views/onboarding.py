@@ -536,9 +536,9 @@ def join_company_view(request):
                 UserBusinessProfile.objects.create(
                     user=request.user,
                     business_profile=business_profile,
-                    role=UserBusinessProfile.UserRole.MEMBER
+                    role=UserBusinessProfile.UserRole.VIEWER
                 )
-                logger.info(f"Added user {request.user.email} as member to business profile {business_profile.id}")
+                logger.info(f"Added user {request.user.email} as viewer to business profile {business_profile.id}")
             except Exception as e:
                 logger.warning(f"Failed to create UserBusinessProfile: {str(e)}")
                 # If it fails due to duplicate, just proceed
@@ -646,7 +646,7 @@ def join_company_with_nda(request):
                 UserBusinessProfile.objects.create(
                     user=request.user,
                     business_profile=business_profile,
-                    role=UserBusinessProfile.UserRole.MEMBER
+                    role=UserBusinessProfile.UserRole.VIEWER
                 )
             except Exception as e:
                 logger.warning(f"Failed to create UserBusinessProfile: {str(e)}")

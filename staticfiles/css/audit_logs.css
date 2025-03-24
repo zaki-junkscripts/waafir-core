@@ -119,4 +119,39 @@
 
 .btn-search.loading .loading-spinner {
     display: block !important;
+}
+
+/* Select container styling */
+.select-container {
+    position: relative;
+    margin-bottom: 1rem;
+    z-index: 1;
+}
+
+/* Fix the display of select2 elements */
+.select-container .select2-container--bootstrap-5 {
+    display: block;
+    width: 100% !important;
+}
+
+.select-container .select2-selection {
+    width: 100%;
+    background-color: #fff;
+    border: 1px solid #ced4da;
+}
+
+/* Hide the textarea placeholder when items are selected */
+.select2-container--bootstrap-5 .select2-selection--multiple .select2-selection__rendered:not(:empty) + .select2-search--inline .select2-search__field::placeholder {
+    color: transparent;
+}
+
+/* Badge styling for filters */
+.badge.bg-light {
+    border: 1px solid #ddd;
+    font-weight: normal;
+}
+
+/* Description cell limits */
+.description-cell {
+    max-width: 300px;
 } 

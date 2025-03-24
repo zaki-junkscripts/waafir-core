@@ -20,6 +20,20 @@ def is_business_admin(user, business_profile):
         role=UserBusinessProfile.UserRole.ADMIN
     ).exists()
 
+def is_business_editor(user, business_profile):
+    """Check if user has editor role in a specific business profile"""
+    return user.user_business_profiles.filter(
+        business_profile=business_profile,
+        role=UserBusinessProfile.UserRole.EDITOR
+    ).exists()
+
+def is_business_viewer(user, business_profile):
+    """Check if user has viewer role in a specific business profile"""
+    return user.user_business_profiles.filter(
+        business_profile=business_profile,
+        role=UserBusinessProfile.UserRole.VIEWER
+    ).exists()
+
 def can_manage_system_users(user):
     """Only system admin can manage users at system level"""
     return user.is_superuser
@@ -46,6 +60,33 @@ def can_view_business_documents(user, business_profile):
 def can_edit_business_profile(user, business_profile):
     """Only business owner can edit core business profile details"""
     return is_business_owner(user, business_profile)
+
+def can_modify_documents(user, business_profile):
+    """Check if user can modify documents in dataroom (Owners, Admins, Editors)"""
+    return (is_business_owner(user, business_profile) or 
+            is_business_admin(user, business_profile) or
+            is_business_editor(user, business_profile))
+
+def can_manage_transaction_documents(user, business_profile):
+    """Check if user can link/unlink documents in transactions (Owners, Admins, Editors)"""
+    return (is_business_owner(user, business_profile) or 
+            is_business_admin(user, business_profile) or
+            is_business_editor(user, business_profile))
+
+def can_modify_transaction_attributes(user, business_profile):
+    """Check if user can modify transaction attributes (Owners, Admins only)"""
+    return (is_business_owner(user, business_profile) or 
+            is_business_admin(user, business_profile))
+
+def can_view_dataroom_documents(user, business_profile):
+    """
+    Check if user can view documents in a dataroom.
+    All users with any role in the business profile can view documents.
+    This includes owners, admins, editors, and viewers.
+    """
+    return user.user_business_profiles.filter(
+        business_profile=business_profile
+    ).exists()
 
 # Example usage in a view
 def manage_team_view(request, business_profile_id):
@@ -76,3 +117,20 @@ class IsStartupOwner(permissions.BasePermission):
     def has_object_permission(self, request, view, obj):
         # Check if the user is the owner of the startup associated with the transaction
         return obj.startup.owner == request.user 
+
+class CanModifyTransactionAttributes(permissions.BasePermission):
+    """
+    Custom permission to only allow owners and admins to modify transaction attributes.
+    Editors can only view and manage documents within transactions.
+    """
+    def has_permission(self, request, view):
+        # Allow read operations for authenticated users
+        if request.method in permissions.SAFE_METHODS:
+            return request.user.is_authenticated
+        
+        # For write operations, defer to has_object_permission
+        return True
+    
+    def has_object_permission(self, request, view, obj):
+        # Check if user can modify transaction attributes
+        return can_modify_transaction_attributes(request.user, obj.startup) 

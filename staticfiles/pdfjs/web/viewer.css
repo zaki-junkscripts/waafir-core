@@ -13,6 +13,18 @@
  * limitations under the License.
  */
 
+#toolbarViewerRight #download,
+#toolbarViewerRight #print,
+#toolbarViewerRight #editorInk,
+#toolbarViewerRight #editorFreeText,
+#toolbarViewerRight #editorStamp,
+#toolbarViewerRight #editorHighlight,
+#toolbarViewerRight #editorComment,
+#toolbarViewerRight #editorFreeText,
+#toolbarViewerRight #editorInk {
+    display: none !important;
+}
+
 .textLayer{
   position:absolute;
   text-align:initial;

@@ -1,111 +1,124 @@
-		<!--sidebar wrapper -->
-        {% load static %}
-		<div class="sidebar-wrapper" data-simplebar="true">
-			<div class="sidebar-header">
-				<div>
-					<!-- <img src="{% static 'assets/images/logo-icon.png' %}" class="logo-icon" alt="logo icon"> -->
-				</div>
-				<div>
-					<h4 class="logo-text">Waafir</h4>
-				</div>
-				<div class="toggle-icon ms-auto"><i class='bx bx-arrow-to-left'></i>
-				</div>
-			</div>
-			
-			{% if user.is_authenticated %}
-			<!-- Current business profile info -->
-			{% if active_business_profile %}
-			<div class="p-3 border-bottom">
-				<div class="d-flex align-items-center">
-					<div class="widget-icon-small bg-light-success text-success">
-						{% if active_business_profile.business_profile.user_profile_type == 'startup' %}
-						<i class="bx bx-buildings"></i>
-						{% else %}
-						<i class="bx bx-money"></i>
-						{% endif %}
-					</div>
-					<div class="ms-2 flex-grow-1">
-						<h6 class="mb-0 text-truncate">{{ active_business_profile.business_profile.company_name }}</h6>
-						<small class="text-secondary">{{ active_business_profile.get_role_display }}</small>
-					</div>
-					<a href="{% url 'home' %}" class="btn btn-sm btn-outline-primary" title="Switch Profile">
-						<i class="bx bx-transfer"></i>
-					</a>
-				</div>
-			</div>
-			{% endif %}
-			{% endif %}
-			<!--navigation-->
-			<ul class="metismenu" id="menu">
-				<li>
-					<a href="{% url 'home' %}">
-						<div class="parent-icon"><i class='bx bx-home-circle'></i>
-						</div>
-						<div class="menu-title">Organizations</div>
-					</a>
-				</li>
-				
-				{% if active_business_profile %}
-				<li>
-					<a href="{% url 'dashboard' %}">
-						<div class="parent-icon"><i class='bx bx-category'></i>
-						</div>
-						<div class="menu-title">Dashboard</div>
-					</a>
-				</li>
-				
-				<li class="menu-label">Transactions</li>
-				{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
-				<li>
-					<a class="has-arrow" href="javascript:;">
-						<div class="parent-icon"><i class='bx bx-money'></i>
-						</div>
-						<div class="menu-title">Transactions</div>
-					</a>
-					<ul>
-						<li> <a href="{% url 'transaction-dashboard' %}"><i class="bx bx-right-arrow-alt"></i>Dashboard</a>
-						</li>
-						<li> <a href="{% url 'transaction-list' %}"><i class="bx bx-right-arrow-alt"></i>All Transactions</a>
-						</li>
-						<li> <a href="{% url 'transaction-create' %}"><i class="bx bx-plus"></i>New Transaction</a>
-						</li>
-					</ul>
-				</li>
-				{% endif %}
-				
-				<li class="menu-label">Data Room</li>
-				<li>
-					<a class="has-arrow" href="javascript:;">
-						<div class="parent-icon"><i class='bx bx-folder'></i>
-						</div>
-						<div class="menu-title">Data Room</div>
-					</a>
-					<ul>
-						<li> <a href="{% url 'dataroom' %}"><i class="bx bx-right-arrow-alt"></i>My Files</a>
-						</li>
-						<li> <a href="{% url 'shared_with_me' %}"><i class="bx bx-right-arrow-alt"></i>Shared with Me</a>
-						</li>
-						{% comment %}
-						{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
-						<li> <a href="{% url 'update_access_permissions' '00000000-0000-0000-0000-000000000000' %}"><i class="bx bx-right-arrow-alt"></i>Access Management</a>
-						</li>
-						{% endif %}
-						{% endcomment %}
-					</ul>
-				</li>
-				
-				<li class="menu-label">Users</li>
-				{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
-				<li>
-					<a href="{% url 'user_list' %}">
-						<div class="parent-icon"><i class='bx bx-user'></i>
-						</div>
-						<div class="menu-title">User Management</div>
-					</a>
-				</li>
-				{% endif %}
-				{% endif %}
-			</ul>
-			<!--end navigation-->
+<!--sidebar wrapper -->
+{% load static %}
+<div class="sidebar-wrapper" data-simplebar="true">
+	<div class="sidebar-header">
+		<div>
+			<!-- <img src="{% static 'assets/images/logo-icon.png' %}" class="logo-icon" alt="logo icon"> -->
 		</div>
-		<!--end sidebar wrapper -->
+		<div>
+			<h4 class="logo-text">Waafir</h4>
+		</div>
+		<div class="toggle-icon ms-auto"><i class='bx bx-arrow-to-left'></i>
+		</div>
+	</div>
+	
+	{% if user.is_authenticated %}
+	<!-- Current business profile info -->
+	{% if active_business_profile %}
+	<div class="p-3 border-bottom">
+		<div class="d-flex align-items-center">
+			<div class="widget-icon-small bg-light-success text-success">
+				{% if active_business_profile.business_profile.user_profile_type == 'startup' %}
+				<i class="bx bx-buildings"></i>
+				{% else %}
+				<i class="bx bx-money"></i>
+				{% endif %}
+			</div>
+			<div class="ms-2 flex-grow-1">
+				<h6 class="mb-0 text-truncate">{{ active_business_profile.business_profile.company_name }}</h6>
+				<small class="text-secondary">{{ active_business_profile.get_role_display }}</small>
+			</div>
+			<a href="{% url 'home' %}" class="btn btn-sm btn-outline-primary" title="Switch Profile">
+				<i class="bx bx-transfer"></i>
+			</a>
+		</div>
+	</div>
+	{% endif %}
+	{% endif %}
+	<!--navigation-->
+	<ul class="metismenu" id="menu">
+		<li>
+			<a href="{% url 'home' %}">
+				<div class="parent-icon"><i class='bx bx-home-circle'></i>
+				</div>
+				<div class="menu-title">Organizations</div>
+			</a>
+		</li>
+		
+		{% if active_business_profile %}
+		<li>
+			<a href="{% url 'dashboard' %}">
+				<div class="parent-icon"><i class='bx bx-category'></i>
+				</div>
+				<div class="menu-title">Dashboard</div>
+			</a>
+		</li>
+		
+		<li class="menu-label">Transactions</li>
+		{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+		<li>
+			<a class="has-arrow" href="javascript:;">
+				<div class="parent-icon"><i class='bx bx-money'></i>
+				</div>
+				<div class="menu-title">Transactions</div>
+			</a>
+			<ul>
+				<li> <a href="{% url 'transaction-dashboard' %}"><i class="bx bx-right-arrow-alt"></i>Dashboard</a>
+				</li>
+				<li> <a href="{% url 'transaction-list' %}"><i class="bx bx-right-arrow-alt"></i>All Transactions</a>
+				</li>
+				<li> <a href="{% url 'transaction-create' %}"><i class="bx bx-plus"></i>New Transaction</a>
+				</li>
+			</ul>
+		</li>
+		{% endif %}
+		
+		<li class="menu-label">Data Room</li>
+		<li>
+			<a class="has-arrow" href="javascript:;">
+				<div class="parent-icon"><i class='bx bx-folder'></i>
+				</div>
+				<div class="menu-title">Data Room</div>
+			</a>
+			<ul>
+				<li> <a href="{% url 'dataroom' %}"><i class="bx bx-right-arrow-alt"></i>Documents</a>
+				</li>
+				<li> <a href="{% url 'shared_with_me' %}"><i class="bx bx-right-arrow-alt"></i>Shared with Me</a>
+				</li>
+				<li> <a href="{% url 'favorites_view' %}"><i class="bx bx-star text-warning"></i>Favorites</a>
+				</li>
+				{% comment %}
+				{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+				<li> <a href="{% url 'update_access_permissions' '00000000-0000-0000-0000-000000000000' %}"><i class="bx bx-right-arrow-alt"></i>Access Management</a>
+				</li>
+				{% endif %}
+				{% endcomment %}
+			</ul>
+		</li>
+		
+		<li class="menu-label">Users</li>
+		{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+		<li>
+			<a href="{% url 'user_list' %}">
+				<div class="parent-icon"><i class='bx bx-user'></i>
+				</div>
+				<div class="menu-title">User Management</div>
+			</a>
+		</li>
+		{% endif %}
+		
+		{% if is_startup_owner %}
+		<li class="menu-label">Monitoring</li>
+		<li>
+			<a href="{% url 'audit_logs_dashboard' %}">
+				<div class="parent-icon"><i class='bx bx-history'></i>
+				</div>
+				<div class="menu-title">Audit Logs</div>
+			</a>
+		</li>
+		{% endif %}
+		{% endif %}
+	</ul>
+	<!--end navigation-->
+</div>
+<!--end sidebar wrapper --> 

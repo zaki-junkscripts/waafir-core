@@ -8,6 +8,14 @@ from django.views.generic import TemplateView
 from django.contrib.auth.mixins import LoginRequiredMixin
 from datetime import datetime
 import json
+from core.models import BusinessProfile, UserBusinessProfile
+from django.db.models import Q
+from core.permissions import is_business_owner
+from django.shortcuts import get_object_or_404
+from django.contrib.auth.mixins import AccessMixin
+from django.http import HttpResponseRedirect
+from django.urls import reverse
+from django.contrib import messages
 
 # Create your views here.
 
@@ -18,10 +26,132 @@ ACTION_MAPPING = {
     'delete': 2
 }
 
+class StartupOwnerRequiredMixin(AccessMixin):
+    """
+    CBV mixin that verifies the current user is a startup owner.
+    """
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        
+        # Check if user is a startup owner
+        is_owner = UserBusinessProfile.objects.filter(
+            user=request.user,
+            role=UserBusinessProfile.UserRole.OWNER
+        ).exists()
+        
+        if not is_owner:
+            messages.error(request, "You must be a startup owner to access audit logs.")
+            return HttpResponseRedirect(reverse('home'))
+        
+        return super().dispatch(request, *args, **kwargs)
+
 class AuditLogPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = 'page_size'
     max_page_size = 100
+
+class IsStartupOwnerOrViewingOwnLogs(permissions.BasePermission):
+    """
+    Custom permission to allow:
+    1. Startup owners to view logs of all users in their startup
+    2. Regular users to view only their own logs
+    """
+    def has_permission(self, request, view):
+        if not request.user.is_authenticated:
+            return False
+        
+        # Check if filtering by business profile
+        business_profile_id = request.query_params.get('business_profile', None)
+        if business_profile_id:
+            try:
+                business_profile = BusinessProfile.objects.get(id=business_profile_id)
+                # Only allow if user is owner of this business profile
+                return is_business_owner(request.user, business_profile)
+            except BusinessProfile.DoesNotExist:
+                return False
+        
+        # Check if filtering by user_id
+        user_id = request.query_params.get('user_id', None)
+        if user_id and user_id != str(request.user.id):
+            # Only startup owners can filter by other users
+            owned_business_profiles = BusinessProfile.objects.filter(
+                user_profiles__user=request.user,
+                user_profiles__role=UserBusinessProfile.UserRole.OWNER
+            )
+            return owned_business_profiles.exists()
+            
+        # Regular authenticated users can view their own logs
+        return True
+
+class BusinessUsersView(views.APIView):
+    """API endpoint to get users in a specific business profile"""
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get(self, request, business_id):
+        # Get the business profile
+        business_profile = get_object_or_404(BusinessProfile, id=business_id)
+        
+        # Check if user is owner of this business
+        if not is_business_owner(request.user, business_profile):
+            return Response({"detail": "You do not have permission to view users for this business."}, status=403)
+        
+        # Get all users with their roles
+        user_profiles = UserBusinessProfile.objects.filter(
+            business_profile=business_profile
+        ).select_related('user')
+        
+        users_data = []
+        for profile in user_profiles:
+            users_data.append({
+                'id': str(profile.user.id),
+                'name': f"{profile.user.first_name} {profile.user.last_name}",
+                'email': profile.user.email,
+                'role': profile.get_role_display()
+            })
+        
+        return Response(users_data)
+
+class TeamMembersView(views.APIView):
+    """API endpoint to get all team members across all businesses owned by the user"""
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get(self, request):
+        # Get businesses where the user is an owner
+        owned_business_profiles = BusinessProfile.objects.filter(
+            user_profiles__user=request.user,
+            user_profiles__role=UserBusinessProfile.UserRole.OWNER
+        )
+        
+        if not owned_business_profiles.exists():
+            return Response([])
+        
+        # Get all team members from all owned businesses
+        user_profiles = UserBusinessProfile.objects.filter(
+            business_profile__in=owned_business_profiles
+        ).select_related('user', 'business_profile')
+        
+        users_data = []
+        seen_user_ids = set()  # To avoid duplicate users
+        
+        for profile in user_profiles:
+            user_id = str(profile.user.id)
+            
+            # Skip if we've already added this user
+            if user_id in seen_user_ids:
+                continue
+                
+            users_data.append({
+                'id': user_id,
+                'name': f"{profile.user.first_name} {profile.user.last_name}",
+                'email': profile.user.email,
+                'role': profile.get_role_display(),
+                'business': profile.business_profile.company_name
+            })
+            
+            seen_user_ids.add(user_id)
+        
+        return Response(users_data)
 
 class ContentTypeListView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -34,12 +164,54 @@ class ContentTypeListView(views.APIView):
         return Response(list(content_types))
 
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsStartupOwnerOrViewingOwnLogs]
     pagination_class = AuditLogPagination
 
     def get_queryset(self):
-        # Get logs only for the current user's actions
-        queryset = LogEntry.objects.filter(actor=self.request.user).select_related('content_type', 'actor')
+        user = self.request.user
+        
+        # Get business profiles where the user is an owner
+        owned_business_profiles = BusinessProfile.objects.filter(
+            user_profiles__user=user,
+            user_profiles__role=UserBusinessProfile.UserRole.OWNER
+        )
+        
+        # If user is a startup owner, include logs from all users in their startup(s)
+        if owned_business_profiles.exists():
+            # Get all users who are members of the startup(s) owned by the current user
+            startup_member_ids = UserBusinessProfile.objects.filter(
+                business_profile__in=owned_business_profiles
+            ).values_list('user_id', flat=True)
+            
+            # Get logs for all startup members or for the current user
+            queryset = LogEntry.objects.filter(
+                Q(actor_id__in=startup_member_ids) | Q(actor=user)
+            ).select_related('content_type', 'actor').distinct()
+        else:
+            # Get logs only for the current user's actions
+            queryset = LogEntry.objects.filter(actor=user).select_related('content_type', 'actor')
+        
+        # Filter by business profile if specified
+        business_profile_id = self.request.query_params.get('business_profile', None)
+        if business_profile_id:
+            try:
+                business_profile = BusinessProfile.objects.get(id=business_profile_id)
+                # Check if user is owner of the specified business profile
+                if is_business_owner(user, business_profile):
+                    # Get all users who are members of this specific business profile
+                    profile_member_ids = UserBusinessProfile.objects.filter(
+                        business_profile=business_profile
+                    ).values_list('user_id', flat=True)
+                    
+                    # Filter logs for members of this business profile
+                    queryset = LogEntry.objects.filter(
+                        actor_id__in=profile_member_ids
+                    ).select_related('content_type', 'actor')
+                else:
+                    # If not an owner, only show their own logs
+                    queryset = LogEntry.objects.filter(actor=user).select_related('content_type', 'actor')
+            except BusinessProfile.DoesNotExist:
+                pass
         
         # Filter by content type if specified
         content_type = self.request.query_params.get('content_type', None)
@@ -62,10 +234,26 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                 start_date_str, end_date_str = date_range.split(' - ')
                 start_date = datetime.strptime(start_date_str.strip(), '%m/%d/%Y %H:%M:%S')
                 end_date = datetime.strptime(end_date_str.strip(), '%m/%d/%Y %H:%M:%S')
-                queryset = queryset.filter(timestamp__range=(start_date, end_date))
+                
+                # Ensure we're strictly enforcing the date boundaries
+                # Django's timestamp__range is inclusive on both ends, so we need to be precise
+                queryset = queryset.filter(
+                    timestamp__gte=start_date,
+                    timestamp__lte=end_date
+                )
+                
+                # Add logging for debugging date filter issues
+                print(f"Filtering logs between {start_date} and {end_date}")
             except (ValueError, AttributeError) as e:
                 print(f"Date parsing error: {e}")
                 pass
+
+        # Filter by user IDs if requested (only available to business owners)
+        user_ids = self.request.query_params.getlist('user_id', [])
+        if user_ids and owned_business_profiles.exists():
+            # Convert all IDs to strings for comparison (they might come in as strings from the request)
+            user_ids = [str(user_id) for user_id in user_ids]
+            queryset = queryset.filter(actor_id__in=user_ids)
 
         return queryset.order_by('-timestamp')
 
@@ -122,32 +310,69 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         except (json.JSONDecodeError, AttributeError) as e:
             return f"Changes not available for {log_entry.content_type.model} #{log_entry.object_id}"
 
-    def list(self, request, *args, **kwargs):
-        queryset = self.get_queryset()
+    def list(self, request):
+        queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)
         
         if page is not None:
-            data = [{
-                'id': log.id,
-                'action': log.get_action_display(),
-                'content_type': log.content_type.model if log.content_type else None,
-                'object_id': log.object_id,
-                'object_repr': log.object_repr,
-                'description': self.get_change_description(log),
-                'timestamp': log.timestamp,
-            } for log in page]
+            data = self.format_logs(page)
             return self.get_paginated_response(data)
-
-        data = [{
-            'id': log.id,
-            'action': log.get_action_display(),
-            'content_type': log.content_type.model if log.content_type else None,
-            'object_id': log.object_id,
-            'object_repr': log.object_repr,
-            'description': self.get_change_description(log),
-            'timestamp': log.timestamp,
-        } for log in queryset]
+        
+        data = self.format_logs(queryset)
         return Response(data)
+    
+    def format_logs(self, queryset):
+        return [{
+            'id': str(log.id),
+            'timestamp': log.timestamp,
+            'action': log.get_action_display(),
+            'content_type': log.content_type.model.capitalize() if log.content_type else 'Unknown',
+            'object_id': str(log.object_id) if log.object_id else None,
+            'object_repr': log.object_repr,
+            'actor': {
+                'id': str(log.actor.id) if log.actor else None,
+                'name': f"{log.actor.first_name} {log.actor.last_name}" if log.actor else 'Unknown',
+                'email': log.actor.email if log.actor else None,
+                'business': self.get_business_for_user(log.actor) if log.actor else None
+            },
+            'changes': log.changes,
+            'remote_addr': log.remote_addr,
+            'additional_data': log.additional_data
+        } for log in queryset]
+        
+    def get_business_for_user(self, user):
+        """Get the business profile name for a user"""
+        try:
+            # Get the first business profile for the user
+            user_profile = UserBusinessProfile.objects.filter(user=user).select_related('business_profile').first()
+            if user_profile:
+                return {
+                    'id': str(user_profile.business_profile.id),
+                    'name': user_profile.business_profile.company_name,
+                    'role': user_profile.get_role_display()
+                }
+            return None
+        except Exception:
+            return None
 
-class AuditLogView(LoginRequiredMixin, TemplateView):
+class AuditLogView(LoginRequiredMixin, StartupOwnerRequiredMixin, TemplateView):
     template_name = 'audit/audit_logs.html'
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+        
+        # Check if user is a startup owner
+        context['is_startup_owner'] = UserBusinessProfile.objects.filter(
+            user=user,
+            role=UserBusinessProfile.UserRole.OWNER
+        ).exists()
+        
+        # Add owned business profiles to context
+        if context['is_startup_owner']:
+            context['owned_business_profiles'] = BusinessProfile.objects.filter(
+                user_profiles__user=user,
+                user_profiles__role=UserBusinessProfile.UserRole.OWNER
+            )
+            
+        return context

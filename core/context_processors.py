@@ -1,6 +1,7 @@
 from datetime import datetime
 from .utils.theme import get_theme_context
 from .models import UserBusinessProfile
+from django.conf import settings
 
 def common_variables(request):
     context = {
@@ -27,4 +28,27 @@ def common_variables(request):
                 if 'active_business_profile_id' in request.session:
                     del request.session['active_business_profile_id']
     
+    return context 
+
+def check_user_permissions(request):
+    """
+    Context processor to check if the current user is a startup owner.
+    This makes the 'is_startup_owner' variable available in all templates.
+    """
+    context = {
+        'is_startup_owner': False,
+        'debug': settings.DEBUG,
+    }
+    
+    # Check if user is authenticated
+    if not request.user.is_authenticated:
+        return context
+    
+    # Check if user is a startup owner for any business
+    is_owner = UserBusinessProfile.objects.filter(
+        user=request.user,
+        role=UserBusinessProfile.UserRole.OWNER
+    ).exists()
+    
+    context['is_startup_owner'] = is_owner
     return context 

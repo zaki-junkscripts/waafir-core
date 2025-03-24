@@ -18,12 +18,13 @@ from core.models import (
     TransactionAccess
 )
 from core.serializers.transaction_serializer import TransactionSerializer
-from core.permissions import IsStartupOwner
+from core.permissions import IsStartupOwner, CanModifyTransactionAttributes
 from django.contrib import messages
 from django import forms
 from rest_framework.renderers import JSONRenderer, TemplateHTMLRenderer
 import logging
 from ..utils.theme import get_theme_context
+from ..permissions import can_modify_transaction_attributes, can_manage_transaction_documents
 
 logger = logging.getLogger(__name__)
 
@@ -150,18 +151,15 @@ class TransactionViewSet(viewsets.ModelViewSet):
             try:
                 transaction = self.get_object()
                 
-                # Check if user has direct ownership or edit permission
+                # Check if user can modify transaction attributes (owner or admin)
                 has_permission = (
                     transaction.owner == request.user or
-                    transaction.access_permissions.filter(
-                        investor__owner=request.user,
-                        can_edit=True
-                    ).exists()
+                    can_modify_transaction_attributes(request.user, transaction.startup)
                 )
                 
                 if not has_permission:
-                    messages.error(request, 'You do not have permission to edit this transaction.')
-                    return redirect('transaction-list')
+                    messages.error(request, 'You do not have permission to edit transaction attributes. Only owners and admins can modify transaction details.')
+                    return redirect('transaction-detail', pk=transaction.id)
                 
                 form = TransactionForm(request.POST or None, instance=transaction, user=request.user)
                 if request.method == 'POST':
@@ -207,6 +205,14 @@ class TransactionViewSet(viewsets.ModelViewSet):
     def add_documents(self, request, pk=None):
         """Add documents from general dataroom to transaction dataroom"""
         transaction = self.get_object()
+        
+        # Check if user can manage transaction documents (owners, admins, editors)
+        if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'You do not have permission to add documents to this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
         document_ids = request.POST.getlist('document_ids')
         current_folder = request.POST.get('current_folder')
         
@@ -308,6 +314,13 @@ class TransactionViewSet(viewsets.ModelViewSet):
         """Remove a document from the transaction (soft delete)"""
         transaction = self.get_object()
         current_folder = request.GET.get('folder', '')
+        
+        # Check if user can manage transaction documents (owners, admins, editors)
+        if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'You do not have permission to remove documents from this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
         
         try:
             transaction_document = TransactionDocument.objects.get(
