@@ -22,6 +22,8 @@ import uuid
 from ..permissions import can_modify_documents, can_view_dataroom_documents
 from django.contrib import messages
 from core.models.transaction.transaction_document import TransactionDocument
+from core.models.transaction.transaction_access import TransactionAccess
+from core.models.transaction.transaction import Transaction
 
 logger = logging.getLogger(__name__)
 
@@ -402,9 +404,54 @@ def upload_document(request):
         version_number=1
     )
     
-    # Update document with latest version
+    # Set the latest version
     document.latest_version = version
     document.save()
+
+    # Check if document is linked to any transactions (for existing documents that are being replaced)
+    from core.models.transaction.transaction_document import TransactionDocument
+    if existing_document:
+        transaction_documents = TransactionDocument.objects.filter(document=existing_document)
+        
+        # If document is linked to transactions and this is a normal POST request
+        # Return transaction info so the frontend can ask user how to update
+        if transaction_documents.exists() and not request.POST.get('update_transactions'):
+            transactions = [
+                {
+                    'id': str(td.transaction.id),
+                    'name': str(td.transaction),
+                    'current_version': td.version
+                } for td in transaction_documents
+            ]
+            
+            logger.info(f"Document {existing_document.id} is linked to {len(transactions)} transactions: {transactions}")
+            
+            return JsonResponse({
+                'id': str(existing_document.id),
+                'name': existing_document.document_name,
+                'path': existing_document.document_path,
+                'type': existing_document.document_type,
+                'size': existing_document.size,
+                'version': version.version_number,
+                'has_transactions': True,
+                'transactions': transactions,
+                'document_id': str(existing_document.id)
+            })
+        
+        # If update_transactions parameter is provided, handle transaction updates
+        if request.POST.get('update_transactions'):
+            update_type = request.POST.get('update_type', 'none')
+            
+            if update_type == 'all':
+                # Update version in all linked transactions
+                transaction_documents.update(version=version.version_number)
+            elif update_type == 'selected':
+                # Update only selected transactions
+                selected_transaction_ids = request.POST.getlist('selected_transactions[]')
+                if selected_transaction_ids:
+                    transaction_documents.filter(
+                        transaction_id__in=selected_transaction_ids
+                    ).update(version=version.version_number)
     
     return JsonResponse({
         'id': str(document.id),
@@ -413,7 +460,7 @@ def upload_document(request):
         'type': document.document_type,
         'size': document.size,
         'version': version.version_number,
-        'is_new_version': False
+        'has_transactions': False
     })
 
 @login_required(login_url='login')
@@ -514,11 +561,63 @@ def upload_new_version(request, document_id):
     
     document.save()
     
+    # Check if document is linked to any transactions
+    from core.models.transaction.transaction_document import TransactionDocument
+    transaction_documents = TransactionDocument.objects.filter(document=document)
+    
+    # If document is linked to transactions and this is a normal POST request
+    # Return transaction info so the frontend can ask user how to update
+    if transaction_documents.exists() and not request.POST.get('update_transactions'):
+        transactions = [
+            {
+                'id': str(td.transaction.id),
+                'name': str(td.transaction),
+                'current_version': td.version
+            } for td in transaction_documents
+        ]
+        
+        logger.info(f"Document {document.id} is linked to {len(transactions)} transactions: {transactions}")
+        
+        return JsonResponse({
+            'document_id': str(document.id),
+            'version': version.version_number,
+            'uploaded_by': f"{version.uploaded_by.first_name} {version.uploaded_by.last_name}",
+            'upload_timestamp': version.upload_timestamp.isoformat(),
+            'description': version.change_description,
+            'has_transactions': True,
+            'transactions': transactions
+        })
+    
+    # If update_transactions parameter is provided, handle transaction updates
+    if request.POST.get('update_transactions'):
+        update_type = request.POST.get('update_type', 'none')
+        
+        if update_type == 'all':
+            # Update version in all linked transactions
+            transaction_documents.update(version=version.version_number)
+        elif update_type == 'selected':
+            # Update only selected transactions
+            selected_transaction_ids = request.POST.getlist('selected_transactions[]')
+            if selected_transaction_ids:
+                transaction_documents.filter(
+                    transaction_id__in=selected_transaction_ids
+                ).update(version=version.version_number)
+    # If no explicit update_transactions parameter, but we're not asking for confirmation,
+    # auto-update all transaction documents to use the latest version for consistency
+    elif not transaction_documents.exists():
+        # No transactions linked, nothing to update
+        pass
+    else:
+        # Auto-update all transaction documents to the latest version
+        transaction_documents.update(version=version.version_number)
+        logger.info(f"Auto-updated version number to {version.version_number} for {transaction_documents.count()} transaction documents linked to document {document.id}")
+    
     return JsonResponse({
         'version': version.version_number,
         'uploaded_by': f"{version.uploaded_by.first_name} {version.uploaded_by.last_name}",
         'upload_timestamp': version.upload_timestamp.isoformat(),
-        'description': version.change_description
+        'description': version.change_description,
+        'has_transactions': False
     })
 
 @login_required(login_url='login')
@@ -590,12 +689,17 @@ def download_document(request, document_id):
         ).exists()
         
         # Check if user has explicit download permission through TransactionAccess
-        transaction_explicit_access = TransactionAccess.objects.filter(
-            transaction_id__in=transactions,
-            investor__owner=request.user,
-            can_download=True,
-            invitation_accepted=True
-        ).exists()
+        transaction_explicit_access = False
+        # Get the user's business profile for transaction access check
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        
+        if user_business_profile and user_business_profile.business_profile:
+            transaction_explicit_access = TransactionAccess.objects.filter(
+                transaction_id__in=transactions,
+                investor=user_business_profile.business_profile,
+                can_download=True,
+                invitation_accepted=True
+            ).exists()
         
         has_transaction_access = transaction_owner_access or transaction_explicit_access
     
@@ -1740,17 +1844,33 @@ def document_preview(request, document_id):
     has_transaction_access = False
     from core.models.transaction.transaction_document import TransactionDocument
     from core.models.transaction.transaction_access import TransactionAccess
+    from core.models.transaction.transaction import Transaction
     
     # Get all transactions this document is part of
     transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
     
     # Check if user has access to any of these transactions
     if transactions.exists():
-        has_transaction_access = TransactionAccess.objects.filter(
-            transaction_id__in=transactions,
-            access_granted_user=request.user,
-            can_view=True
+        # First check if user is transaction owner
+        transaction_owner_access = Transaction.objects.filter(
+            id__in=transactions,
+            owner=request.user
         ).exists()
+        
+        # Then check if user has transaction access through business profile
+        transaction_profile_access = False
+        # Get the user's business profile for transaction access check
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        
+        if user_business_profile and user_business_profile.business_profile:
+            # Check if the user's business profile has access to the transaction
+            transaction_profile_access = TransactionAccess.objects.filter(
+                transaction_id__in=transactions,
+                investor=user_business_profile.business_profile,
+                can_view=True
+            ).exists()
+        
+        has_transaction_access = transaction_owner_access or transaction_profile_access
     
     # Get business profile from dataroom
     business_profile = document.dataroom.business_profile

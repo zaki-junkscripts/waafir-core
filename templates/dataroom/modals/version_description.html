@@ -11,6 +11,14 @@
                 <div id="version-upload-error" class="alert alert-danger d-none mb-3">
                     <i class="bi bi-exclamation-circle me-2"></i>
                     <span class="error-message"></span>
+                    <!-- Fallback recovery option -->
+                    <div class="mt-2">
+                        <small>If you're having issues, try this:</small>
+                        <button type="button" class="btn btn-sm btn-outline-danger" 
+                                onclick="document.getElementById('fallback-file-input').click()">
+                            Re-select File
+                        </button>
+                    </div>
                 </div>
                 <!-- File Info -->
                 <div class="d-flex align-items-center p-3 bg-light rounded-3 mb-3" id="file-info-container">
@@ -54,9 +62,11 @@
             </div>
             <div class="modal-footer border-0">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary px-4" id="upload-version-btn" onclick="proceedWithVersionUpload()">
+                <button type="button" class="btn btn-primary px-4" id="upload-version-btn" onclick="directUploadVersion()">
                     Upload Version
                 </button>
+                <!-- Hidden fallback input -->
+                <input type="file" id="fallback-file-input" style="display:none;" onchange="storeFileGlobally(this.files[0])">
             </div>
         </div>
     </div>

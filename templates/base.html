@@ -186,5 +186,10 @@
             }, 300);
         });
     </script>
+    
+    <!-- API Debug Helper (remove in production) -->
+    {% if debug %}
+    <script src="{% static 'js/api-debug.js' %}"></script>
+    {% endif %}
 </body>
 </html>

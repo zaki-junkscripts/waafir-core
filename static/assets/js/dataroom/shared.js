@@ -10,6 +10,46 @@ if (!window.state) {
     };
 }
 
+// Create a reliable global variable to store the file
+// This won't be affected by state resets between modal changes
+var currentFileToUpload = null;
+
+// Global debugging variables to track file persistence
+var DEBUG_FILE_STORAGE = null;
+var DEBUG_FILE_NAME = null;
+var DEBUG_LAST_ACTION = "";
+
+// Track uploads and errors
+var UPLOAD_ATTEMPTS = 0;
+var UPLOAD_ERRORS = [];
+
+function debug_log(message, obj) {
+    console.log(`%c[DEBUG] ${message}`, "color: blue; font-weight: bold;", obj || "");
+    DEBUG_LAST_ACTION = message;
+}
+
+function storeFileGlobally(file) {
+    if (!file) {
+        debug_log("Attempted to store null file!");
+        return false;
+    }
+    
+    DEBUG_FILE_STORAGE = file;
+    DEBUG_FILE_NAME = file.name;
+    debug_log(`Stored file globally: ${file.name}`, file);
+    
+    // Double-check after storage
+    setTimeout(() => {
+        if (DEBUG_FILE_STORAGE) {
+            debug_log(`File still in global storage: ${DEBUG_FILE_NAME}`);
+        } else {
+            debug_log("WARNING: File disappeared from global storage!");
+        }
+    }, 100);
+    
+    return true;
+}
+
 function downloadCurrentDocument() {
     if (window.state.currentDocumentId) {
         downloadDocument(window.state.currentDocumentId);
@@ -292,6 +332,10 @@ window.showShareModal = function(documentId, documentName) {
 // Version history functionality
 window.showVersionHistory = function(documentId) {
     console.log("Opening version history modal for document:", documentId);
+    
+    // Save the current file reference if it exists
+    const previousFileReference = currentFileToUpload;
+    
     window.state.currentDocumentId = documentId;
     
     // Reset and show loading state
@@ -328,6 +372,13 @@ window.showVersionHistory = function(documentId) {
                 $(".upload-version-btn").removeClass("d-none");
             } else {
                 $(".upload-version-btn").addClass("d-none");
+            }
+            
+            // Restore file reference if it was saved
+            if (previousFileReference) {
+                console.log("Restoring file reference in showVersionHistory:", previousFileReference.name);
+                currentFileToUpload = previousFileReference;
+                window.state.versionFileToUpload = previousFileReference;
             }
             
             // Load versions
@@ -444,32 +495,52 @@ window.hideVersionHistory = function() {
     }
 };
 
-// Version upload functionality
+// Modified version upload functionality
 window.showVersionDescriptionModal = function(file) {
-    if (!window.state.currentDocumentId || (!window.state.documentPermissions.can_edit && !window.state.documentPermissions.is_owner)) {
-        showNotification("You don't have permission to upload new versions", "error");
+    debug_log("showVersionDescriptionModal called", file);
+    
+    if (!file) {
+        debug_log("No file provided to modal!");
+        alert("Error: No file selected. Please try again.");
         return;
     }
     
-    if (file) {
-        window.state.versionFileToUpload = file;
+    UPLOAD_ATTEMPTS++;
+    debug_log(`Upload attempt #${UPLOAD_ATTEMPTS}`);
+    
+    // Store in all possible places
+    storeFileGlobally(file);
+    window.state.versionFileToUpload = file;
+    currentFileToUpload = file;
+    
+    // Check if document ID exists
+    if (!window.state.currentDocumentId) {
+        debug_log("NO DOCUMENT ID FOUND");
+        alert("Error: Document ID not found. Please try again.");
+        return;
     }
     
+    // Close version history modal
     const versionModal = bootstrap.Modal.getInstance("#version-history-modal");
     if (versionModal) versionModal.hide();
     
+    // Update display with file info
     updateFileDisplay();
+    
+    // Open description modal
     const modal = new bootstrap.Modal("#version-description-modal");
     modal.show();
 };
 
 function updateFileDisplay() {
     const file = window.state.versionFileToUpload;
+    console.log("updateFileDisplay with file:", file);
     const $fileInfo = $("#file-info-container");
     const $noFile = $("#no-file-container");
     const $uploadBtn = $("#upload-version-btn");
 
     if (file) {
+        console.log("File found, updating display for:", file.name);
         $fileInfo.removeClass("d-none");
         $noFile.addClass("d-none");
         $uploadBtn.prop("disabled", false);
@@ -480,26 +551,27 @@ function updateFileDisplay() {
         // Update icon based on file type
         const $icon = $("#file-type-icon");
         $icon.removeClass().addClass("bi");
-        if (file.type.startsWith("image/")) {
+        if (file.type && file.type.startsWith("image/")) {
             $icon.addClass("bi-file-image text-primary");
         } else if (file.type === "application/pdf") {
             $icon.addClass("bi-file-pdf text-danger");
-        } else if (file.type.includes("word")) {
+        } else if (file.type && file.type.includes("word")) {
             $icon.addClass("bi-file-word text-primary");
-        } else if (file.type.includes("excel") || file.type.includes("spreadsheet")) {
+        } else if (file.type && (file.type.includes("excel") || file.type.includes("spreadsheet"))) {
             $icon.addClass("bi-file-excel text-success");
-        } else if (file.type.includes("presentation") || file.type.includes("powerpoint")) {
+        } else if (file.type && (file.type.includes("presentation") || file.type.includes("powerpoint"))) {
             $icon.addClass("bi-file-ppt text-warning");
         } else {
             $icon.addClass("bi-file-earmark text-primary");
         }
     } else {
+        console.log("No file found, showing empty state");
         $fileInfo.addClass("d-none");
         $noFile.removeClass("d-none");
         $uploadBtn.prop("disabled", true);
     }
 
-    $("#version-upload-error").addClass("d-none").find(".error-message").text("");
+    $("#version-upload-error").addClass("d-none");
     $("#version-description").val("");
 }
 
@@ -509,6 +581,8 @@ window.changeVersionFile = function() {
     input.onchange = function() {
         if (this.files && this.files[0]) {
             window.state.versionFileToUpload = this.files[0];
+            currentFileToUpload = this.files[0]; // Also store in reliable global variable
+            console.log("File changed to:", currentFileToUpload.name);
             updateFileDisplay();
         }
     };
@@ -517,23 +591,64 @@ window.changeVersionFile = function() {
 
 window.removeVersionFile = function() {
     window.state.versionFileToUpload = null;
+    currentFileToUpload = null; // Also clear from reliable global variable
+    console.log("File removed from all storage locations");
     updateFileDisplay();
 };
 
-window.proceedWithVersionUpload = function() {
-    if (!window.state.versionFileToUpload || !window.state.currentDocumentId) {
-        showNotification("No file selected for upload", "error");
+// Directly handle file upload with simplified approach
+window.directUploadVersion = function() {
+    debug_log("directUploadVersion called");
+    
+    // Get file from all possible sources
+    let uploadFile = DEBUG_FILE_STORAGE || window.state.versionFileToUpload || currentFileToUpload;
+    
+    // Log file presence
+    debug_log("File check:", {
+        "DEBUG_FILE_STORAGE": DEBUG_FILE_STORAGE ? DEBUG_FILE_STORAGE.name : "missing",
+        "window.state.versionFileToUpload": window.state.versionFileToUpload ? window.state.versionFileToUpload.name : "missing",
+        "currentFileToUpload": currentFileToUpload ? currentFileToUpload.name : "missing"
+    });
+    
+    if (!uploadFile) {
+        debug_log("NO FILE FOUND FOR UPLOAD!");
+        UPLOAD_ERRORS.push("No file found for upload");
+        
+        // Show diagnostic information
+        let errorInfo = "Diagnostic information:\n";
+        errorInfo += `- Last action: ${DEBUG_LAST_ACTION}\n`;
+        errorInfo += `- Debug file name: ${DEBUG_FILE_NAME || "none"}\n`;
+        errorInfo += `- Upload attempts: ${UPLOAD_ATTEMPTS}\n`;
+        errorInfo += `- Errors: ${UPLOAD_ERRORS.length > 0 ? UPLOAD_ERRORS.join(", ") : "none"}`;
+        
+        alert("Error: No file selected for upload. Please try again.\n\n" + errorInfo);
         return;
     }
-
+    
+    if (!window.state.currentDocumentId) {
+        debug_log("NO DOCUMENT ID!");
+        alert("Error: Document ID missing. Please try again.");
+        return;
+    }
+    
+    debug_log(`Proceeding with upload of file: ${uploadFile.name}`);
+    
+    // Disable button and show loading
+    $("#upload-version-btn").prop("disabled", true)
+        .html('<span class="spinner-border spinner-border-sm me-2" role="status"></span>Uploading...');
+    
+    // Get description
     const description = $("#version-description").val().trim();
+    
+    // Create form data
     const formData = new FormData();
-    formData.append("file", window.state.versionFileToUpload);
+    formData.append("file", uploadFile);
     formData.append("description", description);
-
-    $("#upload-version-btn").prop("disabled", true);
-    $("#version-upload-error").addClass("d-none");
-
+    
+    // Log the actual form data
+    debug_log("Form data created with file", uploadFile);
+    
+    // Send AJAX request
     $.ajax({
         url: `/dataroom/document/${window.state.currentDocumentId}/upload-version/`,
         method: "POST",
@@ -544,28 +659,67 @@ window.proceedWithVersionUpload = function() {
         processData: false,
         contentType: false,
         success: function(response) {
-            if (response.error) {
-                $("#version-upload-error")
-                    .removeClass("d-none")
-                    .find(".error-message")
-                    .text(response.error);
-                $("#upload-version-btn").prop("disabled", false);
-            } else {
-                showNotification("New version uploaded successfully!", "success");
-                const modal = bootstrap.Modal.getInstance("#version-description-modal");
-                if (modal) modal.hide();
+            debug_log("Upload succeeded!", response);
+            
+            // First, ensure the modal is properly closed - force close with jQuery
+            $("#version-description-modal").modal("hide");
+            
+            // Then try the bootstrap way as well
+            try {
+                const modal = bootstrap.Modal.getInstance(document.getElementById("version-description-modal"));
+                if (modal) {
+                    debug_log("Closing version description modal using Bootstrap instance");
+                    modal.hide();
+                }
+            } catch(e) {
+                debug_log("Error closing modal with Bootstrap:", e);
+            }
+            
+            // Handle transactions if needed
+            if (response.has_transactions && response.transactions && response.transactions.length > 0) {
+                debug_log("Document has transactions", response.transactions);
                 
-                // Refresh version history
+                // Store transaction info
+                window.state.documentVersionInfo = {
+                    documentId: response.document_id,
+                    newVersion: response.version,
+                    transactions: response.transactions
+                };
+                
+                // Show transaction modal
+                showTransactionVersionUpdateModal(response);
+            } else {
+                debug_log("No transactions for document");
+                showNotification("New version uploaded successfully", "success");
                 showVersionHistory(window.state.currentDocumentId);
             }
         },
         error: function(xhr) {
-            const errorMessage = xhr.responseJSON?.error || "Failed to upload new version";
-            $("#version-upload-error")
-                .removeClass("d-none")
-                .find(".error-message")
-                .text(errorMessage);
-            $("#upload-version-btn").prop("disabled", false);
+            debug_log("Upload failed!", xhr);
+            
+            $("#upload-version-btn").prop("disabled", false).html('Upload Version');
+            
+            const errorMsg = xhr.responseJSON && xhr.responseJSON.error 
+                ? xhr.responseJSON.error 
+                : "Failed to upload new version";
+                
+            $("#version-upload-error").text(errorMsg).removeClass("d-none");
+            showNotification(errorMsg, "error");
+            
+            UPLOAD_ERRORS.push(errorMsg);
+        },
+        complete: function() {
+            debug_log("Upload request complete");
+            $("#upload-version-btn").prop("disabled", false).html('Upload Version');
+            
+            // Double check that the modal is closed
+            setTimeout(function() {
+                if ($("#version-description-modal").hasClass("show")) {
+                    debug_log("Modal still showing after completion - forcing close");
+                    $("#version-description-modal").modal("hide");
+                    $(".modal-backdrop").remove();
+                }
+            }, 500);
         }
     });
 };
@@ -622,8 +776,9 @@ window.unarchiveVersion = unarchiveVersion;
 $(function() {
     // Handle version upload modal events
     $('#version-description-modal').on('hidden.bs.modal', function() {
-        window.state.versionFileToUpload = null;
-        updateFileDisplay();
+        console.log("Version description modal hidden");
+        // We now keep the file to upload in case the user comes back
+        // Don't reset window.state.versionFileToUpload here
         
         // Show version history modal again if we still have a document selected
         if (window.state.currentDocumentId) {
@@ -632,10 +787,19 @@ $(function() {
     });
 
     // Handle version upload through the hidden input in version history modal
-    $('#version-upload').on('change', function(e) {
+    $(document).on('change', '#version-upload', function(e) {
+        console.log("File selected via #version-upload input");
         if (this.files && this.files[0]) {
+            console.log("File detected:", this.files[0].name);
             showVersionDescriptionModal(this.files[0]);
+        } else {
+            console.error("No files found in the input");
         }
+    });
+    
+    // Ensure we explicitly bind the click handler for the upload button
+    $(document).on('click', '#upload-version-btn', function() {
+        proceedWithVersionUpload();
     });
 
     // Handle share form submission
@@ -698,5 +862,257 @@ $(function() {
 
     $('#share-document-modal').on('hidden.bs.modal', function() {
         $('#share-error').addClass('d-none');
+    });
+});
+
+// Transaction version update modal functions
+window.showTransactionVersionUpdateModal = function(documentData) {
+    console.log("Showing transaction update modal with data:", documentData);
+    
+    // Set the new version number in the modal
+    $("#new-version-number").text(documentData.version);
+    
+    // Clear previous transaction list
+    $("#transaction-list").empty();
+    
+    // Add transactions to the selection list
+    documentData.transactions.forEach(function(transaction) {
+        console.log("Adding transaction to list:", transaction);
+        const transactionHtml = `
+            <div class="form-check mb-2">
+                <input class="form-check-input transaction-checkbox" type="checkbox" 
+                       name="selected_transactions" 
+                       id="transaction-${transaction.id}" 
+                       value="${transaction.id}" checked>
+                <label class="form-check-label" for="transaction-${transaction.id}">
+                    <strong>${transaction.name}</strong>
+                    <p class="text-muted small mb-0">Currently using version ${transaction.current_version}</p>
+                </label>
+            </div>
+        `;
+        $("#transaction-list").append(transactionHtml);
+    });
+    
+    // Show the modal
+    console.log("Opening transaction update modal");
+    $("#transaction-version-update-modal").modal("show");
+    
+    // Set initial state of transaction selection container
+    updateTransactionSelectionVisibility();
+    
+    // Add event listeners to radio buttons
+    $('input[name="update-type"]').change(updateTransactionSelectionVisibility);
+}
+
+function updateTransactionSelectionVisibility() {
+    const selectedType = $('input[name="update-type"]:checked').val();
+    if (selectedType === "selected") {
+        $("#transaction-selection-container").removeClass("d-none");
+    } else {
+        $("#transaction-selection-container").addClass("d-none");
+    }
+}
+
+// Handle transaction update confirmation
+$(document).on("click", "#confirm-transaction-updates", function() {
+    console.log("Transaction update confirmation clicked");
+    const updateType = $('input[name="update-type"]:checked').val();
+    console.log("Update type:", updateType);
+    
+    // Create FormData for the request
+    const formData = new FormData();
+    formData.append("update_transactions", "true");
+    formData.append("update_type", updateType);
+    formData.append("description", "");  // Add empty description
+    
+    // If specific transactions are selected, add them to the form data
+    if (updateType === "selected") {
+        $('.transaction-checkbox:checked').each(function() {
+            formData.append("selected_transactions[]", $(this).val());
+        });
+    }
+    
+    // Try to get the file from all possible sources
+    let fileToUse = currentFileToUpload;
+    
+    if (!fileToUse) {
+        console.log("No file in global variable for transaction update, checking state");
+        fileToUse = window.state.versionFileToUpload;
+    }
+    
+    if (!fileToUse) {
+        console.log("Still no file, checking version-upload input");
+        const versionUploadInput = document.getElementById('version-upload');
+        if (versionUploadInput && versionUploadInput.files && versionUploadInput.files[0]) {
+            console.log("Found file in input:", versionUploadInput.files[0].name);
+            fileToUse = versionUploadInput.files[0];
+        }
+    }
+    
+    if (!fileToUse) {
+        console.error("No file available for transaction updates - tried all sources");
+        showNotification("Error: No file available for transaction updates", "error");
+        return;
+    }
+    
+    console.log("File for transaction update:", fileToUse.name);
+    
+    // Add file to upload
+    formData.append("file", fileToUse);
+    
+    // Get the document ID from the transaction info
+    const documentId = window.state.documentVersionInfo?.documentId;
+    if (!documentId) {
+        console.error("No document ID found for transaction updates");
+        showNotification("Error: Document ID not found", "error");
+        return;
+    }
+    
+    // Disable button and show loading indicator
+    $("#confirm-transaction-updates").prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Updating...');
+    
+    console.log("Sending transaction update request for document:", documentId);
+    
+    // Send request to update transactions
+    $.ajax({
+        url: `/dataroom/document/${documentId}/upload-version/`,
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        data: formData,
+        processData: false,
+        contentType: false,
+        success: function(response) {
+            console.log("Transaction update response:", response);
+            $("#transaction-version-update-modal").modal("hide");
+            
+            // Show success message
+            let msg;
+            if (updateType === "all") {
+                msg = "Document version updated in all transactions";
+            } else if (updateType === "selected") {
+                const count = $('.transaction-checkbox:checked').length;
+                msg = `Document version updated in ${count} selected transaction(s)`;
+            } else {
+                msg = "No transaction versions were updated";
+            }
+            
+            showNotification(msg, "success");
+            
+            // If we were updating a version of a document that's already opened, refresh the version history
+            if (window.state.currentDocumentId) {
+                showVersionHistory(window.state.currentDocumentId);
+            } else {
+                // Otherwise refresh the full dataroom view
+                if (typeof refreshDataroomView === 'function') {
+                    refreshDataroomView();
+                } else {
+                    // Fallback to reloading the page if the refresh function isn't available
+                    window.location.reload();
+                }
+            }
+            
+            // Now it's safe to clear all file references
+            window.state.versionFileToUpload = null;
+            currentFileToUpload = null;
+        },
+        error: function(xhr) {
+            const errorMsg = xhr.responseJSON && xhr.responseJSON.error 
+                ? xhr.responseJSON.error 
+                : "Failed to update transactions";
+                
+            showNotification(errorMsg, "error");
+        },
+        complete: function() {
+            // Reset button state
+            $("#confirm-transaction-updates").prop("disabled", false).html('Confirm Updates');
+        }
+    });
+});
+
+function handleInitialDocumentUploadResponse(response) {
+    // Clear any previous error messages
+    $("#upload-error").addClass("d-none");
+    
+    // If document has transactions linked to it
+    if (response.has_transactions && response.transactions && response.transactions.length > 0) {
+        // Store document info for later use
+        window.state.documentVersionInfo = {
+            documentId: response.document_id,
+            newVersion: response.version,
+            transactions: response.transactions
+        };
+        
+        // Show the transaction update modal
+        showTransactionVersionUpdateModal(response);
+    } else {
+        // No transactions linked, just show success notification
+        showNotification("Document uploaded successfully", "success");
+        
+        // Refresh file list or perform other actions based on your app's logic
+        if (typeof refreshDataroomView === 'function') {
+            refreshDataroomView();
+        } else {
+            // Fallback refresh logic if the function doesn't exist
+            window.location.reload();
+        }
+    }
+}
+
+// Function to handle document upload form submission
+$(document).on("submit", "#upload-form", function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const fileInput = document.querySelector("#file-upload");
+    
+    if (!fileInput.files || fileInput.files.length === 0) {
+        $("#upload-error").text("Please select a file to upload").removeClass("d-none");
+        return;
+    }
+    
+    $("#upload-btn").prop("disabled", true).html('<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Uploading...');
+    $("#upload-error").addClass("d-none");
+    
+    $.ajax({
+        url: "/dataroom/upload/",
+        method: "POST",
+        data: formData,
+        processData: false,
+        contentType: false,
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        success: function(response) {
+            // If the response indicates the file is a new version of an existing document
+            if (response.is_new_version) {
+                showNotification("New version uploaded successfully", "success");
+            } else if (response.has_transactions) {
+                // Handle transactions update for the uploaded document
+                handleInitialDocumentUploadResponse(response);
+            } else {
+                showNotification("Document uploaded successfully", "success");
+            }
+            
+            // Clear the file input
+            fileInput.value = "";
+            
+            // Refresh the dataroom view to show the new document
+            if (typeof refreshDataroomView === 'function') {
+                refreshDataroomView();
+            }
+        },
+        error: function(xhr) {
+            const errorMsg = xhr.responseJSON && xhr.responseJSON.error 
+                ? xhr.responseJSON.error 
+                : "Failed to upload document";
+                
+            $("#upload-error").text(errorMsg).removeClass("d-none");
+            showNotification(errorMsg, "error");
+        },
+        complete: function() {
+            $("#upload-btn").prop("disabled", false).html('Upload');
+        }
     });
 }); 

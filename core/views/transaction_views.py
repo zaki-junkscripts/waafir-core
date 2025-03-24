@@ -216,6 +216,10 @@ class TransactionViewSet(viewsets.ModelViewSet):
         document_ids = request.POST.getlist('document_ids')
         current_folder = request.POST.get('current_folder')
         
+        # Debug information
+        logger.info(f"Adding documents to transaction {pk}. Selected document IDs: {document_ids}")
+        logger.info(f"Current folder: {current_folder}")
+        
         if not document_ids:
             if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'No items selected.')
@@ -228,19 +232,53 @@ class TransactionViewSet(viewsets.ModelViewSet):
             dataroom__business_profile=transaction.startup
         )
         
+        logger.info(f"Found {items.count()} items matching the selected IDs")
+        
         # Process items
         added_count = 0
         processed_paths = set()  # Keep track of processed document paths
+        processed_ids = set()    # Keep track of processed document IDs
+
+        def add_parent_folders(document):
+            """Recursively add all parent folders of a document"""
+            nonlocal added_count
+            
+            # If document has no parent or parent already processed, return
+            if not document.parent or document.parent.id in processed_ids:
+                return
+                
+            logger.info(f"Adding parent folder: {document.parent.document_name} (ID: {document.parent.id})")
+            
+            # First add grandparent folders recursively
+            add_parent_folders(document.parent)
+            
+            # Now add this parent folder if not already added
+            if not TransactionDocument.objects.filter(
+                transaction=transaction,
+                document=document.parent
+            ).exists() and document.parent.id not in processed_ids:
+                TransactionDocument.objects.create(
+                    transaction=transaction,
+                    document=document.parent,
+                    uploaded_by=request.user,
+                    version=1,
+                    is_latest=True
+                )
+                added_count += 1
+                processed_ids.add(document.parent.id)
+                logger.info(f"Added parent folder: {document.parent.document_name}")
 
         def add_folder_recursively(folder):
             """Helper function to recursively add a folder and all its contents"""
             nonlocal added_count
             
+            logger.info(f"Processing folder: {folder.document_name} (ID: {folder.id})")
+            
             # Add the folder itself if not already added
             if not TransactionDocument.objects.filter(
                 transaction=transaction,
                 document=folder
-            ).exists():
+            ).exists() and folder.id not in processed_ids:
                 TransactionDocument.objects.create(
                     transaction=transaction,
                     document=folder,
@@ -249,12 +287,16 @@ class TransactionViewSet(viewsets.ModelViewSet):
                     is_latest=True
                 )
                 added_count += 1
+                processed_ids.add(folder.id)
+                logger.info(f"Added folder: {folder.document_name}")
             
             # Get all child items (both folders and files)
             children = Document.objects.filter(
                 dataroom=transaction.startup.dataroom,
                 parent=folder
             )
+            
+            logger.info(f"Found {children.count()} children in folder {folder.document_name}")
             
             # Process each child
             for child in children:
@@ -266,7 +308,7 @@ class TransactionViewSet(viewsets.ModelViewSet):
                     if not TransactionDocument.objects.filter(
                         transaction=transaction,
                         document=child
-                    ).exists() and child.document_path not in processed_paths:
+                    ).exists() and child.document_path not in processed_paths and child.id not in processed_ids:
                         TransactionDocument.objects.create(
                             transaction=transaction,
                             document=child,
@@ -276,17 +318,28 @@ class TransactionViewSet(viewsets.ModelViewSet):
                         )
                         added_count += 1
                         processed_paths.add(child.document_path)
+                        processed_ids.add(child.id)
+                        logger.info(f"Added document: {child.document_name}")
         
-        # Process each selected item
+        # First we need to ensure all parent folders are added for each selected document
+        for item in items:
+            if not item.is_folder:
+                # For regular documents, add all parent folders first
+                logger.info(f"Checking parent folders for document: {item.document_name}")
+                add_parent_folders(item)
+        
+        # Now process each selected item
         for item in items:
             if item.is_folder:
+                logger.info(f"Processing selected folder: {item.document_name}")
                 add_folder_recursively(item)
             else:
                 # Regular document
+                logger.info(f"Processing selected document: {item.document_name}")
                 if not TransactionDocument.objects.filter(
                     transaction=transaction,
                     document=item
-                ).exists() and item.document_path not in processed_paths:
+                ).exists() and item.document_path not in processed_paths and item.id not in processed_ids:
                     TransactionDocument.objects.create(
                         transaction=transaction,
                         document=item,
@@ -296,6 +349,10 @@ class TransactionViewSet(viewsets.ModelViewSet):
                     )
                     added_count += 1
                     processed_paths.add(item.document_path)
+                    processed_ids.add(item.id)
+                    logger.info(f"Added document: {item.document_name}")
+        
+        logger.info(f"Total items added: {added_count}")
         
         if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             if added_count > 0:

@@ -32,11 +32,13 @@
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0">
-                <button onclick="document.getElementById('version-upload').click()" class="btn btn-primary px-4 upload-version-btn d-none">
+                <button type="button" onclick="document.getElementById('version-upload').click()" class="btn btn-primary px-4 upload-version-btn d-none">
                     <i class="bi bi-cloud-upload me-2"></i>
                     Upload New Version
                 </button>
-                <input type="file" id="version-upload" class="d-none" onchange="showVersionDescriptionModal(this.files[0])" disabled>
+                <input type="file" id="version-upload" class="d-none" 
+                       accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.jpg,.jpeg,.png" 
+                       onchange="storeFileGlobally(this.files[0]) && showVersionDescriptionModal(this.files[0])">
             </div>
         </div>
     </div>

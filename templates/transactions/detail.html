@@ -109,7 +109,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         searchTimeout = setTimeout(() => {
-            fetch(`/api/v1/transactions/{{ transaction.id }}/search_investors/?q=${encodeURIComponent(query)}`)
+            fetch(`/transactions/{{ transaction.id }}/search_investors/?q=${encodeURIComponent(query)}`)
                 .then(response => response.json())
                 .then(data => {
                     if (data.length > 0) {
@@ -211,7 +211,7 @@ document.addEventListener('DOMContentLoaded', function() {
             can_edit: document.getElementById('canEdit').checked
         };
 
-        fetch(`/api/v1/transactions/{{ transaction.id }}/invite_investors/`, {
+        fetch(`/transactions/{{ transaction.id }}/invite_investors/`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -221,9 +221,6 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .then(response => response.json())
         .then(data => {
-            // Reset button state
-            inviteButton.innerHTML = originalButtonText;
-            
             if (data.message) {
                 // Show success toast
                 const toast = new bootstrap.Toast(document.getElementById('successToast'));
@@ -249,10 +246,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         })
         .catch(error => {
-            // Reset button state
-            inviteButton.innerHTML = originalButtonText;
-            inviteButton.disabled = false;
-            
             // Show error toast
             const toast = new bootstrap.Toast(document.getElementById('errorToast'));
             document.getElementById('errorToastMessage').textContent = error.message;
@@ -400,7 +393,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
                     </td>
                     <td>
-                        <form id="resendInvitationForm-${invitation.access_id}" action="/api/v1/transactions/{{ transaction.id }}/resend-invitation/${invitation.access_id}/" method="POST">
+                        <form id="resendInvitationForm-${invitation.access_id}" action="/transactions/{{ transaction.id }}/resend-invitation/${invitation.access_id}/" method="POST">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-sm btn-light rounded-3" title="Resend invitation">
                                 <i class="bi bi-arrow-clockwise"></i>
@@ -429,7 +422,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const documentName = button.getAttribute('data-document-name');
             
             document.getElementById('documentName').textContent = documentName;
-            document.getElementById('removeDocumentForm').action = `/api/v1/transactions/{{ transaction.id }}/remove-document/${documentId}/`;
+            document.getElementById('removeDocumentForm').action = `/transactions/{{ transaction.id }}/remove-document/${documentId}/`;
         });
     }
 });

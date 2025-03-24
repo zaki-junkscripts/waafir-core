@@ -520,67 +520,70 @@
                                             <th>Status</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        <!-- Folders First -->
+                                    <tbody id="documentsContainer">
+                                        <!-- Add debug output -->
+                                        <script>console.log("Current folder ID: {{ current_folder.id|default:'none' }}");</script>
+                                        
+                                        <!-- Folders -->
                                         {% for folder in folders %}
                                         <tr>
                                             <td>
                                                 <div class="form-check">
-                                                    <input class="form-check-input document-checkbox" type="checkbox" name="document_ids" value="{{ folder.id }}" data-is-folder="true">
+                                                    <input class="form-check-input document-checkbox" 
+                                                          type="checkbox" 
+                                                          name="document_ids" 
+                                                          value="{{ folder.id }}"
+                                                          id="folder-{{ folder.id }}">
+                                                    <label class="form-check-label" for="folder-{{ folder.id }}"></label>
                                                 </div>
                                             </td>
                                             <td>
-                                                <a href="javascript:void(0);" onclick="navigateFolder('{{ folder.id }}')" class="text-decoration-none text-dark">
-                                                    <div class="d-flex align-items-center">
-                                                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                                                            <i class="bi bi-folder" style="font-size: 18px;"></i>
-                                                        </div>
-                                                        <div>
-                                                            <span class="fw-medium">{{ folder.document_name }}</span>
-                                                        </div>
-                                                    </div>
+                                                <a href="javascript:void(0);" 
+                                                   onclick="navigateFolder('{{ folder.id }}')" 
+                                                   class="text-decoration-none">
+                                                    <i class="{{ folder.icon_class }} me-2"></i>
+                                                    {{ folder.document_name }}
                                                 </a>
                                             </td>
-                                            <td>
-                                                <span class="badge rounded-pill bg-light text-dark border">
-                                                    Folder
-                                                </span>
-                                            </td>
+                                            <td>Folder</td>
                                             <td>-</td>
                                             <td>{{ folder.updated_at|date:"M d, Y" }}</td>
-                                            <td>-</td>
+                                            <td>
+                                                {% if folder.archived %}
+                                                <span class="badge bg-secondary">Archived</span>
+                                                {% else %}
+                                                <span class="badge bg-success">Active</span>
+                                                {% endif %}
+                                            </td>
                                         </tr>
                                         {% endfor %}
-
-                                        <!-- Then Documents -->
+                                    
+                                        <!-- Documents -->
                                         {% for doc in available_documents %}
                                         <tr>
                                             <td>
                                                 <div class="form-check">
-                                                    <input class="form-check-input document-checkbox" type="checkbox" name="document_ids" value="{{ doc.id }}" data-is-folder="false">
+                                                    <input class="form-check-input document-checkbox" 
+                                                          type="checkbox" 
+                                                          name="document_ids" 
+                                                          value="{{ doc.id }}"
+                                                          id="doc-{{ doc.id }}">
+                                                    <label class="form-check-label" for="doc-{{ doc.id }}"></label>
                                                 </div>
                                             </td>
                                             <td>
-                                                <div class="d-flex align-items-center">
-                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                                                        <i class="bi {{ doc.icon_class }}" style="font-size: 18px;"></i>
-                                                    </div>
-                                                    <div>
-                                                        <span class="fw-medium">{{ doc.document_name }}</span>
-                                                    </div>
-                                                </div>
+                                                <i class="{{ doc.icon_class }} me-2"></i>
+                                                {{ doc.document_name }}
                                             </td>
-                                            <td>
-                                                <span class="badge rounded-pill bg-light text-dark border">
-                                                    {{ doc.document_type }}
-                                                </span>
-                                            </td>
-                                            <td>{{ doc.size|filesizeformat }}</td>
+                                            <td>{{ doc.document_type|upper }}</td>
+                                            <td>{% if doc.size %}{{ doc.size|filesizeformat }}{% else %}-{% endif %}</td>
                                             <td>{{ doc.updated_at|date:"M d, Y" }}</td>
                                             <td>
-                                                <span class="badge rounded-pill bg-light text-dark border">
-                                                    Available
-                                                </span>
+                                                {% if doc.archived %}
+                                                <span class="badge bg-secondary">Archived</span>
+                                                {% else %}
+                                                <span class="badge bg-success">Active</span>
+                                                {% endif %}
                                             </td>
                                         </tr>
                                         {% endfor %}
@@ -589,35 +592,19 @@
                             </div>
                             {% else %}
                             <div class="text-center py-5">
-                                <div class="mb-3">
-                                    <i class="bi bi-file-earmark-text text-muted" style="font-size: 48px;"></i>
-                                </div>
-                                <h6 class="fw-semibold">No Items Found</h6>
-                                <p class="text-muted mb-0">
-                                    {% if current_folder %}
-                                        This folder is empty.
-                                    {% else %}
-                                        All documents from {{ transaction.startup.company_name }}'s dataroom have already been added to this transaction.
-                                    {% endif %}
-                                </p>
+                                <p class="text-muted">No documents available in this folder.</p>
                             </div>
                             {% endif %}
                         {% else %}
-                        <div class="text-center py-5">
-                            <div class="mb-3">
-                                <i class="bi bi-folder-x text-muted" style="font-size: 48px;"></i>
+                            <div class="text-center py-5">
+                                <p class="text-muted">No dataroom found for this company. Please create a dataroom first.</p>
                             </div>
-                            <h6 class="fw-semibold">No Dataroom Found</h6>
-                            <p class="text-muted mb-0">{{ transaction.startup.company_name }} needs to set up their dataroom first.</p>
-                        </div>
                         {% endif %}
                     </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    {% if folders.exists or available_documents %}
                     <button type="submit" class="btn btn-primary">Add Selected Items</button>
-                    {% endif %}
                 </div>
             </form>
         </div>
