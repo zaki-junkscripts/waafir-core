@@ -24,7 +24,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path('', include('core.urls')),  # Add the core app URLs here
     path('api/audit/', include('audit.urls')),  # Add the audit app URLs
-    path('dataroom/', include('dataroom.urls')),  # Add the dataroom app URLs
 ]
 
 if settings.DEBUG:

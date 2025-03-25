@@ -195,13 +195,13 @@ def register_view(request):
                             )
                     else:
                         # Check for company invitation
-                        try:
-                            invitation = CompanyInvitation.objects.get(
-                                token=invitation_token,
-                                email=email,
-                                is_accepted=False
-                            )
-                            
+                        invitation = CompanyInvitation.objects.filter(
+                            token=invitation_token,
+                            email=email,
+                            is_accepted=False
+                        ).first()
+                        
+                        if invitation:
                             # Get role from invitation model
                             role = invitation.role
                             
@@ -216,9 +216,6 @@ def register_view(request):
                             invitation.is_accepted = True
                             invitation.accepted_at = timezone.now()
                             invitation.save()
-                        except CompanyInvitation.DoesNotExist:
-                            # No valid invitation found
-                            pass
 
             messages.success(request, SuccessMessages.REGISTRATION_SUCCESS)
             return redirect('login')
@@ -307,13 +304,13 @@ class SignupView(APIView):
                         )
                 else:
                     # Check for company invitation
-                    try:
-                        invitation = CompanyInvitation.objects.get(
-                            token=invitation_token,
-                            email=email,
-                            is_accepted=False
-                        )
-                        
+                    invitation = CompanyInvitation.objects.filter(
+                        token=invitation_token,
+                        email=email,
+                        is_accepted=False
+                    ).first()
+                    
+                    if invitation:
                         # Get role from invitation model
                         role = invitation.role
                         
@@ -328,14 +325,11 @@ class SignupView(APIView):
                         invitation.is_accepted = True
                         invitation.accepted_at = timezone.now()
                         invitation.save()
-                    except CompanyInvitation.DoesNotExist:
-                        # No valid invitation found
-                        pass
-            
-        return Response({
-            'message': 'User created successfully',
-            'email': user.email
-        }, status=status.HTTP_201_CREATED)
+
+            return Response({
+                'message': 'User created successfully',
+                'email': user.email
+            }, status=status.HTTP_201_CREATED)
 
 def generate_and_send_otp(user):
     # Implement the logic to generate and send OTP to the user's email

@@ -96,85 +96,22 @@ function handleDocumentPreview(e, url) {
         // Show loading notification
         showNotification("Loading document viewer...", "success");
         
-        // First, get the document details to retrieve the actual file URL
-        $.get(url)
-            .done(function(response) {
-                if (response && response.file_url) {
-                    loadDocumentWithProxy(response.file_url, response.document_name || "Document");
-                } else {
-                    showNotification("Document not found or access denied", "error");
-                }
-            })
-            .fail(function(xhr) {
-                showNotification("Failed to load document details", "error");
-            });
+        // Get document ID from URL
+        const match = url.match(/\/document\/([a-f0-9-]+)/i);
+        const documentId = match ? match[1] : null;
         
+        if (!documentId) {
+            showNotification("Invalid document URL", "error");
+            return false;
+        }
+        
+        // Redirect to document preview page in dataroom
+        window.location.href = `/dataroom/document/${documentId}/preview/`;
         return false;
     }
     
     // For non-PDF files, continue with default behavior
     return true;
-}
-
-/**
- * Load a document using a proxy approach to avoid CORS issues
- * @param {string} fileUrl - The URL of the document to load
- * @param {string} documentName - The name of the document
- */
-function loadDocumentWithProxy(fileUrl, documentName) {
-    // Show loading notification
-    showNotification("Loading document viewer...", "success");
-    
-    // Create a direct proxy URL for the PDF
-    const proxiedPdfUrl = `/dataroom/document/proxy/?file_url=${encodeURIComponent(fileUrl)}`;
-    
-    // Create a simple HTML page with multiple PDF embedding methods for maximum compatibility
-    const html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>Viewing: ${documentName}</title>
-        <style>
-            body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; }
-            .pdf-container { width: 100%; height: 100%; display: block; }
-        </style>
-    </head>
-    <body>
-        <!-- Method 1: Direct iframe embedding (works in most modern browsers) -->
-        <iframe id="pdf-iframe" src="${proxiedPdfUrl}" class="pdf-container" frameborder="0"></iframe>
-        
-        <!-- Fallback 1: Object embedding (if iframe fails) -->
-        <object id="pdf-object" data="${proxiedPdfUrl}" type="application/pdf" class="pdf-container" style="display:none;">
-            <!-- Fallback 2: Embed tag (older browsers) -->
-            <embed src="${proxiedPdfUrl}" type="application/pdf" class="pdf-container" />
-            
-            <!-- Final fallback: Link to download -->
-            <p>Your browser doesn't support PDF embedding. <a href="${proxiedPdfUrl}" target="_blank">Click here to open the PDF</a></p>
-        </object>
-        
-        <script>
-            // Check if iframe loaded successfully
-            document.getElementById('pdf-iframe').onerror = function() {
-                // Hide iframe and show object if iframe fails
-                document.getElementById('pdf-iframe').style.display = 'none';
-                document.getElementById('pdf-object').style.display = 'block';
-            };
-        </script>
-    </body>
-    </html>
-    `;
-    
-    // Open a new window and write the HTML content
-    const viewerWindow = window.open('about:blank', '_blank');
-    if (viewerWindow) {
-        viewerWindow.document.open();
-        viewerWindow.document.write(html);
-        viewerWindow.document.close();
-    } else {
-        // Fallback for popup blockers: direct link
-        showNotification("Popup blocked. Opening document directly...", "success");
-        window.open(proxiedPdfUrl, '_blank');
-    }
 }
 
 /**
