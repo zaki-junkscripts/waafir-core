@@ -39,155 +39,227 @@ def ensure_dataroom_exists(business_profile):
 @login_required(login_url='login')
 def dataroom_view(request):
     """Main dataroom view"""
-    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    if not user_business_profile:
-        messages.error(request, 'No business profile found')
-        return redirect('home')
-    
-    business_profile = user_business_profile.business_profile
-    
-    # Check if the business profile has a dataroom
     try:
-        dataroom = Dataroom.objects.get(business_profile=business_profile)
-    except Dataroom.DoesNotExist:
-        # Create a dataroom if it doesn't exist
-        dataroom = ensure_dataroom_exists(business_profile)
-    
-    # Check if user has permission to view the dataroom
-    if not can_view_dataroom_documents(request.user, business_profile):
-        messages.error(request, 'You do not have permission to view this dataroom.')
-        return redirect('home')
-    
-    # Check if user can modify documents (for UI controls)
-    has_modify_permission = can_modify_documents(request.user, business_profile)
-    
-    # Get the current path from the query parameter, defaulting to root
-    current_path = request.GET.get('path', '/')
-    
-    # Get parent folder if not at root
-    parent_folder = None
-    if current_path != '/':
-        parent_folder = Document.objects.filter(
-            dataroom=dataroom,
-            document_path=current_path,
-            is_folder=True,
-            archived=False  # Only include non-archived folders
-        ).first()
+        # Get user's business profile
+        try:
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile:
+                messages.error(request, 'No business profile found')
+                return redirect('home')
+            
+            business_profile = user_business_profile.business_profile
+        except Exception as e:
+            logger.error(f"Error retrieving business profile for user {request.user.id}: {str(e)}")
+            messages.error(request, 'Error retrieving your business profile')
+            return redirect('home')
         
-        if not parent_folder:
-            messages.error(request, 'Folder not found')
+        # Get or create dataroom
+        try:
+            dataroom = Dataroom.objects.get(business_profile=business_profile)
+        except Dataroom.DoesNotExist:
+            # Create a dataroom if it doesn't exist
+            try:
+                dataroom = ensure_dataroom_exists(business_profile)
+            except Exception as e:
+                logger.error(f"Failed to create dataroom for business profile {business_profile.id}: {str(e)}")
+                messages.error(request, 'Error creating dataroom')
+                return redirect('home')
+        except Exception as e:
+            logger.error(f"Error retrieving dataroom for business profile {business_profile.id}: {str(e)}")
+            messages.error(request, 'Error accessing dataroom')
+            return redirect('home')
+        
+        # Check permissions
+        try:
+            if not can_view_dataroom_documents(request.user, business_profile):
+                messages.error(request, 'You do not have permission to view this dataroom.')
+                return redirect('home')
+            
+            # Check if user can modify documents (for UI controls)
+            has_modify_permission = can_modify_documents(request.user, business_profile)
+        except Exception as e:
+            logger.error(f"Error checking permissions for user {request.user.id}, business profile {business_profile.id}: {str(e)}")
+            messages.error(request, 'Error verifying permissions')
+            return redirect('home')
+        
+        # Get path and parent folder
+        try:
+            # Get the current path from the query parameter, defaulting to root
+            current_path = request.GET.get('path', '/')
+            
+            # Get parent folder if not at root
+            parent_folder = None
+            if current_path != '/':
+                parent_folder = Document.objects.filter(
+                    dataroom=dataroom,
+                    document_path=current_path,
+                    is_folder=True,
+                    archived=False  # Only include non-archived folders
+                ).first()
+                
+                if not parent_folder:
+                    messages.error(request, 'Folder not found')
+                    return redirect('dataroom')
+        except Exception as e:
+            logger.error(f"Error retrieving folder for path {current_path}: {str(e)}")
+            messages.error(request, 'Error accessing folder')
             return redirect('dataroom')
-    
-    # Get the latest unarchived version for each document using a subquery
-    latest_unarchived_version = DocumentVersion.objects.filter(
-        document=OuterRef('pk'),
-        archived=False
-    ).order_by('-version_number').values('id')[:1]
-    
-    # Get all documents in the current folder
-    documents = Document.objects.filter(
-        dataroom=dataroom,
-        parent=parent_folder,
-        archived=False  # Only include non-archived documents
-    ).select_related(
-        'latest_version', 
-        'owner'
-    ).annotate(
-        is_favorite=Exists(
-            Favorite.objects.filter(
-                user=request.user,
-                document=OuterRef('pk')
-            )
-        ),
-        latest_unarchived_version_id=Subquery(latest_unarchived_version),
-        can_edit=Case(
-            When(owner=request.user, then=Value(True)),
-            default=Exists(
-                DocumentAccess.objects.filter(
-                    document=OuterRef('pk'),
-                    access_granted_user=request.user,
-                    can_edit=True
+        
+        # Get document versions
+        try:
+            # Get the latest unarchived version for each document using a subquery
+            latest_unarchived_version = DocumentVersion.objects.filter(
+                document=OuterRef('pk'),
+                archived=False
+            ).order_by('-version_number').values('id')[:1]
+        except Exception as e:
+            logger.error(f"Error creating subquery for document versions: {str(e)}")
+            messages.error(request, 'Error retrieving document versions')
+            return redirect('home')
+        
+        # Get documents in current folder
+        try:
+            # Get all documents in the current folder
+            documents = Document.objects.filter(
+                dataroom=dataroom,
+                parent=parent_folder,
+                archived=False  # Only include non-archived documents
+            ).select_related(
+                'latest_version', 
+                'owner'
+            ).annotate(
+                is_favorite=Exists(
+                    Favorite.objects.filter(
+                        user=request.user,
+                        document=OuterRef('pk')
+                    )
+                ),
+                latest_unarchived_version_id=Subquery(latest_unarchived_version),
+                can_edit=Case(
+                    When(owner=request.user, then=Value(True)),
+                    default=Exists(
+                        DocumentAccess.objects.filter(
+                            document=OuterRef('pk'),
+                            access_granted_user=request.user,
+                            can_edit=True
+                        )
+                    ),
+                    output_field=BooleanField()
+                ),
+                can_download=Case(
+                    When(owner=request.user, then=Value(True)),
+                    default=Exists(
+                        DocumentAccess.objects.filter(
+                            document=OuterRef('pk'),
+                            access_granted_user=request.user,
+                            can_download=True
+                        )
+                    ),
+                    output_field=BooleanField()
                 )
-            ),
-            output_field=BooleanField()
-        ),
-        can_download=Case(
-            When(owner=request.user, then=Value(True)),
-            default=Exists(
-                DocumentAccess.objects.filter(
-                    document=OuterRef('pk'),
-                    access_granted_user=request.user,
-                    can_download=True
+            ).order_by('is_folder', 'document_name')
+        except Exception as e:
+            logger.error(f"Error retrieving documents for folder {current_path}: {str(e)}")
+            messages.error(request, 'Error retrieving documents')
+            return redirect('home')
+        
+        # Get recent documents
+        try:
+            # Get recent documents, excluding folders
+            recent_documents = Document.objects.filter(
+                dataroom=dataroom,
+                is_folder=False,
+                archived=False  # Only include non-archived documents
+            ).select_related(
+                'latest_version',
+                'owner'
+            ).annotate(
+                is_favorite=Exists(
+                    Favorite.objects.filter(
+                        user=request.user,
+                        document=OuterRef('pk')
+                    )
+                ),
+                latest_unarchived_version_id=Subquery(latest_unarchived_version)
+            ).order_by('-updated_at')[:5]
+        except Exception as e:
+            logger.error(f"Error retrieving recent documents: {str(e)}")
+            # Continue without recent documents if there's an error
+            recent_documents = []
+        
+        # Build breadcrumbs
+        try:
+            breadcrumbs = get_breadcrumbs(current_path)
+        except Exception as e:
+            logger.error(f"Error building breadcrumbs for path {current_path}: {str(e)}")
+            # Use simple breadcrumb if there's an error
+            breadcrumbs = [('Dataroom', '/')]
+        
+        # Process document versions
+        try:
+            # Prefetch the actual unarchived version objects for each document
+            document_ids = [doc.id for doc in documents]
+            version_map = {
+                str(v.document_id): v 
+                for v in DocumentVersion.objects.filter(
+                    document_id__in=document_ids,
+                    id__in=[doc.latest_unarchived_version_id for doc in documents if doc.latest_unarchived_version_id]
                 )
-            ),
-            output_field=BooleanField()
-        )
-    ).order_by('is_folder', 'document_name')
+            }
+            
+            # Attach the unarchived version object to each document
+            for doc in documents:
+                if hasattr(doc, 'latest_unarchived_version_id') and doc.latest_unarchived_version_id:
+                    doc.display_version = version_map.get(str(doc.id))
+                else:
+                    doc.display_version = doc.latest_version
+        except Exception as e:
+            logger.error(f"Error processing document versions: {str(e)}")
+            # Continue without version processing if there's an error
+        
+        # Process recent document versions
+        try:
+            # Do the same for recent documents
+            recent_document_ids = [doc.id for doc in recent_documents]
+            recent_version_map = {
+                str(v.document_id): v 
+                for v in DocumentVersion.objects.filter(
+                    document_id__in=recent_document_ids,
+                    id__in=[doc.latest_unarchived_version_id for doc in recent_documents if doc.latest_unarchived_version_id]
+                )
+            }
+            
+            for doc in recent_documents:
+                if hasattr(doc, 'latest_unarchived_version_id') and doc.latest_unarchived_version_id:
+                    doc.display_version = recent_version_map.get(str(doc.id))
+                else:
+                    doc.display_version = doc.latest_version
+        except Exception as e:
+            logger.error(f"Error processing recent document versions: {str(e)}")
+            # Continue without processing recent document versions if there's an error
+        
+        # Render the template
+        try:
+            return render(request, 'dataroom/main.html', {
+                'dataroom': dataroom,
+                'documents': documents,
+                'recent_documents': recent_documents,
+                'breadcrumbs': breadcrumbs,
+                'current_path': current_path,
+                'current_folder': parent_folder,
+                'parent_folder': parent_folder,
+                'can_modify_documents': has_modify_permission
+            })
+        except Exception as e:
+            logger.error(f"Error rendering dataroom template: {str(e)}")
+            messages.error(request, 'Error displaying dataroom')
+            return redirect('home')
     
-    # Get recent documents, excluding folders
-    recent_documents = Document.objects.filter(
-        dataroom=dataroom,
-        is_folder=False,
-        archived=False  # Only include non-archived documents
-    ).select_related(
-        'latest_version',
-        'owner'
-    ).annotate(
-        is_favorite=Exists(
-            Favorite.objects.filter(
-                user=request.user,
-                document=OuterRef('pk')
-            )
-        ),
-        latest_unarchived_version_id=Subquery(latest_unarchived_version)
-    ).order_by('-updated_at')[:5]
-    
-    # Build breadcrumb trail
-    breadcrumbs = get_breadcrumbs(current_path)
-    
-    # Prefetch the actual unarchived version objects for each document
-    document_ids = [doc.id for doc in documents]
-    version_map = {
-        str(v.document_id): v 
-        for v in DocumentVersion.objects.filter(
-            document_id__in=document_ids,
-            id__in=[doc.latest_unarchived_version_id for doc in documents if doc.latest_unarchived_version_id]
-        )
-    }
-    
-    # Attach the unarchived version object to each document
-    for doc in documents:
-        if hasattr(doc, 'latest_unarchived_version_id') and doc.latest_unarchived_version_id:
-            doc.display_version = version_map.get(str(doc.id))
-        else:
-            doc.display_version = doc.latest_version
-    
-    # Do the same for recent documents
-    recent_document_ids = [doc.id for doc in recent_documents]
-    recent_version_map = {
-        str(v.document_id): v 
-        for v in DocumentVersion.objects.filter(
-            document_id__in=recent_document_ids,
-            id__in=[doc.latest_unarchived_version_id for doc in recent_documents if doc.latest_unarchived_version_id]
-        )
-    }
-    
-    for doc in recent_documents:
-        if hasattr(doc, 'latest_unarchived_version_id') and doc.latest_unarchived_version_id:
-            doc.display_version = recent_version_map.get(str(doc.id))
-        else:
-            doc.display_version = doc.latest_version
-    
-    return render(request, 'dataroom/main.html', {
-        'dataroom': dataroom,
-        'documents': documents,
-        'recent_documents': recent_documents,
-        'breadcrumbs': breadcrumbs,
-        'current_path': current_path,
-        'current_folder': parent_folder,
-        'parent_folder': parent_folder,
-        'can_modify_documents': has_modify_permission
-    })
+    except Exception as e:
+        # Catch-all for any uncaught exceptions
+        logger.exception(f"Unexpected error in dataroom_view: {str(e)}")
+        messages.error(request, 'An unexpected error occurred while loading the dataroom')
+        return redirect('home')
 
 @login_required(login_url='login')
 def create_folder(request):
