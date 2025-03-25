@@ -15,80 +15,65 @@ from core.models import BusinessProfile
 from django.db import transaction
 from django.utils import timezone
 from core.models import CompanyInvitation
+from django.utils.crypto import get_random_string
 
 logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
-def login_view(request):    
-    # If user is already authenticated
+def login_view(request):
+    # If the user is already authenticated, redirect them to home page
     if request.user.is_authenticated:
-        # Store the original URL they were trying to access
-        next_url = request.GET.get('next') or 'home'
-        
-        # Check if 2FA is required but not verified
-        if request.user.two_factor_enabled and not request.session.get('2fa_verified', False):
-            # Store the next URL in session for after 2FA
-            request.session['next_url'] = next_url
-            return redirect('two_factor_verification')
-            
-        # Check if onboarding is required
-        if not request.user.is_onboarding_completed:
-            return redirect(request.user.current_onboarding_url)
-            
-        return redirect(next_url)
-
-    context = {
-        'next': request.GET.get('next', ''),
-        'email': ''
-    }
-
-    if request.method == 'POST':
-        try:
-            email = request.POST.get('email')
-            password = request.POST.get('password')
-            remember_me = request.POST.get('remember_me')
-            
-            context['email'] = email  # Preserve email in case of error
-            
-            if not email or not password:
-                messages.error(request, ErrorMessages.CREDENTIALS_REQUIRED)
-                return render(request, 'auth/login.html', context)
-            
-            # Try to get user by email and authenticate
-            try:
-                username = CustomUser.objects.get(email=email).username
-                user = authenticate(request, username=username, password=password)
-            except CustomUser.DoesNotExist:
-                user = None
-            
-            if user is not None:
-                login(request, user)
-                if not remember_me:
-                    request.session.set_expiry(0)
-                
-                # Get the next URL from either POST data or GET parameters
-                next_url = request.POST.get('next') or request.GET.get('next') or 'home'
-                
-                # Handle 2FA if enabled
-                if user.two_factor_enabled and not request.session.get('2fa_verified', False):
-                    request.session['next_url'] = next_url
-                    return redirect('two_factor_verification')
-                
-                # Handle onboarding if not completed
-                if not user.is_onboarding_completed:
-                    return redirect(user.current_onboarding_url)
-                
-                messages.success(request, SuccessMessages.LOGIN_SUCCESS)
-                return redirect(next_url)
-            else:
-                messages.error(request, ErrorMessages.INVALID_CREDENTIALS)
-                return render(request, 'auth/login.html', context)
-        except Exception as e:
-            handle_exception(request, e, ErrorMessages.LOGIN_FAILED)
-            return render(request, 'auth/login.html', context)
+        return redirect('home')
     
-    return render(request, 'auth/login.html', context)
+    next_url = request.GET.get('next', None)
+    login_failed = False
+    
+    if request.method == 'POST':
+        email = request.POST.get('email')
+        password = request.POST.get('password')
+        
+        # Try to authenticate with the email as username
+        user = authenticate(request, username=email, password=password)
+        
+        if user is not None:
+            login(request, user)
+            messages.success(request, 'Login successful!')
+            
+            # Check if user has pending invitations
+            pending_invitations_count = CompanyInvitation.objects.filter(
+                email=user.email,
+                is_accepted=False,
+                expires_at__gt=timezone.now()
+            ).count()
+            
+            if pending_invitations_count > 0:
+                messages.info(request, f"You have {pending_invitations_count} pending organization invitations. Please review them on the home page.")
+            
+            # Check onboarding status
+            if not user.is_onboarding_completed:
+                # Redirect to appropriate onboarding step
+                return redirect(user.current_onboarding_url)
+            
+            # Check if 2FA is enabled
+            if user.two_factor_enabled and not request.session.get('is_verified'):
+                # Generate and send OTP
+                otp = generate_and_send_otp(user)
+                request.session['otp'] = otp
+                request.session['otp_user_id'] = user.id
+                request.session['otp_creation_time'] = timezone.now().timestamp()
+                if next_url:
+                    request.session['next_url'] = next_url
+                return redirect('two_factor_verification')
+            
+            if next_url:
+                return redirect(next_url)
+            return redirect('home')
+        else:
+            login_failed = True
+            messages.error(request, 'Invalid email or password.')
+    
+    return render(request, 'auth/login.html', {'login_failed': login_failed})
 
 def register_view(request):
     # Get invitation token from query params
@@ -173,38 +158,64 @@ def register_view(request):
 
                 # If there's an invitation token, process it
                 if invitation_token:
-                    invitation = CompanyInvitation.objects.filter(
-                        token=invitation_token,
+                    # First check for document access
+                    access = DocumentAccess.objects.filter(
+                        invitation_token=invitation_token,
                         email=email,
-                        is_accepted=False
-                    ).select_related('business_profile').first()
+                        invitation_accepted=False
+                    ).select_related('document__owner', 'granted_by').first()
                     
-                    if invitation and not invitation.is_expired:
-                        # Get role from session or default to VIEWER
-                        role = request.session.get(f'invitation_role_{invitation.token}', UserBusinessProfile.UserRole.VIEWER)
-                        
-                        # Create UserBusinessProfile entry with the invited role
-                        UserBusinessProfile.objects.create(
-                            user=user,
-                            business_profile=invitation.business_profile,
-                            role=role
+                    if access:
+                        # Update all access permissions for this email
+                        DocumentAccess.objects.filter(
+                            email=email,
+                            invitation_accepted=False
+                        ).update(
+                            access_granted_user=user,
+                            invitation_accepted=True
                         )
                         
-                        # Mark invitation as accepted
-                        invitation.is_accepted = True
-                        invitation.accepted_at = timezone.now()
-                        invitation.save()
+                        # Get business profile by owner ID
+                        business_profile = BusinessProfile.objects.filter(
+                            owner_id=access.granted_by_id
+                        ).first()
                         
-                        # Store business profile info in session for NDA signing
-                        request.session['pending_company_join'] = {
-                            'business_profile_id': str(invitation.business_profile.id),
-                            'company_name': invitation.business_profile.company_name
-                        }
+                        if business_profile:
+                            # Get the role from session or fallback to VIEWER
+                            role = self.request.session.get(
+                                f'invitation_role_{invitation_token}', 
+                                UserBusinessProfile.UserRole.VIEWER
+                            )
+                            
+                            # Create UserBusinessProfile entry linking to existing business profile
+                            UserBusinessProfile.objects.create(
+                                user=user,
+                                business_profile=business_profile,
+                                role=role  # Use the role from session instead of hardcoding
+                            )
+                    else:
+                        # Check for company invitation
+                        invitation = CompanyInvitation.objects.filter(
+                            token=invitation_token,
+                            email=email,
+                            is_accepted=False
+                        ).first()
                         
-                        # Log in the user
-                        login(request, user)
-                        messages.success(request, f'Please review and sign the NDA to join {invitation.business_profile.company_name}')
-                        return redirect('onboarding_step_two')
+                        if invitation:
+                            # Get role from invitation model
+                            role = invitation.role
+                            
+                            # Create UserBusinessProfile entry
+                            UserBusinessProfile.objects.create(
+                                user=user,
+                                business_profile=invitation.business_profile,
+                                role=role
+                            )
+                            
+                            # Mark invitation as accepted
+                            invitation.is_accepted = True
+                            invitation.accepted_at = timezone.now()
+                            invitation.save()
 
             messages.success(request, SuccessMessages.REGISTRATION_SUCCESS)
             return redirect('login')
@@ -256,6 +267,7 @@ class SignupView(APIView):
             
             # If there's an invitation token, process it
             if invitation_token:
+                # First check for document access
                 access = DocumentAccess.objects.filter(
                     invitation_token=invitation_token,
                     email=email,
@@ -278,14 +290,50 @@ class SignupView(APIView):
                     ).first()
                     
                     if business_profile:
+                        # Get the role from session or fallback to VIEWER
+                        role = self.request.session.get(
+                            f'invitation_role_{invitation_token}', 
+                            UserBusinessProfile.UserRole.VIEWER
+                        )
+                        
                         # Create UserBusinessProfile entry linking to existing business profile
                         UserBusinessProfile.objects.create(
                             user=user,
-                            business_profile=business_profile,  # Use existing business profile
-                            role=UserBusinessProfile.UserRole.MEMBER
+                            business_profile=business_profile,
+                            role=role  # Use the role from session instead of hardcoding
                         )
-            
-        return Response({
-            'message': 'User created successfully',
-            'email': user.email
-        }, status=status.HTTP_201_CREATED)
+                else:
+                    # Check for company invitation
+                    invitation = CompanyInvitation.objects.filter(
+                        token=invitation_token,
+                        email=email,
+                        is_accepted=False
+                    ).first()
+                    
+                    if invitation:
+                        # Get role from invitation model
+                        role = invitation.role
+                        
+                        # Create UserBusinessProfile entry
+                        UserBusinessProfile.objects.create(
+                            user=user,
+                            business_profile=invitation.business_profile,
+                            role=role
+                        )
+                        
+                        # Mark invitation as accepted
+                        invitation.is_accepted = True
+                        invitation.accepted_at = timezone.now()
+                        invitation.save()
+
+            return Response({
+                'message': 'User created successfully',
+                'email': user.email
+            }, status=status.HTTP_201_CREATED)
+
+def generate_and_send_otp(user):
+    # Implement the logic to generate and send OTP to the user's email
+    # This is a placeholder and should be replaced with the actual implementation
+    otp = get_random_string(length=6)
+    # Send OTP to the user's email
+    return otp

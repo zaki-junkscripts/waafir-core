@@ -5,6 +5,7 @@
             <div class="card-body">
                 <div class="d-flex align-items-center">
                     <div class="d-flex gap-2">
+                        {% if can_modify_documents %}
                         <button type="button" 
                                 onclick="showCreateFolderModal()" 
                                 class="btn btn-primary d-flex align-items-center px-4 py-2" 
@@ -22,7 +23,8 @@
                             <i class="bi bi-cloud-upload me-2" style="font-size: 18px;"></i>
                             <span class="fw-medium">Upload Files</span>
                         </button>
-                        <a href="{% url 'favorites' %}" 
+                        {% endif %}
+                        <a href="{% url 'favorites_view' %}" 
                            class="btn btn-light d-flex align-items-center px-4 py-2" 
                            style="height: 40px;"
                            data-bs-toggle="tooltip" 

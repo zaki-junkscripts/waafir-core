@@ -8,6 +8,81 @@ $(document).ready(function() {
         validateDates();
     });
 
+    // Reset filters button
+    $('#resetFiltersButton').on('click', function() {
+        resetFilters();
+    });
+
+    // Function to reset all filters
+    function resetFilters() {
+        // Clear all form fields
+        $('#businessProfile').val('').trigger('change');
+        $('#userId').val(null).trigger('change');
+        $('#contentType').val('').trigger('change');
+        $('#action').val('').trigger('change');
+        $('#startDate').val('');
+        $('#endDate').val('');
+        
+        // Reload audit logs with default settings
+        loadAuditLogs(1);
+    }
+
+    // Handle business profile change to update user list
+    $('#businessProfile').on('change', function() {
+        const businessProfileId = $(this).val();
+        const userSelect = $('#userId');
+        
+        // Save the current selection
+        const currentSelections = userSelect.val() || [];
+        
+        // Reset user select 
+        userSelect.empty();
+        
+        if (businessProfileId) {
+            // Fetch users for this specific business profile via AJAX
+            $.get(`/api/audit/businesses/${businessProfileId}/users/`)
+                .done(function(response) {
+                    // Add users to the dropdown
+                    if (Array.isArray(response)) {
+                        response.forEach(user => {
+                            // Create option with data attributes
+                            const option = new Option(`${user.name} (${user.role})`, user.id, false, false);
+                            userSelect.append(option);
+                        });
+                    }
+                    
+                    // Try to restore the previous selection if it still exists
+                    userSelect.val(currentSelections).trigger('change');
+                })
+                .fail(function(error) {
+                    console.error('Error loading users for business profile:', error);
+                });
+        } else {
+            // If no business profile is selected, fetch all users for all owned businesses
+            $.get('/api/audit/users/team-members/')
+                .done(function(response) {
+                    // Add users to the dropdown
+                    if (Array.isArray(response)) {
+                        response.forEach(user => {
+                            // Create option with business data attribute
+                            const option = new Option(`${user.name} (${user.role})`, user.id, false, false);
+                            // Store the business name as a data attribute
+                            if (user.business) {
+                                $(option).data('business', user.business);
+                            }
+                            userSelect.append(option);
+                        });
+                    }
+                    
+                    // Try to restore the previous selection if it still exists
+                    userSelect.val(currentSelections).trigger('change');
+                })
+                .fail(function(error) {
+                    console.error('Error loading team members:', error);
+                });
+        }
+    });
+
     // Validate dates
     function validateDates() {
         const startDate = $('#startDate');
@@ -58,25 +133,16 @@ $(document).ready(function() {
         e.preventDefault();
         if (validateDates()) {
             const searchButton = $('#searchButton');
-            const loadingSpinner = searchButton.find('.loading-spinner');
-            const buttonContent = searchButton.find('.button-content');
-            
-            // Show loading state
-            buttonContent.hide();
-            loadingSpinner.removeClass('d-none');
+            searchButton.addClass('loading');
             
             loadAuditLogs(1)
                 .then(() => {
                     setTimeout(() => {
-                        // Hide loading state
-                        loadingSpinner.addClass('d-none');
-                        buttonContent.show();
+                        searchButton.removeClass('loading');
                     }, 500);
                 })
                 .catch(() => {
-                    // Hide loading state on error too
-                    loadingSpinner.addClass('d-none');
-                    buttonContent.show();
+                    searchButton.removeClass('loading');
                 });
         }
     });
@@ -123,6 +189,21 @@ $(document).ready(function() {
             action: $('#action').val()
         });
 
+        // Add business profile if selected (for startup owners)
+        const businessProfileId = $('#businessProfile').val();
+        if (businessProfileId) {
+            params.append('business_profile', businessProfileId);
+        }
+
+        // Add user filter if selected (for startup owners)
+        const userIds = $('#userId').val();
+        if (userIds && userIds.length > 0) {
+            // Add each user ID as a separate parameter with the same name
+            userIds.forEach(userId => {
+                params.append('user_id', userId);
+            });
+        }
+
         // Add date range if both dates are provided
         if (startDate && endDate) {
             const formattedStartDate = new Date(startDate);
@@ -163,15 +244,98 @@ $(document).ready(function() {
                         pagination.show();
                         noDataMessage.hide();
 
+                        // Check if we're displaying the user column (for startup owners)
+                        const hasUserColumn = $('#auditLogsTable thead th:contains("User")').length > 0;
+
                         response.results.forEach(log => {
                             const row = $('<tr>');
-                            row.append(`<td>${formatDate(log.timestamp)}</td>`);
-                            row.append(`<td><span class="badge bg-${getActionBadgeColor(log.action)}">${log.action}</span></td>`);
-                            row.append(`<td>${log.content_type || ''}</td>`);
-                            row.append(`<td class="description-cell">${log.description || 'No description available'}</td>`);
+                            
+                            // Format timestamp
+                            const timestamp = new Date(log.timestamp);
+                            const formattedDate = timestamp.toLocaleString(undefined, {
+                                year: 'numeric',
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            });
+                            
+                            // Action label with appropriate color
+                            const actionLabel = `<span class="badge bg-${getActionBadgeColor(log.action)}">${log.action}</span>`;
+                            
+                            // Content type badge
+                            const contentTypeBadge = `
+                                <span class="badge bg-light text-dark">
+                                    ${log.content_type || 'Unknown'}
+                                </span>
+                            `;
+                            
+                            row.append(`
+                                <td>
+                                    <span data-bs-toggle="tooltip" title="${timestamp.toISOString()}">
+                                        ${formattedDate}
+                                    </span>
+                                </td>
+                            `);
+                            row.append(`<td>${actionLabel}</td>`);
+                            row.append(`<td>${contentTypeBadge}</td>`);
+                            
+                            // Add user info column if it exists in the table
+                            if (hasUserColumn && log.actor) {
+                                let businessInfo = '';
+                                if (log.actor.business) {
+                                    businessInfo = `
+                                        <small class="d-block text-muted">
+                                            ${log.actor.business.name} • ${log.actor.business.role}
+                                        </small>
+                                    `;
+                                }
+                                
+                                row.append(`
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="me-2">
+                                                <i class="bi bi-person-circle text-secondary"></i>
+                                            </div>
+                                            <div>
+                                                ${log.actor.name}
+                                                ${businessInfo}
+                                            </div>
+                                        </div>
+                                    </td>
+                                `);
+                            }
+                            
+                            // Description with possible change details
+                            let description = `<strong>${log.object_repr || ''}</strong>`;
+                            if (log.changes && log.action.includes('Update')) {
+                                try {
+                                    // Parse changes if it's a string
+                                    const changes = typeof log.changes === 'string' ? JSON.parse(log.changes) : log.changes;
+                                    
+                                    if (Object.keys(changes).length > 0) {
+                                        description += '<div class="mt-1">';
+                                        description += '<small class="text-muted">Changed fields:</small>';
+                                        description += '<ul class="mb-0 ps-3">';
+                                        
+                                        Object.keys(changes).forEach(field => {
+                                            description += `<li><small>${field}</small></li>`;
+                                        });
+                                        
+                                        description += '</ul></div>';
+                                    }
+                                } catch (e) {
+                                    console.error('Error parsing changes:', e);
+                                }
+                            }
+                            
+                            row.append(`<td class="description-cell">${description}</td>`);
                             tbody.append(row);
                         });
 
+                        // Initialize tooltips
+                        $('[data-bs-toggle="tooltip"]').tooltip();
+                        
                         updatePagination(response);
                     }
                     resolve(response);
@@ -234,6 +398,15 @@ $(document).ready(function() {
                 <a class="page-link" href="#" data-page="${currentPage + 1}">Next</a>
             </li>
         `);
+
+        // Add click handlers for pagination
+        $('.page-link[data-page]').on('click', function(e) {
+            e.preventDefault();
+            const page = $(this).data('page');
+            if (page > 0 && page <= totalPages) {
+                loadAuditLogs(page);
+            }
+        });
     }
 
     // Function to get badge color based on action
@@ -257,26 +430,16 @@ $(document).ready(function() {
                 console.error('Invalid content types response:', response);
                 return;
             }
-            const select = $('#contentType');
+
+            const contentTypeSelect = $('#contentType');
             response.forEach(type => {
-                if (type) {
-                    select.append(`<option value="${type}">${type}</option>`);
-                }
+                contentTypeSelect.append(`<option value="${type}">${type.charAt(0).toUpperCase() + type.slice(1)}</option>`);
             });
         })
         .fail(function(error) {
             console.error('Error loading content types:', error);
         });
 
-    // Event handlers
-    $(document).on('click', '.pagination .page-link', function(e) {
-        e.preventDefault();
-        const page = $(this).data('page');
-        if (page) {
-            loadAuditLogs(page);
-        }
-    });
-
-    // Initial load
+    // Initialize with all logs
     loadAuditLogs();
 }); 

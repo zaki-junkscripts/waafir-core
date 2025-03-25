@@ -1,10 +1,21 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Audit Logs{% endblock %}
+{% block title %}Audit Logs | Waafir{% endblock %}
 
-{% block extra_css %}
-<!-- Audit logs CSS -->
+{% block extra_js %}
+<!-- Select2 JS -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="{% static 'js/audit_logs.js' %}"></script>
+
+<!-- Placing CSS in the head section -->
+<style>
+    /* Include Select2 CSS directly in the page to ensure it's loaded */
+    @import url("https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css");
+    @import url("https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css");
+    @import url("https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css");
+</style>
+<link rel="stylesheet" href="{% static 'css/select2-custom.css' %}" type="text/css">
 <link rel="stylesheet" href="{% static 'css/audit_logs.css' %}" type="text/css">
 {% endblock %}
 
@@ -16,55 +27,99 @@
         <li class="breadcrumb-item active">Audit Logs</li>
     </ol>
 
+    {% if is_startup_owner %}
+    <div class="alert alert-info" role="alert">
+        <i class="bi bi-info-circle-fill me-2"></i>
+        As a startup owner, you can view audit logs for all users in your startup.
+    </div>
+    {% endif %}
+
     <!-- Filters -->
-    <div class="card mb-4">
+    <div class="card mb-4 filters-card">
         <div class="card-body">
             <form id="filterForm" class="row g-3">
-                <div class="col-md-3">
-                    <label for="contentType" class="form-label">
-                        <i class="bi bi-tag text-primary"></i> Content Type
-                    </label>
-                    <select class="form-select" id="contentType" name="content_type">
-                        <option value="">All</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label for="action" class="form-label">
-                        <i class="bi bi-activity text-primary"></i> Action
-                    </label>
-                    <select class="form-select" id="action" name="action">
-                        <option value="">All</option>
-                        <option value="create">Create</option>
-                        <option value="update">Update</option>
-                        <option value="delete">Delete</option>
-                    </select>
-                </div>
-                <div class="col-md-5">
-                    <label class="form-label">
-                        <i class="bi bi-calendar text-primary"></i> Date Range
-                    </label>
-                    <div class="d-flex gap-2">
-                        <div class="flex-grow-1">
-                            <input type="date" class="form-control" id="startDate" name="start_date">
-                            <div class="invalid-feedback" id="startDateError"></div>
-                        </div>
-                        <div class="flex-grow-1">
-                            <input type="date" class="form-control" id="endDate" name="end_date">
-                            <div class="invalid-feedback" id="endDateError"></div>
-                        </div>
+                {% if is_startup_owner %}
+                <div class="filters-section d-flex flex-wrap gap-3 w-100">
+                    <div class="col-md-3">
+                        <label for="businessProfile" class="form-label">
+                            <i class="bi bi-building text-primary"></i> Business Profile
+                        </label>
+                        <select class="form-select" id="businessProfile" name="business_profile">
+                            <option value="">All My Startups</option>
+                            {% for profile in owned_business_profiles %}
+                            <option value="{{ profile.id }}">{{ profile.company_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="userId" class="form-label">
+                            <i class="bi bi-people text-primary"></i> Users
+                        </label>
+                        <select id="userId" name="user_ids[]" multiple class="form-select" data-placeholder="Select Users">
+                            <option></option><!-- Empty option needed for placeholder to work properly -->
+                            <!-- Will be populated via JavaScript -->
+                        </select>
+                    </div>
+                    <div class="col-md-{% if is_startup_owner %}3{% else %}3{% endif %}">
+                        <label for="contentType" class="form-label">
+                            <i class="bi bi-tag text-primary"></i> Content Type
+                        </label>
+                        <select class="form-select" id="contentType" name="content_type">
+                            <option value="">All</option>
+                        </select>
+                    </div>
+                    <div class="col-md-{% if is_startup_owner %}3{% else %}3{% endif %}">
+                        <label for="action" class="form-label">
+                            <i class="bi bi-activity text-primary"></i> Action
+                        </label>
+                        <select class="form-select" id="action" name="action">
+                            <option value="">All</option>
+                            <option value="create">Create</option>
+                            <option value="update">Update</option>
+                            <option value="delete">Delete</option>
+                        </select>
                     </div>
                 </div>
-                <div class="col-md-1 d-flex align-items-end">
-                    <button type="submit" class="btn btn-search" id="searchButton">
-                        <span class="button-content">
-                            Search
-                        </span>
-                        <span class="loading-spinner d-none">
-                            <div class="spinner-border spinner-border-sm" role="status">
-                                <span class="visually-hidden">Loading...</span>
+                {% endif %}
+                
+                <div class="{% if is_startup_owner %}date-range-section{% endif %} w-100">
+                    <div class="d-flex flex-wrap align-items-end">
+                        <div class="col-md-{% if is_startup_owner %}8{% else %}8{% endif %}">
+                            <label class="form-label">
+                                <i class="bi bi-calendar text-primary"></i> Date Range
+                            </label>
+                            <div class="d-flex gap-2">
+                                <div class="flex-grow-1">
+                                    <div class="date-field-label">Start Date</div>
+                                    <input type="date" class="form-control" id="startDate" name="start_date" placeholder="Start Date">
+                                    <div class="invalid-feedback" id="startDateError"></div>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="date-field-label">End Date</div>
+                                    <input type="date" class="form-control" id="endDate" name="end_date" placeholder="End Date">
+                                    <div class="invalid-feedback" id="endDateError"></div>
+                                </div>
                             </div>
-                        </span>
-                    </button>
+                            <small class="text-muted mt-1 d-block">
+                                <i class="bi bi-info-circle-fill me-1"></i> Logs will include entries from start date 00:00 through end date 23:59
+                            </small>
+                        </div>
+                        <div class="action-buttons">
+                            <button type="submit" class="btn btn-search" id="searchButton">
+                                <span class="button-content">
+                                    <i class="bi bi-search"></i> Search
+                                </span>
+                                <span class="loading-spinner d-none">
+                                    <div class="spinner-border spinner-border-sm" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </span>
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" id="resetFiltersButton">
+                                <i class="bi bi-x-circle"></i> Reset
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </form>
         </div>
@@ -79,6 +134,7 @@
                         <th>Timestamp</th>
                         <th>Action</th>
                         <th>Type</th>
+                        {% if is_startup_owner %}<th>User</th>{% endif %}
                         <th>Description</th>
                     </tr>
                 </thead>
@@ -98,8 +154,4 @@
         </div>
     </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script src="{% static 'js/audit_logs.js' %}"></script>
 {% endblock %} 

@@ -148,6 +148,28 @@
 <!-- Load our dataroom script -->
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
 
+<script>
+// Add handler to reload the page if all favorites are removed
+$(document).ready(function() {
+    // Only modify behavior on the favorites page
+    if (window.location.pathname.includes('/favorites/')) {
+        // Add a listener to count table rows after a favorite is toggled
+        $(document).on('click', '.favorite-btn', function() {
+            const btn = $(this);
+            const documentId = btn.data('document-id');
+            const row = btn.closest('tr');
+            
+            // Add a small delay to let the original toggleFavorite function execute
+            setTimeout(function() {
+                // Now check if we need to refresh the page
+                if ($('tbody tr').length <= 1) {
+                    window.location.reload();
+                }
+            }, 400); // Slight delay to let the fadeOut animation start
+        });
+    }
+});
+</script>
 {% endblock %}
 
 {% block extra_js_bottom %}

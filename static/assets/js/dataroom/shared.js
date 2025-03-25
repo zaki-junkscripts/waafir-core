@@ -291,6 +291,7 @@ window.showShareModal = function(documentId, documentName) {
 
 // Version history functionality
 window.showVersionHistory = function(documentId) {
+    console.log("Opening version history modal for document:", documentId);
     window.state.currentDocumentId = documentId;
     
     // Reset and show loading state
@@ -303,8 +304,10 @@ window.showVersionHistory = function(documentId) {
     modal.show();
     
     // Get document details first to check permissions and set name
+    console.log("Fetching document details...");
     $.get(`/dataroom/document/${documentId}/details/`)
         .done(function(details) {
+            console.log("Document details received:", details);
             // Set document details in state
             window.state.currentDocumentName = details.name;
             
@@ -331,22 +334,26 @@ window.showVersionHistory = function(documentId) {
             loadVersionHistory(documentId);
         })
         .fail(function(xhr) {
+            console.error("Failed to load document details:", xhr);
             $("#version-loading").addClass("d-none");
+            $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading document details</p>');
             const errorMessage = xhr.responseJSON?.error || "Failed to load document details";
             showNotification(errorMessage, "error");
-            hideVersionHistory();
         });
 };
 
 function loadVersionHistory(documentId) {
+    console.log("Loading version history for document:", documentId);
     $.get(`/dataroom/document/${documentId}/versions/`)
         .done(function(data) {
+            console.log("Version history data received:", data);
             // Hide loading state
             $("#version-loading").addClass("d-none");
             
             const $versionList = $("#version-list");
             
             if (!data.versions || data.versions.length === 0) {
+                console.log("No versions found");
                 $("#version-empty").removeClass("d-none");
                 $versionList.addClass("d-none");
                 return;
@@ -399,8 +406,9 @@ function loadVersionHistory(documentId) {
             $versionList.removeClass("d-none");
         })
         .fail(function(xhr) {
+            console.error("Failed to load version history:", xhr);
             $("#version-loading").addClass("d-none");
-            $("#version-empty").removeClass("d-none");
+            $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading version history</p>');
             const errorMessage = xhr.responseJSON?.error || "Failed to load version history";
             showNotification(errorMessage, "error");
         });

@@ -10,10 +10,48 @@
 	{% csrf_token %}
 	<!--favicon-->
 	<link rel="icon" href="{% static 'assets/images/favicon-32x32.png' %}" type="image/png" />
+	
+	<!-- Critical inline styles for icons -->
+	<style>
+		/* Force Bootstrap Icons to render correctly */
+		@font-face {
+			font-display: block;
+			font-family: bootstrap-icons;
+			src: url(https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2) format("woff2"),
+				url(https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff) format("woff");
+		}
+		.bi::before,
+		[class^="bi-"]::before,
+		[class*=" bi-"]::before {
+			display: inline-block !important;
+			font-family: bootstrap-icons !important;
+			font-style: normal !important;
+			font-weight: normal !important;
+			vertical-align: -0.125em !important;
+			line-height: 1 !important;
+		}
+		.bi-folder-fill::before { content: "\f47f"; }
+		.bi-file-earmark-fill::before { content: "\f37b"; }
+		.bi-star-fill::before { content: "\f586"; }
+		.bi-star::before { content: "\f588"; }
+		.bi-eye::before { content: "\f341"; }
+		.bi-clock-history::before { content: "\f2a2"; }
+		.bi-share::before { content: "\f52f"; }
+		.bi-trash::before { content: "\f5de"; }
+		.bi-pencil::before { content: "\f4c9"; }
+		.bi-box-arrow-up-right::before { content: "\f245"; }
+		.text-warning { color: #ffc107 !important; }
+		.text-danger { color: #dc3545 !important; }
+	</style>
+	
 	<!-- jQuery first -->
 	<script src="{% static 'assets/js/jquery.min.js' %}"></script>
 	<!-- Bootstrap Icons -->
-	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+	<!-- Bootstrap Icons Fix -->
+	<link rel="stylesheet" href="{% static 'assets/css/bootstrap-icons-fix.css' %}?v=1.0.2">
+	<!-- Icon Colors Fix -->
+	<link rel="stylesheet" href="{% static 'assets/css/icon-colors.css' %}?v=1.0.0">
 	<!--plugins-->
 	<link href="{% static 'assets/plugins/simplebar/css/simplebar.css' %}" rel="stylesheet" />
 	<link href="{% static 'assets/plugins/perfect-scrollbar/css/perfect-scrollbar.css' %}" rel="stylesheet" />
@@ -28,7 +66,7 @@
 	<link href="{% static 'assets/css/bootstrap-extended.css' %}" rel="stylesheet">
 	<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
 	<link href="{% static 'assets/css/app.css' %}" rel="stylesheet">
-	<link href="{% static 'assets/css/icons.css' %}" rel="stylesheet">
+	<link href="{% static 'assets/css/icons.css' %}?v=1.0.1" rel="stylesheet">
 	<!-- Theme Style CSS -->
 	<link rel="stylesheet" href="{% static 'assets/css/dark-theme.css' %}" />
 	<link rel="stylesheet" href="{% static 'assets/css/semi-dark.css' %}" />
@@ -62,7 +100,9 @@
             </div>
         </div>
 
-        {% include 'partials/header.html' %}
+        <header>
+            {% include 'partials/header.html' %}
+        </header>
         {% include 'partials/left-menu.html' %}
         <div class="page-wrapper">
             <div class="page-content">
@@ -91,5 +131,85 @@
 
     {% include "includes/toasts.html" %}
 
+    <!-- Icon Fallback Script -->
+    <script>
+        // Fix Bootstrap Icons rendering
+        window.addEventListener('DOMContentLoaded', function() {
+            // Apply fix immediately
+            fixBootstrapIcons();
+            
+            // Then check if it worked after a slight delay
+            setTimeout(fixBootstrapIcons, 500);
+            
+            // Function to fix icon display
+            function fixBootstrapIcons() {
+                // Test if a common icon is visible by checking its width
+                var testIcon = document.createElement('i');
+                testIcon.className = 'bi bi-folder-fill';
+                testIcon.style.position = 'absolute';
+                testIcon.style.visibility = 'hidden';
+                document.body.appendChild(testIcon);
+                
+                // Check if the icon has a proper width
+                var needsFix = testIcon.offsetWidth === 0;
+                document.body.removeChild(testIcon);
+                
+                if (needsFix) {
+                    console.log("Bootstrap Icons not loading correctly, applying aggressive fix");
+                    
+                    // Create link to force reload Bootstrap Icons with cache buster
+                    var linkElement = document.createElement('link');
+                    linkElement.rel = 'stylesheet';
+                    linkElement.href = 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css?v=' + new Date().getTime();
+                    document.head.appendChild(linkElement);
+                    
+                    // Inject font-face declaration directly
+                    var fontFaceStyle = document.createElement('style');
+                    fontFaceStyle.textContent = `
+                        @font-face {
+                            font-display: block;
+                            font-family: bootstrap-icons;
+                            src: url(https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff2) format("woff2"),
+                                url(https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/fonts/bootstrap-icons.woff) format("woff");
+                        }
+                    `;
+                    document.head.appendChild(fontFaceStyle);
+                    
+                    // Force all icons to show with a direct style fix
+                    var iconFixStyle = document.createElement('style');
+                    iconFixStyle.textContent = `
+                        [class^="bi-"]::before, [class*=" bi-"]::before, .bi::before {
+                            display: inline-block !important;
+                            font-family: bootstrap-icons !important;
+                            font-style: normal !important;
+                            font-weight: normal !important;
+                            line-height: 1 !important;
+                            vertical-align: -0.125em !important;
+                        }
+                        
+                        /* Apply directly to icon elements */
+                        .bi {
+                            font-style: normal !important;
+                            display: inline-block !important;
+                        }
+                        
+                        /* Force colors */
+                        .text-warning { color: #ffc107 !important; }
+                        .text-danger { color: #dc3545 !important; }
+                        .text-primary { color: #0d6efd !important; }
+                        .text-success { color: #198754 !important; }
+                        
+                        /* Critical icons */
+                        .bi-folder-fill::before { content: "\\f47f"; }
+                        .bi-file-earmark-fill::before { content: "\\f37b"; }
+                        .bi-star-fill::before { content: "\\f586"; }
+                        .bi-trash::before { content: "\\f5de"; }
+                        .bi-clock-history::before { content: "\\f2a2"; }
+                    `;
+                    document.head.appendChild(iconFixStyle);
+                }
+            }
+        });
+    </script>
 </body>
 </html>

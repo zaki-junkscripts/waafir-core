@@ -80,6 +80,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.common_variables',
+                'core.context_processors.check_user_permissions',
             ],
         },
     },

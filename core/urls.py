@@ -9,7 +9,12 @@ from .views import (
     dataroom,
     user_management
 )
-from .views.home import dashboard_view
+from .views.home import (
+    dashboard_view, business_dashboard_view, 
+    actual_dashboard_view, set_active_profile,
+    accept_invitation, reject_invitation,
+    get_invitation_notifications
+)
 from .views.password_reset import (
     CustomPasswordResetView, CustomPasswordResetDoneView,
     CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
@@ -30,7 +35,16 @@ router = DefaultRouter()
 router.register(r'transactions', TransactionViewSet, basename='transaction-api')
 
 urlpatterns = [
+    # Organization management
     path('', dashboard_view, name='home'),
+    path('dashboard/', actual_dashboard_view, name='dashboard'),
+    path('business-dashboard/<uuid:profile_id>/', business_dashboard_view, name='business_dashboard'),
+    path('set-active-profile/<uuid:profile_id>/', set_active_profile, name='set_active_profile'),
+    path('accept-invitation/<uuid:invitation_id>/', accept_invitation, name='accept_invitation'),
+    path('reject-invitation/<uuid:invitation_id>/', reject_invitation, name='reject_invitation'),
+    path('invitations/count/', get_invitation_notifications, name='get_invitation_notifications'),
+    
+    # Authentication URLs
     path('login/', auth.login_view, name='login'),
     path('logout/', auth.logout_view, name='logout'),
     path('register/', auth.register_view, name='register'),
@@ -69,28 +83,31 @@ urlpatterns = [
     path('users/deactivate/<int:user_id>/', user_management.deactivate_user, name='deactivate_user'),
     path('users/resend-invitation/<uuid:invitation_id>/', user_management.resend_invitation, name='resend_invitation'),
     
-    # Dataroom URLs
-    path('dataroom/', dataroom.dataroom_view, name='dataroom'),
-    path('dataroom/favorites/', dataroom.favorites_view, name='favorites'),
-    path('dataroom/shared/', SharedWithMeView.as_view(), name='shared_documents'),
-    path('dataroom/security/', dataroom.security_settings_view, name='dataroom_security'),
-    path('dataroom/document/<uuid:document_id>/preview/', dataroom.document_preview, name='document_preview'),
-    path('dataroom/create-folder/', dataroom.create_folder, name='create_folder'),
-    path('dataroom/upload/', dataroom.upload_document, name='upload_document'),
-    path('dataroom/document/<uuid:document_id>/versions/', dataroom.get_versions, name='get_versions'),
-    path('dataroom/document/<uuid:document_id>/upload-version/', dataroom.upload_new_version, name='upload_new_version'),
-    path('dataroom/document/<uuid:document_id>/download/', dataroom.download_document, name='download_document'),
-    path('dataroom/document/<uuid:document_id>/details/', dataroom.get_document_details, name='get_document_details'),
-    path('dataroom/document/<uuid:document_id>/toggle-favorite/', dataroom.toggle_favorite, name='toggle_favorite'),
-    path('dataroom/document/<uuid:document_id>/view/', dataroom.view_document, name='view_document'),
-    path('dataroom/document/<uuid:document_id>/check-print-permission/', dataroom.check_print_permission, name='check_print_permission'),
-    path('dataroom/version/<uuid:version_id>/download/', dataroom.download_version, name='download_version'),
-    path('dataroom/delete/<uuid:item_id>/', dataroom.delete_item, name='delete_item'),
+    # API router
+    path('api/', include(router.urls)),
     
-    # New dataroom routes
-    path('dataroom/document/<uuid:document_id>/share/', dataroom.share_document, name='share_document'),
-    path('dataroom/document/<uuid:document_id>/accept-invitation/', AcceptInvitationView.as_view(), name='accept_invitation'),
-    path('dataroom/document/<uuid:document_id>/reject-invitation/', RejectInvitationView.as_view(), name='reject_invitation'),
+    # Dataroom URLs - Comment out problematic views until they're implemented
+    path('dataroom/', dataroom.dataroom_view, name='dataroom'),
+    path('dataroom/shared-with-me/', SharedWithMeView.as_view(), name='shared_with_me'),
+    # Temporarily commenting out URLs with non-existent view functions
+    # path('dataroom/folder/<uuid:folder_id>/', dataroom.folder_view, name='folder_view'),
+    path('dataroom/document/upload/', dataroom.upload_document, name='upload_document'),
+    path('dataroom/folder/create/', dataroom.create_folder, name='create_folder'),
+    # path('dataroom/document/create/', dataroom.create_document, name='create_document'),
+    path('dataroom/document/<uuid:document_id>/download/', dataroom.download_document, name='download_document'),
+    path('dataroom/document/<uuid:document_id>/delete/', dataroom.delete_item, name='delete_item'),
+    # path('dataroom/folder/<uuid:folder_id>/delete/', dataroom.delete_folder, name='delete_folder'),
+    path('dataroom/document/<uuid:document_id>/', dataroom.document_preview, name='document_preview'),
+    path('dataroom/document/<uuid:document_id>/preview/', dataroom.document_preview, name='document_preview_with_suffix'),
+    path('dataroom/document/<uuid:document_id>/view/', dataroom.view_document, name='view_document'),
+    path('dataroom/document/<uuid:document_id>/details/', dataroom.get_document_details, name='get_document_details'),
+    path('dataroom/document/<uuid:document_id>/versions/', dataroom.get_versions, name='get_document_versions'),
+    path('dataroom/document/<uuid:document_id>/upload-version/', dataroom.upload_new_version, name='upload_new_version'),
+    path('dataroom/version/<uuid:version_id>/download/', dataroom.download_version, name='download_version'),
+    
+    # Legacy document invitation paths (to be updated)
+    path('dataroom/document/<uuid:document_id>/accept-invitation/', AcceptInvitationView.as_view(), name='document_accept_invitation'),
+    path('dataroom/document/<uuid:document_id>/reject-invitation/', RejectInvitationView.as_view(), name='document_reject_invitation'),
     path('dataroom/document/<uuid:document_id>/revoke-access/<uuid:user_id>/', dataroom.revoke_access, name='revoke_access'),
     path('dataroom/document/<uuid:document_id>/update-access/', dataroom.update_access_permissions, name='update_access_permissions'),
     path('dataroom/search/', dataroom.search_documents, name='search_documents'),
@@ -101,7 +118,8 @@ urlpatterns = [
     path('dataroom/document/<uuid:document_id>/toggle-watermark/', dataroom.toggle_watermark, name='toggle_watermark'),
     path('dataroom/document/<uuid:document_id>/toggle-favorite/', dataroom.toggle_favorite, name='toggle_favorite'),
     path('dataroom/favorites/', dataroom.get_favorites, name='get_favorites'),
-    path('media/watermarked/<str:filename>', dataroom.serve_pdf, name='serve_pdf'),
+    path('dataroom/favorites/view/', dataroom.favorites_view, name='favorites_view'),
+    path('dataroom/media/watermarked/<str:filename>', dataroom.serve_pdf, name='serve_pdf'),
     
     # Transaction URLs (HTML pages)
     path('transactions/', TransactionDashboardView.as_view(), name='transaction-dashboard'),
@@ -109,11 +127,4 @@ urlpatterns = [
     path('transactions/<int:pk>/', TransactionDetailView.as_view(), name='transaction-detail'),
     path('transactions/create/', TransactionViewSet.as_view({'get': 'create', 'post': 'create'}), name='transaction-create'),
     path('transactions/<int:pk>/edit/', TransactionViewSet.as_view({'get': 'update', 'post': 'update'}), name='transaction-edit'),
-    path('transactions/<int:pk>/activate/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
-    path('transactions/<int:pk>/deactivate/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
-    path('transactions/<int:pk>/add-documents/', TransactionViewSet.as_view({'post': 'add_documents'}), name='transaction-add-documents'),
-    path('transactions/<int:pk>/resend-invitation/<int:access_id>/', TransactionViewSet.as_view({'post': 'resend_invitation'}), name='transaction-resend-invitation'),
-    
-    # API endpoints
-    path('api/v1/', include(router.urls)),  # Changed from api/ to api/v1/
 ]

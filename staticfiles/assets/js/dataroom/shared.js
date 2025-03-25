@@ -5,7 +5,8 @@ if (!window.state) {
         currentDocumentName: null,
         versionFileToUpload: null,
         documentPermissions: {},
-        currentUserId: null // Will be set from template
+        currentUserId: null, // Will be set from template
+        shareModal: null
     };
 }
 
@@ -236,30 +237,11 @@ window.printDocument = function(documentId) {
 };
 
 window.showShareModal = function(documentId, documentName) {
-    console.group('Share Modal Flow');
-    console.log('1. Function called with:', { documentId, documentName });
-    console.log('2. Initial state:', { ...window.state });
-
     // First fetch document details to get permissions
-    console.log('3. Fetching document details...');
     $.get(`/dataroom/document/${documentId}/details/`)
         .done(function(details) {
-            console.log('4. Got document details:', details);
-            console.log('5. Current user ID:', window.state.currentUserId);
-            console.log('6. Owner ID:', details.owner_id);
-            console.log('7. Types:', {
-                currentUserId: typeof window.state.currentUserId,
-                ownerId: typeof details.owner_id
-            });
-            
             // Compare IDs as strings to avoid type issues
             const isOwner = String(details.owner_id) === String(window.state.currentUserId);
-            
-            console.log('8. ID Comparison:', {
-                ownerId: details.owner_id,
-                currentUserId: window.state.currentUserId,
-                isEqual: isOwner
-            });
             
             // Set permissions with defaults if not provided
             const permissions = {
@@ -271,32 +253,18 @@ window.showShareModal = function(documentId, documentName) {
             };
             window.state.documentPermissions = permissions;
             
-            console.log('9. Calculated permissions:', permissions);
-            
             // Check permissions after we have them
             const canShare = permissions.can_share;
             const isOwnerPerm = permissions.is_owner;
             
-            console.log('10. Permission check:', {
-                canShare,
-                isOwner: isOwnerPerm,
-                willAllow: canShare || isOwnerPerm
-            });
-            
             if (!canShare && !isOwnerPerm) {
                 const reason = !canShare ? "share permission denied" : "not the owner";
-                console.log('11. Access denied:', { reason });
-                console.groupEnd();
                 showNotification(`You don't have permission to share this document (${reason})`, "error");
                 return;
             }
             
-            console.log('11. Access granted - proceeding with modal');
-            
             window.state.currentDocumentId = documentId;
             window.state.currentDocumentName = documentName;
-            
-            console.log('12. Updated state:', { ...window.state });
             
             // Set the document ID in the hidden input
             $('#share-document-id').val(documentId);
@@ -309,21 +277,13 @@ window.showShareModal = function(documentId, documentName) {
             $('#share-permissions input[type="checkbox"]').prop('checked', false);
             $('#share-error').addClass('d-none');
             
-            console.log('13. Showing modal');
             // Show the modal
-            const modal = new bootstrap.Modal('#share-document-modal');
-            modal.show();
-            console.log('14. Modal shown');
-            console.groupEnd();
+            if (!window.state.shareModal) {
+                window.state.shareModal = new bootstrap.Modal('#share-document-modal');
+            }
+            window.state.shareModal.show();
         })
         .fail(function(xhr) {
-            console.group('API Error Details');
-            console.error('XHR object:', xhr);
-            console.error('Response:', xhr.responseJSON);
-            console.error('Status:', xhr.status);
-            console.groupEnd();
-            console.groupEnd();
-            
             const errorMessage = xhr.responseJSON?.error || "Failed to load document details";
             showNotification(errorMessage, "error");
         });
@@ -331,6 +291,7 @@ window.showShareModal = function(documentId, documentName) {
 
 // Version history functionality
 window.showVersionHistory = function(documentId) {
+    console.log("Opening version history modal for document:", documentId);
     window.state.currentDocumentId = documentId;
     
     // Reset and show loading state
@@ -343,8 +304,10 @@ window.showVersionHistory = function(documentId) {
     modal.show();
     
     // Get document details first to check permissions and set name
+    console.log("Fetching document details...");
     $.get(`/dataroom/document/${documentId}/details/`)
         .done(function(details) {
+            console.log("Document details received:", details);
             // Set document details in state
             window.state.currentDocumentName = details.name;
             
@@ -371,22 +334,26 @@ window.showVersionHistory = function(documentId) {
             loadVersionHistory(documentId);
         })
         .fail(function(xhr) {
+            console.error("Failed to load document details:", xhr);
             $("#version-loading").addClass("d-none");
+            $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading document details</p>');
             const errorMessage = xhr.responseJSON?.error || "Failed to load document details";
             showNotification(errorMessage, "error");
-            hideVersionHistory();
         });
 };
 
 function loadVersionHistory(documentId) {
+    console.log("Loading version history for document:", documentId);
     $.get(`/dataroom/document/${documentId}/versions/`)
         .done(function(data) {
+            console.log("Version history data received:", data);
             // Hide loading state
             $("#version-loading").addClass("d-none");
             
             const $versionList = $("#version-list");
             
             if (!data.versions || data.versions.length === 0) {
+                console.log("No versions found");
                 $("#version-empty").removeClass("d-none");
                 $versionList.addClass("d-none");
                 return;
@@ -439,8 +406,9 @@ function loadVersionHistory(documentId) {
             $versionList.removeClass("d-none");
         })
         .fail(function(xhr) {
+            console.error("Failed to load version history:", xhr);
             $("#version-loading").addClass("d-none");
-            $("#version-empty").removeClass("d-none");
+            $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading version history</p>');
             const errorMessage = xhr.responseJSON?.error || "Failed to load version history";
             showNotification(errorMessage, "error");
         });
@@ -608,7 +576,6 @@ $(function() {
     // Handle share form submission
     $('#share-form').on('submit', function(e) {
         e.preventDefault();
-        console.group('Share Form Submission');
         
         const documentId = $('#share-document-id').val();
         const email = $('#share-email').val();
@@ -619,18 +586,10 @@ $(function() {
             can_print: $('#can-print').is(':checked')
         };
 
-        console.log('1. Form data:', {
-            documentId,
-            email,
-            permissions
-        });
-
         // Disable submit button
         const submitBtn = $(this).find('button[type="submit"]');
         submitBtn.prop('disabled', true);
-        console.log('2. Submit button disabled');
 
-        console.log('3. Sending share request...');
         $.ajax({
             url: `/dataroom/document/${documentId}/share/`,
             method: 'POST',
@@ -643,37 +602,36 @@ $(function() {
                 permissions: permissions
             }),
             success: function(data) {
-                console.log('4. Share request successful:', data);
                 showNotification('Document shared successfully', 'success');
-                const modal = bootstrap.Modal.getInstance('#share-document-modal');
-                modal.hide();
-                console.log('5. Modal hidden');
-                console.groupEnd();
+                if (window.state.shareModal) {
+                    window.state.shareModal.hide();
+                } else {
+                    // Fallback in case the modal instance isn't stored
+                    const modalElement = document.getElementById('share-document-modal');
+                    if (modalElement) {
+                        const bsModal = bootstrap.Modal.getInstance(modalElement);
+                        if (bsModal) {
+                            bsModal.hide();
+                        } else {
+                            $(modalElement).modal('hide');
+                        }
+                    }
+                }
             },
             error: function(xhr) {
-                console.group('Share Request Error');
-                console.error('XHR object:', xhr);
-                console.error('Response:', xhr.responseJSON);
-                console.error('Status:', xhr.status);
-                console.groupEnd();
-                
                 const errorMessage = xhr.responseJSON?.error || 'Failed to share document';
                 $('#share-error')
                     .removeClass('d-none')
                     .find('.error-message')
                     .text(errorMessage);
-                console.log('4. Error shown to user:', errorMessage);
-                console.groupEnd();
             },
             complete: function() {
                 submitBtn.prop('disabled', false);
-                console.log('5. Submit button re-enabled');
             }
         });
     });
 
     $('#share-document-modal').on('hidden.bs.modal', function() {
-        console.log('Share modal hidden - clearing error state');
         $('#share-error').addClass('d-none');
     });
 }); 
