@@ -32,6 +32,14 @@
                             <i class="bi bi-star-fill text-warning me-2" style="font-size: 18px;"></i>
                             <span class="fw-medium">Favorites</span>
                         </a>
+                        <a href="{% url 'archived_files' %}" 
+                           class="btn btn-light d-flex align-items-center px-4 py-2" 
+                           style="height: 40px;"
+                           data-bs-toggle="tooltip" 
+                           title="View archived files">
+                            <i class="bi bi-archive text-secondary me-2" style="font-size: 18px;"></i>
+                            <span class="fw-medium">Archives</span>
+                        </a>
                         <input type="file" id="file-upload-input" data-file-input class="d-none" multiple accept="*/*">
                     </div>
                 </div>

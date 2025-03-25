@@ -3,7 +3,7 @@
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow">
             <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-semibold">Version History 11</h5>
+                <h5 class="modal-title fw-semibold">Version History</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
@@ -19,6 +19,12 @@
                 <div id="version-empty" class="text-center py-5 d-none">
                     <i class="bi bi-clock-history text-muted" style="font-size: 48px;"></i>
                     <p class="mt-3 text-muted">No previous versions found</p>
+                </div>
+                
+                <!-- Archive note -->
+                <div id="archive-note" class="alert alert-info d-none mb-3">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <span>This document has been archived. Both archived and unarchived versions are shown here. Uploading a new version will unarchive this document.</span>
                 </div>
                 
                 <!-- Version list will be populated dynamically -->

@@ -89,6 +89,7 @@ urlpatterns = [
     # Dataroom URLs - Comment out problematic views until they're implemented
     path('dataroom/', dataroom.dataroom_view, name='dataroom'),
     path('dataroom/shared-with-me/', SharedWithMeView.as_view(), name='shared_with_me'),
+    path('dataroom/archived/', dataroom.archived_files_view, name='archived_files'),
     # Temporarily commenting out URLs with non-existent view functions
     # path('dataroom/folder/<uuid:folder_id>/', dataroom.folder_view, name='folder_view'),
     path('dataroom/document/upload/', dataroom.upload_document, name='upload_document'),
@@ -96,6 +97,7 @@ urlpatterns = [
     # path('dataroom/document/create/', dataroom.create_document, name='create_document'),
     path('dataroom/document/<uuid:document_id>/download/', dataroom.download_document, name='download_document'),
     path('dataroom/document/<uuid:document_id>/delete/', dataroom.delete_item, name='delete_item'),
+    path('dataroom/document/<uuid:document_id>/unarchive/', dataroom.unarchive_item, name='unarchive_item'),
     # path('dataroom/folder/<uuid:folder_id>/delete/', dataroom.delete_folder, name='delete_folder'),
     path('dataroom/document/<uuid:document_id>/', dataroom.document_preview, name='document_preview'),
     path('dataroom/document/<uuid:document_id>/preview/', dataroom.document_preview, name='document_preview_with_suffix'),
@@ -104,6 +106,7 @@ urlpatterns = [
     path('dataroom/document/<uuid:document_id>/versions/', dataroom.get_versions, name='get_document_versions'),
     path('dataroom/document/<uuid:document_id>/upload-version/', dataroom.upload_new_version, name='upload_new_version'),
     path('dataroom/version/<uuid:version_id>/download/', dataroom.download_version, name='download_version'),
+    path('dataroom/version/<uuid:version_id>/unarchive/', dataroom.unarchive_version, name='unarchive_version'),
     
     # Legacy document invitation paths (to be updated)
     path('dataroom/document/<uuid:document_id>/accept-invitation/', AcceptInvitationView.as_view(), name='document_accept_invitation'),
