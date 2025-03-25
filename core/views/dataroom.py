@@ -22,6 +22,8 @@ import uuid
 from ..permissions import can_modify_documents, can_view_dataroom_documents
 from django.contrib import messages
 from core.models.transaction.transaction_document import TransactionDocument
+from core.models.transaction.transaction_access import TransactionAccess
+from core.models.transaction.transaction import Transaction
 
 logger = logging.getLogger(__name__)
 
@@ -474,9 +476,53 @@ def upload_document(request):
         version_number=1
     )
     
-    # Update document with latest version
+    # Set the latest version
     document.latest_version = version
     document.save()
+
+    # Check if document is linked to any transactions (for existing documents that are being replaced)
+    from core.models.transaction.transaction_document import TransactionDocument
+    if existing_document:
+        transaction_documents = TransactionDocument.objects.filter(document=existing_document)
+        
+        # If document is linked to transactions and this is a normal POST request
+        # Return transaction info so the frontend can ask user how to update
+        if transaction_documents.exists() and not request.POST.get('update_transactions'):
+            transactions = [
+                {
+                    'id': str(td.transaction.id),
+                    'name': f"Transaction {td.transaction.id} - {td.transaction.startup.company_name}"
+                } for td in transaction_documents
+            ]
+            
+            logger.info(f"Document {existing_document.id} is linked to {len(transactions)} transactions: {transactions}")
+            
+            return JsonResponse({
+                'id': str(existing_document.id),
+                'name': existing_document.document_name,
+                'path': existing_document.document_path,
+                'type': existing_document.document_type,
+                'size': existing_document.size,
+                'version': version.version_number,
+                'has_transactions': True,
+                'transactions': transactions,
+                'document_id': str(existing_document.id)
+            })
+        
+        # If update_transactions parameter is provided, handle transaction updates
+        if request.POST.get('update_transactions'):
+            update_type = request.POST.get('update_type', 'none')
+            
+            if update_type == 'all':
+                # Update version in all linked transactions
+                transaction_documents.update(version=version.version_number)
+            elif update_type == 'selected':
+                # Update only selected transactions
+                selected_transaction_ids = request.POST.getlist('selected_transactions[]')
+                if selected_transaction_ids:
+                    transaction_documents.filter(
+                        transaction_id__in=selected_transaction_ids
+                    ).update(version=version.version_number)
     
     return JsonResponse({
         'id': str(document.id),
@@ -485,7 +531,7 @@ def upload_document(request):
         'type': document.document_type,
         'size': document.size,
         'version': version.version_number,
-        'is_new_version': False
+        'has_transactions': False
     })
 
 @login_required(login_url='login')
@@ -586,11 +632,62 @@ def upload_new_version(request, document_id):
     
     document.save()
     
+    # Check if document is linked to any transactions
+    from core.models.transaction.transaction_document import TransactionDocument
+    transaction_documents = TransactionDocument.objects.filter(document=document)
+    
+    # If document is linked to transactions and this is a normal POST request
+    # Return transaction info so the frontend can ask user how to update
+    if transaction_documents.exists() and not request.POST.get('update_transactions'):
+        transactions = [
+            {
+                'id': str(td.transaction.id),
+                'name': f"Transaction {td.transaction.id} - {td.transaction.startup.company_name}"
+            } for td in transaction_documents
+        ]
+        
+        logger.info(f"Document {document.id} is linked to {len(transactions)} transactions: {transactions}")
+        
+        return JsonResponse({
+            'document_id': str(document.id),
+            'version': version.version_number,
+            'uploaded_by': f"{version.uploaded_by.first_name} {version.uploaded_by.last_name}",
+            'upload_timestamp': version.upload_timestamp.isoformat(),
+            'description': version.change_description,
+            'has_transactions': True,
+            'transactions': transactions
+        })
+    
+    # If update_transactions parameter is provided, handle transaction updates
+    if request.POST.get('update_transactions'):
+        update_type = request.POST.get('update_type', 'none')
+        
+        if update_type == 'all':
+            # Update version in all linked transactions
+            transaction_documents.update(version=version.version_number)
+        elif update_type == 'selected':
+            # Update only selected transactions
+            selected_transaction_ids = request.POST.getlist('selected_transactions[]')
+            if selected_transaction_ids:
+                transaction_documents.filter(
+                    transaction_id__in=selected_transaction_ids
+                ).update(version=version.version_number)
+    # If no explicit update_transactions parameter, but we're not asking for confirmation,
+    # auto-update all transaction documents to use the latest version for consistency
+    elif not transaction_documents.exists():
+        # No transactions linked, nothing to update
+        pass
+    else:
+        # Auto-update all transaction documents to the latest version
+        transaction_documents.update(version=version.version_number)
+        logger.info(f"Auto-updated version number to {version.version_number} for {transaction_documents.count()} transaction documents linked to document {document.id}")
+    
     return JsonResponse({
         'version': version.version_number,
         'uploaded_by': f"{version.uploaded_by.first_name} {version.uploaded_by.last_name}",
         'upload_timestamp': version.upload_timestamp.isoformat(),
-        'description': version.change_description
+        'description': version.change_description,
+        'has_transactions': False
     })
 
 @login_required(login_url='login')
@@ -662,12 +759,17 @@ def download_document(request, document_id):
         ).exists()
         
         # Check if user has explicit download permission through TransactionAccess
-        transaction_explicit_access = TransactionAccess.objects.filter(
-            transaction_id__in=transactions,
-            investor__owner=request.user,
-            can_download=True,
-            invitation_accepted=True
-        ).exists()
+        transaction_explicit_access = False
+        # Get the user's business profile for transaction access check
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        
+        if user_business_profile and user_business_profile.business_profile:
+            transaction_explicit_access = TransactionAccess.objects.filter(
+                transaction_id__in=transactions,
+                investor=user_business_profile.business_profile,
+                can_download=True,
+                invitation_accepted=True
+            ).exists()
         
         has_transaction_access = transaction_owner_access or transaction_explicit_access
     
@@ -774,7 +876,7 @@ def delete_item(request, document_id):
             for td in transactions:
                 transaction_data.append({
                     'id': str(td.transaction.id),
-                    'name': td.transaction.name
+                    'name': f"Transaction {td.transaction.id} - {td.transaction.startup.company_name}"
                 })
             
             return JsonResponse({
@@ -1797,58 +1899,128 @@ def check_print_permission(request, document_id):
 @login_required(login_url='login')
 def document_preview(request, document_id):
     """Preview a document"""
-    document = get_object_or_404(Document, id=document_id)
+    logger.info(f"document_preview called with document_id={document_id} (type: {type(document_id)})")
+    logger.info(f"Request user: {request.user.email}, User ID: {request.user.id}")
     
-    # Check if user has access to the document
-    is_owner = document.owner == request.user
-    
-    has_direct_access = DocumentAccess.objects.filter(
-        document=document,
-        access_granted_user=request.user,
-        can_view=True
-    ).exists()
-    
-    # Check if user has access through a transaction
-    has_transaction_access = False
-    from core.models.transaction.transaction_document import TransactionDocument
-    from core.models.transaction.transaction_access import TransactionAccess
-    
-    # Get all transactions this document is part of
-    transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
-    
-    # Check if user has access to any of these transactions
-    if transactions.exists():
-        has_transaction_access = TransactionAccess.objects.filter(
-            transaction_id__in=transactions,
+    try:
+        # Ensure document_id is a valid UUID
+        try:
+            # If it's a string, try to convert it to UUID
+            if isinstance(document_id, str):
+                import uuid
+                document_id = uuid.UUID(document_id)
+                logger.info(f"Converted string document_id to UUID: {document_id}")
+            # If it's already a UUID object, use it as is
+        except (ValueError, TypeError, AttributeError) as e:
+            logger.error(f"Invalid document_id format: {document_id}, Error: {str(e)}")
+            messages.error(request, 'Invalid document ID format.')
+            return redirect('home')
+        
+        logger.info(f"Attempting to get document with ID: {document_id}")
+        document = get_object_or_404(Document, id=document_id)
+        logger.info(f"Document found: {document.id}, Name: {document.document_name}, Type: {document.document_type}")
+        logger.info(f"Document owner: {document.owner.email}, Document dataroom: {document.dataroom.id if document.dataroom else None}")
+        
+        # Check if user has access to the document
+        is_owner = document.owner == request.user
+        logger.info(f"Is user document owner? {is_owner}")
+        
+        has_direct_access = DocumentAccess.objects.filter(
+            document=document,
             access_granted_user=request.user,
             can_view=True
         ).exists()
+        logger.info(f"Does user have direct access? {has_direct_access}")
+        
+        # Check if user has access through a transaction
+        has_transaction_access = False
+        from core.models.transaction.transaction_document import TransactionDocument
+        from core.models.transaction.transaction_access import TransactionAccess
+        from core.models.transaction.transaction import Transaction
+        
+        # Get all transactions this document is part of
+        transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
+        logger.info(f"Document is part of {len(transactions)} transactions: {list(transactions)}")
+        
+        # Check if user has access to any of these transactions
+        if transactions.exists():
+            # First check if user is transaction owner
+            transaction_owner_access = Transaction.objects.filter(
+                id__in=transactions,
+                owner=request.user
+            ).exists()
+            logger.info(f"Is user a transaction owner? {transaction_owner_access}")
+            
+            # Then check if user has transaction access through business profile
+            transaction_profile_access = False
+            # Get the user's business profile for transaction access check
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
+            if user_business_profile and user_business_profile.business_profile:
+                # Check if the user's business profile has access to the transaction
+                transaction_profile_access = TransactionAccess.objects.filter(
+                    transaction_id__in=transactions,
+                    investor=user_business_profile.business_profile,
+                    can_view=True
+                ).exists()
+                logger.info(f"Does user have transaction access through business profile? {transaction_profile_access}")
+            
+            has_transaction_access = transaction_owner_access or transaction_profile_access
+            logger.info(f"Overall, does user have transaction access? {has_transaction_access}")
+        
+        # Get business profile from dataroom
+        business_profile = document.dataroom.business_profile if document.dataroom else None
+        logger.info(f"Document belongs to business profile: {business_profile.id if business_profile else None}")
+        
+        # Check if user has role-based access to the dataroom
+        has_role_permission = can_view_dataroom_documents(request.user, business_profile) if business_profile else False
+        logger.info(f"Does user have role-based dataroom access? {has_role_permission}")
+        
+        if not (is_owner or has_direct_access or has_transaction_access or has_role_permission):
+            logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
+            messages.error(request, 'You do not have permission to view this document.')
+            return redirect('home')
+        
+        # Check if document has latest version and if it's archived
+        logger.info(f"Document has latest version? {document.latest_version is not None}")
+        if document.latest_version:
+            logger.info(f"Latest version: {document.latest_version.id}, Version number: {document.latest_version.version_number}")
+            logger.info(f"Latest version is archived? {document.latest_version.archived}")
+        
+        # Get the latest unarchived version if it exists, otherwise use the latest version
+        latest_unarchived_version = document.versions.filter(archived=False).order_by('-version_number').first()
+        display_version = latest_unarchived_version or document.latest_version
+        
+        logger.info(f"Display version: {display_version.id if display_version else None}")
+        if display_version:
+            logger.info(f"Display version number: {display_version.version_number}")
+            logger.info(f"Display version document path: {display_version.document_path}")
+        
+        # If document is archived, add a note in the context
+        is_using_unarchived = document.archived and display_version and not display_version.archived
+        logger.info(f"Is using unarchived version? {is_using_unarchived}")
+        
+        context = {
+            'document': document,
+            'document_name': document.document_name,  # Add document_name directly to the context
+            'version': display_version,
+            'is_using_unarchived': is_using_unarchived,
+            'can_edit': is_owner or has_direct_access or has_role_permission,
+            'breadcrumbs': get_breadcrumbs(document.document_path),
+            'can_modify_documents': is_owner or has_direct_access or has_role_permission
+        }
+        
+        logger.info(f"Rendering document_preview.html with context keys: {list(context.keys())}")
+        return render(request, 'dataroom/document_preview.html', context)
     
-    # Get business profile from dataroom
-    business_profile = document.dataroom.business_profile
-    
-    # Check if user has role-based access to the dataroom
-    has_role_permission = can_view_dataroom_documents(request.user, business_profile)
-    
-    if not (is_owner or has_direct_access or has_transaction_access or has_role_permission):
-        messages.error(request, 'You do not have permission to view this document.')
+    except Document.DoesNotExist:
+        logger.error(f"Document with ID {document_id} does not exist")
+        messages.error(request, f'Document not found. Please check if the document still exists.')
         return redirect('home')
-    
-    # Get the latest unarchived version if it exists, otherwise use the latest version
-    latest_unarchived_version = document.versions.filter(archived=False).order_by('-version_number').first()
-    display_version = latest_unarchived_version or document.latest_version
-
-    # If document is archived, add a note in the context
-    is_using_unarchived = document.archived and display_version and not display_version.archived
-
-    return render(request, 'dataroom/document_preview.html', {
-        'document': document,
-        'version': display_version,
-        'is_using_unarchived': is_using_unarchived,
-        'can_edit': is_owner or has_direct_access or has_role_permission,
-        'breadcrumbs': get_breadcrumbs(document.document_path),
-        'can_modify_documents': is_owner or has_direct_access or has_role_permission
-    })
+    except Exception as e:
+        logger.exception(f"Error in document_preview for document {document_id}: {str(e)}")
+        messages.error(request, f'Error previewing document: {str(e)}')
+        return redirect('home')
 
 @login_required(login_url='login')
 def security_settings_view(request):

@@ -216,6 +216,10 @@ class TransactionViewSet(viewsets.ModelViewSet):
         document_ids = request.POST.getlist('document_ids')
         current_folder = request.POST.get('current_folder')
         
+        # Debug information
+        logger.info(f"Adding documents to transaction {pk}. Selected document IDs: {document_ids}")
+        logger.info(f"Current folder: {current_folder}")
+        
         if not document_ids:
             if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'No items selected.')
@@ -228,19 +232,53 @@ class TransactionViewSet(viewsets.ModelViewSet):
             dataroom__business_profile=transaction.startup
         )
         
+        logger.info(f"Found {items.count()} items matching the selected IDs")
+        
         # Process items
         added_count = 0
         processed_paths = set()  # Keep track of processed document paths
+        processed_ids = set()    # Keep track of processed document IDs
+
+        def add_parent_folders(document):
+            """Recursively add all parent folders of a document"""
+            nonlocal added_count
+            
+            # If document has no parent or parent already processed, return
+            if not document.parent or document.parent.id in processed_ids:
+                return
+                
+            logger.info(f"Adding parent folder: {document.parent.document_name} (ID: {document.parent.id})")
+            
+            # First add grandparent folders recursively
+            add_parent_folders(document.parent)
+            
+            # Now add this parent folder if not already added
+            if not TransactionDocument.objects.filter(
+                transaction=transaction,
+                document=document.parent
+            ).exists() and document.parent.id not in processed_ids:
+                TransactionDocument.objects.create(
+                    transaction=transaction,
+                    document=document.parent,
+                    uploaded_by=request.user,
+                    version=1,
+                    is_latest=True
+                )
+                added_count += 1
+                processed_ids.add(document.parent.id)
+                logger.info(f"Added parent folder: {document.parent.document_name}")
 
         def add_folder_recursively(folder):
             """Helper function to recursively add a folder and all its contents"""
             nonlocal added_count
             
+            logger.info(f"Processing folder: {folder.document_name} (ID: {folder.id})")
+            
             # Add the folder itself if not already added
             if not TransactionDocument.objects.filter(
                 transaction=transaction,
                 document=folder
-            ).exists():
+            ).exists() and folder.id not in processed_ids:
                 TransactionDocument.objects.create(
                     transaction=transaction,
                     document=folder,
@@ -249,12 +287,16 @@ class TransactionViewSet(viewsets.ModelViewSet):
                     is_latest=True
                 )
                 added_count += 1
+                processed_ids.add(folder.id)
+                logger.info(f"Added folder: {folder.document_name}")
             
             # Get all child items (both folders and files)
             children = Document.objects.filter(
                 dataroom=transaction.startup.dataroom,
                 parent=folder
             )
+            
+            logger.info(f"Found {children.count()} children in folder {folder.document_name}")
             
             # Process each child
             for child in children:
@@ -266,7 +308,7 @@ class TransactionViewSet(viewsets.ModelViewSet):
                     if not TransactionDocument.objects.filter(
                         transaction=transaction,
                         document=child
-                    ).exists() and child.document_path not in processed_paths:
+                    ).exists() and child.document_path not in processed_paths and child.id not in processed_ids:
                         TransactionDocument.objects.create(
                             transaction=transaction,
                             document=child,
@@ -276,17 +318,28 @@ class TransactionViewSet(viewsets.ModelViewSet):
                         )
                         added_count += 1
                         processed_paths.add(child.document_path)
+                        processed_ids.add(child.id)
+                        logger.info(f"Added document: {child.document_name}")
         
-        # Process each selected item
+        # First we need to ensure all parent folders are added for each selected document
+        for item in items:
+            if not item.is_folder:
+                # For regular documents, add all parent folders first
+                logger.info(f"Checking parent folders for document: {item.document_name}")
+                add_parent_folders(item)
+        
+        # Now process each selected item
         for item in items:
             if item.is_folder:
+                logger.info(f"Processing selected folder: {item.document_name}")
                 add_folder_recursively(item)
             else:
                 # Regular document
+                logger.info(f"Processing selected document: {item.document_name}")
                 if not TransactionDocument.objects.filter(
                     transaction=transaction,
                     document=item
-                ).exists() and item.document_path not in processed_paths:
+                ).exists() and item.document_path not in processed_paths and item.id not in processed_ids:
                     TransactionDocument.objects.create(
                         transaction=transaction,
                         document=item,
@@ -296,6 +349,10 @@ class TransactionViewSet(viewsets.ModelViewSet):
                     )
                     added_count += 1
                     processed_paths.add(item.document_path)
+                    processed_ids.add(item.id)
+                    logger.info(f"Added document: {item.document_name}")
+        
+        logger.info(f"Total items added: {added_count}")
         
         if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             if added_count > 0:
@@ -350,6 +407,114 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 {'error': 'Document not found in transaction'}, 
                 status=status.HTTP_404_NOT_FOUND
             )
+
+    @action(detail=True, methods=['get'])
+    def preview_document(self, request, pk=None, document_id=None):
+        """Preview a document from a transaction context"""
+        logger.info(f"TransactionViewSet.preview_document called with pk={pk}, document_id={document_id}")
+        
+        try:
+            # Log request information
+            logger.info(f"Request user: {request.user.email}, User ID: {request.user.id}")
+            logger.info(f"Document ID (raw): {document_id}, Type: {type(document_id)}")
+            
+            # Ensure document_id is a valid UUID
+            try:
+                # If it's a string, try to convert it to UUID
+                if isinstance(document_id, str):
+                    import uuid
+                    document_id = uuid.UUID(document_id)
+                    logger.info(f"Converted string document_id to UUID: {document_id}")
+                # If it's already a UUID object, use it as is
+            except (ValueError, TypeError, AttributeError) as e:
+                logger.error(f"Invalid document_id format: {document_id}, Error: {str(e)}")
+                messages.error(request, 'Invalid document ID format.')
+                return redirect('transaction-detail', pk=pk)
+            
+            transaction = self.get_object()
+            logger.info(f"Transaction found: {transaction.id}, Owner: {transaction.owner.email}")
+            
+            # Check if user has access to the transaction
+            has_access = False
+            
+            # User is transaction owner
+            if transaction.owner == request.user:
+                has_access = True
+                logger.info(f"User has access as transaction owner")
+            
+            # User has transaction access through business profile
+            if not has_access:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                logger.info(f"Checking business profile access: {user_business_profile}")
+                
+                if user_business_profile and user_business_profile.business_profile:
+                    access_exists = TransactionAccess.objects.filter(
+                        transaction=transaction,
+                        investor=user_business_profile.business_profile,
+                        can_view=True,
+                        invitation_accepted=True
+                    ).exists()
+                    
+                    if access_exists:
+                        has_access = True
+                        logger.info(f"User has access through business profile")
+                    else:
+                        logger.info(f"No business profile access found")
+                else:
+                    logger.info(f"User has no business profile")
+            
+            if not has_access:
+                logger.warning(f"Access denied for user {request.user.id} to transaction {transaction.id}")
+                messages.error(request, 'You do not have permission to view documents in this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            
+            # Check if document exists in transaction
+            try:
+                logger.info(f"Looking for document {document_id} in transaction {transaction.id}")
+                transaction_document = TransactionDocument.objects.get(
+                    transaction=transaction,
+                    document_id=document_id
+                )
+                logger.info(f"Transaction document found: {transaction_document.id}, Document: {transaction_document.document.id}")
+                logger.info(f"Document name: {transaction_document.document.document_name}, Type: {transaction_document.document.document_type}")
+                
+                # Log document attributes for debugging
+                from core.models import Document
+                try:
+                    doc = Document.objects.get(id=document_id)
+                    logger.info(f"Document exists with name: {doc.document_name}")
+                    logger.info(f"Document direct query attributes: {doc.__dict__}")
+                except Document.DoesNotExist:
+                    logger.error(f"Document with ID {document_id} does not exist in Document model")
+                except Exception as e:
+                    logger.error(f"Error looking up document directly: {str(e)}")
+                    
+            except TransactionDocument.DoesNotExist:
+                logger.error(f"Document {document_id} not found in transaction {transaction.id}")
+                messages.error(request, 'Document not found in this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            except Exception as e:
+                logger.error(f"Error finding transaction document: {str(e)}")
+                messages.error(request, f'Error finding document in transaction: {str(e)}')
+                return redirect('transaction-detail', pk=transaction.pk)
+            
+            # Redirect to the document preview view
+            logger.info(f"Delegating to document_preview view with document_id={document_id}")
+            from core.views.dataroom import document_preview
+            
+            try:
+                response = document_preview(request, document_id)
+                logger.info(f"document_preview call succeeded, response type: {type(response)}")
+                return response
+            except Exception as e:
+                logger.exception(f"Error in document_preview call: {str(e)}")
+                messages.error(request, f'Error previewing document: {str(e)}')
+                return redirect('transaction-detail', pk=transaction.pk)
+                
+        except Exception as e:
+            logger.exception(f"Unhandled exception in preview_document: {str(e)}")
+            messages.error(request, f'An error occurred: {str(e)}')
+            return redirect('transaction-detail', pk=transaction.pk)
 
     @action(detail=True, methods=['get'])
     def search_investors(self, request, pk=None):

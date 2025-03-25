@@ -344,6 +344,57 @@
     </div>
 </div>
 
+<!-- Add new modal for transaction document version updates -->
+<div class="modal fade" id="transaction-version-update-modal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <div>
+                    <h5 class="modal-title fw-semibold">Update Document Version in Transactions</h5>
+                    <p class="text-muted mb-0 small">This document is linked to one or more transactions. How would you like to update them?</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body pt-4">
+                <div class="mb-4">
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="radio" name="update-type" id="update-all" value="all" checked>
+                        <label class="form-check-label" for="update-all">
+                            <strong>Update all transactions to version <span id="new-version-number"></span></strong>
+                            <p class="text-muted small mb-0">The new version will be used in all transactions where this document appears.</p>
+                        </label>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="radio" name="update-type" id="update-selected" value="selected">
+                        <label class="form-check-label" for="update-selected">
+                            <strong>Select specific transactions to update</strong>
+                            <p class="text-muted small mb-0">Choose which transactions should receive the new version.</p>
+                        </label>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="radio" name="update-type" id="update-none" value="none">
+                        <label class="form-check-label" for="update-none">
+                            <strong>Keep existing versions in all transactions</strong>
+                            <p class="text-muted small mb-0">Transactions will continue using their current document version.</p>
+                        </label>
+                    </div>
+                </div>
+                
+                <div id="transaction-selection-container" class="border rounded p-3 mb-3 d-none">
+                    <h6 class="mb-3">Select transactions to update:</h6>
+                    <div id="transaction-list" class="mb-3">
+                        <!-- Transaction checkboxes will be inserted dynamically here -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-2">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="confirm-transaction-updates">Confirm Updates</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% if documents %}
     {% include 'dataroom/includes/pagination.html' %}
 {% endif %}

@@ -101,9 +101,8 @@
     };
 
     $(function() {
-        // Get document ID from URL path using regex
-        const match = window.location.pathname.match(/\/dataroom\/document\/([\w-]+)\/preview\//);
-        const documentId = match ? match[1] : null;
+        // Get document ID directly from template context instead of parsing URL
+        const documentId = "{{ document.id }}";
         
         if (!documentId || documentId === 'null') {
             showNotification('Invalid document ID', 'error');
@@ -113,7 +112,9 @@
             return;
         }
 
-        // Load document details
+        // Load document details - log the ID before making the request
+        console.log("Loading document with ID:", documentId);
+        
         $.get(`/dataroom/document/${documentId}/details/`)
             .done(function(data) {
                 if (!data || !data.name) {
