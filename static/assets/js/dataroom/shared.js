@@ -885,7 +885,7 @@ window.showTransactionVersionUpdateModal = function(documentData) {
                        id="transaction-${transaction.id}" 
                        value="${transaction.id}" checked>
                 <label class="form-check-label" for="transaction-${transaction.id}">
-                    <strong>${transaction.name}</strong>
+                    <strong>${transaction.name || transaction.id}</strong>
                     <p class="text-muted small mb-0">Currently using version ${transaction.current_version}</p>
                 </label>
             </div>

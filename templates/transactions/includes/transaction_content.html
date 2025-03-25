@@ -241,7 +241,12 @@
                                     <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
                                     <td>
                                         <div class="d-flex gap-2">
-                                            <a href="{% url 'document_preview' doc.document.id %}" class="btn btn-sm btn-outline-primary d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;" target="_blank" data-bs-toggle="tooltip" title="Open in new tab">
+                                            <a href="{% url 'transaction-document-preview' transaction.id doc.document.id %}" 
+                                               class="btn btn-sm btn-outline-primary d-flex align-items-center justify-content-center" 
+                                               style="width: 28px; height: 28px; border-radius: 4px;" 
+                                               target="_blank" 
+                                               data-bs-toggle="tooltip" 
+                                               title="Open in new tab">
                                                 <i class="bi bi-box-arrow-up-right m-auto" style="font-size: 14px;"></i>
                                             </a>
                                             <a href="{% url 'download_document' doc.document.id %}" class="btn btn-sm btn-outline-success d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;" target="_blank" data-bs-toggle="tooltip" title="Download document">

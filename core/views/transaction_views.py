@@ -409,6 +409,114 @@ class TransactionViewSet(viewsets.ModelViewSet):
             )
 
     @action(detail=True, methods=['get'])
+    def preview_document(self, request, pk=None, document_id=None):
+        """Preview a document from a transaction context"""
+        logger.info(f"TransactionViewSet.preview_document called with pk={pk}, document_id={document_id}")
+        
+        try:
+            # Log request information
+            logger.info(f"Request user: {request.user.email}, User ID: {request.user.id}")
+            logger.info(f"Document ID (raw): {document_id}, Type: {type(document_id)}")
+            
+            # Ensure document_id is a valid UUID
+            try:
+                # If it's a string, try to convert it to UUID
+                if isinstance(document_id, str):
+                    import uuid
+                    document_id = uuid.UUID(document_id)
+                    logger.info(f"Converted string document_id to UUID: {document_id}")
+                # If it's already a UUID object, use it as is
+            except (ValueError, TypeError, AttributeError) as e:
+                logger.error(f"Invalid document_id format: {document_id}, Error: {str(e)}")
+                messages.error(request, 'Invalid document ID format.')
+                return redirect('transaction-detail', pk=pk)
+            
+            transaction = self.get_object()
+            logger.info(f"Transaction found: {transaction.id}, Owner: {transaction.owner.email}")
+            
+            # Check if user has access to the transaction
+            has_access = False
+            
+            # User is transaction owner
+            if transaction.owner == request.user:
+                has_access = True
+                logger.info(f"User has access as transaction owner")
+            
+            # User has transaction access through business profile
+            if not has_access:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                logger.info(f"Checking business profile access: {user_business_profile}")
+                
+                if user_business_profile and user_business_profile.business_profile:
+                    access_exists = TransactionAccess.objects.filter(
+                        transaction=transaction,
+                        investor=user_business_profile.business_profile,
+                        can_view=True,
+                        invitation_accepted=True
+                    ).exists()
+                    
+                    if access_exists:
+                        has_access = True
+                        logger.info(f"User has access through business profile")
+                    else:
+                        logger.info(f"No business profile access found")
+                else:
+                    logger.info(f"User has no business profile")
+            
+            if not has_access:
+                logger.warning(f"Access denied for user {request.user.id} to transaction {transaction.id}")
+                messages.error(request, 'You do not have permission to view documents in this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            
+            # Check if document exists in transaction
+            try:
+                logger.info(f"Looking for document {document_id} in transaction {transaction.id}")
+                transaction_document = TransactionDocument.objects.get(
+                    transaction=transaction,
+                    document_id=document_id
+                )
+                logger.info(f"Transaction document found: {transaction_document.id}, Document: {transaction_document.document.id}")
+                logger.info(f"Document name: {transaction_document.document.document_name}, Type: {transaction_document.document.document_type}")
+                
+                # Log document attributes for debugging
+                from core.models import Document
+                try:
+                    doc = Document.objects.get(id=document_id)
+                    logger.info(f"Document exists with name: {doc.document_name}")
+                    logger.info(f"Document direct query attributes: {doc.__dict__}")
+                except Document.DoesNotExist:
+                    logger.error(f"Document with ID {document_id} does not exist in Document model")
+                except Exception as e:
+                    logger.error(f"Error looking up document directly: {str(e)}")
+                    
+            except TransactionDocument.DoesNotExist:
+                logger.error(f"Document {document_id} not found in transaction {transaction.id}")
+                messages.error(request, 'Document not found in this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            except Exception as e:
+                logger.error(f"Error finding transaction document: {str(e)}")
+                messages.error(request, f'Error finding document in transaction: {str(e)}')
+                return redirect('transaction-detail', pk=transaction.pk)
+            
+            # Redirect to the document preview view
+            logger.info(f"Delegating to document_preview view with document_id={document_id}")
+            from core.views.dataroom import document_preview
+            
+            try:
+                response = document_preview(request, document_id)
+                logger.info(f"document_preview call succeeded, response type: {type(response)}")
+                return response
+            except Exception as e:
+                logger.exception(f"Error in document_preview call: {str(e)}")
+                messages.error(request, f'Error previewing document: {str(e)}')
+                return redirect('transaction-detail', pk=transaction.pk)
+                
+        except Exception as e:
+            logger.exception(f"Unhandled exception in preview_document: {str(e)}")
+            messages.error(request, f'An error occurred: {str(e)}')
+            return redirect('transaction-detail', pk=transaction.pk)
+
+    @action(detail=True, methods=['get'])
     def search_investors(self, request, pk=None):
         """
         Search for investors to invite to the transaction.

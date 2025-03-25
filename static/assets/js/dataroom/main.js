@@ -1259,7 +1259,7 @@ $(function () {
           
           // Add transaction items to the list
           data.transactions.forEach(transaction => {
-            transactionList.append(`<li>${transaction.name}</li>`);
+            transactionList.append(`<li>${transaction.name || transaction.id}</li>`);
           });
           
           // Set confirmed flag
