@@ -214,7 +214,7 @@
         const container = $('.document-preview-container');
         
         // Check if it's an Excel file
-        if (data.document_type && (data.document_type === 'application/xlsx' || data.document_type === 'application/xls')) {
+        if (data.document_type && (data.document_type === 'application/xlsx')) {
             // Create a container for the spreadsheet viewer
             container.html(`
                 <style>
@@ -305,7 +305,10 @@
                      class="h-100 w-100"
                      oncontextmenu="return false;">
             `);
-        } else {
+        } else if (data.document_type === 'application/docx' ||
+                   data.document_type === 'text/plain' ||
+                   data.document_type === 'text/csv' ||
+                   data.document_type === 'application/pdf') {
             container.html(`
                 <style>
                     ${!state.documentPermissions[documentId]?.canPrint ? `
@@ -323,7 +326,18 @@
                     allowfullscreen>
                 </iframe>
             `);
+        }  else {
+            container.html(`
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center text-muted">
+                        <i class="bi bi-file-earmark-x display-1 mb-3"></i>
+                        <h5>Preview not available</h5>
+                        <p class="mb-0">This file type cannot be previewed</p>
+                    </div>
+                </div>
+            `);
         }
+
     }
 
     // Function to handle print attempts
