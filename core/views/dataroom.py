@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse, FileResponse
-from django.db.models import Q, Exists, OuterRef, Case, When, Value, BooleanField, Subquery
+from django.db.models import Q, Exists, OuterRef, Case, When, Value, BooleanField, Subquery, Max, F
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from ..models import Dataroom, Document, DocumentVersion, DocumentAccess, CustomUser, Favorite
@@ -401,12 +401,20 @@ def upload_document(request):
             document=existing_document,
             uploaded_by=request.user,
             document_path=result,  # S3 URL
-            version_number=next_version_number
+            version_number=next_version_number,
+            archived=False  # Ensure new version is not archived
         )
         
         # Update document with latest version
         existing_document.latest_version = version
         existing_document.size = file.size
+        
+        # Check if document is archived and unarchive it
+        if existing_document.archived:
+            existing_document.archived = False
+            # Don't touch existing versions' archived status
+            logger.info(f"Document {existing_document.id} was archived and has been unarchived due to new version upload, older versions remain archived")
+        
         existing_document.save()
         
         return JsonResponse({
@@ -473,7 +481,8 @@ def upload_document(request):
         document=document,
         uploaded_by=request.user,
         document_path=result,  # S3 URL
-        version_number=1
+        version_number=1,
+        archived=False  # Explicitly set to False to be consistent
     )
     
     # Set the latest version
@@ -629,6 +638,8 @@ def upload_new_version(request, document_id):
     # If document was archived, unarchive it when a new version is uploaded
     if document.archived:
         document.archived = False
+        # Don't unarchive older versions
+        logger.info(f"Document {document.id} was unarchived with a new version, older versions remain archived")
     
     document.save()
     
@@ -715,17 +726,32 @@ def get_versions(request, document_id):
     
     # Get all versions, including archived ones
     versions = document.versions.all().order_by('-version_number')
-    versions_data = [{
-        'id': str(version.id),
-        'version_number': version.version_number,
-        'uploaded_by': f"{version.uploaded_by.first_name} {version.uploaded_by.last_name}",
-        'upload_timestamp': version.upload_timestamp.isoformat(),
-        'description': version.change_description,
-        'archived': version.archived
-    } for version in versions]
+    versions_data = []
+    
+    for version in versions:
+        # Safely get size - some older versions might not have this attribute
+        try:
+            size = version.size if hasattr(version, 'size') else None
+        except AttributeError:
+            # If size isn't available, try to estimate from document if it's the latest version
+            size = document.size if version.id == document.latest_version_id else 0
+        
+        version_data = {
+            'id': str(version.id),
+            'version_number': version.version_number,
+            'uploaded_by': str(version.uploaded_by.id),
+            'uploaded_by_name': version.uploaded_by.get_full_name(),
+            'upload_timestamp': version.upload_timestamp.isoformat(),
+            'description': version.change_description,
+            'archived': version.archived,
+            'size': size,
+            'is_current': document.latest_version_id == version.id
+        }
+        versions_data.append(version_data)
     
     return JsonResponse({
         'versions': versions_data,
+        'document_name': document.document_name,
         'document_archived': document.archived
     })
 
@@ -2085,7 +2111,7 @@ def archived_files_view(request):
     # Get all archived documents
     archived_documents = Document.objects.filter(
         dataroom=dataroom,
-        archived=True  # Only include archived documents
+        archived=True  # Documents that are fully archived
     ).select_related(
         'latest_version', 
         'owner',
@@ -2118,12 +2144,81 @@ def archived_files_view(request):
                 )
             ),
             output_field=BooleanField()
-        )
+        ),
+        # Add information about the document being a full document (not just a version)
+        is_full_document=Value(True, output_field=BooleanField()),
+        version_number=F('latest_version__version_number')
     ).order_by('is_folder', 'document_name')
+    
+    # Get document IDs that have at least one archived version but aren't fully archived
+    documents_with_archived_versions = DocumentVersion.objects.filter(
+        document__dataroom=dataroom,
+        archived=True,
+        document__archived=False  # Only include documents that are not themselves archived
+    ).values('document').annotate(
+        latest_archived_version_number=Max('version_number')
+    ).values_list('document', flat=True).distinct()
+    
+    # Get these documents with their latest archived version
+    documents_with_versions = []
+    for doc_id in documents_with_archived_versions:
+        doc = Document.objects.filter(id=doc_id).select_related(
+            'latest_version', 
+            'owner',
+            'parent'
+        ).annotate(
+            is_favorite=Exists(
+                Favorite.objects.filter(
+                    user=request.user,
+                    document=OuterRef('pk')
+                )
+            ),
+            can_edit=Case(
+                When(owner=request.user, then=Value(True)),
+                default=Exists(
+                    DocumentAccess.objects.filter(
+                        document=OuterRef('pk'),
+                        access_granted_user=request.user,
+                        can_edit=True
+                    )
+                ),
+                output_field=BooleanField()
+            ),
+            can_download=Case(
+                When(owner=request.user, then=Value(True)),
+                default=Exists(
+                    DocumentAccess.objects.filter(
+                        document=OuterRef('pk'),
+                        access_granted_user=request.user,
+                        can_download=True
+                    )
+                ),
+                output_field=BooleanField()
+            ),
+            # Mark as version entry
+            is_full_document=Value(False, output_field=BooleanField())
+        ).first()
+        
+        if doc:
+            # Find the latest archived version for this document
+            latest_archived_version = DocumentVersion.objects.filter(
+                document=doc,
+                archived=True
+            ).order_by('-version_number').first()
+            
+            if latest_archived_version:
+                doc.archived_version = latest_archived_version
+                doc.version_number = latest_archived_version.version_number
+                documents_with_versions.append(doc)
+    
+    # Combine both lists
+    combined_documents = list(archived_documents) + documents_with_versions
+    # Sort by is_folder (folders first) then name
+    combined_documents.sort(key=lambda x: (not x.is_folder, x.document_name.lower()))
     
     return render(request, 'dataroom/archived_files.html', {
         'dataroom': dataroom,
-        'archived_documents': archived_documents,
+        'archived_documents': combined_documents,
         'can_modify_documents': has_modify_permission
     })
 
@@ -2159,22 +2254,33 @@ def unarchive_item(request, document_id):
         document_item.archived = False
         document_item.save()
         
-        # If it's a document, also unarchive all its versions
+        # If it's a document, check if we should unarchive all versions
         if not document_item.is_folder:
-            all_versions = list(document_item.versions.all())
-            highest_version = None
+            # Get parameter that controls if all versions should be unarchived
+            unarchive_all_versions = request.POST.get('unarchive_all_versions', 'false').lower() == 'true'
             
-            # Find the highest version number while unarchiving versions
-            for version in all_versions:
-                if highest_version is None or version.version_number > highest_version.version_number:
-                    highest_version = version
-                
-                version.archived = False
-                version.save()
+            if unarchive_all_versions:
+                # Unarchive all versions
+                all_versions = list(document_item.versions.all())
+                for version in all_versions:
+                    version.archived = False
+                    version.save()
+                logger.info(f"All versions of document {document_id} unarchived by user {request.user.id}")
+            else:
+                # Only unarchive the latest version
+                latest_version = document_item.versions.order_by('-version_number').first()
+                if latest_version:
+                    latest_version.archived = False
+                    latest_version.save()
+                    logger.info(f"Only latest version of document {document_id} unarchived by user {request.user.id}")
+        
+            # Update latest_version reference
+            highest_unarchived = document_item.versions.filter(
+                archived=False
+            ).order_by('-version_number').first()
             
-            # Update the document's latest_version reference to the highest version
-            if highest_version:
-                document_item.latest_version = highest_version
+            if highest_unarchived:
+                document_item.latest_version = highest_unarchived
                 document_item.save(update_fields=['latest_version'])
         
         # Log the successful unarchive
