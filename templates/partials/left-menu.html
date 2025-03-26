@@ -54,8 +54,8 @@
 			</a>
 		</li>
 		
-		<li class="menu-label">Transactions</li>
 		{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+		<li class="menu-label">Transactions</li>
 		<li>
 			<a class="has-arrow" href="javascript:;">
 				<div class="parent-icon"><i class='bx bx-money'></i>
@@ -96,8 +96,8 @@
 			</ul>
 		</li>
 		
-		<li class="menu-label">Users</li>
 		{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+		<li class="menu-label">Users</li>
 		<li>
 			<a href="{% url 'user_list' %}">
 				<div class="parent-icon"><i class='bx bx-user'></i>
@@ -107,7 +107,7 @@
 		</li>
 		{% endif %}
 		
-		{% if is_startup_owner %}
+		{% if active_business_profile.role == 'owner' %}
 		<li class="menu-label">Monitoring</li>
 		<li>
 			<a href="{% url 'audit_logs_dashboard' %}">

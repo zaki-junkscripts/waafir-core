@@ -24,6 +24,7 @@ from django.contrib import messages
 from core.models.transaction.transaction_document import TransactionDocument
 from core.models.transaction.transaction_access import TransactionAccess
 from core.models.transaction.transaction import Transaction
+from core.models.user_business_profile import UserBusinessProfile
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,30 @@ def dataroom_view(request):
     try:
         # Get user's business profile
         try:
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            # Get active business profile from session
+            active_profile_id = request.session.get('active_business_profile_id')
+            if active_profile_id:
+                try:
+                    user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+                        id=active_profile_id,
+                        user=request.user
+                    )
+                except UserBusinessProfile.DoesNotExist:
+                    # Clear invalid session data
+                    if 'active_business_profile_id' in request.session:
+                        del request.session['active_business_profile_id']
+                    # Fallback to first profile
+                    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                    if user_business_profile:
+                        # Set this as active
+                        request.session['active_business_profile_id'] = str(user_business_profile.id)
+            else:
+                # Fallback to first profile if no active profile is set
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if user_business_profile:
+                    # Set this as active
+                    request.session['active_business_profile_id'] = str(user_business_profile.id)
+            
             if not user_business_profile:
                 messages.error(request, 'No business profile found')
                 return redirect('home')
