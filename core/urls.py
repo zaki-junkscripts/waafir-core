@@ -138,4 +138,5 @@ urlpatterns = [
     path('transactions/<int:pk>/search_investors/', TransactionViewSet.as_view({'get': 'search_investors'}), name='transaction-search-investors'),
     path('transactions/<int:pk>/invite_investors/', TransactionViewSet.as_view({'post': 'invite_investors'}), name='transaction-invite-investors'),
     path('transactions/<int:pk>/resend-invitation/<uuid:access_id>/', TransactionViewSet.as_view({'post': 'resend_invitation'}), name='transaction-resend-invitation'),
+    path('dataroom/document/<uuid:document_id>/excel-data/', dataroom.excel_data, name='excel_data'),
 ]
