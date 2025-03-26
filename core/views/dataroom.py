@@ -1519,8 +1519,13 @@ def get_document_details(request, document_id):
             if success:
                 preview_url = download_url  # Store S3 URL for download
                 
-                # Handle PDF, XLSX, DOCX and TXT files
-                if document.document_type in ['application/pdf', 'application/xlsx', 'application/docx', 'text/plain', 'text/csv', 'image/jpeg', 'image/png']:
+                # For Excel files, just use the direct URL without watermarking
+                if document.document_type in ['application/xlsx', 'application/xls']:
+                    logger.info(f"Excel document {document_id} - using direct URL without watermarking")
+                    # For Excel files, we'll use the direct URL
+                    preview_url = download_url
+                # Handle PDF, DOCX, TXT, and images with watermarking
+                elif document.document_type in ['application/pdf', 'application/docx', 'text/plain', 'text/csv', 'image/jpeg', 'image/png']:
                     logger.info(f"Processing document {document_id} for watermarking, type: {document.document_type}, size: {document.size} bytes")
                     import requests
                     import tempfile
@@ -1562,7 +1567,7 @@ def get_document_details(request, document_id):
                                 logger.error(f"Failed to watermark image for document {document_id}: {str(e)}")
                                 raise Exception(f"Failed to watermark image: {str(e)}")
                         else:
-                            # Handle documents (PDF, XLSX, etc.)
+                            # Handle documents (PDF, DOCX, etc.)
                             try:
                                 # Create temp files
                                 file_ext = '.pdf' if document.document_type == 'application/pdf' else '.tmp'
