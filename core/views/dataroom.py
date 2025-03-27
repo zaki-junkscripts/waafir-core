@@ -1569,8 +1569,13 @@ def get_document_details(request, document_id):
             if success:
                 preview_url = download_url  # Store S3 URL for download
                 
-                # Handle PDF, XLSX, DOCX and TXT files
-                if document.document_type in ['application/pdf', 'application/xlsx', 'application/docx', 'text/plain', 'text/csv', 'image/jpeg', 'image/png']:
+                # For Excel files, just use the direct URL without watermarking
+                if document.document_type in ['application/xlsx', 'application/xls']:
+                    logger.info(f"Excel document {document_id} - using direct URL without watermarking")
+                    # For Excel files, we'll use the direct URL
+                    preview_url = download_url
+                # Handle PDF, DOCX, TXT, and images with watermarking
+                elif document.document_type in ['application/pdf', 'application/docx', 'text/plain', 'text/csv', 'image/jpeg', 'image/png']:
                     logger.info(f"Processing document {document_id} for watermarking, type: {document.document_type}, size: {document.size} bytes")
                     import requests
                     import tempfile
@@ -1612,7 +1617,7 @@ def get_document_details(request, document_id):
                                 logger.error(f"Failed to watermark image for document {document_id}: {str(e)}")
                                 raise Exception(f"Failed to watermark image: {str(e)}")
                         else:
-                            # Handle documents (PDF, XLSX, etc.)
+                            # Handle documents (PDF, DOCX, etc.)
                             try:
                                 # Create temp files
                                 file_ext = '.pdf' if document.document_type == 'application/pdf' else '.tmp'
@@ -2373,4 +2378,61 @@ def unarchive_version(request, version_id):
         })
     except Exception as e:
         logger.error(f"Error unarchiving version {version_id}: {str(e)}")
-        return JsonResponse({'error': str(e)}, status=500) 
+        return JsonResponse({'error': str(e)}, status=500)
+
+@login_required
+def excel_data(request, document_id):
+    """Serve raw Excel file data for the spreadsheet viewer"""
+    try:
+        # Get the document
+        document = get_object_or_404(Document, id=document_id)
+        
+        # Check permissions
+        has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
+            document=document,
+            access_granted_user=request.user,
+            can_view=True
+        ).exists()
+        
+        has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
+        
+        if not (has_direct_access or has_business_access):
+            logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
+            return HttpResponse('Access denied', status=403)
+        
+        # Check if document is an Excel file
+        if not document.document_type in ['application/xlsx', 'application/xls']:
+            return HttpResponse('Not an Excel file', status=400)
+        
+        # Get the latest version
+        if not document.latest_version:
+            return HttpResponse('No version available', status=404)
+        
+        # Get the S3 URL
+        success, s3_url = generate_presigned_url(
+            document.latest_version.document_path,
+            expiration=3600,
+            file_name=document.document_name
+        )
+        
+        if not success:
+            logger.error(f"Failed to generate S3 URL for document {document_id}")
+            return HttpResponse('Failed to generate file URL', status=500)
+        
+        # Fetch the file from S3
+        import requests
+        response = requests.get(s3_url)
+        
+        if response.status_code != 200:
+            logger.error(f"Failed to fetch Excel file from S3: {response.status_code}")
+            return HttpResponse('Failed to fetch file from storage', status=500)
+        
+        # Return the raw file data
+        return HttpResponse(
+            response.content,
+            content_type=document.document_type
+        )
+        
+    except Exception as e:
+        logger.exception(f"Error serving Excel file for document {document_id}: {str(e)}")
+        return HttpResponse(f'Error: {str(e)}', status=500)

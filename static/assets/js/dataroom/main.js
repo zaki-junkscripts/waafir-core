@@ -941,7 +941,6 @@ $(function () {
 
   // Version handling functions - only define if not already defined in shared.js
   if (!window.showVersionHistory) {
-    console.log("Defining fallback version history functions in main.js");
     
     window.showVersionHistory = function (documentId) {
       console.log("Using fallback showVersionHistory from main.js");

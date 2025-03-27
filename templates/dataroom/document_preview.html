@@ -113,7 +113,6 @@
         }
 
         // Load document details - log the ID before making the request
-        console.log("Loading document with ID:", documentId);
         
         $.get(`/dataroom/document/${documentId}/details/`)
             .done(function(data) {
@@ -214,41 +213,120 @@
     function loadPreview(data, documentId) {
         const container = $('.document-preview-container');
         
-        if (data.watermarked_url) {
-            if (data.document_type && data.document_type.startsWith('image/')) {
-                container.html(`
-                    <style>
-                        ${!state.documentPermissions[documentId]?.canPrint ? `
-                            @media print {
-                                .document-preview-container { display: none !important; }
+        // Check if it's an Excel file
+        if (data.document_type && (data.document_type === 'application/xlsx')) {
+            // Create a container for the spreadsheet viewer
+            container.html(`
+                <style>
+                    ${!state.documentPermissions[documentId]?.canPrint ? `
+                        @media print {
+                            .document-preview-container { display: none !important; }
+                        }
+                    ` : ''}
+                </style>
+                <div id="spreadsheet-viewer" class="secure-pdf-viewer" style="width: 100%; height: 100%;"></div>
+            `);
+            
+            // Load the Excel file using SpreadsheetViewer
+            import('/static/spreadsheet-viewer/client-library/clientLibrary.js')
+                .then(module => {
+                    const { SpreadsheetViewer } = module;
+                    
+                    SpreadsheetViewer({
+                        container: document.getElementById('spreadsheet-viewer'),
+                        assetsUrl: '/static/spreadsheet-viewer/sv/index.html'
+                    })
+                    .then(instance => {
+                        instance.configure({
+                            licenseKey: 'evaluation'
+                        });
+                        
+                        // Use a dedicated endpoint for Excel files
+                        $.ajax({
+                            url: `/dataroom/document/${documentId}/excel-data/`,
+                            method: 'GET',
+                            xhrFields: {
+                                responseType: 'arraybuffer'
+                            },
+                            success: function(data) {
+                                const fileName = $('.document-name').text() || 'document.xlsx';
+                                instance.loadWorkbook(data, 0, fileName);
+                            },
+                            error: function(xhr, status, error) {
+                                console.error('Error fetching Excel file:', error);
+                                container.html(`
+                                    <div class="d-flex align-items-center justify-content-center h-100">
+                                        <div class="text-center text-muted">
+                                            <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
+                                            <h5>Error loading Excel file</h5>
+                                            <p class="mb-0">${error}</p>
+                                        </div>
+                                    </div>
+                                `);
                             }
-                        ` : ''}
-                    </style>
-                    <img src="${data.watermarked_url}" 
-                         style="max-width: 100%; max-height: 100%; object-fit: contain;"
-                         class="h-100 w-100"
-                         oncontextmenu="return false;">
-                `);
-            } else {
-                container.html(`
-                    <style>
-                        ${!state.documentPermissions[documentId]?.canPrint ? `
-                            @media print {
-                                .document-preview-container { display: none !important; }
-                            }
-                        ` : ''}
-                    </style>
-                    <iframe 
-                        src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}${!state.documentPermissions[documentId]?.canPrint ? '&print=false' : ''}&select=false&copy=false"
-                        style="width: 100%; height: 100%; border: none;"
-                        data-document-id="${documentId}"
-                        oncontextmenu="return false;"
-                        class="secure-pdf-viewer"
-                        allowfullscreen>
-                    </iframe>
-                `);
-            }
-        } else {
+                        });
+                    })
+                    .catch(error => {
+                        console.error('Error initializing SpreadsheetViewer:', error);
+                        container.html(`
+                            <div class="d-flex align-items-center justify-content-center h-100">
+                                <div class="text-center text-muted">
+                                    <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
+                                    <h5>Error initializing Excel viewer</h5>
+                                    <p class="mb-0">${error.message}</p>
+                                </div>
+                            </div>
+                        `);
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading SpreadsheetViewer module:', error);
+                    container.html(`
+                        <div class="d-flex align-items-center justify-content-center h-100">
+                            <div class="text-center text-muted">
+                                <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
+                                <h5>Error loading Excel viewer</h5>
+                                <p class="mb-0">Could not load the Excel viewer module</p>
+                            </div>
+                        </div>
+                    `);
+                });
+        } else if (data.document_type && data.document_type.startsWith('image/')) {
+            container.html(`
+                <style>
+                    ${!state.documentPermissions[documentId]?.canPrint ? `
+                        @media print {
+                            .document-preview-container { display: none !important; }
+                        }
+                    ` : ''}
+                </style>
+                <img src="${data.watermarked_url}" 
+                     style="max-width: 100%; max-height: 100%; object-fit: contain;"
+                     class="h-100 w-100"
+                     oncontextmenu="return false;">
+            `);
+        } else if (data.document_type === 'application/docx' ||
+                   data.document_type === 'text/plain' ||
+                   data.document_type === 'text/csv' ||
+                   data.document_type === 'application/pdf') {
+            container.html(`
+                <style>
+                    ${!state.documentPermissions[documentId]?.canPrint ? `
+                        @media print {
+                            .document-preview-container { display: none !important; }
+                        }
+                    ` : ''}
+                </style>
+                <iframe 
+                    src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}${!state.documentPermissions[documentId]?.canPrint ? '&print=false' : ''}&select=false&copy=false"
+                    style="width: 100%; height: 100%; border: none;"
+                    data-document-id="${documentId}"
+                    oncontextmenu="return false;"
+                    class="secure-pdf-viewer"
+                    allowfullscreen>
+                </iframe>
+            `);
+        }  else {
             container.html(`
                 <div class="d-flex align-items-center justify-content-center h-100">
                     <div class="text-center text-muted">
@@ -259,6 +337,7 @@
                 </div>
             `);
         }
+
     }
 
     // Function to handle print attempts
