@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "auditlog",
     "audit",
+    "django.contrib.humanize",
 ]
 
 MIDDLEWARE = [

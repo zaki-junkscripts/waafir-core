@@ -1,4 +1,5 @@
 {% load document_filters %}
+{% load humanize %}
 
 <div class="row">
     <!-- Transaction Overview -->
@@ -38,7 +39,7 @@
                     <div class="col-12 col-md-6">
                         <div class="p-3 border rounded-3">
                             <p class="text-muted mb-1">Target Size</p>
-                            <h6 class="mb-0 fw-bold">{{ transaction.currency }} {{ transaction.target_size|floatformat:2 }}</h6>
+                            <h6 class="mb-0 fw-bold">{{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}</h6>
                         </div>
                     </div>
                     <div class="col-12 col-md-6">
@@ -50,7 +51,7 @@
                     <div class="col-12 col-md-6">
                         <div class="p-3 border rounded-3">
                             <p class="text-muted mb-1">Total Commitment</p>
-                            <h6 class="mb-0">{{ transaction.currency }} {{ transaction.total_commitment_size|floatformat:2 }}</h6>
+                            <h6 class="mb-0">{{ transaction.currency }} {{ transaction.total_commitment_size|floatformat:2|intcomma }}</h6>
                         </div>
                     </div>
                     <div class="col-12">
@@ -60,7 +61,7 @@
                                 <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress_percentage|floatformat:0 }}%" aria-valuenow="{{ progress_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
                             </div>
                             <small class="text-muted mt-2 d-block">
-                                {{ transaction.total_commitment_size|floatformat:2 }} of {{ transaction.target_size|floatformat:2 }} {{ transaction.currency }}
+                                {{ transaction.total_commitment_size|floatformat:2|intcomma }} of {{ transaction.target_size|floatformat:2|intcomma }} {{ transaction.currency }}
                             </small>
                         </div>
                     </div>
