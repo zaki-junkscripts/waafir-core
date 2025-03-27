@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load humanize %}
 
 {% block title %}Transactions{% endblock %}
 
@@ -92,7 +93,7 @@
                                     </div>
                                 </td>
                                 <td class="py-3">
-                                    <span class="fw-semibold text-dark">{{ transaction.currency }} {{ transaction.target_size|floatformat:2 }}</span>
+                                    <span class="fw-semibold text-dark transaction-amount">{{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}</span>
                                 </td>
                                 <td class="py-3">{{ transaction.target_closing_date|date:"M d, Y" }}</td>
                                 <td class="py-3">
@@ -198,4 +199,28 @@
 
 {% block extra_js %}
 <script src="{% static 'js/transactions.js' %}"></script>
+<script>
+    // Format transaction amounts with commas
+    document.addEventListener('DOMContentLoaded', function() {
+        const amountElements = document.querySelectorAll('.transaction-amount');
+        
+        amountElements.forEach(function(element) {
+            const text = element.textContent;
+            // Find where the number starts (after the currency symbol)
+            const parts = text.split(' ');
+            if (parts.length >= 2) {
+                const currency = parts[0];
+                const amount = parseFloat(parts[1].replace(/,/g, ''));
+                
+                // Format number with commas
+                const formattedAmount = amount.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                
+                element.textContent = currency + ' ' + formattedAmount;
+            }
+        });
+    });
+</script>
 {% endblock %} 

@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load humanize %}
 
 {% block title %}Transaction Dashboard{% endblock %}
 
@@ -54,7 +55,7 @@
                     </div>
                     <div class="ms-3">
                         <p class="mb-1 text-muted">Total Transaction Value</p>
-                        <h4 class="mb-0 fw-bold">{{ total_transaction_value|floatformat:2 }} USD</h4>
+                        <h4 class="mb-0 fw-bold">{{ total_transaction_value|floatformat:2|intcomma }} USD</h4>
                     </div>
                 </div>
             </div>
@@ -111,7 +112,7 @@
                                         {% endif %}
                                     </span>
                                 </td>
-                                <td>{{ transaction.currency }} {{ transaction.target_size|floatformat:2 }}</td>
+                                <td>{{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}</td>
                                 <td>
                                     <span class="badge status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% else %}status-closed{% endif %}">
                                         {{ transaction.get_status_display }}

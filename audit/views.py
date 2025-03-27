@@ -355,8 +355,41 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         except Exception:
             return None
 
-class AuditLogView(LoginRequiredMixin, StartupOwnerRequiredMixin, TemplateView):
+class AuditLogView(LoginRequiredMixin, TemplateView):
     template_name = 'audit/audit_logs.html'
+    
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        
+        # Get active business profile from session
+        active_profile_id = request.session.get('active_business_profile_id')
+        if active_profile_id:
+            try:
+                # Get the active business profile
+                active_business_profile = UserBusinessProfile.objects.get(
+                    id=active_profile_id,
+                    user=request.user
+                )
+                # Check if user is owner of the active business profile
+                if active_business_profile.role != UserBusinessProfile.UserRole.OWNER:
+                    messages.error(request, "You must be a startup owner to access audit logs for this organization.")
+                    return HttpResponseRedirect(reverse('home'))
+            except UserBusinessProfile.DoesNotExist:
+                messages.error(request, "Active business profile not found.")
+                return HttpResponseRedirect(reverse('home'))
+        else:
+            # Check if user is a startup owner of any business
+            is_owner = UserBusinessProfile.objects.filter(
+                user=request.user,
+                role=UserBusinessProfile.UserRole.OWNER
+            ).exists()
+            
+            if not is_owner:
+                messages.error(request, "You must be a startup owner to access audit logs.")
+                return HttpResponseRedirect(reverse('home'))
+        
+        return super().dispatch(request, *args, **kwargs)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

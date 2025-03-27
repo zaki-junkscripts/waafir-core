@@ -6,7 +6,7 @@ from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from core.models import Document, DocumentAccess, CustomUser, Favorite, Dataroom
+from core.models import Document, DocumentAccess, CustomUser, Favorite, Dataroom, UserBusinessProfile
 from django.db.models import Exists, OuterRef
 import uuid
 import logging
@@ -135,8 +135,30 @@ class SharedWithMeView(APIView):
     permission_classes = [IsAuthenticated]
     
     def get(self, request, format=None):
-        # Check if user has completed onboarding
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        # Get active business profile from session
+        active_profile_id = request.session.get('active_business_profile_id')
+        
+        if active_profile_id:
+            try:
+                user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+                    id=active_profile_id,
+                    user=request.user
+                )
+            except UserBusinessProfile.DoesNotExist:
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fallback to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if user_business_profile:
+                    # Set this as active
+                    request.session['active_business_profile_id'] = str(user_business_profile.id)
+        else:
+            # Fallback to first profile if no active profile is set
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if user_business_profile:
+                # Set this as active
+                request.session['active_business_profile_id'] = str(user_business_profile.id)
         
         # If user has no business profile but has invitation info, let them proceed with onboarding
         if not user_business_profile and request.session.get('invitation_info'):
