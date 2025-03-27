@@ -1,4 +1,5 @@
 {% load document_filters %}
+{% load humanize %}
 
 <div class="row">
     <!-- Transaction Overview -->
@@ -38,7 +39,7 @@
                     <div class="col-12 col-md-6">
                         <div class="p-3 border rounded-3">
                             <p class="text-muted mb-1">Target Size</p>
-                            <h6 class="mb-0 fw-bold">{{ transaction.currency }} {{ transaction.target_size|floatformat:2 }}</h6>
+                            <h6 class="mb-0 fw-bold">{{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}</h6>
                         </div>
                     </div>
                     <div class="col-12 col-md-6">
@@ -50,7 +51,7 @@
                     <div class="col-12 col-md-6">
                         <div class="p-3 border rounded-3">
                             <p class="text-muted mb-1">Total Commitment</p>
-                            <h6 class="mb-0">{{ transaction.currency }} {{ transaction.total_commitment_size|floatformat:2 }}</h6>
+                            <h6 class="mb-0">{{ transaction.currency }} {{ transaction.total_commitment_size|floatformat:2|intcomma }}</h6>
                         </div>
                     </div>
                     <div class="col-12">
@@ -60,7 +61,7 @@
                                 <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress_percentage|floatformat:0 }}%" aria-valuenow="{{ progress_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
                             </div>
                             <small class="text-muted mt-2 d-block">
-                                {{ transaction.total_commitment_size|floatformat:2 }} of {{ transaction.target_size|floatformat:2 }} {{ transaction.currency }}
+                                {{ transaction.total_commitment_size|floatformat:2|intcomma }} of {{ transaction.target_size|floatformat:2|intcomma }} {{ transaction.currency }}
                             </small>
                         </div>
                     </div>
@@ -470,6 +471,101 @@
             </div>
         </div>
     </div>
+
+    <!-- Investor Commitments -->
+    <div class="col-12 mt-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h5 class="mb-0 fw-semibold">Investor Commitments</h5>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if transaction.access_permissions.exists %}
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Investor</th>
+                                <th>Company</th>
+                                <th>Commitment Amount</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for access in transaction.access_permissions.all %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                            <i class="bi bi-person" style="font-size: 18px;"></i>
+                                        </div>
+                                        <div>
+                                            {% if access.investor %}
+                                                <span class="fw-medium">{{ access.investor.owner.get_full_name }}</span>
+                                            {% else %}
+                                                <span class="fw-medium">Invited User</span>
+                                                <small class="text-muted d-block">{{ access.email }}</small>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if access.investor %}
+                                        <div class="d-flex align-items-center">
+                                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 32px; height: 32px;">
+                                                <i class="bi bi-building" style="font-size: 16px;"></i>
+                                            </div>
+                                            <span class="fw-medium">{{ access.investor.company_name }}</span>
+                                        </div>
+                                    {% else %}
+                                        <span class="text-muted">Pending Registration</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="fw-bold">{{ transaction.currency }} 0.00</span>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill px-3 py-2 {% if access.invitation_accepted %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                                        {% if access.invitation_accepted %}Active Investor{% else %}Invitation Pending{% endif %}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-light dropdown-toggle" type="button" id="dropdownMenuButton{{ access.id }}" data-bs-toggle="dropdown" aria-expanded="false">
+                                            Actions
+                                        </button>
+                                        <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton{{ access.id }}">
+                                            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#addCommitmentModal" data-investor-id="{% if access.investor %}{{ access.investor.id }}{% endif %}" data-investor-name="{% if access.investor %}{{ access.investor.company_name }}{% else %}{{ access.email }}{% endif %}">Add Commitment</a></li>
+                                            {% if not access.invitation_accepted %}
+                                            <li>
+                                                <form method="POST" action="{% url 'transaction-resend-invitation' transaction.id access.id %}" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="dropdown-item">Resend Invitation</button>
+                                                </form>
+                                            </li>
+                                            {% endif %}
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <div class="mb-3">
+                        <i class="bi bi-cash-stack text-muted" style="font-size: 48px;"></i>
+                    </div>
+                    <h6 class="fw-semibold">No Investors Invited</h6>
+                    <p class="text-muted mb-0">Use "Invite Investor" to add investors to this transaction.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Add Documents Modal -->
@@ -700,6 +796,53 @@ document.addEventListener('DOMContentLoaded', function() {
             };
         });
     }
+    
+    // Initialize Add Commitment Modal
+    const addCommitmentModal = document.getElementById('addCommitmentModal');
+    if (addCommitmentModal) {
+        addCommitmentModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const investorId = button.getAttribute('data-investor-id');
+            const investorName = button.getAttribute('data-investor-name');
+            
+            document.getElementById('commitmentInvestorId').value = investorId || '';
+            document.getElementById('investorName').value = investorName || 'Unknown Investor';
+        });
+        
+        // Handle form submission
+        const addCommitmentForm = document.getElementById('addCommitmentForm');
+        addCommitmentForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+            
+            // This is a placeholder - implement actual form submission in your backend
+            alert('This is a demo. In a real application, this would submit to your backend.');
+            
+            // For demonstration purposes, you might want to update the UI to show the commitment
+            const investorId = document.getElementById('commitmentInvestorId').value;
+            const amount = document.getElementById('commitmentAmount').value;
+            const statusSelect = document.getElementById('commitmentStatus');
+            const status = statusSelect.options[statusSelect.selectedIndex].text;
+            
+            // Find the row for this investor and update the commitment amount
+            if (investorId) {
+                const rows = document.querySelectorAll('tbody tr');
+                rows.forEach(row => {
+                    const actionButton = row.querySelector(`button[id="dropdownMenuButton${investorId}"]`);
+                    if (actionButton) {
+                        const amountCell = row.querySelector('td:nth-child(3) span');
+                        if (amountCell) {
+                            const currency = amountCell.textContent.split(' ')[0];
+                            amountCell.textContent = `${currency} ${parseFloat(amount).toFixed(2)}`;
+                        }
+                    }
+                });
+            }
+            
+            // Close the modal
+            const modal = bootstrap.Modal.getInstance(addCommitmentModal);
+            modal.hide();
+        });
+    }
 });
 </script>
 
@@ -729,6 +872,48 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                 </form>
             </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Commitment Modal -->
+<div class="modal fade" id="addCommitmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Investor Commitment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="addCommitmentForm" method="POST" action="#">
+                {% csrf_token %}
+                <input type="hidden" name="investor_id" id="commitmentInvestorId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="investorName" class="form-label">Investor</label>
+                        <input type="text" class="form-control" id="investorName" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label for="commitmentAmount" class="form-label">Commitment Amount ({{ transaction.currency }})</label>
+                        <input type="number" class="form-control" id="commitmentAmount" name="amount" min="0" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="commitmentStatus" class="form-label">Status</label>
+                        <select class="form-select" id="commitmentStatus" name="status">
+                            <option value="PENDING">Pending</option>
+                            <option value="CONFIRMED">Confirmed</option>
+                            <option value="REJECTED">Rejected</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="commitmentNotes" class="form-label">Notes (Optional)</label>
+                        <textarea class="form-control" id="commitmentNotes" name="notes" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Commitment</button>
+                </div>
+            </form>
         </div>
     </div>
 </div> 

@@ -10,7 +10,8 @@ window.state = {
     documentPermissions: {},
     currentDocumentId: null,
     currentDocumentName: null,
-    searchTimeout: null
+    searchTimeout: null,
+    versionToUnarchive: null // Track the version being unarchived
 };
 
 /**
@@ -74,25 +75,31 @@ function showNotification(message, type = 'error') {
  */
 function showUnarchiveConfirmation(itemId) {
     window.itemToUnarchive = itemId;
+    window.state.versionToUnarchive = null;
+    
+    // Update modal title and content
+    $("#unarchiveConfirmationModalLabel").text("Unarchive Document");
+    $(".modal-body p:first").text("Are you sure you want to unarchive this document? It will be restored to its original location in the dataroom.");
+    
+    // Show the checkbox for controlling version unarchive
+    $('#unarchive-options').removeClass('d-none');
+    
     const modal = new bootstrap.Modal("#unarchive-confirmation-modal");
     modal.show();
 }
 
 /**
  * Handle PDF viewer opening
- * @param {Event} e - The click event
  * @param {string} url - The URL of the document to view
  * @returns {boolean} - Whether to continue with default link behavior
  */
-function handleDocumentPreview(e, url) {
+function handleDocumentPreview(url) {
     // Check if this is a PDF file (based on URL)
     const isPdf = url.includes('/document/') && 
                   (url.toLowerCase().includes('.pdf') || 
                    url.includes('content-type=application%2Fpdf'));
     
     if (isPdf) {
-        e.preventDefault();
-        
         // Show loading notification
         showNotification("Loading document viewer...", "success");
         
@@ -111,27 +118,47 @@ function handleDocumentPreview(e, url) {
     }
     
     // For non-PDF files, continue with default behavior
+    window.location.href = url;
     return true;
 }
 
 /**
- * Confirm unarchive action and send request to server
+ * Show unarchive version confirmation modal
+ * @param {string|number} versionId - ID of the version to unarchive
  */
-function confirmUnarchive() {
-    if (!window.itemToUnarchive) return;
+function showUnarchiveVersionConfirmation(versionId) {
+    window.state.versionToUnarchive = versionId;
+    window.itemToUnarchive = null;
+    
+    // Update modal title and content
+    $("#unarchiveConfirmationModalLabel").text("Unarchive Version");
+    $(".modal-body p:first").text("Are you sure you want to unarchive this version? It will be restored and may become the current version of the document.");
+    
+    // Hide the checkbox for controlling version unarchive
+    $('#unarchive-options').addClass('d-none');
+    
+    const modal = new bootstrap.Modal("#unarchive-confirmation-modal");
+    modal.show();
+}
+
+/**
+ * Confirm unarchive version action and send request to server
+ */
+function confirmUnarchiveVersion() {
+    if (!window.state.versionToUnarchive) return;
 
     // Disable the unarchive button to prevent multiple submissions
     $('#unarchive-confirmation-modal button.btn-primary').prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...');
 
     $.ajax({
-        url: `/dataroom/document/${window.itemToUnarchive}/unarchive/`,
+        url: `/dataroom/version/${window.state.versionToUnarchive}/unarchive/`,
         method: "POST",
         headers: {
             "X-CSRFToken": getCookie("csrftoken"),
         },
         success: function(data) {
             if (data.success) {
-                showNotification("Item unarchived successfully!", "success");
+                showNotification("Version unarchived successfully!", "success");
                 
                 // Close the modal
                 try {
@@ -153,27 +180,87 @@ function confirmUnarchive() {
                 // Reload the page to refresh the list
                 setTimeout(() => location.reload(), 1000);
             } else if (data.error) {
-                // Show error message and re-enable the button
                 showNotification(data.error, "error");
                 $('#unarchive-confirmation-modal button.btn-primary').prop('disabled', false).text('Unarchive');
             }
         },
         error: function(xhr) {
-            // Show error and re-enable the button without reloading the page
-            const errorMessage = xhr.responseJSON?.error || "Failed to unarchive item";
+            const errorMessage = xhr.responseJSON?.error || "Failed to unarchive version";
             showNotification(errorMessage, "error");
             $('#unarchive-confirmation-modal button.btn-primary').prop('disabled', false).text('Unarchive');
-            
-            // Only close the modal if we explicitly need to, but keep it open on errors
-            // so users can try again
         },
         complete: function() {
-            // Clear the itemToUnarchive reference only if no error
             if (!$('#unarchive-confirmation-modal button.btn-primary').prop('disabled')) {
-                window.itemToUnarchive = null;
+                window.state.versionToUnarchive = null;
             }
         },
     });
+}
+
+// Edit the confirmUnarchive function to check which type of unarchive operation to perform
+function confirmUnarchive() {
+    if (window.itemToUnarchive) {
+        // This is a document unarchive
+        const unarchiveAllVersions = $('#unarchive-all-versions').is(':checked');
+        
+        // Disable the unarchive button to prevent multiple submissions
+        $('#unarchive-confirmation-modal button.btn-primary').prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...');
+
+        $.ajax({
+            url: `/dataroom/document/${window.itemToUnarchive}/unarchive/`,
+            method: "POST",
+            headers: {
+                "X-CSRFToken": getCookie("csrftoken"),
+            },
+            data: {
+                unarchive_all_versions: unarchiveAllVersions
+            },
+            success: function(data) {
+                if (data.success) {
+                    showNotification("Item unarchived successfully!", "success");
+                    
+                    // Close the modal
+                    try {
+                        const modal = bootstrap.Modal.getInstance(document.getElementById('unarchive-confirmation-modal'));
+                        if (modal) {
+                            modal.hide();
+                        } else {
+                            $('#unarchive-confirmation-modal').modal('hide');
+                        }
+                    } catch (e) {
+                        console.error("Error closing modal:", e);
+                    }
+                    
+                    // Force close with attribute and class removal as fallback
+                    $('#unarchive-confirmation-modal').removeClass('show').css('display', 'none');
+                    $('.modal-backdrop').remove();
+                    $('body').removeClass('modal-open').css('padding-right', '');
+                    
+                    // Reload the page to refresh the list
+                    setTimeout(() => location.reload(), 1000);
+                } else if (data.error) {
+                    // Show error message and re-enable the button
+                    showNotification(data.error, "error");
+                    $('#unarchive-confirmation-modal button.btn-primary').prop('disabled', false).text('Unarchive');
+                }
+            },
+            error: function(xhr) {
+                // Show error and re-enable the button without reloading the page
+                const errorMessage = xhr.responseJSON?.error || "Failed to unarchive item";
+                showNotification(errorMessage, "error");
+                $('#unarchive-confirmation-modal button.btn-primary').prop('disabled', false).text('Unarchive');
+            },
+            complete: function() {
+                // Clear the itemToUnarchive reference only if no error
+                if (!$('#unarchive-confirmation-modal button.btn-primary').prop('disabled')) {
+                    window.itemToUnarchive = null;
+                }
+            },
+        });
+    } else if (window.state.versionToUnarchive) {
+        // This is a version unarchive
+        confirmUnarchiveVersion();
+    }
 }
 
 // For PDF.js viewer iframe to window communication
@@ -184,21 +271,194 @@ window.addEventListener('message', function(e) {
     }
 });
 
+/**
+ * Fetch and display document version history
+ * @param {string} documentId - The ID of the document to fetch versions for
+ */
+function showVersionHistory(documentId) {
+    // Clear previous content
+    $('#version-history-table-body').empty();
+    
+    // Show loading spinner, hide content and errors
+    $('#version-history-loading').removeClass('d-none');
+    $('#version-history-content').addClass('d-none');
+    $('#version-history-error').addClass('d-none');
+    
+    // Set modal title with loading state
+    $('#versionHistoryModalLabel').text('Loading Document Version History...');
+    
+    // Open the modal
+    const modal = new bootstrap.Modal("#version-history-modal");
+    modal.show();
+    
+    // Fetch version history data
+    $.ajax({
+        url: `/dataroom/document/${documentId}/versions/`,
+        method: 'GET',
+        success: function(data) {
+            if (data.versions && data.versions.length > 0) {
+                // Update modal title with document name
+                $('#versionHistoryModalLabel').text(`Version History: ${data.document_name || 'Document'}`);
+                
+                // Populate the table
+                const tableBody = $('#version-history-table-body');
+                data.versions.forEach(function(version) {
+                    try {
+                        const rowHtml = `
+                            <tr class="${version.archived ? 'bg-light' : ''}">
+                                <td>v${version.version_number}</td>
+                                <td>${formatDate(version.upload_timestamp)}</td>
+                                <td>${formatFileSize(version.size)}</td>
+                                <td>${version.uploaded_by_name || 'Unknown user'}</td>
+                                <td>
+                                    ${version.is_current ? 
+                                        '<span class="badge bg-success">Current</span>' : 
+                                        ''}
+                                    ${version.archived ? 
+                                        '<span class="badge bg-secondary">Archived</span>' : 
+                                        '<span class="badge bg-primary">Active</span>'}
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex justify-content-center gap-2">
+                                        <a href="/dataroom/version/${version.id}/download/" class="btn btn-sm btn-outline-primary rounded-pill" data-bs-toggle="tooltip" title="Download">
+                                            <i class="bi bi-download"></i>
+                                        </a>
+                                        ${version.archived ? 
+                                            `<button type="button" class="btn btn-sm btn-outline-success rounded-pill unarchive-version-trigger" data-version-id="${version.id}" data-bs-toggle="tooltip" title="Unarchive Version">
+                                                <i class="bi bi-arrow-return-left"></i>
+                                            </button>` : 
+                                            ''}
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                        tableBody.append(rowHtml);
+                    } catch (err) {
+                        console.error("Error rendering version row:", err, version);
+                    }
+                });
+                
+                // Initialize tooltips for newly added buttons
+                const tooltipTriggerList = [].slice.call(document.querySelectorAll('#version-history-modal [data-bs-toggle="tooltip"]'));
+                tooltipTriggerList.map(function(tooltipTriggerEl) {
+                    return new bootstrap.Tooltip(tooltipTriggerEl);
+                });
+                
+                // Add listeners for unarchive buttons in the modal
+                $('#version-history-modal .unarchive-version-trigger').on('click', function() {
+                    try {
+                        const versionId = $(this).data('version-id');
+                        // Close the history modal
+                        bootstrap.Modal.getInstance(document.getElementById('version-history-modal')).hide();
+                        // Show unarchive confirmation
+                        showUnarchiveVersionConfirmation(versionId);
+                    } catch (err) {
+                        console.error("Error handling unarchive action:", err);
+                        showNotification("An error occurred. Please try again.", "error");
+                    }
+                });
+                
+                // Show content, hide loading
+                $('#version-history-loading').addClass('d-none');
+                $('#version-history-content').removeClass('d-none');
+            } else {
+                // No versions or error
+                showVersionHistoryError('No version history available for this document.');
+            }
+        },
+        error: function(xhr) {
+            // Handle error
+            const errorMessage = xhr.responseJSON?.error || 'Failed to load version history. Please try again later.';
+            showVersionHistoryError(errorMessage);
+            console.error("Version history error:", xhr);
+        }
+    });
+}
+
+/**
+ * Show error message in the version history modal
+ * @param {string} message - Error message to display
+ */
+function showVersionHistoryError(message) {
+    $('#version-history-loading').addClass('d-none');
+    $('#version-history-content').addClass('d-none');
+    $('#version-history-error-message').text(message);
+    $('#version-history-error').removeClass('d-none');
+    $('#versionHistoryModalLabel').text('Version History');
+}
+
+/**
+ * Format date for display
+ * @param {string} dateStr - ISO date string
+ * @returns {string} Formatted date
+ */
+function formatDate(dateStr) {
+    try {
+        if (!dateStr) return 'Unknown date';
+        
+        const date = new Date(dateStr);
+        if (isNaN(date.getTime())) return 'Invalid date';
+        
+        return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    } catch (err) {
+        console.error("Error formatting date:", err, dateStr);
+        return 'Date error';
+    }
+}
+
+/**
+ * Format file size for display
+ * @param {number} bytes - Size in bytes
+ * @returns {string} Formatted size
+ */
+function formatFileSize(bytes) {
+    if (bytes === 0 || bytes === null || bytes === undefined) return 'Unknown size';
+    
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
 // Document ready handler - initialize everything
-$(function() {
+$(document).ready(function() {
     // Initialize tooltips
     const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    const tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+    tooltipTriggerList.map(function (tooltipTriggerEl) {
         return new bootstrap.Tooltip(tooltipTriggerEl);
     });
-    
-    // Initialize unarchive triggers
-    $(".unarchive-trigger").on("click", function(e) {
+
+    // Document Preview Handler
+    $('.document-preview-link').on('click', function(e) {
         e.preventDefault();
-        const itemId = $(this).data("item-id");
+        handleDocumentPreview($(this).attr('href'));
+    });
+
+    // Regular Document/Folder Unarchive
+    $('.unarchive-trigger').on('click', function() {
+        const itemId = $(this).data('item-id');
         showUnarchiveConfirmation(itemId);
     });
-    
+
+    // Document Version Unarchive
+    $('.unarchive-version-trigger').on('click', function() {
+        const versionId = $(this).data('version-id');
+        showUnarchiveVersionConfirmation(versionId);
+    });
+
+    // View Version History
+    $('.view-history-btn').on('click', function() {
+        const documentId = $(this).data('document-id');
+        showVersionHistory(documentId);
+    });
+
     // Attach any common handlers from shared.js if needed
     if (typeof window.downloadDocument === 'function') {
         $('.download-document-btn').on('click', function() {
@@ -206,12 +466,6 @@ $(function() {
             window.downloadDocument(documentId);
         });
     }
-    
-    // Override document preview links
-    $(document).on('click', '.document-preview-link', function(e) {
-        const url = $(this).attr('href');
-        return handleDocumentPreview(e, url);
-    });
-    
+
     console.log("Archived files page initialized successfully");
 }); 
