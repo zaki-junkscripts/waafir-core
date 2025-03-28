@@ -1394,7 +1394,7 @@ $(function () {
 
   function getCurrentPath() {
     const urlParams = new URLSearchParams(window.location.search);
-    return urlParams.get("path") || "";
+    return urlParams.get("path") || "/";
   }
 
   // Initialize components

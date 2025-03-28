@@ -291,23 +291,63 @@ def dataroom_view(request):
 def create_folder(request):
     """Create a new folder in the dataroom"""
     if request.method != 'POST':
+        logger.warning(f"Method not allowed: {request.method}")
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     
     folder_name = request.POST.get('name', '').strip()
     parent_path = request.POST.get('parent_path', '/').strip()
     
+    logger.info(f"Create folder request: name='{folder_name}', parent_path='{parent_path}'")
+    
     if not folder_name:
+        logger.warning("Folder name is empty")
         return JsonResponse({'error': 'Folder name is required'}, status=400)
     
-    business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    if not business_profile:
+    # Get active business profile from session
+    active_profile_id = request.session.get('active_business_profile_id')
+    logger.info(f"Active business profile ID from session: {active_profile_id}")
+    
+    if active_profile_id:
+        try:
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+                id=active_profile_id,
+                user=request.user
+            )
+            logger.info(f"Using active profile: {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
+        except UserBusinessProfile.DoesNotExist:
+            logger.warning(f"Active profile {active_profile_id} not found, falling back to first profile")
+            # Clear invalid session data
+            if 'active_business_profile_id' in request.session:
+                del request.session['active_business_profile_id']
+            # Fallback to first profile
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if user_business_profile:
+                logger.info(f"Fallback profile: {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
+    else:
+        # Fallback to first profile if no active profile is set
+        logger.info("No active profile set, using first profile")
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile:
+            logger.info(f"First profile: {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
+    
+    if not user_business_profile:
+        logger.warning(f"No business profile found for user {request.user.email}")
         return JsonResponse({'error': 'No business profile found'}, status=404)
     
     # Check if user has permission to create folders (Owners, Admins, Editors)
-    if not can_modify_documents(request.user, business_profile.business_profile):
+    has_permission = can_modify_documents(request.user, user_business_profile.business_profile)
+    logger.info(f"User has permission to modify documents: {has_permission}")
+    
+    if not has_permission:
+        logger.warning(f"Permission denied for user {request.user.email} with role {user_business_profile.role}")
         raise PermissionDenied("You don't have permission to create folders. Only Owners, Admins, and Editors can create folders.")
     
-    dataroom = business_profile.business_profile.dataroom
+    try:
+        dataroom = user_business_profile.business_profile.dataroom
+        logger.info(f"Found dataroom: {dataroom.name} (ID: {dataroom.id})")
+    except Exception as e:
+        logger.error(f"Error retrieving dataroom: {str(e)}")
+        return JsonResponse({'error': 'Dataroom not found'}, status=404)
     
     # Find parent folder
     parent_folder = None
@@ -318,15 +358,20 @@ def create_folder(request):
             is_folder=True
         ).first()
         if not parent_folder:
+            logger.warning(f"Parent folder with path '{parent_path}' not found")
             return JsonResponse({'error': 'Parent folder not found'}, status=404)
+        logger.info(f"Found parent folder: {parent_folder.document_name} (ID: {parent_folder.id})")
     
     # Check if folder already exists in the same parent
-    if Document.objects.filter(
+    existing_folder = Document.objects.filter(
         dataroom=dataroom,
         parent=parent_folder,
         document_name=folder_name,
         is_folder=True
-    ).exists():
+    ).exists()
+    
+    if existing_folder:
+        logger.warning(f"Folder '{folder_name}' already exists in parent path '{parent_path}'")
         return JsonResponse({'error': 'Folder already exists'}, status=400)
     
     # Create folder document
@@ -339,6 +384,8 @@ def create_folder(request):
             parent=parent_folder,
             document_type='folder'
         )
+        
+        logger.info(f"Successfully created folder: {folder.document_name} (ID: {folder.id}), path: {folder.document_path}")
         
         return JsonResponse({
             'id': str(folder.id),
