@@ -490,7 +490,6 @@
                                 <th>Company</th>
                                 <th>Commitment Amount</th>
                                 <th>Status</th>
-                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -530,24 +529,6 @@
                                     <span class="badge rounded-pill px-3 py-2 {% if access.invitation_accepted %}bg-success{% else %}bg-warning text-dark{% endif %}">
                                         {% if access.invitation_accepted %}Active Investor{% else %}Invitation Pending{% endif %}
                                     </span>
-                                </td>
-                                <td>
-                                    <div class="dropdown">
-                                        <button class="btn btn-sm btn-light dropdown-toggle" type="button" id="dropdownMenuButton{{ access.id }}" data-bs-toggle="dropdown" aria-expanded="false">
-                                            Actions
-                                        </button>
-                                        <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton{{ access.id }}">
-                                            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#addCommitmentModal" data-investor-id="{% if access.investor %}{{ access.investor.id }}{% endif %}" data-investor-name="{% if access.investor %}{{ access.investor.company_name }}{% else %}{{ access.email }}{% endif %}">Add Commitment</a></li>
-                                            {% if not access.invitation_accepted %}
-                                            <li>
-                                                <form method="POST" action="{% url 'transaction-resend-invitation' transaction.id access.id %}" class="d-inline">
-                                                    {% csrf_token %}
-                                                    <button type="submit" class="dropdown-item">Resend Invitation</button>
-                                                </form>
-                                            </li>
-                                            {% endif %}
-                                        </ul>
-                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}
