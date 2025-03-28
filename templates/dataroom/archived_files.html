@@ -122,18 +122,18 @@
                                             <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
                                             </a>
                                             {% if not document.is_folder %}
-                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" data-document-id="{{ document.id }}" data-bs-toggle="tooltip" title="View Version History">
+                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center view-history-btn" style="width: 32px; height: 32px;" data-document-id="{{ document.id }}" data-bs-toggle="tooltip" title="View Version History">
                                                     <i class="bi bi-clock-history" style="font-size: 14px;"></i>
                                                 </button>
                                             {% endif %}
                                             {% if document.is_full_document %}
                                                 <!-- Full document unarchive -->
-                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" data-item-id="{{ document.id }}" data-bs-toggle="tooltip" title="Unarchive Document">
+                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center unarchive-trigger" style="width: 32px; height: 32px;" data-item-id="{{ document.id }}" data-bs-toggle="tooltip" title="Unarchive Document">
                                                     <i class="bi bi-archive" style="font-size: 16px;"></i>
                                                 </button>
                                             {% else %}
                                                 <!-- Version unarchive -->
-                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;" data-version-id="{{ document.archived_version.id }}" data-bs-toggle="tooltip" title="Unarchive Version">
+                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center unarchive-version-trigger" style="width: 32px; height: 32px;" data-version-id="{{ document.archived_version.id }}" data-bs-toggle="tooltip" title="Unarchive Version">
                                                     <i class="bi bi-archive" style="font-size: 16px;"></i>
                                                 </button>
                                             {% endif %}

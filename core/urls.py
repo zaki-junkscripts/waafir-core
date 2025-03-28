@@ -133,6 +133,7 @@ urlpatterns = [
     path('transactions/<int:pk>/deactivate/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
     path('transactions/<int:pk>/activate/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
     path('transactions/<int:pk>/add-documents/', TransactionViewSet.as_view({'post': 'add_documents'}), name='transaction-add-documents'),
+    path('transactions/<int:pk>/upload-documents/', TransactionViewSet.as_view({'post': 'upload_documents'}), name='transaction-upload-documents'),
     path('transactions/<int:pk>/remove-document/<str:doc_id>/', TransactionViewSet.as_view({'post': 'remove_document'}), name='transaction-remove-document'),
     path('transactions/<int:pk>/document/<uuid:document_id>/preview/', TransactionViewSet.as_view({'get': 'preview_document'}), name='transaction-document-preview'),
     path('transactions/<int:pk>/search_investors/', TransactionViewSet.as_view({'get': 'search_investors'}), name='transaction-search-investors'),

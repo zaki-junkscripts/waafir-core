@@ -15,7 +15,7 @@ from django.conf import settings
 import uuid
 from core.models import (
     Transaction, BusinessProfile, Document, TransactionDocument,
-    TransactionAccess
+    TransactionAccess, DocumentVersion
 )
 from core.serializers.transaction_serializer import TransactionSerializer
 from core.permissions import IsStartupOwner, CanModifyTransactionAttributes
@@ -25,6 +25,8 @@ from rest_framework.renderers import JSONRenderer, TemplateHTMLRenderer
 import logging
 from ..utils.theme import get_theme_context
 from ..permissions import can_modify_transaction_attributes, can_manage_transaction_documents
+from django.core.files.storage import default_storage
+from ..utils.s3_utils import upload_dataroom_file_to_s3
 
 logger = logging.getLogger(__name__)
 
@@ -363,6 +365,168 @@ class TransactionViewSet(viewsets.ModelViewSet):
         
         return Response({
             'message': f'{added_count} item(s) added to transaction',
+            'added_count': added_count
+        })
+
+    @action(detail=True, methods=['post'])
+    def upload_documents(self, request, pk=None):
+        """Upload new files to dataroom and add them to transaction"""
+        transaction = self.get_object()
+        
+        # Debug logging
+        logger.info(f"upload_documents called for transaction {pk}")
+        logger.info(f"Request method: {request.method}")
+        logger.info(f"Content type: {request.content_type}")
+        logger.info(f"POST data: {request.POST}")
+        logger.info(f"FILES data: {request.FILES}")
+        
+        # Check if user can manage transaction documents (owners, admins, editors)
+        if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'You do not have permission to upload documents to this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Get target folder
+        target_folder_id = request.POST.get('target_folder', '')
+        target_folder = None
+        
+        logger.info(f"Target folder ID: {target_folder_id}")
+        
+        if target_folder_id:
+            try:
+                target_folder = Document.objects.get(
+                    id=target_folder_id,
+                    is_folder=True,
+                    dataroom__business_profile=transaction.startup
+                )
+                logger.info(f"Found target folder: {target_folder.document_name}")
+            except Document.DoesNotExist:
+                logger.error(f"Target folder {target_folder_id} not found")
+                if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                    messages.error(request, 'Selected folder not found.')
+                    return redirect('transaction-detail', pk=transaction.pk)
+                return Response({'error': 'Selected folder not found'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Handle uploaded files
+        files = request.FILES.getlist('files')
+        
+        logger.info(f"Number of files: {len(files)}")
+        for file in files:
+            logger.info(f"File: {file.name}, Size: {file.size}")
+        
+        if not files:
+            logger.warning("No files found in the request")
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'No files were uploaded.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'No files were uploaded'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Process the files
+        dataroom = transaction.startup.dataroom
+        added_count = 0
+        
+        for file in files:
+            try:
+                # Get file extension and determine document type
+                file_ext = file.name.split('.')[-1].lower() if '.' in file.name else ''
+                
+                # Map common file extensions to simplified types
+                doc_type = {
+                    'xlsx': 'application/xlsx',
+                    'xls': 'application/xlsx',
+                    'docx': 'application/docx',
+                    'doc': 'application/docx',
+                    'txt': 'text/plain',
+                    'csv': 'text/csv',
+                    'pdf': 'application/pdf',
+                    'png': 'image/png',
+                    'jpg': 'image/jpeg',
+                    'jpeg': 'image/jpeg'
+                }.get(file_ext, file.content_type if hasattr(file, 'content_type') else 'application/octet-stream')
+                
+                # Create the document record
+                document = Document.objects.create(
+                    dataroom=dataroom,
+                    document_name=file.name,
+                    document_type=doc_type,
+                    size=file.size,
+                    owner=request.user,
+                    parent=target_folder
+                )
+                
+                # Set the document path (will be done automatically in save method)
+                document.save()
+                
+                # Upload the file to storage (implement as needed)
+                # For simplicity, we'll assume direct file storage
+                # In production, you'd want to use something like S3 storage
+                try:
+                    # Create the initial document version
+                    # Upload the file to S3 with proper folder structure
+                    business_profile = transaction.startup
+                    
+                    # Get document path based on parent hierarchy
+                    document_path = document.document_path
+                    
+                    # Upload file to S3
+                    success, s3_url = upload_dataroom_file_to_s3(
+                        file,
+                        business_profile.user_profile_type,
+                        str(business_profile.id),
+                        str(dataroom.id),
+                        document_path
+                    )
+                    
+                    if not success:
+                        raise Exception(f"Failed to upload file to S3: {s3_url}")
+                    
+                    # Create the version with the S3 URL
+                    version = DocumentVersion.objects.create(
+                        document=document,
+                        uploaded_by=request.user,
+                        document_path=s3_url,  # Use the S3 URL returned from upload function
+                        version_number=1,
+                        archived=False
+                    )
+                    
+                    # Update document with latest version
+                    document.latest_version = version
+                    document.save()
+                    
+                    # Link to transaction
+                    TransactionDocument.objects.create(
+                        transaction=transaction,
+                        document=document,
+                        uploaded_by=request.user,
+                        version=1,
+                        is_latest=True
+                    )
+                    
+                    added_count += 1
+                    logger.info(f"Successfully uploaded and added document: {file.name}")
+                except Exception as e:
+                    logger.error(f"Error processing document version for {file.name}: {str(e)}", exc_info=True)
+                    # If an error occurs with the version, delete the document to avoid orphaned records
+                    try:
+                        document.delete()
+                    except Exception:
+                        pass
+            except Exception as e:
+                logger.error(f"Error processing file {file.name}: {str(e)}")
+        
+        logger.info(f"Total files added: {added_count}")
+        
+        if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+            if added_count > 0:
+                messages.success(request, f'{added_count} file(s) uploaded and added to transaction successfully.')
+            else:
+                messages.error(request, 'Failed to upload files. Please try again.')
+            
+            return redirect('transaction-detail', pk=transaction.pk)
+        
+        return Response({
+            'message': f'{added_count} file(s) uploaded and added to transaction',
             'added_count': added_count
         })
 
@@ -1075,6 +1239,14 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     'all_folder_documents': all_folder_documents,
                     'existing_document_ids': existing_document_ids,
                 })
+                
+                # Get all folders for the upload form dropdown
+                all_folders = Document.objects.filter(
+                    dataroom=transaction.startup.dataroom,
+                    is_folder=True
+                ).order_by('document_name')
+                
+                context['all_folders'] = all_folders
             
         except Exception as e:
             logger.error(f"Error processing documents for transaction {transaction.id}: {str(e)}", exc_info=True)
