@@ -131,6 +131,12 @@ $(document).ready(function() {
             }, 500);
         });
         
+        // Clear description search
+        $('#descriptionSearch').val('').addClass('highlight-reset');
+        setTimeout(() => {
+            $('#descriptionSearch').removeClass('highlight-reset');
+        }, 500);
+        
         // Special handling for Select2
         if ($('#userId').length) {
             $('#userId').val(null).trigger('change');
@@ -307,6 +313,12 @@ $(document).ready(function() {
             content_type: $('#contentType').val(),
             action: $('#action').val()
         });
+
+        // Add description search if entered
+        const descriptionSearch = $('#descriptionSearch').val();
+        if (descriptionSearch && descriptionSearch.trim() !== '') {
+            params.append('description_search', descriptionSearch.trim());
+        }
 
         // Add business profile if selected (for startup owners)
         const businessProfileId = $('#businessProfile').val();
