@@ -24,6 +24,10 @@ User = get_user_model()
 def login_view(request):
     # If the user is already authenticated, redirect them to home page
     if request.user.is_authenticated:
+        # Check if this is an admin login
+        next_url = request.GET.get('next', None)
+        if next_url and next_url.startswith('/admin/'):
+            return redirect(next_url)
         return redirect('home')
     
     next_url = request.GET.get('next', None)
