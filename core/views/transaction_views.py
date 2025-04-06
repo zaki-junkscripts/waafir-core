@@ -1223,7 +1223,8 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 
                 # Get available documents (not already in transaction)
                 available_documents = base_query.filter(
-                    is_folder=False
+                    is_folder=False,
+                    archived=False
                 ).exclude(
                     id__in=existing_document_ids
                 ).order_by('document_name')
