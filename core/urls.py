@@ -93,6 +93,7 @@ urlpatterns = [
     # Temporarily commenting out URLs with non-existent view functions
     # path('dataroom/folder/<uuid:folder_id>/', dataroom.folder_view, name='folder_view'),
     path('dataroom/document/upload/', dataroom.upload_document, name='upload_document'),
+    path('dataroom/document/update-transactions/', dataroom.update_transactions, name='update_transactions'),
     path('dataroom/folder/create/', dataroom.create_folder, name='create_folder'),
     # path('dataroom/document/create/', dataroom.create_document, name='create_document'),
     path('dataroom/document/<uuid:document_id>/download/', dataroom.download_document, name='download_document'),

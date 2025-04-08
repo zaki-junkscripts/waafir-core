@@ -28,6 +28,34 @@ from core.models.user_business_profile import UserBusinessProfile
 
 logger = logging.getLogger(__name__)
 
+def get_document_transaction_links(document, document_id):
+    """
+    Get transaction links for a document.
+    
+    Args:
+        document: The document object
+        document_id: The document ID (for logging)
+        
+    Returns:
+        list: A list of transaction links associated with the document
+    """
+    transaction_links = []
+    
+    transaction_documents = TransactionDocument.objects.filter(document=document).select_related('transaction')
+    if transaction_documents.exists():
+        for td in transaction_documents:
+            try:
+                transaction_links.append({
+                    'transaction_id': str(td.transaction.id),
+                    'transaction_name': f"Transaction {td.transaction.id} - {td.transaction.startup.company_name}",
+                    'version': td.version
+                })
+            except Exception as e:
+                logger.error(f"Error processing transaction link for document {document_id}: {str(e)}")
+    
+    logger.info(f"Found {len(transaction_links)} transaction links for document {document_id}")
+    return transaction_links
+
 def ensure_dataroom_exists(business_profile):
     """Ensure a dataroom exists for the business profile"""
     try:
@@ -408,7 +436,30 @@ def upload_document(request):
     file = request.FILES['file']
     parent_path = request.POST.get('parent_path', '/').strip()
     
-    business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    # Get active business profile from session
+    active_profile_id = request.session.get('active_business_profile_id')
+    if active_profile_id:
+        try:
+            business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+                id=active_profile_id,
+                user=request.user
+            )
+        except UserBusinessProfile.DoesNotExist:
+            # Clear invalid session data
+            if 'active_business_profile_id' in request.session:
+                del request.session['active_business_profile_id']
+            # Fallback to first profile
+            business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if business_profile:
+                # Set this as active
+                request.session['active_business_profile_id'] = str(business_profile.id)
+    else:
+        # Fallback to first profile if no active profile is set
+        business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if business_profile:
+            # Set this as active
+            request.session['active_business_profile_id'] = str(business_profile.id)
+    
     if not business_profile:
         return JsonResponse({'error': 'No business profile found'}, status=404)
     
@@ -488,6 +539,60 @@ def upload_document(request):
         
         existing_document.save()
         
+        # Check if document is linked to any transactions
+        transactions = get_document_transaction_links(existing_document, str(existing_document.id))
+        
+        # If document is linked to transactions and this is a normal POST request
+        # Return transaction info so the frontend can ask user how to update
+        if transactions and not request.POST.get('update_transactions'):
+            logger.info(f"Document {existing_document.id} is linked to {len(transactions)} transactions: {transactions}")
+            
+            return JsonResponse({
+                'id': str(existing_document.id),
+                'name': existing_document.document_name,
+                'path': existing_document.document_path,
+                'type': existing_document.document_type,
+                'size': existing_document.size,
+                'version': version.version_number,
+                'has_transactions': True,
+                'transactions': transactions,
+                'document_id': str(existing_document.id)
+            })
+        
+        # If update_transactions parameter is provided, handle transaction updates
+        if request.POST.get('update_transactions'):
+            update_type = request.POST.get('update_type', 'none')
+            logger.info(f"Processing transaction updates for document {existing_document.id} with update_type: {update_type}")
+            
+            # Get all transaction documents linked to this document
+            transaction_documents = TransactionDocument.objects.filter(document=existing_document)
+            logger.info(f"Found {transaction_documents.count()} transaction documents to potentially update")
+            
+            if update_type == 'all':
+                # Update version in all linked transactions
+                try:
+                    updated_count = transaction_documents.update(version=version.version_number)
+                    logger.info(f"Updated version to {version.version_number} for all {updated_count} transaction documents")
+                except Exception as e:
+                    logger.error(f"Error updating all transaction documents: {str(e)}")
+            elif update_type == 'selected':
+                # Update only selected transactions
+                selected_transaction_ids = request.POST.getlist('selected_transactions[]')
+                logger.info(f"Selected transactions to update: {selected_transaction_ids}")
+                
+                if selected_transaction_ids:
+                    try:
+                        updated_count = transaction_documents.filter(
+                            transaction_id__in=selected_transaction_ids
+                        ).update(version=version.version_number)
+                        logger.info(f"Updated version to {version.version_number} for {updated_count} selected transaction documents")
+                    except Exception as e:
+                        logger.error(f"Error updating selected transaction documents: {str(e)}")
+                else:
+                    logger.warning("Selected transactions update requested but no transaction IDs were provided")
+            else:
+                logger.warning(f"Unknown update_type: {update_type}, no transaction documents were updated")
+        
         return JsonResponse({
             'id': str(existing_document.id),
             'name': existing_document.document_name,
@@ -560,50 +665,7 @@ def upload_document(request):
     document.latest_version = version
     document.save()
 
-    # Check if document is linked to any transactions (for existing documents that are being replaced)
-    from core.models.transaction.transaction_document import TransactionDocument
-    if existing_document:
-        transaction_documents = TransactionDocument.objects.filter(document=existing_document)
-        
-        # If document is linked to transactions and this is a normal POST request
-        # Return transaction info so the frontend can ask user how to update
-        if transaction_documents.exists() and not request.POST.get('update_transactions'):
-            transactions = [
-                {
-                    'id': str(td.transaction.id),
-                    'name': f"Transaction {td.transaction.id} - {td.transaction.startup.company_name}"
-                } for td in transaction_documents
-            ]
-            
-            logger.info(f"Document {existing_document.id} is linked to {len(transactions)} transactions: {transactions}")
-            
-            return JsonResponse({
-                'id': str(existing_document.id),
-                'name': existing_document.document_name,
-                'path': existing_document.document_path,
-                'type': existing_document.document_type,
-                'size': existing_document.size,
-                'version': version.version_number,
-                'has_transactions': True,
-                'transactions': transactions,
-                'document_id': str(existing_document.id)
-            })
-        
-        # If update_transactions parameter is provided, handle transaction updates
-        if request.POST.get('update_transactions'):
-            update_type = request.POST.get('update_type', 'none')
-            
-            if update_type == 'all':
-                # Update version in all linked transactions
-                transaction_documents.update(version=version.version_number)
-            elif update_type == 'selected':
-                # Update only selected transactions
-                selected_transaction_ids = request.POST.getlist('selected_transactions[]')
-                if selected_transaction_ids:
-                    transaction_documents.filter(
-                        transaction_id__in=selected_transaction_ids
-                    ).update(version=version.version_number)
-    
+    # Remove duplicate transaction check for existing_document as it's already handled above
     return JsonResponse({
         'id': str(document.id),
         'name': document.document_name,
@@ -721,12 +783,8 @@ def upload_new_version(request, document_id):
     # If document is linked to transactions and this is a normal POST request
     # Return transaction info so the frontend can ask user how to update
     if transaction_documents.exists() and not request.POST.get('update_transactions'):
-        transactions = [
-            {
-                'id': str(td.transaction.id),
-                'name': f"Transaction {td.transaction.id} - {td.transaction.startup.company_name}"
-            } for td in transaction_documents
-        ]
+        # Use the get_document_transaction_links function to get transaction links
+        transactions = get_document_transaction_links(document, str(document.id))
         
         logger.info(f"Document {document.id} is linked to {len(transactions)} transactions: {transactions}")
         
@@ -743,26 +801,44 @@ def upload_new_version(request, document_id):
     # If update_transactions parameter is provided, handle transaction updates
     if request.POST.get('update_transactions'):
         update_type = request.POST.get('update_type', 'none')
+        logger.info(f"Processing transaction updates for document {document.id} with update_type: {update_type}")
         
         if update_type == 'all':
             # Update version in all linked transactions
-            transaction_documents.update(version=version.version_number)
+            try:
+                updated_count = transaction_documents.update(version=version.version_number)
+                logger.info(f"Updated version to {version.version_number} for all {updated_count} transaction documents")
+            except Exception as e:
+                logger.error(f"Error updating all transaction documents: {str(e)}")
         elif update_type == 'selected':
             # Update only selected transactions
             selected_transaction_ids = request.POST.getlist('selected_transactions[]')
+            logger.info(f"Selected transactions to update: {selected_transaction_ids}")
+            
             if selected_transaction_ids:
-                transaction_documents.filter(
-                    transaction_id__in=selected_transaction_ids
-                ).update(version=version.version_number)
+                try:
+                    updated_count = transaction_documents.filter(
+                        transaction_id__in=selected_transaction_ids
+                    ).update(version=version.version_number)
+                    logger.info(f"Updated version to {version.version_number} for {updated_count} selected transaction documents")
+                except Exception as e:
+                    logger.error(f"Error updating selected transaction documents: {str(e)}")
+            else:
+                logger.warning("Selected transactions update requested but no transaction IDs were provided")
+        else:
+            logger.warning(f"Unknown update_type: {update_type}, no transaction documents were updated")
     # If no explicit update_transactions parameter, but we're not asking for confirmation,
     # auto-update all transaction documents to use the latest version for consistency
     elif not transaction_documents.exists():
         # No transactions linked, nothing to update
-        pass
+        logger.debug(f"No transactions linked to document {document.id}, nothing to update")
     else:
         # Auto-update all transaction documents to the latest version
-        transaction_documents.update(version=version.version_number)
-        logger.info(f"Auto-updated version number to {version.version_number} for {transaction_documents.count()} transaction documents linked to document {document.id}")
+        try:
+            updated_count = transaction_documents.update(version=version.version_number)
+            logger.info(f"Auto-updated version number to {version.version_number} for {updated_count} transaction documents linked to document {document.id}")
+        except Exception as e:
+            logger.error(f"Error auto-updating transaction documents: {str(e)}")
     
     return JsonResponse({
         'version': version.version_number,
@@ -1775,12 +1851,16 @@ def get_document_details(request, document_id):
 
         logger.debug(f"Security settings for document {document_id}: {security_settings}")
 
+        # Get transaction links for this document
+        transaction_links = get_document_transaction_links(document, document_id)
+        
         response_data = {
             'id': str(document.id),
             'name': document.document_name,
             'document_type': document.document_type,
             'size': document.size,
             'version': document.current_version,
+            'latest_version': document.latest_version.version_number if document.latest_version else None,
             'last_modified': document.updated_at.isoformat() if document.updated_at else None,
             'preview_url': preview_url,  # S3 URL for download
             'watermarked_url': watermarked_url,  # Temporary URL for viewing
@@ -1803,7 +1883,9 @@ def get_document_details(request, document_id):
                 access_granted_user=request.user,
                 can_print=True
             ).exists(),
-            'security_settings': security_settings
+            'security_settings': security_settings,
+            'transaction_links': transaction_links,  # Add transaction links to the response
+            'has_transactions': len(transaction_links) > 0
         }
 
         logger.info(f"Sending document details for {document_id} with security settings enabled: " +
@@ -2483,3 +2565,82 @@ def excel_data(request, document_id):
     except Exception as e:
         logger.exception(f"Error serving Excel file for document {document_id}: {str(e)}")
         return HttpResponse(f'Error: {str(e)}', status=500)
+
+@login_required(login_url='login')
+def update_transactions(request):
+    """Update transaction document references without requiring a new file upload"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    # Get document ID
+    document_id = request.POST.get('document_id')
+    if not document_id:
+        return JsonResponse({'error': 'Document ID is required'}, status=400)
+    
+    # Get the document
+    try:
+        document = Document.objects.get(id=document_id)
+    except Document.DoesNotExist:
+        return JsonResponse({'error': 'Document not found'}, status=404)
+    
+    # Check permissions
+    is_owner = document.owner == request.user
+    has_direct_access = DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=request.user,
+        can_edit=True
+    ).exists()
+    
+    has_role_permission = can_modify_documents(request.user, document.dataroom.business_profile)
+    
+    if not (is_owner or has_direct_access or has_role_permission):
+        return JsonResponse({'error': 'You do not have permission to update this document'}, status=403)
+    
+    # Get update type
+    update_type = request.POST.get('update_type', 'none')
+    
+    # If update type is none, just return success
+    if update_type == 'none':
+        return JsonResponse({'success': True, 'message': 'No transactions were updated'})
+    
+    # Get the latest version
+    latest_version = document.latest_version
+    if not latest_version:
+        return JsonResponse({'error': 'Document has no versions'}, status=400)
+    
+    # Get transaction documents
+    transaction_documents = TransactionDocument.objects.filter(document=document)
+    if not transaction_documents.exists():
+        return JsonResponse({'success': True, 'message': 'No transactions found for this document'})
+    
+    try:
+        # Update based on update type
+        if update_type == 'all':
+            # Update all transaction documents with latest version
+            updated_count = transaction_documents.update(version=latest_version.version_number)
+            logger.info(f"Updated version to {latest_version.version_number} for all {updated_count} transaction documents")
+            return JsonResponse({
+                'success': True, 
+                'message': f'Updated version for {updated_count} transaction documents'
+            })
+        elif update_type == 'selected':
+            # Update only selected transactions
+            selected_transaction_ids = request.POST.getlist('selected_transactions[]')
+            if not selected_transaction_ids:
+                return JsonResponse({'error': 'No transactions selected'}, status=400)
+            
+            # Update only the selected transaction documents
+            updated_count = transaction_documents.filter(
+                transaction_id__in=selected_transaction_ids
+            ).update(version=latest_version.version_number)
+            
+            logger.info(f"Updated version to {latest_version.version_number} for {updated_count} selected transaction documents")
+            return JsonResponse({
+                'success': True, 
+                'message': f'Updated version for {updated_count} transaction documents'
+            })
+        else:
+            return JsonResponse({'error': f'Invalid update type: {update_type}'}, status=400)
+    except Exception as e:
+        logger.error(f"Error updating transaction documents: {str(e)}")
+        return JsonResponse({'error': f'Error updating transaction documents: {str(e)}'}, status=500)
