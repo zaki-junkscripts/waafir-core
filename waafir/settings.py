@@ -324,18 +324,16 @@ JAZZMIN_SETTINGS = {
     # Hide these apps when generating side menu e.g (auth)
     "hide_apps": [],
     # Hide these models when generating side menu (e.g auth.user)
-    "hide_models": [],
+    "hide_models": ["auth.group"],  # Hide the groups model
     # List of apps (and/or models) to base side menu ordering off of (does not need to contain all apps/models)
-    "order_with_respect_to": ["auth", "core.CustomUser", "core.BusinessProfile"],
+    "order_with_respect_to": ["core.BusinessProfile", "core.CustomUser"],
     # Custom icons for side menu apps/models
     # Icons should be a font awesome class
     "icons": {
-        "auth": "fas fa-shield-alt",
-        "auth.user": "fas fa-user",
-        "auth.group": "fas fa-users",
         "core.CustomUser": "fas fa-user-tie",
         "core.BusinessProfile": "fas fa-building",
         "core.UserBusinessProfile": "fas fa-user-plus",
+        "auditlog.LogEntry": "fas fa-history",
     },
     # Icons that are used when one is not manually specified
     "default_icon_parents": "fas fa-chevron-circle-right",
@@ -366,17 +364,15 @@ JAZZMIN_SETTINGS = {
     # override change forms on a per modeladmin basis
     "changeform_format_overrides": {
         "auth.user": "collapsible",
-        "auth.group": "vertical_tabs",
     },
     # Custom verbose names
     "verbose_app_names": {
-        "core": "Organization",
-        "auth": "Authentication",
+        "core": "Account Management",
     },
     "verbose_model_names": {
-        "businessprofile": "Account",
-        "userbusinessprofile": "Account User",
-        "customuser": "User",
+        "businessprofile": "Accounts",
+        "userbusinessprofile": "Account Users",
+        "customuser": "Users",
     },
 }
 

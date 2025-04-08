@@ -1,9 +1,14 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import Group
 from .models.custom_user import CustomUser
 from .models.business_profile import BusinessProfile
 from .models.user_business_profile import UserBusinessProfile
+from django.apps import apps
 # Adjust import paths as needed
+
+# Unregister the Group model from admin
+admin.site.unregister(Group)
 
 class CustomUserAdmin(UserAdmin):
     list_display = ('email', 'first_name', 'last_name', 'is_staff', 'is_onboarding_completed', 'nda_signed')
@@ -65,8 +70,10 @@ class BusinessProfileAdmin(admin.ModelAdmin):
     autocomplete_fields = ['owner']
 
 # Update the CustomUser admin to include the UserBusinessProfile inline
+# But don't show it as a separate tab
 class CustomUserWithBusinessAdmin(CustomUserAdmin):
-    inlines = [UserBusinessProfileInline]
+    # Remove the inline to prevent the Account Users tab from showing
+    # inlines = [UserBusinessProfileInline]
     
     # Add a filter to show which accounts a user belongs to
     def get_queryset(self, request):
@@ -75,21 +82,12 @@ class CustomUserWithBusinessAdmin(CustomUserAdmin):
 
 # Register the models with the admin site
 admin.site.register(CustomUser, CustomUserWithBusinessAdmin)
-admin.site.register(BusinessProfile, BusinessProfileAdmin, verbose_name="Account", verbose_name_plural="Accounts")
 
-# Update the Jazzmin settings in settings.py to rename "Business Profiles" to "Accounts"
-# This will be added to the JAZZMIN_SETTINGS dictionary
-"""
-"icons": {
-    "auth": "fas fa-users-cog",
-    "auth.user": "fas fa-user",
-    "core.CustomUser": "fas fa-user",
-    "core.BusinessProfile": "fas fa-building",  # Add an icon for accounts
-},
-"verbose_app_names": {
-    "core": "Organization",
-},
-"verbose_model_names": {
-    "businessprofile": "Account",
-},
-"""
+# Update the registration to include verbose names
+BusinessProfile._meta.verbose_name = "Account"
+BusinessProfile._meta.verbose_name_plural = "Accounts"
+admin.site.register(BusinessProfile, BusinessProfileAdmin)
+
+# Also update the app label
+core_app = apps.get_app_config('core')
+core_app.verbose_name = "Account Management"
