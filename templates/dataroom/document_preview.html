@@ -112,14 +112,41 @@
             return;
         }
 
-        // Load document details - log the ID before making the request
+        // Parse URL parameters to check for specific version
+        const urlParams = new URLSearchParams(window.location.search);
+        const specificVersion = urlParams.get('version');
+        const fromTransaction = urlParams.get('from_transaction');
         
-        $.get(`/dataroom/document/${documentId}/details/`)
+        // Log parameters for debugging
+        console.log("URL parameters:", {
+            specificVersion,
+            fromTransaction
+        });
+
+        // Get the request URL with query parameters for specific version if available
+        let detailsUrl = `/dataroom/document/${documentId}/details/`;
+        if (specificVersion) {
+            detailsUrl += `?version=${specificVersion}`;
+            if (fromTransaction) {
+                detailsUrl += `&from_transaction=${fromTransaction}`;
+            }
+        }
+        console.log("Requesting document details from:", detailsUrl);
+
+        // Load document details with URL parameters
+        $.get(detailsUrl)
             .done(function(data) {
                 if (!data || !data.name) {
                     showNotification('Invalid document data received', 'error');
                     return;
                 }
+
+                console.log("Document details received:", {
+                    name: data.name,
+                    version: data.version,
+                    latest_version: data.latest_version,
+                    specific_version: data.specific_version
+                });
 
                 // Store and log security settings
                 state.securitySettings = data.security_settings || {};
@@ -166,7 +193,14 @@
                 }
 
                 $('.document-name').text(data.name);
-                $('.version-number').text(data.version || '1');
+                
+                // Show version with indication if it's a specific (non-latest) version
+                let versionText = `Version ${data.version}`;
+                if (data.specific_version && data.latest_version && data.version !== data.latest_version) {
+                    versionText += ` (Latest: v${data.latest_version})`;
+                }
+                $('.version-number').text(versionText);
+                
                 $('.last-modified').text(data.last_modified ? new Date(data.last_modified).toLocaleString() : 'N/A');
                 
                 // Show/hide buttons based on permissions

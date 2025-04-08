@@ -641,6 +641,7 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 )
                 logger.info(f"Transaction document found: {transaction_document.id}, Document: {transaction_document.document.id}")
                 logger.info(f"Document name: {transaction_document.document.document_name}, Type: {transaction_document.document.document_type}")
+                logger.info(f"Document version in transaction: {transaction_document.version}")
                 
                 # Log document attributes for debugging
                 from core.models import Document
@@ -662,16 +663,21 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 messages.error(request, f'Error finding document in transaction: {str(e)}')
                 return redirect('transaction-detail', pk=transaction.pk)
             
-            # Redirect to the document preview view
-            logger.info(f"Delegating to document_preview view with document_id={document_id}")
-            from core.views.dataroom import document_preview
-            
+            # Redirect to the document preview view with specific version in URL
+            logger.info(f"Redirecting to document preview with specific version {transaction_document.version}")
             try:
-                response = document_preview(request, document_id)
-                logger.info(f"document_preview call succeeded, response type: {type(response)}")
-                return response
+                # First, set the transaction_document attribute on the request (as backup)
+                request.transaction_document = transaction_document
+                
+                # Create a URL with the specific version parameter
+                from django.urls import reverse
+                preview_url = reverse('document_preview', kwargs={'document_id': document_id})
+                preview_url = f"{preview_url}?version={transaction_document.version}&from_transaction={transaction.id}"
+                
+                logger.info(f"Redirecting to URL: {preview_url}")
+                return redirect(preview_url)
             except Exception as e:
-                logger.exception(f"Error in document_preview call: {str(e)}")
+                logger.exception(f"Error creating preview URL: {str(e)}")
                 messages.error(request, f'Error previewing document: {str(e)}')
                 return redirect('transaction-detail', pk=transaction.pk)
                 

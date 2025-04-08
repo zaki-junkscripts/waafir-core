@@ -1657,6 +1657,10 @@ def get_document_details(request, document_id):
     document = get_object_or_404(Document, id=document_id)
     
     try:
+        # DEBUG: Log all request parameters
+        logger.info(f"get_document_details - All request parameters: {request.GET}")
+        logger.info(f"get_document_details - URL Path: {request.path}")
+        
         # Check if user has access to view:
         # 1. They own the document, OR
         # 2. They have explicit document access, OR 
@@ -1674,6 +1678,42 @@ def get_document_details(request, document_id):
             logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
             raise PermissionDenied("You don't have permission to view this document")
         
+        # Check for specific version in URL
+        specific_version = None
+        version_from_url = request.GET.get('version')
+        transaction_id = request.GET.get('from_transaction')
+        
+        logger.info(f"get_document_details - Checking for specific version: {version_from_url}, transaction: {transaction_id}")
+        
+        # Determine which version to use
+        document_version = None
+        
+        if version_from_url:
+            try:
+                specific_version = int(version_from_url)
+                # Try to find the specific version
+                from core.models.document_version import DocumentVersion
+                document_version = DocumentVersion.objects.filter(
+                    document=document,
+                    version_number=specific_version
+                ).first()
+                
+                if document_version:
+                    logger.info(f"get_document_details - Found specific version {specific_version} for document {document_id}")
+                else:
+                    logger.warning(f"get_document_details - Specific version {specific_version} not found for document {document_id}, using latest")
+                    document_version = document.latest_version
+            except (ValueError, TypeError):
+                logger.warning(f"get_document_details - Invalid version number: {version_from_url}")
+                document_version = document.latest_version
+        else:
+            # No specific version, use latest
+            document_version = document.latest_version
+            
+        if not document_version:
+            logger.warning(f"get_document_details - No document version found for document {document_id}")
+            document_version = document.latest_version  # Fallback to latest as last resort
+        
         # Debug logging for archived documents
         if document.archived:
             logger.info(f"Accessing archived document: {document_id}, user: {request.user.id}")
@@ -1682,10 +1722,10 @@ def get_document_details(request, document_id):
         preview_url = None
         watermarked_url = None
         
-        if document.latest_version:
-            logger.debug(f"Generating presigned URL for document {document_id} of type {document.document_type}")
+        if document_version:
+            logger.debug(f"Generating presigned URL for document {document_id} of type {document.document_type}, version {document_version.version_number}")
             success, download_url = generate_presigned_url(
-                document.latest_version.document_path,
+                document_version.document_path,  # Use the selected version's path
                 expiration=3600,
                 file_name=document.document_name
             )
@@ -1854,13 +1894,15 @@ def get_document_details(request, document_id):
         # Get transaction links for this document
         transaction_links = get_document_transaction_links(document, document_id)
         
+        # Use the selected document version for the response
         response_data = {
             'id': str(document.id),
             'name': document.document_name,
             'document_type': document.document_type,
             'size': document.size,
-            'version': document.current_version,
+            'version': document_version.version_number if document_version else document.current_version,
             'latest_version': document.latest_version.version_number if document.latest_version else None,
+            'specific_version': specific_version,  # Add the specific version to the response
             'last_modified': document.updated_at.isoformat() if document.updated_at else None,
             'preview_url': preview_url,  # S3 URL for download
             'watermarked_url': watermarked_url,  # Temporary URL for viewing
@@ -1888,10 +1930,7 @@ def get_document_details(request, document_id):
             'has_transactions': len(transaction_links) > 0
         }
 
-        logger.info(f"Sending document details for {document_id} with security settings enabled: " +
-                   f"overlay={security_settings['enable_secure_overlay']}, " +
-                   f"right_click={security_settings['disable_right_click']}, " +
-                   f"left_click={security_settings['disable_left_click']}")
+        logger.info(f"Sending document details for {document_id} with version {response_data['version']}, specific_version={specific_version}")
 
         return JsonResponse(response_data)
         
@@ -1911,8 +1950,24 @@ def view_document(request, document_id):
         if is_archived:
             logger.info(f"Accessing archived document: {document_id}, user: {request.user.id}")
         
+        # Check for specific version in URL
+        specific_version = None
+        version_from_url = request.GET.get('version')
+        
+        if version_from_url:
+            try:
+                specific_version = int(version_from_url)
+                logger.info(f"view_document - Using specific version {specific_version} for document {document_id}")
+            except (ValueError, TypeError):
+                logger.warning(f"view_document - Invalid version number: {version_from_url}")
+        
+        # Generate a unique cache key for this document/version combination
+        cache_key = f'watermarked_pdf_{document_id}'
+        if specific_version:
+            cache_key = f'watermarked_pdf_{document_id}_v{specific_version}'
+        
         # Try to get watermarked content from cache
-        watermarked_content = cache.get(f'watermarked_pdf_{document_id}')
+        watermarked_content = cache.get(cache_key)
         
         if watermarked_content:
             response = HttpResponse(watermarked_content, content_type='application/pdf')
@@ -1920,8 +1975,24 @@ def view_document(request, document_id):
             return response
         else:
             # If not in cache but document exists, check permissions and regenerate
-            if document.latest_version:
-                logger.info(f"Watermarked content not found in cache for document {document_id}, regenerating...")
+            # Find the appropriate document version
+            document_version = None
+            
+            if specific_version:
+                from core.models.document_version import DocumentVersion
+                document_version = DocumentVersion.objects.filter(
+                    document=document,
+                    version_number=specific_version
+                ).first()
+                
+                if not document_version:
+                    logger.warning(f"view_document - Specific version {specific_version} not found for document {document_id}, falling back to latest")
+                    document_version = document.latest_version
+            else:
+                document_version = document.latest_version
+            
+            if document_version:
+                logger.info(f"view_document - Watermarked content not found in cache for document {document_id}, version {document_version.version_number}, regenerating...")
                 
                 # Check if user has permission to view this document
                 has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
@@ -1936,21 +2007,26 @@ def view_document(request, document_id):
                     logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
                     return HttpResponse('Access denied', status=403)
                 
-                # Generate presigned URL for document
+                # Generate presigned URL for the specific document version
                 success, download_url = generate_presigned_url(
-                    document.latest_version.document_path,
+                    document_version.document_path,
                     expiration=3600,
                     file_name=document.document_name
                 )
                 
                 if not success:
-                    logger.error(f"Failed to generate presigned URL for document {document_id}")
+                    logger.error(f"Failed to generate presigned URL for document {document_id}, version {document_version.version_number}")
                     return HttpResponse('Error generating document URL', status=500)
                 
+                # Recreate the URL with version parameter if applicable
+                refresh_url = f'/dataroom/document/{document_id}/preview/'
+                if specific_version:
+                    refresh_url += f'?version={specific_version}'
+                
                 # Return redirect to document viewer
-                return HttpResponse(f'Document cache expired. Please <a href="/dataroom/document/{document_id}/preview/">refresh</a> to view.', status=404)
+                return HttpResponse(f'Document cache expired. Please <a href="{refresh_url}">refresh</a> to view.', status=404)
             else:
-                logger.error(f"No latest version found for document {document_id}")
+                logger.error(f"No version found for document {document_id}")
                 return HttpResponse('Document version not found', status=404)
     except Exception as e:
         logger.error(f"Error serving watermarked document {document_id}: {str(e)}")
@@ -2083,74 +2159,98 @@ def check_print_permission(request, document_id):
 @login_required(login_url='login')
 def document_preview(request, document_id):
     """Preview a document"""
-    logger.info(f"document_preview called with document_id={document_id} (type: {type(document_id)})")
-    logger.info(f"Request user: {request.user.email}, User ID: {request.user.id}")
-    
     try:
-        # Ensure document_id is a valid UUID
-        try:
-            # If it's a string, try to convert it to UUID
-            if isinstance(document_id, str):
-                import uuid
-                document_id = uuid.UUID(document_id)
-                logger.info(f"Converted string document_id to UUID: {document_id}")
-            # If it's already a UUID object, use it as is
-        except (ValueError, TypeError, AttributeError) as e:
-            logger.error(f"Invalid document_id format: {document_id}, Error: {str(e)}")
-            messages.error(request, 'Invalid document ID format.')
-            return redirect('home')
-        
-        logger.info(f"Attempting to get document with ID: {document_id}")
         document = get_object_or_404(Document, id=document_id)
-        logger.info(f"Document found: {document.id}, Name: {document.document_name}, Type: {document.document_type}")
-        logger.info(f"Document owner: {document.owner.email}, Document dataroom: {document.dataroom.id if document.dataroom else None}")
+        logger.info(f"Previewing document {document_id}: {document.document_name} ({document.document_type})")
         
-        # Check if user has access to the document
-        is_owner = document.owner == request.user
-        logger.info(f"Is user document owner? {is_owner}")
+        # DEBUG: Log all request parameters
+        logger.info(f"All request parameters: {request.GET}")
+        logger.info(f"URL Path: {request.path}")
         
-        has_direct_access = DocumentAccess.objects.filter(
-            document=document,
+        # Check permission to view the document
+        has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
+            document=document, 
             access_granted_user=request.user,
             can_view=True
         ).exists()
-        logger.info(f"Does user have direct access? {has_direct_access}")
         
-        # Check if user has access through a transaction
+        # Check access through transaction
         has_transaction_access = False
-        from core.models.transaction.transaction_document import TransactionDocument
-        from core.models.transaction.transaction_access import TransactionAccess
-        from core.models.transaction.transaction import Transaction
         
-        # Get all transactions this document is part of
-        transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
-        logger.info(f"Document is part of {len(transactions)} transactions: {list(transactions)}")
+        # First check if we have a specific version in the URL query parameters
+        specific_version = None
+        version_from_url = request.GET.get('version')
+        transaction_id = request.GET.get('from_transaction')
         
-        # Check if user has access to any of these transactions
-        if transactions.exists():
-            # First check if user is transaction owner
-            transaction_owner_access = Transaction.objects.filter(
-                id__in=transactions,
-                owner=request.user
-            ).exists()
-            logger.info(f"Is user a transaction owner? {transaction_owner_access}")
+        logger.info(f"DEBUG: version_from_url={version_from_url}, transaction_id={transaction_id}")
+        
+        if version_from_url:
+            try:
+                specific_version = int(version_from_url)
+                logger.info(f"Found specific version in URL: {specific_version}")
+                
+                # Check if user has access to the transaction that has this document version
+                if transaction_id:
+                    try:
+                        # Check for transaction permission
+                        transaction = Transaction.objects.get(id=transaction_id)
+                        if (transaction.owner == request.user or 
+                            TransactionAccess.objects.filter(
+                                transaction=transaction,
+                                investor__owner=request.user,
+                                invitation_accepted=True,
+                                can_view=True
+                            ).exists()):
+                            has_transaction_access = True
+                            logger.info(f"User has access to transaction {transaction_id} with document version {specific_version}")
+                    except Transaction.DoesNotExist:
+                        logger.warning(f"Transaction {transaction_id} not found")
+            except ValueError:
+                logger.warning(f"Invalid version number in URL: {version_from_url}")
+                specific_version = None
+        
+        # If no version in URL, check request attribute (backward compatibility)
+        specific_transaction_document = getattr(request, 'transaction_document', None)
+        
+        logger.info(f"DEBUG: specific_transaction_document present? {specific_transaction_document is not None}")
+        
+        if specific_transaction_document and not specific_version:
+            logger.info(f"Using specific transaction document version from request: {specific_transaction_document.version}")
+            specific_version = specific_transaction_document.version
+            # We've already verified transaction access in the transaction_document_preview view
+            has_transaction_access = True
             
-            # Then check if user has transaction access through business profile
-            transaction_profile_access = False
-            # Get the user's business profile for transaction access check
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        # If still no specific version, check general transaction access
+        if not specific_version:
+            # Get all transactions this document is part of
+            transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
+            logger.info(f"Document is part of {len(transactions)} transactions: {list(transactions)}")
             
-            if user_business_profile and user_business_profile.business_profile:
-                # Check if the user's business profile has access to the transaction
-                transaction_profile_access = TransactionAccess.objects.filter(
-                    transaction_id__in=transactions,
-                    investor=user_business_profile.business_profile,
-                    can_view=True
+            # Check if user has access to any of these transactions
+            if transactions.exists():
+                # First check if user is transaction owner
+                transaction_owner_access = Transaction.objects.filter(
+                    id__in=transactions,
+                    owner=request.user
                 ).exists()
-                logger.info(f"Does user have transaction access through business profile? {transaction_profile_access}")
-            
-            has_transaction_access = transaction_owner_access or transaction_profile_access
-            logger.info(f"Overall, does user have transaction access? {has_transaction_access}")
+                logger.info(f"Is user a transaction owner? {transaction_owner_access}")
+                
+                # Then check if user has transaction access through business profile
+                transaction_profile_access = False
+                # Get the user's business profile for transaction access check
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                
+                if user_business_profile and user_business_profile.business_profile:
+                    # Check if the user's business profile has access to the transaction
+                    transaction_profile_access = TransactionAccess.objects.filter(
+                        transaction_id__in=transactions,
+                        investor=user_business_profile.business_profile,
+                        can_view=True
+                    ).exists()
+                    logger.info(f"Does user have transaction access through business profile? {transaction_profile_access}")
+                
+                has_transaction_access = transaction_owner_access or transaction_profile_access
+                logger.info(f"Overall, does user have transaction access? {has_transaction_access}")
         
         # Get business profile from dataroom
         business_profile = document.dataroom.business_profile if document.dataroom else None
@@ -2160,38 +2260,64 @@ def document_preview(request, document_id):
         has_role_permission = can_view_dataroom_documents(request.user, business_profile) if business_profile else False
         logger.info(f"Does user have role-based dataroom access? {has_role_permission}")
         
-        if not (is_owner or has_direct_access or has_transaction_access or has_role_permission):
+        # Check overall access
+        if not (document.owner == request.user or has_direct_access or has_transaction_access or has_role_permission):
             logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
             messages.error(request, 'You do not have permission to view this document.')
             return redirect('home')
         
-        # Check if document has latest version and if it's archived
-        logger.info(f"Document has latest version? {document.latest_version is not None}")
-        if document.latest_version:
-            logger.info(f"Latest version: {document.latest_version.id}, Version number: {document.latest_version.version_number}")
-            logger.info(f"Latest version is archived? {document.latest_version.archived}")
+        # Get document version to display
+        document_version = None
         
-        # Get the latest unarchived version if it exists, otherwise use the latest version
-        latest_unarchived_version = document.versions.filter(archived=False).order_by('-version_number').first()
-        display_version = latest_unarchived_version or document.latest_version
+        logger.info(f"DEBUG: specific_version before version lookup = {specific_version}")
         
-        logger.info(f"Display version: {display_version.id if display_version else None}")
-        if display_version:
-            logger.info(f"Display version number: {display_version.version_number}")
-            logger.info(f"Display version document path: {display_version.document_path}")
+        # If we have a specific version (from URL or transaction_document)
+        if specific_version:
+            # Find the corresponding document version with the same version number
+            from core.models.document_version import DocumentVersion
+            try:
+                # List all available versions for debugging
+                all_versions = DocumentVersion.objects.filter(document=document).order_by('version_number')
+                logger.info(f"DEBUG: Available versions: {[v.version_number for v in all_versions]}")
+                
+                document_version = DocumentVersion.objects.get(
+                    document=document,
+                    version_number=specific_version
+                )
+                logger.info(f"Found specific document version {document_version.id} matching version {specific_version}")
+            except DocumentVersion.DoesNotExist:
+                logger.error(f"Could not find document version matching version {specific_version}")
+                # Fall back to latest version
+                document_version = document.latest_version
+                logger.info(f"Falling back to latest version {document_version.id if document_version else None}")
+        else:
+            # Get the latest unarchived version if it exists, otherwise use the latest version
+            latest_unarchived_version = document.versions.filter(archived=False).order_by('-version_number').first()
+            document_version = latest_unarchived_version or document.latest_version
+            logger.info(f"Using latest available version: {document_version.id if document_version else None}")
+        
+        if not document_version:
+            logger.error(f"No version available for document {document_id}")
+            messages.error(request, 'No version available for this document.')
+            return redirect('home')
+        
+        # Log final version being used
+        logger.info(f"DEBUG: FINAL VERSION BEING DISPLAYED: {document_version.version_number}")
         
         # If document is archived, add a note in the context
-        is_using_unarchived = document.archived and display_version and not display_version.archived
+        is_using_unarchived = document.archived and document_version and not document_version.archived
         logger.info(f"Is using unarchived version? {is_using_unarchived}")
         
         context = {
             'document': document,
             'document_name': document.document_name,  # Add document_name directly to the context
-            'version': display_version,
+            'version': document_version,
+            'version_number': document_version.version_number if document_version else None,
             'is_using_unarchived': is_using_unarchived,
-            'can_edit': is_owner or has_direct_access or has_role_permission,
+            'can_edit': document.owner == request.user or has_direct_access or has_role_permission,
             'breadcrumbs': get_breadcrumbs(document.document_path),
-            'can_modify_documents': is_owner or has_direct_access or has_role_permission
+            'can_modify_documents': document.owner == request.user or has_direct_access or has_role_permission,
+            'specific_version': specific_version  # Include specific version in context
         }
         
         logger.info(f"Rendering document_preview.html with context keys: {list(context.keys())}")
@@ -2203,7 +2329,7 @@ def document_preview(request, document_id):
         return redirect('home')
     except Exception as e:
         logger.exception(f"Error in document_preview for document {document_id}: {str(e)}")
-        messages.error(request, f'Error previewing document: {str(e)}')
+        messages.error(request, f'Error loading document: {str(e)}')
         return redirect('home')
 
 @login_required(login_url='login')
