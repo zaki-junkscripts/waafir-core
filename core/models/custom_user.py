@@ -16,9 +16,9 @@ class CustomUser(AbstractUser):
     phone_number = models.CharField(max_length=20, blank=True, null=True)
     bio = models.TextField(blank=True, null=True)
 
-    # Remove groups and user_permissions fields
-    groups = None
-    user_permissions = None
+    # # Remove groups and user_permissions fields
+    # groups = None
+    # user_permissions = None
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
