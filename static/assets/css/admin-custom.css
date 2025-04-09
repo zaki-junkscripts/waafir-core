@@ -27,4 +27,71 @@
 /* Remove any remaining logo containers */
 .login-logo, .brand-image-xs {
     display: none !important;
+}
+
+/* Hide the edit, add, and view icons in the inline forms */
+.related-widget-wrapper-link {
+    display: none !important;
+}
+
+/* Style the Account Users table */
+.inline-group {
+    margin-bottom: 2rem;
+}
+
+.inline-group h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: #333;
+}
+
+.inline-related table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.inline-related th {
+    background-color: #f8f9fa;
+    padding: 12px 15px;
+    font-weight: 600;
+    border-bottom: 2px solid #dee2e6;
+    text-align: left;
+}
+
+.inline-related td {
+    padding: 12px 15px;
+    border-bottom: 1px solid #dee2e6;
+    vertical-align: middle;
+}
+
+.inline-related tr:hover {
+    background-color: rgba(0,0,0,0.02);
+}
+
+/* Make the user dropdown more compact */
+.field-user select {
+    width: 100%;
+    max-width: 250px;
+}
+
+/* Make the role dropdown more compact */
+.field-role select {
+    width: 100%;
+    max-width: 150px;
+}
+
+/* Style the checkmarks */
+.field-is_staff_display,
+.field-is_active_display {
+    text-align: center;
+}
+
+/* Hide the help text icon */
+.help-tooltip {
+    display: none !important;
 } 

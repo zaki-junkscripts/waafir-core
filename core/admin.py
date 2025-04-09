@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
+from django.urls import reverse
+from django.utils.html import format_html
 from .models.custom_user import CustomUser
 from .models.business_profile import BusinessProfile
 from .models.user_business_profile import UserBusinessProfile
@@ -11,7 +13,7 @@ from django.apps import apps
 admin.site.unregister(Group)
 
 class CustomUserAdmin(UserAdmin):
-    list_display = ('email', 'first_name', 'last_name', 'is_staff', 'is_onboarding_completed', 'nda_signed')
+    list_display = ('email', 'first_name', 'last_name', 'is_onboarding_completed', 'nda_signed', 'created_at')
     list_filter = ('is_staff', 'is_superuser', 'is_active', 'is_onboarding_completed', 'nda_signed')
     search_fields = ('email', 'first_name', 'last_name')
     ordering = ('email',)
@@ -20,7 +22,7 @@ class CustomUserAdmin(UserAdmin):
         (None, {'fields': ('email', 'password')}),
         ('Personal info', {'fields': ('first_name', 'last_name')}),
         ('Onboarding', {'fields': ('is_onboarding_completed', 'nda_signed', 'two_factor_enabled')}),
-        ('Permissions', {'fields': ('is_active', 'is_staff', 'is_superuser')}),
+        ('Permissions', {'fields': ('is_active', 'is_superuser')}),
         ('Important dates', {'fields': ('last_login', 'date_joined', 'created_at', 'updated_at')}),
     )
     
@@ -31,24 +33,40 @@ class CustomUserAdmin(UserAdmin):
         }),
     )
     
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('email', 'created_at', 'updated_at', 'last_login', 'date_joined')
 
+# Custom tabular inline for UserBusinessProfile that mimics the user list
 class UserBusinessProfileInline(admin.TabularInline):
     model = UserBusinessProfile
     extra = 0
-    readonly_fields = ('created_at', 'updated_at')
     verbose_name = "Account User"
     verbose_name_plural = "Account Users"
     
-    # Add fields to display in the inline
-    fields = ('user', 'role', 'created_at', 'updated_at')
+    # Define the fields to display
+    fields = ('user', 'role', 'email_display')
+    readonly_fields = ('email_display',)
+    
+    # Enable autocomplete for user selection
     autocomplete_fields = ['user']
+    
+    # Custom methods to display user information
+    def email_display(self, obj):
+        if obj.user:
+            return obj.user.email
+        return "-"
+    email_display.short_description = "Email"
+    
+    # Override formfield_for_foreignkey to customize the user dropdown
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "user":
+            kwargs["queryset"] = CustomUser.objects.order_by('email')
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 class BusinessProfileAdmin(admin.ModelAdmin):
     list_display = ('company_name', 'business_segment', 'user_profile_type', 'team_size', 'created_at')
     search_fields = ('company_name', 'countries_operated')
     list_filter = ('business_segment', 'user_profile_type')
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('owner', 'created_at', 'updated_at')
     inlines = [UserBusinessProfileInline]
     
     fieldsets = (
@@ -69,13 +87,8 @@ class BusinessProfileAdmin(admin.ModelAdmin):
     # Enable autocomplete for the owner field
     autocomplete_fields = ['owner']
 
-# Update the CustomUser admin to include the UserBusinessProfile inline
-# But don't show it as a separate tab
+# Update the CustomUser admin
 class CustomUserWithBusinessAdmin(CustomUserAdmin):
-    # Remove the inline to prevent the Account Users tab from showing
-    # inlines = [UserBusinessProfileInline]
-    
-    # Add a filter to show which accounts a user belongs to
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         return qs.prefetch_related('user_business_profiles__business_profile')

@@ -8,8 +8,11 @@ logger = logging.getLogger(__name__)
 class CustomUser(AbstractUser):
 
     two_factor_enabled = models.BooleanField(default=False)
-    nda_signed = models.BooleanField(default=False)
-    is_onboarding_completed = models.BooleanField(default=False)
+    nda_signed = models.BooleanField(default=False, verbose_name="NDA signed")
+    is_onboarding_completed = models.BooleanField(
+        default=False,
+        verbose_name="Onboarding completed"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     profile_picture = models.ImageField(upload_to='profile_pictures/', null=True, blank=True)
