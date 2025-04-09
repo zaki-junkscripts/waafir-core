@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse, HttpResponse, FileResponse
+from django.http import JsonResponse, HttpResponse, FileResponse, Http404
 from django.db.models import Q, Exists, OuterRef, Case, When, Value, BooleanField, Subquery, Max, F
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
@@ -25,6 +25,13 @@ from core.models.transaction.transaction_document import TransactionDocument
 from core.models.transaction.transaction_access import TransactionAccess
 from core.models.transaction.transaction import Transaction
 from core.models.user_business_profile import UserBusinessProfile
+from django.views.decorators.http import require_POST, require_GET
+from core.utils.document_utils import get_mime_type_from_file
+from django.utils.timesince import timesince
+from django.urls import reverse
+from django.db import transaction
+from pathlib import Path
+from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -76,12 +83,14 @@ def dataroom_view(request):
             # Get active business profile from session
             active_profile_id = request.session.get('active_business_profile_id')
             if active_profile_id:
-                try:
-                    user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
-                        id=active_profile_id,
-                        user=request.user
-                    )
-                except UserBusinessProfile.DoesNotExist:
+                # Replace get() with filter().first()
+                user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                    id=active_profile_id,
+                    user=request.user
+                ).first()
+                
+                # Handle case where no profile is found (instead of catching DoesNotExist)
+                if not user_business_profile:
                     # Clear invalid session data
                     if 'active_business_profile_id' in request.session:
                         del request.session['active_business_profile_id']
@@ -316,185 +325,96 @@ def dataroom_view(request):
         return redirect('home')
 
 @login_required(login_url='login')
-def create_folder(request):
-    """Create a new folder in the dataroom"""
-    if request.method != 'POST':
-        logger.warning(f"Method not allowed: {request.method}")
-        return JsonResponse({'error': 'Method not allowed'}, status=405)
-    
-    folder_name = request.POST.get('name', '').strip()
-    parent_path = request.POST.get('parent_path', '/').strip()
-    
-    logger.info(f"Create folder request: name='{folder_name}', parent_path='{parent_path}'")
-    
-    if not folder_name:
-        logger.warning("Folder name is empty")
-        return JsonResponse({'error': 'Folder name is required'}, status=400)
-    
-    # Get active business profile from session
-    active_profile_id = request.session.get('active_business_profile_id')
-    logger.info(f"Active business profile ID from session: {active_profile_id}")
-    
-    if active_profile_id:
-        try:
-            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
-                id=active_profile_id,
-                user=request.user
-            )
-            logger.info(f"Using active profile: {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
-        except UserBusinessProfile.DoesNotExist:
-            logger.warning(f"Active profile {active_profile_id} not found, falling back to first profile")
-            # Clear invalid session data
-            if 'active_business_profile_id' in request.session:
-                del request.session['active_business_profile_id']
-            # Fallback to first profile
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            if user_business_profile:
-                logger.info(f"Fallback profile: {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
-    else:
-        # Fallback to first profile if no active profile is set
-        logger.info("No active profile set, using first profile")
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        if user_business_profile:
-            logger.info(f"First profile: {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
-    
-    if not user_business_profile:
-        logger.warning(f"No business profile found for user {request.user.email}")
-        return JsonResponse({'error': 'No business profile found'}, status=404)
-    
-    # Check if user has permission to create folders (Owners, Admins, Editors)
-    has_permission = can_modify_documents(request.user, user_business_profile.business_profile)
-    logger.info(f"User has permission to modify documents: {has_permission}")
-    
-    if not has_permission:
-        logger.warning(f"Permission denied for user {request.user.email} with role {user_business_profile.role}")
-        raise PermissionDenied("You don't have permission to create folders. Only Owners, Admins, and Editors can create folders.")
-    
-    try:
-        dataroom = user_business_profile.business_profile.dataroom
-        logger.info(f"Found dataroom: {dataroom.name} (ID: {dataroom.id})")
-    except Exception as e:
-        logger.error(f"Error retrieving dataroom: {str(e)}")
-        return JsonResponse({'error': 'Dataroom not found'}, status=404)
-    
-    # Find parent folder
-    parent_folder = None
-    if parent_path and parent_path != '/':
-        parent_folder = Document.objects.filter(
-            dataroom=dataroom,
-            document_path=parent_path,
-            is_folder=True
-        ).first()
-        if not parent_folder:
-            logger.warning(f"Parent folder with path '{parent_path}' not found")
-            return JsonResponse({'error': 'Parent folder not found'}, status=404)
-        logger.info(f"Found parent folder: {parent_folder.document_name} (ID: {parent_folder.id})")
-    
-    # Check if folder already exists in the same parent
-    existing_folder = Document.objects.filter(
-        dataroom=dataroom,
-        parent=parent_folder,
-        document_name=folder_name,
-        is_folder=True
-    ).exists()
-    
-    if existing_folder:
-        logger.warning(f"Folder '{folder_name}' already exists in parent path '{parent_path}'")
-        return JsonResponse({'error': 'Folder already exists'}, status=400)
-    
-    # Create folder document
-    try:
-        folder = Document.objects.create(
-            dataroom=dataroom,
-            owner=request.user,
-            document_name=folder_name,
-            is_folder=True,
-            parent=parent_folder,
-            document_type='folder'
-        )
-        
-        logger.info(f"Successfully created folder: {folder.document_name} (ID: {folder.id}), path: {folder.document_path}")
-        
-        return JsonResponse({
-            'id': str(folder.id),
-            'name': folder.document_name,
-            'path': folder.document_path
-        })
-    except Exception as e:
-        logger.error(f"Error creating folder: {str(e)}")
-        return JsonResponse({'error': 'Failed to create folder'}, status=500)
-
-@login_required(login_url='login')
+@require_POST
 def upload_document(request):
     """Upload a new document to the dataroom"""
-    if request.method != 'POST':
-        return JsonResponse({'error': 'Method not allowed'}, status=405)
-    
-    if 'file' not in request.FILES:
-        return JsonResponse({'error': 'No file provided'}, status=400)
-    
-    file = request.FILES['file']
-    parent_path = request.POST.get('parent_path', '/').strip()
-    
-    # Get active business profile from session
-    active_profile_id = request.session.get('active_business_profile_id')
-    if active_profile_id:
-        try:
-            business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+    try:
+        # Get user's business profile from session (same approach as in dataroom_view)
+        active_profile_id = request.session.get('active_business_profile_id')
+        if active_profile_id:
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
                 id=active_profile_id,
                 user=request.user
-            )
-        except UserBusinessProfile.DoesNotExist:
-            # Clear invalid session data
-            if 'active_business_profile_id' in request.session:
-                del request.session['active_business_profile_id']
-            # Fallback to first profile
-            business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            if business_profile:
-                # Set this as active
-                request.session['active_business_profile_id'] = str(business_profile.id)
-    else:
-        # Fallback to first profile if no active profile is set
-        business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        if business_profile:
-            # Set this as active
-            request.session['active_business_profile_id'] = str(business_profile.id)
-    
-    if not business_profile:
-        return JsonResponse({'error': 'No business profile found'}, status=404)
-    
-    # Check if user has permission to upload documents (Owners, Admins, Editors)
-    if not can_modify_documents(request.user, business_profile.business_profile):
-        return JsonResponse({'error': 'You do not have permission to upload documents. Only Owners, Admins, and Editors can upload.'},
-                         status=403)
-    
-    dataroom = business_profile.business_profile.dataroom
-    
-    # Find parent folder
-    parent_folder = None
-    if parent_path and parent_path != '/':
-        parent_folder = Document.objects.filter(
-            dataroom=dataroom,
-            document_path=parent_path,
-            is_folder=True
-        ).first()
-        if not parent_folder:
-            return JsonResponse({'error': 'Parent folder not found'}, status=404)
-    
-    # Check if a document with same name exists in the same folder
-    existing_document = Document.objects.filter(
-        dataroom=dataroom,
-        parent=parent_folder,
-        document_name=file.name,
-        is_folder=False
-    ).first()
-
-    # If document exists and user is the owner, create new version
-    if existing_document and existing_document.owner == request.user:
-        if existing_document.document_type != file.content_type:
-            return JsonResponse({'error': 'New version must be the same file type as the original document'}, status=400)
+            ).first()
+            
+            if not user_business_profile:
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fallback to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        else:
+            # Fallback to first profile if no active profile is set
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
         
-        # Validate file
+        if not user_business_profile:
+            logger.error(f"No business profile found for user {request.user.id}")
+            return JsonResponse({'error': 'No business profile found'}, status=404)
+        
+        business_profile = user_business_profile.business_profile
+        
+        # Get or create dataroom for the business profile
+        dataroom = ensure_dataroom_exists(business_profile)
+        
+        # Check if user has permission to upload documents
+        if not can_modify_documents(request.user, business_profile):
+            logger.warning(f"User {request.user.id} does not have permission to upload documents")
+            return JsonResponse({'error': 'You do not have permission to upload documents'}, status=403)
+        
+        # Get the file and parent folder
+        if 'file' not in request.FILES:
+            return JsonResponse({'error': 'No file provided'}, status=400)
+        
+        file = request.FILES['file']
+        parent_folder_id = request.POST.get('parent_folder_id')
+        current_path = request.POST.get('current_path', '/')
+        
+        # Log initial values for debugging
+        logger.info(f"[UPLOAD] Initial parameters: parent_folder_id={parent_folder_id}, current_path={current_path}")
+        
+        # Find parent folder
+        parent_folder = None
+        document_path = current_path
+        
+        if parent_folder_id:
+            # If parent_folder_id is provided, find the folder by ID
+            logger.info(f"[UPLOAD] Finding parent folder by ID: {parent_folder_id}")
+            try:
+                parent_folder = Document.objects.get(id=parent_folder_id, is_folder=True)
+                # Calculate the full path including the parent folder
+                if parent_folder.document_path.endswith('/'):
+                    document_path = parent_folder.document_path + parent_folder.document_name + '/'
+                else:
+                    document_path = parent_folder.document_path + '/' + parent_folder.document_name + '/'
+                logger.info(f"[UPLOAD] Found parent folder by ID: {parent_folder.id}, name: {parent_folder.document_name}, calculated path: {document_path}")
+            except Document.DoesNotExist:
+                logger.warning(f"[UPLOAD] Parent folder with ID {parent_folder_id} not found")
+                return JsonResponse({'error': 'Parent folder not found'}, status=404)
+        elif current_path != '/':
+            # If no parent_folder_id but we have a non-root current_path, find the folder by path
+            logger.info(f"[UPLOAD] No parent_folder_id provided, trying to find folder by path: {current_path}")
+            try:
+                parent_folder = Document.objects.filter(
+                    dataroom=dataroom,
+                    document_path=current_path,
+                    is_folder=True,
+                    archived=False
+                ).first()
+                
+                if parent_folder:
+                    document_path = current_path
+                    logger.info(f"[UPLOAD] Found parent folder by path: id={parent_folder.id}, name={parent_folder.document_name}, path={current_path}")
+                else:
+                    logger.warning(f"[UPLOAD] No folder found at path: {current_path}, defaulting to root folder")
+            except Exception as e:
+                logger.warning(f"[UPLOAD] Error finding parent folder by path {current_path}: {str(e)}")
+        else:
+            logger.info(f"[UPLOAD] Using root folder as no parent_folder_id or non-root path provided")
+        
+        # Use the centralized utility to get the document type
+        document_type = get_mime_type_from_file(file)
+        
+        # Validate file for new document
         try:
             validator = FileValidators.get_validator_for_field('document')
             if validator:
@@ -502,179 +422,138 @@ def upload_document(request):
         except Exception as e:
             return JsonResponse({'error': str(e)}, status=400)
         
-        # Upload file to S3
+        # Check if a document with the same name and parent folder already exists
+        # This ensures we only version files in the same folder
+        existing_document = Document.objects.filter(
+            dataroom=dataroom,
+            document_name=file.name,
+            parent=parent_folder,  # Must have the same parent folder
+            is_folder=False
+        ).first()
+        
+        # Log information about current upload for debugging
+        logger.info(f"[UPLOAD] Uploading file {file.name} to path {document_path}, parent: {parent_folder.id if parent_folder else 'None'}")
+        if existing_document:
+            logger.info(f"[UPLOAD] Found existing document with ID {existing_document.id} in the same folder")
+        
+        # Final confirmation of upload destination
+        parent_name = parent_folder.document_name if parent_folder else "Root"
+        logger.info(f"[UPLOAD] CONFIRMATION: File {file.name} will be uploaded to folder '{parent_name}' with path '{document_path}'")
+        
+        # Upload file to S3 with the correct path
         success, result = upload_dataroom_file_to_s3(
-            file,
-            business_profile.business_profile.user_profile_type,
-            str(business_profile.business_profile.id),
+            file, 
+            business_profile.user_profile_type,
+            str(business_profile.id),
             str(dataroom.id),
-            existing_document.document_path
+            document_path  # Use the correct document path
         )
         
         if not success:
+            logger.error(f"[UPLOAD] Failed to upload file to S3: {result}")
             return JsonResponse({'error': f'Failed to upload file: {result}'}, status=500)
+        else:
+            logger.info(f"[UPLOAD] Successfully uploaded to S3: {result}")
         
-        # Get next version number
-        latest_version = existing_document.versions.order_by('-version_number').first()
-        next_version_number = (latest_version.version_number + 1) if latest_version else 1
-        
-        # Create new version
-        version = DocumentVersion.objects.create(
-            document=existing_document,
-            uploaded_by=request.user,
-            document_path=result,  # S3 URL
-            version_number=next_version_number,
-            archived=False  # Ensure new version is not archived
-        )
-        
-        # Update document with latest version
-        existing_document.latest_version = version
-        existing_document.size = file.size
-        
-        # Check if document is archived and unarchive it
-        if existing_document.archived:
-            existing_document.archived = False
-            # Don't touch existing versions' archived status
-            logger.info(f"Document {existing_document.id} was archived and has been unarchived due to new version upload, older versions remain archived")
-        
-        existing_document.save()
-        
-        # Check if document is linked to any transactions
-        transactions = get_document_transaction_links(existing_document, str(existing_document.id))
-        
-        # If document is linked to transactions and this is a normal POST request
-        # Return transaction info so the frontend can ask user how to update
-        if transactions and not request.POST.get('update_transactions'):
-            logger.info(f"Document {existing_document.id} is linked to {len(transactions)} transactions: {transactions}")
+        # If an existing document is found in the SAME FOLDER, create a new version
+        if existing_document:
+            # Check if the document types match
+            if document_type != existing_document.document_type:
+                return JsonResponse({'error': 'New version must be the same file type as the original document'}, status=400)
+            
+            # Check if user has permission to upload new versions
+            is_owner = existing_document.owner == request.user
+            has_direct_access = DocumentAccess.objects.filter(
+                document=existing_document,
+                access_granted_user=request.user,
+                can_edit=True
+            ).exists()
+            
+            has_role_permission = can_modify_documents(request.user, business_profile)
+            
+            if not (is_owner or has_direct_access or has_role_permission):
+                return JsonResponse({
+                    'error': "You don't have permission to update this document. Only Owners, Admins, and Editors can upload new versions."
+                }, status=403)
+            
+            # Get the next version number
+            latest_version = existing_document.versions.order_by('-version_number').first()
+            next_version_number = (latest_version.version_number + 1) if latest_version else 1
+            
+            # Create new version
+            version = DocumentVersion.objects.create(
+                document=existing_document,
+                uploaded_by=request.user,
+                document_path=result,  # S3 URL
+                change_description=request.POST.get('description', 'New version'),
+                version_number=next_version_number,
+                archived=False
+            )
+            
+            # Update document with latest version and unarchive if it was archived
+            existing_document.latest_version = version
+            if existing_document.archived:
+                existing_document.archived = False
+            existing_document.updated_at = timezone.now()
+            existing_document.save()
+            
+            logger.info(f"[UPLOAD] Created new version {next_version_number} for existing document {existing_document.id}")
             
             return JsonResponse({
                 'id': str(existing_document.id),
                 'name': existing_document.document_name,
                 'path': existing_document.document_path,
                 'type': existing_document.document_type,
-                'size': existing_document.size,
-                'version': version.version_number,
-                'has_transactions': True,
-                'transactions': transactions,
-                'document_id': str(existing_document.id)
+                'url': result,
+                'created_at': existing_document.created_at.isoformat(),
+                'updated_at': existing_document.updated_at.isoformat(),
+                'owner': f"{existing_document.owner.first_name} {existing_document.owner.last_name}",
+                'is_version': True,
+                'version_number': next_version_number
             })
-        
-        # If update_transactions parameter is provided, handle transaction updates
-        if request.POST.get('update_transactions'):
-            update_type = request.POST.get('update_type', 'none')
-            logger.info(f"Processing transaction updates for document {existing_document.id} with update_type: {update_type}")
+        else:
+            # Create new document record with the correct path
+            document = Document.objects.create(
+                dataroom=dataroom,
+                document_name=file.name,
+                document_path=document_path,  # Use the correct document path
+                document_type=document_type,
+                owner=request.user,
+                parent=parent_folder,
+                is_folder=False,
+                archived=False
+            )
             
-            # Get all transaction documents linked to this document
-            transaction_documents = TransactionDocument.objects.filter(document=existing_document)
-            logger.info(f"Found {transaction_documents.count()} transaction documents to potentially update")
+            # Create initial version
+            version = DocumentVersion.objects.create(
+                document=document,
+                uploaded_by=request.user,
+                document_path=result,  # S3 URL
+                change_description='Initial version',
+                version_number=1,
+                archived=False
+            )
             
-            if update_type == 'all':
-                # Update version in all linked transactions
-                try:
-                    updated_count = transaction_documents.update(version=version.version_number)
-                    logger.info(f"Updated version to {version.version_number} for all {updated_count} transaction documents")
-                except Exception as e:
-                    logger.error(f"Error updating all transaction documents: {str(e)}")
-            elif update_type == 'selected':
-                # Update only selected transactions
-                selected_transaction_ids = request.POST.getlist('selected_transactions[]')
-                logger.info(f"Selected transactions to update: {selected_transaction_ids}")
-                
-                if selected_transaction_ids:
-                    try:
-                        updated_count = transaction_documents.filter(
-                            transaction_id__in=selected_transaction_ids
-                        ).update(version=version.version_number)
-                        logger.info(f"Updated version to {version.version_number} for {updated_count} selected transaction documents")
-                    except Exception as e:
-                        logger.error(f"Error updating selected transaction documents: {str(e)}")
-                else:
-                    logger.warning("Selected transactions update requested but no transaction IDs were provided")
-            else:
-                logger.warning(f"Unknown update_type: {update_type}, no transaction documents were updated")
-        
-        return JsonResponse({
-            'id': str(existing_document.id),
-            'name': existing_document.document_name,
-            'path': existing_document.document_path,
-            'type': existing_document.document_type,
-            'size': existing_document.size,
-            'version': version.version_number,
-            'is_new_version': True
-        })
-    
-    # Get file extension
-    file_ext = file.name.split('.')[-1].lower() if '.' in file.name else ''
-    
-    # Map common file extensions to simplified types
-    document_type = {
-        'xlsx': 'application/xlsx',
-        'xls': 'application/xlsx',
-        'docx': 'application/docx',
-        'doc': 'application/docx',
-        'txt': 'text/plain',
-        'csv': 'text/csv',
-        'pdf': 'application/pdf',
-        'png': 'image/png',
-        'jpg': 'image/jpeg',
-        'jpeg': 'image/jpeg'
-    }.get(file_ext, file.content_type)
-
-    # Validate file for new document
-    try:
-        validator = FileValidators.get_validator_for_field('document')
-        if validator:
-            validator(file)
+            # Update document with latest version
+            document.latest_version = version
+            document.save()
+            
+            logger.info(f"[UPLOAD] Created new document {document.id} with initial version at path {document_path}")
+            
+            return JsonResponse({
+                'id': str(document.id),
+                'name': document.document_name,
+                'path': document.document_path,
+                'type': document.document_type,
+                'url': result,
+                'created_at': document.created_at.isoformat(),
+                'owner': f"{document.owner.first_name} {document.owner.last_name}",
+                'is_version': False,
+                'version_number': 1
+            })
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=400)
-    
-    # Create new document
-    document = Document.objects.create(
-        dataroom=dataroom,
-        owner=request.user,
-        document_name=file.name,
-        parent=parent_folder,
-        document_type=document_type,
-        size=file.size
-    )
-    
-    # Upload file to S3 with new folder structure
-    business_profile = document.dataroom.business_profile
-    success, result = upload_dataroom_file_to_s3(
-        file,
-        business_profile.user_profile_type,
-        str(business_profile.id),
-        str(document.dataroom.id),
-        document.document_path
-    )
-    
-    if not success:
-        document.delete()
-        return JsonResponse({'error': f'Failed to upload file: {result}'}, status=500)
-    
-    # Create initial version
-    version = DocumentVersion.objects.create(
-        document=document,
-        uploaded_by=request.user,
-        document_path=result,  # S3 URL
-        version_number=1,
-        archived=False  # Explicitly set to False to be consistent
-    )
-    
-    # Set the latest version
-    document.latest_version = version
-    document.save()
-
-    # Remove duplicate transaction check for existing_document as it's already handled above
-    return JsonResponse({
-        'id': str(document.id),
-        'name': document.document_name,
-        'path': document.document_path,
-        'type': document.document_type,
-        'size': document.size,
-        'version': version.version_number,
-        'has_transactions': False
-    })
+        logger.error(f"[UPLOAD] Error uploading document: {str(e)}")
+        return JsonResponse({'error': f'An error occurred: {str(e)}'}, status=500)
 
 @login_required(login_url='login')
 def upload_new_version(request, document_id):
@@ -706,22 +585,8 @@ def upload_new_version(request, document_id):
     
     file = request.FILES['file']
     
-    # Get file extension
-    file_ext = file.name.split('.')[-1].lower() if '.' in file.name else ''
-    
-    # Map file extensions to document types
-    document_type = {
-        'xlsx': 'application/xlsx',
-        'xls': 'application/xlsx',
-        'docx': 'application/docx',
-        'doc': 'application/docx',
-        'txt': 'text/plain',
-        'csv': 'text/csv',
-        'pdf': 'application/pdf',
-        'png': 'image/png',
-        'jpg': 'image/jpeg',
-        'jpeg': 'image/jpeg'
-    }.get(file_ext, file.content_type)
+    # Use the centralized utility to get the document type
+    document_type = get_mime_type_from_file(file)
     
     # Validate file type and name
     if document_type != document.document_type:
@@ -2770,3 +2635,102 @@ def update_transactions(request):
     except Exception as e:
         logger.error(f"Error updating transaction documents: {str(e)}")
         return JsonResponse({'error': f'Error updating transaction documents: {str(e)}'}, status=500)
+
+@login_required(login_url='login')
+@require_POST
+def create_folder(request):
+    """Create a new folder in the dataroom"""
+    try:
+        # Get user's business profile
+        try:
+            active_profile_id = request.session.get('active_business_profile_id')
+            if active_profile_id:
+                user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                    id=active_profile_id,
+                    user=request.user
+                ).first()
+                
+                if not user_business_profile:
+                    if 'active_business_profile_id' in request.session:
+                        del request.session['active_business_profile_id']
+                    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                    if user_business_profile:
+                        request.session['active_business_profile_id'] = str(user_business_profile.id)
+            else:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if user_business_profile:
+                    request.session['active_business_profile_id'] = str(user_business_profile.id)
+            
+            if not user_business_profile:
+                return JsonResponse({'status': 'error', 'message': 'No business profile found'}, status=400)
+            
+            business_profile = user_business_profile.business_profile
+        except Exception as e:
+            logger.error(f"Error retrieving business profile for user {request.user.id}: {str(e)}")
+            return JsonResponse({'status': 'error', 'message': 'Error retrieving your business profile'}, status=500)
+        
+        # Get or create dataroom
+        try:
+            dataroom = ensure_dataroom_exists(business_profile)
+        except Exception as e:
+            logger.error(f"Failed to ensure dataroom for business profile {business_profile.id}: {str(e)}")
+            return JsonResponse({'status': 'error', 'message': 'Error accessing dataroom'}, status=500)
+        
+        # Check permissions
+        if not can_modify_documents(request.user, business_profile):
+            return JsonResponse({'status': 'error', 'message': 'You do not have permission to create folders in this dataroom'}, status=403)
+        
+        # Get folder data from request
+        folder_name = request.POST.get('folder_name', '').strip()
+        parent_folder_id = request.POST.get('parent_folder_id', None)
+        current_path = request.POST.get('current_path', '/')
+        
+        # Validate folder name
+        if not folder_name:
+            return JsonResponse({'status': 'error', 'message': 'Folder name is required'}, status=400)
+        
+        # Get parent folder if specified
+        parent_folder = None
+        document_path = current_path
+        
+        if parent_folder_id and parent_folder_id != 'null':
+            try:
+                parent_folder = Document.objects.get(id=parent_folder_id, dataroom=dataroom, is_folder=True)
+                document_path = parent_folder.document_path + parent_folder.document_name + '/'
+            except Document.DoesNotExist:
+                return JsonResponse({'status': 'error', 'message': 'Parent folder not found'}, status=404)
+        
+        # Check if folder with the same name already exists at this path
+        if Document.objects.filter(
+            dataroom=dataroom,
+            parent=parent_folder,
+            document_name=folder_name,
+            is_folder=True,
+            archived=False
+        ).exists():
+            return JsonResponse({'status': 'error', 'message': f'A folder with the name "{folder_name}" already exists'}, status=400)
+        
+        # Create the folder
+        folder = Document.objects.create(
+            dataroom=dataroom,
+            document_name=folder_name,
+            document_path=document_path,
+            is_folder=True,
+            owner=request.user,
+            parent=parent_folder
+        )
+        
+        # Return success
+        return JsonResponse({
+            'status': 'success',
+            'message': 'Folder created successfully',
+            'folder': {
+                'id': str(folder.id),
+                'name': folder.document_name,
+                'path': folder.document_path,
+                'created_at': folder.created_at.isoformat()
+            }
+        })
+    except Exception as e:
+        logger.error(f"Error creating folder: {str(e)}")
+        return JsonResponse({'status': 'error', 'message': 'An unexpected error occurred'}, status=500)

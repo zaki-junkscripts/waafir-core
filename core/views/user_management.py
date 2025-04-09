@@ -28,20 +28,24 @@ def user_list(request):
     
     if active_profile_id:
         try:
-            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
                 id=active_profile_id,
                 user=request.user
-            )
-            logger.info(f"Found active business profile: {user_business_profile.business_profile.company_name} (ID: {user_business_profile.business_profile.id}), user role: {user_business_profile.role}")
-        except UserBusinessProfile.DoesNotExist:
-            logger.warning(f"Active business profile ID {active_profile_id} not found for user {request.user.email}, falling back to first profile")
-            # Clear invalid session data
-            if 'active_business_profile_id' in request.session:
-                del request.session['active_business_profile_id']
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active business profile ID {active_profile_id} not found for user {request.user.email}, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if user_business_profile:
+                    logger.info(f"Fallback to first profile: {user_business_profile.business_profile.company_name} (ID: {user_business_profile.business_profile.id}), user role: {user_business_profile.role}")
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
             # Fall back to first profile
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            if user_business_profile:
-                logger.info(f"Fallback to first profile: {user_business_profile.business_profile.company_name} (ID: {user_business_profile.business_profile.id}), user role: {user_business_profile.role}")
     else:
         # Fall back to first profile if no active profile is set
         logger.info(f"No active business profile set for user {request.user.email}, using first profile")
@@ -140,22 +144,21 @@ def invite_user(request):
     
     if active_profile_id:
         try:
-            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
                 id=active_profile_id,
                 user=request.user
-            )
-            logger.debug(f"invite_user: Using active profile {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
-        except UserBusinessProfile.DoesNotExist:
-            logger.warning(f"invite_user: Active profile ID {active_profile_id} not found, falling back to first profile")
-            # Clear invalid session data
-            if 'active_business_profile_id' in request.session:
-                del request.session['active_business_profile_id']
-            # Fall back to first profile
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active profile ID {active_profile_id} not found, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    else:
-        # Fall back to first profile if no active profile is set
-        logger.debug(f"invite_user: No active profile set, using first profile")
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     
     if not user_business_profile:
         logger.warning(f"invite_user: No business profile found for user {request.user.email}")
@@ -278,22 +281,21 @@ def cancel_invitation(request, invitation_id):
     
     if active_profile_id:
         try:
-            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
                 id=active_profile_id,
                 user=request.user
-            )
-            logger.debug(f"cancel_invitation: Using active profile {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
-        except UserBusinessProfile.DoesNotExist:
-            logger.warning(f"cancel_invitation: Active profile ID {active_profile_id} not found, falling back to first profile")
-            # Clear invalid session data
-            if 'active_business_profile_id' in request.session:
-                del request.session['active_business_profile_id']
-            # Fall back to first profile
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active profile ID {active_profile_id} not found, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    else:
-        # Fall back to first profile if no active profile is set
-        logger.debug(f"cancel_invitation: No active profile set, using first profile")
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     
     if not user_business_profile:
         logger.warning(f"cancel_invitation: No business profile found for user {request.user.email}")
@@ -339,22 +341,21 @@ def update_user_role(request, user_id):
     
     if active_profile_id:
         try:
-            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
                 id=active_profile_id,
                 user=request.user
-            )
-            logger.debug(f"update_user_role: Using active profile {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
-        except UserBusinessProfile.DoesNotExist:
-            logger.warning(f"update_user_role: Active profile ID {active_profile_id} not found, falling back to first profile")
-            # Clear invalid session data
-            if 'active_business_profile_id' in request.session:
-                del request.session['active_business_profile_id']
-            # Fall back to first profile
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active profile ID {active_profile_id} not found, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    else:
-        # Fall back to first profile if no active profile is set
-        logger.debug(f"update_user_role: No active profile set, using first profile")
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     
     if not user_business_profile:
         logger.warning(f"update_user_role: No business profile found for user {request.user.email}")
@@ -426,22 +427,21 @@ def deactivate_user(request, user_id):
     
     if active_profile_id:
         try:
-            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
                 id=active_profile_id,
                 user=request.user
-            )
-            logger.debug(f"deactivate_user: Using active profile {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
-        except UserBusinessProfile.DoesNotExist:
-            logger.warning(f"deactivate_user: Active profile ID {active_profile_id} not found, falling back to first profile")
-            # Clear invalid session data
-            if 'active_business_profile_id' in request.session:
-                del request.session['active_business_profile_id']
-            # Fall back to first profile
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active profile ID {active_profile_id} not found, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    else:
-        # Fall back to first profile if no active profile is set
-        logger.debug(f"deactivate_user: No active profile set, using first profile")
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     
     if not user_business_profile:
         logger.warning(f"deactivate_user: No business profile found for user {request.user.email}")
@@ -510,22 +510,21 @@ def resend_invitation(request, invitation_id):
     
     if active_profile_id:
         try:
-            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
                 id=active_profile_id,
                 user=request.user
-            )
-            logger.debug(f"resend_invitation: Using active profile {user_business_profile.business_profile.company_name}, role: {user_business_profile.role}")
-        except UserBusinessProfile.DoesNotExist:
-            logger.warning(f"resend_invitation: Active profile ID {active_profile_id} not found, falling back to first profile")
-            # Clear invalid session data
-            if 'active_business_profile_id' in request.session:
-                del request.session['active_business_profile_id']
-            # Fall back to first profile
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active profile ID {active_profile_id} not found, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    else:
-        # Fall back to first profile if no active profile is set
-        logger.debug(f"resend_invitation: No active profile set, using first profile")
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     
     if not user_business_profile:
         logger.warning(f"resend_invitation: No business profile found for user {request.user.email}")

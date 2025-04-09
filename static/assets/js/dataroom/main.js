@@ -333,8 +333,8 @@ $(function () {
         "X-CSRFToken": getCookie("csrftoken"),
       },
       data: {
-        name: name,
-        parent_path: getCurrentPath(),
+        folder_name: name,
+        current_path: getCurrentPath(),
       },
       success: function (data) {
         if (data.error) {
@@ -453,7 +453,7 @@ $(function () {
     // Prepare form data
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("parent_path", getCurrentPath());
+    formData.append("current_path", getCurrentPath());
 
     activeUploads++;
 

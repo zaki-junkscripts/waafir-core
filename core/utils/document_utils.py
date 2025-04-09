@@ -61,3 +61,92 @@ def get_document_icon_class(is_folder, document_type, document_name):
     
     # Default icon for unknown types
     return "bi-file text-secondary" 
+
+def get_mime_type_from_file(file_obj, filename=None):
+    """
+    Determines the MIME type of a file based on its extension or file object.
+    
+    Args:
+        file_obj: The file object or path
+        filename: Optional filename to use for extension-based detection
+        
+    Returns:
+        str: The MIME type of the file
+    """
+    import mimetypes
+    import os
+    
+    # Initialize mimetypes if not already done
+    if not mimetypes.inited:
+        mimetypes.init()
+    
+    # Try to get the filename from the file object if not provided
+    if filename is None and hasattr(file_obj, 'name'):
+        filename = file_obj.name
+    
+    if filename:
+        # Get file extension
+        _, ext = os.path.splitext(filename)
+        
+        # Common MIME type mappings
+        mime_mappings = {
+            '.pdf': 'application/pdf',
+            '.doc': 'application/msword',
+            '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            '.xls': 'application/vnd.ms-excel',
+            '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            '.ppt': 'application/vnd.ms-powerpoint',
+            '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            '.txt': 'text/plain',
+            '.csv': 'text/csv',
+            '.json': 'application/json',
+            '.html': 'text/html',
+            '.htm': 'text/html',
+            '.zip': 'application/zip',
+            '.rar': 'application/x-rar',
+            '.tar': 'application/x-tar',
+            '.gz': 'application/gzip',
+            '.svg': 'image/svg+xml',
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.gif': 'image/gif',
+            '.mp4': 'video/mp4',
+            '.avi': 'video/x-msvideo',
+            '.mp3': 'audio/mpeg',
+            '.wav': 'audio/wav',
+            '.py': 'text/x-python',
+            '.js': 'application/javascript',
+            '.css': 'text/css',
+        }
+        
+        # Check our custom mappings first
+        if ext.lower() in mime_mappings:
+            return mime_mappings[ext.lower()]
+        
+        # Try to get MIME type from mimetypes module
+        mime_type, _ = mimetypes.guess_type(filename)
+        if mime_type:
+            return mime_type
+    
+    # Try to use file magic if available
+    try:
+        import magic
+        if hasattr(file_obj, 'read') and hasattr(file_obj, 'seek'):
+            # Save current position
+            pos = file_obj.tell()
+            # Read a bit of the file for magic to analyze
+            file_data = file_obj.read(2048)
+            # Reset file position
+            file_obj.seek(pos)
+            # Use magic to determine MIME type
+            mime_type = magic.from_buffer(file_data, mime=True)
+            return mime_type
+        elif isinstance(file_obj, str) and os.path.isfile(file_obj):
+            # If file_obj is a path to a file
+            return magic.from_file(file_obj, mime=True)
+    except (ImportError, AttributeError, IOError, TypeError):
+        pass
+    
+    # Default MIME type if nothing else works
+    return 'application/octet-stream' 

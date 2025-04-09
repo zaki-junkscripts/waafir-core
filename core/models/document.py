@@ -82,13 +82,10 @@ class Document(BaseModel):
         
         if not is_new:
             # Get the current state from the database to check if archived has changed
-            try:
-                old_instance = Document.objects.get(pk=self.pk)
-                if not old_instance.archived and self.archived:
-                    # Document is being archived now
-                    should_remove_from_transactions = True
-            except Document.DoesNotExist:
-                pass  # This is a new document, no need to check
+            old_instance = Document.objects.filter(pk=self.pk).first()
+            if old_instance and not old_instance.archived and self.archived:
+                # Document is being archived now
+                should_remove_from_transactions = True
             
         # Save the document
         super().save(*args, **kwargs)
@@ -107,22 +104,30 @@ class Document(BaseModel):
         import logging
         logger = logging.getLogger(__name__)
         
-        # Import here to avoid circular imports
-        from .transaction.transaction_document import TransactionDocument
-        
-        # Find all transaction links for this document
-        transaction_links = TransactionDocument.objects.filter(document=self)
-        
-        if transaction_links.exists():
-            count = transaction_links.count()
-            transaction_ids = list(transaction_links.values_list('transaction_id', flat=True))
+        try:
+            # Import here to avoid circular imports
+            from .transaction.transaction_document import TransactionDocument
             
-            logger.info(f"Removing archived document {self.id} from {count} transactions: {transaction_ids}")
+            # Find all transaction links for this document
+            transaction_links = TransactionDocument.objects.filter(document=self)
             
-            # Delete all transaction links
-            transaction_links.delete()
-            
-            logger.info(f"Successfully removed document {self.id} from {count} transactions")
+            if transaction_links.exists():
+                count = transaction_links.count()
+                transaction_ids = list(transaction_links.values_list('transaction_id', flat=True))
+                
+                logger.info(f"Removing archived document {self.id} from {count} transactions: {transaction_ids}")
+                
+                try:
+                    # Delete all transaction links
+                    transaction_links.delete()
+                    logger.info(f"Successfully removed document {self.id} from {count} transactions")
+                except Exception as e:
+                    logger.error(f"Error deleting transaction links for document {self.id}: {str(e)}")
+                    raise
+                    
+        except Exception as e:
+            logger.error(f"Error in remove_from_transactions for document {self.id}: {str(e)}")
+            raise
 
     @property
     def icon_class(self):
