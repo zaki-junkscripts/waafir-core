@@ -1,0 +1,30 @@
+/* Hide the default logo */
+.brand-link .brand-image {
+    display: none !important;
+}
+
+/* Hide any logo placeholders */
+.brand-link img, .login-logo img {
+    display: none !important;
+}
+
+/* Adjust spacing where the logo would be */
+.brand-link {
+    padding: 0.8125rem 0.5rem;
+    font-size: 1.25rem;
+    display: block;
+    line-height: 1.5;
+    padding-left: 0.5rem;
+}
+
+/* Hide the default admin 'A' icon that appears in various places */
+.fa-tachometer-alt:before,
+.fa-dashboard:before,
+.fa-home:before {
+    content: "" !important;
+}
+
+/* Remove any remaining logo containers */
+.login-logo, .brand-image-xs {
+    display: none !important;
+} 
