@@ -161,13 +161,13 @@ def onboarding_step_two(request):
         accept_nda = request.POST.get('accept_nda') == 'true'
         
         if accept_nda:
-            logger.info(f"User {request.user.email} accepted NDA")
+            logger.info(f"User {request.user.email} accepted Terms of Use")
             request.user.nda_signed = True
             request.user.save()
             
             # If user is joining a company, redirect back to join process
             if request.session.get('pending_company_join'):
-                logger.info(f"User {request.user.email} accepted NDA, redirecting to join company")
+                logger.info(f"User {request.user.email} accepted Terms of Use, redirecting to join company")
                 request.session['pending_company_join'] = False  # Clear the pending flag
                 return redirect('join_company')
             
@@ -175,8 +175,8 @@ def onboarding_step_two(request):
             logger.info(f"User {request.user.email} proceeding to step three")
             return redirect('onboarding_step_three')
         else:
-            logger.warning(f"User {request.user.email} did not accept NDA")
-            messages.error(request, 'You must accept the NDA to continue.')
+            logger.warning(f"User {request.user.email} did not accept Terms of Use")
+            messages.error(request, 'You must accept the Terms of Use to continue.')
     
     # Get company name from business profile if available
     company_name = None
@@ -580,7 +580,7 @@ def join_company_with_nda(request):
         return redirect('company_choice')
 
     if not accept_nda:
-        messages.error(request, "You must accept the NDA to join the company")
+        messages.error(request, "You must accept the Terms of Use to join the company")
         return redirect('company_choice')
 
     try:
