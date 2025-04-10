@@ -37,13 +37,28 @@ class CustomUser(AbstractUser):
             return False
         return hasattr(user_business_profile.business_profile, 'kyc_aml_profiles') and user_business_profile.business_profile.kyc_aml_profiles.exists()
 
+    @property
+    def profile_completion_percentage(self):
+        """Calculate profile completion percentage"""
+        completed_items = 0
+        total_items = 3  # Business profile, NDA, KYC/AML
+        
+        if self.has_business_profile:
+            completed_items += 1
+        if self.nda_signed:
+            completed_items += 1
+        if self.has_completed_kyc:
+            completed_items += 1
+            
+        return int((completed_items / total_items) * 100)
+
     def update_onboarding_status(self):
         """Update onboarding completion status"""
         was_completed = self.is_onboarding_completed
+        # Only require business profile and NDA for onboarding completion
         self.is_onboarding_completed = bool(
             self.has_business_profile and 
-            self.nda_signed and 
-            self.has_completed_kyc
+            self.nda_signed
         )
         if self.is_onboarding_completed != was_completed:
             logger.info(f"User {self.email} onboarding status changed to: {self.is_onboarding_completed}")
@@ -63,10 +78,10 @@ class CustomUser(AbstractUser):
         # Only update onboarding status if we're not already updating it
         update_fields = kwargs.get('update_fields', None)
         if update_fields is None or 'is_onboarding_completed' not in update_fields:
+            # Only require business profile and NDA for onboarding completion
             self.is_onboarding_completed = bool(
                 self.has_business_profile and 
-                self.nda_signed and 
-                self.has_completed_kyc
+                self.nda_signed
             )
         return super().save(*args, **kwargs)
 
@@ -77,9 +92,7 @@ class CustomUser(AbstractUser):
             return 'step_one'
         if not self.nda_signed:
             return 'step_two'
-        if not self.has_completed_kyc:
-            return 'step_three'
-        # If all steps are completed, update the status
+        # If mandatory steps are completed, onboarding is done
         if not self.is_onboarding_completed:
             self.update_onboarding_status()
         return 'completed'
@@ -90,7 +103,7 @@ class CustomUser(AbstractUser):
         step_urls = {
             'step_one': 'onboarding_step_one',
             'step_two': 'onboarding_step_two',
-            'step_three': 'onboarding_step_three',
+            'step_three': 'onboarding_step_three',  # Keep this for profile updates
             'completed': 'home'
         }
         return step_urls.get(self.current_onboarding_step, 'onboarding_step_one')

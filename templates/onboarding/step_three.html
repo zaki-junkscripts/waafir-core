@@ -6,6 +6,19 @@
 {% block content %}
 <div class="onboarding-content">
     <h4 class="mb-4">KYC/AML Information</h4>
+    
+    {% if is_update %}
+    <div class="alert alert-info mb-4">
+        <h5 class="alert-heading">Updating Your KYC/AML Information</h5>
+        <p>You're updating your existing KYC/AML information. Please review and make any necessary changes.</p>
+    </div>
+    {% else %}
+    <div class="alert alert-info mb-4">
+        <h5 class="alert-heading">Optional but Important</h5>
+        <p>While this step is optional to get started with Waafir, completing your KYC/AML information will unlock full platform functionality. Without this information, some features may be limited.</p>
+        <p>You can always come back and complete this later from your profile.</p>
+    </div>
+    {% endif %}
 
     {% if errors %}
     <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
@@ -166,7 +179,8 @@
         </div>
         
         <div class="mt-4">
-            <button type="submit" class="btn btn-primary float-end">Complete & Go to Dashboard</button>
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Skip for Now</a>
+            <button type="submit" class="btn btn-primary float-end">{% if is_update %}Update Information{% else %}Complete KYC/AML{% endif %}</button>
         </div>
     </form>
 </div>

@@ -190,10 +190,9 @@ def onboarding_step_two(request):
     return render(request, 'onboarding/step_two.html', {'company_name': company_name})
 
 @login_required(login_url='login')
-@check_onboarding_access
 def onboarding_step_three(request):
-    # Ensure previous steps are completed and this step isn't
-    if not request.user.has_business_profile or not request.user.nda_signed or request.user.has_completed_kyc:
+    # Only ensure previous steps are completed, but don't require KYC to not be completed yet
+    if not request.user.has_business_profile or not request.user.nda_signed:
         return redirect(request.user.current_onboarding_url)
     
     # Initialize context with empty form data
@@ -201,6 +200,11 @@ def onboarding_step_three(request):
         'form_data': {},
         'errors': {}
     }
+    
+    # Check if this is for updating an existing KYC/AML profile
+    is_update = request.user.has_completed_kyc
+    if is_update:
+        context['is_update'] = True
     
     if request.method == 'POST':
         # Store all form data in context for persistence

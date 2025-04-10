@@ -132,6 +132,7 @@ def resend_otp(request):
         logger.info("Resend OTP View - Generating new OTP")
         otp = OTPCode.generate_otp(request.user)
         send_otp_email(request.user, otp)
+        logger.info(f"Resend OTP View - OTP: {otp.plain_code}")
         messages.success(request, 'A new verification code has been sent to your email.')
     except Exception as e:
         logger.error(f"Resend OTP View - Error: {str(e)}")
