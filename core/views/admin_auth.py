@@ -31,7 +31,7 @@ def admin_login(request):
         
         user = authenticate(request, username=username, password=password)
         
-        if user is not None and (user.is_staff or user.is_superuser):
+        if user is not None and user.is_superuser:
             login(request, user)
             
             # Check if 2FA is enabled for the user
