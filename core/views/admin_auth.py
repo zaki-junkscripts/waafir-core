@@ -1,0 +1,113 @@
+from django.shortcuts import render, redirect
+from django.contrib.auth import authenticate, login
+from django.contrib import messages
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
+from django.utils.translation import gettext_lazy as _
+from core.models.otp_code import OTPCode
+from core.views.twofactor import send_otp_email, resend_otp
+import logging
+
+logger = logging.getLogger(__name__)
+
+@csrf_protect
+@never_cache
+def admin_login(request):
+    """
+    Custom admin login view that supports 2FA
+    """
+    # If user is already authenticated and is staff, redirect to admin index
+    if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
+        if request.user.two_factor_enabled and not request.session.get('2fa_verified'):
+            return redirect('admin_2fa')
+        return redirect('admin:index')
+    
+    # Get the next URL for redirection after login
+    next_url = request.GET.get('next', 'admin:index')
+    
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        
+        user = authenticate(request, username=username, password=password)
+        
+        if user is not None and (user.is_staff or user.is_superuser):
+            login(request, user)
+            
+            # Check if 2FA is enabled for the user
+            if user.two_factor_enabled:
+                # Generate and send OTP
+                otp = OTPCode.generate_otp(user)
+                send_otp_email(user, otp)
+                
+                # Store the next URL in session for after 2FA
+                request.session['admin_next'] = next_url
+                
+                # Redirect to 2FA page
+                return redirect('admin_2fa')
+            
+            # If 2FA is not enabled, redirect directly to next URL
+            return redirect(next_url)
+        else:
+            if user is None:
+                messages.error(request, _('Invalid username or password'))
+            else:
+                messages.error(request, _('Access denied. You do not have admin privileges.'))
+    
+    context = {
+        'title': _('Log in'),
+        'next': next_url,
+    }
+    
+    return render(request, 'admin/login.html', context)
+
+@never_cache
+def admin_2fa(request):
+    """
+    Handle 2FA verification for admin users
+    """
+    # If user is not authenticated or not staff, redirect to login
+    if not request.user.is_authenticated or not (request.user.is_staff or request.user.is_superuser):
+        return redirect('admin_login')
+    
+    # If 2FA is not enabled for this user, redirect to admin
+    if not request.user.two_factor_enabled:
+        request.session['2fa_verified'] = True
+        return redirect('admin:index')
+    
+    # If user is already verified, redirect to admin
+    if request.session.get('2fa_verified'):
+        return redirect('admin:index')
+    
+    if request.method == 'POST':
+        code = request.POST.get('code', '').strip()
+        otp = OTPCode.objects.filter(user=request.user, is_used=False).first()
+        
+        if otp and otp.verify_code(code):
+            otp.is_used = True
+            otp.save()
+            request.session['2fa_verified'] = True
+            
+            # Get the next URL from session
+            next_url = request.session.get('admin_next', 'admin:index')
+            if 'admin_next' in request.session:
+                del request.session['admin_next']
+            
+            return redirect(next_url)
+        else:
+            messages.error(request, _('Invalid or expired verification code'))
+    
+    # For GET requests or failed verification, check if OTP exists
+    existing_otp = OTPCode.objects.filter(user=request.user, is_used=False).exists()
+    
+    if not existing_otp:
+        # Generate and send OTP
+        otp = OTPCode.generate_otp(request.user)
+        send_otp_email(request.user, otp)
+        messages.info(request, _('A verification code has been sent to your email'))
+    
+    context = {
+        'title': _('Two-Factor Authentication'),
+    }
+    
+    return render(request, 'admin/two_factor.html', context)

@@ -66,7 +66,10 @@ def send_otp_email(user, otp_code):
         raise
 
 def two_factor_verification(request):
-    
+    # Check if request is coming from admin route
+    is_admin_route = request.path.startswith('/admin/')
+    redirect_url = 'admin:index' if is_admin_route else 'home'
+    logger.info(f"2FA View - User: {request}, Authenticated: {request.user.is_authenticated}")
     # If user is not authenticated, redirect to login
     if not request.user.is_authenticated:
         logger.info("2FA View - User not authenticated, redirecting to login")
@@ -77,12 +80,12 @@ def two_factor_verification(request):
         logger.info("2FA View - 2FA not enabled for user, marking as verified")
         request.session['2fa_verified'] = True
         request.session.save()
-        return redirect('home')
+        return redirect(redirect_url)
     
     # If user is already verified, redirect to home
     if request.session.get('2fa_verified', False):
         logger.info("2FA View - User already verified, redirecting to home")
-        return redirect('home')
+        return redirect(redirect_url)
 
     try:
         # Handle POST request (OTP verification)
@@ -96,7 +99,7 @@ def two_factor_verification(request):
                 otp.save()
                 request.session['2fa_verified'] = True
                 request.session.save()
-                return redirect('home')
+                return redirect(redirect_url)
             else:
                 logger.warning("2FA View - Invalid OTP provided")
                 messages.error(request, 'Invalid or expired code. Please try again.')
@@ -118,8 +121,9 @@ def two_factor_verification(request):
         return redirect('login')
 
 def resend_otp(request):
-    logger.info(f"Resend OTP View - User: {request.user}, Authenticated: {request.user.is_authenticated}")
-    
+    logger.info(f"Resend OTP View - User: {request.path}, Authenticated: {request.user.is_authenticated}")
+    redirect_url = '/admin/2fa' if request.path.startswith('/admin/') else 'two_factor_verification'
+    logger.info(f"Resend OTP View - Redirect URL: {redirect_url}")
     if not request.user.is_authenticated:
         logger.info("Resend OTP View - User not authenticated, redirecting to login")
         return redirect('login')
@@ -138,4 +142,4 @@ def resend_otp(request):
         logger.error(f"Resend OTP View - Error: {str(e)}")
         messages.error(request, 'Failed to send verification code. Please try again.')
     
-    return redirect('two_factor_verification')
+    return redirect(redirect_url)

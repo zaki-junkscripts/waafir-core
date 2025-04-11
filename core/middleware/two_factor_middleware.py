@@ -14,12 +14,14 @@ class TwoFactorMiddleware:
 
         # Paths that should bypass 2FA check
         exempt_paths = [
-            '/2fa/',  # Using direct path instead of reverse()
+            '/2fa/',
             '/logout/',
             '/login/',
             '/static/',
             '/media/',
-            '/admin/',
+            '/admin/login/',
+            '/admin/2fa/',
+            '/admin/2fa/resend/',
             '/register/',
             '/password-reset/',
             '/onboarding/',
@@ -28,6 +30,17 @@ class TwoFactorMiddleware:
         # Don't check 2FA for exempt paths
         if any(request.path.startswith(path) for path in exempt_paths):
             return self.get_response(request)
+            
+        # Special handling for admin paths
+        if request.path.startswith('/admin/'):
+            if request.user.is_staff or request.user.is_superuser:
+                if request.user.two_factor_enabled and not request.session.get('2fa_verified'):
+                    logger.info(f"Redirecting admin user {request.user.email} to 2FA verification")
+                    return redirect('admin_2fa')
+            else:
+                # Non-staff users shouldn't access admin
+                logger.warning(f"Non-staff user {request.user.email} attempted to access admin")
+                return redirect('home')
 
         try:
             user = CustomUser.objects.get(pk=request.user.pk)
