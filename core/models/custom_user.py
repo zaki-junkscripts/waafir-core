@@ -12,6 +12,9 @@ class CustomUser(AbstractUser):
     is_onboarding_completed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    profile_picture = models.ImageField(upload_to='profile_pictures/', null=True, blank=True)
+    phone_number = models.CharField(max_length=20, blank=True, null=True)
+    bio = models.TextField(blank=True, null=True)
 
     # Remove groups and user_permissions fields
     groups = None
@@ -19,6 +22,12 @@ class CustomUser(AbstractUser):
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"
+
+    def get_profile_picture_url(self):
+        """Returns profile picture URL or default avatar if none exists"""
+        if self.profile_picture and self.profile_picture.url:
+            return self.profile_picture.url
+        return '/static/assets/images/avatars/default_avatar.png'
 
     @property
     def has_business_profile(self):
