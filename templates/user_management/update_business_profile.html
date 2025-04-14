@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Update Business Profile - Waafir{% endblock %}
+
+{% block content %}
+<div class="page-content">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-4">
+                        <h4 class="mb-0">Update Business Profile</h4>
+                        <a href="{% url 'update_profile' %}" class="btn btn-outline-primary">
+                            <i class="bx bx-arrow-back me-1"></i> Back to Update Options
+                        </a>
+                    </div>
+
+                    {% if messages %}
+                    <div class="mb-4">
+                        {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <form method="POST" class="needs-validation" novalidate>
+                        {% csrf_token %}
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6 mb-3">
+                                <label for="company_name" class="form-label">Company Name*</label>
+                                <input type="text" class="form-control" id="company_name" name="company_name" 
+                                       value="{{ business_profile.company_name }}" required>
+                                <div class="invalid-feedback">Please enter a company name.</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="user_profile_type" class="form-label">Profile Type*</label>
+                                <select class="form-select" id="user_profile_type" name="user_profile_type" disabled>
+                                    <option value="{{ valid_types.investor }}" {% if business_profile.user_profile_type == valid_types.investor %}selected{% endif %}>Investor</option>
+                                    <option value="{{ valid_types.startup }}" {% if business_profile.user_profile_type == valid_types.startup %}selected{% endif %}>Startup</option>
+                                </select>
+                                <div class="form-text text-muted">Profile type cannot be changed after creation</div>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6 mb-3">
+                                <label for="business_segment" class="form-label">Business Segment*</label>
+                                <input type="text" class="form-control" id="business_segment" name="business_segment" 
+                                       value="{{ business_profile.business_segment }}" required>
+                                <div class="invalid-feedback">Please enter your business segment.</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="countries_operated" class="form-label">Countries Operated*</label>
+                                <input type="text" class="form-control" id="countries_operated" name="countries_operated" 
+                                       value="{{ business_profile.countries_operated }}" required>
+                                <div class="invalid-feedback">Please specify countries where you operate.</div>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6 mb-3">
+                                <label for="team_size" class="form-label">Team Size*</label>
+                                <input type="number" class="form-control" id="team_size" name="team_size" 
+                                       value="{{ business_profile.team_size }}" min="1" required>
+                                <div class="invalid-feedback">Please enter a valid team size.</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="founded_date" class="form-label">Founded Date*</label>
+                                <input type="date" class="form-control" id="founded_date" name="founded_date" 
+                                       value="{{ business_profile.founded_date|date:'Y-m-d' }}" required>
+                                <div class="invalid-feedback">Please enter a valid date.</div>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6 mb-3">
+                                <label for="current_stage" class="form-label">Current Stage*</label>
+                                <input type="text" class="form-control" id="current_stage" name="current_stage" 
+                                       value="{{ business_profile.current_stage }}" required>
+                                <div class="invalid-feedback">Please enter your current business stage.</div>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="website" class="form-label">Website URL*</label>
+                                <input type="url" class="form-control" id="website" name="website" 
+                                       value="{{ business_profile.website }}" required>
+                                <div class="invalid-feedback">Please enter a valid website URL.</div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="address" class="form-label">Address*</label>
+                            <textarea class="form-control" id="address" name="address" rows="3" required>{{ business_profile.address }}</textarea>
+                            <div class="invalid-feedback">Please enter your business address.</div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-end mt-4">
+                            <a href="{% url 'update_profile' %}" class="btn btn-outline-secondary me-2">Cancel</a>
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script>
+// Form validation
+(function() {
+    'use strict'
+    
+    // Fetch all forms that need validation
+    var forms = document.querySelectorAll('.needs-validation')
+    
+    // Loop over them and prevent submission if validation fails
+    Array.prototype.slice.call(forms).forEach(function(form) {
+        form.addEventListener('submit', function(event) {
+            if (!form.checkValidity()) {
+                event.preventDefault()
+                event.stopPropagation()
+            }
+            
+            form.classList.add('was-validated')
+        }, false)
+    })
+})()
+</script>
+{% endblock %}
+{% endblock %} 

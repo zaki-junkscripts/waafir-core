@@ -166,4 +166,74 @@ def upload_dataroom_file_to_s3(file, profile_type, business_profile_id, dataroom
         return False, str(e)
     except Exception as e:
         logger.error(f"Unexpected error uploading file to S3: {str(e)}")
-        return False, "An unexpected error occurred while uploading the file" 
+        return False, "An unexpected error occurred while uploading the file"
+
+def get_presigned_document_url(url):
+    """
+    Generate a presigned URL for a document with appropriate content type
+    
+    Args:
+        url: The S3 URL of the document
+        
+    Returns:
+        str: Presigned URL for the document
+    """
+    try:
+        file_extension = os.path.splitext(url)[1].lower()
+        content_type = 'application/octet-stream'  # Default
+        
+        # Map common extensions to content types
+        content_type_map = {
+            '.pdf': 'application/pdf',
+            '.doc': 'application/msword',
+            '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            '.xls': 'application/vnd.ms-excel',
+            '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.png': 'image/png',
+            '.gif': 'image/gif',
+            '.txt': 'text/plain'
+        }
+        
+        if file_extension in content_type_map:
+            content_type = content_type_map[file_extension]
+        
+        # Extract the object key from the full S3 URL
+        if url.startswith('http'):
+            bucket_name = settings.AWS_STORAGE_BUCKET_NAME
+            region_part = f"{settings.AWS_S3_REGION_NAME}.amazonaws.com/"
+            
+            # Handle different S3 URL formats
+            if f"{bucket_name}.s3.{region_part}" in url:
+                object_key = url.split(f"{bucket_name}.s3.{region_part}")[1]
+            elif f"s3.{region_part}{bucket_name}/" in url:
+                object_key = url.split(f"s3.{region_part}{bucket_name}/")[1]
+            else:
+                # Fallback to just returning the original URL
+                return url
+        else:
+            object_key = url
+            
+        s3_client = get_s3_client()
+        
+        # Set filename from the object key for better downloads
+        filename = os.path.basename(object_key)
+        
+        # Generate the pre-signed URL with content type and disposition
+        url = s3_client.generate_presigned_url(
+            'get_object',
+            Params={
+                'Bucket': settings.AWS_STORAGE_BUCKET_NAME,
+                'Key': object_key,
+                'ResponseContentType': content_type,
+                'ResponseContentDisposition': f'inline; filename="{filename}"'
+            },
+            ExpiresIn=3600  # 1 hour
+        )
+        
+        return url
+        
+    except Exception as e:
+        logger.error(f"Error generating pre-signed document URL: {str(e)}")
+        return url  # Return original URL on error 

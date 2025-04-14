@@ -1,5 +1,5 @@
 from datetime import datetime
-from .utils.theme import get_theme_context
+from .utils.theme import get_theme_context, ThemeColors
 from .models import UserBusinessProfile
 from django.conf import settings
 
@@ -51,4 +51,25 @@ def check_user_permissions(request):
     ).exists()
     
     context['is_startup_owner'] = is_owner
+    return context 
+
+def common_context(request):
+    context = {
+        'theme_colors': {
+            'primary': ThemeColors.PRIMARY,
+            'primary_light': ThemeColors.PRIMARY_LIGHT,
+            'primary_dark': ThemeColors.PRIMARY_DARK,
+            'gray_text': ThemeColors.GRAY_TEXT,
+            'gray_light': ThemeColors.GRAY_LIGHT,
+            'gray_lighter': ThemeColors.GRAY_LIGHTER,
+            'white': ThemeColors.WHITE,
+            'border': ThemeColors.BORDER,
+            'background': ThemeColors.BACKGROUND,
+        }
+    }
+    
+    # Add profile completion percentage for authenticated users
+    if request.user.is_authenticated:
+        context['profile_completion_percentage'] = request.user.profile_completion_percentage
+    
     return context 

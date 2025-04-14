@@ -56,6 +56,12 @@ urlpatterns = [
     path('onboarding/step-2/', onboarding.onboarding_step_two, name='onboarding_step_two'),
     path('onboarding/step-3/', onboarding.onboarding_step_three, name='onboarding_step_three'),
     
+    # Profile management URLs
+    path('profile/', user_management.profile_view, name='profile_view'),
+    path('profile/update/', user_management.update_profile, name='update_profile'),
+    path('profile/update/business/', user_management.update_business_profile, name='update_business_profile'),
+    path('profile/update/kyc/', user_management.update_kyc, name='update_kyc'),
+    
     # Password reset URLs
     path('password-reset/', CustomPasswordResetView.as_view(), name='password_reset'),
     path('password-reset/done/', 

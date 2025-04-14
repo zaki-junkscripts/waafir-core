@@ -1,5 +1,6 @@
 {% extends 'onboarding/base_onboarding.html' %}
 {% load static %}
+{% load document_filters %}
 
 {% block title %}KYC/AML Information - Waafir{% endblock %}
 
@@ -68,11 +69,55 @@
 
                 <div class="col-12">
                     <label class="form-label">Registration Certificate / Certificate of Incorporation*</label>
+                    {% if form_data.existing_registration_certificate %}
+                    <div class="mb-3 p-3 border rounded bg-light">
+                        <div class="row">
+                            <div class="col-md-4">
+                                {% if form_data.existing_registration_certificate|stringformat:"s"|lower|slice:"-4:" == ".jpg" or form_data.existing_registration_certificate|stringformat:"s"|lower|slice:"-5:" == ".jpeg" or form_data.existing_registration_certificate|stringformat:"s"|lower|slice:"-4:" == ".png" %}
+                                <div class="document-preview mb-2">
+                                    <img src="{{ form_data.existing_registration_certificate|presigned_url }}" class="img-fluid img-thumbnail" alt="Registration Certificate Preview">
+                                </div>
+                                {% else %}
+                                <div class="document-icon text-center">
+                                    <i class="fas fa-file-pdf fa-4x text-danger"></i>
+                                    <p class="mt-2 mb-0 small text-muted">PDF Document</p>
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-8">
+                                <h6>Current Registration Certificate</h6>
+                                <p class="small mb-3">
+                                    <span class="text-muted">Filename:</span> {{ form_data.existing_registration_certificate|stringformat:"s"|cut:"https://"|cut:"http://"|cut:"s3.amazonaws.com/"|cut:"documents/"|truncatechars:40 }}
+                                </p>
+                                <div class="d-flex">
+                                    <a href="{{ form_data.existing_registration_certificate|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                        <i class="fas fa-download"></i> Download
+                                    </a>
+                                    <a href="{{ form_data.existing_registration_certificate|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                        <i class="fas fa-eye"></i> View
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                        <i class="fas fa-exchange-alt"></i> Replace
+                                    </button>
+                                </div>
+                                <p class="mt-2 small text-muted mb-0">Upload a new file to replace the existing document</p>
+                            </div>
+                        </div>
+                        <div class="file-upload-container mt-3" style="display: none;">
+                            <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
+                                name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png">
+                            {% if errors.registration_certificate %}
+                            <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
                     <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
                            name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png" required>
                     <div class="form-text">Please upload your company's registration certificate (PDF or Image format)</div>
                     {% if errors.registration_certificate %}
                     <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
+                    {% endif %}
                     {% endif %}
                 </div>
             </div>
@@ -84,21 +129,108 @@
             <div class="row g-3">
                 <div class="col-12">
                     <label class="form-label">Group Structure Document (PDF)*</label>
+                    {% if form_data.existing_group_structure_file %}
+                    <div class="mb-3 p-3 border rounded bg-light">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="document-icon text-center">
+                                    <i class="fas fa-file-pdf fa-4x text-danger"></i>
+                                    <p class="mt-2 mb-0 small text-muted">PDF Document</p>
+                                </div>
+                            </div>
+                            <div class="col-md-8">
+                                <h6>Current Group Structure Document</h6>
+                                <p class="small mb-3">
+                                    <span class="text-muted">Filename:</span> {{ form_data.existing_group_structure_file|stringformat:"s"|cut:"https://"|cut:"http://"|cut:"s3.amazonaws.com/"|cut:"documents/"|truncatechars:40 }}
+                                </p>
+                                <div class="d-flex">
+                                    <a href="{{ form_data.existing_group_structure_file|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                        <i class="fas fa-download"></i> Download
+                                    </a>
+                                    <a href="{{ form_data.existing_group_structure_file|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                        <i class="fas fa-eye"></i> View
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                        <i class="fas fa-exchange-alt"></i> Replace
+                                    </button>
+                                </div>
+                                <p class="mt-2 small text-muted mb-0">Upload a new file to replace the existing document</p>
+                            </div>
+                        </div>
+                        <div class="file-upload-container mt-3" style="display: none;">
+                            <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
+                                name="group_structure_file" accept=".pdf">
+                            {% if errors.group_structure_file %}
+                            <div class="invalid-feedback">{{ errors.group_structure_file }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
                     <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
                            name="group_structure_file" accept=".pdf" required>
                     <div class="form-text">Please upload your company's group structure document in PDF format</div>
                     {% if errors.group_structure_file %}
                     <div class="invalid-feedback">{{ errors.group_structure_file }}</div>
                     {% endif %}
+                    {% endif %}
                 </div>
                 
                 <div class="col-12">
                     <label class="form-label">Shareholder List*</label>
+                    {% if form_data.existing_shareholder_file %}
+                    <div class="mb-3 p-3 border rounded bg-light">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="document-icon text-center">
+                                    {% if form_data.existing_shareholder_file|stringformat:"s"|lower|slice:"-4:" == ".pdf" %}
+                                    <i class="fas fa-file-pdf fa-4x text-danger"></i>
+                                    <p class="mt-2 mb-0 small text-muted">PDF Document</p>
+                                    {% elif form_data.existing_shareholder_file|stringformat:"s"|lower|slice:"-4:" == ".doc" or form_data.existing_shareholder_file|stringformat:"s"|lower|slice:"-5:" == ".docx" %}
+                                    <i class="fas fa-file-word fa-4x text-primary"></i>
+                                    <p class="mt-2 mb-0 small text-muted">Word Document</p>
+                                    {% elif form_data.existing_shareholder_file|stringformat:"s"|lower|slice:"-4:" == ".xls" or form_data.existing_shareholder_file|stringformat:"s"|lower|slice:"-5:" == ".xlsx" %}
+                                    <i class="fas fa-file-excel fa-4x text-success"></i>
+                                    <p class="mt-2 mb-0 small text-muted">Excel Document</p>
+                                    {% else %}
+                                    <i class="fas fa-file fa-4x text-secondary"></i>
+                                    <p class="mt-2 mb-0 small text-muted">Document</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-8">
+                                <h6>Current Shareholder List</h6>
+                                <p class="small mb-3">
+                                    <span class="text-muted">Filename:</span> {{ form_data.existing_shareholder_file|stringformat:"s"|cut:"https://"|cut:"http://"|cut:"s3.amazonaws.com/"|cut:"documents/"|truncatechars:40 }}
+                                </p>
+                                <div class="d-flex">
+                                    <a href="{{ form_data.existing_shareholder_file|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                        <i class="fas fa-download"></i> Download
+                                    </a>
+                                    <a href="{{ form_data.existing_shareholder_file|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                        <i class="fas fa-eye"></i> View
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                        <i class="fas fa-exchange-alt"></i> Replace
+                                    </button>
+                                </div>
+                                <p class="mt-2 small text-muted mb-0">Upload a new file to replace the existing document</p>
+                            </div>
+                        </div>
+                        <div class="file-upload-container mt-3" style="display: none;">
+                            <input type="file" class="form-control {% if errors.shareholder_file %}is-invalid{% endif %}" 
+                                name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                            {% if errors.shareholder_file %}
+                            <div class="invalid-feedback">{{ errors.shareholder_file }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
                     <input type="file" class="form-control {% if errors.shareholder_file %}is-invalid{% endif %}" 
                            name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx" required>
                     <div class="form-text">Upload your company's shareholder list (PDF, DOC, or XLS format)</div>
                     {% if errors.shareholder_file %}
                     <div class="invalid-feedback">{{ errors.shareholder_file }}</div>
+                    {% endif %}
                     {% endif %}
                 </div>
             </div>
@@ -116,11 +248,103 @@
             
             <div id="shareholders-container">
                 <!-- Dynamic shareholder forms will be added here -->
-                {% for name in form_data.shareholder_names %}
-                <div class="shareholder-entry border rounded p-3 mb-3">
-                    <!-- Existing shareholder entries will be populated here by JS -->
-                </div>
-                {% endfor %}
+                {% if existing_shareholders %}
+                    {% for shareholder in existing_shareholders %}
+                    <div class="shareholder-entry border rounded p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="mb-0">Shareholder Details</h6>
+                            <button type="button" class="btn btn-outline-danger btn-sm remove-shareholder">
+                                <i class="fas fa-times"></i> Remove
+                            </button>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Shareholder Name*</label>
+                                <input type="text" class="form-control" name="shareholder_names[]" value="{{ shareholder.shareholder_name }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Phone Number*</label>
+                                <input type="tel" class="form-control" name="shareholder_phones[]" value="{{ shareholder.shareholder_phone }}" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Profile Picture*</label>
+                                {% if shareholder.shareholder_picture %}
+                                <div class="mb-3 p-3 border rounded bg-light">
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <div class="document-preview mb-2">
+                                                <img src="{{ shareholder.shareholder_picture|presigned_url }}" class="img-fluid img-thumbnail" alt="{{ shareholder.shareholder_name }} Picture">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <h6>Current Profile Picture</h6>
+                                            <div class="d-flex">
+                                                <a href="{{ shareholder.shareholder_picture|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                                    <i class="fas fa-download"></i> Download
+                                                </a>
+                                                <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                                    <i class="fas fa-exchange-alt"></i> Replace
+                                                </button>
+                                            </div>
+                                            <p class="mt-2 small text-muted mb-0">Upload a new image to replace the existing one</p>
+                                        </div>
+                                    </div>
+                                    <div class="file-upload-container mt-3" style="display: none;">
+                                        <input type="file" class="form-control" name="shareholder_pictures[]" accept="image/*">
+                                    </div>
+                                </div>
+                                {% else %}
+                                <input type="file" class="form-control" name="shareholder_pictures[]" accept="image/*" required>
+                                {% endif %}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Address Verification Document*</label>
+                                {% if shareholder.shareholder_address_proof %}
+                                <div class="mb-3 p-3 border rounded bg-light">
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            {% if shareholder.shareholder_address_proof|stringformat:"s"|lower|slice:"-4:" == ".jpg" or shareholder.shareholder_address_proof|stringformat:"s"|lower|slice:"-5:" == ".jpeg" or shareholder.shareholder_address_proof|stringformat:"s"|lower|slice:"-4:" == ".png" %}
+                                            <div class="document-preview mb-2">
+                                                <img src="{{ shareholder.shareholder_address_proof|presigned_url }}" class="img-fluid img-thumbnail" alt="Address Proof Preview">
+                                            </div>
+                                            {% else %}
+                                            <div class="document-icon text-center">
+                                                <i class="fas fa-file-pdf fa-4x text-danger"></i>
+                                                <p class="mt-2 mb-0 small text-muted">PDF Document</p>
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="col-md-8">
+                                            <h6>Current Address Verification</h6>
+                                            <div class="d-flex">
+                                                <a href="{{ shareholder.shareholder_address_proof|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                                    <i class="fas fa-download"></i> Download
+                                                </a>
+                                                <a href="{{ shareholder.shareholder_address_proof|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                                    <i class="fas fa-eye"></i> View
+                                                </a>
+                                                <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                                    <i class="fas fa-exchange-alt"></i> Replace
+                                                </button>
+                                            </div>
+                                            <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p>
+                                        </div>
+                                    </div>
+                                    <div class="file-upload-container mt-3" style="display: none;">
+                                        <input type="file" class="form-control" name="shareholder_address_proofs[]" accept=".pdf,.jpg,.jpeg,.png">
+                                    </div>
+                                </div>
+                                {% else %}
+                                <input type="file" class="form-control" name="shareholder_address_proofs[]" accept=".pdf,.jpg,.jpeg,.png" required>
+                                <div class="form-text">Upload a document that verifies the shareholder's address (utility bill, bank statement, etc.)</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% elif form_data.shareholder_names %}
+                    <!-- Existing shareholder entries that were previously entered in the form -->
+                {% endif %}
             </div>
             
             <div class="d-inline-block" data-bs-toggle="tooltip" data-bs-placement="top" 
@@ -218,5 +442,6 @@
 
 {% block extra_js %}
 <script src="{% static 'assets/js/shareholder_form.js' %}"></script>
+<script src="{% static 'assets/js/document_preview.js' %}"></script>
 {% endblock %}
 {% endblock %} 
