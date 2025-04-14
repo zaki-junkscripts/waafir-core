@@ -738,7 +738,6 @@ def update_business_profile(request):
     """Update business profile information (step 1)"""
     # Get the active business profile from session
     active_profile_id = request.session.get('active_business_profile_id')
-    logger.debug(f"update_business_profile: Active business profile ID from session: {active_profile_id}")
     
     if active_profile_id:
         try:
@@ -748,7 +747,6 @@ def update_business_profile(request):
             ).first()
             
             if not user_business_profile:
-                logger.warning(f"Active profile ID {active_profile_id} not found for user {request.user.email}, falling back to first profile")
                 # Clear invalid session data
                 if 'active_business_profile_id' in request.session:
                     del request.session['active_business_profile_id']
@@ -759,11 +757,9 @@ def update_business_profile(request):
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     else:
         # Fall back to first profile if no active profile is set
-        logger.info(f"No active business profile set for user {request.user.email}, using first profile")
         user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     
     if not user_business_profile or not user_business_profile.business_profile:
-        logger.warning(f"update_business_profile: No business profile found for user {request.user.email}")
         messages.error(request, "No business profile found")
         return redirect('home')
     
@@ -773,8 +769,8 @@ def update_business_profile(request):
     is_owner = business_profile.owner == request.user
     
     if not is_owner:
-        logger.warning(f"update_business_profile: Permission denied for user {request.user.email} (not owner) to update business profile for {business_profile.company_name}")
-        messages.error(request, "You don't have permission to update business profile information")
+        logger.warning(f"update_business_profile: Permission denied for user {request.user.email} (not owner) to update {business_profile.company_name}")
+        messages.error(request, "You don't have permission to update this business profile")
         return redirect('home')
     
     logger.info(f"update_business_profile: User {request.user.email} granted access to update business profile for {business_profile.company_name}")
@@ -788,11 +784,11 @@ def update_business_profile(request):
         countries_operated = request.POST.get('countries_operated')
         team_size = request.POST.get('team_size')
         founded_date = request.POST.get('founded_date')
-        current_stage = request.POST.get('current_stage')
+        # current_stage field removed as it's redundant with business_segment
         
         # Basic validation
         if not all([company_name, address, website, business_segment, countries_operated, 
-                   team_size, founded_date, current_stage]):
+                   team_size, founded_date]):
             messages.error(request, 'All fields are required.')
         else:
             try:
@@ -803,7 +799,7 @@ def update_business_profile(request):
                 business_profile.business_segment = business_segment
                 business_profile.countries_operated = countries_operated
                 business_profile.team_size = int(team_size)
-                business_profile.current_stage = current_stage
+                # business_profile.current_stage = current_stage - Removed
                 business_profile.save()
                 
                 messages.success(request, 'Business profile updated successfully!')

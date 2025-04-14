@@ -58,17 +58,16 @@ def onboarding_step_one(request):
         countries_operated = request.POST.get('countries_operated')
         team_size = request.POST.get('team_size')
         founded_date = request.POST.get('founded_date')
-        current_stage = request.POST.get('current_stage')
         user_type = request.POST.get('user_profile_type')
         
         logger.info(f"Form data received: company_name={company_name}, address={address}, website={website}, "
                    f"business_segment={business_segment}, countries_operated={countries_operated}, "
-                   f"team_size={team_size}, founded_date={founded_date}, current_stage={current_stage}, "
+                   f"team_size={team_size}, founded_date={founded_date}, "
                    f"user_type={user_type}")
         
         # Basic validation
         if not all([company_name, address, website, business_segment, countries_operated, 
-                   team_size, founded_date, current_stage, user_type]):
+                   team_size, founded_date, user_type]):
             logger.warning("Missing required fields")
             messages.error(request, 'All fields are required.')
             return render(request, 'onboarding/step_one.html')
@@ -101,7 +100,6 @@ def onboarding_step_one(request):
                 countries_operated=countries_operated,
                 team_size=team_size,
                 founded_date=founded_date,
-                current_stage=current_stage,
                 user_profile_type=user_type
             )
 

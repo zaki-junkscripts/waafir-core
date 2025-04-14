@@ -128,15 +128,21 @@
             <h5 class="mb-3">Required Documents</h5>
             <div class="row g-3">
                 <div class="col-12">
-                    <label class="form-label">Group Structure Document (PDF)*</label>
+                    <label class="form-label">Group Structure Document (PDF/Image)*</label>
                     {% if form_data.existing_group_structure_file %}
                     <div class="mb-3 p-3 border rounded bg-light">
                         <div class="row">
                             <div class="col-md-4">
+                                {% if form_data.existing_group_structure_file|stringformat:"s"|lower|slice:"-4:" == ".jpg" or form_data.existing_group_structure_file|stringformat:"s"|lower|slice:"-5:" == ".jpeg" or form_data.existing_group_structure_file|stringformat:"s"|lower|slice:"-4:" == ".png" %}
+                                <div class="document-preview mb-2">
+                                    <img src="{{ form_data.existing_group_structure_file|presigned_url }}" class="img-fluid img-thumbnail" alt="Group Structure Preview">
+                                </div>
+                                {% else %}
                                 <div class="document-icon text-center">
                                     <i class="fas fa-file-pdf fa-4x text-danger"></i>
                                     <p class="mt-2 mb-0 small text-muted">PDF Document</p>
                                 </div>
+                                {% endif %}
                             </div>
                             <div class="col-md-8">
                                 <h6>Current Group Structure Document</h6>
@@ -159,7 +165,7 @@
                         </div>
                         <div class="file-upload-container mt-3" style="display: none;">
                             <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
-                                name="group_structure_file" accept=".pdf">
+                                name="group_structure_file" accept=".pdf,.jpg,.jpeg,.png">
                             {% if errors.group_structure_file %}
                             <div class="invalid-feedback">{{ errors.group_structure_file }}</div>
                             {% endif %}
@@ -167,8 +173,8 @@
                     </div>
                     {% else %}
                     <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
-                           name="group_structure_file" accept=".pdf" required>
-                    <div class="form-text">Please upload your company's group structure document in PDF format</div>
+                           name="group_structure_file" accept=".pdf,.jpg,.jpeg,.png" required>
+                    <div class="form-text">Please upload your company's group structure document in PDF or image format</div>
                     {% if errors.group_structure_file %}
                     <div class="invalid-feedback">{{ errors.group_structure_file }}</div>
                     {% endif %}
@@ -267,17 +273,17 @@
                                 <input type="tel" class="form-control" name="shareholder_phones[]" value="{{ shareholder.shareholder_phone }}" required>
                             </div>
                             <div class="col-12">
-                                <label class="form-label">Profile Picture*</label>
+                                <label class="form-label">Photo ID (Passport/ID Card/Driver's License)*</label>
                                 {% if shareholder.shareholder_picture %}
                                 <div class="mb-3 p-3 border rounded bg-light">
                                     <div class="row">
                                         <div class="col-md-4">
                                             <div class="document-preview mb-2">
-                                                <img src="{{ shareholder.shareholder_picture|presigned_url }}" class="img-fluid img-thumbnail" alt="{{ shareholder.shareholder_name }} Picture">
+                                                <img src="{{ shareholder.shareholder_picture|presigned_url }}" class="img-fluid img-thumbnail" alt="{{ shareholder.shareholder_name }} ID">
                                             </div>
                                         </div>
                                         <div class="col-md-8">
-                                            <h6>Current Profile Picture</h6>
+                                            <h6>Current Photo ID</h6>
                                             <div class="d-flex">
                                                 <a href="{{ shareholder.shareholder_picture|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
                                                     <i class="fas fa-download"></i> Download
@@ -295,6 +301,7 @@
                                 </div>
                                 {% else %}
                                 <input type="file" class="form-control" name="shareholder_pictures[]" accept="image/*" required>
+                                <div class="form-text">Upload an official identification document (passport, national ID card, or driver's license)</div>
                                 {% endif %}
                             </div>
                             <div class="col-12">
@@ -428,8 +435,9 @@
                 <input type="tel" class="form-control" name="shareholder_phones[]" required>
             </div>
             <div class="col-12">
-                <label class="form-label">Profile Picture*</label>
+                <label class="form-label">Photo ID (Passport/ID Card/Driver's License)*</label>
                 <input type="file" class="form-control" name="shareholder_pictures[]" accept="image/*" required>
+                <div class="form-text">Upload an official identification document (passport, national ID card, or driver's license)</div>
             </div>
             <div class="col-12">
                 <label class="form-label">Address Verification Document*</label>
