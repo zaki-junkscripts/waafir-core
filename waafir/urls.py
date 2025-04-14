@@ -25,6 +25,7 @@ from core.views.password_reset import (
     CustomPasswordResetView, CustomPasswordResetDoneView,
     CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
 )
+from core.admin_views import admin_dashboard  # Import our custom dashboard view
 
 # Override the default admin login URL to prevent conflicts
 admin.site.site_url = '/'  # Set a default site_url to point to homepage
@@ -48,6 +49,9 @@ urlpatterns = [
     path('admin/password-reset-complete/',
          CustomPasswordResetCompleteView.as_view(template_name='admin/password_reset_complete.html'),
          name='admin_password_reset_complete'),
+    
+    # Custom admin dashboard - must come before admin.site.urls
+    path("admin/dashboard/", admin_dashboard, name="admin_dashboard"),
     
     # Default admin URLs
     path("admin/", admin.site.urls),

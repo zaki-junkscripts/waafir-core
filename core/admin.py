@@ -7,6 +7,10 @@ from .models.custom_user import CustomUser
 from .models.business_profile import BusinessProfile
 from .models.user_business_profile import UserBusinessProfile
 from django.apps import apps
+from django.contrib.admin.sites import AdminSite
+from django.db.models import Sum
+from .models.dataroom import Dataroom
+from .models.document import Document
 # Adjust import paths as needed
 
 # Unregister the Group model from admin
@@ -104,3 +108,34 @@ admin.site.register(BusinessProfile, BusinessProfileAdmin)
 # Also update the app label
 core_app = apps.get_app_config('core')
 core_app.verbose_name = "Account Management"
+
+# Add this to the bottom of the file
+# Monkey patch the AdminSite.index method to include our custom context
+original_index = AdminSite.index
+
+def custom_index(self, request, extra_context=None):
+    """Add dataroom storage statistics to the admin index page"""
+    # Calculate storage usage for each dataroom
+    dataroom_storage = []
+    
+    for dataroom in Dataroom.objects.all():
+        # Sum the size of all documents in the dataroom
+        total_size = dataroom.documents.filter(archived=False).aggregate(
+            total=Sum('size')
+        )['total'] or 0
+        
+        dataroom_storage.append({
+            'name': dataroom.name,
+            'storage_used': total_size
+        })
+    
+    # Create or update the extra_context
+    if extra_context is None:
+        extra_context = {}
+    extra_context['dataroom_storage'] = dataroom_storage
+    
+    # Call the original index method with our updated context
+    return original_index(self, request, extra_context)
+
+# Replace the original index method with our custom one
+AdminSite.index = custom_index
