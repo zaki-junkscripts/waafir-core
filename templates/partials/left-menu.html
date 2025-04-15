@@ -73,6 +73,7 @@
 		</li>
 		{% endif %}
 		
+		{% if not active_business_profile.business_profile.is_investor %}
 		<li class="menu-label">Data Room</li>
 		<li>
 			<a class="has-arrow" href="javascript:;">
@@ -95,6 +96,8 @@
 				{% endcomment %}
 			</ul>
 		</li>
+		{% endif %}
+
 		
 		{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
 		<li class="menu-label">Users</li>
