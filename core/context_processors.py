@@ -23,7 +23,7 @@ def common_variables(request):
                     user=request.user
                 )
                 context['active_business_profile'] = active_business_profile
-            except UserBusinessProfile.DoesNotExist:
+            except (UserBusinessProfile.DoesNotExist, ValueError, TypeError) as e:
                 # Clear invalid session data
                 if 'active_business_profile_id' in request.session:
                     del request.session['active_business_profile_id']
@@ -45,12 +45,16 @@ def check_user_permissions(request):
         return context
     
     # Check if user is a startup owner for any business
-    is_owner = UserBusinessProfile.objects.filter(
-        user=request.user,
-        role=UserBusinessProfile.UserRole.OWNER
-    ).exists()
+    try:
+        is_owner = UserBusinessProfile.objects.filter(
+            user=request.user,
+            role=UserBusinessProfile.UserRole.OWNER
+        ).exists()
+        context['is_startup_owner'] = is_owner
+    except Exception:
+        # If any error occurs, default to False
+        context['is_startup_owner'] = False
     
-    context['is_startup_owner'] = is_owner
     return context 
 
 def common_context(request):
@@ -70,6 +74,10 @@ def common_context(request):
     
     # Add profile completion percentage for authenticated users
     if request.user.is_authenticated:
-        context['profile_completion_percentage'] = request.user.profile_completion_percentage
+        try:
+            context['profile_completion_percentage'] = request.user.profile_completion_percentage
+        except (AttributeError, Exception) as e:
+            # If the attribute doesn't exist or any other error occurs
+            context['profile_completion_percentage'] = 0
     
     return context 

@@ -424,11 +424,12 @@ def onboarding_step_three(request):
                     kyc_profile.save()
                     
                     # Update invoice contact
-                    invoice = Invoice.objects.get(kyc_id=kyc_profile)
-                    invoice.contact_name = request.POST['invoice_contact_name']
-                    invoice.contact_email = request.POST['invoice_contact_email']
-                    invoice.contact_phone = request.POST['invoice_contact_phone']
-                    invoice.save()
+                    invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
+                    if invoice:
+                        invoice.contact_name = request.POST['invoice_contact_name']
+                        invoice.contact_email = request.POST['invoice_contact_email']
+                        invoice.contact_phone = request.POST['invoice_contact_phone']
+                        invoice.save()
                     
                     # For shareholders, delete existing ones and create new ones
                     Shareholders.objects.filter(kyc_id=kyc_profile).delete()
