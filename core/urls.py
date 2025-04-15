@@ -7,7 +7,8 @@ from .views import (
     twofactor,
     password_reset,
     dataroom,
-    user_management
+    user_management,
+    user_profile
 )
 from .views.home import (
     dashboard_view, business_dashboard_view, 
@@ -61,6 +62,11 @@ urlpatterns = [
     path('profile/update/', user_management.update_profile, name='update_profile'),
     path('profile/update/business/', user_management.update_business_profile, name='update_business_profile'),
     path('profile/update/kyc/', user_management.update_kyc, name='update_kyc'),
+    
+    # User Profile URLs (personal info)
+    path('user-profile/', user_profile.user_profile_view, name='user_profile_view'),
+    path('user-profile/update/', user_profile.update_user_profile, name='update_user_profile'),
+    path('user-profile/delete-picture/', user_profile.delete_profile_picture, name='delete_profile_picture'),
     
     # Password reset URLs
     path('password-reset/', CustomPasswordResetView.as_view(), name='password_reset'),
