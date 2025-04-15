@@ -5,8 +5,9 @@ from django.http import HttpResponseRedirect, JsonResponse
 from django.contrib import messages
 from django.utils import timezone
 from django.urls import reverse
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
-from ..models import UserBusinessProfile, CompanyInvitation
+from ..models import UserBusinessProfile, CompanyInvitation, Document
 
 @login_required(login_url='login')
 def dashboard_view(request):
@@ -110,10 +111,43 @@ def actual_dashboard_view(request):
                 del request.session['active_business_profile_id']
             return redirect('home')
         
-        # Your dashboard content logic here
+        # Get all active users for this business profile EXCEPT the logged-in user
+        active_users_list = UserBusinessProfile.objects.filter(
+            business_profile=user_business_profile.business_profile
+        ).exclude(
+            user=request.user  # Exclude the logged-in user
+        ).select_related('user').order_by('user__first_name', 'user__last_name')
+        
+        # Pagination - show 5 users per page
+        page = request.GET.get('page', 1)
+        paginator = Paginator(active_users_list, 5)
+        
+        try:
+            active_users = paginator.page(page)
+        except PageNotAnInteger:
+            active_users = paginator.page(1)
+        except EmptyPage:
+            active_users = paginator.page(paginator.num_pages)
+
+        # Get total count excluding logged-in user
+        total_users = active_users_list.count()
+
+        # Get document count
+        document_count = Document.get_active_document_count(user_business_profile.business_profile)
+
+        # Get NDA count - count users who have signed NDAs
+        nda_count = UserBusinessProfile.objects.filter(
+            business_profile=user_business_profile.business_profile,
+            user__nda_signed=True
+        ).count()
+
         context = {
             'user_business_profile': user_business_profile,
-            'business_profile': user_business_profile.business_profile
+            'business_profile': user_business_profile.business_profile,
+            'active_users': active_users,
+            'total_users': total_users,
+            'document_count': document_count,
+            'nda_count': nda_count
         }
     except Exception as e:
         # Log the error
