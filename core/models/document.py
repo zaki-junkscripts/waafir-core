@@ -75,14 +75,59 @@ class Document(BaseModel):
     def save(self, *args, **kwargs):
         # Update document_path based on parent hierarchy
         self.document_path = self.full_path
-        # No need to check document_file as it's handled through DocumentVersion
+        
+        # Check if this is an existing document being archived
         is_new = self.pk is None  # Check if this is a new document
+        should_remove_from_transactions = False
+        
+        if not is_new:
+            # Get the current state from the database to check if archived has changed
+            old_instance = Document.objects.filter(pk=self.pk).first()
+            if old_instance and not old_instance.archived and self.archived:
+                # Document is being archived now
+                should_remove_from_transactions = True
+            
+        # Save the document
         super().save(*args, **kwargs)
         
         # If this is a new document, grant owner access permissions
         if is_new:
             from .document_access import DocumentAccess
             DocumentAccess.grant_owner_access(self)
+            
+        # If document was archived, remove from transactions
+        if should_remove_from_transactions:
+            self.remove_from_transactions()
+
+    def remove_from_transactions(self):
+        """Remove this document from all linked transactions when archived"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
+        try:
+            # Import here to avoid circular imports
+            from .transaction.transaction_document import TransactionDocument
+            
+            # Find all transaction links for this document
+            transaction_links = TransactionDocument.objects.filter(document=self)
+            
+            if transaction_links.exists():
+                count = transaction_links.count()
+                transaction_ids = list(transaction_links.values_list('transaction_id', flat=True))
+                
+                logger.info(f"Removing archived document {self.id} from {count} transactions: {transaction_ids}")
+                
+                try:
+                    # Delete all transaction links
+                    transaction_links.delete()
+                    logger.info(f"Successfully removed document {self.id} from {count} transactions")
+                except Exception as e:
+                    logger.error(f"Error deleting transaction links for document {self.id}: {str(e)}")
+                    raise
+                    
+        except Exception as e:
+            logger.error(f"Error in remove_from_transactions for document {self.id}: {str(e)}")
+            raise
 
     @property
     def icon_class(self):

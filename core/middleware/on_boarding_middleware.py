@@ -28,12 +28,17 @@ class OnboardingMiddleware:
         onboarding_urls = [
             'onboarding_step_one',
             'onboarding_step_two',
-            'onboarding_step_three',
+            'onboarding_step_three',  # Keep this as an accessible URL but not mandatory
             'company_choice',
             'join_company'
         ]
         
-        # If onboarding is completed, clean up any leftover session data and allow access
+        # Always allow KYC/AML step, even if onboarding is completed
+        # This enables users to complete their profile later
+        if current_url == 'onboarding_step_three':
+            return self.get_response(request)
+        
+        # If mandatory onboarding is completed, clean up any leftover session data and allow access
         if request.user.is_onboarding_completed:
             if 'invitation_info' in request.session:
                 del request.session['invitation_info']
@@ -55,9 +60,15 @@ class OnboardingMiddleware:
             self.logger.info(f"Redirecting to company choice from: {current_url}")
             return redirect('company_choice')
             
-        # Standard onboarding flow
-        if current_url not in onboarding_urls:
+        # Check the current onboarding step from user model
+        current_step = request.user.current_onboarding_step
+        
+        # Enforce step progression
+        if current_step == 'step_one' and current_url != 'onboarding_step_one':
             self.logger.info(f"Redirecting to onboarding step one from: {current_url}")
             return redirect('onboarding_step_one')
-            
+        elif current_step == 'step_two' and current_url != 'onboarding_step_two':
+            self.logger.info(f"Redirecting to onboarding step two from: {current_url}")
+            return redirect('onboarding_step_two')
+        
         return self.get_response(request)

@@ -255,6 +255,15 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             user_ids = [str(user_id) for user_id in user_ids]
             queryset = queryset.filter(actor_id__in=user_ids)
 
+        # Filter by description text if provided
+        description_search = self.request.query_params.get('description_search', None)
+        if description_search:
+            # Search in both changes field and object_repr for comprehensive search
+            queryset = queryset.filter(
+                Q(changes__icontains=description_search) | 
+                Q(object_repr__icontains=description_search)
+            )
+
         return queryset.order_by('-timestamp')
 
     def get_change_description(self, log_entry):

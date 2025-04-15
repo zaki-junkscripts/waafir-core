@@ -80,6 +80,16 @@
                         </select>
                     </div>
                 </div>
+                
+                <div class="filters-section d-flex flex-wrap gap-3 w-100">
+                    <div class="col-md-12">
+                        <label for="descriptionSearch" class="form-label">
+                            <i class="bi bi-search text-primary"></i> Search in Description
+                        </label>
+                        <input type="text" class="form-control" id="descriptionSearch" name="description_search" 
+                               placeholder="Enter text to search in audit log descriptions">
+                    </div>
+                </div>
                 {% endif %}
                 
                 <div class="{% if is_startup_owner %}date-range-section{% endif %} w-100">

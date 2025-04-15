@@ -48,6 +48,13 @@ window.TransactionDocuments = {
                 alert('Please select at least one item to add.');
                 return false;
             }
+            
+            // Debug logging to show which document IDs are being submitted
+            console.log("Submitting the following document IDs:");
+            $('.document-checkbox:checked').each(function() {
+                console.log("ID:", $(this).val(), "Is folder:", $(this).attr('id').startsWith('folder-'));
+            });
+            
             return true;
         });
     },
@@ -64,7 +71,7 @@ window.TransactionDocuments = {
             modal.find('#documentName').text(documentName);
             
             const form = modal.find('#removeDocumentForm');
-            const baseUrl = `/api/v1/transactions/${transactionId}/remove-document/${documentId}/`;
+            const baseUrl = `/transactions/${transactionId}/remove-document/${documentId}/`;
             const url = currentFolder ? `${baseUrl}?folder=${currentFolder}` : baseUrl;
             form.attr('action', url);
         });
@@ -83,23 +90,29 @@ window.TransactionDocuments = {
 
     navigateFolder(folderId) {
         this.showLoadingState();
-        const modal = document.getElementById('addDocumentsModal');
-        const url = new URL(window.location.href);
-        url.searchParams.set('modal', 'add_documents');
-        if (folderId) {
-            url.searchParams.set('folder', folderId);
-        } else {
-            url.searchParams.delete('folder');
-        }
-
-        fetch(url.toString())
-            .then(response => response.text())
-            .then(html => {
-                const modalBody = modal.querySelector('.modal-body');
-                modalBody.innerHTML = html;
-                this.bindSelectAllCheckbox();
+        
+        // Debug output of current folder navigation
+        console.log("Navigating to folder ID:", folderId);
+        
+        const transactionId = window.location.pathname.split('/')[2];
+        const url = `/transactions/${transactionId}/?modal=add_documents${folderId ? `&folder=${folderId}` : ''}`;
+        
+        fetch(url)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.text();
             })
-            .catch(error => this.handleError(error));
+            .then(html => {
+                this.updateModalContent(html);
+                
+                // Debug output to verify folder content loaded
+                console.log("Folder content loaded, document count:", $('.document-checkbox').length);
+            })
+            .catch(error => {
+                this.handleError(error);
+            });
     },
 
     showLoadingState() {

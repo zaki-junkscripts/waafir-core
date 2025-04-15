@@ -1,6 +1,7 @@
 from django import template
 from django.template.defaultfilters import stringfilter
 from operator import attrgetter
+from core.utils.s3_utils import get_presigned_document_url
 
 register = template.Library()
 
@@ -27,4 +28,12 @@ def count_pending_invitations(permissions):
 @register.filter
 def count_accepted_invitations(permissions):
     """Count the number of accepted invitations"""
-    return len([p for p in permissions if p.invitation_accepted]) 
+    return len([p for p in permissions if p.invitation_accepted])
+
+@register.filter(name='presigned_url')
+def presigned_url(url):
+    """Convert an S3 URL to a presigned URL with proper content type"""
+    if not url:
+        return ""
+    
+    return get_presigned_document_url(url) 

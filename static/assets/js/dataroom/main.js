@@ -333,8 +333,8 @@ $(function () {
         "X-CSRFToken": getCookie("csrftoken"),
       },
       data: {
-        name: name,
-        parent_path: getCurrentPath(),
+        folder_name: name,
+        current_path: getCurrentPath(),
       },
       success: function (data) {
         if (data.error) {
@@ -453,7 +453,7 @@ $(function () {
     // Prepare form data
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("parent_path", getCurrentPath());
+    formData.append("current_path", getCurrentPath());
 
     activeUploads++;
 
@@ -484,8 +484,14 @@ $(function () {
           showNotification(data.error);
         } else {
           $(`#${progressId} .progress-bar`).addClass("bg-success");
-          // Reload document list without refreshing page
-          loadDocuments();
+          // Check if the document has transactions that need to be updated
+          if (data.has_transactions && data.transactions) {
+            // Show the transaction update modal
+            showTransactionUpdateModal(data);
+          } else {
+            // Reload document list without refreshing page
+            loadDocuments();
+          }
         }
       },
       error: function (xhr) {
@@ -1375,7 +1381,7 @@ $(function () {
 
   function getCurrentPath() {
     const urlParams = new URLSearchParams(window.location.search);
-    return urlParams.get("path") || "";
+    return urlParams.get("path") || "/";
   }
 
   // Initialize components
@@ -1529,6 +1535,234 @@ $(function () {
         .fail(function() {
             showNotification('Failed to get download URL', 'error');
         });
+  };
+
+  // Create HTML for transaction update modal if it doesn't exist
+  if (!$("#transaction-update-modal").length) {
+    $("body").append(`
+      <div class="modal fade" id="transaction-update-modal" tabindex="-1" role="dialog" aria-labelledby="transaction-update-modal-label" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="transaction-update-modal-label">Update Transaction Documents</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+              <p>This document is linked to the following transactions:</p>
+              <div id="transaction-list" class="mb-3">
+                <!-- Transactions will be listed here -->
+              </div>
+              <div class="form-group">
+                <label>Would you like to update the document in these transactions with the new version?</label>
+                <div class="mt-2">
+                  <div class="form-check">
+                    <input class="form-check-input" type="radio" name="update_type" id="update-all" value="all">
+                    <label class="form-check-label" for="update-all">
+                      Update all transactions with the new version
+                    </label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="radio" name="update_type" id="update-selected" value="selected">
+                    <label class="form-check-label" for="update-selected">
+                      Update only selected transactions
+                    </label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="radio" name="update_type" id="update-none" value="none" checked>
+                    <label class="form-check-label" for="update-none">
+                      Don't update any transactions
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div id="selected-transactions-container" class="mt-3 d-none">
+                <p>Select transactions to update:</p>
+                <div id="transactions-checkboxes">
+                  <!-- Transaction checkboxes will be added here -->
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+              <button type="button" class="btn btn-primary" id="update-transactions-btn">Update</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+
+    // Handle radio button change to show/hide selected transactions section
+    $(document).on('change', 'input[name="update_type"]', function() {
+      if ($(this).val() === 'selected') {
+        $('#selected-transactions-container').removeClass('d-none');
+      } else {
+        $('#selected-transactions-container').addClass('d-none');
+      }
+    });
+  }
+
+  // Function to show the transaction update modal
+  window.showTransactionUpdateModal = function(data) {
+    // Save reference to document data
+    window.currentTransactionDocument = data;
+    
+    // Populate transaction list
+    const $transactionList = $('#transaction-list');
+    $transactionList.empty();
+    
+    const $transactionsCheckboxes = $('#transactions-checkboxes');
+    $transactionsCheckboxes.empty();
+    
+    if (data.transactions && data.transactions.length > 0) {
+      // Add transaction info
+      const transactionsList = $('<ul class="list-group"></ul>');
+      const checkboxesList = $('<div></div>');
+      
+      data.transactions.forEach(transaction => {
+        transactionsList.append(`
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            ${transaction.transaction_name || 'Transaction'}
+            <span class="badge bg-primary">Version ${transaction.version || '1'}</span>
+          </li>
+        `);
+        
+        checkboxesList.append(`
+          <div class="form-check">
+            <input class="form-check-input transaction-checkbox" type="checkbox" value="${transaction.transaction_id}" id="transaction-${transaction.transaction_id}">
+            <label class="form-check-label" for="transaction-${transaction.transaction_id}">
+              ${transaction.transaction_name || 'Transaction'} (Version ${transaction.version || '1'})
+            </label>
+          </div>
+        `);
+      });
+      
+      $transactionList.append(transactionsList);
+      $transactionsCheckboxes.append(checkboxesList);
+    } else {
+      $transactionList.append('<p>No transactions found.</p>');
+    }
+    
+    // Set update button click handler
+    $('#update-transactions-btn').off('click').on('click', function() {
+      updateTransactionDocuments(data);
+    });
+    
+    // Show the modal
+    const modal = new bootstrap.Modal(document.getElementById('transaction-update-modal'));
+    modal.show();
+  };
+
+  // Function to update transaction documents
+  window.updateTransactionDocuments = function(data) {
+    const updateType = $('input[name="update_type"]:checked').val();
+    
+    // If updating selected transactions, get the selected transaction IDs
+    let selectedTransactions = [];
+    if (updateType === 'selected') {
+      $('.transaction-checkbox:checked').each(function() {
+        selectedTransactions.push($(this).val());
+      });
+      
+      if (selectedTransactions.length === 0) {
+        showNotification("Please select at least one transaction or choose 'Don't update any transactions'", "warning");
+        return;
+      }
+    }
+    
+    // Show a loading spinner
+    const $updateBtn = $('#update-transactions-btn');
+    const originalText = $updateBtn.text();
+    $updateBtn.html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Updating...').prop('disabled', true);
+    
+    // Prepare the data to send
+    const formData = new FormData();
+    formData.append('update_transactions', 'true');
+    formData.append('update_type', updateType);
+    formData.append('document_id', data.document_id || data.id);
+    formData.append('transaction_update_only', 'true'); // Flag to indicate this is only a transaction update
+    
+    // Add selected transactions if applicable
+    if (updateType === 'selected' && selectedTransactions.length > 0) {
+      selectedTransactions.forEach(transactionId => {
+        formData.append('selected_transactions[]', transactionId);
+      });
+    }
+    
+    // Send the request to update transactions
+    $.ajax({
+      url: "/dataroom/document/update-transactions/",
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+      },
+      data: formData,
+      processData: false,
+      contentType: false,
+      success: function(response) {
+        if (response.error) {
+          showNotification(response.error);
+        } else {
+          showNotification("Document references updated successfully!", "success");
+          // Reload document list
+          loadDocuments();
+        }
+        
+        // Hide the modal
+        const modal = bootstrap.Modal.getInstance(document.getElementById('transaction-update-modal'));
+        if (modal) {
+          modal.hide();
+        }
+      },
+      error: function(xhr) {
+        // If we get a 404 error (endpoint not found), fall back to the original upload URL
+        if (xhr.status === 404) {
+          // Fall back to the original upload endpoint
+          formData.append('version', data.version); // Add the version number
+          
+          $.ajax({
+            url: "/dataroom/document/upload/",
+            method: "POST",
+            headers: {
+              "X-CSRFToken": getCookie("csrftoken"),
+            },
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function(response) {
+              if (response.error) {
+                showNotification(response.error);
+              } else {
+                showNotification("Document references updated successfully!", "success");
+                // Reload document list
+                loadDocuments();
+              }
+              
+              // Hide the modal
+              const modal = bootstrap.Modal.getInstance(document.getElementById('transaction-update-modal'));
+              if (modal) {
+                modal.hide();
+              }
+            },
+            error: function(innerXhr) {
+              showNotification(innerXhr.responseJSON?.error || "Failed to update transactions");
+            },
+            complete: function() {
+              // Restore the button
+              $updateBtn.html(originalText).prop('disabled', false);
+            }
+          });
+        } else {
+          showNotification(xhr.responseJSON?.error || "Failed to update transactions");
+          // Restore the button
+          $updateBtn.html(originalText).prop('disabled', false);
+        }
+      },
+      complete: function() {
+        // Always restore the button in the complete callback
+        // No need to check xhr here since it's not available in this scope
+        $updateBtn.html(originalText).prop('disabled', false);
+      }
+    });
   };
 
   // Initialize everything

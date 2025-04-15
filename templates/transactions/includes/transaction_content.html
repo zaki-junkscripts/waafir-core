@@ -490,7 +490,6 @@
                                 <th>Company</th>
                                 <th>Commitment Amount</th>
                                 <th>Status</th>
-                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -531,24 +530,6 @@
                                         {% if access.invitation_accepted %}Active Investor{% else %}Invitation Pending{% endif %}
                                     </span>
                                 </td>
-                                <td>
-                                    <div class="dropdown">
-                                        <button class="btn btn-sm btn-light dropdown-toggle" type="button" id="dropdownMenuButton{{ access.id }}" data-bs-toggle="dropdown" aria-expanded="false">
-                                            Actions
-                                        </button>
-                                        <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton{{ access.id }}">
-                                            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#addCommitmentModal" data-investor-id="{% if access.investor %}{{ access.investor.id }}{% endif %}" data-investor-name="{% if access.investor %}{{ access.investor.company_name }}{% else %}{{ access.email }}{% endif %}">Add Commitment</a></li>
-                                            {% if not access.invitation_accepted %}
-                                            <li>
-                                                <form method="POST" action="{% url 'transaction-resend-invitation' transaction.id access.id %}" class="d-inline">
-                                                    {% csrf_token %}
-                                                    <button type="submit" class="dropdown-item">Resend Invitation</button>
-                                                </form>
-                                            </li>
-                                            {% endif %}
-                                        </ul>
-                                    </div>
-                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -573,141 +554,216 @@
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Add Documents from {{ transaction.startup.company_name }}'s Dataroom</h5>
+                <h5 class="modal-title">Add Documents to Transaction</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form method="POST" action="{% url 'transaction-add-documents' transaction.id %}" id="addDocumentsForm">
-                {% csrf_token %}
-                <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
-                <div class="modal-body">
-                    <div class="dataroom-documents">
-                        {% if transaction.startup.dataroom %}
-                            <!-- Breadcrumb Navigation -->
-                            <nav aria-label="Folder navigation" class="mb-3">
-                                <ol class="breadcrumb mb-0">
-                                    <li class="breadcrumb-item">
-                                        <a href="javascript:void(0);" onclick="navigateFolder(null)" class="text-decoration-none">
-                                            <i class="bi bi-folder"></i> Root
-                                        </a>
-                                    </li>
-                                    {% for folder in breadcrumbs %}
-                                        <li class="breadcrumb-item {% if folder == current_folder %}active{% endif %}">
-                                            {% if folder == current_folder %}
-                                                {{ folder.document_name }}
-                                            {% else %}
-                                                <a href="javascript:void(0);" onclick="navigateFolder('{{ folder.id }}')" class="text-decoration-none">
-                                                    {{ folder.document_name }}
+            
+            <!-- Tab navigation -->
+            <ul class="nav nav-tabs mt-2 px-3" id="documentsTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="select-tab" data-bs-toggle="tab" data-bs-target="#select-docs" type="button" role="tab" aria-controls="select-docs" aria-selected="true">
+                        <i class="bi bi-folder me-1"></i> Select from Dataroom
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="upload-tab" data-bs-toggle="tab" data-bs-target="#upload-docs" type="button" role="tab" aria-controls="upload-docs" aria-selected="false">
+                        <i class="bi bi-cloud-upload me-1"></i> Upload New Files
+                    </button>
+                </li>
+            </ul>
+            
+            <div class="tab-content" id="documentsTabsContent">
+                <!-- Select from Dataroom Tab -->
+                <div class="tab-pane fade show active" id="select-docs" role="tabpanel" aria-labelledby="select-tab">
+                    <form method="POST" action="{% url 'transaction-add-documents' transaction.id %}" id="addDocumentsForm">
+                        {% csrf_token %}
+                        <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
+                        <div class="modal-body">
+                            <div class="dataroom-documents">
+                                {% if transaction.startup.dataroom %}
+                                    <!-- Breadcrumb Navigation -->
+                                    <nav aria-label="Folder navigation" class="mb-3">
+                                        <ol class="breadcrumb mb-0">
+                                            <li class="breadcrumb-item">
+                                                <a href="javascript:void(0);" onclick="navigateFolder(null)" class="text-decoration-none">
+                                                    <i class="bi bi-folder"></i> Root
                                                 </a>
-                                            {% endif %}
-                                        </li>
-                                    {% endfor %}
-                                </ol>
-                            </nav>
+                                            </li>
+                                            {% for folder in breadcrumbs %}
+                                                <li class="breadcrumb-item {% if folder == current_folder %}active{% endif %}">
+                                                    {% if folder == current_folder %}
+                                                        {{ folder.document_name }}
+                                                    {% else %}
+                                                        <a href="javascript:void(0);" onclick="navigateFolder('{{ folder.id }}')" class="text-decoration-none">
+                                                            {{ folder.document_name }}
+                                                        </a>
+                                                    {% endif %}
+                                                </li>
+                                            {% endfor %}
+                                        </ol>
+                                    </nav>
 
-                            {% if folders.exists or available_documents %}
-                            <div class="table-responsive">
-                                <table class="table align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th style="width: 40px;">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="checkbox" id="selectAllDocuments">
-                                                </div>
-                                            </th>
-                                            <th>Name</th>
-                                            <th>Type</th>
-                                            <th>Size</th>
-                                            <th>Last Modified</th>
-                                            <th>Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="documentsContainer">
-                                        <!-- Add debug output -->
-                                        <script>console.log("Current folder ID: {{ current_folder.id|default:'none' }}");</script>
-                                        
-                                        <!-- Folders -->
-                                        {% for folder in folders %}
-                                        <tr>
-                                            <td>
-                                                <div class="form-check">
-                                                    <input class="form-check-input document-checkbox" 
-                                                          type="checkbox" 
-                                                          name="document_ids" 
-                                                          value="{{ folder.id }}"
-                                                          id="folder-{{ folder.id }}">
-                                                    <label class="form-check-label" for="folder-{{ folder.id }}"></label>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <a href="javascript:void(0);" 
-                                                   onclick="navigateFolder('{{ folder.id }}')" 
-                                                   class="text-decoration-none">
-                                                    <i class="{{ folder.icon_class }} me-2"></i>
-                                                    {{ folder.document_name }}
-                                                </a>
-                                            </td>
-                                            <td>Folder</td>
-                                            <td>-</td>
-                                            <td>{{ folder.updated_at|date:"M d, Y" }}</td>
-                                            <td>
-                                                {% if folder.archived %}
-                                                <span class="badge bg-secondary">Archived</span>
-                                                {% else %}
-                                                <span class="badge bg-success">Active</span>
-                                                {% endif %}
-                                            </td>
-                                        </tr>
-                                        {% endfor %}
-                                    
-                                        <!-- Documents -->
-                                        {% for doc in available_documents %}
-                                        <tr>
-                                            <td>
-                                                <div class="form-check">
-                                                    <input class="form-check-input document-checkbox" 
-                                                          type="checkbox" 
-                                                          name="document_ids" 
-                                                          value="{{ doc.id }}"
-                                                          id="doc-{{ doc.id }}">
-                                                    <label class="form-check-label" for="doc-{{ doc.id }}"></label>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <i class="{{ doc.icon_class }} me-2"></i>
-                                                {{ doc.document_name }}
-                                            </td>
-                                            <td>{{ doc.document_type|upper }}</td>
-                                            <td>{% if doc.size %}{{ doc.size|filesizeformat }}{% else %}-{% endif %}</td>
-                                            <td>{{ doc.updated_at|date:"M d, Y" }}</td>
-                                            <td>
-                                                {% if doc.archived %}
-                                                <span class="badge bg-secondary">Archived</span>
-                                                {% else %}
-                                                <span class="badge bg-success">Active</span>
-                                                {% endif %}
-                                            </td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
+                                    {% if folders.exists or available_documents %}
+                                    <div class="table-responsive">
+                                        <table class="table align-middle mb-0">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th style="width: 40px;">
+                                                        <div class="form-check">
+                                                            <input class="form-check-input" type="checkbox" id="selectAllDocuments">
+                                                        </div>
+                                                    </th>
+                                                    <th>Name</th>
+                                                    <th>Type</th>
+                                                    <th>Size</th>
+                                                    <th>Last Modified</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="documentsContainer">
+                                                <!-- Add debug output -->
+                                                <script>console.log("Current folder ID: {{ current_folder.id|default:'none' }}");</script>
+                                                
+                                                <!-- Folders -->
+                                                {% for folder in folders %}
+                                                <tr>
+                                                    <td>
+                                                        <div class="form-check">
+                                                            <input class="form-check-input document-checkbox" 
+                                                                type="checkbox" 
+                                                                name="document_ids" 
+                                                                value="{{ folder.id }}"
+                                                                id="folder-{{ folder.id }}">
+                                                            <label class="form-check-label" for="folder-{{ folder.id }}"></label>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <a href="javascript:void(0);" 
+                                                        onclick="navigateFolder('{{ folder.id }}')" 
+                                                        class="text-decoration-none">
+                                                            <i class="{{ folder.icon_class }} me-2"></i>
+                                                            {{ folder.document_name }}
+                                                        </a>
+                                                    </td>
+                                                    <td>Folder</td>
+                                                    <td>-</td>
+                                                    <td>{{ folder.updated_at|date:"M d, Y" }}</td>
+                                                    <td>
+                                                        {% if folder.archived %}
+                                                        <span class="badge bg-secondary">Archived</span>
+                                                        {% else %}
+                                                        <span class="badge bg-success">Active</span>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                                {% endfor %}
+                                            
+                                                <!-- Documents -->
+                                                {% for doc in available_documents %}
+                                                <tr>
+                                                    <td>
+                                                        <div class="form-check">
+                                                            <input class="form-check-input document-checkbox" 
+                                                                type="checkbox" 
+                                                                name="document_ids" 
+                                                                value="{{ doc.id }}"
+                                                                id="doc-{{ doc.id }}">
+                                                            <label class="form-check-label" for="doc-{{ doc.id }}"></label>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <i class="{{ doc.icon_class }} me-2"></i>
+                                                        {{ doc.document_name }}
+                                                    </td>
+                                                    <td>{{ doc.document_type|upper }}</td>
+                                                    <td>{% if doc.size %}{{ doc.size|filesizeformat }}{% else %}-{% endif %}</td>
+                                                    <td>{{ doc.updated_at|date:"M d, Y" }}</td>
+                                                    <td>
+                                                        {% if doc.archived %}
+                                                        <span class="badge bg-secondary">Archived</span>
+                                                        {% else %}
+                                                        <span class="badge bg-success">Active</span>
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    {% else %}
+                                    <div class="text-center py-5">
+                                        <p class="text-muted">No documents available in this folder.</p>
+                                    </div>
+                                    {% endif %}
+                                {% else %}
+                                    <div class="text-center py-5">
+                                        <p class="text-muted">No dataroom found for this company. Please create a dataroom first.</p>
+                                    </div>
+                                {% endif %}
                             </div>
-                            {% else %}
-                            <div class="text-center py-5">
-                                <p class="text-muted">No documents available in this folder.</p>
-                            </div>
-                            {% endif %}
-                        {% else %}
-                            <div class="text-center py-5">
-                                <p class="text-muted">No dataroom found for this company. Please create a dataroom first.</p>
-                            </div>
-                        {% endif %}
-                    </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Add Selected Items</button>
+                        </div>
+                    </form>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Add Selected Items</button>
+                
+                <!-- Upload New Files Tab -->
+                <div class="tab-pane fade" id="upload-docs" role="tabpanel" aria-labelledby="upload-tab">
+                    <form method="POST" action="{% url 'transaction-upload-documents' transaction.id %}" id="uploadDocumentsForm" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
+                        <div class="modal-body">
+                            <div class="mb-4">
+                                <p class="text-muted">Files will be uploaded to {{ transaction.startup.company_name }}'s dataroom and added to this transaction.</p>
+                            </div>
+                            
+                            <!-- Folder selection dropdown -->
+                            <div class="mb-3">
+                                <label for="target_folder" class="form-label">Upload to folder</label>
+                                <select class="form-select" id="target_folder" name="target_folder">
+                                    <option value="">Root folder</option>
+                                    <!-- We'd need to populate this with all available folders -->
+                                    {% if all_folders %}
+                                        {% for folder in all_folders %}
+                                            <option value="{{ folder.id }}" {% if current_folder and current_folder.id == folder.id %}selected{% endif %}>
+                                                {{ folder.document_name }}
+                                            </option>
+                                        {% endfor %}
+                                    {% endif %}
+                                </select>
+                            </div>
+                            
+                            <!-- File upload area with drag & drop -->
+                            <div class="upload-area p-4 mb-3 border border-dashed rounded-3 text-center" id="uploadArea">
+                                <div class="upload-icon mb-3">
+                                    <i class="bi bi-cloud-arrow-up" style="font-size: 48px;"></i>
+                                </div>
+                                <h6 class="fw-semibold mb-2">Drag & Drop files here</h6>
+                                <p class="text-muted mb-3">or</p>
+                                <label for="fileInput" class="btn btn-outline-primary rounded-3">
+                                    <i class="bi bi-file-earmark me-1"></i> Browse Files
+                                </label>
+                                <input type="file" id="fileInput" name="files" class="d-none" multiple>
+                                <p class="text-muted mt-2 small">Max file size: 50MB each</p>
+                            </div>
+                            
+                            <!-- Files to be uploaded list -->
+                            <div class="selected-files mt-3" id="selectedFiles">
+                                <div class="fw-medium mb-2" id="fileCountText">0 files selected</div>
+                                <div class="selected-files-list" id="fileList"></div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary" id="uploadButton" disabled>
+                                Upload & Add to Transaction
+                            </button>
+                        </div>
+                    </form>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
 </div>
@@ -843,6 +899,154 @@ document.addEventListener('DOMContentLoaded', function() {
             modal.hide();
         });
     }
+    
+    // File upload functionality
+    const fileInput = document.getElementById('fileInput');
+    const uploadArea = document.getElementById('uploadArea');
+    const fileList = document.getElementById('fileList');
+    const fileCountText = document.getElementById('fileCountText');
+    const uploadButton = document.getElementById('uploadButton');
+    
+    if (fileInput && uploadArea) {
+        // Handle drag & drop events
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            uploadArea.addEventListener(eventName, preventDefaults, false);
+        });
+        
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        
+        ['dragenter', 'dragover'].forEach(eventName => {
+            uploadArea.addEventListener(eventName, highlight, false);
+        });
+        
+        ['dragleave', 'drop'].forEach(eventName => {
+            uploadArea.addEventListener(eventName, unhighlight, false);
+        });
+        
+        function highlight() {
+            uploadArea.classList.add('border-primary');
+        }
+        
+        function unhighlight() {
+            uploadArea.classList.remove('border-primary');
+        }
+        
+        // Handle file drop
+        uploadArea.addEventListener('drop', handleDrop, false);
+        
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            handleFiles(files);
+        }
+        
+        // Handle file input change
+        fileInput.addEventListener('change', function() {
+            handleFiles(this.files);
+        });
+        
+        // Process selected files
+        function handleFiles(files) {
+            if (files.length === 0) return;
+            
+            // Clear previous files
+            fileList.innerHTML = '';
+            
+            // Create a new FileList object with the selected files
+            const dataTransfer = new DataTransfer();
+            
+            // Display selected files
+            Array.from(files).forEach(file => {
+                // Add to the DataTransfer object
+                dataTransfer.items.add(file);
+                
+                const fileSize = formatFileSize(file.size);
+                const fileExtension = file.name.split('.').pop().toLowerCase();
+                let fileIcon = 'bi-file-earmark';
+                
+                // Determine icon based on file type
+                if (['pdf'].includes(fileExtension)) fileIcon = 'bi-file-earmark-pdf';
+                else if (['doc', 'docx'].includes(fileExtension)) fileIcon = 'bi-file-earmark-word';
+                else if (['xls', 'xlsx'].includes(fileExtension)) fileIcon = 'bi-file-earmark-excel';
+                else if (['ppt', 'pptx'].includes(fileExtension)) fileIcon = 'bi-file-earmark-ppt';
+                else if (['jpg', 'jpeg', 'png', 'gif'].includes(fileExtension)) fileIcon = 'bi-file-earmark-image';
+                
+                // Create file entry
+                const fileEntry = document.createElement('div');
+                fileEntry.className = 'file-entry d-flex align-items-center p-2 border rounded mb-2';
+                fileEntry.dataset.fileName = file.name; // Store file name for removal
+                fileEntry.innerHTML = `
+                    <div class="me-2"><i class="bi ${fileIcon}"></i></div>
+                    <div class="flex-grow-1">
+                        <div class="fw-medium text-truncate">${file.name}</div>
+                        <div class="small text-muted">${fileSize}</div>
+                    </div>
+                    <button type="button" class="btn-close file-remove" aria-label="Remove"></button>
+                `;
+                
+                fileList.appendChild(fileEntry);
+                
+                // Add remove button functionality
+                const removeButton = fileEntry.querySelector('.file-remove');
+                removeButton.addEventListener('click', function() {
+                    // Find the index of the file to remove
+                    const fileName = fileEntry.dataset.fileName;
+                    let fileIndex = -1;
+                    for (let i = 0; i < fileInput.files.length; i++) {
+                        if (fileInput.files[i].name === fileName) {
+                            fileIndex = i;
+                            break;
+                        }
+                    }
+                    
+                    // Remove the file from the DataTransfer object
+                    if (fileIndex !== -1) {
+                        const dt = new DataTransfer();
+                        const { files } = fileInput;
+                        
+                        for (let i = 0; i < files.length; i++) {
+                            if (i !== fileIndex) {
+                                dt.items.add(files[i]);
+                            }
+                        }
+                        
+                        fileInput.files = dt.files; // Update the file input
+                    }
+                    
+                    fileEntry.remove();
+                    updateFileCount();
+                });
+            });
+            
+            // Update the file input with the new FileList
+            fileInput.files = dataTransfer.files;
+            
+            updateFileCount();
+            console.log('Updated files:', fileInput.files);
+        }
+        
+        // Update file count display and upload button state
+        function updateFileCount() {
+            const fileEntries = fileList.querySelectorAll('.file-entry');
+            const count = fileEntries.length;
+            fileCountText.textContent = `${count} file${count !== 1 ? 's' : ''} selected`;
+            
+            // Enable/disable upload button
+            uploadButton.disabled = count === 0;
+        }
+        
+        // Format file size for display
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+    }
 });
 </script>
 
@@ -916,4 +1120,99 @@ document.addEventListener('DOMContentLoaded', function() {
             </form>
         </div>
     </div>
-</div> 
+</div>
+
+<script>
+    // Add event listener to the upload form
+    document.addEventListener('DOMContentLoaded', function() {
+        const uploadForm = document.getElementById('uploadDocumentsForm');
+        if (uploadForm) {
+            uploadForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const fileInput = document.getElementById('fileInput');
+                if (!fileInput.files.length) {
+                    alert('Please select at least one file to upload');
+                    return;
+                }
+                
+                // Show loading indicator
+                const uploadButton = document.getElementById('uploadButton');
+                const originalButtonText = uploadButton.innerHTML;
+                uploadButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Uploading...';
+                uploadButton.disabled = true;
+                
+                // Create FormData for AJAX upload
+                const formData = new FormData();
+                
+                // Add the CSRF token
+                const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+                formData.append('csrfmiddlewaretoken', csrfToken);
+                
+                // Add target folder if selected
+                const targetFolder = document.getElementById('target_folder');
+                if (targetFolder && targetFolder.value) {
+                    formData.append('target_folder', targetFolder.value);
+                }
+                
+                // Add current folder
+                const currentFolder = document.querySelector('input[name="current_folder"]');
+                if (currentFolder && currentFolder.value) {
+                    formData.append('current_folder', currentFolder.value);
+                }
+                
+                // Add all files
+                for (let i = 0; i < fileInput.files.length; i++) {
+                    formData.append('files', fileInput.files[i]);
+                }
+                
+                // Log the form data for debugging
+                console.log('Form data prepared:');
+                for (let pair of formData.entries()) {
+                    console.log(pair[0] + ': ' + (pair[1] instanceof File ? pair[1].name : pair[1]));
+                }
+                
+                // Send the data using fetch
+                fetch(uploadForm.action, {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'same-origin'
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    
+                    // Check if response is redirecting
+                    if (response.redirected) {
+                        window.location.href = response.url;
+                        return;
+                    }
+                    
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('Upload successful:', data);
+                    
+                    // Close the modal
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('addDocumentsModal'));
+                    modal.hide();
+                    
+                    // Show success message
+                    alert('Files uploaded successfully! Page will refresh to show the new files.');
+                    
+                    // Reload page to show new files
+                    window.location.reload();
+                })
+                .catch(error => {
+                    console.error('Upload error:', error);
+                    alert('Error uploading files: ' + error.message);
+                    
+                    // Reset button
+                    uploadButton.innerHTML = originalButtonText;
+                    uploadButton.disabled = false;
+                });
+            });
+        }
+    });
+</script> 

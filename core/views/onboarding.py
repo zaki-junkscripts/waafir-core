@@ -58,17 +58,16 @@ def onboarding_step_one(request):
         countries_operated = request.POST.get('countries_operated')
         team_size = request.POST.get('team_size')
         founded_date = request.POST.get('founded_date')
-        current_stage = request.POST.get('current_stage')
         user_type = request.POST.get('user_profile_type')
         
         logger.info(f"Form data received: company_name={company_name}, address={address}, website={website}, "
                    f"business_segment={business_segment}, countries_operated={countries_operated}, "
-                   f"team_size={team_size}, founded_date={founded_date}, current_stage={current_stage}, "
+                   f"team_size={team_size}, founded_date={founded_date}, "
                    f"user_type={user_type}")
         
         # Basic validation
         if not all([company_name, address, website, business_segment, countries_operated, 
-                   team_size, founded_date, current_stage, user_type]):
+                   team_size, founded_date, user_type]):
             logger.warning("Missing required fields")
             messages.error(request, 'All fields are required.')
             return render(request, 'onboarding/step_one.html')
@@ -101,7 +100,6 @@ def onboarding_step_one(request):
                 countries_operated=countries_operated,
                 team_size=team_size,
                 founded_date=founded_date,
-                current_stage=current_stage,
                 user_profile_type=user_type
             )
 
@@ -161,13 +159,13 @@ def onboarding_step_two(request):
         accept_nda = request.POST.get('accept_nda') == 'true'
         
         if accept_nda:
-            logger.info(f"User {request.user.email} accepted NDA")
+            logger.info(f"User {request.user.email} accepted Terms of Use")
             request.user.nda_signed = True
             request.user.save()
             
             # If user is joining a company, redirect back to join process
             if request.session.get('pending_company_join'):
-                logger.info(f"User {request.user.email} accepted NDA, redirecting to join company")
+                logger.info(f"User {request.user.email} accepted Terms of Use, redirecting to join company")
                 request.session['pending_company_join'] = False  # Clear the pending flag
                 return redirect('join_company')
             
@@ -175,8 +173,8 @@ def onboarding_step_two(request):
             logger.info(f"User {request.user.email} proceeding to step three")
             return redirect('onboarding_step_three')
         else:
-            logger.warning(f"User {request.user.email} did not accept NDA")
-            messages.error(request, 'You must accept the NDA to continue.')
+            logger.warning(f"User {request.user.email} did not accept Terms of Use")
+            messages.error(request, 'You must accept the Terms of Use to continue.')
     
     # Get company name from business profile if available
     company_name = None
@@ -190,10 +188,9 @@ def onboarding_step_two(request):
     return render(request, 'onboarding/step_two.html', {'company_name': company_name})
 
 @login_required(login_url='login')
-@check_onboarding_access
 def onboarding_step_three(request):
-    # Ensure previous steps are completed and this step isn't
-    if not request.user.has_business_profile or not request.user.nda_signed or request.user.has_completed_kyc:
+    # Only ensure previous steps are completed, but don't require KYC to not be completed yet
+    if not request.user.has_business_profile or not request.user.nda_signed:
         return redirect(request.user.current_onboarding_url)
     
     # Initialize context with empty form data
@@ -201,6 +198,71 @@ def onboarding_step_three(request):
         'form_data': {},
         'errors': {}
     }
+    
+    # Get the business profile using owner field instead of user
+    try:
+        business_profile = BusinessProfile.objects.get(owner=request.user)
+    except BusinessProfile.DoesNotExist:
+        messages.error(request, 'Business profile not found.')
+        return redirect('onboarding_step_one')
+    
+    # Check if this is for updating an existing KYC/AML profile
+    is_update = request.user.has_completed_kyc
+    if is_update:
+        context['is_update'] = True
+        
+        # Fetch existing KYC data and pre-fill form
+        try:
+            kyc_profile = KYC_AML.objects.filter(business_profile=business_profile).first()
+            if kyc_profile:
+                # Get invoice contact info
+                invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
+                
+                # Get shareholders
+                shareholders = Shareholders.objects.filter(kyc_id=kyc_profile).all()
+                
+                # Pre-fill form data
+                context['form_data'] = {
+                    'registration_country_id': kyc_profile.registration_country_id,
+                    'registration_number': kyc_profile.registration_number,
+                    'registration_address': kyc_profile.registration_address,
+                    'existing_registration_certificate': kyc_profile.registration_certificate,
+                    'existing_group_structure_file': kyc_profile.group_structure_file,
+                    'existing_shareholder_file': kyc_profile.shareholder_file,
+                }
+                
+                # Add invoice contact information if available
+                if invoice:
+                    context['form_data'].update({
+                        'invoice_contact_name': invoice.contact_name,
+                        'invoice_contact_email': invoice.contact_email,
+                        'invoice_contact_phone': invoice.contact_phone,
+                    })
+                
+                # Add shareholder information if available
+                if shareholders:
+                    shareholder_names = []
+                    shareholder_phones = []
+                    shareholder_pictures = []
+                    shareholder_address_proofs = []
+                    
+                    for shareholder in shareholders:
+                        shareholder_names.append(shareholder.shareholder_name)
+                        shareholder_phones.append(shareholder.shareholder_phone)
+                        shareholder_pictures.append(shareholder.shareholder_picture)
+                        shareholder_address_proofs.append(shareholder.shareholder_address_proof)
+                    
+                    context['form_data'].update({
+                        'shareholder_names': shareholder_names,
+                        'shareholder_phones': shareholder_phones,
+                        'existing_shareholder_pictures': shareholder_pictures,
+                        'existing_shareholder_address_proofs': shareholder_address_proofs,
+                    })
+                    
+                    # Add existing shareholders to context for the template
+                    context['existing_shareholders'] = shareholders
+        except Exception as e:
+            logger.error(f"Error fetching existing KYC data: {str(e)}")
     
     if request.method == 'POST':
         # Store all form data in context for persistence
@@ -215,13 +277,6 @@ def onboarding_step_three(request):
             'shareholder_phones': request.POST.getlist('shareholder_phones[]'),
         }
         
-        # Get the business profile using owner field instead of user
-        try:
-            business_profile = BusinessProfile.objects.get(owner=request.user)
-        except BusinessProfile.DoesNotExist:
-            messages.error(request, 'Business profile not found.')
-            return redirect('onboarding_step_one')
-            
         # Validate required fields
         required_fields = {
             'registration_country_id': 'Registration Country',
@@ -248,10 +303,24 @@ def onboarding_step_three(request):
         s3_urls = {}
         profile_type = business_profile.user_profile_type
         business_profile_id = str(business_profile.id)
+
+        # If updating, use existing file URLs if no new files uploaded
+        if is_update:
+            kyc_profile = KYC_AML.objects.filter(business_profile=business_profile).first()
+            if kyc_profile:
+                existing_files = {
+                    'registration_certificate': kyc_profile.registration_certificate,
+                    'group_structure_file': kyc_profile.group_structure_file,
+                    'shareholder_file': kyc_profile.shareholder_file
+                }
         
         for field, label in required_files.items():
             if field not in request.FILES:
-                context['errors'][field] = f'{label} is required'
+                # If updating and no new file uploaded, use existing file URL
+                if is_update and kyc_profile and existing_files[field]:
+                    s3_urls[field] = existing_files[field]
+                else:
+                    context['errors'][field] = f'{label} is required'
             else:
                 file = request.FILES[field]
                 try:
@@ -337,26 +406,54 @@ def onboarding_step_three(request):
         # If there are no errors, proceed with saving
         if not context['errors']:
             try:
-                # Create KYC/AML profile with S3 URLs
-                kyc_profile = KYC_AML.objects.create(
-                    business_profile=business_profile,
-                    registration_country_id=request.POST['registration_country_id'],
-                    registration_number=request.POST['registration_number'],
-                    registration_address=request.POST['registration_address'],
-                    registration_certificate=s3_urls['registration_certificate'],
-                    group_structure_file=s3_urls['group_structure_file'],
-                    shareholder_file=s3_urls['shareholder_file']
-                )
+                if is_update:
+                    # Update existing KYC profile
+                    kyc_profile = KYC_AML.objects.get(business_profile=business_profile)
+                    kyc_profile.registration_country_id = request.POST['registration_country_id']
+                    kyc_profile.registration_number = request.POST['registration_number']
+                    kyc_profile.registration_address = request.POST['registration_address']
+                    
+                    # Update files only if new ones were uploaded
+                    if 'registration_certificate' in s3_urls:
+                        kyc_profile.registration_certificate = s3_urls['registration_certificate']
+                    if 'group_structure_file' in s3_urls:
+                        kyc_profile.group_structure_file = s3_urls['group_structure_file']
+                    if 'shareholder_file' in s3_urls:
+                        kyc_profile.shareholder_file = s3_urls['shareholder_file']
+                    
+                    kyc_profile.save()
+                    
+                    # Update invoice contact
+                    invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
+                    if invoice:
+                        invoice.contact_name = request.POST['invoice_contact_name']
+                        invoice.contact_email = request.POST['invoice_contact_email']
+                        invoice.contact_phone = request.POST['invoice_contact_phone']
+                        invoice.save()
+                    
+                    # For shareholders, delete existing ones and create new ones
+                    Shareholders.objects.filter(kyc_id=kyc_profile).delete()
+                else:
+                    # Create new KYC/AML profile with S3 URLs
+                    kyc_profile = KYC_AML.objects.create(
+                        business_profile=business_profile,
+                        registration_country_id=request.POST['registration_country_id'],
+                        registration_number=request.POST['registration_number'],
+                        registration_address=request.POST['registration_address'],
+                        registration_certificate=s3_urls['registration_certificate'],
+                        group_structure_file=s3_urls['group_structure_file'],
+                        shareholder_file=s3_urls['shareholder_file']
+                    )
+                    
+                    # Create Invoice Contact
+                    Invoice.objects.create(
+                        kyc_id=kyc_profile,
+                        contact_name=request.POST['invoice_contact_name'],
+                        contact_email=request.POST['invoice_contact_email'],
+                        contact_phone=request.POST['invoice_contact_phone']
+                    )
                 
-                # Create Invoice Contact
-                Invoice.objects.create(
-                    kyc_id=kyc_profile,
-                    contact_name=request.POST['invoice_contact_name'],
-                    contact_email=request.POST['invoice_contact_email'],
-                    contact_phone=request.POST['invoice_contact_phone']
-                )
-                
-                # Create Shareholders records if provided
+                # Create Shareholders records if provided (for both new and update)
                 for name, phone, picture_url, proof_url in zip(shareholder_names, shareholder_phones, shareholder_picture_urls, shareholder_proof_urls):
                     if name and phone and picture_url and proof_url:
                         Shareholders.objects.create(
@@ -369,7 +466,10 @@ def onboarding_step_three(request):
                         )
                 
                 messages.success(request, 'KYC/AML information submitted successfully!')
-                return redirect('home')
+                if is_update:
+                    return redirect('profile_view')
+                else:
+                    return redirect('home')
                 
             except Exception as e:
                 messages.error(request, f'An error occurred while saving your information: {str(e)}')
@@ -580,7 +680,7 @@ def join_company_with_nda(request):
         return redirect('company_choice')
 
     if not accept_nda:
-        messages.error(request, "You must accept the NDA to join the company")
+        messages.error(request, "You must accept the Terms of Use to join the company")
         return redirect('company_choice')
 
     try:

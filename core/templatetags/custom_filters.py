@@ -1,0 +1,42 @@
+from django import template
+import os
+from urllib.parse import urlparse
+
+register = template.Library()
+
+@register.filter(name='filename')
+def filename(value):
+    """Extract filename from a URL path"""
+    if not value:
+        return ""
+    
+    try:
+        # Parse the URL
+        parsed_url = urlparse(value)
+        
+        # Extract the path component
+        path = parsed_url.path
+        
+        # Get the filename from the path
+        filename = os.path.basename(path)
+        
+        # If we couldn't extract a filename, return the last part of the path
+        if not filename and path:
+            filename = path.split('/')[-1]
+            
+        # If still no filename, return a placeholder
+        if not filename:
+            return "Document"
+            
+        return filename
+    except:
+        # If any error occurs, return a placeholder
+        return "Document"
+
+@register.filter(name='endswith')
+def endswith(value, suffix):
+    """Check if a string ends with the given suffix"""
+    if not value:
+        return False
+    
+    return value.endswith(suffix) 

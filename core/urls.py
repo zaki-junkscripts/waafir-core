@@ -7,7 +7,8 @@ from .views import (
     twofactor,
     password_reset,
     dataroom,
-    user_management
+    user_management,
+    user_profile
 )
 from .views.home import (
     dashboard_view, business_dashboard_view, 
@@ -56,6 +57,17 @@ urlpatterns = [
     path('onboarding/step-2/', onboarding.onboarding_step_two, name='onboarding_step_two'),
     path('onboarding/step-3/', onboarding.onboarding_step_three, name='onboarding_step_three'),
     
+    # Profile management URLs
+    path('profile/', user_management.profile_view, name='profile_view'),
+    path('profile/update/', user_management.update_profile, name='update_profile'),
+    path('profile/update/business/', user_management.update_business_profile, name='update_business_profile'),
+    path('profile/update/kyc/', user_management.update_kyc, name='update_kyc'),
+    
+    # User Profile URLs (personal info)
+    path('user-profile/', user_profile.user_profile_view, name='user_profile_view'),
+    path('user-profile/update/', user_profile.update_user_profile, name='update_user_profile'),
+    path('user-profile/delete-picture/', user_profile.delete_profile_picture, name='delete_profile_picture'),
+    
     # Password reset URLs
     path('password-reset/', CustomPasswordResetView.as_view(), name='password_reset'),
     path('password-reset/done/', 
@@ -93,6 +105,7 @@ urlpatterns = [
     # Temporarily commenting out URLs with non-existent view functions
     # path('dataroom/folder/<uuid:folder_id>/', dataroom.folder_view, name='folder_view'),
     path('dataroom/document/upload/', dataroom.upload_document, name='upload_document'),
+    path('dataroom/document/update-transactions/', dataroom.update_transactions, name='update_transactions'),
     path('dataroom/folder/create/', dataroom.create_folder, name='create_folder'),
     # path('dataroom/document/create/', dataroom.create_document, name='create_document'),
     path('dataroom/document/<uuid:document_id>/download/', dataroom.download_document, name='download_document'),
@@ -133,6 +146,7 @@ urlpatterns = [
     path('transactions/<int:pk>/deactivate/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
     path('transactions/<int:pk>/activate/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
     path('transactions/<int:pk>/add-documents/', TransactionViewSet.as_view({'post': 'add_documents'}), name='transaction-add-documents'),
+    path('transactions/<int:pk>/upload-documents/', TransactionViewSet.as_view({'post': 'upload_documents'}), name='transaction-upload-documents'),
     path('transactions/<int:pk>/remove-document/<str:doc_id>/', TransactionViewSet.as_view({'post': 'remove_document'}), name='transaction-remove-document'),
     path('transactions/<int:pk>/document/<uuid:document_id>/preview/', TransactionViewSet.as_view({'get': 'preview_document'}), name='transaction-document-preview'),
     path('transactions/<int:pk>/search_investors/', TransactionViewSet.as_view({'get': 'search_investors'}), name='transaction-search-investors'),
