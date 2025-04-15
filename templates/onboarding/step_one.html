@@ -57,7 +57,7 @@
             
             <div class="col-md-6">
                 <label class="form-label">Founded Date*</label>
-                <input type="date" class="form-control" name="founded_date" required>
+                <input type="date" class="form-control" name="founded_date" id="founded_date" required>
             </div>
             
             <div class="col-12 mt-4">
@@ -66,4 +66,8 @@
         </div>
     </form>
 </div>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'js/onboarding_validation.js' %}"></script>
 {% endblock %} 
