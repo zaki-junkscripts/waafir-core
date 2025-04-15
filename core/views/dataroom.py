@@ -135,7 +135,7 @@ def dataroom_view(request):
         # Check permissions
         try:
             if not can_view_dataroom_documents(request.user, business_profile):
-                messages.error(request, 'You do not have permission to view this dataroom.')
+                messages.error(request, 'You do not have permission to view this dataroom. Investor accounts cannot access the dataroom feature.')
                 return redirect('home')
             
             # Check if user can modify documents (for UI controls)
@@ -2251,7 +2251,7 @@ def archived_files_view(request):
     
     # Check if user has permission to view the dataroom
     if not can_view_dataroom_documents(request.user, business_profile):
-        messages.error(request, 'You do not have permission to view this dataroom.')
+        messages.error(request, 'You do not have permission to view this dataroom. Investor accounts cannot access the dataroom feature.')
         return redirect('home')
     
     # Check if user can modify documents (for UI controls)

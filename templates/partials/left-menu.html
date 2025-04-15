@@ -18,7 +18,7 @@
 	<div class="p-3 border-bottom">
 		<div class="d-flex align-items-center">
 			<div class="widget-icon-small bg-light-success text-success">
-				{% if active_business_profile.business_profile.user_profile_type == 'startup' %}
+				{% if active_business_profile.business_profile.is_startup %}
 				<i class="bx bx-buildings"></i>
 				{% else %}
 				<i class="bx bx-money"></i>
