@@ -28,7 +28,6 @@ class BusinessProfile(BaseModel):
     countries_operated = models.CharField(max_length=255)
     team_size = models.PositiveIntegerField()
     founded_date = models.DateField()
-    current_stage = models.CharField(max_length=255)
     user_profile_type = models.CharField(
         max_length=20,
         choices=[(profile.value, profile.name) for profile in UserProfileType],

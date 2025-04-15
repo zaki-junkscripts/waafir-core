@@ -1,1 +1,1 @@
-
+# Django template tags directory

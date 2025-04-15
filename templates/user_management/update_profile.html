@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Update Profile - Waafir{% endblock %}
+
+{% block content %}
+<div class="page-content">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-4">
+                        <h4 class="mb-0">Update Profile</h4>
+                        <a href="{% url 'profile_view' %}" class="btn btn-outline-primary">
+                            <i class="bx bx-arrow-back me-1"></i> Back to Profile
+                        </a>
+                    </div>
+
+                    {% if messages %}
+                    <div class="mb-4">
+                        {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <!-- Profile Completion Status -->
+                    <div class="card mb-4">
+                        <div class="card-body">
+                            <h5 class="mb-3">Profile Completion</h5>
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="progress flex-grow-1" style="height: 10px">
+                                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ completion_percentage }}%" 
+                                        aria-valuenow="{{ completion_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                                <span class="ms-2 fw-bold">{{ completion_percentage }}%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Update Options -->
+                    <div class="row">
+                        <!-- Business Profile Update -->
+                        <div class="col-md-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-body d-flex flex-column">
+                                    <h5 class="card-title">Business Profile</h5>
+                                    <p class="card-text flex-grow-1">Update your company information, business segment, team size, and other business details.</p>
+                                    <div class="mt-3">
+                                        <a href="{% url 'update_business_profile' %}" class="btn btn-primary">Update Business Profile</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- KYC/AML Update -->
+                        <div class="col-md-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-body d-flex flex-column">
+                                    <h5 class="card-title">KYC/AML Information</h5>
+                                    {% if has_kyc %}
+                                    <p class="card-text flex-grow-1">Update your KYC/AML information, registration details, and shareholder information.</p>
+                                    <div class="mt-3">
+                                        <a href="{% url 'update_kyc' %}" class="btn btn-primary">Update KYC/AML</a>
+                                    </div>
+                                    {% else %}
+                                    <p class="card-text flex-grow-1">Complete your KYC/AML information to unlock full platform functionality. This is currently missing from your profile.</p>
+                                    <div class="mt-3">
+                                        <a href="{% url 'update_kyc' %}" class="btn btn-success">Complete KYC/AML</a>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

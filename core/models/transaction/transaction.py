@@ -29,9 +29,9 @@ class Transaction(BaseModel):
     transaction_type = models.CharField(max_length=20, choices=TRANSACTION_TYPE_CHOICES)
     custom_transaction_type = models.CharField(max_length=100, blank=True, null=True)
     currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES)
-    target_size = models.DecimalField(max_digits=15, decimal_places=2)
+    target_size = models.DecimalField(max_digits=25, decimal_places=2, help_text='Target size of the transaction (can handle trillions)')
     target_closing_date = models.DateField()
-    total_commitment_size = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    total_commitment_size = models.DecimalField(max_digits=25, decimal_places=2, default=0, help_text='Total size of all commitments (can handle trillions)')
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='ACTIVE')
 
     def __str__(self):

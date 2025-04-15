@@ -11,8 +11,9 @@ from django.utils import timezone
 import uuid
 import logging
 
-from ..models import CustomUser, BusinessProfile, UserBusinessProfile, CompanyInvitation
+from ..models import CustomUser, BusinessProfile, UserBusinessProfile, CompanyInvitation, KYC_AML, Shareholders, Invoice
 from ..utils.theme import ThemeColors
+from .onboarding import onboarding_step_three
 
 # Set up logger
 logger = logging.getLogger(__name__)
@@ -123,7 +124,11 @@ def user_list(request):
         'user_roles': UserBusinessProfile.UserRole.choices,
         'is_editor': is_editor,
         'is_owner': is_owner,
-        'business_profile': business_profile
+        'business_profile': business_profile,
+        'show_business_edit_buttons': is_owner,  # Business profile edit buttons
+        'show_kyc_edit_buttons': is_owner,       # KYC edit buttons
+        'show_personal_edit_buttons': is_owner,  # Personal info edit buttons
+        'show_password_edit_buttons': is_owner,  # Password change buttons
     }
     
     # If this is an AJAX request, return only the table content
@@ -600,4 +605,266 @@ def resend_invitation(request, invitation_id):
         html_message=email_body
     )
     
-    return JsonResponse({'message': 'Invitation resent successfully'}) 
+    return JsonResponse({'message': 'Invitation resent successfully'})
+
+@login_required
+def profile_view(request):
+    """View user profile information"""
+    # Get the active business profile from session
+    active_profile_id = request.session.get('active_business_profile_id')
+    logger.debug(f"profile_view: Active business profile ID from session: {active_profile_id}")
+    
+    if active_profile_id:
+        try:
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                id=active_profile_id,
+                user=request.user
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active profile ID {active_profile_id} not found for user {request.user.email}, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    else:
+        # Fall back to first profile if no active profile is set
+        logger.info(f"No active business profile set for user {request.user.email}, using first profile")
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    
+    if not user_business_profile or not user_business_profile.business_profile:
+        logger.warning(f"profile_view: No business profile found for user {request.user.email}")
+        messages.error(request, "No business profile found")
+        return redirect('home')
+    
+    business_profile = user_business_profile.business_profile
+    
+    # Check if user is the owner of the business profile
+    is_owner = business_profile.owner == request.user
+    
+    if not is_owner:
+        logger.warning(f"profile_view: Permission denied for user {request.user.email} (not owner) to view profile for {business_profile.company_name}")
+        messages.error(request, "You don't have permission to view profile information")
+        return redirect('home')
+    
+    logger.info(f"profile_view: User {request.user.email} granted access to view profile for {business_profile.company_name}")
+    
+    # Check if user has completed KYC
+    has_kyc = request.user.has_completed_kyc
+    
+    context = {
+        'business_profile': business_profile,
+        'has_kyc': has_kyc,
+        'completion_percentage': request.user.profile_completion_percentage
+    }
+    
+    # Get KYC info if available
+    if has_kyc:
+        try:
+            kyc_profile = KYC_AML.objects.filter(business_profile=business_profile).first()
+            invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
+            shareholders = Shareholders.objects.filter(kyc_id=kyc_profile).all()
+            
+            context.update({
+                'kyc_profile': kyc_profile,
+                'invoice': invoice,
+                'shareholders': shareholders
+            })
+        except Exception as e:
+            logger.error(f"Error retrieving KYC data: {str(e)}")
+    
+    return render(request, 'user_management/profile.html', context)
+
+@login_required
+def update_profile(request):
+    """Page with options to update different parts of the profile"""
+    # Get the active business profile from session
+    active_profile_id = request.session.get('active_business_profile_id')
+    logger.debug(f"update_profile: Active business profile ID from session: {active_profile_id}")
+    
+    if active_profile_id:
+        try:
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                id=active_profile_id,
+                user=request.user
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active profile ID {active_profile_id} not found for user {request.user.email}, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    else:
+        # Fall back to first profile if no active profile is set
+        logger.info(f"No active business profile set for user {request.user.email}, using first profile")
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    
+    if not user_business_profile or not user_business_profile.business_profile:
+        logger.warning(f"update_profile: No business profile found for user {request.user.email}")
+        messages.error(request, "No business profile found")
+        return redirect('home')
+    
+    business_profile = user_business_profile.business_profile
+    
+    # Check if user is the owner of the business profile
+    is_owner = business_profile.owner == request.user
+    
+    if not is_owner:
+        logger.warning(f"update_profile: Permission denied for user {request.user.email} (not owner) to update profile for {business_profile.company_name}")
+        messages.error(request, "You don't have permission to update profile information")
+        return redirect('home')
+    
+    logger.info(f"update_profile: User {request.user.email} granted access to update profile for {business_profile.company_name}")
+    
+    context = {
+        'business_profile': business_profile,
+        'has_kyc': request.user.has_completed_kyc,
+        'completion_percentage': request.user.profile_completion_percentage
+    }
+    
+    return render(request, 'user_management/update_profile.html', context)
+
+@login_required
+def update_business_profile(request):
+    """Update business profile information (step 1)"""
+    # Get the active business profile from session
+    active_profile_id = request.session.get('active_business_profile_id')
+    
+    if active_profile_id:
+        try:
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                id=active_profile_id,
+                user=request.user
+            ).first()
+            
+            if not user_business_profile:
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    else:
+        # Fall back to first profile if no active profile is set
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    
+    if not user_business_profile or not user_business_profile.business_profile:
+        messages.error(request, "No business profile found")
+        return redirect('home')
+    
+    business_profile = user_business_profile.business_profile
+    
+    # Check if user is the owner of the business profile
+    is_owner = business_profile.owner == request.user
+    
+    if not is_owner:
+        logger.warning(f"update_business_profile: Permission denied for user {request.user.email} (not owner) to update {business_profile.company_name}")
+        messages.error(request, "You don't have permission to update this business profile")
+        return redirect('home')
+    
+    logger.info(f"update_business_profile: User {request.user.email} granted access to update business profile for {business_profile.company_name}")
+    
+    if request.method == 'POST':
+        # Extract form data
+        company_name = request.POST.get('company_name')
+        address = request.POST.get('address')
+        website = request.POST.get('website')
+        business_segment = request.POST.get('business_segment')
+        countries_operated = request.POST.get('countries_operated')
+        team_size = request.POST.get('team_size')
+        founded_date = request.POST.get('founded_date')
+        # current_stage field removed as it's redundant with business_segment
+        
+        # Basic validation
+        if not all([company_name, address, website, business_segment, countries_operated, 
+                   team_size, founded_date]):
+            messages.error(request, 'All fields are required.')
+        else:
+            try:
+                # Update the business profile
+                business_profile.company_name = company_name
+                business_profile.address = address
+                business_profile.website = website
+                business_profile.business_segment = business_segment
+                business_profile.countries_operated = countries_operated
+                business_profile.team_size = int(team_size)
+                # business_profile.current_stage = current_stage - Removed
+                business_profile.save()
+                
+                messages.success(request, 'Business profile updated successfully!')
+                return redirect('profile_view')
+                
+            except Exception as e:
+                logger.error(f"Error updating business profile: {str(e)}")
+                messages.error(request, f'An error occurred: {str(e)}')
+    
+    # Pre-populate form with existing data
+    context = {
+        'business_profile': business_profile,
+        'valid_types': {
+            'investor': BusinessProfile.UserProfileType.INVESTOR.value,
+            'startup': BusinessProfile.UserProfileType.STARTUP.value
+        }
+    }
+    
+    return render(request, 'user_management/update_business_profile.html', context)
+
+@login_required
+def update_kyc(request):
+    """Update or complete KYC/AML information (step 3)"""
+    # Get the active business profile from session
+    active_profile_id = request.session.get('active_business_profile_id')
+    logger.debug(f"update_kyc: Active business profile ID from session: {active_profile_id}")
+    
+    if active_profile_id:
+        try:
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                id=active_profile_id,
+                user=request.user
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active profile ID {active_profile_id} not found for user {request.user.email}, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    else:
+        # Fall back to first profile if no active profile is set
+        logger.info(f"No active business profile set for user {request.user.email}, using first profile")
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    
+    if not user_business_profile or not user_business_profile.business_profile:
+        logger.warning(f"update_kyc: No business profile found for user {request.user.email}")
+        messages.error(request, "No business profile found")
+        return redirect('home')
+    
+    business_profile = user_business_profile.business_profile
+    
+    # Check if user is the owner of the business profile
+    is_owner = business_profile.owner == request.user
+    
+    if not is_owner:
+        logger.warning(f"update_kyc: Permission denied for user {request.user.email} (not owner) to update KYC for {business_profile.company_name}")
+        messages.error(request, "You don't have permission to update KYC information")
+        return redirect('home')
+    
+    logger.info(f"update_kyc: User {request.user.email} granted access to update KYC for {business_profile.company_name}")
+    
+    # Reuse the existing onboarding step three view but in update mode
+    return onboarding_step_three(request) 
