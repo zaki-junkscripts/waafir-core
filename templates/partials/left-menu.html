@@ -54,7 +54,7 @@
 			</a>
 		</li>
 		
-		{% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+		{% if not active_business_profile.business_profile.is_investor %}
 		<li class="menu-label">Transactions</li>
 		<li>
 			<a class="has-arrow" href="javascript:;">
@@ -68,6 +68,23 @@
 				<li> <a href="{% url 'transaction-list' %}"><i class="bx bx-right-arrow-alt"></i>All Transactions</a>
 				</li>
 				<li> <a href="{% url 'transaction-create' %}"><i class="bx bx-plus"></i>New Transaction</a>
+				</li>
+			</ul>
+		</li>
+		{% endif %}
+		
+		{% if active_business_profile.business_profile.is_investor %}
+		<li class="menu-label">Investor Transactions</li>
+		<li>
+			<a class="has-arrow" href="javascript:;">
+				<div class="parent-icon"><i class='bx bx-money-withdraw'></i>
+				</div>
+				<div class="menu-title">Transactions</div>
+			</a>
+			<ul>
+				<li> <a href="{% url 'investor-transaction-dashboard' %}"><i class="bx bx-right-arrow-alt"></i>Dashboard</a>
+				</li>
+				<li> <a href="{% url 'investor-transaction-list' %}"><i class="bx bx-right-arrow-alt"></i>My Transactions</a>
 				</li>
 			</ul>
 		</li>

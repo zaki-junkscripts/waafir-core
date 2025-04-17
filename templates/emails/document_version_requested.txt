@@ -1,0 +1,23 @@
+Document Version Request
+
+Dear {{ transaction.owner.first_name }},
+
+An investor has requested a new version of a document in your transaction.
+
+Request Details:
+* Transaction: {{ transaction.startup.company_name }}
+* Document: {{ document.document_name }}
+* Requested By: {{ requester.get_full_name }} ({{ requester_company }})
+* Reason: {{ reason }}
+{% if notes %}* Additional Notes: {{ notes }}{% endif %}
+
+You can upload a new version of this document through the transaction page.
+
+View Transaction: {{ url }}
+
+Thank you,
+The Waafir Team
+
+---
+This is an automated message, please do not reply directly to this email.
+© {% now "Y" %} Waafir. All rights reserved. 

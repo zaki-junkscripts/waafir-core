@@ -33,6 +33,31 @@ logger = logging.getLogger(__name__)
 class TransactionDashboardView(LoginRequiredMixin, TemplateView):
     template_name = 'transactions/landing.html'
 
+    def dispatch(self, request, *args, **kwargs):
+        # Check if user's active profile is an investor
+        active_profile_id = request.session.get('active_business_profile_id')
+        
+        if active_profile_id:
+            try:
+                # Get the active business profile
+                from ..models import UserBusinessProfile
+                active_business_profile = UserBusinessProfile.objects.select_related(
+                    'business_profile'
+                ).get(
+                    id=active_profile_id,
+                    user=request.user
+                )
+                
+                # If user's active profile is an investor, redirect to investor dashboard
+                if active_business_profile.business_profile.is_investor():
+                    messages.info(request, "Investor profiles cannot access the startup transaction dashboard. You've been redirected to the investor transaction dashboard.")
+                    return redirect('investor-transaction-dashboard')
+            except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                # If there's an error fetching the profile, continue to the view
+                pass
+                
+        return super().dispatch(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
@@ -90,6 +115,31 @@ class TransactionViewSet(viewsets.ModelViewSet):
     template_name = 'transactions/form.html'
     list_template_name = 'transactions/list.html'
     renderer_classes = [JSONRenderer, TemplateHTMLRenderer]
+    
+    def dispatch(self, request, *args, **kwargs):
+        # Check if user's active profile is an investor
+        active_profile_id = request.session.get('active_business_profile_id')
+        
+        if active_profile_id:
+            try:
+                # Get the active business profile
+                from ..models import UserBusinessProfile
+                active_business_profile = UserBusinessProfile.objects.select_related(
+                    'business_profile'
+                ).get(
+                    id=active_profile_id,
+                    user=request.user
+                )
+                
+                # If user's active profile is an investor, redirect to investor dashboard
+                if active_business_profile.business_profile.is_investor():
+                    messages.info(request, "Investor profiles cannot access the startup transaction pages. You've been redirected to the investor transaction dashboard.")
+                    return redirect('investor-transaction-dashboard')
+            except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                # If there's an error fetching the profile, continue to the view
+                pass
+                
+        return super().dispatch(request, *args, **kwargs)
     
     def get_queryset(self):
         """
@@ -743,123 +793,17 @@ class TransactionViewSet(viewsets.ModelViewSet):
         return Response(results)
 
     @action(detail=True, methods=['post'])
-    def invite_investor(self, request, pk=None):
-        """
-        Invite an investor to the transaction with specified access permissions.
-        """
-        transaction = self.get_object()
-        investor_id = request.data.get('investor_id')
-        can_view = request.data.get('can_view', True)
-        can_download = request.data.get('can_download', False)
-        can_edit = request.data.get('can_edit', False)
-
-        if not investor_id:
-            return Response({
-                'error': 'Investor ID is required'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            investor = BusinessProfile.objects.get(
-                id=investor_id,
-                user_profile_type=BusinessProfile.UserProfileType.INVESTOR
-            )
-        except BusinessProfile.DoesNotExist:
-            return Response({
-                'error': 'Invalid investor ID'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        # Check if invitation already exists
-        existing_access = TransactionAccess.objects.filter(
-            transaction=transaction,
-            investor=investor
-        ).first()
-
-        if existing_access:
-            # Update existing access permissions
-            existing_access.can_view = can_view
-            existing_access.can_download = can_download
-            existing_access.can_edit = can_edit
-            existing_access.save()
-            return Response({
-                'message': 'Access permissions updated successfully'
-            })
-
-        # Generate invitation token
-        invitation_token = str(uuid.uuid4())
-
-        # Create new access permission
-        access = TransactionAccess.objects.create(
-            transaction=transaction,
-            investor=investor,
-            granted_by=request.user,
-            can_view=can_view,
-            can_download=can_download,
-            can_edit=can_edit,
-            invitation_token=invitation_token,
-            email=investor.owner.email,
-            invitation_accepted=False
-        )
-
-        # Send notification email
-        context = {
-            'transaction_name': str(transaction),
-            'shared_by': request.user.get_full_name() or request.user.email,
-            'company_name': transaction.startup.company_name,
-            'can_view': can_view,
-            'can_download': can_download,
-            'can_edit': can_edit,
-            'invitation_token': invitation_token,
-            'year': datetime.now().year,
-            **get_theme_context()  # Include theme colors
-        }
-        
-        # Render HTML email
-        html_message = render_to_string('emails/transaction_access_notification.html', context)
-        
-        # Create plain text version
-        plain_message = f"""
-Access granted to transaction: {transaction}
-
-{context['shared_by']} has granted you access to a transaction for {context['company_name']}.
-
-Access Permissions:
-{' - View transaction details' if can_view else ''}
-{' - Download transaction documents' if can_download else ''}
-{' - Upload new document versions' if can_edit else ''}
-
-You can access this transaction from your dashboard.
-
-Best regards,
-The Waafir Team
-        """
-        
-        try:
-            send_mail(
-                subject=f'Access granted to transaction: {transaction}',
-                message=plain_message,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[investor.owner.email],
-                html_message=html_message,
-                fail_silently=False
-            )
-        except Exception as e:
-            logger.error(f"Failed to send invitation email: {str(e)}")
-            # Delete the access if email fails
-            access.delete()
-            return Response({
-                'error': 'Failed to send invitation email'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-        return Response({
-            'message': 'Access granted successfully'
-        }, status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=['post'])
     def invite_investors(self, request, pk=None):
-        """
-        Invite multiple investors to the transaction with specified access permissions.
-        """
+        """Invite investors to join a transaction"""
         transaction = self.get_object()
+        
+        # Check if startup owner has completed KYC
+        if not transaction.startup.owner.has_completed_kyc:
+            return Response({
+                'error': 'KYC verification must be completed before inviting investors.',
+                'message': 'You need to complete KYC/AML verification before inviting investors to this transaction.'
+            }, status=400)
+        
         investor_ids = request.data.get('investor_ids', [])
         can_view = request.data.get('can_view', True)
         can_download = request.data.get('can_download', False)
@@ -1010,46 +954,6 @@ The Waafir Team
                 'failed': failed_invitations
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-    @action(detail=True, methods=['post'])
-    def accept_invitation(self, request, pk=None):
-        """
-        Accept an invitation to access a transaction.
-        """
-        transaction = self.get_object()
-        invitation_token = request.data.get('invitation_token')
-
-        if not invitation_token:
-            return Response({
-                'error': 'Invitation token is required'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        access = get_object_or_404(
-            TransactionAccess,
-            transaction=transaction,
-            invitation_token=invitation_token,
-            email=request.user.email,
-            invitation_accepted=False
-        )
-
-        # Get or create investor's business profile
-        business_profile = BusinessProfile.objects.filter(
-            owner=request.user
-        ).first()
-
-        if not business_profile:
-            return Response({
-                'error': 'You need to create a business profile first'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        # Update access permission
-        access.investor = business_profile
-        access.invitation_accepted = True
-        access.save()
-
-        return Response({
-            'message': 'Invitation accepted successfully'
-        })
-
     @action(detail=True, methods=['post'], url_path='resend-invitation/(?P<access_id>[^/.]+)')
     def resend_invitation(self, request, pk=None, access_id=None):
         """Resend invitation email to a pending user"""
@@ -1075,6 +979,70 @@ The Waafir Team
             return Response(
                 {'error': 'Transaction or access permission not found'}, 
                 status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=['post'], url_path='revoke-access/(?P<access_id>[^/.]+)')
+    def revoke_access(self, request, pk=None, access_id=None):
+        """Revoke investor access to the transaction"""
+        try:
+            transaction = self.get_object()
+            
+            # Verify current user is allowed to revoke access
+            if transaction.owner != request.user:
+                if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                    messages.error(request, 'Only the transaction owner can revoke access.')
+                    return redirect('transaction-detail', pk=transaction.pk)
+                return Response(
+                    {'error': 'Only the transaction owner can revoke access'}, 
+                    status=status.HTTP_403_FORBIDDEN
+                )
+                
+            # Get the access permission
+            access = transaction.access_permissions.get(id=access_id)
+            
+            # Store investor info for success message
+            investor_email = access.email
+            investor_name = access.investor.owner.get_full_name() if access.investor else "Invited user"
+            
+            # Delete the access permission
+            access.delete()
+            
+            # Return appropriate response
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.success(
+                    request, 
+                    f'Access for {investor_name} ({investor_email}) has been revoked successfully.'
+                )
+                return redirect('transaction-detail', pk=transaction.pk)
+            
+            return Response({
+                'message': f'Access for {investor_name} ({investor_email}) has been revoked successfully'
+            })
+            
+        except Transaction.DoesNotExist:
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Transaction not found.')
+                return redirect('transaction-list')
+            return Response(
+                {'error': 'Transaction not found'}, 
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except TransactionAccess.DoesNotExist:
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Access permission not found.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response(
+                {'error': 'Access permission not found'}, 
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            logger.exception(f"Error revoking access: {str(e)}")
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, f'An error occurred: {str(e)}')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response(
+                {'error': f'An error occurred: {str(e)}'}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
 class TransactionForm(forms.ModelForm):
@@ -1144,6 +1112,48 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
     template_name = 'transactions/detail.html'
     context_object_name = 'transaction'
 
+    def dispatch(self, request, *args, **kwargs):
+        # Check if user's active profile is an investor
+        active_profile_id = request.session.get('active_business_profile_id')
+        
+        if active_profile_id:
+            try:
+                # Get the active business profile
+                from ..models import UserBusinessProfile
+                active_business_profile = UserBusinessProfile.objects.select_related(
+                    'business_profile'
+                ).get(
+                    id=active_profile_id,
+                    user=request.user
+                )
+                
+                # If user's active profile is an investor, redirect to investor transaction dashboard
+                if active_business_profile.business_profile.is_investor():
+                    # Get the transaction ID from kwargs
+                    pk = kwargs.get('pk')
+                    if pk:
+                        # Check if user has access to this transaction as an investor
+                        from ..models import TransactionAccess
+                        has_access = TransactionAccess.objects.filter(
+                            transaction_id=pk,
+                            investor=active_business_profile.business_profile,
+                            invitation_accepted=True
+                        ).exists()
+                        
+                        if has_access:
+                            # Redirect to investor view of this specific transaction
+                            messages.info(request, "You've been redirected to the investor view of this transaction.")
+                            return redirect('investor-transaction-detail', pk=pk)
+                    
+                    # If no transaction ID or no access, redirect to general investor dashboard
+                    messages.info(request, "Investor profiles cannot access the startup transaction pages. You've been redirected to the investor transaction dashboard.")
+                    return redirect('investor-transaction-dashboard')
+            except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                # If there's an error fetching the profile, continue to the view
+                pass
+                
+        return super().dispatch(request, *args, **kwargs)
+
     def get_queryset(self):
         """
         Filter transactions based on user's startup ownership or permissions
@@ -1156,6 +1166,10 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         transaction = self.object
+        
+        # Check KYC completion status for startup owner
+        has_completed_kyc = transaction.startup.owner.has_completed_kyc
+        context['has_completed_kyc'] = has_completed_kyc
         
         # Calculate progress percentage
         if transaction.target_size and transaction.target_size > 0:
@@ -1276,4 +1290,479 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             if self.request.GET.get('ajax') == 'true' or self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return ['transactions/includes/modal_folder_content.html']
             return ['transactions/includes/transaction_content.html']
-        return [self.template_name] 
+        return [self.template_name]
+
+class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    ViewSet for investors to view transactions they have access to.
+    Investors cannot create, update, or delete transactions.
+    """
+    serializer_class = TransactionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    template_name = 'transactions/investor/detail.html'
+    list_template_name = 'transactions/investor/list.html'
+    renderer_classes = [JSONRenderer, TemplateHTMLRenderer]
+
+    def get_queryset(self):
+        """
+        Filter transactions based on user's investor profile access permissions
+        """
+        user = self.request.user
+        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+        
+        if not user_business_profile or not user_business_profile.business_profile.is_investor():
+            logger.warning(f"User {user.email} is not an investor but attempting to access investor transactions")
+            return Transaction.objects.none()
+        
+        investor_profile = user_business_profile.business_profile
+        
+        # Get transactions where this investor has been granted access and accepted the invitation
+        queryset = Transaction.objects.filter(
+            access_permissions__investor=investor_profile,
+            access_permissions__invitation_accepted=True
+        ).order_by('-created_at').distinct()
+        
+        logger.info(f"Found {queryset.count()} transactions for investor {user.email}")
+        return queryset.select_related('startup')
+    
+    def get_renderer_context(self):
+        context = super().get_renderer_context()
+        if isinstance(self.request.accepted_renderer, TemplateHTMLRenderer):
+            context['page_title'] = 'Transactions'
+            context['menu_active'] = 'investor_transactions'
+        return context
+    
+    def list(self, request, *args, **kwargs):
+        queryset = self.get_queryset()
+        
+        if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+            return render(request, self.list_template_name, {
+                'transactions': queryset,
+                'page_title': 'My Transactions',
+                'menu_active': 'investor_transactions'
+            })
+        
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+    
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        
+        if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+            # Get access permissions for this user
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if user_business_profile and user_business_profile.business_profile:
+                transaction_access = TransactionAccess.objects.filter(
+                    transaction=instance,
+                    investor=user_business_profile.business_profile
+                ).first()
+            else:
+                transaction_access = None
+                
+            # Get transaction documents, organized by folders
+            documents = TransactionDocument.objects.filter(
+                transaction=instance,
+                is_latest=True  # Only get latest versions
+            ).select_related('document').order_by('document__is_folder', 'document__document_name')
+            
+            # Organize documents into folder structure
+            root_documents = []
+            folder_documents = {}
+            
+            for doc in documents:
+                if doc.document.parent is None:
+                    root_documents.append(doc)
+                else:
+                    parent_id = str(doc.document.parent.id)
+                    if parent_id not in folder_documents:
+                        folder_documents[parent_id] = []
+                    folder_documents[parent_id].append(doc)
+            
+            # Check investor KYC and profile completion status
+            investor_kyc_complete = request.user.has_completed_kyc
+            
+            # Check if investor profile is complete
+            investor_profile_complete = False
+            if user_business_profile and user_business_profile.business_profile:
+                investor_profile = user_business_profile.business_profile
+                if (investor_profile.company_name and 
+                    investor_profile.address and 
+                    investor_profile.user_profile_type == investor_profile.UserProfileType.INVESTOR.value):
+                    investor_profile_complete = True
+            
+            return render(request, self.template_name, {
+                'transaction': instance,
+                'access': transaction_access,
+                'root_documents': root_documents,
+                'folder_documents': folder_documents,
+                'investor_kyc_complete': investor_kyc_complete,
+                'investor_profile_complete': investor_profile_complete,
+                'page_title': instance.startup.company_name,
+                'menu_active': 'investor_transactions'
+            })
+        
+        serializer = self.get_serializer(instance)
+        return Response(serializer.data)
+    
+    @action(detail=True, methods=['post'])
+    def accept_invitation(self, request, pk=None):
+        """Accept an invitation to access a transaction"""
+        # Don't use get_object() because it filters for already accepted invitations
+        # Instead, get the transaction directly by ID
+        try:
+            transaction = Transaction.objects.get(pk=pk)
+        except Transaction.DoesNotExist:
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Transaction not found.')
+                return redirect('investor-transaction-dashboard')
+            return Response({'error': 'Transaction not found'}, status=status.HTTP_404_NOT_FOUND)
+        
+        # Get the user's investor business profile
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if not user_business_profile or not user_business_profile.business_profile.is_investor():
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'You must have an investor profile to accept transaction invitations.')
+                return redirect('investor-transaction-dashboard')
+            return Response({'error': 'Investor profile required'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Find the pending invitation
+        access = TransactionAccess.objects.filter(
+            transaction=transaction,
+            email=request.user.email,
+            invitation_accepted=False
+        ).first()
+        
+        if not access:
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'No pending invitation found for this transaction.')
+                return redirect('investor-transaction-dashboard')
+            return Response({'error': 'No pending invitation'}, status=status.HTTP_404_NOT_FOUND)
+        
+        # Update access record
+        access.investor = user_business_profile.business_profile
+        access.invitation_accepted = True
+        access.save()
+        
+        if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+            messages.success(request, 'You have successfully accepted the invitation to this transaction.')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+        
+        return Response({'message': 'Invitation accepted successfully'})
+    
+    @action(detail=True, methods=['get'])
+    def preview_document(self, request, pk=None, document_id=None):
+        """Preview a document from a transaction"""
+        logger.info(f"InvestorTransactionViewSet.preview_document called with pk={pk}, document_id={document_id}")
+        
+        try:
+            transaction = self.get_object()
+            
+            # Check access permissions
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile or not user_business_profile.business_profile:
+                logger.warning(f"User {request.user.email} has no business profile")
+                messages.error(request, 'You do not have access to this document.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            transaction_access = TransactionAccess.objects.filter(
+                transaction=transaction,
+                investor=user_business_profile.business_profile,
+                can_view=True,
+                invitation_accepted=True
+            ).first()
+            
+            if not transaction_access:
+                logger.warning(f"User {request.user.email} has no access to transaction {transaction.id}")
+                messages.error(request, 'You do not have access to documents in this transaction.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Get the document from transaction
+            transaction_document = TransactionDocument.objects.get(
+                transaction=transaction,
+                document_id=document_id,
+                is_latest=True
+            )
+            
+            # Create a URL with the specific version parameter
+            preview_url = reverse('document_preview', kwargs={'document_id': document_id})
+            preview_url = f"{preview_url}?version={transaction_document.version}&from_transaction={transaction.id}"
+            
+            # Store transaction access info in request for downstream processing
+            request.transaction_document = transaction_document
+            request.transaction_access = transaction_access
+            
+            return redirect(preview_url)
+            
+        except TransactionDocument.DoesNotExist:
+            messages.error(request, 'Document not found in this transaction.')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+        except Exception as e:
+            logger.exception(f"Error previewing document: {str(e)}")
+            messages.error(request, f'An error occurred: {str(e)}')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+    
+    @action(detail=True, methods=['post'])
+    def download_document(self, request, pk=None, document_id=None):
+        """Download a document from a transaction if user has permission"""
+        try:
+            transaction = self.get_object()
+            
+            # Check download permission
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile or not user_business_profile.business_profile:
+                messages.error(request, 'You do not have access to this document.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            transaction_access = TransactionAccess.objects.filter(
+                transaction=transaction,
+                investor=user_business_profile.business_profile,
+                can_download=True,
+                invitation_accepted=True
+            ).first()
+            
+            if not transaction_access:
+                messages.error(request, 'You do not have permission to download documents from this transaction.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Get the document from transaction
+            transaction_document = TransactionDocument.objects.get(
+                transaction=transaction,
+                document_id=document_id,
+                is_latest=True
+            )
+            
+            # Delegate to the document download view
+            from ..views.dataroom import download_document
+            return download_document(request, document_id, transaction_document.version)
+            
+        except TransactionDocument.DoesNotExist:
+            messages.error(request, 'Document not found in this transaction.')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+        except Exception as e:
+            logger.exception(f"Error downloading document: {str(e)}")
+            messages.error(request, f'An error occurred: {str(e)}')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+
+    @action(detail=True, methods=['post'])
+    def request_document_version(self, request, pk=None):
+        """Request a new version of a document from a transaction"""
+        try:
+            transaction = self.get_object()
+            document_id = request.POST.get('document_id')
+            reason = request.POST.get('reason')
+            notes = request.POST.get('notes', '')
+            
+            if not document_id or not reason:
+                messages.error(request, 'Document ID and reason are required.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Get user's business profile
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile or not user_business_profile.business_profile:
+                messages.error(request, 'You must have a business profile to request document updates.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Ensure document exists in this transaction
+            try:
+                transaction_document = TransactionDocument.objects.get(
+                    transaction=transaction,
+                    document_id=document_id,
+                    is_latest=True
+                )
+            except TransactionDocument.DoesNotExist:
+                messages.error(request, 'Document not found in this transaction.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Create document version request
+            from ..models import DocumentVersionRequest
+            
+            DocumentVersionRequest.objects.create(
+                document=transaction_document.document,
+                requested_by=request.user,
+                transaction=transaction,
+                request_reason=reason,
+                additional_notes=notes,
+                status='PENDING'
+            )
+            
+            # Notify transaction owner via email
+            try:
+                transaction_owner = transaction.owner
+                context = {
+                    'transaction': transaction,
+                    'document': transaction_document.document,
+                    'requester': request.user,
+                    'requester_company': user_business_profile.business_profile.company_name,
+                    'reason': reason,
+                    'notes': notes,
+                    'url': request.build_absolute_uri(reverse('transaction-detail', kwargs={'pk': transaction.pk}))
+                }
+                
+                subject = f"New document version requested - {transaction.startup.company_name}"
+                html_message = render_to_string('emails/document_version_requested.html', context)
+                plain_message = render_to_string('emails/document_version_requested.txt', context)
+                
+                send_mail(
+                    subject=subject,
+                    message=plain_message,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[transaction_owner.email],
+                    html_message=html_message
+                )
+            except Exception as e:
+                logger.error(f"Error sending document version request email: {str(e)}")
+                # Continue even if email fails
+            
+            messages.success(request, 'Document version request submitted successfully.')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+        except Exception as e:
+            logger.exception(f"Error requesting document version: {str(e)}")
+            messages.error(request, f'An error occurred: {str(e)}')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+
+    @action(detail=True, methods=['post'])
+    def add_commitment(self, request, pk=None):
+        """Add a commitment from an investor to a transaction"""
+        try:
+            transaction = self.get_object()
+            amount = request.POST.get('amount')
+            date = request.POST.get('date')
+            notes = request.POST.get('notes', '')
+            
+            if not amount or not date:
+                messages.error(request, 'Commitment amount and date are required.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Check KYC and profile completion
+            investor_kyc_complete = request.user.has_completed_kyc
+            
+            # Check if investor profile is complete
+            investor_profile_complete = False
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
+            if user_business_profile and user_business_profile.business_profile:
+                investor_profile = user_business_profile.business_profile
+                if (investor_profile.company_name and 
+                    investor_profile.address and 
+                    investor_profile.user_profile_type == investor_profile.UserProfileType.INVESTOR.value):
+                    investor_profile_complete = True
+            
+            if not investor_kyc_complete or not investor_profile_complete:
+                if not investor_kyc_complete and not investor_profile_complete:
+                    messages.error(request, 'You must complete your profile and KYC verification before making a commitment.')
+                elif not investor_kyc_complete:
+                    messages.error(request, 'You must complete your KYC verification before making a commitment.')
+                else:
+                    messages.error(request, 'You must complete your profile information before making a commitment.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Validate amount
+            try:
+                amount = Decimal(amount)
+                if amount <= 0:
+                    messages.error(request, 'Commitment amount must be greater than zero.')
+                    return redirect('investor-transaction-detail', pk=transaction.pk)
+            except (ValueError, InvalidOperation, TypeError):
+                messages.error(request, 'Invalid commitment amount.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Validate date
+            try:
+                from datetime import datetime
+                commitment_date = datetime.strptime(date, '%Y-%m-%d').date()
+            except ValueError:
+                messages.error(request, 'Invalid date format. Please use YYYY-MM-DD.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Get user's business profile
+            if not user_business_profile or not user_business_profile.business_profile:
+                messages.error(request, 'You must have a business profile to add commitments.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Create the commitment
+            from ..models import InvestorCommitment
+            
+            commitment = InvestorCommitment.objects.create(
+                transaction=transaction,
+                investor=user_business_profile.business_profile,
+                amount=amount,
+                commitment_date=commitment_date,
+                notes=notes
+            )
+            
+            # Notify transaction owner via email
+            try:
+                context = {
+                    'transaction': transaction,
+                    'investor': user_business_profile.business_profile,
+                    'amount': amount,
+                    'currency': transaction.currency,
+                    'commitment_date': commitment_date,
+                    'notes': notes,
+                    'url': request.build_absolute_uri(reverse('transaction-detail', kwargs={'pk': transaction.pk}))
+                }
+                
+                subject = f"New investment commitment - {transaction.startup.company_name}"
+                html_message = render_to_string('emails/commitment_notification.html', context)
+                plain_message = render_to_string('emails/commitment_notification.txt', context)
+                
+                send_mail(
+                    subject=subject,
+                    message=plain_message,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[transaction.owner.email],
+                    html_message=html_message
+                )
+            except Exception as e:
+                logger.error(f"Error sending commitment notification email: {str(e)}")
+                # Continue even if email fails
+            
+            messages.success(
+                request, 
+                f'Your commitment of {transaction.currency} {amount:,.2f} has been successfully submitted.'
+            )
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+        except Exception as e:
+            logger.exception(f"Error adding commitment: {str(e)}")
+            messages.error(request, f'An error occurred: {str(e)}')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+
+class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
+    """Dashboard view for investor's transactions"""
+    template_name = 'transactions/investor/dashboard.html'
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+        
+        # Check if user has an investor profile
+        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+        if not user_business_profile or not user_business_profile.business_profile.is_investor():
+            context['is_investor'] = False
+            return context
+        
+        context['is_investor'] = True
+        investor_profile = user_business_profile.business_profile
+        
+        # Get active transactions
+        active_transactions = Transaction.objects.filter(
+            access_permissions__investor=investor_profile,
+            access_permissions__invitation_accepted=True,
+            status='ACTIVE'
+        ).distinct()
+        
+        # Get pending invitations
+        pending_invitations = TransactionAccess.objects.filter(
+            email=user.email,
+            invitation_accepted=False
+        ).select_related('transaction', 'transaction__startup')
+        
+        # Add to context
+        context['active_transactions'] = active_transactions
+        context['pending_invitations'] = pending_invitations
+        context['page_title'] = 'Transaction Dashboard'
+        context['menu_active'] = 'investor_transactions'
+        
+        return context 

@@ -45,7 +45,7 @@
     </div>
 
     <!-- Profile Completion Card -->
-    {% if not request.user.has_completed_kyc %}
+    {% if not request.user.has_completed_kyc and user_business_profile.role == 'owner' %}
     <div class="card border-top border-0 border-4 border-warning mt-4">
         <div class="card-body">
             <div class="d-flex align-items-center mb-3">
@@ -58,7 +58,7 @@
                 </div>
             </div>
             <div class="progress" style="height: 8px;">
-                <div class="progress-bar bg-warning" role="progressbar" style="width: {{ profile_completion_percentage }}%" 
+                <div class="progress-bar bg-warning" role="progressbar" style="width: {{ profile_completion_percentage }}%"
                     aria-valuenow="{{ profile_completion_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
             </div>
             <div class="mt-3 small text-muted">
