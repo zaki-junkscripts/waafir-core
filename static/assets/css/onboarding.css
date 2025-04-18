@@ -73,24 +73,24 @@
 }
 
 .step-item.active .step-counter {
-    background: #008cff;
-    border-color: #008cff;
+    background: var(--primary);
+    border-color: var(--primary);
     color: #fff;
 }
 
 .step-item.completed .step-counter {
-    background: #15ca20;
-    border-color: #15ca20;
+    background: var(--accent);
+    border-color: var(--accent);
     color: #fff;
 }
 
 .step-item.active .step-name {
-    color: #008cff;
+    color: var(--primary);
     font-weight: 500;
 }
 
 .step-item.completed .step-name {
-    color: #15ca20;
+    color: var(--accent);
     font-weight: 500;
 }
 

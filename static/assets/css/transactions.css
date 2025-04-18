@@ -2,6 +2,7 @@
 .status-badge {
     padding: 0.5rem 1rem;
     border-radius: 50rem;
+    font-size: 0.875rem;
     font-weight: 500;
 }
 
@@ -67,6 +68,7 @@
 .progress-bar {
     border-radius: 10px;
     transition: width 0.3s ease;
+    background-color: var(--accent);
 }
 
 /* Card and Modal Components */
@@ -368,12 +370,12 @@ tbody tr {
 }
 
 .btn-group .btn-primary {
-    background-color: #0d6efd;
-    border-color: #0d6efd;
+    background-color: var(--primary);
+    border-color: var(--primary);
     color: #fff;
 }
 
 .btn-group .btn-primary:hover {
-    background-color: #0b5ed7;
-    border-color: #0a58ca;
+    background-color: var(--primary-dark);
+    border-color: var(--primary-dark);
 }

@@ -60,9 +60,15 @@ def check_user_permissions(request):
 def common_context(request):
     context = {
         'theme_colors': {
+            # Brand Colors
             'primary': ThemeColors.PRIMARY,
             'primary_light': ThemeColors.PRIMARY_LIGHT,
             'primary_dark': ThemeColors.PRIMARY_DARK,
+            'accent': ThemeColors.ACCENT,
+            'accent_light': ThemeColors.ACCENT_LIGHT,
+            'accent_dark': ThemeColors.ACCENT_DARK,
+            
+            # Neutral Colors
             'gray_text': ThemeColors.GRAY_TEXT,
             'gray_light': ThemeColors.GRAY_LIGHT,
             'gray_lighter': ThemeColors.GRAY_LIGHTER,
@@ -77,7 +83,6 @@ def common_context(request):
         try:
             context['profile_completion_percentage'] = request.user.profile_completion_percentage
         except (AttributeError, Exception) as e:
-            # If the attribute doesn't exist or any other error occurs
             context['profile_completion_percentage'] = 0
     
     return context 

@@ -1,24 +1,39 @@
+/* Update color variables */
+:root {
+  --primary: #012B28;
+  --primary-light: #023d39;
+  --primary-dark: #001a18;
+  --accent: #EBB42C;
+  --accent-light: #f0c251;
+  --accent-dark: #d6a01b;
+}
 
+/* Update text colors */
 .h1, .h2, .h3, .h4, .h5, .h6, h1, h2, h3, h4, h5, h6 {
-    color: #32393f
+    color: var(--primary)
 }
 
 a {
-	color: #008cff;
+    color: var(--accent);
+}
+
+a:hover {
+    color: var(--accent-dark);
 }
 
 .table-responsive {
 	white-space: nowrap;
 }
 
+/* Update form elements */
 .form-check-input:checked {
-	background-color: #008cff;
-	border-color: #008cff
+    background-color: var(--primary);
+    border-color: var(--primary)
 }
 
 .form-check-input[type=checkbox]:indeterminate {
-	background-color: #008cff;
-	border-color: #008cff;
+    background-color: var(--primary);
+    border-color: var(--primary);
 }
 
 .valid-feedback {
@@ -78,25 +93,26 @@ a {
 	color: #fd3550
 }
 
+/* Update buttons */
 .btn {
     letter-spacing: .5px;
 }
 
 .btn-primary {
-	color: #fff;
-	background-color: #008cff;
-	border-color: #008cff
+    color: #fff;
+    background-color: var(--primary);
+    border-color: var(--primary)
 }
 .btn-primary:hover {
-	color: #fff;
-	background-color: #037de2;
-	border-color: #037de2
+    color: #fff;
+    background-color: var(--primary-dark);
+    border-color: var(--primary-dark)
 }
 .btn-check:focus+.btn-primary, .btn-primary:focus {
-	color: #fff;
-	background-color: #037de2;
-	border-color: #037de2;
-	box-shadow: 0 0 0 .25rem rgba(49, 132, 253, .5)
+    color: #fff;
+    background-color: var(--primary-dark);
+    border-color: var(--primary-dark);
+    box-shadow: 0 0 0 .25rem rgba(1, 43, 40, 0.5)
 }
 .btn-check:active+.btn-primary, .btn-check:checked+.btn-primary, .btn-primary.active, .btn-primary:active, .show>.btn-primary.dropdown-toggle {
 	color: #fff;
@@ -175,14 +191,15 @@ a {
 }
 
 
+/* Update outline buttons */
 .btn-outline-primary {
-	color: #008cff;
-	border-color: #008cff
+    color: var(--primary);
+    border-color: var(--primary)
 }
 .btn-outline-primary:hover {
-	color: #fff;
-	background-color: #008cff;
-	border-color: #008cff
+    color: #fff;
+    background-color: var(--primary);
+    border-color: var(--primary)
 }
 .btn-check:focus+.btn-outline-primary, .btn-outline-primary:focus {
 	box-shadow: 0 0 0 .25rem rgba(13, 110, 253, .5)
@@ -254,8 +271,11 @@ a {
 
 .btn-link {
 	font-weight: 400;
-	color: #008cff;
-	text-decoration: underline
+	color: var(--accent);
+}
+.btn-link:hover {
+	color: var(--accent-dark);
+	text-decoration: underline !important;
 }
 
 .dropdown-item:focus, .dropdown-item:hover {
@@ -265,7 +285,7 @@ a {
 .dropdown-item.active, .dropdown-item:active {
 	color: #fff;
 	text-decoration: none;
-	background-color: #008cff
+	background-color: var(--primary)
 }
 .dropdown-item.disabled, .dropdown-item:disabled {
 	color: #6c757d;
@@ -283,19 +303,21 @@ a {
 	background-color: rgba(0, 0, 0, .0);
 }
 
-.progress-bar { 
-    background-color: #008cff;
+/* Update progress bars */
+.progress-bar {
+    background-color: var(--primary);
 }
 
+/* Update list groups */
 .list-group-item.active {
-	z-index: 2;
-	color: #fff;
-	background-color: #008cff;
-	border-color: #008cff
+    color: #fff;
+    background-color: var(--primary);
+    border-color: var(--primary)
 }
 
+/* Update borders */
 .border-primary {
-	border-color: #008cff!important
+    border-color: var(--primary)!important
 }
 
 .border-success {
@@ -308,8 +330,9 @@ a {
 
 
 
+/* Update text colors */
 .text-primary {
-	color: #008cff!important
+    color: var(--primary)!important
 }
 .text-secondary {
 	color: #6c757d!important
@@ -348,10 +371,13 @@ a {
 	color: rgba(255, 255, 255, .5)!important
 }
 
+.text-accent {
+    color: var(--accent)!important
+}
 
-
+/* Update backgrounds */
 .bg-primary {
-	background-color: #008cff !important;
+    background-color: var(--primary) !important;
   }
 
 .bg-success {
@@ -361,6 +387,10 @@ a {
 .bg-danger {
 	background-color: #fd3550 !important;
   }
+
+.bg-accent {
+    background-color: var(--accent) !important;
+}
 
 
 
