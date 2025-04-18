@@ -374,15 +374,32 @@ JAZZMIN_SETTINGS = {
         "userbusinessprofile": "Account Users",
         "customuser": "Users",
     },
+    # Update colors and branding
+    "site_title": "Waafir Admin",
+    "site_header": "Waafir",
+    "site_brand": "Waafir Admin",
+    
+    # Custom CSS to override admin colors
+    "custom_css": "assets/css/admin-custom.css",
+    
+    # Button classes
+    "button_classes": {
+        "primary": "btn-outline-primary",
+        "secondary": "btn-outline-secondary",
+        "info": "btn-outline-info",
+        "warning": "btn-outline-warning",
+        "danger": "btn-outline-danger",
+        "success": "btn-outline-success"
+    },
 }
 
-# Jazzmin UI Customizer settings
+# Update UI tweaks to use our color scheme
 JAZZMIN_UI_TWEAKS = {
     "navbar_small_text": False,
     "footer_small_text": False,
     "body_small_text": False,
     "brand_small_text": False,
-    "brand_colour": "navbar-primary",
+    "brand_colour": False,
     "accent": "accent-primary",
     "navbar": "navbar-dark",
     "no_navbar_border": False,
@@ -397,7 +414,7 @@ JAZZMIN_UI_TWEAKS = {
     "sidebar_nav_compact_style": False,
     "sidebar_nav_legacy_style": False,
     "sidebar_nav_flat_style": False,
-    "theme": "default",
+    "theme": "flatly    ",  # Using a clean theme as base
     "dark_mode_theme": None,
     "button_classes": {
         "primary": "btn-primary",
@@ -406,6 +423,7 @@ JAZZMIN_UI_TWEAKS = {
         "warning": "btn-warning",
         "danger": "btn-danger",
         "success": "btn-success"
-    }
+    },
+    "actions_sticky_top": True
 }
 

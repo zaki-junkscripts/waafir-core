@@ -94,4 +94,118 @@
 /* Hide the help text icon */
 .help-tooltip {
     display: none !important;
+}
+
+:root {
+    --primary: #012B28;
+    --primary-light: #023d39;
+    --primary-dark: #001a18;
+    --accent: #EBB42C;
+    --accent-light: #f0c251;
+    --accent-dark: #d6a01b;
+}
+
+/* Navbar styling */
+.navbar-dark {
+    background-color: var(--primary) !important;
+}
+
+/* Sidebar styling */
+.sidebar-dark-primary {
+    background-color: var(--primary) !important;
+}
+
+.sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link.active {
+    background-color: var(--accent) !important;
+    color: var(--primary) !important;
+}
+
+/* Button styling */
+.btn-primary {
+    background-color: var(--primary) !important;
+    border-color: var(--primary) !important;
+}
+
+.btn-primary:hover {
+    background-color: var(--primary-dark) !important;
+    border-color: var(--primary-dark) !important;
+}
+
+/* Link colors */
+a {
+    color: var(--accent) !important;
+}
+
+a:hover {
+    color: var(--accent-dark) !important;
+}
+
+/* Card and box headers */
+.card-primary:not(.card-outline) > .card-header {
+    background-color: var(--primary);
+}
+
+/* Form controls */
+.form-control:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 0.2rem rgba(235, 180, 44, 0.25);
+}
+
+/* Table headers */
+.table thead th {
+    background-color: var(--primary);
+    color: white;
+}
+
+/* Selected rows */
+.table-hover tbody tr:hover {
+    background-color: rgba(1, 43, 40, 0.075);
+}
+
+/* Pagination */
+.page-item.active .page-link {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.page-link {
+    color: var(--primary);
+}
+
+.page-link:hover {
+    color: var(--primary-dark);
+}
+
+/* Action buttons */
+.btn-outline-primary {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.btn-outline-primary:hover {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+/* Select2 customization */
+.select2-container--default .select2-results__option--highlighted[aria-selected] {
+    background-color: var(--primary);
+}
+
+/* Custom breadcrumb styling */
+.breadcrumb-item a {
+    color: var(--accent);
+}
+
+.breadcrumb-item a:hover {
+    color: var(--accent-dark);
+}
+
+/* Dashboard cards */
+.info-box {
+    border-left: 5px solid var(--primary);
+}
+
+.info-box:hover {
+    border-left-color: var(--accent);
 } 

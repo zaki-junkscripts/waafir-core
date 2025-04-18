@@ -78,7 +78,7 @@ class BusinessProfileAdmin(admin.ModelAdmin):
             'fields': ('company_name', 'business_segment', 'user_profile_type', 'owner')
         }),
         ('Business Details', {
-            'fields': ('website', 'team_size', 'founded_date', 'current_stage')
+            'fields': ('website', 'team_size', 'founded_date')
         }),
         ('Location', {
             'fields': ('address', 'countries_operated')
