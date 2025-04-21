@@ -8,7 +8,8 @@ from .views import (
     password_reset,
     dataroom,
     user_management,
-    user_profile
+    user_profile,
+    investor_dashboard
 )
 from .views.home import (
     dashboard_view, business_dashboard_view, 
@@ -167,4 +168,8 @@ urlpatterns = [
     path('investor/transactions/<int:pk>/document/<uuid:document_id>/download/', InvestorTransactionViewSet.as_view({'post': 'download_document'}), name='investor-transaction-document-download'),
     path('investor/transactions/<int:pk>/request-document-version/', InvestorTransactionViewSet.as_view({'post': 'request_document_version'}), name='investor-request-document-version'),
     path('investor/transactions/<int:pk>/add-commitment/', InvestorTransactionViewSet.as_view({'post': 'add_commitment'}), name='investor-add-commitment'),
+    
+    # Investor Startup Dashboard URLs
+    path('investor/startups/', investor_dashboard.InvestorStartupDashboardView.as_view(), name='investor-startups'),
+    path('investor/startups/<uuid:pk>/', investor_dashboard.StartupPerformanceDashboardView.as_view(), name='investor-startup-performance'),
 ]

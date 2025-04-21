@@ -1,0 +1,226 @@
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.views.generic import ListView, DetailView, TemplateView
+from django.contrib import messages
+from django.db.models import Sum, Count, Q, Avg
+from django.utils import timezone
+from datetime import timedelta
+from decimal import Decimal
+import random
+import json
+
+from core.models import (
+    Transaction, BusinessProfile, TransactionAccess, 
+    UserBusinessProfile, TransactionDocument
+)
+
+class InvestorStartupDashboardView(LoginRequiredMixin, ListView):
+    """View for investors to see all startups that have invited them"""
+    template_name = 'investor/startup_list.html'
+    context_object_name = 'startups'
+    
+    def dispatch(self, request, *args, **kwargs):
+        # Check if user's active profile is an investor
+        active_profile_id = request.session.get('active_business_profile_id')
+        
+        if active_profile_id:
+            try:
+                # Get the active business profile
+                active_business_profile = UserBusinessProfile.objects.select_related(
+                    'business_profile'
+                ).get(
+                    id=active_profile_id,
+                    user=request.user
+                )
+                
+                # If user's active profile is not an investor, redirect to transaction dashboard
+                if not active_business_profile.business_profile.is_investor():
+                    messages.info(request, "This dashboard is only accessible to investor profiles.")
+                    return redirect('dashboard')
+            except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                # If there's an error fetching the profile, continue to the view
+                pass
+                
+        return super().dispatch(request, *args, **kwargs)
+    
+    def get_queryset(self):
+        user = self.request.user
+        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+        
+        if not user_business_profile or not user_business_profile.business_profile.is_investor():
+            return BusinessProfile.objects.none()
+        
+        investor_profile = user_business_profile.business_profile
+        
+        # Get all startups that have invited this investor via transactions
+        # and the invitation has been accepted
+        startup_ids = TransactionAccess.objects.filter(
+            investor=investor_profile,
+            invitation_accepted=True
+        ).values_list('transaction__startup_id', flat=True).distinct()
+        
+        return BusinessProfile.objects.filter(id__in=startup_ids)
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['page_title'] = 'Startup Portfolio'
+        context['menu_active'] = 'investor_startups'
+        return context
+
+class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
+    """Detailed performance dashboard for a specific startup"""
+    template_name = 'investor/startup_performance.html'
+    context_object_name = 'startup'
+    model = BusinessProfile
+    
+    def dispatch(self, request, *args, **kwargs):
+        # Check if user's active profile is an investor
+        active_profile_id = request.session.get('active_business_profile_id')
+        
+        if active_profile_id:
+            try:
+                # Get the active business profile
+                active_business_profile = UserBusinessProfile.objects.select_related(
+                    'business_profile'
+                ).get(
+                    id=active_profile_id,
+                    user=request.user
+                )
+                
+                # If user's active profile is not an investor, redirect
+                if not active_business_profile.business_profile.is_investor():
+                    messages.info(request, "This dashboard is only accessible to investor profiles.")
+                    return redirect('dashboard')
+            except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                pass
+                
+        return super().dispatch(request, *args, **kwargs)
+    
+    def get_object(self, queryset=None):
+        # Get the requested startup
+        startup = super().get_object(queryset)
+        user = self.request.user
+        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+        
+        if not user_business_profile or not user_business_profile.business_profile.is_investor():
+            messages.error(self.request, "You don't have permission to view this startup's performance.")
+            return redirect('investor-startups')
+        
+        investor_profile = user_business_profile.business_profile
+        
+        # Check if investor has access to this startup via an accepted transaction invitation
+        has_access = TransactionAccess.objects.filter(
+            investor=investor_profile,
+            transaction__startup=startup,
+            invitation_accepted=True
+        ).exists()
+        
+        if not has_access:
+            messages.error(self.request, "You don't have permission to view this startup's performance.")
+            return redirect('investor-startups')
+        
+        return startup
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        startup = self.object
+        
+        # For demonstration purposes, generate sample data
+        # In a real implementation, this would come from actual database records
+        
+        # 1. Disbursements By Month (histogram data)
+        months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        disbursement_data = {
+            'labels': months,
+            'datasets': [{
+                'label': 'Disbursements (USD)',
+                'data': [random.randint(10000, 100000) for _ in range(12)],
+                'backgroundColor': 'rgba(54, 162, 235, 0.5)',
+                'borderColor': 'rgb(54, 162, 235)',
+                'borderWidth': 1
+            }]
+        }
+        
+        # 2. Average Interest Per Cohort (line graph)
+        cohorts = ["2019", "2020", "2021", "2022", "2023"]
+        interest_data = {
+            'labels': cohorts,
+            'datasets': [{
+                'label': 'Average Interest Rate (%)',
+                'data': [5.2, 4.8, 5.0, 5.5, 6.2],
+                'fill': False,
+                'borderColor': 'rgb(75, 192, 192)',
+                'tension': 0.1
+            }]
+        }
+        
+        # 3. Average Term Per Cohort (line graph)
+        term_data = {
+            'labels': cohorts,
+            'datasets': [{
+                'label': 'Average Term (Months)',
+                'data': [36, 38, 40, 42, 44],
+                'fill': False,
+                'borderColor': 'rgb(153, 102, 255)',
+                'tension': 0.1
+            }]
+        }
+        
+        # 4. Loss Per Cohort (line graph)
+        loss_data = {
+            'labels': cohorts,
+            'datasets': [{
+                'label': 'Loss Rate (%)',
+                'data': [2.1, 1.8, 1.5, 1.2, 0.9],
+                'fill': False,
+                'borderColor': 'rgb(255, 99, 132)',
+                'tension': 0.1
+            }]
+        }
+        
+        # Get all transactions with this startup that the investor has access to
+        user = self.request.user
+        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+        investor_profile = user_business_profile.business_profile
+        
+        transactions = Transaction.objects.filter(
+            startup=startup,
+            access_permissions__investor=investor_profile,
+            access_permissions__invitation_accepted=True
+        ).distinct()
+        
+        # Safeguard JSON serialization
+        try:
+            context.update({
+                'page_title': f'{startup.company_name} Performance',
+                'menu_active': 'investor_startups',
+                'disbursement_data': json.dumps(disbursement_data),
+                'interest_data': json.dumps(interest_data),
+                'term_data': json.dumps(term_data),
+                'loss_data': json.dumps(loss_data),
+                'transactions': transactions
+            })
+        except Exception as e:
+            print(f"Error serializing chart data: {e}")
+            # Provide fallback empty data that won't cause JSON parse errors
+            empty_data = json.dumps({
+                'labels': [],
+                'datasets': [{
+                    'label': 'No Data Available',
+                    'data': [],
+                    'backgroundColor': 'rgba(200, 200, 200, 0.5)',
+                    'borderColor': 'rgb(200, 200, 200)',
+                }]
+            })
+            context.update({
+                'page_title': f'{startup.company_name} Performance',
+                'menu_active': 'investor_startups',
+                'disbursement_data': empty_data,
+                'interest_data': empty_data,
+                'term_data': empty_data,
+                'loss_data': empty_data,
+                'transactions': transactions,
+                'chart_error': str(e)
+            })
+        
+        return context 

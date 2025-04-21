@@ -88,6 +88,15 @@
 				</li>
 			</ul>
 		</li>
+		
+		<li class="menu-label">Investor Dashboards</li>
+		<li>
+			<a href="{% url 'investor-startups' %}">
+				<div class="parent-icon"><i class='bx bx-line-chart'></i>
+				</div>
+				<div class="menu-title">Startup Performance</div>
+			</a>
+		</li>
 		{% endif %}
 		
 		{% if not active_business_profile.business_profile.is_investor %}
