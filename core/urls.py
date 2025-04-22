@@ -8,7 +8,8 @@ from .views import (
     password_reset,
     dataroom,
     user_management,
-    user_profile
+    user_profile,
+    investor_dashboard
 )
 from .views.home import (
     dashboard_view, business_dashboard_view, 
@@ -28,12 +29,15 @@ from .views.transaction_views import (
     TransactionViewSet, 
     TransactionDashboardView,
     TransactionDetailView,
+    InvestorTransactionViewSet,
+    InvestorTransactionDashboardView,
 )
 from . import views
 
 # API Router
 router = DefaultRouter()
 router.register(r'transactions', TransactionViewSet, basename='transaction-api')
+router.register(r'investor-transactions', InvestorTransactionViewSet, basename='investor-transaction-api')
 
 urlpatterns = [
     # Organization management
@@ -153,4 +157,19 @@ urlpatterns = [
     path('transactions/<int:pk>/invite_investors/', TransactionViewSet.as_view({'post': 'invite_investors'}), name='transaction-invite-investors'),
     path('dataroom/document/<uuid:document_id>/excel-data/', dataroom.excel_data, name='excel_data'),
     path('transactions/<int:pk>/resend-invitation/<int:access_id>/', TransactionViewSet.as_view({'post': 'resend_invitation'}), name='transaction-resend-invitation'),
+    path('transactions/<int:pk>/revoke-access/<int:access_id>/', TransactionViewSet.as_view({'post': 'revoke_access'}), name='transaction-revoke-access'),
+    
+    # Investor Transaction URLs (HTML pages)
+    path('investor/transactions/', InvestorTransactionDashboardView.as_view(), name='investor-transaction-dashboard'),
+    path('investor/transactions/list/', InvestorTransactionViewSet.as_view({'get': 'list'}), name='investor-transaction-list'),
+    path('investor/transactions/<int:pk>/', InvestorTransactionViewSet.as_view({'get': 'retrieve'}), name='investor-transaction-detail'),
+    path('investor/transactions/<int:pk>/accept-invitation/', InvestorTransactionViewSet.as_view({'post': 'accept_invitation'}), name='investor-transaction-accept'),
+    path('investor/transactions/<int:pk>/document/<uuid:document_id>/preview/', InvestorTransactionViewSet.as_view({'get': 'preview_document'}), name='investor-transaction-document-preview'),
+    path('investor/transactions/<int:pk>/document/<uuid:document_id>/download/', InvestorTransactionViewSet.as_view({'post': 'download_document'}), name='investor-transaction-document-download'),
+    path('investor/transactions/<int:pk>/request-document-version/', InvestorTransactionViewSet.as_view({'post': 'request_document_version'}), name='investor-request-document-version'),
+    path('investor/transactions/<int:pk>/add-commitment/', InvestorTransactionViewSet.as_view({'post': 'add_commitment'}), name='investor-add-commitment'),
+    
+    # Investor Startup Dashboard URLs
+    path('investor/startups/', investor_dashboard.InvestorStartupDashboardView.as_view(), name='investor-startups'),
+    path('investor/startups/<uuid:pk>/', investor_dashboard.StartupPerformanceDashboardView.as_view(), name='investor-startup-performance'),
 ]

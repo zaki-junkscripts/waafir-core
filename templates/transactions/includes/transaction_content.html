@@ -1,5 +1,6 @@
 {% load document_filters %}
 {% load humanize %}
+{% load number_filters %}
 
 <div class="row">
     <!-- Transaction Overview -->
@@ -51,18 +52,82 @@
                     <div class="col-12 col-md-6">
                         <div class="p-3 border rounded-3">
                             <p class="text-muted mb-1">Total Commitment</p>
-                            <h6 class="mb-0">{{ transaction.currency }} {{ transaction.total_commitment_size|floatformat:2|intcomma }}</h6>
+                            <h6 class="mb-0">
+                                {% with total_commitment=0 %}
+                                    {% for c in transaction.commitments.all %}
+                                        {% with total_commitment=total_commitment|add:c.amount %}
+                                            {% if forloop.last %}
+                                                {{ transaction.currency }} {{ total_commitment|floatformat:2|intcomma }}
+                                            {% endif %}
+                                        {% endwith %}
+                                    {% empty %}
+                                        {{ transaction.currency }} 0.00
+                                    {% endfor %}
+                                {% endwith %}
+                            </h6>
                         </div>
                     </div>
                     <div class="col-12">
                         <div class="p-3 border rounded-3">
                             <p class="text-muted mb-1">Progress</p>
-                            <div class="progress" style="height: 10px;">
-                                <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress_percentage|floatformat:0 }}%" aria-valuenow="{{ progress_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
-                            </div>
-                            <small class="text-muted mt-2 d-block">
-                                {{ transaction.total_commitment_size|floatformat:2|intcomma }} of {{ transaction.target_size|floatformat:2|intcomma }} {{ transaction.currency }}
-                            </small>
+                            
+                            <!-- Calculate total commitment -->
+                            {% with total_commitment=0 %}
+                                {% for c in transaction.commitments.all %}
+                                    {% with total_commitment=total_commitment|add:c.amount %}
+                                        {% if forloop.last %}
+                                            <!-- Calculate progress with the final sum -->
+                                            {% with commitment=total_commitment|to_float %}
+                                                {% with target=transaction.target_size|to_float %}
+                                                    {% with calculated_percentage=commitment|divide:target|multiply:100|floatformat:0 %}
+                                                        
+                                                        {% if commitment > target %}
+                                                            <!-- Case: Commitments exceed target size -->
+                                                            <div class="d-flex align-items-center">
+                                                                <div class="progress flex-grow-1" style="height: 10px">
+                                                                    <div class="progress-bar bg-success" role="progressbar" style="width: 100%" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
+                                                                </div>
+                                                                <span class="badge bg-success ms-2 px-2 py-1" data-bs-toggle="tooltip" title="Exceeded target">+{{ transaction.currency }} {{ commitment|subtract:target|floatformat:2|intcomma }}</span>
+                                                            </div>
+                                                            <small class="text-muted mt-2 d-block">
+                                                                <span class="text-success fw-medium">{{ total_commitment|floatformat:2|intcomma }}</span> of {{ transaction.target_size|floatformat:2|intcomma }} {{ transaction.currency }} 
+                                                                <span class="text-success">({{ calculated_percentage }}%)</span>
+                                                            </small>
+                                                        {% else %}
+                                                            <!-- Case: Commitments within target size -->
+                                                            <div class="progress" style="height: 10px">
+                                                                <div class="progress-bar bg-success" role="progressbar" 
+                                                                     style="width: {{ calculated_percentage }}%" 
+                                                                     aria-valuenow="{{ calculated_percentage }}" 
+                                                                     aria-valuemin="0" 
+                                                                     aria-valuemax="100"></div>
+                                                            </div>
+                                                            <small class="text-muted mt-2 d-block">
+                                                                {{ total_commitment|floatformat:2|intcomma }} of {{ transaction.target_size|floatformat:2|intcomma }} {{ transaction.currency }}
+                                                                ({{ calculated_percentage }}%)
+                                                            </small>
+                                                        {% endif %}
+                                                        
+                                                    {% endwith %}
+                                                {% endwith %}
+                                            {% endwith %}
+                                        {% endif %}
+                                    {% endwith %}
+                                {% empty %}
+                                    <!-- No commitments case -->
+                                    <div class="progress" style="height: 10px">
+                                        <div class="progress-bar bg-success" role="progressbar" 
+                                            style="width: 0%" 
+                                            aria-valuenow="0" 
+                                            aria-valuemin="0" 
+                                            aria-valuemax="100"></div>
+                                    </div>
+                                    <small class="text-muted mt-2 d-block">
+                                        0.00 of {{ transaction.target_size|floatformat:2|intcomma }} {{ transaction.currency }}
+                                        (0%)
+                                    </small>
+                                {% endfor %}
+                            {% endwith %}
                         </div>
                     </div>
                 </div>
@@ -113,6 +178,67 @@
                     </div>
                     {% endif %}
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Investor Commitments -->
+    <div class="col-12 mb-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2">
+                <h5 class="mb-0 fw-semibold">Investor Commitments</h5>
+            </div>
+            <div class="card-body">
+                {% if transaction.commitments.exists %}
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Investor</th>
+                                    <th>Amount</th>
+                                    <th>Date</th>
+                                    <th>Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for commitment in transaction.commitments.all %}
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <div class="rounded-circle bg-primary bg-opacity-10 d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                                    <i class="bi bi-person text-primary" style="font-size: 18px;"></i>
+                                                </div>
+                                                <div>
+                                                    <span class="fw-medium">{{ commitment.investor.company_name }}</span>
+                                                    <small class="text-muted d-block">{{ commitment.investor.owner.email }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="fw-medium text-success">{{ transaction.currency }} {{ commitment.amount|floatformat:2|intcomma }}</span>
+                                        </td>
+                                        <td>{{ commitment.commitment_date|date:"M d, Y" }}</td>
+                                        <td>
+                                            {% if commitment.notes %}
+                                                <span class="text-muted">{{ commitment.notes }}</span>
+                                            {% else %}
+                                                <span class="text-muted fst-italic">No notes</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <div class="mb-3">
+                            <i class="bi bi-cash-stack text-muted" style="font-size: 48px;"></i>
+                        </div>
+                        <h6 class="fw-semibold">No Commitments Yet</h6>
+                        <p class="text-muted mb-0">There are no investor commitments for this transaction yet.</p>
+                    </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -399,6 +525,7 @@
                                         <th>Email</th>
                                         <th>Accepted At</th>
                                         <th>Permissions</th>
+                                        <th>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -451,6 +578,16 @@
                                                     </div>
                                                 </div>
                                             </td>
+                                            <td>
+                                                <button type="button" class="btn btn-sm btn-outline-danger rounded-3" 
+                                                        data-bs-toggle="modal" data-bs-target="#revokeAccessModal" 
+                                                        data-access-id="{{ access.id }}"
+                                                        data-investor-name="{{ access.investor.owner.get_full_name }}" 
+                                                        data-investor-email="{{ access.investor.owner.email }}"
+                                                        data-investor-company="{{ access.investor.company_name }}">
+                                                    <i class="bi bi-x-circle me-1"></i> Revoke Access
+                                                </button>
+                                            </td>
                                         </tr>
                                         {% endif %}
                                     {% endfor %}
@@ -466,82 +603,6 @@
                     </div>
                     <h6 class="fw-semibold">No Invitations Sent</h6>
                     <p class="text-muted mb-0">Use "Invite Investor" to share this transaction with investors.</p>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-
-    <!-- Investor Commitments -->
-    <div class="col-12 mt-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                <div class="d-flex align-items-center justify-content-between">
-                    <h5 class="mb-0 fw-semibold">Investor Commitments</h5>
-                </div>
-            </div>
-            <div class="card-body">
-                {% if transaction.access_permissions.exists %}
-                <div class="table-responsive">
-                    <table class="table align-middle mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Investor</th>
-                                <th>Company</th>
-                                <th>Commitment Amount</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for access in transaction.access_permissions.all %}
-                            <tr>
-                                <td>
-                                    <div class="d-flex align-items-center">
-                                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                                            <i class="bi bi-person" style="font-size: 18px;"></i>
-                                        </div>
-                                        <div>
-                                            {% if access.investor %}
-                                                <span class="fw-medium">{{ access.investor.owner.get_full_name }}</span>
-                                            {% else %}
-                                                <span class="fw-medium">Invited User</span>
-                                                <small class="text-muted d-block">{{ access.email }}</small>
-                                            {% endif %}
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    {% if access.investor %}
-                                        <div class="d-flex align-items-center">
-                                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 32px; height: 32px;">
-                                                <i class="bi bi-building" style="font-size: 16px;"></i>
-                                            </div>
-                                            <span class="fw-medium">{{ access.investor.company_name }}</span>
-                                        </div>
-                                    {% else %}
-                                        <span class="text-muted">Pending Registration</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <span class="fw-bold">{{ transaction.currency }} 0.00</span>
-                                </td>
-                                <td>
-                                    <span class="badge rounded-pill px-3 py-2 {% if access.invitation_accepted %}bg-success{% else %}bg-warning text-dark{% endif %}">
-                                        {% if access.invitation_accepted %}Active Investor{% else %}Invitation Pending{% endif %}
-                                    </span>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <div class="text-center py-4">
-                    <div class="mb-3">
-                        <i class="bi bi-cash-stack text-muted" style="font-size: 48px;"></i>
-                    </div>
-                    <h6 class="fw-semibold">No Investors Invited</h6>
-                    <p class="text-muted mb-0">Use "Invite Investor" to add investors to this transaction.</p>
                 </div>
                 {% endif %}
             </div>

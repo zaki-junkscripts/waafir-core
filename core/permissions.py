@@ -81,12 +81,24 @@ def can_modify_transaction_attributes(user, business_profile):
 def can_view_dataroom_documents(user, business_profile):
     """
     Check if user can view documents in a dataroom.
-    All users with any role in the business profile can view documents.
-    This includes owners, admins, editors, and viewers.
+    All users with any role in the business profile can view documents,
+    except for users associated with investor-type business profiles.
+    This includes owners, admins, editors, and viewers, but only of non-investor profiles.
     """
-    return user.user_business_profiles.filter(
+    # First check if user has a role in this business profile
+    has_role = user.user_business_profiles.filter(
         business_profile=business_profile
     ).exists()
+    
+    if not has_role:
+        return False
+    
+    # Check if the business profile is of type investor
+    if business_profile.user_profile_type == BusinessProfile.UserProfileType.INVESTOR:
+        return False
+    
+    # For non-investor business profiles, allow access
+    return True
 
 # Example usage in a view
 def manage_team_view(request, business_profile_id):

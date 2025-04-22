@@ -8,11 +8,13 @@
         </div>
     </a>
     <ul class="dropdown-menu dropdown-menu-end">
+        {% if active_business_profile and active_business_profile.role == 'owner' %}
         <li><a class="dropdown-item" href="{% url 'profile_view' %}"><i class="bx bx-building"></i><span>Business Profile</span></a>
         </li>
-        <li><a class="dropdown-item" href="{% url 'user_profile_view' %}"><i class="bx bx-user"></i><span>My Profile</span></a>
-        </li>
         <li><a class="dropdown-item" href="{% url 'update_profile' %}"><i class="bx bx-cog"></i><span>Settings</span></a>
+        </li>
+        {% endif %}
+        <li><a class="dropdown-item" href="{% url 'user_profile_view' %}"><i class="bx bx-user"></i><span>My Profile</span></a>
         </li>
         <li>
             <div class="dropdown-divider mb-0"></div>

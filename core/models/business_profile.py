@@ -11,8 +11,8 @@ class BusinessProfile(BaseModel):
         EXPANSION_STAGE = 'expansion_stage', 'expansion_stage'
 
     class UserProfileType(models.TextChoices):
-        INVESTOR = 'investor'
-        STARTUP = 'startup'
+        INVESTOR = 'investor', 'Investor'
+        STARTUP = 'startup', 'Startup'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey('core.CustomUser', on_delete=models.CASCADE, related_name='owned_business_profiles')
@@ -33,6 +33,14 @@ class BusinessProfile(BaseModel):
         choices=[(profile.value, profile.name) for profile in UserProfileType],
         default=UserProfileType.STARTUP.value
     )
+
+    def is_investor(self):
+        """Check if business profile is an investor type"""
+        return self.user_profile_type == self.UserProfileType.INVESTOR.value
+        
+    def is_startup(self):
+        """Check if business profile is a startup type"""
+        return self.user_profile_type == self.UserProfileType.STARTUP.value
 
     def __str__(self):
         return self.company_name

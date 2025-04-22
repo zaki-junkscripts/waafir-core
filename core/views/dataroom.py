@@ -135,7 +135,7 @@ def dataroom_view(request):
         # Check permissions
         try:
             if not can_view_dataroom_documents(request.user, business_profile):
-                messages.error(request, 'You do not have permission to view this dataroom.')
+                messages.error(request, 'You do not have permission to view this dataroom. Investor accounts cannot access the dataroom feature.')
                 return redirect('home')
             
             # Check if user can modify documents (for UI controls)
@@ -1539,14 +1539,70 @@ def get_document_details(request, document_id):
         # Check if user has access through business profile membership
         has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
         
-        if not (has_direct_access or has_business_access):
+        # Check access through transaction
+        has_transaction_access = False
+        transaction_id = request.GET.get('from_transaction')
+        version_from_url = request.GET.get('version')
+        
+        # Check transaction-based access
+        if transaction_id:
+            try:
+                from core.models import Transaction, TransactionAccess
+                # Check for transaction permission
+                transaction = Transaction.objects.get(id=transaction_id)
+                if (transaction.owner == request.user or 
+                    TransactionAccess.objects.filter(
+                        transaction=transaction,
+                        investor__owner=request.user,
+                        invitation_accepted=True,
+                        can_view=True
+                    ).exists()):
+                    has_transaction_access = True
+                    logger.info(f"User has access to document through transaction {transaction_id}")
+            except Transaction.DoesNotExist:
+                logger.warning(f"Transaction {transaction_id} not found")
+        
+        # Also check from request attribute (for backward compatibility)
+        specific_transaction_document = getattr(request, 'transaction_document', None)
+        if specific_transaction_document:
+            has_transaction_access = True
+            logger.info("User has access through transaction_document attribute")
+        
+        # If no specific transaction found, check all transactions containing this document
+        if not has_transaction_access:
+            from core.models import TransactionDocument, Transaction
+            # Get all transactions this document is part of
+            transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
+            
+            if transactions.exists():
+                # Check if user is transaction owner
+                transaction_owner_access = Transaction.objects.filter(
+                    id__in=transactions,
+                    owner=request.user
+                ).exists()
+                
+                # Check if user has transaction access through business profile
+                transaction_profile_access = False
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                
+                if user_business_profile and user_business_profile.business_profile:
+                    # Check if the user's business profile has access to the transaction
+                    from core.models import TransactionAccess
+                    transaction_profile_access = TransactionAccess.objects.filter(
+                        transaction_id__in=transactions,
+                        investor=user_business_profile.business_profile,
+                        can_view=True,
+                        invitation_accepted=True
+                    ).exists()
+                
+                has_transaction_access = transaction_owner_access or transaction_profile_access
+        
+        if not (has_direct_access or has_business_access or has_transaction_access):
             logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
             raise PermissionDenied("You don't have permission to view this document")
         
         # Check for specific version in URL
         specific_version = None
-        version_from_url = request.GET.get('version')
-        transaction_id = request.GET.get('from_transaction')
         
         logger.info(f"get_document_details - Checking for specific version: {version_from_url}, transaction: {transaction_id}")
         
@@ -2251,7 +2307,7 @@ def archived_files_view(request):
     
     # Check if user has permission to view the dataroom
     if not can_view_dataroom_documents(request.user, business_profile):
-        messages.error(request, 'You do not have permission to view this dataroom.')
+        messages.error(request, 'You do not have permission to view this dataroom. Investor accounts cannot access the dataroom feature.')
         return redirect('home')
     
     # Check if user can modify documents (for UI controls)

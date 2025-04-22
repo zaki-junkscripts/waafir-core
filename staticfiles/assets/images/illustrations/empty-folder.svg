@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60" width="200" height="200">
+  <g transform="translate(0,-992.36218)">
+    <path style="fill:#f9c440;fill-opacity:1;stroke:none;" d="m 7,1000.3622 0,38 46,0 0,-30 -18,0 -4,-8 z" />
+    <path style="fill:#fae68d;fill-opacity:1;stroke:none;" d="m 10,1004.3622 18,0 4,8 18,0 0,22 -40,0 z" />
+    <path style="fill:none;stroke:#e1a936;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-opacity:1;stroke-dasharray:none;" d="m 7,1000.3622 0,38 46,0 0,-30 -18,0 -4,-8 z" />
+    <path style="opacity:0.8;fill:none;stroke:#ffffff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-miterlimit:4;stroke-opacity:1;stroke-dasharray:none;" d="m 10,1004.3622 18,0 4,8 18,0 0,22 -40,0 z" />
+    <path style="fill:none;stroke:#e1a936;stroke-width:2;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-opacity:1;stroke-dasharray:none;" d="m 28,1004.3622 4,8" />
+    <path style="opacity:0.5;fill:#ffffff;fill-opacity:1;stroke:none;" d="m 11,1005.3622 16,0 4,8 17,0 0,1 -18,0 -4,-8 -15,0 z" />
+  </g>
+</svg> 

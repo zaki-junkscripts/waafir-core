@@ -5,6 +5,7 @@ from .custom_user import CustomUser
 from .document import Document
 from .document_access import DocumentAccess
 from .document_version import DocumentVersion
+from .document_version_request import DocumentVersionRequest
 from .dataroom import Dataroom
 from .favorite import Favorite
 from .invoice import Invoice
@@ -25,6 +26,7 @@ auditlog.register(CustomUser)
 auditlog.register(BusinessProfile)
 auditlog.register(Document)
 auditlog.register(DocumentVersion)
+auditlog.register(DocumentVersionRequest)
 auditlog.register(DocumentAccess)
 auditlog.register(KYC_AML)
 auditlog.register(Shareholders)
@@ -51,6 +53,7 @@ __all__ = [
     'Document',
     'DocumentAccess',
     'DocumentVersion',
+    'DocumentVersionRequest',
     'Favorite',
     'Invoice',
     'KYC_AML',

@@ -142,4 +142,66 @@ def number_to_words(num):
     if num < 1000:
         return units[num // 100] + ' Hundred' + ('' if num % 100 == 0 else ' ' + number_to_words(num % 100))
     
-    return str(num) 
+    return str(num)
+
+@register.filter(name='subtract')
+def subtract(value, arg):
+    """
+    Subtracts the arg from the value.
+    
+    Example:
+        {{ 5|subtract:3 }}
+        Will output: 2
+    
+    Usage:
+        {{ transaction.total_commitment_size|subtract:transaction.target_size }}
+    """
+    try:
+        return float(value) - float(arg)
+    except (ValueError, TypeError):
+        return value 
+
+@register.filter(name='to_float')
+def to_float(value):
+    """
+    Converts a value to a float.
+    
+    Example:
+        {{ "5.6"|to_float }}
+        Will output: 5.6
+    """
+    try:
+        return float(value)
+    except (ValueError, TypeError):
+        return 0
+
+@register.filter(name='divide')
+def divide(value, arg):
+    """
+    Divides the value by the arg.
+    
+    Example:
+        {{ 10|divide:2 }}
+        Will output: 5
+    """
+    try:
+        arg = float(arg)
+        if arg == 0:
+            return 0
+        return float(value) / arg
+    except (ValueError, TypeError, ZeroDivisionError):
+        return 0
+
+@register.filter(name='multiply')
+def multiply(value, arg):
+    """
+    Multiplies the value by the arg.
+    
+    Example:
+        {{ 5|multiply:2 }}
+        Will output: 10
+    """
+    try:
+        return float(value) * float(arg)
+    except (ValueError, TypeError):
+        return 0 

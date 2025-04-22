@@ -1,0 +1,670 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ transaction.startup.company_name }} | Transaction | Waafir{% endblock %}
+
+{% block content %}
+<div class="container-xl py-3">
+    <!-- Page Header with Company Banner -->
+    <div class="bg-gradient-primary-to-secondary rounded-3 shadow-sm mb-3 p-3 position-relative overflow-hidden">
+        <div class="position-absolute opacity-10 end-0 top-0">
+            <i class="bi bi-building text-white" style="font-size: 120px;"></i>
+        </div>
+        <div class="row align-items-center">
+            <div class="col-lg-8">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-1 small">
+                        <li class="breadcrumb-item"><a href="{% url 'investor-transaction-dashboard' %}" class="text-white opacity-75">Transactions</a></li>
+                        <li class="breadcrumb-item active text-white" aria-current="page">{{ transaction.startup.company_name }}</li>
+                    </ol>
+                </nav>
+                <h1 class="h2 text-white mb-0 fw-bold">{{ transaction.startup.company_name }}</h1>
+                <p class="text-white opacity-75 mt-1 mb-0 small">
+                    <span class="badge {% if transaction.status == 'ACTIVE' %}bg-success{% elif transaction.status == 'CLOSED' %}bg-info{% else %}bg-secondary{% endif %} rounded-pill px-2 py-1 me-2">
+                        {{ transaction.get_status_display }}
+                    </span>
+                    <span>
+                        {% if transaction.transaction_type == 'OTHER' %}
+                            {{ transaction.custom_transaction_type }}
+                        {% else %}
+                            {{ transaction.get_transaction_type_display }}
+                        {% endif %}
+                    </span>
+                </p>
+            </div>
+            <div class="col-lg-4 text-lg-end mt-2 mt-lg-0">
+                <a href="{% url 'investor-transaction-list' %}" class="btn btn-light">
+                    <i class="bi bi-arrow-left me-1"></i> Back to Transactions
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="row g-3">
+        <!-- Transaction Details Card -->
+        <div class="col-lg-4 col-md-6">
+            <div class="card border-0 rounded-3 shadow-sm h-100 position-relative overflow-hidden">
+                <div class="position-absolute top-0 end-0 mt-2 me-2">
+                    <span class="badge {% if transaction.status == 'ACTIVE' %}bg-success{% elif transaction.status == 'CLOSED' %}bg-info{% else %}bg-secondary{% endif %} rounded-pill px-2 py-1">
+                        {{ transaction.get_status_display }}
+                    </span>
+                </div>
+                <div class="card-header bg-transparent border-0 pt-3 pb-0">
+                    <h5 class="card-title fs-6 fw-bold">
+                        <i class="bi bi-info-circle-fill text-primary me-1"></i>
+                        Transaction Details
+                    </h5>
+                </div>
+                <div class="card-body pt-2">
+                    <div class="mb-3">
+                        <small class="text-uppercase text-muted fw-semibold d-block mb-1 fs-xs">Target Size</small>
+                        <h3 class="mb-0 fw-bold text-primary h4">{{ transaction.currency }} {{ transaction.target_size }}</h3>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <small class="text-uppercase text-muted fw-semibold d-block mb-1 fs-xs">Target Closing Date</small>
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-calendar-event text-primary me-2 fs-6"></i>
+                            <span>{{ transaction.target_closing_date|date:"F d, Y" }}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <small class="text-uppercase text-muted fw-semibold d-block mb-1 fs-xs">Transaction Type</small>
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-tag text-primary me-2 fs-6"></i>
+                            <span>
+                                {% if transaction.transaction_type == 'OTHER' %}
+                                    {{ transaction.custom_transaction_type }}
+                                {% else %}
+                                    {{ transaction.get_transaction_type_display }}
+                                {% endif %}
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <hr class="my-3">
+                    
+                    <div class="mb-3">
+                        <small class="text-uppercase text-muted fw-semibold d-block mb-2 fs-xs">Your Access Level</small>
+                        <div class="access-privileges">
+                            <div class="d-flex align-items-center mb-2 p-2 rounded-2 {% if access.can_view %}bg-success-subtle{% else %}bg-light{% endif %}">
+                                <i class="bi {% if access.can_view %}bi-check-circle-fill text-success{% else %}bi-x-circle-fill text-muted{% endif %} me-2"></i>
+                                <div>
+                                    <span class="fw-medium small">View documents</span>
+                                    <small class="d-block text-muted">Access to view all transaction documents</small>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center mb-2 p-2 rounded-2 {% if access.can_download %}bg-success-subtle{% else %}bg-light{% endif %}">
+                                <i class="bi {% if access.can_download %}bi-check-circle-fill text-success{% else %}bi-x-circle-fill text-muted{% endif %} me-2"></i>
+                                <div>
+                                    <span class="fw-medium small">Download documents</span>
+                                    <small class="d-block text-muted">Ability to download transaction files</small>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center p-2 rounded-2 {% if access.can_edit %}bg-success-subtle{% else %}bg-light{% endif %}">
+                                <i class="bi {% if access.can_edit %}bi-check-circle-fill text-success{% else %}bi-x-circle-fill text-muted{% endif %} me-2"></i>
+                                <div>
+                                    <span class="fw-medium small">Upload new versions</span>
+                                    <small class="d-block text-muted">Permission to update existing documents</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid mt-3">
+                        {% if investor_kyc_complete and investor_profile_complete %}
+                            <button type="button" class="btn btn-primary rounded-pill" data-bs-toggle="modal" data-bs-target="#addCommitmentModal">
+                                <i class="bi bi-plus-circle me-1"></i> Add Commitment
+                            </button>
+                        {% else %}
+                            <div class="alert alert-warning mb-0 small">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                <strong>Action Required:</strong> 
+                                {% if not investor_kyc_complete and not investor_profile_complete %}
+                                    Please complete your profile and KYC verification to make commitments.
+                                {% elif not investor_kyc_complete %}
+                                    Please complete your KYC verification to make commitments.
+                                {% else %}
+                                    Please complete your profile information to make commitments.
+                                {% endif %}
+                                <div class="mt-2">
+                                    <a href="{% url 'update_kyc' %}" class="btn btn-sm btn-warning rounded-pill">
+                                        <i class="bi bi-person-fill me-1"></i> Complete Profile
+                                    </a>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Your Commitments Card -->
+        <div class="col-lg-4 col-md-6">
+            <div class="card border-0 rounded-3 shadow-sm h-100">
+                <div class="card-header bg-transparent border-0 pt-3 pb-0">
+                    <h5 class="card-title fs-6 fw-bold">
+                        <i class="bi bi-cash-coin text-primary me-1"></i>
+                        Your Commitments
+                    </h5>
+                </div>
+                <div class="card-body pt-2">
+                    {% with investor_commitments=transaction.commitments.all|dictsort:"id" %}
+                        {% if investor_commitments|length > 0 %}
+                            {% for commitment in investor_commitments %}
+                                {% if commitment.investor.id == access.investor.id %}
+                                    <div class="commitment-card rounded-3 border-0 shadow-sm p-3 mb-2 position-relative overflow-hidden">
+                                        <div class="position-absolute opacity-10 end-0 top-0">
+                                            <i class="bi bi-cash-stack text-success" style="font-size: 50px;"></i>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <div>
+                                                <small class="text-uppercase text-muted fw-semibold d-block mb-1 fs-xs">Amount</small>
+                                                <h4 class="mb-0 text-success fw-bold h5">{{ transaction.currency }} {{ commitment.amount|floatformat:2 }}</h4>
+                                            </div>
+                                            <span class="badge bg-success rounded-pill px-2 py-1">Active</span>
+                                        </div>
+                                        <div class="d-flex align-items-center text-muted small mb-2">
+                                            <i class="bi bi-calendar3 me-1"></i>
+                                            <span>{{ commitment.commitment_date|date:"F d, Y" }}</span>
+                                        </div>
+                                        {% if commitment.notes %}
+                                            <div class="mt-2 p-2 bg-light rounded-2 small">
+                                                <small class="fw-semibold">Notes:</small>
+                                                <p class="small mb-0 mt-1">{{ commitment.notes }}</p>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center py-4">
+                                <div class="mb-3">
+                                    <img src="{% static 'assets/images/illustrations/empty-state.svg' %}" alt="No commitments" class="img-fluid" style="max-width: 120px;">
+                                </div>
+                                <h6 class="text-muted mb-2">No Commitments Yet</h6>
+                                <p class="text-muted small mb-3">You haven't made any commitments to this transaction yet.</p>
+                                {% if investor_kyc_complete and investor_profile_complete %}
+                                    <button type="button" class="btn btn-primary btn-sm rounded-pill" data-bs-toggle="modal" data-bs-target="#addCommitmentModal">
+                                        <i class="bi bi-plus-circle me-1"></i> Add Your First Commitment
+                                    </button>
+                                {% else %}
+                                    <div class="alert alert-warning small mt-2">
+                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                        {% if not investor_kyc_complete and not investor_profile_complete %}
+                                            Complete your profile and KYC verification first.
+                                        {% elif not investor_kyc_complete %}
+                                            Complete your KYC verification first.
+                                        {% else %}
+                                            Complete your profile information first.
+                                        {% endif %}
+                                        <div class="mt-2">
+                                            <a href="{% url 'update_kyc' %}" class="btn btn-sm btn-warning">
+                                                Complete Profile
+                                            </a>
+                                        </div>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    {% endwith %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Transaction Documents Card -->
+        <div class="col-lg-4 col-md-12">
+            <div class="card border-0 rounded-3 shadow-sm h-100">
+                <div class="card-header bg-transparent border-0 pt-3 pb-0">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="card-title fs-6 fw-bold">
+                            <i class="bi bi-file-earmark-text text-primary me-1"></i>
+                            Documents
+                        </h5>
+                    </div>
+                </div>
+                <div class="card-body pt-2">
+                    {% if root_documents %}
+                        <div class="document-list">
+                            {% for doc in root_documents %}
+                                <div class="document-item d-flex align-items-center p-2 rounded-2 mb-2 {% if doc.document.is_folder %}bg-warning-subtle{% else %}bg-light{% endif %} hover-bg-light">
+                                    <div class="document-icon me-2">
+                                        {% if doc.document.is_folder %}
+                                            <i class="bi bi-folder-fill text-warning fs-5"></i>
+                                        {% else %}
+                                            {% if doc.document.document_type == 'application/pdf' %}
+                                                <i class="bi bi-file-earmark-pdf-fill text-danger fs-5"></i>
+                                            {% elif 'application/xlsx' in doc.document.document_type or 'application/vnd.ms-excel' in doc.document.document_type %}
+                                                <i class="bi bi-file-earmark-excel-fill text-success fs-5"></i>
+                                            {% elif 'application/docx' in doc.document.document_type or 'application/msword' in doc.document.document_type %}
+                                                <i class="bi bi-file-earmark-word-fill text-primary fs-5"></i>
+                                            {% elif 'image/' in doc.document.document_type %}
+                                                <i class="bi bi-file-earmark-image-fill text-info fs-5"></i>
+                                            {% else %}
+                                                <i class="bi bi-file-earmark-fill text-secondary fs-5"></i>
+                                            {% endif %}
+                                        {% endif %}
+                                    </div>
+                                    <div class="document-info flex-grow-1">
+                                        {% if doc.document.is_folder %}
+                                            <a href="#" class="folder-link text-decoration-none text-dark" data-folder-id="{{ doc.document.id }}">
+                                                <span class="fw-medium small">{{ doc.document.document_name }}</span>
+                                            </a>
+                                        {% else %}
+                                            <span class="fw-medium small">{{ doc.document.document_name }}</span>
+                                        {% endif %}
+                                        <div class="d-flex align-items-center mt-1">
+                                            <small class="text-muted me-2 fs-xs">
+                                                {% if doc.document.is_folder %}Folder{% else %}{{ doc.document.size|filesizeformat }}{% endif %}
+                                            </small>
+                                            {% if doc.document.is_folder %}
+                                                <span class="badge bg-warning text-dark rounded-pill fs-xs">Folder</span>
+                                            {% else %}
+                                                {% if doc.document.document_type == 'application/pdf' %}
+                                                    <span class="badge bg-danger rounded-pill fs-xs">PDF</span>
+                                                {% elif 'application/xlsx' in doc.document.document_type or 'application/vnd.ms-excel' in doc.document.document_type %}
+                                                    <span class="badge bg-success rounded-pill fs-xs">Excel</span>
+                                                {% elif 'application/docx' in doc.document.document_type or 'application/msword' in doc.document.document_type %}
+                                                    <span class="badge bg-primary rounded-pill fs-xs">Word</span>
+                                                {% elif 'image/' in doc.document.document_type %}
+                                                    <span class="badge bg-info rounded-pill fs-xs">Image</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary rounded-pill fs-xs">File</span>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    {% if not doc.document.is_folder %}
+                                        <div class="document-actions">
+                                            <div class="btn-group">
+                                                <a href="{% url 'investor-transaction-document-preview' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto">
+                                                    <i class="bi bi-eye"></i>
+                                                </a>
+                                                {% if access.can_download %}
+                                                    <form action="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" method="post" class="d-inline">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary btn-icon w-auto">
+                                                            <i class="bi bi-download"></i>
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
+                                                <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
+                                                        data-bs-toggle="modal" 
+                                                        data-bs-target="#requestVersionModal"
+                                                        data-document-id="{{ doc.document.id }}"
+                                                        data-document-name="{{ doc.document.document_name }}">
+                                                    <i class="bi bi-arrow-repeat"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <div class="mb-3">
+                                <img src="{% static 'assets/images/illustrations/empty-folder.svg' %}" alt="No documents" class="img-fluid" style="max-width: 120px;">
+                            </div>
+                            <h6 class="text-muted mb-2">No Documents Available</h6>
+                            <p class="text-muted small">This transaction doesn't have any documents yet.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Folder Content Modal -->
+<div class="modal fade" id="folderContentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-3 shadow">
+            <div class="modal-header border-0 bg-light py-2">
+                <h5 class="modal-title fs-6" id="folderContentModalTitle">
+                    <i class="bi bi-folder2-open text-warning me-1"></i>
+                    <span>Folder Contents</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3" id="folderContentBody">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary spinner-border-sm" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 mb-0 small">Loading folder contents...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Request New Version Modal -->
+<div class="modal fade" id="requestVersionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-3 shadow">
+            <div class="modal-header border-0 bg-light py-2">
+                <h5 class="modal-title fs-6">
+                    <i class="bi bi-arrow-repeat text-primary me-1"></i>
+                    Request New Document Version
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{% url 'investor-request-document-version' pk=transaction.id %}" method="post">
+                {% csrf_token %}
+                <div class="modal-body p-3">
+                    <input type="hidden" name="document_id" id="requestVersionDocumentId">
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-medium">Document</label>
+                        <input type="text" class="form-control" id="requestVersionDocumentName" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label for="requestReason" class="form-label text-muted small fw-medium">Reason for Request</label>
+                        <textarea class="form-control" id="requestReason" name="reason" rows="3" required placeholder="Explain why you need a new version..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="requestNotes" class="form-label text-muted small fw-medium">Additional Notes (Optional)</label>
+                        <textarea class="form-control" id="requestNotes" name="notes" rows="2" placeholder="Any additional context or information..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Submit Request</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Commitment Modal -->
+<div class="modal fade" id="addCommitmentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-3 shadow">
+            <div class="modal-header border-0 bg-light py-2">
+                <h5 class="modal-title fs-6">
+                    <i class="bi bi-cash-coin text-primary me-1"></i>
+                    Add Commitment to {{ transaction.startup.company_name }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            {% if investor_kyc_complete and investor_profile_complete %}
+                <form action="{% url 'investor-add-commitment' pk=transaction.id %}" method="post">
+                    {% csrf_token %}
+                    <div class="modal-body p-3">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="commitmentAmount" class="form-label text-muted small fw-medium">Commitment Amount</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">{{ transaction.currency }}</span>
+                                    <input type="number" class="form-control" id="commitmentAmount" name="amount" required min="1" step="any" placeholder="0.00">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="commitmentDate" class="form-label text-muted small fw-medium">Commitment Date</label>
+                                <input type="date" class="form-control" id="commitmentDate" name="date" required>
+                            </div>
+                            <div class="col-12">
+                                <label for="commitmentNotes" class="form-label text-muted small fw-medium">Notes (Optional)</label>
+                                <textarea class="form-control" id="commitmentNotes" name="notes" rows="3" placeholder="Add any additional notes or context about your commitment..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Submit Commitment</button>
+                    </div>
+                </form>
+            {% else %}
+                <div class="modal-body p-3">
+                    <div class="alert alert-danger mb-0">
+                        <i class="bi bi-shield-exclamation fs-4 me-2 float-start"></i>
+                        <h6 class="fw-bold">Action Blocked</h6>
+                        <p class="mb-2">
+                            {% if not investor_kyc_complete and not investor_profile_complete %}
+                                You must complete your investor profile and KYC verification before making a commitment.
+                            {% elif not investor_kyc_complete %}
+                                You must complete your KYC verification before making a commitment.
+                            {% else %}
+                                You must complete your investor profile before making a commitment.
+                            {% endif %}
+                        </p>
+                        <a href="{% url 'update_kyc' %}" class="btn btn-danger btn-sm">
+                            <i class="bi bi-person-fill me-1"></i> Complete Your Profile
+                        </a>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Add extra style for hover effect -->
+<style>
+.bg-gradient-primary-to-secondary {
+    background: linear-gradient(135deg, var(--bs-primary) 0%, #6610f2 100%);
+}
+.hover-bg-light:hover {
+    background-color: rgba(0,0,0,0.03) !important;
+    transition: all 0.2s ease;
+}
+.document-item {
+    transition: all 0.2s ease;
+}
+.document-item:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+.commitment-card {
+    background-color: #f8f9fa;
+    transition: all 0.2s ease;
+}
+.commitment-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.05);
+}
+.opacity-10 {
+    opacity: 0.1;
+}
+.opacity-15 {
+    opacity: 0.15;
+}
+.fs-xs {
+    font-size: 0.75rem;
+}
+.btn-icon {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Folder click handler
+    const folderLinks = document.querySelectorAll('.folder-link');
+    const folderModal = new bootstrap.Modal(document.getElementById('folderContentModal'));
+    const folderContentBody = document.getElementById('folderContentBody');
+    const folderContentModalTitle = document.getElementById('folderContentModalTitle');
+    
+    folderLinks.forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const folderId = this.getAttribute('data-folder-id');
+            const folderName = this.querySelector('.fw-medium').textContent;
+            
+            folderContentModalTitle.innerHTML = `<i class="bi bi-folder2-open text-warning me-1"></i>${folderName}`;
+            folderContentBody.innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary spinner-border-sm" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 mb-0 small">Loading folder contents...</p>
+                </div>
+            `;
+            
+            folderModal.show();
+            
+            // Load folder contents
+            const folderDocuments = JSON.parse('{{ folder_documents|escapejs }}');
+            const documents = folderDocuments[folderId] || [];
+            
+            if (documents.length === 0) {
+                folderContentBody.innerHTML = `
+                    <div class="text-center py-4">
+                        <img src="{% static 'assets/images/illustrations/empty-folder.svg' %}" alt="Empty folder" style="max-width: 100px;">
+                        <p class="mt-2 mb-0 small">This folder is empty.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // Generate content for documents
+            let documentsHtml = '';
+            
+            documents.forEach(doc => {
+                const isFolder = doc.document.is_folder;
+                const docType = doc.document.document_type;
+                
+                let iconHtml = '';
+                let badgeHtml = '';
+                
+                if (isFolder) {
+                    iconHtml = '<i class="bi bi-folder-fill text-warning fs-5"></i>';
+                    badgeHtml = '<span class="badge bg-warning text-dark rounded-pill fs-xs">Folder</span>';
+                } else {
+                    if (docType === 'application/pdf') {
+                        iconHtml = '<i class="bi bi-file-earmark-pdf-fill text-danger fs-5"></i>';
+                        badgeHtml = '<span class="badge bg-danger rounded-pill fs-xs">PDF</span>';
+                    } else if (docType.includes('application/xlsx') || docType.includes('application/vnd.ms-excel')) {
+                        iconHtml = '<i class="bi bi-file-earmark-excel-fill text-success fs-5"></i>';
+                        badgeHtml = '<span class="badge bg-success rounded-pill fs-xs">Excel</span>';
+                    } else if (docType.includes('application/docx') || docType.includes('application/msword')) {
+                        iconHtml = '<i class="bi bi-file-earmark-word-fill text-primary fs-5"></i>';
+                        badgeHtml = '<span class="badge bg-primary rounded-pill fs-xs">Word</span>';
+                    } else if (docType.includes('image/')) {
+                        iconHtml = '<i class="bi bi-file-earmark-image-fill text-info fs-5"></i>';
+                        badgeHtml = '<span class="badge bg-info rounded-pill fs-xs">Image</span>';
+                    } else {
+                        iconHtml = '<i class="bi bi-file-earmark-fill text-secondary fs-5"></i>';
+                        badgeHtml = '<span class="badge bg-secondary rounded-pill fs-xs">File</span>';
+                    }
+                }
+                
+                const docNameHtml = isFolder ? 
+                    `<a href="#" class="subfolder-link text-decoration-none text-dark" data-folder-id="${doc.document.id}" data-folder-name="${doc.document.document_name}">
+                        <span class="fw-medium small">${doc.document.document_name}</span>
+                     </a>` :
+                    `<span class="fw-medium small">${doc.document.document_name}</span>`;
+                
+                const sizeOrType = isFolder ? 
+                    'Folder' : 
+                    (doc.document.size ? doc.document.size + ' bytes' : '');
+                
+                let previewUrl = '{% url "investor-transaction-document-preview" pk=transaction.id document_id=0 %}'.replace('0', doc.document.id);
+                let downloadUrl = '{% url "investor-transaction-document-download" pk=transaction.id document_id=0 %}'.replace('0', doc.document.id);
+                
+                const actionsHtml = isFolder ? '' : `
+                    <div class="btn-group">
+                        <a href="${previewUrl}" class="btn btn-sm btn-outline-primary btn-icon">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                        {% if access.can_download %}
+                        <form action="${downloadUrl}" method="post" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-primary btn-icon">
+                                <i class="bi bi-download"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                `;
+                
+                documentsHtml += `
+                    <div class="document-item d-flex align-items-center p-2 rounded-2 mb-2 ${isFolder ? 'bg-warning-subtle' : 'bg-light'} hover-bg-light">
+                        <div class="document-icon me-2">
+                            ${iconHtml}
+                        </div>
+                        <div class="document-info flex-grow-1">
+                            ${docNameHtml}
+                            <div class="d-flex align-items-center mt-1">
+                                <small class="text-muted me-2 fs-xs">${sizeOrType}</small>
+                                ${badgeHtml}
+                            </div>
+                        </div>
+                        <div class="document-actions">
+                            ${actionsHtml}
+                        </div>
+                    </div>
+                `;
+            });
+            
+            folderContentBody.innerHTML = documentsHtml;
+            
+            // Add event listeners for subfolders
+            const subfolderLinks = folderContentBody.querySelectorAll('.subfolder-link');
+            subfolderLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const subfolderId = this.getAttribute('data-folder-id');
+                    const subfolderName = this.getAttribute('data-folder-name');
+                    
+                    folderContentModalTitle.innerHTML = `<i class="bi bi-folder2-open text-warning me-1"></i>${subfolderName}`;
+                    
+                    // Show loading indicator
+                    folderContentBody.innerHTML = `
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-primary spinner-border-sm" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2 mb-0 small">Loading folder contents...</p>
+                        </div>
+                    `;
+                    
+                    // Load subfolder contents
+                    const subfolderDocuments = folderDocuments[subfolderId] || [];
+                    
+                    if (subfolderDocuments.length === 0) {
+                        folderContentBody.innerHTML = `
+                            <div class="text-center py-4">
+                                <img src="{% static 'assets/images/illustrations/empty-folder.svg' %}" alt="Empty folder" style="max-width: 100px;">
+                                <p class="mt-2 mb-0 small">This folder is empty.</p>
+                            </div>
+                        `;
+                        return;
+                    }
+                    
+                    // Generate HTML for subfolder documents using similar code to above
+                });
+            });
+        });
+    });
+    
+    // Request new version button handler
+    const requestVersionButtons = document.querySelectorAll('.request-version-btn');
+    requestVersionButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const documentId = this.getAttribute('data-document-id');
+            const documentName = this.getAttribute('data-document-name');
+            
+            document.getElementById('requestVersionDocumentId').value = documentId;
+            document.getElementById('requestVersionDocumentName').value = documentName;
+        });
+    });
+    
+    // Set default date for commitment to today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('commitmentDate').value = today;
+});
+</script>
+{% endblock %} 
