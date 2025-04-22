@@ -415,8 +415,8 @@ $(function () {
     // Add valid files to upload queue
     uploadQueue = [...uploadQueue, ...newFiles];
 
-    // Show upload progress container
-    $("#upload-progress-container").removeClass("d-none");
+    // Show upload progress container - ensure it's visible and not hidden
+    $("#upload-progress-container").removeClass("d-none").show();
 
     // Start processing queue if not already processing
     if (activeUploads < UPLOAD_CONFIG.MAX_CONCURRENT_UPLOADS) {
@@ -503,13 +503,26 @@ $(function () {
         setTimeout(() => {
           $(`#${progressId}`).fadeOut(300, function () {
             $(this).remove();
+            
+            // Check if there are no more progress items
+            if ($("#upload-progress-list").children(".upload-item").length === 0) {
+              // Hide the entire container when no items remain
+              $("#upload-progress-container").fadeOut(300, function() {
+                $(this).addClass("d-none");
+              });
+            }
           });
         }, 2000);
 
         // Check if we should hide the progress container
         if (uploadQueue.length === 0 && activeUploads === 0) {
           setTimeout(() => {
-            $("#upload-progress-container").addClass("d-none");
+            // Only hide if there are no more items
+            if ($("#upload-progress-list").children(".upload-item").length === 0) {
+              $("#upload-progress-container").fadeOut(300, function() {
+                $(this).addClass("d-none");
+              });
+            }
           }, 2500);
         } else {
           // Process next file in queue
@@ -1510,28 +1523,6 @@ $(function () {
         $(this).val("");
       }
     });
-
-    // Initialize upload progress container
-    if (!$("#upload-progress-container").length) {
-      $("body").append(`
-        <div id="upload-progress-container" class="position-fixed bottom-0 end-0 p-3 d-none" style="z-index: 1050; width: 350px;">
-          <div class="card border-0 shadow">
-            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center py-2">
-              <h6 class="mb-0">
-                <i class="bi bi-cloud-upload me-2"></i>
-                Uploading Files
-              </h6>
-              <button type="button" class="btn-close" onclick="$('#upload-progress-container').addClass('d-none')"></button>
-            </div>
-            <div class="card-body p-3" style="max-height: 300px; overflow-y: auto;">
-              <div id="upload-progress-list">
-                <!-- Upload progress items will be added here dynamically -->
-              </div>
-            </div>
-          </div>
-        </div>
-      `);
-    }
   }
 
   // Process folder upload
@@ -1574,8 +1565,8 @@ $(function () {
       });
     });
     console.log('folderStructure', folderStructure);
-    // Show upload progress container
-    $("#upload-progress-container").removeClass("d-none");
+    // Show upload progress container - ensure it's visible and not hidden
+    $("#upload-progress-container").removeClass("d-none").show();
     
     // Add a summary of what's being uploaded
     const totalFiles = newFiles.length;
@@ -1779,12 +1770,30 @@ $(function () {
       },
       complete: function () {
         activeUploads--;
-        // Don't hide the progress item immediately
+        setTimeout(() => {
+          $(`#${progressId}`).fadeOut(300, function () {
+            $(this).remove();
+            
+            // Check if there are no more progress items
+            if ($("#upload-progress-list").children(".upload-item").length === 0) {
+              // Hide the entire container when no items remain
+              $("#upload-progress-container").fadeOut(300, function() {
+                $(this).addClass("d-none");
+              });
+            }
+          });
+        }, 2000);
+
+        // Check if we should hide the progress container
         if (uploadQueue.length === 0 && activeUploads === 0) {
-          // Instead of hiding the container, just clear the queue after a delay
           setTimeout(() => {
-            $("#upload-progress-list").empty();
-          }, 5000);
+            // Only hide if there are no more items
+            if ($("#upload-progress-list").children(".upload-item").length === 0) {
+              $("#upload-progress-container").fadeOut(300, function() {
+                $(this).addClass("d-none");
+              });
+            }
+          }, 2500);
         } else {
           // Process next file in queue
           processUploadQueue();
