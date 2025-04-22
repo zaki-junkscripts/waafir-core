@@ -1839,8 +1839,8 @@ a:hover {
 
 
 .btn-primary {
-    background-color: var(--primary);
-    border-color: var(--primary);
+    background-color: var(--primary-light);
+    border-color: var(--primary-dark);
 }
 
 .btn-primary:hover {

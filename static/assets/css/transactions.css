@@ -370,8 +370,8 @@ tbody tr {
 }
 
 .btn-group .btn-primary {
-    background-color: var(--primary);
-    border-color: var(--primary);
+    background-color: var(--primary-light);
+    border-color: var(--primary-dark);
     color: #fff;
 }
 

@@ -100,8 +100,8 @@ a:hover {
 
 .btn-primary {
     color: #fff;
-    background-color: var(--primary);
-    border-color: var(--primary)
+    background-color: var(--primary-light);
+    border-color: var(--primary-dark)
 }
 .btn-primary:hover {
     color: #fff;
@@ -116,8 +116,8 @@ a:hover {
 }
 .btn-check:active+.btn-primary, .btn-check:checked+.btn-primary, .btn-primary.active, .btn-primary:active, .show>.btn-primary.dropdown-toggle {
 	color: #fff;
-	background-color: #037de2;
-	border-color: #037de2
+	background-color: var(--primary);
+	border-color: var(--primary-dark)
 }
 .btn-check:active+.btn-primary:focus, .btn-check:checked+.btn-primary:focus, .btn-primary.active:focus, .btn-primary:active:focus, .show>.btn-primary.dropdown-toggle:focus {
 	box-shadow: 0 0 0 .25rem rgba(49, 132, 253, .5)
@@ -193,12 +193,12 @@ a:hover {
 
 /* Update outline buttons */
 .btn-outline-primary {
-    color: var(--primary);
-    border-color: var(--primary)
+    color: var(--primary-light);
+    border-color: var(--primary-dark)
 }
 .btn-outline-primary:hover {
     color: #fff;
-    background-color: var(--primary);
+    background-color: var(--primary-light);
     border-color: var(--primary)
 }
 .btn-check:focus+.btn-outline-primary, .btn-outline-primary:focus {
@@ -206,8 +206,8 @@ a:hover {
 }
 .btn-check:active+.btn-outline-primary, .btn-check:checked+.btn-outline-primary, .btn-outline-primary.active, .btn-outline-primary.dropdown-toggle.show, .btn-outline-primary:active {
 	color: #fff;
-	background-color: #008cff;
-	border-color: #008cff
+	background-color: var(--primary-light) !important;
+	border-color: var(--primary-dark) !important;
 }
 .btn-check:active+.btn-outline-primary:focus, .btn-check:checked+.btn-outline-primary:focus, .btn-outline-primary.active:focus, .btn-outline-primary.dropdown-toggle.show:focus, .btn-outline-primary:active:focus {
 	box-shadow: 0 0 0 .25rem rgba(13, 110, 253, .5)
@@ -377,7 +377,7 @@ a:hover {
 
 /* Update backgrounds */
 .bg-primary {
-    background-color: var(--primary) !important;
+    background-color: var(--primary-light) !important;
   }
 
 .bg-success {
