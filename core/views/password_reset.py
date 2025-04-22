@@ -11,6 +11,10 @@ import logging
 logger = logging.getLogger(__name__)
 
 class CustomPasswordResetForm(PasswordResetForm):
+    def __init__(self, *args, **kwargs):
+        self.is_admin = kwargs.pop('is_admin', False)
+        super().__init__(*args, **kwargs)
+        
     def send_mail(self, subject_template_name, email_template_name,
                  context, from_email, to_email, html_email_template_name=None):
         """
@@ -55,18 +59,45 @@ class CustomPasswordResetForm(PasswordResetForm):
 
 class CustomPasswordResetView(PasswordResetView):
     template_name = 'auth/password_reset.html'
-    email_template_name = 'emails/password_reset.html'
-    html_email_template_name = 'emails/password_reset.html'
     subject_template_name = 'emails/password_reset_subject.txt'
-    success_url = reverse_lazy('password_reset_done')
     form_class = CustomPasswordResetForm
+    
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        # Pass information about whether this is an admin request
+        kwargs['is_admin'] = '/admin/' in self.request.path
+        return kwargs
+    
+    def get_success_url(self):
+        # Check if this is an admin request based on the URL path
+        if '/admin/' in self.request.path:
+            return reverse_lazy('admin_password_reset_done')
+        return reverse_lazy('password_reset_done')
+    
+    def dispatch(self, request, *args, **kwargs):
+        # Set the email templates based on whether this is an admin request
+        if '/admin/' in request.path:
+            self.email_template_name = 'emails/password_reset_admin.html'
+            self.html_email_template_name = 'emails/password_reset_admin.html'
+        else:
+            self.email_template_name = 'emails/password_reset.html'
+            self.html_email_template_name = 'emails/password_reset.html'
+        return super().dispatch(request, *args, **kwargs)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context.update(get_theme_context())
         context['year'] = datetime.now().year
         return context
-    
+
+    def form_valid(self, form):
+        # Set extra_email_context based on whether this is an admin request
+        if '/admin/' in self.request.path:
+            self.extra_email_context = {
+                'reset_url_prefix': 'admin/'
+            }
+        return super().form_valid(form)
+
     def form_invalid(self, form):
         for field, errors in form.errors.items():
             for error in errors:
@@ -78,7 +109,12 @@ class CustomPasswordResetDoneView(PasswordResetDoneView):
 
 class CustomPasswordResetConfirmView(PasswordResetConfirmView):
     template_name = 'auth/password_reset_confirm.html'
-    success_url = reverse_lazy('password_reset_complete')
+    
+    def get_success_url(self):
+        # Check if this is an admin request based on the URL path
+        if '/admin/' in self.request.path:
+            return reverse_lazy('admin_password_reset_complete')
+        return reverse_lazy('password_reset_complete')
 
 class CustomPasswordResetCompleteView(PasswordResetCompleteView):
     template_name = 'auth/password_reset_complete.html' 

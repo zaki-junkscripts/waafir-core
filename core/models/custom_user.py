@@ -8,17 +8,20 @@ logger = logging.getLogger(__name__)
 class CustomUser(AbstractUser):
 
     two_factor_enabled = models.BooleanField(default=False)
-    nda_signed = models.BooleanField(default=False)
-    is_onboarding_completed = models.BooleanField(default=False)
+    nda_signed = models.BooleanField(default=False, verbose_name="NDA signed")
+    is_onboarding_completed = models.BooleanField(
+        default=False,
+        verbose_name="Onboarding completed"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     profile_picture = models.ImageField(upload_to='profile_pictures/', null=True, blank=True)
     phone_number = models.CharField(max_length=20, blank=True, null=True)
     bio = models.TextField(blank=True, null=True)
 
-    # Remove groups and user_permissions fields
-    groups = None
-    user_permissions = None
+    # # Remove groups and user_permissions fields
+    # groups = None
+    # user_permissions = None
 
     def __str__(self):
         return f"{self.first_name} {self.last_name}"

@@ -137,3 +137,13 @@ class Document(BaseModel):
             document_type=self.document_type,
             document_name=self.document_name
         )
+
+    @classmethod
+    def get_active_document_count(cls, business_profile):
+        """Returns count of non-archived documents for a business profile"""
+        from .dataroom import Dataroom
+        return cls.objects.filter(
+            dataroom__business_profile=business_profile,
+            archived=False,
+            is_folder=False  # Don't count folders
+        ).count()

@@ -19,9 +19,44 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from core.views.admin_auth import admin_login, admin_2fa
+from core.views.twofactor import resend_otp
+from core.views.password_reset import (
+    CustomPasswordResetView, CustomPasswordResetDoneView,
+    CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
+)
+from core.admin_views import admin_dashboard  # Import our custom dashboard view
+
+# Override the default admin login URL to prevent conflicts
+admin.site.site_url = '/'  # Set a default site_url to point to homepage
 
 urlpatterns = [
+    # Admin login URLs must come before admin URLs
+    path("admin/login/", admin_login, name="admin_login"),
+    path("admin/2fa/", admin_2fa, name="admin_2fa"),
+    path("admin/2fa/resend/", resend_otp, name="admin_2fa_resend"),
+    
+    # Admin password reset URLs
+    path('admin/password-reset/', 
+         CustomPasswordResetView.as_view(template_name='admin/password_reset.html'), 
+         name='admin_password_reset'),
+    path('admin/password-reset/done/', 
+         CustomPasswordResetDoneView.as_view(template_name='admin/password_reset_done.html'), 
+         name='admin_password_reset_done'),
+    path('admin/password-reset-confirm/<uidb64>/<token>/',
+         CustomPasswordResetConfirmView.as_view(template_name='admin/password_reset_confirm.html'),
+         name='admin_password_reset_confirm'),
+    path('admin/password-reset-complete/',
+         CustomPasswordResetCompleteView.as_view(template_name='admin/password_reset_complete.html'),
+         name='admin_password_reset_complete'),
+    
+    # Custom admin dashboard - must come before admin.site.urls
+    path("admin/dashboard/", admin_dashboard, name="admin_dashboard"),
+    
+    # Default admin URLs
     path("admin/", admin.site.urls),
+    
+    # Other URLs
     path('', include('core.urls')),  # Add the core app URLs here
     path('api/audit/', include('audit.urls')),  # Add the audit app URLs
 ]

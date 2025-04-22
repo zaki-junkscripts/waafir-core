@@ -2738,35 +2738,74 @@ def create_folder(request):
         
         # Get folder data from request
         folder_name = request.POST.get('folder_name', '').strip()
-        parent_folder_id = request.POST.get('parent_folder_id', None)
-        current_path = request.POST.get('current_path', '/')
+        current_path = request.POST.get('current_path', '/').strip()
+        create_if_not_exists = request.POST.get('create_if_not_exists', 'false').lower() == 'true'
         
         # Validate folder name
         if not folder_name:
             return JsonResponse({'status': 'error', 'message': 'Folder name is required'}, status=400)
         
-        # Get parent folder if specified
+        # Clean up paths
+        current_path = '/' + current_path.strip('/') + '/'
+        
+        # Find parent folder based on current_path
         parent_folder = None
-        document_path = current_path
+        if current_path != '/':
+            # Split path into components
+            path_components = [p for p in current_path.split('/') if p]
+            
+            # Traverse the path to find the parent folder
+            current_parent = None
+            current_path_build = '/'
+            
+            for component in path_components:
+                try:
+                    current_parent = Document.objects.get(
+                        dataroom=dataroom,
+                        parent=current_parent,
+                        document_name=component,
+                        is_folder=True,
+                        archived=False
+                    )
+                    current_path_build += component + '/'
+                except Document.DoesNotExist:
+                    return JsonResponse({
+                        'status': 'error',
+                        'message': f'Parent folder not found: {current_path_build}'
+                    }, status=404)
+            
+            parent_folder = current_parent
         
-        if parent_folder_id and parent_folder_id != 'null':
-            try:
-                parent_folder = Document.objects.get(id=parent_folder_id, dataroom=dataroom, is_folder=True)
-                document_path = parent_folder.document_path + parent_folder.document_name + '/'
-            except Document.DoesNotExist:
-                return JsonResponse({'status': 'error', 'message': 'Parent folder not found'}, status=404)
-        
-        # Check if folder with the same name already exists at this path
-        if Document.objects.filter(
+        # Check if folder already exists at this path
+        existing_folder = Document.objects.filter(
             dataroom=dataroom,
             parent=parent_folder,
             document_name=folder_name,
             is_folder=True,
             archived=False
-        ).exists():
-            return JsonResponse({'status': 'error', 'message': f'A folder with the name "{folder_name}" already exists'}, status=400)
+        ).first()
+        
+        if existing_folder:
+            if create_if_not_exists:
+                # Return success with existing folder info
+                return JsonResponse({
+                    'status': 'success',
+                    'message': 'Folder already exists',
+                    'folder': {
+                        'id': str(existing_folder.id),
+                        'name': existing_folder.document_name,
+                        'path': existing_folder.document_path,
+                        'created_at': existing_folder.created_at.isoformat()
+                    }
+                })
+            else:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': f'A folder with the name "{folder_name}" already exists'
+                }, status=400)
         
         # Create the folder
+        document_path = current_path
         folder = Document.objects.create(
             dataroom=dataroom,
             document_name=folder_name,

@@ -415,8 +415,8 @@ $(function () {
     // Add valid files to upload queue
     uploadQueue = [...uploadQueue, ...newFiles];
 
-    // Show upload progress container
-    $("#upload-progress-container").removeClass("d-none");
+    // Show upload progress container - ensure it's visible and not hidden
+    $("#upload-progress-container").removeClass("d-none").show();
 
     // Start processing queue if not already processing
     if (activeUploads < UPLOAD_CONFIG.MAX_CONCURRENT_UPLOADS) {
@@ -503,13 +503,26 @@ $(function () {
         setTimeout(() => {
           $(`#${progressId}`).fadeOut(300, function () {
             $(this).remove();
+            
+            // Check if there are no more progress items
+            if ($("#upload-progress-list").children(".upload-item").length === 0) {
+              // Hide the entire container when no items remain
+              $("#upload-progress-container").fadeOut(300, function() {
+                $(this).addClass("d-none");
+              });
+            }
           });
         }, 2000);
 
         // Check if we should hide the progress container
         if (uploadQueue.length === 0 && activeUploads === 0) {
           setTimeout(() => {
-            $("#upload-progress-container").addClass("d-none");
+            // Only hide if there are no more items
+            if ($("#upload-progress-list").children(".upload-item").length === 0) {
+              $("#upload-progress-container").fadeOut(300, function() {
+                $(this).addClass("d-none");
+              });
+            }
           }, 2500);
         } else {
           // Process next file in queue
@@ -1446,6 +1459,9 @@ $(function () {
 
     // Initialize file upload triggers
     $(".upload-trigger").on("click", handleFileUpload);
+    
+    // Initialize folder upload triggers
+    $(".upload-folder-trigger").on("click", handleFolderUpload);
 
     // Check for upload action parameter
     const urlParams = new URLSearchParams(window.location.search);
@@ -1473,9 +1489,16 @@ $(function () {
     $("#file-upload-input").trigger("click");
   };
 
+  // Folder Upload Functions
+  window.handleFolderUpload = function () {
+    $("#folder-upload-input").trigger("click");
+  };
+
   // Initialize file upload
   function initializeFileUpload() {
     const $fileInput = $("#file-upload-input");
+    const $folderInput = $("#folder-upload-input");
+    
     if (!$fileInput.length) {
       console.error("File input element not found");
       return;
@@ -1490,52 +1513,294 @@ $(function () {
       }
     });
 
-    // Initialize upload progress container
-    if (!$("#upload-progress-container").length) {
-      $("body").append(`
-                <div id="upload-progress-container" class="position-fixed bottom-0 end-0 p-3 d-none" style="z-index: 1040; width: 350px;">
-                    <div class="card border-0 shadow">
-                        <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center py-2">
-                            <h6 class="mb-0">
-                                <i class="bi bi-cloud-upload me-2"></i>
-                                Uploading Files
-                            </h6>
-                            <button type="button" class="btn-close" onclick="$('#upload-progress-container').addClass('d-none')"></button>
-                        </div>
-                        <div class="card-body p-3" style="max-height: 300px; overflow-y: auto;">
-                            <div id="upload-progress-list">
-                                <!-- Upload progress items will be added here dynamically -->
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `);
-    }
+    // Handle folder upload
+    $folderInput.on("change", function (event) {
+      const files = event.target.files;
+      if (files && files.length > 0) {
+        console.log("Processing folder upload");
+        processFolderUpload(files);
+        // Clear the input to allow uploading the same folder again
+        $(this).val("");
+      }
+    });
   }
 
-  // Update the download function to use the passed document ID
-  window.downloadCurrentDocument = function(documentId) {
-    if (!documentId) {
-      documentId = state.currentDocumentId;
-    }
-    if (!documentId) {
-      showNotification('Could not determine document ID', 'error');
+  // Process folder upload
+  function processFolderUpload(files) {
+    if (!files || !files.length) {
+      console.log("No files selected");
       return;
     }
-    // First get the download URL from the server
-    $.get(`/dataroom/document/${documentId}/download/`)
-        .done(function(response) {
-            if (response && response.download_url) {
-                // Open the presigned URL in a new tab
-                window.open(response.download_url, '_blank');
-            } else {
-                showNotification('Download URL not available', 'error');
+
+    // Convert FileList to Array
+    let newFiles = Array.from(files);
+    
+    // Create a map to store folder structure
+    const folderStructure = {};
+    
+    // Process each file to build folder structure
+    newFiles.forEach(file => {
+      // Get the relative path from the folder root
+      const relativePath = file.webkitRelativePath || file.relativePath || file.name;
+      
+      // Split the path into segments
+      const pathSegments = relativePath.split('/');
+      
+      // The last segment is the filename
+      const fileName = pathSegments.pop();
+      
+      // The rest is the folder path
+      const folderPath = pathSegments.join('/');
+      
+      // Add to folder structure
+      if (!folderStructure[folderPath]) {
+        folderStructure[folderPath] = [];
+      }
+      
+      // Add file to its folder
+      folderStructure[folderPath].push({
+        file: file,
+        name: fileName,
+        fullPath: relativePath
+      });
+    });
+    console.log('folderStructure', folderStructure);
+    // Show upload progress container - ensure it's visible and not hidden
+    $("#upload-progress-container").removeClass("d-none").show();
+    
+    // Add a summary of what's being uploaded
+    const totalFiles = newFiles.length;
+    const totalFolders = Object.keys(folderStructure).length;
+    
+    $("#upload-progress-list").prepend(`
+      <div class="alert alert-info mb-3">
+        <div class="d-flex align-items-center">
+          <i class="bi bi-folder2-open me-2"></i>
+          <div>
+            <strong>Folder Upload</strong>
+            <div>Uploading ${totalFiles} files in ${totalFolders} folders</div>
+          </div>
+        </div>
+      </div>
+    `);
+    
+    // First, create all folders
+    const folderPaths = Object.keys(folderStructure);
+    folderPaths.sort((a, b) => {
+      // Sort by path depth (shorter paths first)
+      return a.split('/').length - b.split('/').length;
+    });
+    
+    // Create folders sequentially
+    const createFoldersSequentially = async () => {
+      const basePath = getCurrentPath();
+      
+      // Keep track of created paths to avoid duplicates
+      const createdPaths = new Set();
+      
+      for (const folderPath of folderPaths) {
+        if (folderPath) {
+          try {
+            // Split the folder path into segments
+            const segments = folderPath.split('/');
+            let currentPath = basePath;
+            
+            // Create each segment of the path
+            for (let i = 0; i < segments.length; i++) {
+              const segment = segments[i];
+              const pathUpToHere = segments.slice(0, i + 1).join('/');
+              
+              // Only create folder if we haven't created it yet
+              if (!createdPaths.has(pathUpToHere)) {
+                try {
+                  // Create this folder segment
+                  await createFolderForUpload(segment, currentPath);
+                  createdPaths.add(pathUpToHere);
+                } catch (error) {
+                  // If folder already exists, just continue
+                  if (error.includes('already exists')) {
+                    createdPaths.add(pathUpToHere);
+                  } else {
+                    throw error;
+                  }
+                }
+              }
+              
+              // Update the current path for the next iteration
+              currentPath = basePath + (basePath.endsWith('/') ? '' : '/') + pathUpToHere;
             }
-        })
-        .fail(function() {
-            showNotification('Failed to get download URL', 'error');
+            
+            // After creating the complete path, upload all files for this folder
+            const files = folderStructure[folderPath];
+            for (const fileObj of files) {
+              uploadFile(fileObj.file, folderPath);
+            }
+          } catch (error) {
+            console.error(`Error processing folder ${folderPath}:`, error);
+            showNotification(`Error processing folder ${folderPath}`);
+          }
+        }
+      }
+    };
+    
+    // Start the folder creation and file upload process
+    createFoldersSequentially().catch(error => {
+      console.error("Error in folder upload process:", error);
+      showNotification("Error during folder upload process");
+    });
+  }
+
+  // Create folder for upload
+  function createFolderForUpload(folderName, parentPath) {
+    console.log('createFolderForUpload', folderName, parentPath);
+    return new Promise((resolve, reject) => {
+      // Clean up the parent path
+      parentPath = parentPath.replace(/\/+/g, '/').replace(/\/$/, '');
+      
+      // Clean up the folder name
+      folderName = folderName.trim();
+      
+      if (!folderName) {
+        reject("Invalid folder name");
+        return;
+      }
+      
+      $.ajax({
+        url: "/dataroom/folder/create/",
+        method: "POST",
+        headers: {
+          "X-CSRFToken": getCookie("csrftoken"),
+        },
+        data: {
+          folder_name: folderName,
+          current_path: parentPath || '/',
+          create_if_not_exists: true
+        },
+        success: function (data) {
+          if (data.error) {
+            console.error(`Error creating folder ${folderName}:`, data.error);
+            reject(data.error);
+          } else {
+            resolve(data);
+          }
+        },
+        error: function (xhr) {
+          const errorMsg = xhr.responseJSON?.error || "Failed to create folder";
+          console.error(`Failed to create folder ${folderName}:`, errorMsg);
+          reject(errorMsg);
+        }
+      });
+    });
+  }
+
+  // Upload file with folder path
+  function uploadFile(file, folderPath) {
+    // Create progress element
+    const progressId = "upload-" + Date.now();
+    const displayPath = folderPath ? `${folderPath}/${file.name}` : file.name;
+    
+    $("#upload-progress-list").append(`
+      <div class="upload-item mb-2" id="${progressId}">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="text-truncate me-3" title="${displayPath}">${displayPath}</span>
+          <span class="progress-text">0%</span>
+        </div>
+        <div class="progress" style="height: 6px;">
+          <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+        </div>
+      </div>
+    `);
+
+    // Prepare form data
+    const formData = new FormData();
+    formData.append("file", file);
+    
+    // Construct the correct path for the file
+    const currentPath = getCurrentPath();
+    // Clean up the paths to prevent double slashes
+    const cleanCurrentPath = currentPath.replace(/\/+/g, '/').replace(/\/$/, '');
+    const cleanFolderPath = folderPath ? folderPath.replace(/\/+/g, '/').replace(/\/$/, '') : '';
+    const targetPath = cleanFolderPath ? `${cleanCurrentPath}/${cleanFolderPath}` : cleanCurrentPath;
+    
+    formData.append("current_path", targetPath);
+    formData.append("folder_upload", "true");
+
+    activeUploads++;
+
+    // Start upload with progress tracking
+    $.ajax({
+      url: "/dataroom/document/upload/",
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+      },
+      data: formData,
+      processData: false,
+      contentType: false,
+      xhr: function () {
+        const xhr = new window.XMLHttpRequest();
+        xhr.upload.addEventListener("progress", function (e) {
+          if (e.lengthComputable) {
+            const percent = Math.round((e.loaded / e.total) * 100);
+            $(`#${progressId} .progress-bar`).css("width", percent + "%");
+            $(`#${progressId} .progress-text`).text(percent + "%");
+          }
         });
-  };
+        return xhr;
+      },
+      success: function (data) {
+        if (data.error) {
+          $(`#${progressId}`).addClass("text-danger");
+          showNotification(data.error);
+        } else {
+          $(`#${progressId} .progress-bar`).addClass("bg-success");
+          // Check if the document has transactions that need to be updated
+          if (data.has_transactions && data.transactions) {
+            // Show the transaction update modal
+            showTransactionUpdateModal(data);
+          } else {
+            // Reload document list without refreshing page
+            loadDocuments();
+          }
+        }
+      },
+      error: function (xhr) {
+        $(`#${progressId}`).addClass("text-danger");
+        showNotification(xhr.responseJSON?.error || "Failed to upload file");
+      },
+      complete: function () {
+        activeUploads--;
+        setTimeout(() => {
+          $(`#${progressId}`).fadeOut(300, function () {
+            $(this).remove();
+            
+            // Check if there are no more progress items
+            if ($("#upload-progress-list").children(".upload-item").length === 0) {
+              // Hide the entire container when no items remain
+              $("#upload-progress-container").fadeOut(300, function() {
+                $(this).addClass("d-none");
+              });
+            }
+          });
+        }, 2000);
+
+        // Check if we should hide the progress container
+        if (uploadQueue.length === 0 && activeUploads === 0) {
+          setTimeout(() => {
+            // Only hide if there are no more items
+            if ($("#upload-progress-list").children(".upload-item").length === 0) {
+              $("#upload-progress-container").fadeOut(300, function() {
+                $(this).addClass("d-none");
+              });
+            }
+          }, 2500);
+        } else {
+          // Process next file in queue
+          processUploadQueue();
+        }
+      },
+    });
+  }
 
   // Create HTML for transaction update modal if it doesn't exist
   if (!$("#transaction-update-modal").length) {
@@ -1763,6 +2028,30 @@ $(function () {
         $updateBtn.html(originalText).prop('disabled', false);
       }
     });
+  };
+
+  // Update the download function to use the passed document ID
+  window.downloadCurrentDocument = function(documentId) {
+    if (!documentId) {
+      documentId = state.currentDocumentId;
+    }
+    if (!documentId) {
+      showNotification('Could not determine document ID', 'error');
+      return;
+    }
+    // First get the download URL from the server
+    $.get(`/dataroom/document/${documentId}/download/`)
+        .done(function(response) {
+            if (response && response.download_url) {
+                // Open the presigned URL in a new tab
+                window.open(response.download_url, '_blank');
+            } else {
+                showNotification('Download URL not available', 'error');
+            }
+        })
+        .fail(function() {
+            showNotification('Failed to get download URL', 'error');
+        });
   };
 
   // Initialize everything

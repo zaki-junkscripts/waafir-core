@@ -1,0 +1,211 @@
+/* Hide the default logo */
+.brand-link .brand-image {
+    display: none !important;
+}
+
+/* Hide any logo placeholders */
+.brand-link img, .login-logo img {
+    display: none !important;
+}
+
+/* Adjust spacing where the logo would be */
+.brand-link {
+    padding: 0.8125rem 0.5rem;
+    font-size: 1.25rem;
+    display: block;
+    line-height: 1.5;
+    padding-left: 0.5rem;
+}
+
+/* Hide the default admin 'A' icon that appears in various places */
+.fa-tachometer-alt:before,
+.fa-dashboard:before,
+.fa-home:before {
+    content: "" !important;
+}
+
+/* Remove any remaining logo containers */
+.login-logo, .brand-image-xs {
+    display: none !important;
+}
+
+/* Hide the edit, add, and view icons in the inline forms */
+.related-widget-wrapper-link {
+    display: none !important;
+}
+
+/* Style the Account Users table */
+.inline-group {
+    margin-bottom: 2rem;
+}
+
+.inline-group h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: #333;
+}
+
+.inline-related table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.inline-related th {
+    background-color: #f8f9fa;
+    padding: 12px 15px;
+    font-weight: 600;
+    border-bottom: 2px solid #dee2e6;
+    text-align: left;
+}
+
+.inline-related td {
+    padding: 12px 15px;
+    border-bottom: 1px solid #dee2e6;
+    vertical-align: middle;
+}
+
+.inline-related tr:hover {
+    background-color: rgba(0,0,0,0.02);
+}
+
+/* Make the user dropdown more compact */
+.field-user select {
+    width: 100%;
+    max-width: 250px;
+}
+
+/* Make the role dropdown more compact */
+.field-role select {
+    width: 100%;
+    max-width: 150px;
+}
+
+/* Style the checkmarks */
+.field-is_staff_display,
+.field-is_active_display {
+    text-align: center;
+}
+
+/* Hide the help text icon */
+.help-tooltip {
+    display: none !important;
+}
+
+:root {
+    --primary: #012B28;
+    --primary-light: #023d39;
+    --primary-dark: #001a18;
+    --accent: #EBB42C;
+    --accent-light: #f0c251;
+    --accent-dark: #d6a01b;
+}
+
+/* Navbar styling */
+.navbar-dark {
+    background-color: var(--primary) !important;
+}
+
+/* Sidebar styling */
+.sidebar-dark-primary {
+    background-color: var(--primary) !important;
+}
+
+.sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link.active {
+    background-color: var(--accent) !important;
+    color: var(--primary) !important;
+}
+
+/* Button styling */
+.btn-primary {
+    background-color: var(--primary) !important;
+    border-color: var(--primary) !important;
+}
+
+.btn-primary:hover {
+    background-color: var(--primary-dark) !important;
+    border-color: var(--primary-dark) !important;
+}
+
+/* Link colors */
+a {
+    color: var(--accent) !important;
+}
+
+a:hover {
+    color: var(--accent-dark) !important;
+}
+
+/* Card and box headers */
+.card-primary:not(.card-outline) > .card-header {
+    background-color: var(--primary);
+}
+
+/* Form controls */
+.form-control:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 0.2rem rgba(235, 180, 44, 0.25);
+}
+
+/* Table headers */
+.table thead th {
+    background-color: var(--primary);
+    color: white;
+}
+
+/* Selected rows */
+.table-hover tbody tr:hover {
+    background-color: rgba(1, 43, 40, 0.075);
+}
+
+/* Pagination */
+.page-item.active .page-link {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.page-link {
+    color: var(--primary);
+}
+
+.page-link:hover {
+    color: var(--primary-dark);
+}
+
+/* Action buttons */
+.btn-outline-primary {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.btn-outline-primary:hover {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+/* Select2 customization */
+.select2-container--default .select2-results__option--highlighted[aria-selected] {
+    background-color: var(--primary);
+}
+
+/* Custom breadcrumb styling */
+.breadcrumb-item a {
+    color: var(--accent);
+}
+
+.breadcrumb-item a:hover {
+    color: var(--accent-dark);
+}
+
+/* Dashboard cards */
+.info-box {
+    border-left: 5px solid var(--primary);
+}
+
+.info-box:hover {
+    border-left-color: var(--accent);
+} 

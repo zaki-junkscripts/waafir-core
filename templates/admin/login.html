@@ -1,0 +1,64 @@
+{% extends 'auth/base_auth.html' %}
+{% load static %}
+
+{% block title %}Login - Waafir Admin{% endblock %}
+
+{% block content %}
+<div class="section-authentication-signin d-flex align-items-center justify-content-center my-5 my-lg-4">
+    <div class="container">
+        <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3">
+            <div class="col mx-auto">
+                <div class="card mb-0">
+                    <div class="card-body">
+                        <div class="p-4">
+                            <div class="mb-4 text-center">
+                                <img src="{% static 'assets/images/waafir-logo.png' %}" class="logo-icon" alt="logo icon">
+                            </div>
+                            <div class="text-center mb-4">
+                                <h5 class="mb-0">Welcome Back</h5>
+                                <p class="mb-0">Please sign in to your account</p>
+                            </div>
+                            <div class="form-body">
+                                {% if messages %}
+                                <div class="messages mb-3">
+                                    {% for message in messages %}
+                                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+                                        {{ message }}
+                                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                                <form class="row g-3" method="post" action="{% url 'admin:login' %}">
+                                    {% csrf_token %}
+                                    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+                                    <div class="col-12">
+                                        <label for="id_username" class="form-label">Username</label>
+                                        <input type="text" name="username" class="form-control" id="id_username" placeholder="Enter your username" value="{{ username }}">
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="id_password" class="form-label">Password</label>
+                                        <div class="input-group">
+                                            <input type="password" name="password" class="form-control" id="id_password" placeholder="Enter Password">
+                                            <span class="input-group-text"><i class="bx bx-hide"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-12 text-end">
+                                        <a href="{% url 'admin_password_reset' %}">Reset password?</a>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="d-grid">
+                                            <button type="submit" class="btn btn-primary">Sign in</button>
+                                        </div>
+                                    </div>
+                                    
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
