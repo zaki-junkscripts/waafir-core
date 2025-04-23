@@ -91,12 +91,12 @@ def get_mime_type_from_file(file_obj, filename=None):
         # Common MIME type mappings
         mime_mappings = {
             '.pdf': 'application/pdf',
-            '.doc': 'application/msword',
-            '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            '.xls': 'application/vnd.ms-excel',
-            '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            '.ppt': 'application/vnd.ms-powerpoint',
-            '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            '.doc': 'application/doc',
+            '.docx': 'application/docx',
+            '.xls': 'application/xls',
+            '.xlsx': 'application/xlsx',
+            '.ppt': 'application/ppt',
+            '.pptx': 'application/pptx',
             '.txt': 'text/plain',
             '.csv': 'text/csv',
             '.json': 'application/json',
@@ -118,6 +118,7 @@ def get_mime_type_from_file(file_obj, filename=None):
             '.py': 'text/x-python',
             '.js': 'application/javascript',
             '.css': 'text/css',
+            '.md': 'text/markdown',
         }
         
         # Check our custom mappings first
@@ -150,3 +151,36 @@ def get_mime_type_from_file(file_obj, filename=None):
     
     # Default MIME type if nothing else works
     return 'application/octet-stream' 
+
+def can_be_converted_to_pdf(mime_type):
+    """
+    Determines if a file can be converted to PDF based on its MIME type.
+    
+    Args:
+        mime_type: The MIME type of the file
+        
+    Returns:
+        bool: Whether the file can be converted to PDF
+    """
+    # Common file types that can be converted to PDF
+    convertible_mimes = {
+        'application/pdf',
+        'application/doc',
+        'application/docx',
+        'application/ppt',
+        'application/pptx',
+        'text/plain',
+        'text/html',
+        'text/markdown',
+        'text/csv',
+        'image/png',
+        'image/jpeg',
+        'image/gif',
+        'image/svg+xml',
+        'text/x-python',
+        'application/javascript',
+        'text/css'
+    }
+    
+    # Check if the MIME type is in the list of convertible types
+    return mime_type in convertible_mimes 

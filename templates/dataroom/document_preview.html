@@ -16,7 +16,7 @@
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <h5 class="mb-0 document-name">{{ document_name }}</h5>
-                            <p class="text-muted mb-0 small">Version <span class="version-number"></span></p>
+                            <p class="text-muted mb-0 small"><span class="version-number"></span></p>
                         </div>
                         <div class="d-flex gap-2">
                             <button type="button" class="btn btn-primary download-btn d-none">
@@ -339,10 +339,7 @@
                      class="h-100 w-100"
                      oncontextmenu="return false;">
             `);
-        } else if (data.document_type === 'application/docx' ||
-                   data.document_type === 'text/plain' ||
-                   data.document_type === 'text/csv' ||
-                   data.document_type === 'application/pdf') {
+        } else if (data.view_as_pdf) {
             container.html(`
                 <style>
                     ${!state.documentPermissions[documentId]?.canPrint ? `
@@ -360,7 +357,7 @@
                     allowfullscreen>
                 </iframe>
             `);
-        }  else {
+        } else {
             container.html(`
                 <div class="d-flex align-items-center justify-content-center h-100">
                     <div class="text-center text-muted">
@@ -371,7 +368,6 @@
                 </div>
             `);
         }
-
     }
 
     // Function to handle print attempts

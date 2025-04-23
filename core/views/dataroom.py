@@ -26,7 +26,7 @@ from core.models.transaction.transaction_access import TransactionAccess
 from core.models.transaction.transaction import Transaction
 from core.models.user_business_profile import UserBusinessProfile
 from django.views.decorators.http import require_POST, require_GET
-from core.utils.document_utils import get_mime_type_from_file
+from core.utils.document_utils import get_mime_type_from_file, can_be_converted_to_pdf
 from django.utils.timesince import timesince
 from django.urls import reverse
 from django.db import transaction
@@ -414,13 +414,13 @@ def upload_document(request):
         # Use the centralized utility to get the document type
         document_type = get_mime_type_from_file(file)
         
-        # Validate file for new document
-        try:
-            validator = FileValidators.get_validator_for_field('document')
-            if validator:
-                validator(file)
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=400)
+        # # Validate file for new document
+        # try:
+        #     validator = FileValidators.get_validator_for_field('document')
+        #     if validator:
+        #         validator(file)
+        # except Exception as e:
+        #     return JsonResponse({'error': str(e)}, status=400)
         
         # Check if a document with the same name and parent folder already exists
         # This ensures we only version files in the same folder
@@ -596,12 +596,12 @@ def upload_new_version(request, document_id):
         return JsonResponse({'error': 'New version must have the same filename as the original document'}, status=400)
     
     # Validate file
-    try:
-        validator = FileValidators.get_validator_for_field('document')
-        if validator:
-            validator(file)
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=400)
+    # try:
+    #     validator = FileValidators.get_validator_for_field('document')
+    #     if validator:
+    #         validator(file)
+    # except Exception as e:
+    #     return JsonResponse({'error': str(e)}, status=400)
     
     # Upload file to S3 with new folder structure
     business_profile = document.dataroom.business_profile
@@ -1650,16 +1650,17 @@ def get_document_details(request, document_id):
                 expiration=3600,
                 file_name=document.document_name
             )
+            view_as_pdf = can_be_converted_to_pdf(document.document_type)
             if success:
                 preview_url = download_url  # Store S3 URL for download
                 
                 # For Excel files, just use the direct URL without watermarking
-                if document.document_type in ['application/xlsx', 'application/xls']:
+                if document.document_type == 'application/xlsx':
                     logger.info(f"Excel document {document_id} - using direct URL without watermarking")
                     # For Excel files, we'll use the direct URL
                     preview_url = download_url
                 # Handle PDF, DOCX, TXT, and images with watermarking
-                elif document.document_type in ['application/pdf', 'application/docx', 'text/plain', 'text/csv', 'image/jpeg', 'image/png']:
+                elif view_as_pdf:
                     logger.info(f"Processing document {document_id} for watermarking, type: {document.document_type}, size: {document.size} bytes")
                     import requests
                     import tempfile
@@ -1848,7 +1849,8 @@ def get_document_details(request, document_id):
             ).exists(),
             'security_settings': security_settings,
             'transaction_links': transaction_links,  # Add transaction links to the response
-            'has_transactions': len(transaction_links) > 0
+            'has_transactions': len(transaction_links) > 0,
+            'view_as_pdf': view_as_pdf
         }
 
         logger.info(f"Sending document details for {document_id} with version {response_data['version']}, specific_version={specific_version}")
