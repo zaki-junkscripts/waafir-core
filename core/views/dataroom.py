@@ -2572,7 +2572,35 @@ def excel_data(request, document_id):
         
         has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
         
-        if not (has_direct_access or has_business_access):
+        # Check transaction-based access (adding this check)
+        has_transaction_access = False
+        
+        # Get all transactions this document is part of
+        transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
+        
+        if transactions.exists():
+            # Check if user is transaction owner
+            transaction_owner_access = Transaction.objects.filter(
+                id__in=transactions,
+                owner=request.user
+            ).exists()
+            
+            # Check if user has transaction access through business profile
+            transaction_profile_access = False
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
+            if user_business_profile and user_business_profile.business_profile:
+                # Check if the user's business profile has access to the transaction
+                transaction_profile_access = TransactionAccess.objects.filter(
+                    transaction_id__in=transactions,
+                    investor=user_business_profile.business_profile,
+                    can_view=True,
+                    invitation_accepted=True
+                ).exists()
+            
+            has_transaction_access = transaction_owner_access or transaction_profile_access
+        
+        if not (has_direct_access or has_business_access or has_transaction_access):
             logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
             return HttpResponse('Access denied', status=403)
         
