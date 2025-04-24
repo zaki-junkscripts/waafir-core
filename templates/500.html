@@ -1,0 +1,28 @@
+{% extends "base_auth.html" %}
+{% load static %}
+
+{% block title %}Server Error | Waafir{% endblock %}
+
+{% block content %}
+<div class="card shadow-none bg-transparent">
+    <div class="card-body">
+        <div class="p-4">
+            <div class="text-center">
+                <img src="{% static 'assets/images/errors-images/505-error.png' %}" class="img-fluid" alt="500 error" style="max-width: 300px; margin-bottom: 1rem;">
+                <h1 class="display-1 text-danger">500</h1>
+                <h2 class="fs-1">Server Error</h2>
+                <p class="mb-4">Sorry, something went wrong on our servers.<br>We're working to fix the issue.</p>
+                <div class="d-flex justify-content-center gap-3 mt-4">
+                    <a href="{% url 'home' %}" class="btn btn-primary btn-lg px-5 radius-30">
+                        <i class="bi bi-house-door me-2"></i>Home
+                    </a>
+                    <button onclick="window.location.reload()" class="btn btn-outline-primary btn-lg px-5 radius-30">
+                        <i class="bi bi-arrow-clockwise me-2"></i>Retry
+                    </button>
+                </div>
+                <p class="mt-4 text-muted">If the problem persists, please contact support.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 
