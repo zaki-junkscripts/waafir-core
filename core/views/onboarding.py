@@ -89,6 +89,13 @@ def onboarding_step_one(request):
             founded_date = datetime.strptime(founded_date, '%Y-%m-%d').date()
             team_size = int(team_size)
             
+            # Validate founded date is not in the future
+            today = datetime.now().date()
+            if founded_date > today:
+                logger.warning(f"Future founded date selected: {founded_date}")
+                messages.error(request, 'Founded date cannot be in the future.')
+                return render(request, 'onboarding/step_one.html')
+            
             logger.info("Creating business profile")
             # Create business profile
             business_profile = BusinessProfile.objects.create(

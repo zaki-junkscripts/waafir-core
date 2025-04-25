@@ -6,7 +6,7 @@
 {% block content %}
 <div class="onboarding-content">
     <h4 class="mb-4">Company Information</h4>
-    <form method="POST" enctype="multipart/form-data">
+    <form method="POST" enctype="multipart/form-data" id="company-form">
         {% csrf_token %}
         <div class="row g-3">
             <div class="col-12">
@@ -58,6 +58,7 @@
             <div class="col-md-6">
                 <label class="form-label">Founded Date*</label>
                 <input type="date" class="form-control" name="founded_date" id="founded_date" required>
+                <div class="invalid-feedback">Founded date cannot be in the future.</div>
             </div>
             
             <div class="col-12 mt-4">
@@ -68,6 +69,48 @@
 </div>
 {% endblock %}
 
-{% block script %}
-<script src="{% static 'js/onboarding_validation.js' %}"></script>
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Set max date to today
+        const foundedDateInput = document.getElementById('founded_date');
+        const today = new Date().toISOString().split('T')[0];
+        foundedDateInput.setAttribute('max', today);
+        
+        // Form validation
+        const form = document.getElementById('company-form');
+        form.addEventListener('submit', function(event) {
+            const selectedDate = new Date(foundedDateInput.value);
+            const currentDate = new Date();
+            // Reset time parts to compare dates only
+            selectedDate.setHours(0, 0, 0, 0);
+            currentDate.setHours(0, 0, 0, 0);
+            
+            if (selectedDate > currentDate) {
+                event.preventDefault();
+                foundedDateInput.classList.add('is-invalid');
+                foundedDateInput.focus();
+            } else {
+                foundedDateInput.classList.remove('is-invalid');
+            }
+        });
+        
+        // Date input validation on change
+        foundedDateInput.addEventListener('change', function() {
+            if (this.value) {
+                const selectedDate = new Date(this.value);
+                const currentDate = new Date();
+                // Reset time parts to compare dates only
+                selectedDate.setHours(0, 0, 0, 0);
+                currentDate.setHours(0, 0, 0, 0);
+                
+                if (selectedDate > currentDate) {
+                    this.classList.add('is-invalid');
+                } else {
+                    this.classList.remove('is-invalid');
+                }
+            }
+        });
+    });
+</script>
 {% endblock %} 
