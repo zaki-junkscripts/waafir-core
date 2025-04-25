@@ -272,11 +272,11 @@ JAZZMIN_SETTINGS = {
     # title of the window (Will default to current_admin_site.site_title if absent or None)
     "site_title": "Waafir Admin",
     # Title on the login screen (19 chars max) (defaults to current_admin_site.site_header if absent or None)
-    "site_header": "Waafir",
+    "site_header": "Waafir Admin",
     # Title on the brand (19 chars max) (defaults to current_admin_site.site_header if absent or None)
-    "site_brand": "Waafir Admin",
+    "site_brand": " ",
     # Logo to use for your site, must be present in static files, used for brand on top left
-    "site_logo": None,
+    "site_logo": 'assets/images/waafir-logo.png',
     # Logo to use for your site, must be present in static files, used for login form logo (defaults to site_logo)
     "login_logo": None,
     # Logo to use for login form in dark theme (defaults to login_logo)
@@ -288,7 +288,7 @@ JAZZMIN_SETTINGS = {
     # Welcome text on the login screen
     "welcome_sign": "Welcome to Waafir Admin",
     # Copyright on the footer
-    "copyright": "Waafir Ltd",
+    "copyright": "Waafir.io",
     # List of model admins to search from the search bar, search bar omitted if excluded
     # If you want to use a single search field you don't need to use a list, you can use a simple string 
     "search_model": ["core.CustomUser"],
@@ -298,14 +298,7 @@ JAZZMIN_SETTINGS = {
     # Top Menu #
     ############
     # Links to put along the top menu
-    "topmenu_links": [
-        # Url that gets reversed (Permissions can be added)
-        {"name": "Home", "url": "admin:index", "permissions": ["auth.view_user"]},
-        # model admin to link to (Permissions checked against model)
-        {"model": "core.CustomUser"},
-        # App with dropdown menu to all its models pages
-        {"app": "core"},
-    ],
+    "topmenu_links": [],
     #############
     # User Menu #
     #############
@@ -350,7 +343,7 @@ JAZZMIN_SETTINGS = {
     "custom_css": "assets/css/admin-custom.css",
     "custom_js": None,
     # Whether to show the UI customizer on the sidebar
-    "show_ui_builder": True,
+    "show_ui_builder": False,
     ###############
     # Change view #
     ###############
@@ -374,13 +367,6 @@ JAZZMIN_SETTINGS = {
         "userbusinessprofile": "Account Users",
         "customuser": "Users",
     },
-    # Update colors and branding
-    "site_title": "Waafir Admin",
-    "site_header": "Waafir",
-    "site_brand": "Waafir Admin",
-    
-    # Custom CSS to override admin colors
-    "custom_css": "assets/css/admin-custom.css",
     
     # Button classes
     "button_classes": {
@@ -414,7 +400,7 @@ JAZZMIN_UI_TWEAKS = {
     "sidebar_nav_compact_style": False,
     "sidebar_nav_legacy_style": False,
     "sidebar_nav_flat_style": False,
-    "theme": "flatly    ",  # Using a clean theme as base
+    "theme": "default",  # Using a clean theme as base
     "dark_mode_theme": None,
     "button_classes": {
         "primary": "btn-primary",
