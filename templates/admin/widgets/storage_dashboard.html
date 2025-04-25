@@ -1,0 +1,148 @@
+{% load i18n static %}
+<div class="storage-dashboard">
+  <div class="storage-dashboard-header">
+    <h2 class="storage-dashboard-title">
+      <i class="fas fa-database"></i>
+      Dataroom Storage Overview
+    </h2>
+    <div class="storage-dashboard-controls">
+      <div class="storage-search">
+        <i class="fas fa-search"></i>
+        <input type="text" placeholder="Search datarooms..." id="dataroom-search">
+      </div>
+    </div>
+  </div>
+  
+  {% if dataroom_storage %}
+    <div class="storage-list">
+      <div class="storage-list-header">
+        <div>Dataroom Name</div>
+        <div style="text-align: right;">Storage Used</div>
+      </div>
+      <div class="storage-items">
+        {% for dataroom in dataroom_storage %}
+          <div class="storage-item" data-name="{{ dataroom.name|lower }}">
+            <div class="storage-name">
+              <i class="fas fa-folder"></i>
+              {{ dataroom.name }}
+            </div>
+            <div class="storage-value">{{ dataroom.storage_used|filesizeformat }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    
+    <!-- Pagination will be added dynamically via JavaScript -->
+    <div class="pagination" id="dataroom-pagination"></div>
+  {% else %}
+    <div class="empty-dashboard">
+      <div class="empty-icon">
+        <i class="fas fa-folder-open"></i>
+      </div>
+      <h3 class="empty-text">No Datarooms Available</h3>
+      <p class="empty-subtext">Create a dataroom to start tracking storage usage</p>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Search functionality
+    const searchInput = document.getElementById('dataroom-search');
+    const storageItems = document.querySelectorAll('.storage-item');
+    const itemsContainer = document.querySelector('.storage-items');
+    const paginationContainer = document.getElementById('dataroom-pagination');
+    
+    const itemsPerPage = 20;
+    let currentPage = 1;
+    let filteredItems = [...storageItems];
+    
+    // Search function
+    searchInput.addEventListener('input', function() {
+      const searchTerm = this.value.toLowerCase().trim();
+      
+      filteredItems = [...storageItems].filter(item => {
+        const name = item.dataset.name;
+        return name.includes(searchTerm);
+      });
+      
+      currentPage = 1;
+      renderItems();
+      renderPagination();
+    });
+    
+    // Render items for current page
+    function renderItems() {
+      const startIndex = (currentPage - 1) * itemsPerPage;
+      const endIndex = startIndex + itemsPerPage;
+      
+      // Hide all items
+      storageItems.forEach(item => {
+        item.style.display = 'none';
+      });
+      
+      // Show only items for current page
+      filteredItems.slice(startIndex, endIndex).forEach(item => {
+        item.style.display = 'grid';
+      });
+    }
+    
+    // Render pagination
+    function renderPagination() {
+      const pageCount = Math.ceil(filteredItems.length / itemsPerPage);
+      paginationContainer.innerHTML = '';
+      
+      if (pageCount <= 1) return;
+      
+      // Previous button
+      if (currentPage > 1) {
+        const prevBtn = document.createElement('div');
+        prevBtn.className = 'pagination-item';
+        prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
+        prevBtn.addEventListener('click', () => {
+          currentPage--;
+          renderItems();
+          renderPagination();
+        });
+        paginationContainer.appendChild(prevBtn);
+      }
+      
+      // Page numbers
+      let startPage = Math.max(1, currentPage - 2);
+      let endPage = Math.min(pageCount, startPage + 4);
+      
+      if (endPage - startPage < 4) {
+        startPage = Math.max(1, endPage - 4);
+      }
+      
+      for (let i = startPage; i <= endPage; i++) {
+        const pageBtn = document.createElement('div');
+        pageBtn.className = 'pagination-item' + (i === currentPage ? ' active' : '');
+        pageBtn.textContent = i;
+        pageBtn.addEventListener('click', () => {
+          currentPage = i;
+          renderItems();
+          renderPagination();
+        });
+        paginationContainer.appendChild(pageBtn);
+      }
+      
+      // Next button
+      if (currentPage < pageCount) {
+        const nextBtn = document.createElement('div');
+        nextBtn.className = 'pagination-item';
+        nextBtn.innerHTML = '<i class="fas fa-chevron-right"></i>';
+        nextBtn.addEventListener('click', () => {
+          currentPage++;
+          renderItems();
+          renderPagination();
+        });
+        paginationContainer.appendChild(nextBtn);
+      }
+    }
+    
+    // Initial render
+    renderItems();
+    renderPagination();
+  });
+</script> 
