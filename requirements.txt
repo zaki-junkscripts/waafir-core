@@ -28,4 +28,4 @@ sqlparse==0.5.3
 urllib3==2.3.0
 whitenoise==6.9.0
 django-auditlog==2.3.0
-django-jazzmin==2.6.0
+django-jazzmin==3.0.1
