@@ -150,11 +150,6 @@ a:not(.btn):hover {
     border-color: var(--primary);
 }
 
-/* Select2 customization */
-.select2-container--default .select2-results__option--highlighted[aria-selected] {
-    background-color: var(--primary);
-}
-
 /* Update Select2 highlighted selectable option to use accent color */
 .select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
     background-color: var(--accent) !important;
@@ -416,4 +411,26 @@ input[type="radio"]:disabled {
     overflow-wrap: break-word;
     max-width: 100%;
     line-height: 1.3;
+}
+
+.dropdown-menu .dropdown-item:hover,
+.dropdown-menu .dropdown-item:focus,
+.dropdown-menu .dropdown-item.active {
+    background-color: var(--accent) !important;
+    color: #fff !important;
+}
+
+.dropdown-menu .dropdown-item {
+    color: var(--primary) !important;
+}
+
+/* Hide Add User button */
+.model-customuser .addlink,
+a[href$="/core/customuser/add/"] {
+    display: none !important;
+}
+
+.select2-results__option--highlighted {
+    background-color: var(--accent) !important;
+    color: #fff !important;
 }

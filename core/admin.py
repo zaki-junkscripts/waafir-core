@@ -70,7 +70,7 @@ class BusinessProfileAdmin(admin.ModelAdmin):
     list_display = ('company_name', 'business_segment', 'user_profile_type', 'team_size', 'created_at')
     search_fields = ('company_name', 'countries_operated')
     list_filter = ('business_segment', 'user_profile_type')
-    readonly_fields = ('owner', 'created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at')
     inlines = [UserBusinessProfileInline]
     
     fieldsets = (

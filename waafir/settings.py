@@ -293,7 +293,7 @@ JAZZMIN_SETTINGS = {
     # If you want to use a single search field you don't need to use a list, you can use a simple string 
     "search_model": ["core.CustomUser"],
     # Field name on user model that contains avatar ImageField/URLField/Charfield or a callable that receives the user
-    "user_avatar": None,
+    "user_avatar": "profile_picture",
     ############
     # Top Menu #
     ############
@@ -303,10 +303,7 @@ JAZZMIN_SETTINGS = {
     # User Menu #
     #############
     # Additional links to include in the user menu on the top right ("app" url type is not allowed)
-    "usermenu_links": [
-        {"name": "Support", "url": "https://github.com/farridav/django-jazzmin/issues", "new_window": True},
-        {"model": "auth.user"}
-    ],
+    "usermenu_links": [],
     #############
     # Side Menu #
     #############
