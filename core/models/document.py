@@ -152,3 +152,24 @@ class Document(BaseModel):
     def active_children_count(self):
         """Returns the count of non-archived children for this folder"""
         return self.children.filter(archived=False).count()
+
+    @property
+    def total_size(self):
+        """Returns the total size of all non-archived files in this folder and subfolders"""
+        if not self.is_folder:
+            return self.size or 0
+        
+        def get_folder_size(folder):
+            total = 0
+            # Get direct children
+            children = Document.objects.filter(parent=folder, archived=False)
+            
+            # Sum up file sizes
+            for child in children:
+                if child.is_folder:
+                    total += get_folder_size(child)
+                else:
+                    total += child.size or 0
+            return total
+        
+        return get_folder_size(self)
