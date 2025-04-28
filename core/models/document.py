@@ -147,3 +147,8 @@ class Document(BaseModel):
             archived=False,
             is_folder=False  # Don't count folders
         ).count()
+
+    @property
+    def active_children_count(self):
+        """Returns the count of non-archived children for this folder"""
+        return self.children.filter(archived=False).count()
