@@ -554,6 +554,14 @@ $(function () {
             showDeleteConfirmation(itemId);
           });
           
+          // Hide upload progress container if no active uploads
+          if (uploadQueue.length === 0 && activeUploads === 0) {
+            $("#upload-progress-container").fadeOut(300, function() {
+              $(this).addClass("d-none");
+              $("#upload-progress-list").empty();
+            });
+          }
+          
           console.log("Document list refreshed successfully");
         } else {
           console.error("Could not find document table in the response");
