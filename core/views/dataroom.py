@@ -518,6 +518,7 @@ def upload_document(request):
                 document_name=file.name,
                 document_path=document_path,  # Use the correct document path
                 document_type=document_type,
+                size=file.size,  # Add file size here
                 owner=request.user,
                 parent=parent_folder,
                 is_folder=False,
