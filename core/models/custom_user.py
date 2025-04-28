@@ -120,3 +120,20 @@ class CustomUser(AbstractUser):
         }
         return step_urls.get(self.current_onboarding_step, 'onboarding_step_one')
 
+    def get_initials(self):
+        """
+        Returns the user's initials based on their first and last name.
+        If no name is available, returns the first two letters of their email.
+        """
+        if self.first_name and self.last_name:
+            return f"{self.first_name[0]}{self.last_name[0]}".upper()
+        elif self.first_name:
+            return self.first_name[0].upper()
+        elif self.last_name:
+            return self.last_name[0].upper()
+        elif self.email:
+            # If no name is available, use the first two characters of the email
+            return self.email[:2].upper()
+        else:
+            # Fallback if no identifiable information is available
+            return "??"

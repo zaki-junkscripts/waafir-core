@@ -1,0 +1,134 @@
+<!-- User Search Input -->
+<div class="px-4 py-3 border-bottom">
+    <div class="input-group">
+        <span class="input-group-text border-0 bg-light ps-3">
+            <i class="bi bi-search text-muted"></i>
+        </span>
+        <input type="text" 
+               class="form-control border-0 bg-light ps-2 user-search"
+               placeholder="Search users..."
+               data-search-target=".users-table">
+        <button class="btn btn-light border-0 d-none clear-search" type="button">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+</div>
+
+<!-- Add search script -->
+<script>
+(function() {
+    // Wait for jQuery and DOM
+    function initSearch() {
+        if (typeof jQuery === 'undefined') {
+            console.error('jQuery is required for user search');
+            return;
+        }
+
+        $(document).ready(function() {
+            function initializeUserSearch($search) {
+                if (!$search.length) {
+                    console.error('Search input not found');
+                    return;
+                }
+
+                const $clearBtn = $search.siblings('.clear-search');
+                const $table = $($search.data('search-target'));
+                
+                if (!$table.length) {
+                    console.error('Target table not found:', $search.data('search-target'));
+                    return;
+                }
+
+                function performSearch() {
+                    const searchText = $search.val().toLowerCase().trim();
+                    let hasResults = false;
+                    
+                    // Show/hide clear button
+                    $clearBtn.toggleClass('d-none', !searchText);
+                    
+                    // Remove any existing empty state first
+                    $table.find('.empty-state').remove();
+                    
+                    $table.find('tbody tr:not(.empty-state)').each(function() {
+                        const $row = $(this);
+                        const searchableText = $row.find('.searchable')
+                            .map(function() { return $(this).text().toLowerCase(); })
+                            .get()
+                            .join(' ');
+                        
+                        if (searchText === '' || searchableText.includes(searchText)) {
+                            $row.show();
+                            hasResults = true;
+                        } else {
+                            $row.hide();
+                        }
+                    });
+
+                    // Handle empty state
+                    if (!hasResults && searchText) {
+                        $table.find('tbody').append(`
+                            <tr class="empty-state">
+                                <td colspan="4" class="text-center py-5">
+                                    <div class="text-muted">
+                                        <i class="bx bx-search display-4 d-block mb-3"></i>
+                                        <p class="mb-0">No users found matching "${searchText}"</p>
+                                        <small class="text-muted">Try a different search term</small>
+                                    </div>
+                                </td>
+                            </tr>
+                        `);
+                    }
+
+                    // Update pagination visibility
+                    const $pagination = $('.pagination').closest('.d-flex');
+                    if (searchText) {
+                        $pagination.hide();
+                    } else {
+                        $pagination.show();
+                    }
+                }
+
+                // Search input event
+                $search.off('input').on('input', performSearch);
+
+                // Clear search button
+                $clearBtn.off('click').on('click', function() {
+                    $search.val('').trigger('input').focus();
+                });
+
+                // Keyboard shortcuts
+                $search.off('keydown').on('keydown', function(e) {
+                    if (e.key === 'Escape') {
+                        $search.val('').trigger('input').blur();
+                    }
+                });
+
+                // Initialize search if there's already a value
+                if ($search.val()) {
+                    performSearch();
+                }
+            }
+
+            // Initialize all user search inputs
+            $('.user-search').each(function() {
+                initializeUserSearch($(this));
+            });
+
+            // Global keyboard shortcuts
+            $(document).off('keydown.usersearch').on('keydown.usersearch', function(e) {
+                // Ctrl/Cmd + F or forward slash to focus search
+                if (!$(e.target).is('input, textarea') && 
+                    ((e.ctrlKey || e.metaKey) && e.key === 'f' || e.key === '/')) {
+                    e.preventDefault();
+                    $('.user-search:visible').first().focus();
+                }
+            });
+        });
+    }
+
+    // Try to initialize immediately if jQuery is already loaded
+    initSearch();
+
+    // Fallback: wait for jQuery if it's not loaded yet
+    window.addEventListener('load', initSearch);
+})();</script> 
