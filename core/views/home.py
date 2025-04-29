@@ -120,7 +120,7 @@ def actual_dashboard_view(request):
         
         # Pagination - show 5 users per page
         page = request.GET.get('page', 1)
-        paginator = Paginator(active_users_list, 5)
+        paginator = Paginator(active_users_list, 10)
         
         try:
             active_users = paginator.page(page)

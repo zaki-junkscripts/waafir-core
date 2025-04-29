@@ -385,13 +385,10 @@ $(function () {
       // Keep only the first N files
       newFiles = newFiles.slice(0, UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD);
 
-      showNotification(
-        `Only the first ${UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD} files will be uploaded. ` +
-          `${discardedCount} file(s) were skipped: ${discardedFiles.join(
-            ", "
-          )}`,
-        "warning"
-      );
+     showNotification(
+       `Maximum files per upload exceeded. Only the first ${UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD} files will be processed.`,
+       "warning"
+     );
     }
 
     // Check file sizes before adding to queue
@@ -401,9 +398,8 @@ $(function () {
     if (oversizedFiles.length > 0) {
       const maxSizeMB = UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024);
       showNotification(
-        `Some files exceed the maximum size of ${maxSizeMB}MB: ${oversizedFiles
-          .map((f) => f.name)
-          .join(", ")}`
+        `One or more files were skipped for exceeding the ${maxSizeMB} MB size limit.`,
+        "error"
       );
       // Filter out oversized files
       newFiles = newFiles.filter(
@@ -557,6 +553,14 @@ $(function () {
             const itemId = $(this).data("item-id");
             showDeleteConfirmation(itemId);
           });
+          
+          // Hide upload progress container if no active uploads
+          if (uploadQueue.length === 0 && activeUploads === 0) {
+            $("#upload-progress-container").fadeOut(300, function() {
+              $(this).addClass("d-none");
+              $("#upload-progress-list").empty();
+            });
+          }
           
           console.log("Document list refreshed successfully");
         } else {
@@ -1528,12 +1532,44 @@ $(function () {
   // Process folder upload
   function processFolderUpload(files) {
     if (!files || !files.length) {
-      console.log("No files selected");
+      showNotification("No files selected", "error");
       return;
     }
 
     // Convert FileList to Array
     let newFiles = Array.from(files);
+
+    // If more files than allowed were selected, keep only the first N files
+    if (newFiles.length > UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD) {
+      const discardedCount =
+        newFiles.length - UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD;
+
+      // Keep only the first N files
+      newFiles = newFiles.slice(0, UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD);
+
+      showNotification(
+        `Maximum files per upload exceeded. Only the first ${UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD} files will be processed.`,
+        "warning"
+      );
+    }
+
+    // Check individual file sizes before adding to queue
+    const oversizedFiles = newFiles.filter(
+      (file) => file.size > UPLOAD_CONFIG.MAX_FILE_SIZE
+    );
+
+    if (oversizedFiles.length > 0) {
+      const maxSizeMB = UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024);
+      showNotification(
+        `One or more files were skipped for exceeding the ${maxSizeMB} MB size limit.`,
+        "error"
+      );
+      // Filter out oversized files
+      newFiles = newFiles.filter(
+        (file) => file.size <= UPLOAD_CONFIG.MAX_FILE_SIZE
+      );
+      if (newFiles.length === 0) return;
+    }
     
     // Create a map to store folder structure
     const folderStructure = {};
@@ -1577,8 +1613,8 @@ $(function () {
         <div class="d-flex align-items-center">
           <i class="bi bi-folder2-open me-2"></i>
           <div>
-            <strong>Folder Upload</strong>
-            <div>Uploading ${totalFiles} files in ${totalFolders} folders</div>
+            <strong>Processing Folder Upload</strong>
+            <div>Processing ${totalFiles} file${totalFiles === 1 ? '' : 's'} across ${totalFolders} folder${totalFolders === 1 ? '' : 's'}</div>
           </div>
         </div>
       </div>
@@ -1637,7 +1673,7 @@ $(function () {
             }
           } catch (error) {
             console.error(`Error processing folder ${folderPath}:`, error);
-            showNotification(`Error processing folder ${folderPath}`);
+            showNotification(`Error processing folder upload`);
           }
         }
       }
@@ -1646,7 +1682,7 @@ $(function () {
     // Start the folder creation and file upload process
     createFoldersSequentially().catch(error => {
       console.error("Error in folder upload process:", error);
-      showNotification("Error during folder upload process");
+      showNotification("Error processing folder upload");
     });
   }
 
