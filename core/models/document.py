@@ -1,9 +1,12 @@
 import uuid
+import logging
 from django.db import models
 from .base_model import BaseModel
 from .custom_user import CustomUser
 from .dataroom import Dataroom
 from core.utils.document_utils import get_document_icon_class
+
+logger = logging.getLogger(__name__)
 
 
 class Document(BaseModel):
@@ -101,9 +104,6 @@ class Document(BaseModel):
 
     def remove_from_transactions(self):
         """Remove this document from all linked transactions when archived"""
-        import logging
-        logger = logging.getLogger(__name__)
-        
         try:
             # Import here to avoid circular imports
             from .transaction.transaction_document import TransactionDocument
@@ -151,7 +151,11 @@ class Document(BaseModel):
     @property
     def active_children_count(self):
         """Returns the count of non-archived children for this folder"""
-        return self.children.filter(archived=False).count()
+        try:
+            return self.children.filter(archived=False).count()
+        except Exception as e:
+            logger.error(f"Error getting active children count for document {self.id}: {str(e)}")
+            return 0  # Return 0 as a safe default
 
     @property
     def total_size(self):
@@ -161,15 +165,23 @@ class Document(BaseModel):
         
         def get_folder_size(folder):
             total = 0
-            # Get direct children
-            children = Document.objects.filter(parent=folder, archived=False)
-            
-            # Sum up file sizes
-            for child in children:
-                if child.is_folder:
-                    total += get_folder_size(child)
-                else:
-                    total += child.size or 0
+            try:
+                # Get direct children
+                children = Document.objects.filter(parent=folder, archived=False)
+                
+                # Sum up file sizes
+                for child in children:
+                    if child.is_folder:
+                        total += get_folder_size(child)
+                    else:
+                        total += child.size or 0
+            except Exception as e:
+                logger.error(f"Error calculating folder size for document {folder.id}: {str(e)}")
+                # Continue with what we have so far
             return total
         
-        return get_folder_size(self)
+        try:
+            return get_folder_size(self)
+        except Exception as e:
+            logger.error(f"Error calculating total size for document {self.id}: {str(e)}")
+            return 0  # Return 0 as a safe default
