@@ -117,17 +117,45 @@
                                             <i class="bi bi-pencil-fill"></i>
                                         </a>
                                         {% if transaction.status == 'ACTIVE' %}
-                                        <form method="POST" action="{% url 'transaction-deactivate' transaction.id %}" class="d-inline">
-                                            {% csrf_token %}
-                                            <button type="submit" 
-                                                    class="btn btn-sm btn-light text-danger rounded-circle" 
-                                                    data-bs-toggle="tooltip" 
-                                                    data-bs-placement="bottom" 
-                                                    title="Archive transaction"
-                                                    onclick="return confirm('Are you sure you want to archive this transaction?')">
-                                                <i class="bi bi-archive-fill"></i>
-                                            </button>
-                                        </form>
+                                        <button type="button" 
+                                                class="btn btn-sm btn-light text-danger rounded-circle" 
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#archive-modal-{{ transaction.id }}"
+                                                title="Archive transaction">
+                                            <i class="bi bi-archive-fill"></i>
+                                        </button>
+                                        
+                                        <!-- Per-transaction archive modal -->
+                                        <div class="modal fade" id="archive-modal-{{ transaction.id }}" tabindex="-1" aria-hidden="true">
+                                            <div class="modal-dialog modal-dialog-centered">
+                                                <div class="modal-content">
+                                                    <div class="modal-header">
+                                                        <h5 class="modal-title">Archive Transaction</h5>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        <p class="mb-3">Are you sure you want to archive this transaction? Archived transactions can be accessed in the archived transactions section.</p>
+                                                        
+                                                        <div class="alert alert-warning">
+                                                            <i class="bi bi-exclamation-triangle me-2"></i>
+                                                            <span>Archiving a transaction will prevent investors from accessing it until it's activated again.</span>
+                                                        </div>
+                                                        
+                                                        <div class="alert alert-info">
+                                                            <i class="bi bi-info-circle me-2"></i>
+                                                            <span>You can reactivate archived transactions at any time.</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                        <form method="POST" action="{% url 'transaction-deactivate' transaction.id %}" class="d-inline">
+                                                            {% csrf_token %}
+                                                            <button type="submit" class="btn btn-danger">Archive</button>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
                                         {% else %}
                                         <form method="POST" action="{% url 'transaction-activate' transaction.id %}" class="d-inline">
                                             {% csrf_token %}
@@ -195,6 +223,29 @@
         </div>
     </div>
 </div>
+
+<script>
+    // Transaction archive functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        let transactionToArchive = null;
+        
+        // Function to show archive confirmation modal
+        window.showArchiveConfirmation = function(transactionId) {
+            transactionToArchive = transactionId;
+            const modal = new bootstrap.Modal(document.getElementById("archive-confirmation-modal"));
+            modal.show();
+        };
+        
+        // Handle archive confirmation button click
+        document.getElementById('confirm-archive-btn').addEventListener('click', function() {
+            if (!transactionToArchive) return;
+            
+            const form = document.getElementById('archive-transaction-form');
+            form.action = `/transactions/${transactionToArchive}/deactivate/`;
+            form.submit();
+        });
+    });
+</script>
 {% endblock %}
 
 {% block extra_js %}
@@ -221,48 +272,6 @@
                 element.textContent = currency + ' ' + formattedAmount;
             }
         });
-        
-        // Implement transaction search functionality
-        const searchInput = document.getElementById('searchTransactions');
-        if (searchInput) {
-            searchInput.addEventListener('input', function() {
-                const searchQuery = this.value.toLowerCase().trim();
-                const rows = document.querySelectorAll('#transactionsTable tbody tr');
-                
-                rows.forEach(function(row) {
-                    let visible = false;
-                    // Search in all cells of the row
-                    row.querySelectorAll('td').forEach(function(cell) {
-                        if (cell.textContent.toLowerCase().includes(searchQuery)) {
-                            visible = true;
-                        }
-                    });
-                    
-                    // Show/hide the row based on search
-                    row.style.display = visible ? '' : 'none';
-                });
-                
-                // Show a message if no results found
-                const noResultsMessage = document.getElementById('noSearchResults');
-                const hasVisibleRows = Array.from(rows).some(row => row.style.display !== 'none');
-                
-                if (!hasVisibleRows && searchQuery) {
-                    if (!noResultsMessage) {
-                        const noResults = document.createElement('tr');
-                        noResults.id = 'noSearchResults';
-                        noResults.innerHTML = `
-                            <td colspan="6" class="text-center py-4">
-                                <div class="mb-2"><i class="bi bi-search text-muted" style="font-size: 1.5rem;"></i></div>
-                                <p class="mb-0 text-muted">No transactions found matching "${searchQuery}"</p>
-                            </td>
-                        `;
-                        document.querySelector('#transactionsTable tbody').appendChild(noResults);
-                    }
-                } else if (noResultsMessage) {
-                    noResultsMessage.remove();
-                }
-            });
-        }
     });
 </script>
 {% endblock %} 
