@@ -834,12 +834,16 @@ def download_document(request, document_id):
         # Return JSON for AJAX requests
         return JsonResponse({
             'download_url': result,
-            'filename': document.document_name
+            'filename': document.document_name,
+            'content_disposition': f'attachment; filename="{document.document_name}"'
         })
     else:
-        # Redirect to the pre-signed URL directly
-        # Since the link has target="_blank", this will open in a new tab
-        return redirect(result)
+        # For direct requests, use HttpResponse with proper headers to force download
+        response = HttpResponse()
+        response['Content-Type'] = ''  # Let the storage backend determine the content type
+        response['Content-Disposition'] = f'attachment; filename="{document.document_name}"'
+        response['X-Accel-Redirect'] = result  # Use X-Accel-Redirect for efficient serving
+        return response
 
 @login_required(login_url='login')
 def download_version(request, version_id):

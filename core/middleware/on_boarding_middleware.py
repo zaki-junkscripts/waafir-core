@@ -24,6 +24,17 @@ class OnboardingMiddleware:
         if not request.user.is_authenticated:
             return self.get_response(request)
             
+        # For admin users:
+        if request.user.is_staff or request.user.is_superuser:
+            # If accessing admin pages, bypass all restrictions
+            if request.path.startswith('/admin/'):
+                return self.get_response(request)
+            
+        # If trying to access admin pages without being staff/admin, redirect to home
+        if request.path.startswith('/admin/') and not (request.user.is_staff or request.user.is_superuser):
+            messages.error(request, 'You do not have permission to access the admin area.')
+            return redirect('home')
+            
         # URLs that are part of the onboarding process
         onboarding_urls = [
             'onboarding_step_one',
