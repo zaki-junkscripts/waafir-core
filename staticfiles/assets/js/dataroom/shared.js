@@ -440,7 +440,7 @@ function loadVersionHistory(documentId) {
                                                     ${isLatest ? '<span class="badge bg-primary">Latest</span>' : ''}
                                                     ${isArchived ? '<span class="badge bg-secondary">Archived</span>' : ''}
                                                 </div>
-                                                <div class="text-muted small">by ${version.uploaded_by}</div>
+                                                <div class="text-muted small">by ${version.uploaded_by_name || `User #${version.uploaded_by}` || 'Unknown user'}</div>
                                                 <div class="text-muted small">${new Date(version.upload_timestamp).toLocaleString()}</div>
                                             </div>
                                         </div>

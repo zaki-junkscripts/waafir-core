@@ -16,7 +16,7 @@ Including another URLconf
 """
 
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
 from core.views.admin_auth import admin_login, admin_2fa
@@ -27,6 +27,7 @@ from core.views.password_reset import (
 )
 from core.admin_views import admin_dashboard  # Import our custom dashboard view
 from django.views.defaults import page_not_found, server_error
+from core.views.error_views import custom_404_view
 
 # Override the default admin login URL to prevent conflicts
 admin.site.site_url = '/'  # Set a default site_url to point to homepage
@@ -64,6 +65,11 @@ urlpatterns = [
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# Catch-all pattern for handling invalid URLs
+urlpatterns += [
+    re_path(r'^.*$', custom_404_view, name='catch_all')
+]
 
 # Custom error handlers
 handler404 = 'core.views.error_views.custom_404_view'
