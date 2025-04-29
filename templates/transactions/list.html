@@ -221,6 +221,48 @@
                 element.textContent = currency + ' ' + formattedAmount;
             }
         });
+        
+        // Implement transaction search functionality
+        const searchInput = document.getElementById('searchTransactions');
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                const searchQuery = this.value.toLowerCase().trim();
+                const rows = document.querySelectorAll('#transactionsTable tbody tr');
+                
+                rows.forEach(function(row) {
+                    let visible = false;
+                    // Search in all cells of the row
+                    row.querySelectorAll('td').forEach(function(cell) {
+                        if (cell.textContent.toLowerCase().includes(searchQuery)) {
+                            visible = true;
+                        }
+                    });
+                    
+                    // Show/hide the row based on search
+                    row.style.display = visible ? '' : 'none';
+                });
+                
+                // Show a message if no results found
+                const noResultsMessage = document.getElementById('noSearchResults');
+                const hasVisibleRows = Array.from(rows).some(row => row.style.display !== 'none');
+                
+                if (!hasVisibleRows && searchQuery) {
+                    if (!noResultsMessage) {
+                        const noResults = document.createElement('tr');
+                        noResults.id = 'noSearchResults';
+                        noResults.innerHTML = `
+                            <td colspan="6" class="text-center py-4">
+                                <div class="mb-2"><i class="bi bi-search text-muted" style="font-size: 1.5rem;"></i></div>
+                                <p class="mb-0 text-muted">No transactions found matching "${searchQuery}"</p>
+                            </td>
+                        `;
+                        document.querySelector('#transactionsTable tbody').appendChild(noResults);
+                    }
+                } else if (noResultsMessage) {
+                    noResultsMessage.remove();
+                }
+            });
+        }
     });
 </script>
 {% endblock %} 
