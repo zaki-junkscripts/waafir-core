@@ -399,17 +399,17 @@
 
     // Function to download document
     function downloadDocument(documentId) {
-        $.get(`/dataroom/document/${documentId}/download/`)
-            .done(function(response) {
-                if (response && response.download_url) {
-                    window.open(response.download_url, '_blank');
-                } else {
-                    showNotification('Download URL not available', 'error');
-                }
-            })
-            .fail(function() {
-                showNotification('Failed to get download URL', 'error');
-            });
+        try {
+            if (!documentId) {
+                showNotification('Invalid document ID', 'error');
+                return;
+            }
+            
+            window.location.href = `/dataroom/document/${documentId}/download/`;
+        } catch (error) {
+            console.error('Download error:', error);
+            showNotification('Failed to initiate download', 'error');
+        }
     }
 </script>
 {% endblock %} 
