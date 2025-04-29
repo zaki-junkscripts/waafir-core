@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
 from ..models import CustomUser, DocumentAccess, UserBusinessProfile
-from ..utils.error_handlers import handle_exception
+from ..utils.error_handlers import handle_exception, add_validation_errors_to_messages
 from ..utils.messages import ErrorMessages, SuccessMessages
 import logging
 from rest_framework import status
@@ -137,16 +137,8 @@ def register_view(request):
             try:
                 validate_password(password1)
             except ValidationError as e:
-                # Handle validation errors more cleanly
-                if hasattr(e, 'error_list'):
-                    for error in e.error_list:
-                        if hasattr(error, 'messages'):
-                            for message in error.messages:
-                                messages.error(request, message)
-                        else:
-                            messages.error(request, str(error))
-                else:
-                    messages.error(request, str(e))
+                # Use our custom validation error handler
+                add_validation_errors_to_messages(request, e)
                 return render(request, 'auth/register.html', context)
 
             # Create user with email as username
@@ -225,7 +217,7 @@ def register_view(request):
             return redirect('login')
             
         except ValidationError as e:
-            messages.error(request, str(e))
+            add_validation_errors_to_messages(request, e)
         except Exception as e:
             handle_exception(request, e)
             messages.error(request, ErrorMessages.REGISTRATION_FAILED)
