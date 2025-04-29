@@ -18,7 +18,7 @@ admin.site.unregister(Group)
 
 class CustomUserAdmin(UserAdmin):
     list_display = ('email', 'first_name', 'last_name', 'is_onboarding_completed', 'nda_signed', 'created_at')
-    list_filter = ('is_staff', 'is_superuser', 'is_active', 'is_onboarding_completed', 'nda_signed')
+    list_filter = ('is_active', 'is_onboarding_completed', 'nda_signed')
     search_fields = ('email', 'first_name', 'last_name')
     ordering = ('email',)
     
@@ -137,5 +137,15 @@ def custom_index(self, request, extra_context=None):
     # Call the original index method with our updated context
     return original_index(self, request, extra_context)
 
+# Add this method right after the custom_index function
+def has_permission(self, request):
+    """
+    Return True if the given HttpRequest has permission to view
+    the admin site. Override to allow superusers without staff status.
+    """
+    return bool(request.user and request.user.is_superuser)
+
 # Replace the original index method with our custom one
 AdminSite.index = custom_index
+# Add the has_permission override
+AdminSite.has_permission = has_permission
