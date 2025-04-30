@@ -822,7 +822,8 @@ def download_document(request, document_id):
     success, result = generate_presigned_url(
         document.latest_version.document_path,
         expiration=3600,  # 1 hour expiration
-        file_name=document.document_name
+        file_name=document.document_name,
+        content_disposition='attachment'  # Force download instead of display
     )
     
     if not success:
@@ -838,12 +839,8 @@ def download_document(request, document_id):
             'content_disposition': f'attachment; filename="{document.document_name}"'
         })
     else:
-        # For direct requests, use HttpResponse with proper headers to force download
-        response = HttpResponse()
-        response['Content-Type'] = ''  # Let the storage backend determine the content type
-        response['Content-Disposition'] = f'attachment; filename="{document.document_name}"'
-        response['X-Accel-Redirect'] = result  # Use X-Accel-Redirect for efficient serving
-        return response
+        # For direct requests, redirect to the pre-signed URL
+        return redirect(result)
 
 @login_required(login_url='login')
 def download_version(request, version_id):

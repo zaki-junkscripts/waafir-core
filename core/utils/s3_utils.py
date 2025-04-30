@@ -16,7 +16,7 @@ def get_s3_client():
         region_name=settings.AWS_S3_REGION_NAME
     )
 
-def generate_presigned_url(s3_path, expiration=3600, file_name=None):
+def generate_presigned_url(s3_path, expiration=3600, file_name=None, content_disposition=None):
     """
     Generate a pre-signed URL for an S3 object
     
@@ -44,9 +44,21 @@ def generate_presigned_url(s3_path, expiration=3600, file_name=None):
             'Key': object_key
         }
         
-        # Add Content-Disposition if filename is provided
-        if file_name:
-            params['ResponseContentDisposition'] = f'inline; filename="{file_name}"'
+        # Add Content-Disposition header if filename is provided
+        if file_name or content_disposition:
+            response_headers = {}
+            
+            if content_disposition and file_name:
+                # Both content disposition type and filename provided
+                response_headers['ContentDisposition'] = f'{content_disposition}; filename="{file_name}"'
+            elif content_disposition:
+                # Only content disposition type provided
+                response_headers['ContentDisposition'] = content_disposition
+            elif file_name:
+                # Only filename provided, default to inline
+                response_headers['ContentDisposition'] = f'inline; filename="{file_name}"'
+                
+            params['ResponseContentDisposition'] = response_headers.get('ContentDisposition')
         
         # Generate the pre-signed URL
         url = s3_client.generate_presigned_url(
