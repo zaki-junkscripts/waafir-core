@@ -161,7 +161,11 @@ class TransactionViewSet(viewsets.ModelViewSet):
             
             # Validate pk if this is a detail action
             pk = kwargs.get('pk')
-            if pk and self.action not in ['list', 'create']:
+            # Check if action exists, and if not, determine if it's a list/create action based on request method and pk
+            action = getattr(self, 'action', None)
+            is_list_or_create = action in ['list', 'create'] if action else (request.method == 'GET' and not pk) or (request.method == 'POST' and not pk)
+            
+            if pk and not is_list_or_create:
                 try:
                     # Check if transaction exists and user has access to it
                     # This will raise Transaction.DoesNotExist if not found
@@ -173,7 +177,7 @@ class TransactionViewSet(viewsets.ModelViewSet):
                         from django.shortcuts import render
                         messages.error(request, f"Transaction with ID {pk} not found.")
                         return render(request, '404.html', status=404)
-                    from django.http import Http404
+                    # Remove the local import since we now have it at the module level
                     raise Http404(f"No Transaction found matching the ID '{pk}'")
                     
             return super().dispatch(request, *args, **kwargs)
