@@ -835,8 +835,7 @@ def download_document(request, document_id):
         # Return JSON for AJAX requests
         return JsonResponse({
             'download_url': result,
-            'filename': document.document_name,
-            'content_disposition': f'attachment; filename="{document.document_name}"'
+            'filename': document.document_name
         })
     else:
         # For direct requests, redirect to the pre-signed URL
@@ -860,7 +859,8 @@ def download_version(request, version_id):
     success, result = generate_presigned_url(
         version.document_path,
         expiration=3600,  # 1 hour expiration
-        file_name=f"{document.document_name} (v{version.version_number})"
+        file_name=f"{document.document_name} (v{version.version_number})",
+        content_disposition='attachment'  # Force download instead of display
     )
     
     if not success:
@@ -876,7 +876,6 @@ def download_version(request, version_id):
         })
     else:
         # Redirect to the pre-signed URL directly
-        # Since the link has target="_blank", this will open in a new tab
         return redirect(result)
 
 @login_required(login_url='login')
