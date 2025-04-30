@@ -27,6 +27,7 @@ from ..utils.theme import get_theme_context
 from ..permissions import can_modify_transaction_attributes, can_manage_transaction_documents
 from django.core.files.storage import default_storage
 from ..utils.s3_utils import upload_dataroom_file_to_s3
+from django.http import Http404
 
 logger = logging.getLogger(__name__)
 
@@ -116,30 +117,74 @@ class TransactionViewSet(viewsets.ModelViewSet):
     list_template_name = 'transactions/list.html'
     renderer_classes = [JSONRenderer, TemplateHTMLRenderer]
     
-    def dispatch(self, request, *args, **kwargs):
-        # Check if user's active profile is an investor
-        active_profile_id = request.session.get('active_business_profile_id')
+    def get_object(self):
+        """
+        Override get_object to handle the case where a transaction with the ID doesn't exist
+        """
+        queryset = self.filter_queryset(self.get_queryset())
         
-        if active_profile_id:
-            try:
-                # Get the active business profile
-                from ..models import UserBusinessProfile
-                active_business_profile = UserBusinessProfile.objects.select_related(
-                    'business_profile'
-                ).get(
-                    id=active_profile_id,
-                    user=request.user
-                )
-                
-                # If user's active profile is an investor, redirect to investor dashboard
-                if active_business_profile.business_profile.is_investor():
-                    messages.info(request, "Investor profiles cannot access the startup transaction pages. You've been redirected to the investor transaction dashboard.")
-                    return redirect('investor-transaction-dashboard')
-            except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
-                # If there's an error fetching the profile, continue to the view
-                pass
-                
-        return super().dispatch(request, *args, **kwargs)
+        pk = self.kwargs.get('pk')
+        if not pk:
+            raise Http404("No transaction ID provided")
+            
+        try:
+            # Get the single item from the filtered queryset
+            obj = queryset.get(pk=pk)
+            return obj
+        except (Transaction.DoesNotExist, ValueError):
+            # If the object doesn't exist or pk is invalid, render 404 page
+            raise Http404(f"No Transaction found matching the ID '{pk}'")
+    
+    def dispatch(self, request, *args, **kwargs):
+        try:
+            # Check if user's active profile is an investor
+            active_profile_id = request.session.get('active_business_profile_id')
+            
+            if active_profile_id:
+                try:
+                    # Get the active business profile
+                    from ..models import UserBusinessProfile
+                    active_business_profile = UserBusinessProfile.objects.select_related(
+                        'business_profile'
+                    ).get(
+                        id=active_profile_id,
+                        user=request.user
+                    )
+                    
+                    # If user's active profile is an investor, redirect to investor dashboard
+                    if active_business_profile.business_profile.is_investor():
+                        messages.info(request, "Investor profiles cannot access the startup transaction pages. You've been redirected to the investor transaction dashboard.")
+                        return redirect('investor-transaction-dashboard')
+                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                    # If there's an error fetching the profile, continue to the view
+                    pass
+            
+            # Validate pk if this is a detail action
+            pk = kwargs.get('pk')
+            if pk and self.action not in ['list', 'create']:
+                try:
+                    # Check if transaction exists and user has access to it
+                    # This will raise Transaction.DoesNotExist if not found
+                    transaction = self.get_queryset().get(pk=pk)
+                except (Transaction.DoesNotExist, ValueError):
+                    # If transaction doesn't exist or pk is invalid, render 404 page for HTML
+                    # or return a 404 response for API
+                    if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                        from django.shortcuts import render
+                        messages.error(request, f"Transaction with ID {pk} not found.")
+                        return render(request, '404.html', status=404)
+                    from django.http import Http404
+                    raise Http404(f"No Transaction found matching the ID '{pk}'")
+                    
+            return super().dispatch(request, *args, **kwargs)
+            
+        except Http404:
+            # Explicitly handle Http404
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                from django.shortcuts import render
+                return render(request, '404.html', status=404)
+            # For API requests, DRF will convert this to a proper 404 response
+            raise
     
     def get_queryset(self):
         """
@@ -1111,48 +1156,84 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
     model = Transaction
     template_name = 'transactions/detail.html'
     context_object_name = 'transaction'
+    
+    def get_object(self, queryset=None):
+        """
+        Override get_object to handle the case where a transaction with the ID doesn't exist
+        """
+        if queryset is None:
+            queryset = self.get_queryset()
+        
+        pk = self.kwargs.get('pk')
+        
+        try:
+            # Get the single item from the filtered queryset
+            obj = queryset.get(pk=pk)
+            return obj
+        except (Transaction.DoesNotExist, ValueError):
+            # If the object doesn't exist or pk is invalid, render 404 page
+            from django.http import Http404
+            raise Http404(f"No Transaction found matching the ID '{pk}'")
 
     def dispatch(self, request, *args, **kwargs):
-        # Check if user's active profile is an investor
-        active_profile_id = request.session.get('active_business_profile_id')
-        
-        if active_profile_id:
-            try:
-                # Get the active business profile
-                from ..models import UserBusinessProfile
-                active_business_profile = UserBusinessProfile.objects.select_related(
-                    'business_profile'
-                ).get(
-                    id=active_profile_id,
-                    user=request.user
-                )
-                
-                # If user's active profile is an investor, redirect to investor transaction dashboard
-                if active_business_profile.business_profile.is_investor():
-                    # Get the transaction ID from kwargs
-                    pk = kwargs.get('pk')
-                    if pk:
-                        # Check if user has access to this transaction as an investor
-                        from ..models import TransactionAccess
-                        has_access = TransactionAccess.objects.filter(
-                            transaction_id=pk,
-                            investor=active_business_profile.business_profile,
-                            invitation_accepted=True
-                        ).exists()
-                        
-                        if has_access:
-                            # Redirect to investor view of this specific transaction
-                            messages.info(request, "You've been redirected to the investor view of this transaction.")
-                            return redirect('investor-transaction-detail', pk=pk)
+        try:
+            # Check if user's active profile is an investor
+            active_profile_id = request.session.get('active_business_profile_id')
+            
+            if active_profile_id:
+                try:
+                    # Get the active business profile
+                    from ..models import UserBusinessProfile
+                    active_business_profile = UserBusinessProfile.objects.select_related(
+                        'business_profile'
+                    ).get(
+                        id=active_profile_id,
+                        user=request.user
+                    )
                     
-                    # If no transaction ID or no access, redirect to general investor dashboard
-                    messages.info(request, "Investor profiles cannot access the startup transaction pages. You've been redirected to the investor transaction dashboard.")
-                    return redirect('investor-transaction-dashboard')
-            except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
-                # If there's an error fetching the profile, continue to the view
-                pass
-                
-        return super().dispatch(request, *args, **kwargs)
+                    # If user's active profile is an investor, redirect to investor transaction dashboard
+                    if active_business_profile.business_profile.is_investor():
+                        # Get the transaction ID from kwargs
+                        pk = kwargs.get('pk')
+                        if pk:
+                            # Check if user has access to this transaction as an investor
+                            from ..models import TransactionAccess
+                            has_access = TransactionAccess.objects.filter(
+                                transaction_id=pk,
+                                investor=active_business_profile.business_profile,
+                                invitation_accepted=True
+                            ).exists()
+                            
+                            if has_access:
+                                # Redirect to investor view of this specific transaction
+                                messages.info(request, "You've been redirected to the investor view of this transaction.")
+                                return redirect('investor-transaction-detail', pk=pk)
+                        
+                        # If no transaction ID or no access, redirect to general investor dashboard
+                        messages.info(request, "Investor profiles cannot access the startup transaction pages. You've been redirected to the investor transaction dashboard.")
+                        return redirect('investor-transaction-dashboard')
+                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                    # If there's an error fetching the profile, continue to the view
+                    pass
+                    
+            # Validate transaction ID before proceeding
+            pk = kwargs.get('pk')
+            if pk:
+                try:
+                    # Just check if the transaction exists and is accessible to this user
+                    # If this fails, it will raise Transaction.DoesNotExist which we'll catch
+                    transaction = self.get_queryset().get(pk=pk)
+                except (Transaction.DoesNotExist, ValueError):
+                    # If transaction doesn't exist or ID is invalid, raise 404
+                    from django.http import Http404
+                    raise Http404(f"No Transaction found matching the ID '{pk}'")
+                    
+            return super().dispatch(request, *args, **kwargs)
+            
+        except Http404:
+            # Explicitly handle Http404 to ensure it returns a 404 response
+            from django.shortcuts import render
+            return render(request, '404.html', status=404)
 
     def get_queryset(self):
         """
@@ -1303,36 +1384,78 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
     list_template_name = 'transactions/investor/list.html'
     renderer_classes = [JSONRenderer, TemplateHTMLRenderer]
 
+    def dispatch(self, request, *args, **kwargs):
+        try:
+            # Validate pk if this is a detail action
+            pk = kwargs.get('pk')
+            if pk and self.action != 'list':
+                try:
+                    # Just validate the ID format before continuing
+                    # The actual object retrieval is handled in get_object
+                    if not pk.isdigit():
+                        raise ValueError("Invalid transaction ID format")
+                except (ValueError, AttributeError) as e:
+                    # If the ID isn't valid, return 404
+                    if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                        messages.error(request, "Transaction not found.")
+                        return redirect('investor-transaction-dashboard')
+                    from django.http import Http404
+                    raise Http404(f"No Transaction found matching the ID '{pk}'")
+                    
+            return super().dispatch(request, *args, **kwargs)
+        
+        except Http404:
+            # Handle Http404 exceptions
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, "Transaction not found or you don't have access to it.")
+                return redirect('investor-transaction-dashboard')
+            # For API requests, let DRF handle it
+            raise
+
     def get_queryset(self):
+        """Filter transactions based on user's investor profile access permissions"""
+        # Get active business profile for this user
+        from ..models import UserBusinessProfile
+        user_business_profile = UserBusinessProfile.objects.filter(
+            user=self.request.user,
+            is_active=True
+        ).select_related('business_profile').first()
+        
+        # If user has an active investor profile, show transactions they have access to
+        if user_business_profile and user_business_profile.business_profile.is_investor():
+            return Transaction.objects.filter(
+                access_permissions__investor=user_business_profile.business_profile,
+                access_permissions__invitation_accepted=True
+            ).distinct()
+        return Transaction.objects.none()
+    
+    def get_object(self):
         """
-        Filter transactions based on user's investor profile access permissions
+        Override get_object to handle the case where a transaction with the ID doesn't exist
         """
-        user = self.request.user
-        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+        queryset = self.filter_queryset(self.get_queryset())
         
-        if not user_business_profile or not user_business_profile.business_profile.is_investor():
-            logger.warning(f"User {user.email} is not an investor but attempting to access investor transactions")
-            return Transaction.objects.none()
+        pk = self.kwargs.get('pk')
         
-        investor_profile = user_business_profile.business_profile
-        
-        # Get transactions where this investor has been granted access and accepted the invitation
-        queryset = Transaction.objects.filter(
-            access_permissions__investor=investor_profile,
-            access_permissions__invitation_accepted=True
-        ).order_by('-created_at').distinct()
-        
-        logger.info(f"Found {queryset.count()} transactions for investor {user.email}")
-        return queryset.select_related('startup')
+        try:
+            # Get the single item from the filtered queryset
+            obj = queryset.get(pk=pk)
+            return obj
+        except (Transaction.DoesNotExist, ValueError):
+            # If the object doesn't exist or pk is invalid, render 404 page
+            from django.http import Http404
+            raise Http404(f"No Transaction found matching the ID '{pk}'")
     
     def get_renderer_context(self):
+        """
+        Add common template context variables
+        """
         context = super().get_renderer_context()
-        if isinstance(self.request.accepted_renderer, TemplateHTMLRenderer):
-            context['page_title'] = 'Transactions'
-            context['menu_active'] = 'investor_transactions'
+        context['menu_active'] = 'investor_transactions'
         return context
     
     def list(self, request, *args, **kwargs):
+        """List transactions accessible to the current investor"""
         queryset = self.get_queryset()
         
         if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
@@ -1346,63 +1469,71 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
         return Response(serializer.data)
     
     def retrieve(self, request, *args, **kwargs):
-        instance = self.get_object()
-        
-        if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-            # Get access permissions for this user
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            if user_business_profile and user_business_profile.business_profile:
-                transaction_access = TransactionAccess.objects.filter(
-                    transaction=instance,
-                    investor=user_business_profile.business_profile
-                ).first()
-            else:
-                transaction_access = None
-                
-            # Get transaction documents, organized by folders
-            documents = TransactionDocument.objects.filter(
-                transaction=instance,
-                is_latest=True  # Only get latest versions
-            ).select_related('document').order_by('document__is_folder', 'document__document_name')
+        try:
+            instance = self.get_object()
             
-            # Organize documents into folder structure
-            root_documents = []
-            folder_documents = {}
-            
-            for doc in documents:
-                if doc.document.parent is None:
-                    root_documents.append(doc)
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                # Get access permissions for this user
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if user_business_profile and user_business_profile.business_profile:
+                    transaction_access = TransactionAccess.objects.filter(
+                        transaction=instance,
+                        investor=user_business_profile.business_profile
+                    ).first()
                 else:
-                    parent_id = str(doc.document.parent.id)
-                    if parent_id not in folder_documents:
-                        folder_documents[parent_id] = []
-                    folder_documents[parent_id].append(doc)
+                    transaction_access = None
+                    
+                # Get transaction documents, organized by folders
+                documents = TransactionDocument.objects.filter(
+                    transaction=instance,
+                    is_latest=True  # Only get latest versions
+                ).select_related('document').order_by('document__is_folder', 'document__document_name')
+                
+                # Organize documents into folder structure
+                root_documents = []
+                folder_documents = {}
+                
+                for doc in documents:
+                    if doc.document.parent is None:
+                        root_documents.append(doc)
+                    else:
+                        parent_id = str(doc.document.parent.id)
+                        if parent_id not in folder_documents:
+                            folder_documents[parent_id] = []
+                        folder_documents[parent_id].append(doc)
+                
+                # Check investor KYC and profile completion status
+                investor_kyc_complete = request.user.has_completed_kyc
+                
+                # Check if investor profile is complete
+                investor_profile_complete = False
+                if user_business_profile and user_business_profile.business_profile:
+                    investor_profile = user_business_profile.business_profile
+                    if (investor_profile.company_name and 
+                        investor_profile.address and 
+                        investor_profile.user_profile_type == investor_profile.UserProfileType.INVESTOR.value):
+                        investor_profile_complete = True
+                
+                return render(request, self.template_name, {
+                    'transaction': instance,
+                    'access': transaction_access,
+                    'root_documents': root_documents,
+                    'folder_documents': folder_documents,
+                    'investor_kyc_complete': investor_kyc_complete,
+                    'investor_profile_complete': investor_profile_complete,
+                    'page_title': instance.startup.company_name,
+                    'menu_active': 'investor_transactions'
+                })
             
-            # Check investor KYC and profile completion status
-            investor_kyc_complete = request.user.has_completed_kyc
-            
-            # Check if investor profile is complete
-            investor_profile_complete = False
-            if user_business_profile and user_business_profile.business_profile:
-                investor_profile = user_business_profile.business_profile
-                if (investor_profile.company_name and 
-                    investor_profile.address and 
-                    investor_profile.user_profile_type == investor_profile.UserProfileType.INVESTOR.value):
-                    investor_profile_complete = True
-            
-            return render(request, self.template_name, {
-                'transaction': instance,
-                'access': transaction_access,
-                'root_documents': root_documents,
-                'folder_documents': folder_documents,
-                'investor_kyc_complete': investor_kyc_complete,
-                'investor_profile_complete': investor_profile_complete,
-                'page_title': instance.startup.company_name,
-                'menu_active': 'investor_transactions'
-            })
-        
-        serializer = self.get_serializer(instance)
-        return Response(serializer.data)
+            serializer = self.get_serializer(instance)
+            return Response(serializer.data)
+        except Http404:
+            # Properly handle 404 errors
+            if isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Transaction not found or you do not have access to it.')
+                return redirect('investor-transaction-dashboard')
+            return Response({'error': 'Transaction not found or you do not have access to it.'}, 
+                            status=status.HTTP_404_NOT_FOUND)
     
     @action(detail=True, methods=['post'])
     def accept_invitation(self, request, pk=None):

@@ -1009,7 +1009,7 @@ $(function () {
                                               version.version_number
                                             }</span>
                                             <div class="text-muted small">by ${
-                                              version.uploaded_by
+                                              version.uploaded_by_name || `User #${version.uploaded_by}` || 'Unknown user'
                                             }</div>
                                         </div>
                                     </div>

@@ -121,7 +121,7 @@ def user_list(request):
         'pending_invitations': pending_invitations,
         'role_filter': role_filter,
         'search_query': search_query,
-        'user_roles': UserBusinessProfile.UserRole.choices,
+        'user_roles': [(role, name) for role, name in UserBusinessProfile.UserRole.choices if role != UserBusinessProfile.UserRole.ADMIN],
         'is_editor': is_editor,
         'is_owner': is_owner,
         'business_profile': business_profile,
@@ -191,6 +191,10 @@ def invite_user(request):
     # Validate role
     if role not in [r[0] for r in UserBusinessProfile.UserRole.choices]:
         return JsonResponse({'error': 'Invalid role'}, status=400)
+    
+    # Prevent assigning admin role
+    if role == UserBusinessProfile.UserRole.ADMIN:
+        return JsonResponse({'error': 'Cannot assign admin role'}, status=403)
     
     # Check if user already exists in the system
     existing_user = CustomUser.objects.filter(email=email).first()
@@ -407,6 +411,10 @@ def update_user_role(request, user_id):
     # Validate role
     if new_role not in [r[0] for r in UserBusinessProfile.UserRole.choices]:
         return JsonResponse({'error': 'Invalid role'}, status=400)
+    
+    # Prevent assigning admin role
+    if new_role == UserBusinessProfile.UserRole.ADMIN:
+        return JsonResponse({'error': 'Cannot assign admin role'}, status=403)
     
     # Update role
     target_user_profile.role = new_role

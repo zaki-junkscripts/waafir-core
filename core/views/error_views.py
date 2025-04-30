@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.urls import resolve, Resolver404
 
 def custom_404_view(request, exception=None):
     """
@@ -11,7 +12,17 @@ def custom_404_view(request, exception=None):
     Returns:
         HttpResponse: Rendered 404 template with status 404
     """
-    return render(request, '404.html', status=404)
+    # Check if the URL matches any known pattern
+    try:
+        resolver = resolve(request.path_info)
+        # If this is our catch-all pattern and not another valid URL, show 404
+        if resolver.url_name == 'catch_all':
+            return render(request, '404.html', status=404)
+        # Otherwise, let normal view processing continue
+        return resolver.func(request)
+    except Resolver404:
+        # If URL doesn't match any pattern, it's a genuine 404
+        return render(request, '404.html', status=404)
 
 def custom_500_view(request, *args, **kwargs):
     """

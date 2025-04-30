@@ -309,7 +309,7 @@ function showVersionHistory(documentId) {
                                 <td>v${version.version_number}</td>
                                 <td>${formatDate(version.upload_timestamp)}</td>
                                 <td>${formatFileSize(version.size)}</td>
-                                <td>${version.uploaded_by_name || 'Unknown user'}</td>
+                                <td>${version.uploaded_by_name || (version.uploaded_by ? `User #${version.uploaded_by}` : 'Unknown user')}</td>
                                 <td>
                                     ${version.is_current ? 
                                         '<span class="badge bg-success">Current</span>' : 
