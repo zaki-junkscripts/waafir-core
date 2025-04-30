@@ -1,0 +1,436 @@
+.inline-group {
+    margin-bottom: 2rem;
+}
+
+.inline-group h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: #333;
+}
+
+.inline-related table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.inline-related th {
+    background-color: #f8f9fa;
+    padding: 12px 15px;
+    font-weight: 600;
+    border-bottom: 2px solid #dee2e6;
+    text-align: left;
+}
+
+.inline-related td {
+    padding: 12px 15px;
+    border-bottom: 1px solid #dee2e6;
+    vertical-align: middle;
+}
+
+.inline-related tr:hover {
+    background-color: rgba(0,0,0,0.02);
+}
+
+/* Make the user dropdown more compact */
+.field-user select {
+    width: 100%;
+    max-width: 250px;
+}
+
+/* Make the role dropdown more compact */
+.field-role select {
+    width: 100%;
+    max-width: 150px;
+}
+
+/* Style the checkmarks */
+.field-is_staff_display,
+.field-is_active_display {
+    text-align: center;
+}
+
+/* Hide the help text icon */
+.help-tooltip {
+    display: none !important;
+}
+
+:root {
+    --primary: #012B28;
+    --primary-light: #023d39;
+    --primary-dark: #001a18;
+    --accent: #EBB42C;
+    --accent-light: #f0c251;
+    --accent-dark: #d6a01b;
+}
+
+/* Navbar styling */
+.navbar-dark {
+    background-color: var(--primary) !important;
+}
+
+/* Sidebar styling */
+.sidebar-dark-primary {
+    background-color: var(--primary) !important;
+}
+
+.sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link.active {
+    background-color: var(--accent) !important;
+    color: var(--primary) !important;
+}
+
+/* Button styling */
+.btn-primary {
+    background-color: var(--primary) !important;
+    border-color: var(--primary) !important;
+}
+
+.btn-primary:hover {
+    background-color: var(--primary-dark) !important;
+    border-color: var(--primary-dark) !important;
+}
+
+/* Link colors - more specific to avoid affecting buttons */
+a:not(.btn) {
+    color: var(--accent) !important;
+}
+
+a:not(.btn):hover {
+    color: var(--accent-dark) !important;
+}
+
+/* Card and box headers */
+.card-primary:not(.card-outline) > .card-header {
+    background-color: var(--primary);
+}
+
+/* Form controls */
+.form-control:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 0.2rem rgba(235, 180, 44, 0.25);
+}
+
+/* Table headers */
+.table thead th {
+    background-color: var(--primary);
+    color: white;
+}
+
+/* Selected rows */
+.table-hover tbody tr:hover {
+    background-color: rgba(1, 43, 40, 0.075);
+}
+
+/* Pagination */
+.page-item.active .page-link {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.page-link {
+    color: var(--primary);
+}
+
+.page-link:hover {
+    color: var(--primary-dark);
+}
+
+/* Action buttons */
+.btn-outline-primary {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.btn-outline-primary:hover {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+/* Update Select2 highlighted selectable option to use accent color */
+.select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+    background-color: var(--accent) !important;
+}
+
+/* Custom breadcrumb styling */
+.breadcrumb-item a {
+    color: var(--accent);
+}
+
+.breadcrumb-item a:hover {
+    color: var(--accent-dark);
+}
+
+/* Dashboard cards */
+.info-box {
+    border-left: 5px solid var(--primary);
+}
+
+.info-box:hover {
+    border-left-color: var(--accent);
+} 
+
+ .storage-dashboard {
+    margin: 30px 0;
+  }
+  
+  .storage-dashboard-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+  
+  .storage-dashboard-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--primary);
+    margin: 0;
+    display: flex;
+    align-items: center;
+  }
+  
+  .storage-dashboard-title i {
+    margin-right: 10px;
+    font-size: 1.8rem;
+  }
+  
+  .storage-dashboard-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  
+  .storage-search {
+    position: relative;
+  }
+  
+  .storage-search input {
+    padding: 8px 15px 8px 35px;
+    border-radius: 20px;
+    border: 1px solid #ddd;
+    width: 250px;
+    font-size: 0.9rem;
+  }
+  
+  .storage-search i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #aaa;
+  }
+  
+  .storage-list {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+  }
+  
+  .storage-list-header {
+    background: var(--primary);
+    color: #fff;
+    padding: 15px 20px;
+    display: grid;
+    grid-template-columns: 1fr 200px;
+    font-weight: 700;
+  }
+  
+  .storage-list-header div {
+    color: var(--accent, #fff);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-size: 0.95rem;
+  }
+  
+  .storage-items {
+    max-height: 600px;
+    overflow-y: auto;
+  }
+  
+  .storage-item {
+    display: grid;
+    grid-template-columns: 1fr 200px;
+    padding: 15px 20px;
+    border-bottom: 1px solid #eee;
+    transition: background 0.2s;
+    align-items: center;
+  }
+  
+  .storage-item:hover {
+    background: rgba(var(--primary-rgb), 0.05);
+  }
+  
+  .storage-item:last-child {
+    border-bottom: none;
+  }
+  
+  .storage-name {
+    font-weight: 500;
+    color: #333;
+    display: flex;
+    align-items: center;
+  }
+  
+  .storage-name i {
+    color: var(--primary);
+    margin-right: 10px;
+    font-size: 1.1rem;
+  }
+  
+  .storage-value {
+    font-family: var(--font-monospace, monospace);
+    font-weight: 600;
+    color: var(--primary);
+    text-align: right;
+  }
+  
+  .pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+    gap: 5px;
+  }
+  
+  .pagination-item {
+    width: 35px;
+    height: 35px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    background: #fff;
+    border: 1px solid #ddd;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  
+  .pagination-item:hover {
+    background: rgba(var(--primary-rgb), 0.1);
+    border-color: var(--primary);
+  }
+  
+  .pagination-item.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  
+  .empty-dashboard {
+    background: #fff;
+    border-radius: 10px;
+    padding: 40px;
+    text-align: center;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  }
+  
+  .empty-icon {
+    font-size: 3rem;
+    color: var(--primary);
+    opacity: 0.5;
+    margin-bottom: 20px;
+  }
+  
+  .empty-text {
+    font-size: 1.2rem;
+    color: #6c757d;
+    margin-bottom: 10px;
+  }
+  
+  .empty-subtext {
+    color: #adb5bd;
+  }
+  
+  /* For smaller screens */
+  @media (max-width: 768px) {
+    .storage-list-header,
+    .storage-item {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    
+    .storage-value {
+      text-align: left;
+    }
+  }
+
+/* Hide "Save and add another" and "Save and continue" buttons */
+.form-group input[name="_addanother"],
+.form-group input[name="_continue"] {
+    display: none !important;
+}
+
+/* Style the Account Users table */
+
+.add-related, .view-related, .change-related {
+    display: none;
+}
+
+.inline-deletelink {
+    color: #fff !important;
+}
+
+/* Style checkboxes and radio buttons with primary color */
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--primary) !important;
+}
+
+/* Style for disabled state */
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+    opacity: 0.6;
+}
+
+.brand-link .brand-image {
+    float: none;
+    line-height: .8; 
+    margin-left: 0px;
+    margin-right: .5rem;
+    margin-top: -3px;
+    max-height: 33px;
+    width: auto;
+    opacity: 1 !important;
+}
+
+.brand-image.elevation-3 {
+    box-shadow: none !important;
+}
+
+/* Make user name links wrap to next line */
+.d-block {
+    white-space: normal !important;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    max-width: 100%;
+    line-height: 1.3;
+}
+
+.dropdown-menu .dropdown-item:hover,
+.dropdown-menu .dropdown-item:focus,
+.dropdown-menu .dropdown-item.active {
+    background-color: var(--accent) !important;
+    color: #fff !important;
+}
+
+.dropdown-menu .dropdown-item {
+    color: var(--primary) !important;
+}
+
+/* Hide Add User button */
+.model-customuser .addlink,
+a[href$="/core/customuser/add/"] {
+    display: none !important;
+}
+
+.select2-results__option--highlighted {
+    background-color: var(--accent) !important;
+    color: #fff !important;
+}
