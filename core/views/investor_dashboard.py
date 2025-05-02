@@ -8,6 +8,8 @@ from datetime import timedelta
 from decimal import Decimal
 import random
 import json
+from django.contrib.auth.decorators import login_required
+from django.urls import reverse
 
 from core.models import (
     Transaction, BusinessProfile, TransactionAccess, 
@@ -224,3 +226,187 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
             })
         
         return context 
+
+@login_required
+def investor_transaction_detail(request, pk):
+    """
+    Function-based view to handle investor transaction detail requests.
+    This is a simplified version that acts as a bridge to the ViewSet
+    to fix the request parameter issue.
+    """
+    from django.contrib import messages
+    from django.shortcuts import redirect, render
+    from django.contrib.auth.decorators import login_required
+    from django.urls import reverse
+    from core.models import Transaction, TransactionAccess, TransactionDocument, UserBusinessProfile
+    
+    try:
+        # Get the transaction
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        
+        if not user_business_profile or not user_business_profile.business_profile.is_investor():
+            messages.error(request, "You don't have permission to view this transaction.")
+            return redirect('investor-transaction-dashboard')
+        
+        investor_profile = user_business_profile.business_profile
+        
+        # Check if user has access to this transaction
+        transaction = Transaction.objects.filter(
+            id=pk,
+            access_permissions__investor=investor_profile,
+            access_permissions__invitation_accepted=True
+        ).first()
+        
+        if not transaction:
+            messages.error(request, "Transaction not found or you don't have access to it.")
+            return redirect('investor-transaction-dashboard')
+        
+        # Get access permissions for this user
+        transaction_access = TransactionAccess.objects.filter(
+            transaction=transaction,
+            investor=investor_profile
+        ).first()
+        
+        # Get transaction documents, organized by folders
+        documents = TransactionDocument.objects.filter(
+            transaction=transaction,
+            is_latest=True  # Only get latest versions
+        ).select_related('document').order_by('document__is_folder', 'document__document_name')
+        
+        # Organize documents into folder structure
+        root_documents = []
+        folder_documents = {}
+        
+        for doc in documents:
+            if doc.document.parent is None:
+                root_documents.append(doc)
+            else:
+                parent_id = str(doc.document.parent.id)
+                if parent_id not in folder_documents:
+                    folder_documents[parent_id] = []
+                folder_documents[parent_id].append(doc)
+        
+        # Check investor KYC and profile completion status
+        investor_kyc_complete = request.user.has_completed_kyc
+        
+        # Check if investor profile is complete
+        investor_profile_complete = False
+        if investor_profile:
+            if (investor_profile.company_name and 
+                investor_profile.address and 
+                investor_profile.user_profile_type == investor_profile.UserProfileType.INVESTOR.value):
+                investor_profile_complete = True
+        
+        return render(request, 'transactions/investor/detail.html', {
+            'transaction': transaction,
+            'access': transaction_access,
+            'root_documents': root_documents,
+            'folder_documents': folder_documents,
+            'investor_kyc_complete': investor_kyc_complete,
+            'investor_profile_complete': investor_profile_complete,
+            'page_title': transaction.startup.company_name,
+            'menu_active': 'investor_transactions'
+        })
+        
+    except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.exception(f"Error in investor_transaction_detail: {str(e)}")
+        messages.error(request, f"An error occurred: {str(e)}")
+        return redirect('investor-transaction-dashboard') 
+
+@login_required
+def investor_transaction_list(request):
+    """View function for listing all transactions accessible to the current investor"""
+    from django.shortcuts import render
+    from core.models import Transaction, UserBusinessProfile
+
+    # Get active business profile for this user
+    user_business_profile = UserBusinessProfile.objects.filter(
+        user=request.user
+    ).select_related('business_profile').first()
+    
+    # If user has an active investor profile, show transactions they have access to
+    if user_business_profile and user_business_profile.business_profile.is_investor():
+        transactions = Transaction.objects.filter(
+            access_permissions__investor=user_business_profile.business_profile,
+            access_permissions__invitation_accepted=True
+        ).distinct()
+    else:
+        transactions = Transaction.objects.none()
+    
+    return render(request, 'transactions/investor/list.html', {
+        'transactions': transactions,
+        'page_title': 'My Transactions',
+        'menu_active': 'investor_transactions'
+    }) 
+
+@login_required
+def investor_accept_invitation(request, pk):
+    """
+    Function-based view to handle investor transaction invitation acceptance.
+    This replaces the problematic ViewSet approach that was missing the request parameter.
+    """
+    from django.contrib import messages
+    from django.shortcuts import redirect, render, get_object_or_404
+    from core.models import Transaction, TransactionAccess
+    import logging
+    
+    logger = logging.getLogger(__name__)
+    logger.info(f"investor_accept_invitation called with pk={pk}")
+    logger.info(f"Request method: {request.method}")
+    logger.info(f"User: {request.user.email}")
+    logger.info(f"Path: {request.path}")
+    
+    try:
+        # Convert pk to int if it's a string (just to be safe)
+        if isinstance(pk, str) and pk.isdigit():
+            pk = int(pk)
+        
+        # Get the transaction
+        transaction = get_object_or_404(Transaction, pk=pk)
+        logger.info(f"Found transaction: {transaction.id} - {transaction.startup.company_name}")
+        
+        # If this is a GET request, show the accept invitation form
+        if request.method == 'GET':
+            from django.middleware.csrf import get_token
+            csrf_token = get_token(request)
+            logger.info(f"Rendering accept_invitation.html template for transaction {pk}")
+            return render(request, 'transactions/investor/accept_invitation.html', {
+                'transaction': transaction,
+                'csrf_token': csrf_token,
+            })
+        
+        # Get the user's investor business profile
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        
+        if not user_business_profile or not user_business_profile.business_profile.is_investor():
+            logger.warning(f"User {request.user.email} does not have an investor profile")
+            messages.error(request, "You need an investor profile to accept this invitation.")
+            return redirect('investor-transaction-dashboard')
+        
+        # Find the pending invitation
+        access = TransactionAccess.objects.filter(
+            transaction=transaction,
+            email=request.user.email,
+            invitation_accepted=False
+        ).first()
+        
+        if not access:
+            logger.warning(f"No pending invitation found for user {request.user.email} and transaction {pk}")
+            messages.error(request, 'No pending invitation found for this transaction.')
+            return redirect('investor-transaction-dashboard')
+        
+        # Update access record
+        logger.info(f"Accepting invitation for user {request.user.email} and transaction {pk}")
+        access.investor = user_business_profile.business_profile
+        access.invitation_accepted = True
+        access.save()
+        
+        messages.success(request, 'You have successfully accepted the invitation to this transaction.')
+        return redirect('investor-transaction-detail', pk=transaction.pk)
+        
+    except Exception as e:
+        logger.exception(f"Error in investor_accept_invitation: {str(e)}")
+        messages.error(request, f'An error occurred: {str(e)}')
+        return redirect('investor-transaction-dashboard') 

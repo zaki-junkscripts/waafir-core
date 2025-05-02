@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Accept Transaction Invitation{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">Accept Transaction Invitation</h4>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-4">
+                        <img src="{% static 'assets/images/illustrations/invitation.svg' %}" alt="Accept Invitation" class="img-fluid mb-3" style="max-width: 150px;">
+                        <h5>Invitation to join transaction</h5>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <p class="mb-1"><strong>Transaction ID:</strong> {{ transaction.id }}</p>
+                        <p class="mb-1"><strong>Name:</strong> {{ transaction.name }}</p>
+                        <p class="mb-1"><strong>Startup:</strong> {{ transaction.startup.company_name }}</p>
+                        <p class="mb-0"><strong>Description:</strong> {{ transaction.description|default:"No description provided" }}</p>
+                    </div>
+                    
+                    <p class="text-center">
+                        By accepting this invitation, you'll gain access to transaction documents and data.
+                    </p>
+                    
+                    <form method="post" action="{% url 'investor-transaction-accept' pk=transaction.id %}">
+                        {% csrf_token %}
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-circle me-2"></i> Accept Invitation
+                            </button>
+                            <a href="{% url 'investor-transaction-dashboard' %}" class="btn btn-outline-secondary">
+                                <i class="bi bi-x-circle me-2"></i> Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

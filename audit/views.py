@@ -16,6 +16,8 @@ from django.contrib.auth.mixins import AccessMixin
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from django.contrib import messages
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
 
 # Create your views here.
 
@@ -319,6 +321,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         except (json.JSONDecodeError, AttributeError) as e:
             return f"Changes not available for {log_entry.content_type.model} #{log_entry.object_id}"
 
+    @method_decorator(csrf_protect)
     def list(self, request):
         queryset = self.filter_queryset(self.get_queryset())
         page = self.paginate_queryset(queryset)

@@ -70,64 +70,23 @@
                     <div class="col-12">
                         <div class="p-3 border rounded-3">
                             <p class="text-muted mb-1">Progress</p>
-                            
-                            <!-- Calculate total commitment -->
-                            {% with total_commitment=0 %}
-                                {% for c in transaction.commitments.all %}
-                                    {% with total_commitment=total_commitment|add:c.amount %}
-                                        {% if forloop.last %}
-                                            <!-- Calculate progress with the final sum -->
-                                            {% with commitment=total_commitment|to_float %}
-                                                {% with target=transaction.target_size|to_float %}
-                                                    {% with calculated_percentage=commitment|divide:target|multiply:100|floatformat:0 %}
-                                                        
-                                                        {% if commitment > target %}
-                                                            <!-- Case: Commitments exceed target size -->
-                                                            <div class="d-flex align-items-center">
-                                                                <div class="progress flex-grow-1" style="height: 10px">
-                                                                    <div class="progress-bar bg-success" role="progressbar" style="width: 100%" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"></div>
-                                                                </div>
-                                                                <span class="badge bg-success ms-2 px-2 py-1" data-bs-toggle="tooltip" title="Exceeded target">+{{ transaction.currency }} {{ commitment|subtract:target|floatformat:2|intcomma }}</span>
-                                                            </div>
-                                                            <small class="text-muted mt-2 d-block">
-                                                                <span class="text-success fw-medium">{{ total_commitment|floatformat:2|intcomma }}</span> of {{ transaction.target_size|floatformat:2|intcomma }} {{ transaction.currency }} 
-                                                                <span class="text-success">({{ calculated_percentage }}%)</span>
-                                                            </small>
-                                                        {% else %}
-                                                            <!-- Case: Commitments within target size -->
-                                                            <div class="progress" style="height: 10px">
-                                                                <div class="progress-bar bg-success" role="progressbar" 
-                                                                     style="width: {{ calculated_percentage }}%" 
-                                                                     aria-valuenow="{{ calculated_percentage }}" 
-                                                                     aria-valuemin="0" 
-                                                                     aria-valuemax="100"></div>
-                                                            </div>
-                                                            <small class="text-muted mt-2 d-block">
-                                                                {{ total_commitment|floatformat:2|intcomma }} of {{ transaction.target_size|floatformat:2|intcomma }} {{ transaction.currency }}
-                                                                ({{ calculated_percentage }}%)
-                                                            </small>
-                                                        {% endif %}
-                                                        
-                                                    {% endwith %}
-                                                {% endwith %}
-                                            {% endwith %}
-                                        {% endif %}
-                                    {% endwith %}
-                                {% empty %}
-                                    <!-- No commitments case -->
-                                    <div class="progress" style="height: 10px">
-                                        <div class="progress-bar bg-success" role="progressbar" 
-                                            style="width: 0%" 
-                                            aria-valuenow="0" 
-                                            aria-valuemin="0" 
-                                            aria-valuemax="100"></div>
-                                    </div>
-                                    <small class="text-muted mt-2 d-block">
-                                        0.00 of {{ transaction.target_size|floatformat:2|intcomma }} {{ transaction.currency }}
-                                        (0%)
-                                    </small>
-                                {% endfor %}
-                            {% endwith %}
+
+                            <!-- Using pre-calculated total_commitment_size from the transaction model -->
+                            <div style="margin-bottom: 10px;">
+                                <div class="progress" style="height: 10px">
+                                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress_percentage }}%" aria-valuenow="{{ progress_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                            </div>
+                            <div class="text-muted mt-2">
+                                {{ transaction.currency }} {{ transaction.total_commitment_size|floatformat:2|intcomma }} of {{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}
+                                {% with precise_percentage=transaction.total_commitment_size|to_float|divide:transaction.target_size|to_float|multiply:100 %}
+                                    {% if precise_percentage < 1 and precise_percentage > 0 %}
+                                        ({{ precise_percentage|floatformat:2 }}%)
+                                    {% else %}
+                                        ({{ progress_percentage }}%)
+                                    {% endif %}
+                                {% endwith %}
+                            </div>
                         </div>
                     </div>
                 </div>

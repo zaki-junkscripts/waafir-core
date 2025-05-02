@@ -135,11 +135,13 @@ def actual_dashboard_view(request):
         # Get document count
         document_count = Document.get_active_document_count(user_business_profile.business_profile)
 
-        # Get NDA count - count users who have signed NDAs
-        nda_count = UserBusinessProfile.objects.filter(
+        # Get NDA count - count users who have signed NDAs, excluding owners
+        nda_count_query = UserBusinessProfile.objects.filter(
             business_profile=user_business_profile.business_profile,
             user__nda_signed=True
-        ).count()
+        ).exclude(role='owner')  # Always exclude owners from NDA count
+            
+        nda_count = nda_count_query.count()
 
         context = {
             'user_business_profile': user_business_profile,

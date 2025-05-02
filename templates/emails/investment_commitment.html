@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta name="color-scheme" content="light">
+    <meta name="supported-color-schemes" content="light">
+    <title>Investment Commitment Confirmation</title>
+    <style type="text/css">
+        /* Reset styles */
+        body, html { 
+            margin: 0;
+            padding: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background-color: #f7f7ff;
+        }
+        
+        /* Ensure all email clients display correctly */
+        * {
+            -ms-text-size-adjust: 100%;
+            -webkit-text-size-adjust: 100%;
+        }
+        
+        /* Force Outlook to provide normal spacing between paragraphs */
+        p {
+            margin: 0 0 1em 0;
+        }
+        
+        /* Default table styling */
+        table {
+            border-spacing: 0;
+            border-collapse: collapse;
+            mso-table-lspace: 0pt;
+            mso-table-rspace: 0pt;
+        }
+        
+        /* Waafir theme colors */
+        .waafir-primary {
+            background-color: #012B28 !important;
+            color: #ffffff !important;
+        }
+        
+        .waafir-text {
+            color: #012B28 !important;
+        }
+        
+        .waafir-secondary-text {
+            color: #4c5258 !important;
+        }
+        
+        .waafir-button {
+            background-color: #012B28 !important;
+            color: #ffffff !important;
+            padding: 12px 24px !important;
+            text-decoration: none !important;
+            border-radius: 8px !important;
+            font-weight: bold !important;
+            display: inline-block !important;
+        }
+    </style>
+</head>
+<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f7f7ff; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
+    <!--[if mso]>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" align="center">
+    <tr>
+    <td>
+    <![endif]-->
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" width="100%" style="max-width: 600px; margin: auto; background-color: #ffffff;">
+        <!-- Header -->
+        <tr>
+            <td class="waafir-primary" style="padding: 40px 30px; background-color: #012B28; text-align: center;">
+                <h1 style="color: #ffffff; margin: 0; font-size: 24px;">Waafir</h1>
+            </td>
+        </tr>
+        
+        <!-- Main Content -->
+        <tr>
+            <td style="padding: 40px 30px;">
+                <h2 class="waafir-text" style="color: #012B28; margin-bottom: 20px; font-size: 20px;">Investment Commitment Confirmation</h2>
+                <p class="waafir-secondary-text" style="color: #4c5258; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">
+                    Hello {{ user.first_name }},
+                </p>
+                <p class="waafir-secondary-text" style="color: #4c5258; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">
+                    We are pleased to confirm your investment commitment has been successfully recorded.
+                </p>
+                
+                <!-- Investment Details Box -->
+                <div style="background-color: #f8f9fa; border-radius: 8px; padding: 20px; margin: 30px 0;">
+                    <h3 class="waafir-text" style="color: #012B28; margin-top: 0; margin-bottom: 15px;">Investment Details</h3>
+                    
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr>
+                            <td style="padding: 8px 0; color: #4c5258; font-weight: bold;">Investment ID:</td>
+                            <td style="padding: 8px 0; color: #4c5258;">{{ investment_id }}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px 0; color: #4c5258; font-weight: bold;">Amount:</td>
+                            <td style="padding: 8px 0; color: #4c5258;">{{ amount }}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px 0; color: #4c5258; font-weight: bold;">Date:</td>
+                            <td style="padding: 8px 0; color: #4c5258;">{{ commitment_date }}</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 8px 0; color: #4c5258; font-weight: bold;">Project:</td>
+                            <td style="padding: 8px 0; color: #4c5258;">{{ project_name }}</td>
+                        </tr>
+                    </table>
+                </div>
+                
+                <p class="waafir-secondary-text" style="color: #4c5258; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">
+                    The next steps in the investment process will be communicated to you separately.
+                </p>
+                
+                <div style="text-align: center; margin: 30px 0;">
+                    <!--[if mso]>
+                    <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{ investment_details_url }}" style="height:45px;v-text-anchor:middle;width:200px;" arcsize="10%" stroke="f" fillcolor="#012B28">
+                    <w:anchorlock/>
+                    <center>
+                    <![endif]-->
+                    <a href="{{ investment_details_url }}" class="waafir-button" style="display: inline-block; padding: 12px 24px; background-color: #012B28; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold;">View Investment Details</a>
+                    <!--[if mso]>
+                    </center>
+                    </v:roundrect>
+                    <![endif]-->
+                </div>
+                
+                <p class="waafir-secondary-text" style="color: #4c5258; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">
+                    If you have any questions about your investment, please contact our investment team.
+                </p>
+            </td>
+        </tr>
+        
+        <!-- Footer -->
+        <tr>
+            <td style="padding: 30px; background-color: #f8f9fa; text-align: center; border-top: 1px solid #e4e4e4;">
+                <p style="color: #6c757d; font-size: 14px; margin: 0;">
+                    Best regards,<br>The Waafir Team
+                </p>
+                <p style="color: #6c757d; font-size: 14px; margin: 10px 0 0;">
+                    &copy; {{ year }} Waafir. All rights reserved.
+                </p>
+            </td>
+        </tr>
+    </table>
+    <!--[if mso]>
+    </td>
+    </tr>
+    </table>
+    <![endif]-->
+</body>
+</html> 

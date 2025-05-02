@@ -33,11 +33,251 @@ from .views.transaction_views import (
     InvestorTransactionDashboardView,
 )
 from . import views
+from django.http import HttpResponse
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
+from django.utils.decorators import method_decorator
+from django.middleware import csrf
+from django.middleware.csrf import get_token
 
 # API Router
 router = DefaultRouter()
 router.register(r'transactions', TransactionViewSet, basename='transaction-api')
 router.register(r'investor-transactions', InvestorTransactionViewSet, basename='investor-transaction-api')
+
+# Create proper wrapper functions for InvestorTransactionViewSet
+def investor_document_preview(request, pk, document_id):
+    """
+    Custom wrapper for the preview_document action of InvestorTransactionViewSet.
+    This function creates a view that properly handles the request parameter.
+    """
+    # Create a function that will initialize the viewset with request
+    def create_view(request, *args, **kwargs):
+        # Instantiate the viewset with the request
+        viewset = InvestorTransactionViewSet(request=request)
+        # Configure the viewset
+        viewset.format_kwarg = None
+        viewset.args = args
+        viewset.kwargs = kwargs
+        # For the 'preview_document' action
+        return viewset.preview_document(request, *args, **kwargs)
+    
+    # Return the view function with the current request, pk and document_id
+    return create_view(request, pk=pk, document_id=document_id)
+
+def investor_document_download(request, pk, document_id):
+    """
+    Custom wrapper for the download_document action of InvestorTransactionViewSet.
+    This function creates a view that properly handles the request parameter.
+    """
+    # Create a function that will initialize the viewset with request
+    def create_view(request, *args, **kwargs):
+        # Instantiate the viewset with the request
+        viewset = InvestorTransactionViewSet(request=request)
+        # Configure the viewset
+        viewset.format_kwarg = None
+        viewset.args = args
+        viewset.kwargs = kwargs
+        # For the 'download_document' action
+        return viewset.download_document(request, *args, **kwargs)
+    
+    # Return the view function with the current request, pk and document_id
+    return create_view(request, pk=pk, document_id=document_id)
+
+def investor_request_document_version(request, pk):
+    """
+    Custom wrapper for the request_document_version action of InvestorTransactionViewSet.
+    This function creates a view that properly handles the request parameter.
+    """
+    # Create a function that will initialize the viewset with request
+    def create_view(request, *args, **kwargs):
+        # Instantiate the viewset with the request
+        viewset = InvestorTransactionViewSet(request=request)
+        # Configure the viewset
+        viewset.format_kwarg = None
+        viewset.args = args
+        viewset.kwargs = kwargs
+        # For the 'request_document_version' action
+        return viewset.request_document_version(request, *args, **kwargs)
+    
+    # Return the view function with the current request and pk
+    return create_view(request, pk=pk)
+
+def investor_add_commitment(request, pk):
+    """
+    Custom wrapper for the add_commitment action of InvestorTransactionViewSet.
+    This function creates a view that properly handles the request parameter.
+    """
+    # Create a function that will initialize the viewset with request
+    def create_view(request, *args, **kwargs):
+        # Instantiate the viewset with the request
+        viewset = InvestorTransactionViewSet(request=request)
+        # Configure the viewset
+        viewset.format_kwarg = None
+        viewset.args = args
+        viewset.kwargs = kwargs
+        # For the 'add_commitment' action
+        if request.method == 'POST':
+            return viewset.add_commitment(request, *args, **kwargs)
+        # For GET requests, just return the form
+        return viewset.retrieve(request, *args, **kwargs)
+    
+    # Return the view function with the current request and pk
+    return create_view(request, pk=pk)
+
+# Similarly, create wrapper functions for TransactionViewSet
+def transaction_list(request):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'list'
+    viewset.kwargs = {}
+    viewset.format_kwarg = None
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'list'})
+    return view(request)
+
+def transaction_create(request):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'create'
+    viewset.kwargs = {}
+    viewset.format_kwarg = None
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'create', 'post': 'create'})
+    return view(request)
+
+def transaction_update(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'update'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'update', 'post': 'update'})
+    return view(request, pk=pk)
+
+def transaction_deactivate(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'deactivate'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'post': 'deactivate'})
+    return view(request, pk=pk)
+
+def transaction_activate(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'activate'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'post': 'activate'})
+    return view(request, pk=pk)
+
+def transaction_add_documents(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'add_documents'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'post': 'add_documents'})
+    return view(request, pk=pk)
+
+def transaction_upload_documents(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'upload_documents'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'post': 'upload_documents'})
+    return view(request, pk=pk)
+
+def transaction_remove_document(request, pk, doc_id):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'remove_document'
+    viewset.kwargs = {'pk': pk, 'doc_id': doc_id}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'post': 'remove_document'})
+    return view(request, pk=pk, doc_id=doc_id)
+
+def transaction_preview_document(request, pk, document_id):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'preview_document'
+    viewset.kwargs = {'pk': pk, 'document_id': document_id}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'preview_document'})
+    return view(request, pk=pk, document_id=document_id)
+
+def transaction_search_investors(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'search_investors'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'search_investors'})
+    return view(request, pk=pk)
+
+def transaction_invite_investors(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'invite_investors'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'invite_investors', 'post': 'invite_investors'})
+    return view(request, pk=pk)
+
+def transaction_resend_invitation(request, pk, access_id):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'resend_invitation'
+    viewset.kwargs = {'pk': pk, 'access_id': access_id}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'post': 'resend_invitation'})
+    return view(request, pk=pk, access_id=access_id)
+
+def transaction_revoke_access(request, pk, access_id):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'revoke_access'
+    viewset.kwargs = {'pk': pk, 'access_id': access_id}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'post': 'revoke_access'})
+    return view(request, pk=pk, access_id=access_id)
 
 urlpatterns = [
     # Organization management
@@ -143,33 +383,54 @@ urlpatterns = [
     
     # Transaction URLs (HTML pages)
     path('transactions/', TransactionDashboardView.as_view(), name='transaction-dashboard'),
-    path('transactions/list/', TransactionViewSet.as_view({'get': 'list'}), name='transaction-list'),
-    path('transactions/<int:pk>/', TransactionDetailView.as_view(), name='transaction-detail'),
-    path('transactions/create/', TransactionViewSet.as_view({'get': 'create', 'post': 'create'}), name='transaction-create'),
-    path('transactions/<int:pk>/edit/', TransactionViewSet.as_view({'get': 'update', 'post': 'update'}), name='transaction-edit'),
-    path('transactions/<int:pk>/deactivate/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
-    path('transactions/<int:pk>/activate/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
-    path('transactions/<int:pk>/add-documents/', TransactionViewSet.as_view({'post': 'add_documents'}), name='transaction-add-documents'),
-    path('transactions/<int:pk>/upload-documents/', TransactionViewSet.as_view({'post': 'upload_documents'}), name='transaction-upload-documents'),
-    path('transactions/<int:pk>/remove-document/<str:doc_id>/', TransactionViewSet.as_view({'post': 'remove_document'}), name='transaction-remove-document'),
-    path('transactions/<int:pk>/document/<uuid:document_id>/preview/', TransactionViewSet.as_view({'get': 'preview_document'}), name='transaction-document-preview'),
-    path('transactions/<int:pk>/search_investors/', TransactionViewSet.as_view({'get': 'search_investors'}), name='transaction-search-investors'),
-    path('transactions/<int:pk>/invite_investors/', TransactionViewSet.as_view({'post': 'invite_investors'}), name='transaction-invite-investors'),
+    path('transactions/detail/<int:pk>/', TransactionDetailView.as_view(), name='transaction-detail'),
+    path('transactions/list/', transaction_list, name='transaction-list'),
+    path('transactions/create/', transaction_create, name='transaction-create'),
+    path('transactions/<int:pk>/edit/', transaction_update, name='transaction-edit'),
+    path('transactions/<int:pk>/deactivate/', transaction_deactivate, name='transaction-deactivate'),
+    path('transactions/<int:pk>/activate/', transaction_activate, name='transaction-activate'),
+    path('transactions/<int:pk>/add-documents/', transaction_add_documents, name='transaction-add-documents'),
+    path('transactions/<int:pk>/upload-documents/', transaction_upload_documents, name='transaction-upload-documents'),
+    path('transactions/<int:pk>/remove-document/<str:doc_id>/', transaction_remove_document, name='transaction-remove-document'),
+    path('transactions/<int:pk>/document/<uuid:document_id>/preview/', transaction_preview_document, name='transaction-document-preview'),
+    path('transactions/<int:pk>/search_investors/', transaction_search_investors, name='transaction-search-investors'),
+    path('transactions/<int:pk>/invite_investors/', transaction_invite_investors, name='transaction-invite-investors'),
     path('dataroom/document/<uuid:document_id>/excel-data/', dataroom.excel_data, name='excel_data'),
-    path('transactions/<int:pk>/resend-invitation/<int:access_id>/', TransactionViewSet.as_view({'post': 'resend_invitation'}), name='transaction-resend-invitation'),
-    path('transactions/<int:pk>/revoke-access/<int:access_id>/', TransactionViewSet.as_view({'post': 'revoke_access'}), name='transaction-revoke-access'),
+    path('transactions/<int:pk>/resend-invitation/<int:access_id>/', transaction_resend_invitation, name='transaction-resend-invitation'),
+    path('transactions/<int:pk>/revoke-access/<int:access_id>/', transaction_revoke_access, name='transaction-revoke-access'),
     
     # Investor Transaction URLs (HTML pages)
     path('investor/transactions/', InvestorTransactionDashboardView.as_view(), name='investor-transaction-dashboard'),
-    path('investor/transactions/list/', InvestorTransactionViewSet.as_view({'get': 'list'}), name='investor-transaction-list'),
-    path('investor/transactions/<int:pk>/', InvestorTransactionViewSet.as_view({'get': 'retrieve'}), name='investor-transaction-detail'),
-    path('investor/transactions/<int:pk>/accept-invitation/', InvestorTransactionViewSet.as_view({'post': 'accept_invitation'}), name='investor-transaction-accept'),
-    path('investor/transactions/<int:pk>/document/<uuid:document_id>/preview/', InvestorTransactionViewSet.as_view({'get': 'preview_document'}), name='investor-transaction-document-preview'),
-    path('investor/transactions/<int:pk>/document/<uuid:document_id>/download/', InvestorTransactionViewSet.as_view({'post': 'download_document'}), name='investor-transaction-document-download'),
-    path('investor/transactions/<int:pk>/request-document-version/', InvestorTransactionViewSet.as_view({'post': 'request_document_version'}), name='investor-request-document-version'),
-    path('investor/transactions/<int:pk>/add-commitment/', InvestorTransactionViewSet.as_view({'post': 'add_commitment'}), name='investor-add-commitment'),
+    
+    # Fix the problematic URL pattern - Use the dedicated function-based view
+    path('investor/transactions/list/', investor_dashboard.investor_transaction_list, name='investor-transaction-list'),
+    
+    # Temporarily use a simple function-based view for debugging
+    path('investor/transactions/<int:pk>/', investor_dashboard.investor_transaction_detail, name='investor-transaction-detail'),
+    
+    # Explicitly define as a separate route for clarity - add "accept-invitation" action to improve debugging
+    path('investor/transactions/<int:pk>/accept-invitation/', 
+         investor_dashboard.investor_accept_invitation, 
+         name='investor-transaction-accept'),
+         
+    path('investor/transactions/<int:pk>/document/<uuid:document_id>/preview/', 
+         csrf_protect(investor_document_preview), 
+         name='investor-transaction-document-preview'),
+
+    path('investor/transactions/<int:pk>/document/<uuid:document_id>/download/', 
+         investor_document_download, 
+         name='investor-transaction-document-download'),
+
+    path('investor/transactions/<int:pk>/request-document-version/', 
+         investor_request_document_version, 
+         name='investor-request-document-version'),
+
+    path('investor/transactions/<int:pk>/add-commitment/', 
+         investor_add_commitment, 
+         name='investor-add-commitment'),
     
     # Investor Startup Dashboard URLs
     path('investor/startups/', investor_dashboard.InvestorStartupDashboardView.as_view(), name='investor-startups'),
     path('investor/startups/<uuid:pk>/', investor_dashboard.StartupPerformanceDashboardView.as_view(), name='investor-startup-performance'),
+    
 ]
