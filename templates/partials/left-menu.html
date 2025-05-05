@@ -25,7 +25,7 @@
 				<h6 class="mb-0 text-truncate">{{ active_business_profile.business_profile.company_name }}</h6>
 				<small class="text-secondary">{{ active_business_profile.get_role_display }}</small>
 			</div>
-			<a href="{% url 'home' %}" class="btn btn-sm btn-outline-primary" title="Switch Profile">
+			<a href="{% url 'home' %}" class="btn btn-sm btn-outline-primary {% if user.user_business_profiles.count == 1 %}disabled text-muted{% endif %}" title="Switch Profile">
 				<i class="bx bx-transfer"></i>
 			</a>
 		</div>

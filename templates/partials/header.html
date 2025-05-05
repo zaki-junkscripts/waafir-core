@@ -19,7 +19,7 @@
 							<span class="fw-bold">{{ active_business_profile.business_profile.company_name }}</span>
 							<span class="badge bg-primary ms-2">{{ active_business_profile.get_role_display }}</span>
 						</div>
-						<a href="{% url 'home' %}" class="btn btn-sm btn-outline-primary ms-2" title="Switch Organization">
+						<a href="{% url 'home' %}" class="btn btn-sm btn-outline-primary ms-2 {% if user.user_business_profiles.count == 1 %}disabled text-muted{% endif %}" title="Switch Organization">
 							<i class="bx bx-transfer"></i>
 						</a>
 					</div>

@@ -13,7 +13,7 @@ from django.urls import reverse
 
 from core.models import (
     Transaction, BusinessProfile, TransactionAccess, 
-    UserBusinessProfile, TransactionDocument
+    UserBusinessProfile, TransactionDocument, Document
 )
 
 class InvestorStartupDashboardView(LoginRequiredMixin, ListView):
@@ -238,7 +238,7 @@ def investor_transaction_detail(request, pk):
     from django.shortcuts import redirect, render
     from django.contrib.auth.decorators import login_required
     from django.urls import reverse
-    from core.models import Transaction, TransactionAccess, TransactionDocument, UserBusinessProfile
+    from core.models import Transaction, TransactionAccess, TransactionDocument, UserBusinessProfile, Document
     
     try:
         # Get the transaction
@@ -267,24 +267,31 @@ def investor_transaction_detail(request, pk):
             investor=investor_profile
         ).first()
         
+        # Get current folder from query params
+        current_folder_id = request.GET.get('folder')
+        current_folder = None
+        breadcrumbs = []
+        
+        if current_folder_id:
+            try:
+                current_folder = Document.objects.get(
+                    id=current_folder_id,
+                    is_folder=True
+                )
+                # Build breadcrumb trail
+                folder = current_folder
+                while folder:
+                    breadcrumbs.insert(0, folder)
+                    folder = folder.parent
+            except Document.DoesNotExist:
+                messages.warning(request, "Folder not found, showing root documents.")
+        
         # Get transaction documents, organized by folders
         documents = TransactionDocument.objects.filter(
             transaction=transaction,
-            is_latest=True  # Only get latest versions
+            is_latest=True,  # Only get latest versions
+            document__parent=current_folder  # Filter by current folder
         ).select_related('document').order_by('document__is_folder', 'document__document_name')
-        
-        # Organize documents into folder structure
-        root_documents = []
-        folder_documents = {}
-        
-        for doc in documents:
-            if doc.document.parent is None:
-                root_documents.append(doc)
-            else:
-                parent_id = str(doc.document.parent.id)
-                if parent_id not in folder_documents:
-                    folder_documents[parent_id] = []
-                folder_documents[parent_id].append(doc)
         
         # Check investor KYC and profile completion status
         investor_kyc_complete = request.user.has_completed_kyc
@@ -300,8 +307,9 @@ def investor_transaction_detail(request, pk):
         return render(request, 'transactions/investor/detail.html', {
             'transaction': transaction,
             'access': transaction_access,
-            'root_documents': root_documents,
-            'folder_documents': folder_documents,
+            'root_documents': documents,  # Now contains documents for current folder
+            'current_folder': current_folder,
+            'breadcrumbs': breadcrumbs,
             'investor_kyc_complete': investor_kyc_complete,
             'investor_profile_complete': investor_profile_complete,
             'page_title': transaction.startup.company_name,
@@ -313,7 +321,7 @@ def investor_transaction_detail(request, pk):
         logger = logging.getLogger(__name__)
         logger.exception(f"Error in investor_transaction_detail: {str(e)}")
         messages.error(request, f"An error occurred: {str(e)}")
-        return redirect('investor-transaction-dashboard') 
+        return redirect('investor-transaction-dashboard')
 
 @login_required
 def investor_transaction_list(request):

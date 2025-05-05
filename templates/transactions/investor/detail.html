@@ -226,6 +226,28 @@
                     </div>
                 </div>
                 <div class="card-body pt-2">
+                    <!-- Folder navigation breadcrumb -->
+                    <nav aria-label="Folder navigation" class="mb-3">
+                        <ol class="breadcrumb mb-0">
+                            <li class="breadcrumb-item">
+                                <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="text-decoration-none">
+                                    <i class="bi bi-folder"></i> Root
+                                </a>
+                            </li>
+                            {% for folder in breadcrumbs %}
+                                <li class="breadcrumb-item {% if folder == current_folder %}active{% endif %}">
+                                    {% if folder == current_folder %}
+                                        {{ folder.document_name }}
+                                    {% else %}
+                                        <a href="{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ folder.id }}" class="text-decoration-none">
+                                            {{ folder.document_name }}
+                                        </a>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ol>
+                    </nav>
+
                     {% if root_documents %}
                         <div class="document-list">
                             {% for doc in root_documents %}
@@ -249,7 +271,7 @@
                                     </div>
                                     <div class="document-info flex-grow-1">
                                         {% if doc.document.is_folder %}
-                                            <a href="#" class="folder-link text-decoration-none text-dark" data-folder-id="{{ doc.document.id }}">
+                                            <a href="{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ doc.document.id }}" class="text-decoration-none text-dark">
                                                 <span class="fw-medium small">{{ doc.document.document_name }}</span>
                                             </a>
                                         {% else %}
@@ -261,25 +283,13 @@
                                             </small>
                                             {% if doc.document.is_folder %}
                                                 <span class="badge bg-warning text-dark rounded-pill fs-xs">Folder</span>
-                                            {% else %}
-                                                {% if doc.document.document_type == 'application/pdf' %}
-                                                    <span class="badge bg-danger rounded-pill fs-xs">PDF</span>
-                                                {% elif 'application/xlsx' in doc.document.document_type or 'application/vnd.ms-excel' in doc.document.document_type %}
-                                                    <span class="badge bg-success rounded-pill fs-xs">Excel</span>
-                                                {% elif 'application/docx' in doc.document.document_type or 'application/msword' in doc.document.document_type %}
-                                                    <span class="badge bg-primary rounded-pill fs-xs">Word</span>
-                                                {% elif 'image/' in doc.document.document_type %}
-                                                    <span class="badge bg-info rounded-pill fs-xs">Image</span>
-                                                {% else %}
-                                                    <span class="badge bg-secondary rounded-pill fs-xs">File</span>
-                                                {% endif %}
                                             {% endif %}
                                         </div>
                                     </div>
                                     {% if not doc.document.is_folder %}
                                         <div class="document-actions">
                                             <div class="btn-group">
-                                                <a href="{% url 'investor-transaction-document-preview' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto">
+                                                <a href="{% url 'investor-transaction-document-preview' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto" target="_blank">
                                                     <i class="bi bi-eye"></i>
                                                 </a>
                                                 {% if access.can_download %}
@@ -312,29 +322,6 @@
                             <p class="text-muted small">This transaction doesn't have any documents yet.</p>
                         </div>
                     {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Folder Content Modal -->
-<div class="modal fade" id="folderContentModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 rounded-3 shadow">
-            <div class="modal-header border-0 bg-light py-2">
-                <h5 class="modal-title fs-6" id="folderContentModalTitle">
-                    <i class="bi bi-folder2-open text-warning me-1"></i>
-                    <span>Folder Contents</span>
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body p-3" id="folderContentBody">
-                <div class="text-center py-4">
-                    <div class="spinner-border text-primary spinner-border-sm" role="status">
-                        <span class="visually-hidden">Loading...</span>
-                    </div>
-                    <p class="mt-2 mb-0 small">Loading folder contents...</p>
                 </div>
             </div>
         </div>

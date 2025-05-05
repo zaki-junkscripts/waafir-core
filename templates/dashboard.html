@@ -17,7 +17,7 @@
         </div>
         <div class="ms-auto">
             <div class="btn-group">
-                <a href="{% url 'home' %}" class="btn btn-primary">
+                <a href="{% url 'home' %}" class="btn btn-primary {% if user.user_business_profiles.count == 1 %}disabled text-muted{% endif %}">
                     <i class="bx bx-building-house me-1"></i>Switch Organization
                 </a>
             </div>
