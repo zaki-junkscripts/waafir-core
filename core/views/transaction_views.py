@@ -15,7 +15,7 @@ from django.conf import settings
 import uuid
 from core.models import (
     Transaction, BusinessProfile, Document, TransactionDocument,
-    TransactionAccess, DocumentVersion
+    TransactionAccess, DocumentVersion, DocumentVersionRequest
 )
 from core.serializers.transaction_serializer import TransactionSerializer
 from core.permissions import IsStartupOwner, CanModifyTransactionAttributes
@@ -1106,6 +1106,44 @@ The Waafir Team
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+    @action(detail=True, methods=['get'])
+    def document_version_requests(self, request, pk=None):
+        """View for managing document version requests in a transaction"""
+        try:
+            transaction = self.get_object()
+            
+            # Check if user has permission
+            if not (transaction.owner == request.user or 
+                    request.user.user_business_profiles.filter(
+                        business_profile__user_profile_type='STARTUP',
+                        role__in=['owner', 'editor']
+                    ).exists()):
+                messages.error(request, 'You do not have permission to view version requests for this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            
+            # Get all version requests for this transaction
+            version_requests = DocumentVersionRequest.objects.filter(
+                transaction=transaction
+            ).select_related(
+                'document',
+                'requested_by',
+                'approved_by',
+                'rejected_by'
+            ).order_by('-created_at')
+            
+            context = {
+                'transaction': transaction,
+                'version_requests': version_requests,
+                'can_approve': True,  # Since we already checked permissions
+            }
+            
+            return render(request, 'transactions/document_version_requests.html', context)
+            
+        except Exception as e:
+            logger.exception(f"Error viewing document version requests: {str(e)}")
+            messages.error(request, f'An error occurred: {str(e)}')
+            return redirect('transaction-detail', pk=transaction.pk)
+
 class TransactionForm(forms.ModelForm):
     class Meta:
         model = Transaction
@@ -1267,6 +1305,14 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         # Check KYC completion status for startup owner
         has_completed_kyc = transaction.startup.owner.has_completed_kyc
         context['has_completed_kyc'] = has_completed_kyc
+        
+        # Get count of pending document version requests
+        from ..models import DocumentVersionRequest
+        pending_version_requests_count = DocumentVersionRequest.objects.filter(
+            transaction=transaction,
+            status='PENDING'
+        ).count()
+        context['pending_version_requests_count'] = pending_version_requests_count
         
         # Calculate progress percentage
         if transaction.target_size and transaction.target_size > 0:

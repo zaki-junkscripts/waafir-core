@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .button {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>New Document Version Request</h2>
+        </div>
+        
+        <p>Hello,</p>
+        
+        <p>A new document version request has been submitted for the document <strong>{{ document.document_name }}</strong>.</p>
+        
+        <h3>Request Details:</h3>
+        <ul>
+            <li><strong>Requested by:</strong> {{ requested_by.get_full_name }} ({{ requested_by.email }})</li>
+            <li><strong>Request Reason:</strong> {{ request.request_reason }}</li>
+            {% if request.additional_notes %}
+            <li><strong>Additional Notes:</strong> {{ request.additional_notes }}</li>
+            {% endif %}
+        </ul>
+        
+        <p>Please review this request and take appropriate action.</p>
+        
+        <a href="{{ request_url }}" class="button">View Request</a>
+        
+        <p>Best regards,<br>The Waafir Team</p>
+    </div>
+</body>
+</html> 

@@ -32,6 +32,12 @@ from .views.transaction_views import (
     InvestorTransactionViewSet,
     InvestorTransactionDashboardView,
 )
+from .views.document_version_request_views import (
+    request_document_version,
+    approve_document_version_request,
+    reject_document_version_request,
+    upload_new_version_for_request,
+)
 from . import views
 from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
@@ -422,7 +428,7 @@ urlpatterns = [
          name='investor-transaction-document-download'),
 
     path('investor/transactions/<int:pk>/request-document-version/', 
-         investor_request_document_version, 
+         request_document_version, 
          name='investor-request-document-version'),
 
     path('investor/transactions/<int:pk>/add-commitment/', 
@@ -433,4 +439,18 @@ urlpatterns = [
     path('investor/startups/', investor_dashboard.InvestorStartupDashboardView.as_view(), name='investor-startups'),
     path('investor/startups/<uuid:pk>/', investor_dashboard.StartupPerformanceDashboardView.as_view(), name='investor-startup-performance'),
     
+    # Document Version Request URLs
+    path('api/document-version-requests/', request_document_version, name='create_document_version_request'),
+    path('api/document-version-requests/<uuid:request_id>/approve/', approve_document_version_request, name='approve_document_version_request'),
+    path('api/document-version-requests/<uuid:request_id>/reject/', reject_document_version_request, name='reject_document_version_request'),
+    path('api/document-version-requests/<uuid:request_id>/upload/', upload_new_version_for_request, name='upload_version_for_request'),
+
+    # Transaction management routes
+    path('transactions/', TransactionDashboardView.as_view(), name='transaction-dashboard'),
+    path('transactions/create/', TransactionViewSet.as_view({'get': 'create', 'post': 'create'}), name='transaction-create'),
+    path('transactions/detail/<int:pk>/', TransactionDetailView.as_view(), name='transaction-detail'),
+    path('transactions/update/<int:pk>/', TransactionViewSet.as_view({'get': 'update', 'post': 'update'}), name='transaction-update'),
+    path('transactions/activate/<int:pk>/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
+    path('transactions/deactivate/<int:pk>/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
+    path('transactions/<int:pk>/document-version-requests/', TransactionViewSet.as_view({'get': 'document_version_requests'}), name='document_version_requests'),
 ]

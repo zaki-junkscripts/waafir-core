@@ -23,7 +23,7 @@
     function setupSecurityHandlers() {
         // Disable context menu
         document.addEventListener('contextmenu', function(e) {
-            if (e.target && e.target.closest('.document-preview-container')) {
+            if (e.target instanceof Element && e.target.closest('.document-preview-container')) {
                 e.preventDefault();
             }
         });
@@ -31,7 +31,7 @@
         // Prevent text selection
         document.addEventListener('selectstart', function(e) {
             if (!e.target) return;
-            const container = e.target.closest('.document-preview-container');
+            const container = (e.target instanceof Element) ? e.target.closest('.document-preview-container') : null;
             const iframe = container?.querySelector('iframe');
             if (container && !iframe?.contains(e.target)) {
                 e.preventDefault();
@@ -40,14 +40,14 @@
 
         // Prevent copy
         document.addEventListener('copy', function(e) {
-            if (e.target && e.target.closest('.document-preview-container')) {
+            if (e.target instanceof Element && e.target.closest('.document-preview-container')) {
                 e.preventDefault();
             }
         });
 
         // Prevent drag
         document.addEventListener('dragstart', function(e) {
-            if (e.target && e.target.closest('.document-preview-container')) {
+            if (e.target instanceof Element && e.target.closest('.document-preview-container')) {
                 e.preventDefault();
             }
         });
@@ -55,7 +55,7 @@
         // Handle keyboard shortcuts
         document.addEventListener('keydown', function(e) {
             // Only apply restrictions if we're inside a document preview container
-            if (e.target && e.target.closest('.document-preview-container')) {
+            if (e.target instanceof Element && e.target.closest('.document-preview-container')) {
                 // Show overlay for modifier keys and function keys
                 if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || 
                     (e.key && e.key.match(/^F\d+$/)) || 

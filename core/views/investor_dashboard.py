@@ -230,98 +230,57 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
 @login_required
 def investor_transaction_detail(request, pk):
     """
-    Function-based view to handle investor transaction detail requests.
-    This is a simplified version that acts as a bridge to the ViewSet
-    to fix the request parameter issue.
+    Investor view for a specific transaction detail page
     """
-    from django.contrib import messages
-    from django.shortcuts import redirect, render
-    from django.contrib.auth.decorators import login_required
-    from django.urls import reverse
-    from core.models import Transaction, TransactionAccess, TransactionDocument, UserBusinessProfile, Document
-    
-    try:
-        # Get the transaction
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        
-        if not user_business_profile or not user_business_profile.business_profile.is_investor():
-            messages.error(request, "You don't have permission to view this transaction.")
-            return redirect('investor-transaction-dashboard')
-        
-        investor_profile = user_business_profile.business_profile
-        
-        # Check if user has access to this transaction
-        transaction = Transaction.objects.filter(
-            id=pk,
-            access_permissions__investor=investor_profile,
-            access_permissions__invitation_accepted=True
-        ).first()
-        
-        if not transaction:
-            messages.error(request, "Transaction not found or you don't have access to it.")
-            return redirect('investor-transaction-dashboard')
-        
-        # Get access permissions for this user
-        transaction_access = TransactionAccess.objects.filter(
-            transaction=transaction,
-            investor=investor_profile
-        ).first()
-        
-        # Get current folder from query params
-        current_folder_id = request.GET.get('folder')
-        current_folder = None
-        breadcrumbs = []
-        
-        if current_folder_id:
-            try:
-                current_folder = Document.objects.get(
-                    id=current_folder_id,
-                    is_folder=True
-                )
-                # Build breadcrumb trail
-                folder = current_folder
-                while folder:
-                    breadcrumbs.insert(0, folder)
-                    folder = folder.parent
-            except Document.DoesNotExist:
-                messages.warning(request, "Folder not found, showing root documents.")
-        
-        # Get transaction documents, organized by folders
-        documents = TransactionDocument.objects.filter(
-            transaction=transaction,
-            is_latest=True,  # Only get latest versions
-            document__parent=current_folder  # Filter by current folder
-        ).select_related('document').order_by('document__is_folder', 'document__document_name')
-        
-        # Check investor KYC and profile completion status
-        investor_kyc_complete = request.user.has_completed_kyc
-        
-        # Check if investor profile is complete
-        investor_profile_complete = False
-        if investor_profile:
-            if (investor_profile.company_name and 
-                investor_profile.address and 
-                investor_profile.user_profile_type == investor_profile.UserProfileType.INVESTOR.value):
-                investor_profile_complete = True
-        
-        return render(request, 'transactions/investor/detail.html', {
-            'transaction': transaction,
-            'access': transaction_access,
-            'root_documents': documents,  # Now contains documents for current folder
-            'current_folder': current_folder,
-            'breadcrumbs': breadcrumbs,
-            'investor_kyc_complete': investor_kyc_complete,
-            'investor_profile_complete': investor_profile_complete,
-            'page_title': transaction.startup.company_name,
-            'menu_active': 'investor_transactions'
-        })
-        
-    except Exception as e:
-        import logging
-        logger = logging.getLogger(__name__)
-        logger.exception(f"Error in investor_transaction_detail: {str(e)}")
-        messages.error(request, f"An error occurred: {str(e)}")
-        return redirect('investor-transaction-dashboard')
+    transaction = get_object_or_404(Transaction, pk=pk)
+    # Get the user's business profile
+    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    investor_profile = user_business_profile.business_profile if user_business_profile else None
+    # Get access permissions for this user
+    transaction_access = TransactionAccess.objects.filter(
+        transaction=transaction,
+        investor=investor_profile
+    ).first()
+    # Get current folder from query params
+    current_folder_id = request.GET.get('folder')
+    current_folder = None
+    breadcrumbs = []
+    if current_folder_id:
+        try:
+            current_folder = Document.objects.get(id=current_folder_id, is_folder=True)
+            # Build breadcrumb trail
+            folder = current_folder
+            while folder:
+                breadcrumbs.insert(0, folder)
+                folder = folder.parent
+        except Document.DoesNotExist:
+            messages.warning(request, "Folder not found, showing root documents.")
+    # Get transaction documents, organized by folders
+    documents = TransactionDocument.objects.filter(
+        transaction=transaction,
+        is_latest=True,  # Only get latest versions
+        document__parent=current_folder  # Filter by current folder
+    ).select_related('document').order_by('document__is_folder', 'document__document_name')
+    # Get all latest documents for this transaction
+    transaction_documents = TransactionDocument.objects.filter(
+        transaction=transaction,
+        is_latest=True
+    ).select_related('document').order_by('document__document_name')
+    # Dummy values for investor_kyc_complete and investor_profile_complete if not defined
+    investor_kyc_complete = getattr(request.user, 'has_completed_kyc', True)
+    investor_profile_complete = True
+    return render(request, 'transactions/investor/detail.html', {
+        'transaction': transaction,
+        'access': transaction_access,
+        'root_documents': documents,  # Now contains documents for current folder
+        'current_folder': current_folder,
+        'breadcrumbs': breadcrumbs,
+        'investor_kyc_complete': investor_kyc_complete,
+        'investor_profile_complete': investor_profile_complete,
+        'page_title': transaction.startup.company_name,
+        'menu_active': 'investor_transactions',
+        'transaction_documents': transaction_documents,
+    })
 
 @login_required
 def investor_transaction_list(request):

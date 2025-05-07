@@ -1,6 +1,10 @@
+import logging
 from django.core.exceptions import PermissionDenied
 from .models import UserBusinessProfile, BusinessProfile
 from rest_framework import permissions
+from rest_framework.permissions import BasePermission
+
+logger = logging.getLogger(__name__)
 
 def is_system_admin(user):
     """Check if user has system-wide admin privileges"""
@@ -100,6 +104,64 @@ def can_view_dataroom_documents(user, business_profile):
     # For non-investor business profiles, allow access
     return True
 
+def is_investor(user):
+    """
+    Check if the user is an investor.
+    An investor is a user who has a business profile with investor role.
+    """
+    if not user.is_authenticated:
+        return False
+    try:
+        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+        return user_business_profile and user_business_profile.business_profile and user_business_profile.business_profile.user_profile_type == BusinessProfile.UserProfileType.INVESTOR
+    except Exception as e:
+        return False
+
+def is_startup_owner_or_editor(user, request=None):
+    """
+    Check if the user is a startup owner or editor in their currently selected business profile.
+    A startup owner/editor is a user who has a business profile with STARTUP type
+    and has an OWNER or EDITOR role.
+    
+    Args:
+        user: The user to check
+        request: Optional request object to get the active profile from session
+    """
+    if not user.is_authenticated:
+        return False
+        
+    try:
+        logger.info(f"bbb  ============ User: {user}")
+        
+        # Get the active business profile ID from session if request is provided
+        active_profile_id = None
+        if request and hasattr(request, 'session'):
+            active_profile_id = request.session.get('active_business_profile_id')
+        
+        if active_profile_id:
+            # Check for the specific active business profile
+            try:
+                user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+                    id=active_profile_id, 
+                    user=user
+                )
+                
+                # Check if it's a STARTUP and user has OWNER or EDITOR role
+                return (user_business_profile.business_profile.user_profile_type == BusinessProfile.UserProfileType.STARTUP and 
+                        user_business_profile.role in [UserBusinessProfile.UserRole.OWNER, UserBusinessProfile.UserRole.EDITOR])
+            except UserBusinessProfile.DoesNotExist:
+                return False
+        else:
+            # If no active profile in session, fall back to checking any profiles
+            return user.user_business_profiles.filter(
+                business_profile__user_profile_type=BusinessProfile.UserProfileType.STARTUP,
+                role__in=[UserBusinessProfile.UserRole.OWNER, UserBusinessProfile.UserRole.EDITOR]
+            ).exists()
+            
+    except Exception as e:
+        logger.error(f"Error checking startup owner/editor status: {e}")
+        return False
+
 # Example usage in a view
 def manage_team_view(request, business_profile_id):
     business_profile = BusinessProfile.objects.get(id=business_profile_id)
@@ -114,21 +176,25 @@ def manage_team_view(request, business_profile_id):
     
     # Continue with team management logic...
 
-class IsStartupOwner(permissions.BasePermission):
-    """
-    Custom permission to only allow owners of a startup to manage its transactions.
-    """
+class IsStartupOwner(BasePermission):
+    """Allows access only to startup owners."""
     def has_permission(self, request, view):
-        # Allow read operations for authenticated users
-        if request.method in permissions.SAFE_METHODS:
-            return request.user.is_authenticated
-        
-        # For write operations, check if user owns any startup
-        return BusinessProfile.objects.filter(owner=request.user).exists()
+        if not request.user or not request.user.is_authenticated:
+            return False
+        return UserBusinessProfile.objects.filter(
+            user=request.user,
+            role=UserBusinessProfile.UserRole.OWNER
+        ).exists()
 
-    def has_object_permission(self, request, view, obj):
-        # Check if the user is the owner of the startup associated with the transaction
-        return obj.startup.owner == request.user 
+class IsEditor(BasePermission):
+    """Allows access only to editors."""
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_editor)
+
+class IsInvestor(BasePermission):
+    """Allows access only to investors."""
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_investor)
 
 class CanModifyTransactionAttributes(permissions.BasePermission):
     """

@@ -30,6 +30,17 @@
                 <i class="bi bi-person-plus me-2"></i> Invite Investor
             </button>
             {% endif %}
+            
+            <a href="{% url 'document_version_requests' transaction.id %}" class="btn btn-primary rounded-3 position-relative">
+                <i class="bi bi-clock-history me-2"></i> Version Requests
+                {% if pending_version_requests_count > 0 %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                    {{ pending_version_requests_count }}
+                    <span class="visually-hidden">pending requests</span>
+                </span>
+                {% endif %}
+            </a>
+            
             <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#addDocumentsModal">
                 <i class="bi bi-plus-lg me-2"></i> Add Documents
             </button>
