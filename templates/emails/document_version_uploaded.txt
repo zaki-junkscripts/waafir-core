@@ -1,0 +1,24 @@
+NEW DOCUMENT VERSION AVAILABLE
+
+Hello {{ request.requested_by.get_full_name }},
+
+A new version of the document you requested has been uploaded to the transaction dataroom.
+
+DOCUMENT DETAILS:
+- Document Name: {{ document.document_name }}
+- New Version: {{ version.version_number }}
+- Uploaded By: {{ version.uploaded_by.get_full_name }}
+- Upload Date: {{ version.upload_timestamp|date:"F j, Y" }}
+{% if version.change_description %}- Change Description: {{ version.change_description }}{% endif %}
+
+You can access this new version directly from the transaction page:
+{{ url }}
+
+Thank you for using our platform.
+
+Best regards,
+The Waafir Team
+
+---
+This is an automated message. Please do not reply to this email.
+© {{ now.year }} Waafir. All rights reserved. 

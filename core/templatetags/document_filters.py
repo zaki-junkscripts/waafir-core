@@ -2,6 +2,7 @@ from django import template
 from django.template.defaultfilters import stringfilter
 from operator import attrgetter
 from core.utils.s3_utils import get_presigned_document_url
+from core.utils.document_utils import get_document_icon_class as get_icon_class
 
 register = template.Library()
 
@@ -36,4 +37,16 @@ def presigned_url(url):
     if not url:
         return ""
     
-    return get_presigned_document_url(url) 
+    return get_presigned_document_url(url)
+
+@register.filter(name='get_document_icon_class')
+def get_document_icon_class(document):
+    """Return the appropriate Bootstrap icon class based on document type"""
+    if not document:
+        return "bi bi-file"
+    
+    return get_icon_class(
+        is_folder=document.is_folder,
+        document_type=document.document_type,
+        document_name=document.document_name
+    ) 
