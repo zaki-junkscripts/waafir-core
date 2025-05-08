@@ -40,6 +40,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.db import transaction as db_transaction
+from collections import OrderedDict
 
 logger = logging.getLogger(__name__)
 
@@ -81,18 +82,36 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         # Active transactions count
         context['active_transactions_count'] = transactions.filter(status='ACTIVE').count()
         
-        # Total transaction value (in USD)
-        total_value = transactions.filter(currency='USD').aggregate(total=Sum('target_size'))['total'] or Decimal('0')
-        # Add converted values from other currencies (simplified conversion)
-        conversion_rates = {
-            'EUR': Decimal('1.1'),
-            'GBP': Decimal('1.27'),
-            'AED': Decimal('0.27')
-        }  # Example rates
-        for currency, rate in conversion_rates.items():
-            currency_total = transactions.filter(currency=currency).aggregate(total=Sum('target_size'))['total'] or Decimal('0')
-            total_value += currency_total * rate
-        context['total_transaction_value'] = total_value
+        # Total transaction values by currency
+        from django.db.models import Sum
+        from collections import OrderedDict
+        transaction_values_by_currency = {}
+        
+        # Get distinct currencies used in transactions
+        currencies = list(transactions.values_list('currency', flat=True).distinct())
+        
+        # Common major currencies to prioritize in display order if present
+        prioritized_currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'AED']
+        
+        # Sort currencies with prioritized ones first, then alphabetically
+        def get_currency_priority(currency):
+            if currency in prioritized_currencies:
+                return prioritized_currencies.index(currency)
+            return len(prioritized_currencies) + currency  # Alphabetically after prioritized ones
+        
+        currencies.sort(key=get_currency_priority)
+        
+        # Now aggregate the totals in the sorted order
+        for currency in currencies:
+            currency_total = transactions.filter(currency=currency).aggregate(total=Sum('target_size'))['total'] or 0
+            if currency_total > 0:
+                transaction_values_by_currency[currency] = currency_total
+        
+        # Store in ordered dict to preserve display order
+        context['transaction_values_by_currency'] = OrderedDict(
+            [(currency, transaction_values_by_currency[currency]) 
+             for currency in currencies if currency in transaction_values_by_currency]
+        )
         
         # Upcoming closings (next 30 days)
         thirty_days = timezone.now().date() + timedelta(days=30)
