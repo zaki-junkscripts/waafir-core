@@ -6,6 +6,67 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/transactions.css' %}">
+<style>
+    .currency-values-container {
+        max-height: 120px;
+        overflow-y: auto;
+        padding-right: 8px;
+        margin-top: 10px;
+    }
+    
+    .currency-values-container::-webkit-scrollbar {
+        width: 4px;
+    }
+    
+    .currency-values-container::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
+    }
+    
+    .currency-values-container::-webkit-scrollbar-thumb {
+        background: #ddd;
+        border-radius: 10px;
+    }
+    
+    .currency-values-container::-webkit-scrollbar-thumb:hover {
+        background: #ccc;
+    }
+    
+    .currency-code {
+        font-size: 16px;
+        color: #444;
+        min-width: 45px;
+        font-weight: 500;
+    }
+    
+    .currency-amount {
+        font-size: 17px;
+        font-weight: 600;
+    }
+    
+    .currency-row {
+        padding: 8px 0;
+        border-bottom: 1px solid rgba(0,0,0,0.05);
+    }
+    
+    .currency-row:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+    }
+    
+    .currency-row:first-child {
+        padding-top: 0;
+    }
+    
+    .card {
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    
+    .card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
+    }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -32,15 +93,13 @@
     <!-- Transaction Summary Cards -->
     <div class="col-12 col-lg-4 mb-4">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="d-flex align-items-center">
-                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
-                        <i class="bx bx-money text-primary fs-4"></i>
+            <div class="card-body p-4">
+                <div class="d-flex flex-column">
+                    <div class="d-flex align-items-center mb-2">
+                        <i class="bx bx-briefcase text-primary me-2 fs-4"></i>
+                        <h6 class="card-subtitle text-muted mb-0">Total Active Transactions</h6>
                     </div>
-                    <div class="ms-3">
-                        <p class="mb-1 text-muted">Total Active Transactions</p>
-                        <h4 class="mb-0 fw-bold">{{ active_transactions_count }}</h4>
-                    </div>
+                    <h3 class="fw-bold text-primary mb-0">{{ active_transactions_count }}</h3>
                 </div>
             </div>
         </div>
@@ -48,15 +107,24 @@
     
     <div class="col-12 col-lg-4 mb-4">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="d-flex align-items-center">
-                    <div class="rounded-circle bg-success bg-opacity-10 p-3">
-                        <i class="bx bx-dollar-circle text-success fs-4"></i>
+            <div class="card-body p-4">
+                <div class="d-flex flex-column">
+                    <div class="d-flex align-items-center mb-2">
+                        <i class="bx bx-line-chart text-success me-2 fs-4"></i>
+                        <h6 class="card-subtitle text-muted mb-0">Total Transaction Values</h6>
                     </div>
-                    <div class="ms-3">
-                        <p class="mb-1 text-muted">Total Transaction Value</p>
-                        <h4 class="mb-0 fw-bold">{{ total_transaction_value|floatformat:2|intcomma }} USD</h4>
-                    </div>
+                    {% if transaction_values_by_currency %}
+                        <div class="currency-values-container">
+                            {% for currency, amount in transaction_values_by_currency.items %}
+                                <div class="d-flex justify-content-between align-items-center currency-row">
+                                    <span class="currency-code fw-medium">{{ currency }}</span>
+                                    <span class="currency-amount fw-bold text-success">{{ amount|floatformat:2|intcomma }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <h5 class="mb-0 fw-bold">No transactions</h5>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -64,15 +132,13 @@
     
     <div class="col-12 col-lg-4 mb-4">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <div class="d-flex align-items-center">
-                    <div class="rounded-circle bg-warning bg-opacity-10 p-3">
-                        <i class="bx bx-time text-warning fs-4"></i>
+            <div class="card-body p-4">
+                <div class="d-flex flex-column">
+                    <div class="d-flex align-items-center mb-2">
+                        <i class="bx bx-calendar-check text-warning me-2 fs-4"></i>
+                        <h6 class="card-subtitle text-muted mb-0">Upcoming Closings</h6>
                     </div>
-                    <div class="ms-3">
-                        <p class="mb-1 text-muted">Upcoming Closings</p>
-                        <h4 class="mb-0 fw-bold">{{ upcoming_closings_count }}</h4>
-                    </div>
+                    <h3 class="fw-bold text-warning mb-0">{{ upcoming_closings_count }}</h3>
                 </div>
             </div>
         </div>
