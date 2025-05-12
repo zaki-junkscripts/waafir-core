@@ -66,8 +66,10 @@ urlpatterns = [
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
-# Catch-all pattern for handling invalid URLs
+# Catch-all pattern for handling invalid URLs - only handle URLs not handled by other patterns
+# The 404 view will now handle redirecting URLs without trailing slashes
 urlpatterns += [
+    # This will only be reached if no other URL pattern matches
     re_path(r'^.*$', custom_404_view, name='catch_all')
 ]
 
