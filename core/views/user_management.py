@@ -10,10 +10,10 @@ from django.contrib import messages
 from django.utils import timezone
 import uuid
 import logging
-
 from ..models import CustomUser, BusinessProfile, UserBusinessProfile, CompanyInvitation, KYC_AML, Shareholders, Invoice
 from ..utils.theme import ThemeColors
 from .onboarding import onboarding_step_three
+from core.utils.url_utils import get_invitation_url
 
 # Set up logger
 logger = logging.getLogger(__name__)
@@ -231,7 +231,7 @@ def invite_user(request):
     request.session[f'invitation_role_{invitation.token}'] = role
     
     # Send invitation email
-    invite_url = f"{settings.FRONTEND_URL}/register?token={invitation.token}"
+    invite_url = get_invitation_url(invitation.token)
     
     # Prepare theme colors for the template
     theme_context = {
@@ -576,7 +576,7 @@ def resend_invitation(request, invitation_id):
     request.session[f'invitation_role_{invitation.token}'] = role
     
     # Send invitation email
-    invite_url = f"{settings.FRONTEND_URL}/register?token={invitation.token}"
+    invite_url = get_invitation_url(invitation.token)
     
     # Prepare theme colors for the template
     theme_context = {

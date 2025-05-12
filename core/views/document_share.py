@@ -12,6 +12,7 @@ import uuid
 import logging
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from core.utils.url_utils import get_invitation_url
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +108,7 @@ class ShareDocumentView(APIView):
             )
         else:
             # Send invitation to new user
-            invite_url = f"{settings.FRONTEND_URL}/register?token={access.invitation_token}"
+            invite_url = get_invitation_url(access.invitation_token)
             context = {
                 'document_name': document.document_name,
                 'shared_by': request.user.get_full_name() or request.user.email,

@@ -1,4 +1,4 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.urls import resolve, Resolver404
 
 def custom_404_view(request, exception=None):
@@ -12,9 +12,23 @@ def custom_404_view(request, exception=None):
     Returns:
         HttpResponse: Rendered 404 template with status 404
     """
+    # Get the current path and check if it's missing a trailing slash
+    path = request.path_info
+    
+    # Try resolving the URL with a trailing slash if it doesn't have one
+    if not path.endswith('/'):
+        try:
+            # Check if the URL with a trailing slash exists in our URL patterns
+            resolve(f"{path}/")
+            # If it resolves without error, redirect to the URL with trailing slash
+            return redirect(f"{path}/", permanent=True)
+        except Resolver404:
+            # If adding a trailing slash still results in a 404, continue with normal flow
+            pass
+    
     # Check if the URL matches any known pattern
     try:
-        resolver = resolve(request.path_info)
+        resolver = resolve(path)
         # If this is our catch-all pattern and not another valid URL, show 404
         if resolver.url_name == 'catch_all':
             return render(request, '404.html', status=404)
