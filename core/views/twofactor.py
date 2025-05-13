@@ -7,6 +7,7 @@ from django.contrib import messages
 from ..utils.theme import ThemeColors
 import logging
 from datetime import datetime
+from ..models import UserBusinessProfile
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,40 @@ def two_factor_verification(request):
         logger.info("2FA View - User already verified, redirecting to home")
         return redirect(redirect_url)
 
+    # Early business profile check - ensure we have an active profile set
+    # This pre-emptively sets the business profile, avoiding the error message
+    try:
+        user_business_profile = UserBusinessProfile.objects.filter(
+            user=request.user
+        ).select_related('business_profile').first()
+        
+        if user_business_profile:
+            logger.info(f"2FA View - Pre-emptively setting active business profile: {user_business_profile.id} for user {request.user.email}")
+            request.session['active_business_profile_id'] = str(user_business_profile.id)
+            request.session.save()
+    except Exception as e:
+        logger.error(f"2FA View - Error in early business profile check: {str(e)}")
+
+    # Initialize 2FA messages list
+    current_messages = []
+    
+    # Get any 2FA messages from session (from resend operation)
+    if request.session.get('2fa_messages'):
+        current_messages.extend(request.session.get('2fa_messages'))
+        # Clear the session messages
+        del request.session['2fa_messages']
+        request.session.save()
+    
+    # Add any other Django messages that might be relevant
+    storage = messages.get_messages(request)
+    for message in storage:
+        current_messages.append({
+            'message': str(message),
+            'tags': message.tags,
+            'level': message.level,
+            'type': 'other'  # Default type
+        })
+    
     try:
         # Handle POST request (OTP verification)
         if request.method == 'POST':
@@ -98,11 +133,31 @@ def two_factor_verification(request):
                 otp.is_used = True
                 otp.save()
                 request.session['2fa_verified'] = True
+                
+                # Get the user's first business profile and set it as active in session
+                # This ensures the business profile is available after 2FA verification
+                try:
+                    user_business_profile = UserBusinessProfile.objects.filter(
+                        user=request.user
+                    ).select_related('business_profile').first()
+                    
+                    if user_business_profile:
+                        logger.info(f"2FA View - Setting active business profile: {user_business_profile.id} for user {request.user.email}")
+                        request.session['active_business_profile_id'] = str(user_business_profile.id)
+                except Exception as e:
+                    logger.error(f"2FA View - Error setting active business profile: {str(e)}")
+                
                 request.session.save()
                 return redirect(redirect_url)
             else:
                 logger.warning("2FA View - Invalid OTP provided")
-                messages.error(request, 'Invalid or expired code. Please try again.')
+                # Add this message to our context directly rather than using Django messages
+                current_messages.append({
+                    'message': 'Invalid or expired code. Please try again.',
+                    'tags': 'danger',
+                    'level': messages.ERROR,
+                    'type': '2fa'  # Mark as 2FA related message
+                })
         
         # For GET requests or failed POST requests
         # Generate and send OTP if none exists
@@ -111,9 +166,20 @@ def two_factor_verification(request):
         if not existing_otp:
             otp = OTPCode.generate_otp(request.user)
             send_otp_email(request.user, otp)
-            messages.info(request, 'A verification code has been sent to your email.')
+            # Add this message to our context directly
+            current_messages.append({
+                'message': 'A verification code has been sent to your email.',
+                'tags': 'info',
+                'level': messages.INFO,
+                'type': '2fa'  # Mark as 2FA related message
+            })
         
-        return render(request, 'auth/two_factor.html')
+        # Create a context with only 2FA-related messages and a flag for the template
+        context = {
+            '2fa_messages': current_messages,
+            'is_2fa_page': True  # Flag to let the template know we're on 2FA page
+        }
+        return render(request, 'auth/two_factor.html', context)
         
     except Exception as e:
         logger.error(f"2FA View - Error: {str(e)}")
@@ -137,9 +203,27 @@ def resend_otp(request):
         otp = OTPCode.generate_otp(request.user)
         send_otp_email(request.user, otp)
         logger.info(f"Resend OTP View - OTP: {otp.plain_code}")
-        messages.success(request, 'A new verification code has been sent to your email.')
+        
+        # Use custom session storage for 2FA related messages
+        if not request.session.get('2fa_messages'):
+            request.session['2fa_messages'] = []
+            
+        request.session['2fa_messages'] = [{
+            'message': 'A new verification code has been sent to your email.',
+            'tags': 'success',
+            'type': '2fa'
+        }]
+        request.session.save()
     except Exception as e:
         logger.error(f"Resend OTP View - Error: {str(e)}")
-        messages.error(request, 'Failed to send verification code. Please try again.')
+        if not request.session.get('2fa_messages'):
+            request.session['2fa_messages'] = []
+            
+        request.session['2fa_messages'] = [{
+            'message': 'Failed to send verification code. Please try again.',
+            'tags': 'danger',
+            'type': '2fa'
+        }]
+        request.session.save()
     
     return redirect(redirect_url)

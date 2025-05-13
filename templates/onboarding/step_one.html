@@ -4,9 +4,18 @@
 {% block title %}Company Information - Waafir{% endblock %}
 
 {% block content %}
+<style>
+    /* Custom styling for disabled button */
+    .btn-primary:disabled {
+        opacity: 0.9;
+        background-color: var(--bs-gray-dark);
+        border-color: var(--bs-gray-dark);
+        color: white;
+    }
+</style>
 <div class="onboarding-content">
     <h4 class="mb-4">Company Information</h4>
-    <form method="POST" enctype="multipart/form-data" id="company-form">
+    <form method="POST" enctype="multipart/form-data" id="company-form" novalidate>
         {% csrf_token %}
         <div class="row g-3">
             <div class="col-12">
@@ -21,7 +30,8 @@
             
             <div class="col-12">
                 <label class="form-label">Company Website*</label>
-                <input type="url" class="form-control" name="website" required>
+                <input type="url" class="form-control" name="website" id="website-input" required>
+                <div class="invalid-feedback">Please enter a valid website URL</div>
             </div>
 
             <div class="col-12">
@@ -62,7 +72,10 @@
             </div>
             
             <div class="col-12 mt-4">
-                <button type="submit" class="btn btn-primary float-end">Continue to Platform NDA</button>
+                <button type="submit" class="btn btn-primary float-end" id="submit-btn" disabled>
+                    <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true" id="btn-spinner"></span>
+                    <span id="btn-text">Continue to Platform NDA</span>
+                </button>
             </div>
         </div>
     </form>
@@ -79,7 +92,91 @@
         
         // Form validation
         const form = document.getElementById('company-form');
+        const websiteInput = document.getElementById('website-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const btnSpinner = document.getElementById('btn-spinner');
+        const btnText = document.getElementById('btn-text');
+        const requiredInputs = form.querySelectorAll('[required]');
+        
+        // URL validation function
+        function isValidURL(url) {
+            try {
+                new URL(url);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+        
+        // Check form validity and enable/disable submit button
+        function checkFormValidity() {
+            let isFormValid = true;
+            
+            // Check all required fields
+            requiredInputs.forEach(input => {
+                if (!input.value.trim()) {
+                    isFormValid = false;
+                }
+                
+                // Additional validation for specific inputs
+                if (input === websiteInput && input.value && !isValidURL(input.value)) {
+                    isFormValid = false;
+                }
+                
+                if (input === foundedDateInput && input.value) {
+                    const selectedDate = new Date(input.value);
+                    const currentDate = new Date();
+                    selectedDate.setHours(0, 0, 0, 0);
+                    currentDate.setHours(0, 0, 0, 0);
+                    
+                    if (selectedDate > currentDate) {
+                        isFormValid = false;
+                    }
+                }
+            });
+            
+            submitBtn.disabled = !isFormValid;
+        }
+        
+        // Add event listeners to all inputs
+        requiredInputs.forEach(input => {
+            input.addEventListener('input', checkFormValidity);
+            input.addEventListener('change', checkFormValidity);
+        });
+        
+        // Website validation
+        websiteInput.addEventListener('input', function() {
+            validateWebsite();
+            checkFormValidity();
+        });
+        
+        websiteInput.addEventListener('blur', function() {
+            validateWebsite();
+            checkFormValidity();
+        });
+        
+        function validateWebsite() {
+            if (websiteInput.value && !isValidURL(websiteInput.value)) {
+                websiteInput.classList.add('is-invalid');
+            } else {
+                websiteInput.classList.remove('is-invalid');
+            }
+        }
+        
+        // Form validation
         form.addEventListener('submit', function(event) {
+            let isValid = true;
+            
+            // Validate website
+            if (websiteInput.value && !isValidURL(websiteInput.value)) {
+                websiteInput.classList.add('is-invalid');
+                isValid = false;
+            } else if (!websiteInput.value && websiteInput.hasAttribute('required')) {
+                websiteInput.classList.add('is-invalid');
+                isValid = false;
+            }
+            
+            // Validate founded date
             const selectedDate = new Date(foundedDateInput.value);
             const currentDate = new Date();
             // Reset time parts to compare dates only
@@ -87,11 +184,20 @@
             currentDate.setHours(0, 0, 0, 0);
             
             if (selectedDate > currentDate) {
-                event.preventDefault();
                 foundedDateInput.classList.add('is-invalid');
                 foundedDateInput.focus();
+                isValid = false;
             } else {
                 foundedDateInput.classList.remove('is-invalid');
+            }
+            
+            if (!isValid) {
+                event.preventDefault();
+            } else {
+                // Show loading spinner
+                btnSpinner.classList.remove('d-none');
+                btnText.textContent = 'Processing...';
+                submitBtn.disabled = true;
             }
         });
         
@@ -110,7 +216,11 @@
                     this.classList.remove('is-invalid');
                 }
             }
+            checkFormValidity();
         });
+        
+        // Initial check
+        checkFormValidity();
     });
 </script>
 {% endblock %} 

@@ -12,15 +12,19 @@
                 <p>Please enter the verification code sent to your email</p>
                 <p>Email: {{ request.user.email }}</p>
             </div>
-            {% if messages %}
+            
+            {% if 2fa_messages %}
             <div class="messages">
-                {% for message in messages %}
-                <div class="alert alert-{{ message.tags }}">
-                    {{ message }}
-                </div>
+                {% for message in 2fa_messages %}
+                    {% if message.type == '2fa' %}
+                    <div class="alert alert-{{ message.tags }}">
+                        {{ message.message }}
+                    </div>
+                    {% endif %}
                 {% endfor %}
             </div>
             {% endif %}
+            
             <div class="form-body">
                 <form class="row g-3" method="post">
                     {% csrf_token %}
@@ -35,10 +39,34 @@
                     </div>
                 </form>
                 <div class="col-12 text-center mt-4">
-                    <p class="mb-0">Didn't receive the code? <a href="{% url 'resend_otp' %}" > Resend code</a></p>
+                    <p class="mb-0">Didn't receive the code? <a href="{% url 'resend_otp' %}" >Resend code</a></p>
+                </div>
+                <div class="col-12 mt-3">
+                    <div class="alert alert-info small">
+                        <i class="bx bx-info-circle me-1"></i> After verification, you'll be able to access your business profiles and continue with your session.
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+$(document).ready(function() {
+    // Hide any business profile error messages with the data-hide-message attribute
+    $("[data-hide-message]").hide();
+    
+    // Add a mutation observer to catch any dynamically added error messages
+    var observer = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+            if (mutation.addedNodes.length) {
+                $("[data-hide-message]").hide();
+            }
+        });
+    });
+    
+    // Start observing the document with the configured parameters
+    observer.observe(document.body, { childList: true, subtree: true });
+});
+</script>
 {% endblock %} 
