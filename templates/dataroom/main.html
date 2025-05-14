@@ -48,6 +48,40 @@
     {% include 'dataroom/partials/header.html' %}
     {% include 'dataroom/partials/actions_bar.html' %}
     {% include 'dataroom/partials/recent_documents.html' %}
+
+    <!-- Storage Usage Indicator -->
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h6 class="mb-0">Storage Usage</h6>
+                
+                <!-- Display current usage vs limit in GB -->
+                <span class="text-secondary small">{{ dataroom.used_storage_gb }} GB / {{ dataroom.storage_limit_gb }} GB</span>
+            </div>
+            <div class="progress" style="height: 10px;">
+                {% with percentage=dataroom.storage_percentage|floatformat:0 %}
+                    {% if percentage < 70 %}
+                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    {% elif percentage < 90 %}
+                    <div class="progress-bar bg-warning" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    {% else %}
+                    <div class="progress-bar bg-danger" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    {% endif %}
+                {% endwith %}
+            </div>
+            <div class="mt-1 text-end">
+                <small class="text-muted">{{ dataroom.storage_percentage|floatformat:1 }}% used</small>
+            </div>
+            
+            {% if dataroom.storage_percentage > 80 %}
+            <div class="alert alert-warning mt-2 mb-0">
+                <i class="bx bx-error-circle me-1"></i>
+                Your dataroom is getting full. Please consider deleting unused files or contact your administrator to increase your storage limit.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
     {% include 'dataroom/partials/file_list.html' %}
 
     {% if documents %}

@@ -370,6 +370,46 @@ def upload_document(request):
         parent_folder_id = request.POST.get('parent_folder_id')
         current_path = request.POST.get('current_path', '/')
         
+        # Check if the upload would exceed the dataroom storage limit
+        file_size = file.size
+        current_storage = dataroom.used_storage
+        storage_limit = dataroom.storage_limit
+        
+        # If this is a new version of an existing file, we need to consider only the additional size
+        existing_document = None
+        if parent_folder_id:
+            existing_document = Document.objects.filter(
+                dataroom=dataroom,
+                document_name=file.name,
+                parent_id=parent_folder_id,
+                is_folder=False
+            ).first()
+        else:
+            existing_document = Document.objects.filter(
+                dataroom=dataroom,
+                document_name=file.name,
+                parent=None,
+                is_folder=False
+            ).first()
+            
+        # If it's an update, we count only the difference in size
+        if existing_document and existing_document.size:
+            net_new_size = file_size - existing_document.size
+            if net_new_size < 0:
+                net_new_size = 0  # If new file is smaller, don't subtract
+        else:
+            net_new_size = file_size
+            
+        if current_storage + net_new_size > storage_limit:
+            logger.warning(f"Upload would exceed storage limit for dataroom {dataroom.id}: {current_storage + net_new_size} > {storage_limit}")
+            # Format the sizes for human-readable error message
+            current_gb = current_storage / (1024 * 1024 * 1024)
+            limit_gb = storage_limit / (1024 * 1024 * 1024)
+            remaining_gb = (storage_limit - current_storage) / (1024 * 1024 * 1024)
+            return JsonResponse({
+                'error': f'This upload would exceed your dataroom storage limit of {limit_gb:.2f} GB. You currently have {current_gb:.2f} GB used with only {remaining_gb:.2f} GB remaining. Please free up space or contact your administrator to increase the limit.'
+            }, status=400)
+        
         # Log initial values for debugging
         logger.info(f"[UPLOAD] Initial parameters: parent_folder_id={parent_folder_id}, current_path={current_path}")
         
@@ -596,6 +636,28 @@ def upload_new_version(request, document_id):
     
     if file.name != document.document_name:
         return JsonResponse({'error': 'New version must have the same filename as the original document'}, status=400)
+    
+    # Check if the upload would exceed the dataroom storage limit
+    file_size = file.size
+    dataroom = document.dataroom
+    current_storage = dataroom.used_storage
+    storage_limit = dataroom.storage_limit
+    
+    # Calculate the net new size (difference between new and old version)
+    current_size = document.size or 0
+    net_new_size = file_size - current_size
+    if net_new_size < 0:
+        net_new_size = 0  # If new file is smaller, don't subtract
+        
+    if current_storage + net_new_size > storage_limit:
+        logger.warning(f"Upload would exceed storage limit for dataroom {dataroom.id}: {current_storage + net_new_size} > {storage_limit}")
+        # Format the sizes for human-readable error message
+        current_gb = current_storage / (1024 * 1024 * 1024)
+        limit_gb = storage_limit / (1024 * 1024 * 1024)
+        remaining_gb = (storage_limit - current_storage) / (1024 * 1024 * 1024)
+        return JsonResponse({
+            'error': f'This upload would exceed your dataroom storage limit of {limit_gb:.2f} GB. You currently have {current_gb:.2f} GB used with only {remaining_gb:.2f} GB remaining. Please free up space or contact your administrator to increase the limit.'
+        }, status=400)
     
     # Validate file
     # try:

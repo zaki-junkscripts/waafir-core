@@ -1,0 +1,39 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block extrahead %}
+    {{ block.super }}
+    
+    <!-- Add metadata for JavaScript usage information -->
+    {% if current_usage and usage_percentage %}
+        <meta name="current-storage-usage" content="{{ current_usage }}">
+        <meta name="storage-usage-percentage" content="{{ usage_percentage|floatformat:2 }}">
+    {% endif %}
+    
+    <!-- Include dataroom admin JS file - Django admin already includes jQuery -->
+    <script type="text/javascript" src="{% static 'js/admin/dataroom_admin.js' %}"></script>
+{% endblock %}
+
+{% block after_field_sets %}
+    {{ block.super }}
+    
+
+    {% if current_usage and usage_percentage %}
+        <div class="form-row">
+            <div style="margin-left: 170px; padding: 10px; background-color: #f8f9fa; border-radius: 4px; margin-bottom: 20px;">
+                <h3 style="margin: 0; font-size: 14px; color: #666;">Current Storage Usage</h3>
+                <div style="display: flex; align-items: center; margin-top: 10px;">
+                    <div style="flex-grow: 1;">
+                        <div style="height: 12px; background-color: #e9ecef; border-radius: 4px; overflow: hidden;">
+                            <div style="width: {{ usage_percentage }}%; height: 100%; background-color: {% if usage_percentage >= 90 %}#dc3545{% elif usage_percentage >= 70 %}#ffc107{% else %}#28a745{% endif %};">
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-left: 10px; min-width: 100px; text-align: right;">
+                        <strong>{{ current_usage }} GB</strong> of <span id="display-limit">{% if adminform.form.fields.storage_limit.initial %}{{ adminform.form.fields.storage_limit.initial }}{% else %}{{ original.storage_limit_gb }}{% endif %} GB</span> ({{ usage_percentage|floatformat:1 }}%)
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endblock %} 

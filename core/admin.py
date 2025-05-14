@@ -11,6 +11,7 @@ from django.contrib.admin.sites import AdminSite
 from django.db.models import Sum
 from .models.dataroom import Dataroom
 from .models.document import Document
+from django import forms
 # Adjust import paths as needed
 
 # Unregister the Group model from admin
@@ -104,6 +105,114 @@ admin.site.register(CustomUser, CustomUserWithBusinessAdmin)
 BusinessProfile._meta.verbose_name = "Account"
 BusinessProfile._meta.verbose_name_plural = "Accounts"
 admin.site.register(BusinessProfile, BusinessProfileAdmin)
+
+# Simplified approach without custom form
+class DataroomAdmin(admin.ModelAdmin):
+    list_display = ('name', 'business_profile_name', 'used_storage_display', 'storage_limit_display', 'storage_usage_percentage')
+    search_fields = ('name', 'business_profile__company_name')
+    list_filter = ('business_profile__user_profile_type',)
+    
+    # Define fieldsets with storage_limit (not storage_limit_gb yet)
+    fieldsets = (
+        ('Dataroom Information', {
+            'fields': ('name', 'business_profile')
+        }),
+        ('Storage Settings', {
+            'fields': ('storage_limit',),
+            'description': 'Configure the storage space allocated to this dataroom (in GB)'
+        }),
+        ('Security Settings', {
+            'fields': ('enable_secure_overlay', 'disable_right_click', 'disable_left_click')
+        }),
+    )
+    
+    readonly_fields = ('name', 'business_profile')
+    
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        
+        # Only modify the form fields if storage_limit exists
+        if 'storage_limit' in form.base_fields:
+            # Directly modify the storage_limit field to display in GB
+            field = form.base_fields['storage_limit']
+            field.help_text = "Storage limit in GB (1 GB = 1,073,741,824 bytes)"
+            field.label = "Storage Limit (GB)"
+            
+            # Change the widget to a NumberInput with appropriate settings
+            from django import forms
+            field.widget = forms.NumberInput(attrs={
+                'step': '0.1',
+                'min': '0.1',
+                'placeholder': 'Enter GB value'
+            })
+            
+            # If we have an object, update the initial value to show GB instead of bytes
+            if obj:
+                # Convert from bytes to GB for display
+                field.initial = round(obj.storage_limit / (1024**3), 2)
+                
+                # Add context data for the template
+                form.current_usage = obj.used_storage_gb
+                form.usage_percentage = obj.storage_percentage
+        
+        return form
+    
+    def save_model(self, request, obj, form, change):
+        """Convert the GB value from the form to bytes before saving"""
+        if 'storage_limit' in form.cleaned_data and form.cleaned_data['storage_limit']:
+            # The form field now contains GB value, convert to bytes
+            gb_value = float(form.cleaned_data['storage_limit'])
+            # Convert GB to bytes for storage
+            obj.storage_limit = int(gb_value * (1024**3))
+            print(f"Saving storage limit: {gb_value} GB = {obj.storage_limit} bytes")
+        
+        super().save_model(request, obj, form, change)
+    
+    def business_profile_name(self, obj):
+        return obj.business_profile.company_name
+    business_profile_name.short_description = "Business Profile"
+    
+    def used_storage_display(self, obj):
+        return f"{obj.used_storage_gb} GB"
+    used_storage_display.short_description = "Used Storage"
+    
+    def storage_limit_display(self, obj):
+        return f"{obj.storage_limit_gb} GB"
+    storage_limit_display.short_description = "Storage Limit"
+    
+    def storage_usage_percentage(self, obj):
+        percentage = obj.storage_percentage
+        color_class = ""
+        if percentage >= 90:
+            color_class = "style='color:red; font-weight:bold;'"
+        elif percentage >= 70:
+            color_class = "style='color:orange; font-weight:bold;'"
+        elif percentage >= 50:
+            color_class = "style='color:blue;'"
+        
+        # Format the percentage value as a string before passing to format_html
+        formatted_percentage = f"{percentage:.2f}%"
+        return format_html("<span {0}>{1}</span>", color_class, formatted_percentage)
+    storage_usage_percentage.short_description = "Usage"
+    
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        """Add current storage usage to the context"""
+        extra_context = extra_context or {}
+        
+        # Get the dataroom object
+        dataroom = self.get_object(request, object_id)
+        if dataroom:
+            # Add usage data to the context
+            extra_context['current_usage'] = dataroom.used_storage_gb
+            extra_context['usage_percentage'] = dataroom.storage_percentage
+        
+        return super().change_view(request, object_id, form_url, extra_context=extra_context)
+    
+    class Media:
+        js = ('js/admin/dataroom_admin.js',)
+
+# Register Dataroom with the admin site
+admin.site.register(Dataroom, DataroomAdmin)
 
 # Also update the app label
 core_app = apps.get_app_config('core')
