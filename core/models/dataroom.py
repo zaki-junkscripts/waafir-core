@@ -1,5 +1,6 @@
 import uuid
 from django.db import models
+from django.core.exceptions import ValidationError
 from .base_model import BaseModel
 from .business_profile import BusinessProfile
 from django.template.defaultfilters import filesizeformat
@@ -20,6 +21,12 @@ class Dataroom(BaseModel):
         help_text="Maximum storage limit for this dataroom (default: 10GB = 10,737,418,240 bytes). This value is stored in bytes but can be set in GB through the admin interface."
     )
     
+    # Maximum file size in bytes (default: 10MB)
+    max_file_size = models.BigIntegerField(
+        default=10485760,  # 10MB in bytes (10 * 1024 * 1024)
+        help_text="Maximum size for individual files in this dataroom (default: 10MB = 10,485,760 bytes). This value is stored in bytes but can be set in MB through the admin interface."
+    )
+    
     # Security configurations
     enable_secure_overlay = models.BooleanField(default=True, help_text="Enable secure overlay when switching windows/tabs")
     disable_right_click = models.BooleanField(default=True, help_text="Disable right-click context menu")
@@ -30,6 +37,15 @@ class Dataroom(BaseModel):
 
     def __str__(self):
         return self.name
+        
+    def clean(self):
+        """Validate that max_file_size doesn't exceed storage_limit"""
+        super().clean()
+        if self.max_file_size > self.storage_limit:
+            raise ValidationError({
+                'max_file_size': "Maximum file size cannot exceed the storage limit.",
+                'storage_limit': "Storage limit must be greater than or equal to the maximum file size."
+            })
         
     @property
     def used_storage(self):
@@ -72,4 +88,15 @@ class Dataroom(BaseModel):
     def storage_limit_gb(self):
         """Return storage limit in GB with 2 decimal places"""
         gb_value = self.storage_limit / (1024 * 1024 * 1024)
-        return round(gb_value, 2) 
+        return round(gb_value, 2)
+        
+    @property
+    def max_file_size_formatted(self):
+        """Return human-readable maximum file size"""
+        return filesizeformat(self.max_file_size)
+        
+    @property
+    def max_file_size_mb(self):
+        """Return max file size in MB with 2 decimal places"""
+        mb_value = self.max_file_size / (1024 * 1024)
+        return round(mb_value, 2) 

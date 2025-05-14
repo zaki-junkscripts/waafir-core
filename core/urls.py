@@ -44,6 +44,7 @@ from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.utils.decorators import method_decorator
 from django.middleware import csrf
 from django.middleware.csrf import get_token
+from .views import dataroom_admin_views
 
 # API Router
 router = DefaultRouter()

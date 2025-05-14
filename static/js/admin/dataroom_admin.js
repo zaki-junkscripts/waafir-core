@@ -1,60 +1,159 @@
-// Use Django's jQuery instance correctly with a self-executing function
+/**
+ * Dataroom Admin JavaScript
+ * Provides enhanced UI functionality for Dataroom admin pages
+ */
 (function($) {
+    'use strict';
+    
     $(document).ready(function() {
-        // Target the storage_limit field directly 
-        var storageLimitField = $('#id_storage_limit');
-        
-        // Display current usage info next to the field
-        if (storageLimitField.length) {
-            console.log('Storage limit field found, value:', storageLimitField.val());
-            
-            // Check if the value is in bytes (large number) and convert to GB if needed
-            var currentValue = parseFloat(storageLimitField.val());
-            if (currentValue > 1000000) { // If value is very large, it's probably in bytes
-                // Convert from bytes to GB
-                var gbValue = (currentValue / (1024 * 1024 * 1024)).toFixed(2);
-                console.log('Converting from bytes to GB:', currentValue, '->', gbValue);
-                storageLimitField.val(gbValue);
-            }
-            
-            // Add event listener to log changes and update display
-            storageLimitField.on('change', function() {
-                var newValue = $(this).val();
-                console.log('Storage limit changed to:', newValue, 'GB');
-                
-                // Update the display limit in the UI
-                $('#display-limit').text(newValue + ' GB');
-            });
-            
-            // Look for the usage information from meta tags
-            var currentUsage = $('meta[name="current-storage-usage"]').attr('content') || '0';
-            var usagePercentage = $('meta[name="storage-usage-percentage"]').attr('content') || '0';
-            
-            // Create info element
-            var infoText = 'Current usage: ' + currentUsage + ' GB (' + usagePercentage + '% of limit)';
-            var infoElement = $('<div class="help text-info" style="color:#666; margin-top:5px;">' + infoText + '</div>');
-            
-            // Add after the field
-            storageLimitField.parent().append(infoElement);
-            
-            // Format the input for better UX
-            storageLimitField.attr('step', '0.1');
-            storageLimitField.attr('min', '0.1');
-            storageLimitField.attr('placeholder', 'Enter GB value');
-            
-            // Ensure the field displays as a number input with GB format
-            storageLimitField.attr('type', 'number');
-            
-            // Initial UI update - make sure display-limit shows the same value as the input field
-            if (storageLimitField.val()) {
-                $('#display-limit').text(storageLimitField.val() + ' GB');
-            }
-        } else {
-            console.log('Storage limit field NOT found!');
-            // Log all form fields for debugging
-            console.log('Form fields:', $('form input').map(function() { 
-                return { id: this.id, name: this.name, value: this.value }; 
-            }).get());
+        // Initialize tooltips if available
+        if($.fn.tooltip) {
+            $('.help-tooltip').tooltip();
         }
+        
+        // Validation for file size vs storage limit
+        function validateFileSizeLimit() {
+            const storageUnitSelect = $('#id_storage_limit_unit');
+            const storageLimitInput = $('#id_storage_limit_value');
+            const fileSizeUnitSelect = $('#id_max_file_size_unit');
+            const fileSizeInput = $('#id_max_file_size_value');
+            
+            if (!storageUnitSelect.length || !storageLimitInput.length || 
+                !fileSizeUnitSelect.length || !fileSizeInput.length) {
+                return; // Required elements not found
+            }
+            
+            function getValueInBytes(value, unit) {
+                if (unit === 'GB') {
+                    return value * 1024 * 1024 * 1024;
+                } else if (unit === 'MB') {
+                    return value * 1024 * 1024;
+                } else if (unit === 'KB') {
+                    return value * 1024;
+                }
+                return value;
+            }
+            
+            function validateLimits() {
+                const storageBytes = getValueInBytes(
+                    parseFloat(storageLimitInput.val() || 0), 
+                    storageUnitSelect.val()
+                );
+                
+                const fileSizeBytes = getValueInBytes(
+                    parseFloat(fileSizeInput.val() || 0), 
+                    fileSizeUnitSelect.val()
+                );
+                
+                const warningContainer = $('#file-size-warning');
+                
+                if (fileSizeBytes > storageBytes) {
+                    // Show warning
+                    if (!warningContainer.length) {
+                        const message = $('<div id="file-size-warning" class="warning-box" style="margin-top: 10px;">' +
+                            '<strong>Warning:</strong> File size limit cannot exceed storage limit.' +
+                            '</div>');
+                        fileSizeInput.parent().append(message);
+                    }
+                    return false;
+                } else {
+                    // Remove warning if exists
+                    warningContainer.remove();
+                    return true;
+                }
+            }
+            
+            // Validate on input change
+            storageLimitInput.on('input', validateLimits);
+            storageUnitSelect.on('change', validateLimits);
+            fileSizeInput.on('input', validateLimits);
+            fileSizeUnitSelect.on('change', validateLimits);
+            
+            // Initial validation
+            validateLimits();
+            
+            // Form submission validation
+            $('form').on('submit', function(e) {
+                if (!validateLimits()) {
+                    e.preventDefault();
+                    alert('File size limit cannot exceed storage limit. Please adjust your values.');
+                    return false;
+                }
+                return true;
+            });
+        }
+        
+        validateFileSizeLimit();
+        
+        // Display dynamic calculation of storage percentages
+        function updateStorageDisplay() {
+            const fileSizeInput = $('#id_max_file_size_value');
+            const fileSizeUnit = $('#id_max_file_size_unit');
+            const storageLimitInput = $('#id_storage_limit_value');
+            const storageUnit = $('#id_storage_limit_unit');
+            
+            if (!fileSizeInput.length || !fileSizeUnit.length || 
+                !storageLimitInput.length || !storageUnit.length) {
+                return;
+            }
+            
+            function calculatePercentage() {
+                let fileSizeValue = parseFloat(fileSizeInput.val() || 0);
+                let fileSizeUnitValue = fileSizeUnit.val();
+                let storageLimitValue = parseFloat(storageLimitInput.val() || 0);
+                let storageUnitValue = storageUnit.val();
+                
+                // Convert to common unit (bytes) for comparison
+                let fileSizeBytes, storageBytes;
+                
+                if (fileSizeUnitValue === 'GB') {
+                    fileSizeBytes = fileSizeValue * 1024 * 1024 * 1024;
+                } else if (fileSizeUnitValue === 'MB') {
+                    fileSizeBytes = fileSizeValue * 1024 * 1024;
+                } else {
+                    fileSizeBytes = fileSizeValue * 1024;
+                }
+                
+                if (storageUnitValue === 'GB') {
+                    storageBytes = storageLimitValue * 1024 * 1024 * 1024;
+                } else {
+                    storageBytes = storageLimitValue * 1024 * 1024;
+                }
+                
+                if (storageBytes === 0) return 0;
+                
+                return (fileSizeBytes / storageBytes) * 100;
+            }
+            
+            function updateUI() {
+                const percentage = calculatePercentage();
+                const percentageDisplay = $('#file-size-percentage');
+                
+                if (percentageDisplay.length) {
+                    percentageDisplay.text(percentage.toFixed(1) + '%');
+                    
+                    // Update color based on percentage
+                    if (percentage > 80) {
+                        percentageDisplay.css('color', '#dc3545');
+                    } else if (percentage > 50) {
+                        percentageDisplay.css('color', '#ffc107');
+                    } else {
+                        percentageDisplay.css('color', '#28a745');
+                    }
+                }
+            }
+            
+            // Update on input changes
+            fileSizeInput.on('input', updateUI);
+            fileSizeUnit.on('change', updateUI);
+            storageLimitInput.on('input', updateUI);
+            storageUnit.on('change', updateUI);
+            
+            // Initial update
+            updateUI();
+        }
+        
+        updateStorageDisplay();
     });
-})(window.django && django.jQuery); 
+    
+})(django.jQuery); 

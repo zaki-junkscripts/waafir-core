@@ -10,30 +10,197 @@
         <meta name="storage-usage-percentage" content="{{ usage_percentage|floatformat:2 }}">
     {% endif %}
     
+    <!-- Add additional metadata for other variables -->
+    {% if file_size_warning %}
+        <meta name="file-size-warning" content="true">
+        <meta name="file-size-warning-message" content="{{ file_size_warning_message|escapejs }}">
+    {% endif %}
+    
+    {% if file_size_percentage and file_size_percentage > 50 %}
+        <meta name="file-size-percentage" content="{{ file_size_percentage|floatformat:1 }}">
+        <meta name="max-file-size-formatted" content="{{ original.max_file_size_formatted|escapejs }}">
+        <meta name="storage-limit-formatted" content="{{ original.storage_limit_formatted|escapejs }}">
+        <meta name="file-size-limit-url" content="{{ file_size_limit_url|escapejs }}">
+    {% endif %}
+    
+    {% if adminform.form.fields.storage_limit_value.initial %}
+        <meta name="storage-limit-value" content="{{ adminform.form.fields.storage_limit_value.initial }}">
+        <meta name="storage-limit-unit" content="{{ adminform.form.fields.storage_limit_unit.initial }}">
+    {% else %}
+        <meta name="storage-limit-gb" content="{{ original.storage_limit_gb }}">
+    {% endif %}
+    
     <!-- Include dataroom admin JS file - Django admin already includes jQuery -->
     <script type="text/javascript" src="{% static 'js/admin/dataroom_admin.js' %}"></script>
+    
+    <style type="text/css">
+        .warning-box {
+            padding: 10px;
+            background-color: #fff3cd;
+            border: 1px solid #ffeeba;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            color: #856404;
+        }
+        
+        .info-box {
+            padding: 10px;
+            background-color: #cff4fc;
+            border: 1px solid #b6effb;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            color: #055160;
+        }
+        
+        .storage-box {
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+        
+        .progress-container {
+            display: flex;
+            align-items: center;
+            margin-top: 10px;
+        }
+        
+        .progress-bar-container {
+            flex-grow: 1;
+            height: 12px;
+            background-color: #e9ecef;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .progress-bar {
+            height: 100%;
+        }
+        
+        .progress-text {
+            margin-left: 10px;
+            min-width: 100px;
+            text-align: right;
+        }
+        
+        .section-title {
+            margin: 0;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .info-title {
+            margin: 0;
+            font-size: 14px;
+            color: #055160;
+        }
+        
+        .note-text {
+            font-style: italic;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+        
+        .info-content {
+            margin-top: 10px;
+        }
+    </style>
 {% endblock %}
 
 {% block after_field_sets %}
     {{ block.super }}
-    
+{% endblock %}
 
-    {% if current_usage and usage_percentage %}
-        <div class="form-row">
-            <div style="margin-left: 170px; padding: 10px; background-color: #f8f9fa; border-radius: 4px; margin-bottom: 20px;">
-                <h3 style="margin: 0; font-size: 14px; color: #666;">Current Storage Usage</h3>
-                <div style="display: flex; align-items: center; margin-top: 10px;">
-                    <div style="flex-grow: 1;">
-                        <div style="height: 12px; background-color: #e9ecef; border-radius: 4px; overflow: hidden;">
-                            <div style="width: {{ usage_percentage }}%; height: 100%; background-color: {% if usage_percentage >= 90 %}#dc3545{% elif usage_percentage >= 70 %}#ffc107{% else %}#28a745{% endif %};">
-                            </div>
-                        </div>
-                    </div>
-                    <div style="margin-left: 10px; min-width: 100px; text-align: right;">
-                        <strong>{{ current_usage }} GB</strong> of <span id="display-limit">{% if adminform.form.fields.storage_limit.initial %}{{ adminform.form.fields.storage_limit.initial }}{% else %}{{ original.storage_limit_gb }}{% endif %} GB</span> ({{ usage_percentage|floatformat:1 }}%)
-                    </div>
-                </div>
-            </div>
-        </div>
-    {% endif %}
+{% block admin_change_form_document_ready %}
+    {{ block.super }}
+    
+    <script type="text/javascript">
+    (function($) {
+        // Find the Storage Settings fieldset
+        var storageSettingsFieldset = $('fieldset:contains("Storage Settings")');
+        
+        // Check for file size warning
+        if ($('meta[name="file-size-warning"]').length) {
+            var warningMessage = $('meta[name="file-size-warning-message"]').attr('content');
+            // Create warning box
+            var warningBox = $('<div class="warning-box">' +
+                '<strong><i class="icon-warning-sign"></i> Warning:</strong> ' + warningMessage +
+                '</div>');
+            // Insert at the beginning of the Storage Settings fieldset
+            storageSettingsFieldset.find('.form-row:first').before(warningBox);
+        }
+
+        // Check for storage usage information
+        var currentUsageMeta = $('meta[name="current-storage-usage"]');
+        var percentageMeta = $('meta[name="storage-usage-percentage"]');
+        
+        if (currentUsageMeta.length && percentageMeta.length) {
+            var currentUsage = currentUsageMeta.attr('content');
+            var usagePercentage = percentageMeta.attr('content');
+            
+            // Determine the progress bar color
+            var progressBarColor = '#28a745'; // Default: green
+            if (usagePercentage >= 90) {
+                progressBarColor = '#dc3545'; // Red if >= 90%
+            } else if (usagePercentage >= 70) {
+                progressBarColor = '#ffc107'; // Yellow if >= 70%
+            }
+            
+            // Determine the display limit text
+            var displayLimitText = '';
+            if ($('meta[name="storage-limit-value"]').length) {
+                displayLimitText = $('meta[name="storage-limit-value"]').attr('content') + 
+                                  ' ' + $('meta[name="storage-limit-unit"]').attr('content');
+            } else if ($('meta[name="storage-limit-gb"]').length) {
+                displayLimitText = $('meta[name="storage-limit-gb"]').attr('content') + ' GB';
+            }
+            
+            // Create storage usage box
+            var storageBox = $('<div class="storage-box">' +
+                '<h3 class="section-title">Current Storage Usage</h3>' +
+                '<div class="progress-container">' +
+                    '<div class="progress-bar-container">' +
+                        '<div class="progress-bar" style="width: ' + usagePercentage + '%; background-color: ' + progressBarColor + ';"></div>' +
+                    '</div>' +
+                    '<div class="progress-text">' +
+                        '<strong>' + currentUsage + ' GB</strong> of <span id="display-limit">' +
+                        displayLimitText + '</span> (' + usagePercentage + '%)' +
+                    '</div>' +
+                '</div>' +
+            '</div>');
+            
+            // Insert at the beginning of the Storage Settings fieldset
+            storageSettingsFieldset.find('.form-row:first').before(storageBox);
+            
+            // Check for file size percentage information
+            var fileSizePercentageMeta = $('meta[name="file-size-percentage"]');
+            if (fileSizePercentageMeta.length) {
+                var fileSizePercentage = fileSizePercentageMeta.attr('content');
+                var maxFileSizeFormatted = $('meta[name="max-file-size-formatted"]').attr('content');
+                var storageLimitFormatted = $('meta[name="storage-limit-formatted"]').attr('content');
+                var fileSizeLimitUrl = $('meta[name="file-size-limit-url"]').attr('content');
+                
+                // Create file size info box
+                var infoBox = $('<div class="info-box">' +
+                    '<h3 class="info-title">File Size Limit</h3>' +
+                    '<div class="info-content">' +
+                        '<p><strong>Maximum File Size:</strong> ' + maxFileSizeFormatted + ' (' + fileSizePercentage + '% of storage limit)</p>' +
+                        '<p><strong>Total Storage Limit:</strong> ' + storageLimitFormatted + '</p>' +
+                        '<p class="note-text">Note: The maximum file size should be significantly smaller than the total storage limit to allow for multiple files.</p>' +
+                        '<p style="margin-top: 10px;">' +
+                            '<a href="' + fileSizeLimitUrl + '" class="button default">Configure File Size Limit</a>' +
+                        '</p>' +
+                    '</div>' +
+                '</div>');
+                
+                // Insert after the storage box if it exists, otherwise at the beginning of the Storage Settings fieldset
+                if (storageBox) {
+                    storageBox.after(infoBox);
+                } else {
+                    storageSettingsFieldset.find('.form-row:first').before(infoBox);
+                }
+            }
+        }
+    })(django.jQuery);
+    </script>
 {% endblock %} 

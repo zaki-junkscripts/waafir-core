@@ -3,3 +3,10 @@ from .home import *
 from .onboarding import *
 from .twofactor import *
 from .password_reset import *
+from .transaction_views import *
+from .document_share import *
+from .document_version_request_views import *
+from .investor_dashboard import *
+from .dataroom import *
+from .error_views import *
+from .dataroom_admin_views import *
