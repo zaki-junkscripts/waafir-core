@@ -315,7 +315,7 @@ class DataroomAdmin(admin.ModelAdmin):
     business_profile_name.short_description = "Business Profile"
     
     def used_storage_display(self, obj):
-        return f"{obj.used_storage_gb} GB"
+        return obj.used_storage_gb
     used_storage_display.short_description = "Used Storage"
     
     def storage_limit_display(self, obj):

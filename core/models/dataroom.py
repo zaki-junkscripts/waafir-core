@@ -80,9 +80,9 @@ class Dataroom(BaseModel):
         
     @property
     def used_storage_gb(self):
-        """Return used storage in GB with 2 decimal places"""
+        """Return used storage in MB if less than 1 GB, otherwise in GB, both with 2 decimal places"""
         gb_value = self.used_storage / (1024 * 1024 * 1024)
-        if gb_value < 0.01:
+        if gb_value < 1:
             mb_value = self.used_storage / (1024 * 1024)
             return f"{mb_value:.2f} MB"
         return f"{gb_value:.2f} GB"
