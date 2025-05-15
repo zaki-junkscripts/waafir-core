@@ -5,15 +5,19 @@ from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders, Dataroom, 
 from datetime import datetime
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from ..utils.s3_utils import upload_file_to_s3
+from ..utils.s3_utils import upload_file_to_s3, generate_presigned_upload_url, get_presigned_document_url
 from ..utils.file_validators import FileValidators
 import re
 import logging
 from django.db import transaction
 from django.urls import reverse
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponseBadRequest, JsonResponse
 from core.models import CompanyInvitation
 from django.utils import timezone
+import boto3
+from django.conf import settings
+import json
+import uuid
 
 def get_friendly_file_error(field_name, error_message):
     """Convert technical file validation errors to user-friendly messages"""
@@ -236,6 +240,10 @@ def onboarding_step_three(request):
                     'existing_registration_certificate': kyc_profile.registration_certificate,
                     'existing_group_structure_file': kyc_profile.group_structure_file,
                     'existing_shareholder_file': kyc_profile.shareholder_file,
+                    # Add pre-signed preview URLs for KYCAML main files
+                    'registration_certificate_preview_url': get_presigned_document_url(kyc_profile.registration_certificate) if kyc_profile.registration_certificate else '',
+                    'group_structure_file_preview_url': get_presigned_document_url(kyc_profile.group_structure_file) if kyc_profile.group_structure_file else '',
+                    'shareholder_file_preview_url': get_presigned_document_url(kyc_profile.shareholder_file) if kyc_profile.shareholder_file else '',
                 }
                 
                 # Add invoice contact information if available
@@ -787,3 +795,37 @@ def join_company_with_nda(request):
         logger.error(f"Error joining company: {str(e)}", exc_info=True)
         messages.error(request, "An error occurred while joining the company")
         return redirect('company_choice')
+
+logger = logging.getLogger(__name__)
+
+@login_required
+def get_presigned_url(request):
+    """Generate a presigned URL for direct S3 upload using the s3_utils helper, with logging for debugging."""
+    try:
+        logger.info('Received request for presigned upload URL')
+        data = json.loads(request.body)
+        logger.info(f'Request data: {data}')
+        file_name = data.get('fileName')
+        file_type = data.get('fileType')
+        content_type = data.get('contentType')
+        
+        if not all([file_name, file_type, content_type]):
+            logger.error('Missing required parameters in presigned URL request')
+            return JsonResponse({'error': 'Missing required parameters'}, status=400)
+        
+        object_key = f"kyc/{request.user.id}/{file_type}/{uuid.uuid4()}/{file_name}"
+        logger.info(f'Generated S3 object key: {object_key}')
+        
+        success, presigned_url = generate_presigned_upload_url(object_key, content_type)
+        if not success:
+            logger.error(f'Failed to generate presigned upload URL: {presigned_url}')
+            return JsonResponse({'error': presigned_url}, status=400)
+        
+        logger.info(f'Generated presigned upload URL: {presigned_url}')
+        return JsonResponse({
+            'uploadUrl': presigned_url,
+            'fileKey': object_key
+        })
+    except Exception as e:
+        logger.exception(f'Exception in get_presigned_url: {str(e)}')
+        return JsonResponse({'error': str(e)}, status=400)

@@ -307,6 +307,7 @@ urlpatterns = [
     path('onboarding/step-1/', onboarding.onboarding_step_one, name='onboarding_step_one'),
     path('onboarding/step-2/', onboarding.onboarding_step_two, name='onboarding_step_two'),
     path('onboarding/step-3/', onboarding.onboarding_step_three, name='onboarding_step_three'),
+    path('onboarding/api/get-presigned-url/', onboarding.get_presigned_url, name='get_presigned_url'),
     
     # Profile management URLs
     path('profile/', user_management.profile_view, name='profile_view'),
