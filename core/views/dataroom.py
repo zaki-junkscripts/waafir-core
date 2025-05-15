@@ -2923,3 +2923,13 @@ def create_folder(request):
     except Exception as e:
         logger.error(f"Error creating folder: {str(e)}")
         return JsonResponse({'status': 'error', 'message': 'An unexpected error occurred'}, status=500)
+
+@login_required(login_url='login')
+def get_storage_info(request):
+    """Get current storage information for the dataroom"""
+    dataroom = request.user.business_profile.dataroom
+    return JsonResponse({
+        'used_storage': dataroom.used_storage_gb,
+        'storage_limit': dataroom.storage_limit_gb,
+        'storage_percentage': dataroom.storage_percentage
+    })

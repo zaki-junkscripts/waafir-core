@@ -183,12 +183,20 @@ class Command(BaseCommand):
                 is_folder=False
             ).aggregate(total=Sum('size'))['total'] or 0
             
+            # Convert to MB and GB
+            total_size_mb = total_size / (1024 * 1024)
             total_size_gb = total_size / (1024 * 1024 * 1024)
+            
+            # Format the output based on size
+            if total_size_gb < 0.01:
+                storage_display = f"{total_size_mb:.2f} MB"
+            else:
+                storage_display = f"{total_size_gb:.3f} GB"
             
             self.stdout.write(
                 f'Dataroom: {dataroom.name} (ID: {dataroom.id})\n'
-                f'Current used_storage: {dataroom.used_storage} bytes ({dataroom.used_storage_gb} GB)\n'
-                f'Calculated storage: {total_size} bytes ({total_size_gb:.2f} GB)'
+                f'Current used_storage: {dataroom.used_storage} bytes ({dataroom.used_storage_gb:.3f} GB)\n'
+                f'Calculated storage: {total_size} bytes ({storage_display})'
             )
             
             # Verify document sizes

@@ -82,13 +82,19 @@ class Dataroom(BaseModel):
     def used_storage_gb(self):
         """Return used storage in GB with 2 decimal places"""
         gb_value = self.used_storage / (1024 * 1024 * 1024)
-        return round(gb_value, 2)
+        if gb_value < 0.01:
+            mb_value = self.used_storage / (1024 * 1024)
+            return f"{mb_value:.2f} MB"
+        return f"{gb_value:.2f} GB"
         
     @property
     def storage_limit_gb(self):
         """Return storage limit in GB with 2 decimal places"""
         gb_value = self.storage_limit / (1024 * 1024 * 1024)
-        return round(gb_value, 2)
+        if gb_value < 0.01:
+            mb_value = self.storage_limit / (1024 * 1024)
+            return f"{mb_value:.2f} MB"
+        return f"{gb_value:.2f} GB"
         
     @property
     def max_file_size_formatted(self):
