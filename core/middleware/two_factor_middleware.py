@@ -27,18 +27,6 @@ class TwoFactorMiddleware:
             '/onboarding/',
         ]
 
-        # Special handling for 2FA page to remove "Business profile not found" message
-        if request.path.startswith('/2fa/'):
-            # Clear any "Business profile not found" messages
-            from django.contrib import messages
-            storage = messages.get_messages(request)
-            for message in list(storage):
-                if "Business profile not found" in str(message):
-                    logger.info(f"TwoFactorMiddleware - Removing 'Business profile not found' message for user {request.user.email}")
-                    # Mark message as used
-                    storage.used = True
-                    break
-
         # Don't check 2FA for exempt paths
         if any(request.path.startswith(path) for path in exempt_paths):
             return self.get_response(request)
@@ -67,7 +55,6 @@ class TwoFactorMiddleware:
                     ).select_related('business_profile').first()
                     
                     if user_business_profile:
-                        logger.info(f"TwoFactorMiddleware - Setting active business profile: {user_business_profile.id} for user {user.email}")
                         request.session['active_business_profile_id'] = str(user_business_profile.id)
                         request.session.save()
                 except Exception as e:
