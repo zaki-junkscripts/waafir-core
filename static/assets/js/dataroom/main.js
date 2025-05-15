@@ -365,17 +365,65 @@ $(function () {
   function updateStorageConfig() {
     $.get('/dataroom/storage/info/')
         .done(function(data) {
-            UPLOAD_CONFIG.MAX_FILE_SIZE = data.max_file_size;
-            UPLOAD_CONFIG.STORAGE_LIMIT = data.storage_limit;
-            UPLOAD_CONFIG.USED_STORAGE = data.used_storage;
-            console.log(`Updated storage config - Max file size: ${data.max_file_size_formatted}, Used: ${data.used_storage_formatted}, Limit: ${data.storage_limit_formatted}`);
+            if (!data || typeof data !== 'object') {
+                console.error('Invalid storage data received');
+                return;
+            }
+
+            // Ensure we have valid numbers for all storage values
+            UPLOAD_CONFIG.MAX_FILE_SIZE = parseInt(data.max_file_size) || 10 * 1024 * 1024; // Default to 10MB
+            UPLOAD_CONFIG.STORAGE_LIMIT = parseInt(data.storage_limit) || 1024 * 1024 * 1024; // Default to 1GB
+            UPLOAD_CONFIG.USED_STORAGE = parseInt(data.used_storage) || 0;
+            
+            // Format values for display
+            const maxFileSizeMB = (UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024)).toFixed(1);
+            const usedStorageMB = (UPLOAD_CONFIG.USED_STORAGE / (1024 * 1024)).toFixed(1);
+            const storageLimitMB = (UPLOAD_CONFIG.STORAGE_LIMIT / (1024 * 1024)).toFixed(1);
+            
+            console.log(`Updated storage config - Max file size: ${maxFileSizeMB}MB, Used: ${usedStorageMB}MB, Limit: ${storageLimitMB}MB`);
+            
+            // Update storage display if elements exist
+            const storageUsageDisplay = $('.storage-usage-display');
+            if (storageUsageDisplay.length) {
+                storageUsageDisplay.text(`${data.used_storage_formatted} / ${data.storage_limit_formatted}`);
+            }
+            
+            // Update progress bar if it exists
+            const progressBar = $('.progress-bar');
+            if (progressBar.length) {
+                const percentage = data.storage_percentage;
+                progressBar.css('width', `${percentage}%`);
+                progressBar.attr('aria-valuenow', percentage);
+                
+                // Update progress bar color
+                progressBar.removeClass('bg-success bg-warning bg-danger');
+                if (percentage < 70) {
+                    progressBar.addClass('bg-success');
+                } else if (percentage < 90) {
+                    progressBar.addClass('bg-warning');
+                } else {
+                    progressBar.addClass('bg-danger');
+                }
+            }
+            
+            // Update percentage text if it exists
+            const percentageText = $('.storage-percentage');
+            if (percentageText.length) {
+                const percentage = data.storage_percentage;
+                if (percentage < 0.1) {
+                    percentageText.text('Less than 0.1% used');
+                } else {
+                    percentageText.text(`${percentage.toFixed(1)}% used`);
+                }
+            }
         })
-        .fail(function() {
-            console.error('Failed to fetch storage configuration');
+        .fail(function(jqXHR, textStatus, errorThrown) {
+            console.error('Failed to fetch storage configuration:', textStatus, errorThrown);
             // Fallback to reasonable defaults if fetch fails
             UPLOAD_CONFIG.MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
             UPLOAD_CONFIG.STORAGE_LIMIT = 1024 * 1024 * 1024; // 1GB
             UPLOAD_CONFIG.USED_STORAGE = 0;
+            console.log('Using default storage configuration');
         });
   }
 
