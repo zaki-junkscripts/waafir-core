@@ -2963,11 +2963,15 @@ def get_storage_info(request):
             return JsonResponse({'error': 'No business profile found'}, status=400)
         
         dataroom = user_business_profile.business_profile.dataroom
+        
+        # Return raw byte values for storage calculations
         return JsonResponse({
-            'used_storage': dataroom.used_storage_gb,
-            'storage_limit': dataroom.storage_limit_gb,
+            'used_storage': dataroom.used_storage,  # Raw bytes
+            'storage_limit': dataroom.storage_limit,  # Raw bytes
+            'max_file_size': dataroom.max_file_size,  # Raw bytes
             'storage_percentage': dataroom.storage_percentage,
-            'max_file_size': dataroom.max_file_size,
+            'used_storage_formatted': dataroom.used_storage_formatted,
+            'storage_limit_formatted': dataroom.storage_limit_formatted,
             'max_file_size_formatted': dataroom.max_file_size_formatted
         })
     except Exception as e:
