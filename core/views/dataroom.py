@@ -370,6 +370,12 @@ def upload_document(request):
         parent_folder_id = request.POST.get('parent_folder_id')
         current_path = request.POST.get('current_path', '/')
         
+        # Check if file size exceeds the dataroom's max_file_size
+        if file.size > dataroom.max_file_size:
+            return JsonResponse({
+                'error': f'File size exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
+            }, status=400)
+        
         # Check if the upload would exceed the dataroom storage limit
         file_size = file.size
         current_storage = dataroom.used_storage
@@ -607,6 +613,14 @@ def upload_new_version(request, document_id):
         return JsonResponse({'error': 'No file provided'}, status=400)
     
     document = get_object_or_404(Document, id=document_id)
+    dataroom = document.dataroom
+    file = request.FILES['file']
+    
+    # Check if file size exceeds the dataroom's max_file_size
+    if file.size > dataroom.max_file_size:
+        return JsonResponse({
+            'error': f'File size exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
+        }, status=400)
     
     # Get business profile from dataroom
     business_profile = document.dataroom.business_profile
@@ -624,8 +638,6 @@ def upload_new_version(request, document_id):
     
     if not (is_owner or has_direct_access or has_role_permission):
         raise PermissionDenied("You don't have permission to upload new versions. Only Owners, Admins, and Editors can upload new versions.")
-    
-    file = request.FILES['file']
     
     # Use the centralized utility to get the document type
     document_type = get_mime_type_from_file(file)
@@ -2927,9 +2939,37 @@ def create_folder(request):
 @login_required(login_url='login')
 def get_storage_info(request):
     """Get current storage information for the dataroom"""
-    dataroom = request.user.business_profile.dataroom
-    return JsonResponse({
-        'used_storage': dataroom.used_storage_gb,
-        'storage_limit': dataroom.storage_limit_gb,
-        'storage_percentage': dataroom.storage_percentage
-    })
+    try:
+        # Get user's business profile
+        active_profile_id = request.session.get('active_business_profile_id')
+        if active_profile_id:
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                id=active_profile_id,
+                user=request.user
+            ).first()
+            
+            if not user_business_profile:
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if user_business_profile:
+                    request.session['active_business_profile_id'] = str(user_business_profile.id)
+        else:
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if user_business_profile:
+                request.session['active_business_profile_id'] = str(user_business_profile.id)
+        
+        if not user_business_profile:
+            return JsonResponse({'error': 'No business profile found'}, status=400)
+        
+        dataroom = user_business_profile.business_profile.dataroom
+        return JsonResponse({
+            'used_storage': dataroom.used_storage_gb,
+            'storage_limit': dataroom.storage_limit_gb,
+            'storage_percentage': dataroom.storage_percentage,
+            'max_file_size': dataroom.max_file_size,
+            'max_file_size_formatted': dataroom.max_file_size_formatted
+        })
+    except Exception as e:
+        logger.error(f"Error getting storage info: {str(e)}")
+        return JsonResponse({'error': 'Error retrieving storage information'}, status=500)

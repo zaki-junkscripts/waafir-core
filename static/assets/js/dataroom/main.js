@@ -356,10 +356,33 @@ $(function () {
 
   // Configuration
   const UPLOAD_CONFIG = {
-    MAX_CONCURRENT_UPLOADS: 5,
-    MAX_FILE_SIZE: 100 * 1024 * 1024, // 100MB
-    MAX_FILES_PER_UPLOAD: 10, // Maximum number of files that can be selected at once
+    MAX_FILE_SIZE: null, // Will be set dynamically from dataroom settings
+    STORAGE_LIMIT: null, // Will be set dynamically from dataroom settings
+    USED_STORAGE: null, // Will be set dynamically from dataroom settings
   };
+
+  // Fetch storage info and update config
+  function updateStorageConfig() {
+    $.get('/dataroom/storage/info/')
+        .done(function(data) {
+            UPLOAD_CONFIG.MAX_FILE_SIZE = data.max_file_size;
+            UPLOAD_CONFIG.STORAGE_LIMIT = data.storage_limit;
+            UPLOAD_CONFIG.USED_STORAGE = data.used_storage;
+            console.log(`Updated storage config - Max file size: ${data.max_file_size_formatted}, Used: ${data.used_storage_formatted}, Limit: ${data.storage_limit_formatted}`);
+        })
+        .fail(function() {
+            console.error('Failed to fetch storage configuration');
+            // Fallback to reasonable defaults if fetch fails
+            UPLOAD_CONFIG.MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+            UPLOAD_CONFIG.STORAGE_LIMIT = 1024 * 1024 * 1024; // 1GB
+            UPLOAD_CONFIG.USED_STORAGE = 0;
+        });
+  }
+
+  // Call updateStorageConfig when page loads
+  $(document).ready(function() {
+    updateStorageConfig();
+  });
 
   // File upload queue and tracking
   let uploadQueue = [];
@@ -374,21 +397,19 @@ $(function () {
     // Convert FileList to Array
     let newFiles = Array.from(files);
 
-    // If more files than allowed were selected, keep only the first N files
-    if (newFiles.length > UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD) {
-      const discardedCount =
-        newFiles.length - UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD;
-      const discardedFiles = newFiles
-        .slice(UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD)
-        .map((f) => f.name);
-
-      // Keep only the first N files
-      newFiles = newFiles.slice(0, UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD);
-
-     showNotification(
-       `Maximum files per upload exceeded. Only the first ${UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD} files will be processed.`,
-       "warning"
-     );
+    // Calculate total size of files to be uploaded
+    const totalUploadSize = newFiles.reduce((sum, file) => sum + file.size, 0);
+    
+    // Check if upload would exceed storage limit
+    if (UPLOAD_CONFIG.STORAGE_LIMIT && 
+        (UPLOAD_CONFIG.USED_STORAGE + totalUploadSize) > UPLOAD_CONFIG.STORAGE_LIMIT) {
+      const remainingSpace = UPLOAD_CONFIG.STORAGE_LIMIT - UPLOAD_CONFIG.USED_STORAGE;
+      const remainingSpaceMB = Math.floor(remainingSpace / (1024 * 1024));
+      showNotification(
+        `Upload would exceed storage limit. Only ${remainingSpaceMB}MB of space remaining.`,
+        "error"
+      );
+      return;
     }
 
     // Check file sizes before adding to queue
@@ -398,7 +419,7 @@ $(function () {
     if (oversizedFiles.length > 0) {
       const maxSizeMB = UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024);
       showNotification(
-        `One or more files were skipped for exceeding the ${maxSizeMB} MB size limit.`,
+        `One or more files were skipped for exceeding the ${maxSizeMB}MB size limit.`,
         "error"
       );
       // Filter out oversized files
@@ -414,18 +435,13 @@ $(function () {
     // Show upload progress container - ensure it's visible and not hidden
     $("#upload-progress-container").removeClass("d-none").show();
 
-    // Start processing queue if not already processing
-    if (activeUploads < UPLOAD_CONFIG.MAX_CONCURRENT_UPLOADS) {
-      processUploadQueue();
-    }
+    // Start processing queue
+    processUploadQueue();
   }
 
   function processUploadQueue() {
-    // Process multiple files up to the concurrent upload limit
-    while (
-      uploadQueue.length > 0 &&
-      activeUploads < UPLOAD_CONFIG.MAX_CONCURRENT_UPLOADS
-    ) {
+    // Process all files in the queue
+    while (uploadQueue.length > 0) {
       const file = uploadQueue.shift();
       uploadFile(file);
     }
@@ -1539,18 +1555,19 @@ $(function () {
     // Convert FileList to Array
     let newFiles = Array.from(files);
 
-    // If more files than allowed were selected, keep only the first N files
-    if (newFiles.length > UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD) {
-      const discardedCount =
-        newFiles.length - UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD;
-
-      // Keep only the first N files
-      newFiles = newFiles.slice(0, UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD);
-
+    // Calculate total size of files to be uploaded
+    const totalUploadSize = newFiles.reduce((sum, file) => sum + file.size, 0);
+    
+    // Check if upload would exceed storage limit
+    if (UPLOAD_CONFIG.STORAGE_LIMIT && 
+        (UPLOAD_CONFIG.USED_STORAGE + totalUploadSize) > UPLOAD_CONFIG.STORAGE_LIMIT) {
+      const remainingSpace = UPLOAD_CONFIG.STORAGE_LIMIT - UPLOAD_CONFIG.USED_STORAGE;
+      const remainingSpaceMB = Math.floor(remainingSpace / (1024 * 1024));
       showNotification(
-        `Maximum files per upload exceeded. Only the first ${UPLOAD_CONFIG.MAX_FILES_PER_UPLOAD} files will be processed.`,
-        "warning"
+        `Upload would exceed storage limit. Only ${remainingSpaceMB}MB of space remaining.`,
+        "error"
       );
+      return;
     }
 
     // Check individual file sizes before adding to queue
@@ -1561,7 +1578,7 @@ $(function () {
     if (oversizedFiles.length > 0) {
       const maxSizeMB = UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024);
       showNotification(
-        `One or more files were skipped for exceeding the ${maxSizeMB} MB size limit.`,
+        `One or more files were skipped for exceeding the ${maxSizeMB}MB size limit.`,
         "error"
       );
       // Filter out oversized files
@@ -1600,7 +1617,7 @@ $(function () {
         fullPath: relativePath
       });
     });
-    console.log('folderStructure', folderStructure);
+
     // Show upload progress container - ensure it's visible and not hidden
     $("#upload-progress-container").removeClass("d-none").show();
     
@@ -1683,49 +1700,6 @@ $(function () {
     createFoldersSequentially().catch(error => {
       console.error("Error in folder upload process:", error);
       showNotification("Error processing folder upload");
-    });
-  }
-
-  // Create folder for upload
-  function createFolderForUpload(folderName, parentPath) {
-    console.log('createFolderForUpload', folderName, parentPath);
-    return new Promise((resolve, reject) => {
-      // Clean up the parent path
-      parentPath = parentPath.replace(/\/+/g, '/').replace(/\/$/, '');
-      
-      // Clean up the folder name
-      folderName = folderName.trim();
-      
-      if (!folderName) {
-        reject("Invalid folder name");
-        return;
-      }
-      
-      $.ajax({
-        url: "/dataroom/folder/create/",
-        method: "POST",
-        headers: {
-          "X-CSRFToken": getCookie("csrftoken"),
-        },
-        data: {
-          folder_name: folderName,
-          current_path: parentPath || '/',
-          create_if_not_exists: true
-        },
-        success: function (data) {
-          if (data.error) {
-            console.error(`Error creating folder ${folderName}:`, data.error);
-            reject(data.error);
-          } else {
-            resolve(data);
-          }
-        },
-        error: function (xhr) {
-          const errorMsg = xhr.responseJSON?.error || "Failed to create folder";
-          console.error(`Failed to create folder ${folderName}:`, errorMsg);
-          reject(errorMsg);
-        }
-      });
     });
   }
 
@@ -1835,6 +1809,49 @@ $(function () {
           processUploadQueue();
         }
       },
+    });
+  }
+
+  // Create folder for upload
+  function createFolderForUpload(folderName, parentPath) {
+    console.log('createFolderForUpload', folderName, parentPath);
+    return new Promise((resolve, reject) => {
+      // Clean up the parent path
+      parentPath = parentPath.replace(/\/+/g, '/').replace(/\/$/, '');
+      
+      // Clean up the folder name
+      folderName = folderName.trim();
+      
+      if (!folderName) {
+        reject("Invalid folder name");
+        return;
+      }
+      
+      $.ajax({
+        url: "/dataroom/folder/create/",
+        method: "POST",
+        headers: {
+          "X-CSRFToken": getCookie("csrftoken"),
+        },
+        data: {
+          folder_name: folderName,
+          current_path: parentPath || '/',
+          create_if_not_exists: true
+        },
+        success: function (data) {
+          if (data.error) {
+            console.error(`Error creating folder ${folderName}:`, data.error);
+            reject(data.error);
+          } else {
+            resolve(data);
+          }
+        },
+        error: function (xhr) {
+          const errorMsg = xhr.responseJSON?.error || "Failed to create folder";
+          console.error(`Failed to create folder ${folderName}:`, errorMsg);
+          reject(errorMsg);
+        }
+      });
     });
   }
 

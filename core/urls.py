@@ -454,5 +454,5 @@ urlpatterns = [
     path('transactions/activate/<int:pk>/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
     path('transactions/deactivate/<int:pk>/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
     path('transactions/<int:pk>/document-version-requests/', TransactionViewSet.as_view({'get': 'document_version_requests'}), name='document_version_requests'),
-    path('dataroom/storage-info/', views.get_storage_info, name='dataroom_storage_info'),
+    path('dataroom/storage/info/', views.get_storage_info, name='dataroom_storage_info'),
 ]
