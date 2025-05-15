@@ -307,7 +307,13 @@
         
         <div class="mt-4">
             <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Skip for Now</a>
-            <button type="submit" class="btn btn-primary float-end">{% if is_update %}Update Information{% else %}Complete KYC/AML{% endif %}</button>
+            <button type="submit" class="btn btn-primary float-end">
+                <span class="button-content">{% if is_update %}Update Information{% else %}Complete KYC/AML{% endif %}</span>
+                <span class="loading-spinner d-none">
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    <span class="ms-1">Processing...</span>
+                </span>
+            </button>
         </div>
     </form>
 </div>

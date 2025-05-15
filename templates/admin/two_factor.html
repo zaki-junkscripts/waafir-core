@@ -32,7 +32,13 @@
                     </div>
                     <div class="col-12">
                         <div class="d-grid">
-                            <button type="submit" class="btn btn-primary">Verify</button>
+                            <button type="submit" class="btn btn-primary">
+                                <span class="button-content">Verify</span>
+                                <span class="loading-spinner d-none">
+                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                    <span class="ms-1">Verifying...</span>
+                                </span>
+                            </button>
                         </div>
                     </div>
                 </form>
@@ -43,4 +49,19 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Handle form submission loading state
+    document.querySelector('form').addEventListener('submit', function() {
+        const submitButton = this.querySelector('button[type="submit"]');
+        const buttonContent = submitButton.querySelector('.button-content');
+        const loadingSpinner = submitButton.querySelector('.loading-spinner');
+        
+        buttonContent.classList.add('d-none');
+        loadingSpinner.classList.remove('d-none');
+        submitButton.disabled = true;
+    });
+</script>
 {% endblock %} 

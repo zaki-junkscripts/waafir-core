@@ -169,6 +169,15 @@ class KYCFormHandler {
     async handleFormSubmit(event) {
         event.preventDefault();
 
+        // Show loading state
+        const submitButton = this.form.querySelector('button[type="submit"]');
+        const buttonContent = submitButton.querySelector('.button-content');
+        const loadingSpinner = submitButton.querySelector('.loading-spinner');
+        
+        buttonContent.classList.add('d-none');
+        loadingSpinner.classList.remove('d-none');
+        submitButton.disabled = true;
+
         try {
             // Validate form
             if (!this.form.checkValidity()) {
@@ -214,6 +223,11 @@ class KYCFormHandler {
             }, 2000);
 
         } catch (error) {
+            // Reset loading state
+            buttonContent.classList.remove('d-none');
+            loadingSpinner.classList.add('d-none');
+            submitButton.disabled = false;
+            
             this.showFormError(error.message);
         }
     }
