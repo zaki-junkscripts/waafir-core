@@ -115,10 +115,42 @@ class KYCFormHandler {
             // Update UI to show success
             this.updateFilePreview(input, fileKey);
             
+            // If this was a replacement, update the preview and hide the upload container
+            const fileUploadContainer = input.closest('.file-upload-container');
+            if (fileUploadContainer && fileUploadContainer.style.display === 'block') {
+                const parentContainer = fileUploadContainer.closest('.mb-3.p-3.border.rounded.bg-light');
+                if (parentContainer) {
+                    // Update the document preview if it exists
+                    const documentPreview = parentContainer.querySelector('.document-preview');
+                    if (documentPreview && file) {
+                        if (file.type === 'application/pdf') {
+                            documentPreview.innerHTML = `<embed src="${URL.createObjectURL(file)}" type="application/pdf" style="width: 100%; height: 200px;">`;
+                        } else if (file.type.startsWith('image/')) {
+                            documentPreview.innerHTML = `<img src="${URL.createObjectURL(file)}" class="img-fluid img-thumbnail" alt="Document Preview">`;
+                        }
+                    }
+                    
+                    // Hide the upload container and reset the replace button
+                    const toggleButton = parentContainer.querySelector('.toggle-file-upload');
+                    if (toggleButton) {
+                        fileUploadContainer.style.display = 'none';
+                        toggleButton.innerHTML = '<i class="fas fa-exchange-alt"></i> Replace';
+                        toggleButton.classList.remove('btn-outline-secondary');
+                        toggleButton.classList.add('btn-outline-info');
+                    }
+                }
+            }
+            
         } catch (error) {
             console.error('File upload error:', error);
             this.showError(input, error.message);
             input.value = ''; // Clear the file input
+            
+            // If this was a replacement attempt, keep the upload container visible
+            const fileUploadContainer = input.closest('.file-upload-container');
+            if (fileUploadContainer) {
+                fileUploadContainer.style.display = 'block';
+            }
         }
     }
 

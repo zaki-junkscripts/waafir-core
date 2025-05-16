@@ -6,31 +6,53 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Add click event listener to each button
     toggleButtons.forEach(button => {
-        button.addEventListener('click', function() {
+        button.addEventListener('click', function(e) {
+            e.preventDefault(); // Prevent any default button behavior
+            
             // Find the closest file-upload-container within the parent container
             const parentContainer = this.closest('.mb-3.p-3.border.rounded.bg-light');
-            if (!parentContainer) return;
+            if (!parentContainer) {
+                console.warn('Parent container not found for toggle button');
+                return;
+            }
             
             const container = parentContainer.querySelector('.file-upload-container');
-            if (!container) return;
+            if (!container) {
+                console.warn('File upload container not found');
+                return;
+            }
             
             // Toggle the container's visibility
-            if (container.style.display === 'none') {
+            if (container.style.display === 'none' || !container.style.display) {
                 container.style.display = 'block';
                 this.innerHTML = '<i class="fas fa-times"></i> Cancel';
                 this.classList.remove('btn-outline-info');
                 this.classList.add('btn-outline-secondary');
+                
+                // Trigger focus on the file input
+                const fileInput = container.querySelector('input[type="file"]');
+                if (fileInput) {
+                    fileInput.focus();
+                }
             } else {
                 container.style.display = 'none';
                 this.innerHTML = '<i class="fas fa-exchange-alt"></i> Replace';
                 this.classList.remove('btn-outline-secondary');
                 this.classList.add('btn-outline-info');
                 
-                // Clear the file input
+                // Clear the file input and any error messages
                 const fileInput = container.querySelector('input[type="file"]');
                 if (fileInput) {
                     fileInput.value = '';
+                    // Remove any error messages
+                    const errorMessages = container.querySelectorAll('.invalid-feedback, .alert-danger');
+                    errorMessages.forEach(msg => msg.remove());
+                    fileInput.classList.remove('is-invalid');
                 }
+                
+                // Remove any progress bars
+                const progressBars = container.querySelectorAll('.progress');
+                progressBars.forEach(bar => bar.remove());
             }
         });
     });
