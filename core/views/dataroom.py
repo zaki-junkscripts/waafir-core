@@ -367,14 +367,20 @@ def upload_document(request):
             return JsonResponse({'error': 'No file provided'}, status=400)
         
         file = request.FILES['file']
+        if not file:
+            return JsonResponse({'error': 'Invalid file provided'}, status=400)
+            
         parent_folder_id = request.POST.get('parent_folder_id')
         current_path = request.POST.get('current_path', '/')
         
         # Check if file size exceeds the dataroom's max_file_size
-        if file.size > dataroom.max_file_size:
-            return JsonResponse({
-                'error': f'File size exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
-            }, status=400)
+        try:
+            if file.size > dataroom.max_file_size:
+                return JsonResponse({
+                    'error': f'File size exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
+                }, status=400)
+        except (AttributeError, TypeError) as e:
+            return JsonResponse({'error': 'Invalid file size'}, status=400)
         
         # Check if the upload would exceed the dataroom storage limit
         file_size = file.size
