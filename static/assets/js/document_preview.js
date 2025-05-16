@@ -7,8 +7,12 @@ document.addEventListener('DOMContentLoaded', function() {
     // Add click event listener to each button
     toggleButtons.forEach(button => {
         button.addEventListener('click', function() {
-            // Find the closest file-upload-container
-            const container = this.closest('.mb-3').querySelector('.file-upload-container');
+            // Find the closest file-upload-container within the parent container
+            const parentContainer = this.closest('.mb-3.p-3.border.rounded.bg-light');
+            if (!parentContainer) return;
+            
+            const container = parentContainer.querySelector('.file-upload-container');
+            if (!container) return;
             
             // Toggle the container's visibility
             if (container.style.display === 'none') {
@@ -31,45 +35,105 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
     
-    // Make sure image previews are properly sized
-    const documentPreviews = document.querySelectorAll('.document-preview img');
-    documentPreviews.forEach(img => {
-        img.style.maxHeight = '150px';
-        img.style.width = 'auto';
-        img.style.margin = '0 auto';
-        img.style.display = 'block';
+    // Function to handle preview updates
+    function updatePreview(file, documentPreview) {
+        if (!documentPreview) return;
         
-        // Add error handling for broken images
-        img.onerror = function() {
-            // Get the parent container
-            const previewContainer = this.closest('.document-preview');
-            if (previewContainer) {
-                // Replace with a file icon
-                previewContainer.innerHTML = `
-                    <div class="document-icon text-center">
-                        <i class="fas fa-file fa-4x text-secondary"></i>
-                        <p class="mt-2 mb-0 small text-muted">Document</p>
-                    </div>
-                `;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            if (file.type === 'application/pdf') {
+                documentPreview.innerHTML = `<embed src="${e.target.result}" type="application/pdf" style="width: 100%; height: 200px;">`;
+            } else if (file.type.startsWith('image/')) {
+                const img = new Image();
+                img.onload = function() {
+                    documentPreview.innerHTML = `<img src="${e.target.result}" class="img-fluid img-thumbnail" style="max-height: 180px; object-fit: contain;">`;
+                };
+                img.onerror = function() {
+                    showFallbackPreview(documentPreview);
+                };
+                img.src = e.target.result;
+            } else {
+                showFallbackPreview(documentPreview);
             }
         };
-    });
-    
-    // Initialize tooltips
-    if (typeof bootstrap !== 'undefined' && bootstrap.Tooltip) {
-        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-        tooltipTriggerList.map(function (tooltipTriggerEl) {
-            return new bootstrap.Tooltip(tooltipTriggerEl);
-        });
+        reader.readAsDataURL(file);
     }
     
-    // Check if images are already broken (might have loaded before our script)
-    setTimeout(function() {
-        documentPreviews.forEach(img => {
-            // If natural width and height are 0, the image is broken
-            if (img.naturalWidth === 0 && img.naturalHeight === 0 && !img.complete) {
-                img.onerror();
+    // Function to show fallback preview
+    function showFallbackPreview(container) {
+        container.innerHTML = `
+            <div class="text-center text-muted">
+                <i class="fas fa-file fa-3x mb-2"></i>
+                <p class="small mb-0">Preview not available</p>
+            </div>
+        `;
+    }
+    
+    // Handle existing document previews
+    const documentPreviews = document.querySelectorAll('.document-preview');
+    documentPreviews.forEach(preview => {
+        const previewContent = preview.querySelector('img, embed');
+        if (!previewContent) return;
+        
+        // Set preview container styles
+        preview.style.maxHeight = '200px';
+        preview.style.overflow = 'hidden';
+        preview.style.display = 'flex';
+        preview.style.alignItems = 'center';
+        preview.style.justifyContent = 'center';
+        preview.style.backgroundColor = '#f8f9fa';
+        preview.style.border = '1px solid #dee2e6';
+        preview.style.borderRadius = '4px';
+        preview.style.padding = '8px';
+        
+        // Handle different file types
+        if (previewContent.tagName.toLowerCase() === 'embed') {
+            previewContent.style.width = '100%';
+            previewContent.style.height = '200px';
+        } else if (previewContent.tagName.toLowerCase() === 'img') {
+            previewContent.style.maxHeight = '180px';
+            previewContent.style.maxWidth = '100%';
+            previewContent.style.objectFit = 'contain';
+            
+            // Add error handling for images
+            previewContent.onerror = function() {
+                showFallbackPreview(preview);
+            };
+        }
+    });
+    
+    // Handle file input change for previews
+    const fileInputs = document.querySelectorAll('input[type="file"]');
+    fileInputs.forEach(input => {
+        input.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                const file = this.files[0];
+                
+                // Find the preview container
+                let documentPreview;
+                const wrapper = this.closest('.file-upload-wrapper');
+                if (wrapper) {
+                    // For existing documents with preview
+                    documentPreview = wrapper.querySelector('.document-preview');
+                } else {
+                    // For new document upload
+                    const container = this.closest('.file-upload-container');
+                    if (container) {
+                        // Create preview container if it doesn't exist
+                        let previewDiv = container.querySelector('.file-preview');
+                        if (!previewDiv) {
+                            previewDiv = document.createElement('div');
+                            previewDiv.className = 'file-preview mt-2';
+                            container.insertBefore(previewDiv, container.querySelector('.form-text'));
+                        }
+                        documentPreview = previewDiv;
+                    }
+                }
+                
+                if (documentPreview) {
+                    updatePreview(file, documentPreview);
+                }
             }
         });
-    }, 500);
-}); 
+    });
+});

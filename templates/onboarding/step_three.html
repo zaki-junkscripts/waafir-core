@@ -1,6 +1,7 @@
 {% extends 'onboarding/base_onboarding.html' %}
 {% load static %}
 {% load document_filters %}
+{% load custom_filters %}
 
 {% block title %}KYC/AML Information - Waafir{% endblock %}
 
@@ -80,20 +81,53 @@
 
                 <div class="col-12">
                     <label class="form-label">Registration Certificate / Certificate of Incorporation*</label>
-                    <div class="file-upload-container">
-                        <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
-                               name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png" required>
-                        <div class="file-preview">
+                    <div class="file-upload-wrapper">
                         {% if form_data.registration_certificate_preview_url %}
-                            <div class="alert alert-info">
-                                <a href="{{ form_data.registration_certificate_preview_url }}" target="_blank" class="btn btn-sm btn-primary">Preview</a>
-                                <span class="ms-2 text-muted">File already uploaded.</span>
+                        <div class="mb-3 p-3 border rounded bg-light">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="document-preview mb-2">
+                                        {% if form_data.registration_certificate_preview_url|lower|endswith:'.pdf' %}
+                                            <embed src="{{ form_data.registration_certificate_preview_url }}" type="application/pdf" style="width: 100%; height: 200px;">
+                                        {% else %}
+                                            <img src="{{ form_data.registration_certificate_preview_url }}" class="img-fluid img-thumbnail" alt="Registration Certificate Preview">
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-8">
+                                    <h6>Current Registration Certificate</h6>
+                                    <div class="d-flex">
+                                        <a href="{{ form_data.registration_certificate_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                            <i class="fas fa-download"></i> Download
+                                        </a>
+                                        <a href="{{ form_data.registration_certificate_preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                            <i class="fas fa-exchange-alt"></i> Replace
+                                        </button>
+                                    </div>
+                                    <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p>
+                                </div>
                             </div>
-                        {% endif %}
+                            <div class="file-upload-container mt-3" style="display: none;">
+                                <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
+                                       name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png">
+                                {% if errors.registration_certificate %}
+                                <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
+                                {% endif %}
+                            </div>
                         </div>
-                        <div class="form-text">Please upload your company's registration certificate (PDF or Image format, max 30MB)</div>
-                        {% if errors.registration_certificate %}
-                        <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
+                        {% else %}
+                        <div class="file-upload-container">
+                            <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
+                                   name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png" required>
+                            <div class="file-preview"></div>
+                            <div class="form-text">Please upload your company's registration certificate (PDF or Image format, max 30MB)</div>
+                            {% if errors.registration_certificate %}
+                            <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
+                            {% endif %}
+                        </div>
                         {% endif %}
                     </div>
                 </div>
@@ -106,19 +140,47 @@
                 <div class="col-12">
                     <label class="form-label">Group Structure Document (PDF/Image)*</label>
                     <div class="file-upload-container">
+                        {% if form_data.group_structure_file_preview_url %}
+                        <div class="mb-3 p-3 border rounded bg-light">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="document-preview mb-2">
+                                        {% if form_data.group_structure_file_preview_url|lower|endswith:'.pdf' %}
+                                            <embed src="{{ form_data.group_structure_file_preview_url }}" type="application/pdf" style="width: 100%; height: 200px;">
+                                        {% else %}
+                                            <img src="{{ form_data.group_structure_file_preview_url }}" class="img-fluid img-thumbnail" alt="Group Structure Document Preview">
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-8">
+                                    <h6>Current Group Structure Document</h6>
+                                    <div class="d-flex">
+                                        <a href="{{ form_data.group_structure_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                            <i class="fas fa-download"></i> Download
+                                        </a>
+                                        <a href="{{ form_data.group_structure_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                            <i class="fas fa-exchange-alt"></i> Replace
+                                        </button>
+                                    </div>
+                                    <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p>
+                                </div>
+                            </div>
+                            <div class="file-upload-container mt-3" style="display: none;">
+                                <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
+                                       name="group_structure_file" accept=".pdf,.jpg,.jpeg,.png">
+                            </div>
+                        </div>
+                        {% else %}
                         <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
                                name="group_structure_file" accept=".pdf,.jpg,.jpeg,.png" required>
-                        <div class="file-preview">
-                        {% if form_data.group_structure_file_preview_url %}
-                            <div class="alert alert-info">
-                                <a href="{{ form_data.group_structure_file_preview_url }}" target="_blank" class="btn btn-sm btn-primary">Preview</a>
-                                <span class="ms-2 text-muted">File already uploaded.</span>
-                            </div>
-                        {% endif %}
-                        </div>
+                        <div class="file-preview"></div>
                         <div class="form-text">Please upload your company's group structure document (PDF or Image format, max 30MB)</div>
                         {% if errors.group_structure_file %}
                         <div class="invalid-feedback">{{ errors.group_structure_file }}</div>
+                        {% endif %}
                         {% endif %}
                     </div>
                 </div>
@@ -126,19 +188,47 @@
                 <div class="col-12">
                     <label class="form-label">Shareholder List*</label>
                     <div class="file-upload-container">
+                        {% if form_data.shareholder_file_preview_url %}
+                        <div class="mb-3 p-3 border rounded bg-light">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="document-preview mb-2">
+                                        {% if form_data.shareholder_file_preview_url|lower|endswith:'.pdf' %}
+                                            <embed src="{{ form_data.shareholder_file_preview_url }}" type="application/pdf" style="width: 100%; height: 200px;">
+                                        {% else %}
+                                            <img src="{{ form_data.shareholder_file_preview_url }}" class="img-fluid img-thumbnail" alt="Shareholder List Preview">
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-8">
+                                    <h6>Current Shareholder List</h6>
+                                    <div class="d-flex">
+                                        <a href="{{ form_data.shareholder_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                            <i class="fas fa-download"></i> Download
+                                        </a>
+                                        <a href="{{ form_data.shareholder_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                            <i class="fas fa-exchange-alt"></i> Replace
+                                        </button>
+                                    </div>
+                                    <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p>
+                                </div>
+                            </div>
+                            <div class="file-upload-container mt-3" style="display: none;">
+                                <input type="file" class="form-control {% if errors.shareholder_file %}is-invalid{% endif %}" 
+                                       name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                            </div>
+                        </div>
+                        {% else %}
                         <input type="file" class="form-control {% if errors.shareholder_file %}is-invalid{% endif %}" 
                                name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx" required>
-                        <div class="file-preview">
-                        {% if form_data.shareholder_file_preview_url %}
-                            <div class="alert alert-info">
-                                <a href="{{ form_data.shareholder_file_preview_url }}" target="_blank" class="btn btn-sm btn-primary">Preview</a>
-                                <span class="ms-2 text-muted">File already uploaded.</span>
-                            </div>
-                        {% endif %}
-                        </div>
+                        <div class="file-preview"></div>
                         <div class="form-text">Upload your company's shareholder list (PDF, DOC, or XLS format, max 30MB)</div>
                         {% if errors.shareholder_file %}
                         <div class="invalid-feedback">{{ errors.shareholder_file }}</div>
+                        {% endif %}
                         {% endif %}
                     </div>
                 </div>
@@ -366,5 +456,6 @@
 
 {% block extra_js %}
 <script src="{% static 'assets/js/kyc-form-handler.js' %}"></script>
+<script src="{% static 'assets/js/document_preview.js' %}"></script>
 {% endblock %}
 {% endblock %} 
