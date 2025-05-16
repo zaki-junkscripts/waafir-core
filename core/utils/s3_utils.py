@@ -73,6 +73,43 @@ def generate_presigned_url(s3_path, expiration=3600, file_name=None, content_dis
         logger.error(f"Error generating pre-signed URL: {str(e)}")
         return False, str(e)
 
+def generate_presigned_upload_url(object_key, content_type, expiration=3600):
+    """
+    Generate a pre-signed URL for uploading a file to S3 (PUT).
+    Args:
+        object_key: The S3 object key (path/filename in the bucket)
+        content_type: The MIME type of the file being uploaded
+        expiration: URL expiration time in seconds (default 1 hour)
+    Returns:
+        tuple: (bool, str) - (Success status, Pre-signed URL or error message)
+    """
+    try:
+        logger.info(f"Generating presigned upload URL for object_key: {object_key}, content_type: {content_type}")
+        s3_client = get_s3_client()
+        url = s3_client.generate_presigned_url(
+            'put_object',
+            Params={
+                'Bucket': settings.AWS_STORAGE_BUCKET_NAME,
+                'Key': object_key,
+                'ContentType': content_type
+            },
+            ExpiresIn=expiration
+        )
+        
+        # Ensure the URL includes the region
+        if not settings.AWS_S3_REGION_NAME in url:
+            logger.info(f"Adding region {settings.AWS_S3_REGION_NAME} to presigned URL")
+            url = url.replace(
+                f"{settings.AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com",
+                f"{settings.AWS_STORAGE_BUCKET_NAME}.s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com"
+            )
+        
+        logger.info(f"Generated presigned upload URL: {url}")
+        return True, url
+    except Exception as e:
+        logger.error(f"Error generating pre-signed upload URL: {str(e)}")
+        return False, str(e)
+
 def upload_file_to_s3(file, profile_type, business_profile_id, document_type):
     """
     Upload a file to S3 with proper folder structure based on profile type
@@ -191,6 +228,7 @@ def get_presigned_document_url(url):
         str: Presigned URL for the document
     """
     try:
+        logger.info(f"[get_presigned_document_url] Incoming url: {url}")
         file_extension = os.path.splitext(url)[1].lower()
         content_type = 'application/octet-stream'  # Default
         
@@ -222,28 +260,24 @@ def get_presigned_document_url(url):
             elif f"s3.{region_part}{bucket_name}/" in url:
                 object_key = url.split(f"s3.{region_part}{bucket_name}/")[1]
             else:
-                # Fallback to just returning the original URL
+                logger.warning(f"[get_presigned_document_url] Could not parse object key from url: {url}")
                 return url
         else:
             object_key = url
-            
+        logger.info(f"[get_presigned_document_url] Computed object_key: {object_key}")
         s3_client = get_s3_client()
-        
-        # Set filename from the object key for better downloads
         filename = os.path.basename(object_key)
-        
-        # Generate the pre-signed URL with content type and disposition
         url = s3_client.generate_presigned_url(
             'get_object',
             Params={
                 'Bucket': settings.AWS_STORAGE_BUCKET_NAME,
                 'Key': object_key,
                 'ResponseContentType': content_type,
-                'ResponseContentDisposition': f'inline; filename="{filename}"'
+                'ResponseContentDisposition': f'attachment; filename="{filename}"'
             },
             ExpiresIn=3600  # 1 hour
         )
-        
+        logger.info(f"[get_presigned_document_url] Generated presigned URL: {url}")
         return url
         
     except Exception as e:
