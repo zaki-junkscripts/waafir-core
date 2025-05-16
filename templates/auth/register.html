@@ -71,7 +71,13 @@
                                     </div>
                                     <div class="col-12">
                                         <div class="d-grid">
-                                            <button type="submit" class="btn btn-primary">Sign up</button>
+                                            <button type="submit" class="btn btn-primary">
+                                                <span class="button-content">Sign up</span>
+                                                <span class="loading-spinner d-none">
+                                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                    <span class="ms-1">Processing...</span>
+                                                </span>
+                                            </button>
                                         </div>
                                     </div>
                                     <div class="col-12 text-center">
@@ -106,6 +112,17 @@
                 icon.classList.add('bx-hide');
             }
         });
+    });
+
+    // Handle form submission loading state
+    document.querySelector('form').addEventListener('submit', function() {
+        const submitButton = this.querySelector('button[type="submit"]');
+        const buttonContent = submitButton.querySelector('.button-content');
+        const loadingSpinner = submitButton.querySelector('.loading-spinner');
+        
+        buttonContent.classList.add('d-none');
+        loadingSpinner.classList.remove('d-none');
+        submitButton.disabled = true;
     });
 </script>
 {% endblock %} 

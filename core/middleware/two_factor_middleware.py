@@ -1,6 +1,6 @@
 from django.shortcuts import redirect
 import logging
-from core.models import CustomUser
+from core.models import CustomUser, UserBusinessProfile
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +44,21 @@ class TwoFactorMiddleware:
 
         try:
             user = CustomUser.objects.get(pk=request.user.pk)
+            
+            # Check if active_business_profile_id is missing in session
+            # Only do this for paths that aren't exempt and aren't already in the 2FA flow
+            if not request.session.get('active_business_profile_id') and not request.path.startswith('/2fa/'):
+                # Try to get the first business profile for this user
+                try:
+                    user_business_profile = UserBusinessProfile.objects.filter(
+                        user=user
+                    ).select_related('business_profile').first()
+                    
+                    if user_business_profile:
+                        request.session['active_business_profile_id'] = str(user_business_profile.id)
+                        request.session.save()
+                except Exception as e:
+                    logger.error(f"TwoFactorMiddleware - Error setting active business profile: {str(e)}")
             
             # If 2FA is enabled and not verified, redirect to 2FA page
             if user.two_factor_enabled and not request.session.get('2fa_verified'):

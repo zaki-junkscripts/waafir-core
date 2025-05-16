@@ -15,7 +15,7 @@ class FileValidators:
     # Field type mappings
     FIELD_TYPES = {
         'registration_certificate': IMAGE_AND_PDF,
-        'group_structure_file': PDF_TYPE,
+        'group_structure_file': IMAGE_AND_PDF,
         'shareholder_file': DOCUMENT_TYPES,
         'shareholder_picture': IMAGE_TYPES,
         'shareholder_address_proof': IMAGE_AND_PDF,
@@ -25,7 +25,7 @@ class FileValidators:
     # Friendly type descriptions
     TYPE_DESCRIPTIONS = {
         'registration_certificate': 'PDF, JPG, JPEG, or PNG',
-        'group_structure_file': 'PDF',
+        'group_structure_file': 'PDF, JPG, JPEG, or PNG',
         'shareholder_file': 'PDF, DOC, DOCX, XLS, or XLSX',
         'shareholder_pictures': 'Image files (JPG, JPEG, PNG)',
         'shareholder_address_proofs': 'PDF, JPG, JPEG, or PNG',

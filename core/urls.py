@@ -44,6 +44,7 @@ from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.utils.decorators import method_decorator
 from django.middleware import csrf
 from django.middleware.csrf import get_token
+from .views import dataroom_admin_views
 
 # API Router
 router = DefaultRouter()
@@ -306,6 +307,7 @@ urlpatterns = [
     path('onboarding/step-1/', onboarding.onboarding_step_one, name='onboarding_step_one'),
     path('onboarding/step-2/', onboarding.onboarding_step_two, name='onboarding_step_two'),
     path('onboarding/step-3/', onboarding.onboarding_step_three, name='onboarding_step_three'),
+    path('onboarding/api/get-presigned-url/', views.get_presigned_url, name='get_presigned_url'),
     
     # Profile management URLs
     path('profile/', user_management.profile_view, name='profile_view'),
@@ -453,4 +455,5 @@ urlpatterns = [
     path('transactions/activate/<int:pk>/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
     path('transactions/deactivate/<int:pk>/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
     path('transactions/<int:pk>/document-version-requests/', TransactionViewSet.as_view({'get': 'document_version_requests'}), name='document_version_requests'),
+    path('dataroom/storage/info/', views.get_storage_info, name='dataroom_storage_info'),
 ]

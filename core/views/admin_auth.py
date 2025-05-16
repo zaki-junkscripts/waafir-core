@@ -79,6 +79,26 @@ def admin_2fa(request):
     if request.session.get('2fa_verified'):
         return redirect('admin:index')
     
+    # Initialize 2FA messages list
+    current_messages = []
+    
+    # Get any 2FA messages from session (from resend operation)
+    if request.session.get('2fa_messages'):
+        current_messages.extend(request.session.get('2fa_messages'))
+        # Clear the session messages
+        del request.session['2fa_messages']
+        request.session.save()
+    
+    # Add any other Django messages that might be relevant
+    storage = messages.get_messages(request)
+    for message in storage:
+        current_messages.append({
+            'message': str(message),
+            'tags': message.tags,
+            'level': message.level,
+            'type': 'other'  # Default type
+        })
+    
     if request.method == 'POST':
         code = request.POST.get('code', '').strip()
         otp = OTPCode.objects.filter(user=request.user, is_used=False).first()
@@ -95,7 +115,13 @@ def admin_2fa(request):
             
             return redirect(next_url)
         else:
-            messages.error(request, _('Invalid or expired verification code'))
+            # Add error message to our context directly
+            current_messages.append({
+                'message': _('Invalid or expired verification code'),
+                'tags': 'danger',
+                'level': messages.ERROR,
+                'type': '2fa'
+            })
     
     # For GET requests or failed verification, check if OTP exists
     existing_otp = OTPCode.objects.filter(user=request.user, is_used=False).exists()
@@ -104,10 +130,18 @@ def admin_2fa(request):
         # Generate and send OTP
         otp = OTPCode.generate_otp(request.user)
         send_otp_email(request.user, otp)
-        messages.info(request, _('A verification code has been sent to your email'))
+        # Add info message to our context directly
+        current_messages.append({
+            'message': _('A verification code has been sent to your email'),
+            'tags': 'info',
+            'level': messages.INFO,
+            'type': '2fa'
+        })
     
     context = {
         'title': _('Two-Factor Authentication'),
+        '2fa_messages': current_messages,
+        'is_2fa_page': True
     }
     
     return render(request, 'admin/two_factor.html', context)

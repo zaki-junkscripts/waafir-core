@@ -5,15 +5,20 @@ from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders, Dataroom, 
 from datetime import datetime
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from ..utils.s3_utils import upload_file_to_s3
+from ..utils.s3_utils import upload_file_to_s3, generate_presigned_upload_url, get_presigned_document_url
 from ..utils.file_validators import FileValidators
 import re
 import logging
 from django.db import transaction
 from django.urls import reverse
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponseBadRequest, JsonResponse
 from core.models import CompanyInvitation
 from django.utils import timezone
+import boto3
+from django.conf import settings
+import json
+import uuid
+import os
 
 def get_friendly_file_error(field_name, error_message):
     """Convert technical file validation errors to user-friendly messages"""
@@ -236,6 +241,10 @@ def onboarding_step_three(request):
                     'existing_registration_certificate': kyc_profile.registration_certificate,
                     'existing_group_structure_file': kyc_profile.group_structure_file,
                     'existing_shareholder_file': kyc_profile.shareholder_file,
+                    # Add pre-signed preview URLs for KYCAML main files
+                    'registration_certificate_preview_url': get_presigned_document_url(kyc_profile.registration_certificate) if kyc_profile.registration_certificate else '',
+                    'group_structure_file_preview_url': get_presigned_document_url(kyc_profile.group_structure_file) if kyc_profile.group_structure_file else '',
+                    'shareholder_file_preview_url': get_presigned_document_url(kyc_profile.shareholder_file) if kyc_profile.shareholder_file else '',
                 }
                 
                 # Add invoice contact information if available
@@ -250,18 +259,21 @@ def onboarding_step_three(request):
                 if shareholders:
                     shareholder_names = []
                     shareholder_phones = []
+                    shareholder_emails = []
                     shareholder_pictures = []
                     shareholder_address_proofs = []
                     
                     for shareholder in shareholders:
                         shareholder_names.append(shareholder.shareholder_name)
                         shareholder_phones.append(shareholder.shareholder_phone)
+                        shareholder_emails.append(shareholder.shareholder_email)
                         shareholder_pictures.append(shareholder.shareholder_picture)
                         shareholder_address_proofs.append(shareholder.shareholder_address_proof)
                     
                     context['form_data'].update({
                         'shareholder_names': shareholder_names,
                         'shareholder_phones': shareholder_phones,
+                        'shareholder_emails': shareholder_emails,
                         'existing_shareholder_pictures': shareholder_pictures,
                         'existing_shareholder_address_proofs': shareholder_address_proofs,
                     })
@@ -282,6 +294,7 @@ def onboarding_step_three(request):
             'invoice_contact_phone': request.POST.get('invoice_contact_phone', ''),
             'shareholder_names': request.POST.getlist('shareholder_names[]'),
             'shareholder_phones': request.POST.getlist('shareholder_phones[]'),
+            'shareholder_emails': request.POST.getlist('shareholder_emails[]'),
         }
         
         # Validate required fields
@@ -299,52 +312,25 @@ def onboarding_step_three(request):
             if not request.POST.get(field):
                 context['errors'][field] = f'{label} is required'
 
-        # Validate required files
+        # Get file references from form data
+        file_references = {
+            'registration_certificate': request.POST.get('registration_certificate'),
+            'group_structure_file': request.POST.get('group_structure_file'),
+            'shareholder_file': request.POST.get('shareholder_file'),
+            'shareholder_pictures': request.POST.getlist('shareholder_pictures[]'),
+            'shareholder_address_proofs': request.POST.getlist('shareholder_address_proofs[]')
+        }
+
+        # Validate file references exist
         required_files = {
             'registration_certificate': 'Registration Certificate',
             'group_structure_file': 'Group Structure Document',
             'shareholder_file': 'Shareholder List'
         }
         
-        # Store S3 URLs for uploaded files
-        s3_urls = {}
-        profile_type = business_profile.user_profile_type
-        business_profile_id = str(business_profile.id)
-
-        # If updating, use existing file URLs if no new files uploaded
-        if is_update:
-            kyc_profile = KYC_AML.objects.filter(business_profile=business_profile).first()
-            if kyc_profile:
-                existing_files = {
-                    'registration_certificate': kyc_profile.registration_certificate,
-                    'group_structure_file': kyc_profile.group_structure_file,
-                    'shareholder_file': kyc_profile.shareholder_file
-                }
-        
         for field, label in required_files.items():
-            if field not in request.FILES:
-                # If updating and no new file uploaded, use existing file URL
-                if is_update and kyc_profile and existing_files[field]:
-                    s3_urls[field] = existing_files[field]
-                else:
-                    context['errors'][field] = f'{label} is required'
-            else:
-                file = request.FILES[field]
-                try:
-                    # Get and run the validator for this field
-                    validator = FileValidators.get_validator_for_field(field)
-                    if validator:
-                        validator(file)
-                    
-                    # Upload to S3 if validation passes
-                    success, result = upload_file_to_s3(file, profile_type, business_profile_id, field)
-                    if success:
-                        s3_urls[field] = result
-                    else:
-                        context['errors'][field] = f'Failed to upload {label}: {result}'
-                        
-                except ValidationError as e:
-                    context['errors'][field] = FileValidators.get_friendly_error_message(field, str(e))
+            if not file_references[field]:
+                context['errors'][field] = f'{label} is required'
 
         # Validate email format
         if request.POST.get('invoice_contact_email'):
@@ -362,53 +348,24 @@ def onboarding_step_three(request):
         # Validate shareholder data if provided
         shareholder_names = request.POST.getlist('shareholder_names[]')
         shareholder_phones = request.POST.getlist('shareholder_phones[]')
-        shareholder_pictures = request.FILES.getlist('shareholder_pictures[]')
-        shareholder_address_proofs = request.FILES.getlist('shareholder_address_proofs[]')
+        shareholder_emails = request.POST.getlist('shareholder_emails[]')
+        shareholder_pictures = file_references['shareholder_pictures']
+        shareholder_address_proofs = file_references['shareholder_address_proofs']
 
-        # Store S3 URLs for shareholder files
-        shareholder_picture_urls = []
-        shareholder_proof_urls = []
-
-        if any([shareholder_names, shareholder_phones, shareholder_pictures, shareholder_address_proofs]):
-            if not (len(shareholder_names) == len(shareholder_phones) == len(shareholder_pictures) == len(shareholder_address_proofs)):
+        if any([shareholder_names, shareholder_phones, shareholder_emails, shareholder_pictures, shareholder_address_proofs]):
+            if not (len(shareholder_names) == len(shareholder_phones) == len(shareholder_emails) == len(shareholder_pictures) == len(shareholder_address_proofs)):
                 context['errors']['shareholders'] = 'Please provide complete information for all shareholders'
             else:
                 # Validate each shareholder's data
-                for idx, (name, phone) in enumerate(zip(shareholder_names, shareholder_phones)):
+                for idx, (name, phone, email) in enumerate(zip(shareholder_names, shareholder_phones, shareholder_emails)):
                     if not name:
                         context['errors'][f'shareholder_name_{idx}'] = 'Shareholder name is required'
                     if not re.match(phone_pattern, phone):
                         context['errors'][f'shareholder_phone_{idx}'] = 'Invalid phone number format'
-                
-                # Validate and upload shareholder files
-                for idx, (picture, proof) in enumerate(zip(shareholder_pictures, shareholder_address_proofs)):
                     try:
-                        if picture:
-                            # Validate picture
-                            validator = FileValidators.get_validator_for_field('shareholder_picture')
-                            if validator:
-                                validator(picture)
-                            success, result = upload_file_to_s3(picture, profile_type, business_profile_id, f'shareholder_picture_{idx}')
-                            if success:
-                                shareholder_picture_urls.append(result)
-                            else:
-                                context['errors'][f'shareholder_picture_{idx}'] = f'Failed to upload picture: {result}'
-                    except ValidationError as e:
-                        context['errors'][f'shareholder_picture_{idx}'] = FileValidators.get_friendly_error_message('shareholder_pictures', str(e))
-                    
-                    try:
-                        if proof:
-                            # Validate proof
-                            validator = FileValidators.get_validator_for_field('shareholder_address_proof')
-                            if validator:
-                                validator(proof)
-                            success, result = upload_file_to_s3(proof, profile_type, business_profile_id, f'shareholder_address_proof_{idx}')
-                            if success:
-                                shareholder_proof_urls.append(result)
-                            else:
-                                context['errors'][f'shareholder_address_proof_{idx}'] = f'Failed to upload proof: {result}'
-                    except ValidationError as e:
-                        context['errors'][f'shareholder_address_proof_{idx}'] = FileValidators.get_friendly_error_message('shareholder_address_proofs', str(e))
+                        validate_email(email)
+                    except ValidationError:
+                        context['errors'][f'shareholder_email_{idx}'] = 'Invalid email format'
 
         # If there are no errors, proceed with saving
         if not context['errors']:
@@ -421,12 +378,12 @@ def onboarding_step_three(request):
                     kyc_profile.registration_address = request.POST['registration_address']
                     
                     # Update files only if new ones were uploaded
-                    if 'registration_certificate' in s3_urls:
-                        kyc_profile.registration_certificate = s3_urls['registration_certificate']
-                    if 'group_structure_file' in s3_urls:
-                        kyc_profile.group_structure_file = s3_urls['group_structure_file']
-                    if 'shareholder_file' in s3_urls:
-                        kyc_profile.shareholder_file = s3_urls['shareholder_file']
+                    if file_references['registration_certificate']:
+                        kyc_profile.registration_certificate = file_references['registration_certificate']
+                    if file_references['group_structure_file']:
+                        kyc_profile.group_structure_file = file_references['group_structure_file']
+                    if file_references['shareholder_file']:
+                        kyc_profile.shareholder_file = file_references['shareholder_file']
                     
                     kyc_profile.save()
                     
@@ -441,15 +398,15 @@ def onboarding_step_three(request):
                     # For shareholders, delete existing ones and create new ones
                     Shareholders.objects.filter(kyc_id=kyc_profile).delete()
                 else:
-                    # Create new KYC/AML profile with S3 URLs
+                    # Create new KYC/AML profile with file references
                     kyc_profile = KYC_AML.objects.create(
                         business_profile=business_profile,
                         registration_country_id=request.POST['registration_country_id'],
                         registration_number=request.POST['registration_number'],
                         registration_address=request.POST['registration_address'],
-                        registration_certificate=s3_urls['registration_certificate'],
-                        group_structure_file=s3_urls['group_structure_file'],
-                        shareholder_file=s3_urls['shareholder_file']
+                        registration_certificate=file_references['registration_certificate'],
+                        group_structure_file=file_references['group_structure_file'],
+                        shareholder_file=file_references['shareholder_file']
                     )
                     
                     # Create Invoice Contact
@@ -461,15 +418,21 @@ def onboarding_step_three(request):
                     )
                 
                 # Create Shareholders records if provided (for both new and update)
-                for name, phone, picture_url, proof_url in zip(shareholder_names, shareholder_phones, shareholder_picture_urls, shareholder_proof_urls):
-                    if name and phone and picture_url and proof_url:
+                for name, phone, email, picture, proof in zip(
+                    shareholder_names,
+                    shareholder_phones,
+                    shareholder_emails,
+                    shareholder_pictures,
+                    shareholder_address_proofs
+                ):
+                    if name and phone and email and picture and proof:
                         Shareholders.objects.create(
                             kyc_id=kyc_profile,
                             shareholder_name=name,
                             shareholder_phone=phone,
-                            shareholder_picture=picture_url,
-                            shareholder_email='placeholder@email.com',  # This should be collected in the form
-                            shareholder_address_proof=proof_url
+                            shareholder_email=email,
+                            shareholder_picture=picture,
+                            shareholder_address_proof=proof
                         )
                 
                 messages.success(request, 'KYC/AML information submitted successfully!')
@@ -787,3 +750,50 @@ def join_company_with_nda(request):
         logger.error(f"Error joining company: {str(e)}", exc_info=True)
         messages.error(request, "An error occurred while joining the company")
         return redirect('company_choice')
+
+logger = logging.getLogger(__name__)
+
+@login_required
+def get_presigned_url(request):
+    """Generate a presigned URL for direct S3 upload"""
+    try:
+        logger.info('Received request for presigned upload URL')
+        data = json.loads(request.body)
+        logger.info(f'Request data: {data}')
+        file_name = data.get('fileName')
+        file_type = data.get('fileType')
+        content_type = data.get('contentType')
+        
+        if not all([file_name, file_type, content_type]):
+            logger.error('Missing required parameters in presigned URL request')
+            return JsonResponse({'error': 'Missing required parameters'}, status=400)
+        
+        # Get business profile through UserBusinessProfile
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if not user_business_profile or not user_business_profile.business_profile:
+            return JsonResponse({'error': 'No business profile found'}, status=400)
+        
+        business_profile = user_business_profile.business_profile
+        
+        # Generate unique filename with extension
+        file_extension = os.path.splitext(file_name)[1]
+        unique_filename = f"{file_type}-{uuid.uuid4()}{file_extension}"
+        
+        # Create folder structure: profile_type-uuid/onboarding/document_type/filename
+        # Convert business_profile.id to string since it's a UUID
+        object_key = f"{business_profile.user_profile_type}-{str(business_profile.id)}/onboarding/{unique_filename}"
+        logger.info(f'Generated S3 object key: {object_key}')
+        
+        success, presigned_url = generate_presigned_upload_url(object_key, content_type)
+        if not success:
+            logger.error(f'Failed to generate presigned upload URL: {presigned_url}')
+            return JsonResponse({'error': presigned_url}, status=400)
+        
+        logger.info(f'Generated presigned upload URL: {presigned_url}')
+        return JsonResponse({
+            'uploadUrl': presigned_url,
+            'fileKey': object_key
+        })
+    except Exception as e:
+        logger.exception(f'Exception in get_presigned_url: {str(e)}')
+        return JsonResponse({'error': str(e)}, status=400)

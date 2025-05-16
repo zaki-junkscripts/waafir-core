@@ -48,6 +48,46 @@
     {% include 'dataroom/partials/header.html' %}
     {% include 'dataroom/partials/actions_bar.html' %}
     {% include 'dataroom/partials/recent_documents.html' %}
+
+    <!-- Storage Usage Indicator -->
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <h6 class="mb-0">Storage Usage</h6>
+                
+                <!-- Display current usage vs limit -->
+                <span class="text-secondary small storage-usage-display">{{ dataroom.used_storage_gb }} / {{ dataroom.storage_limit_gb }}</span>
+            </div>
+            <div class="progress" style="height: 10px;">
+                {% with percentage=dataroom.storage_percentage|floatformat:1 %}
+                    {% if percentage < 70 %}
+                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    {% elif percentage < 90 %}
+                    <div class="progress-bar bg-warning" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    {% else %}
+                    <div class="progress-bar bg-danger" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    {% endif %}
+                {% endwith %}
+            </div>
+            <div class="mt-1 text-end">
+                <small class="text-muted storage-percentage">
+                    {% if dataroom.storage_percentage < 0.1 %}
+                        Less than 0.1% used
+                    {% else %}
+                        {{ dataroom.storage_percentage|floatformat:1 }}% used
+                    {% endif %}
+                </small>
+            </div>
+            
+            {% if dataroom.storage_percentage > 80 %}
+            <div class="alert alert-warning mt-2 mb-0">
+                <i class="bx bx-error-circle me-1"></i>
+                Your dataroom is getting full. Please consider deleting unused files or contact your administrator to increase your storage limit.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
     {% include 'dataroom/partials/file_list.html' %}
 
     {% if documents %}
@@ -83,6 +123,63 @@
         currentDocumentName: null
     };
     console.log("Initializing currentUserId:", window.state.currentUserId);
+
+    // Function to update storage information
+    function updateStorageInfo() {
+        $.get(`/dataroom/storage-info/`)
+            .done(function(data) {
+                // Update storage usage display
+                $('.storage-usage-display').text(`${data.used_storage} / ${data.storage_limit}`);
+                
+                // Update progress bar
+                const percentage = data.storage_percentage;
+                const progressBar = $('.progress-bar');
+                progressBar.css('width', `${percentage}%`);
+                progressBar.attr('aria-valuenow', percentage);
+                
+                // Update progress bar color
+                progressBar.removeClass('bg-success bg-warning bg-danger');
+                if (percentage < 70) {
+                    progressBar.addClass('bg-success');
+                } else if (percentage < 90) {
+                    progressBar.addClass('bg-warning');
+                } else {
+                    progressBar.addClass('bg-danger');
+                }
+                
+                // Update percentage text
+                let percentageText;
+                if (percentage < 0.1) {
+                    percentageText = 'Less than 0.1% used';
+                } else {
+                    percentageText = `${percentage.toFixed(1)}% used`;
+                }
+                $('.storage-percentage').text(percentageText);
+                
+                // Show warning if storage is getting full
+                const warningAlert = $('.storage-warning');
+                if (percentage > 80) {
+                    if (warningAlert.length === 0) {
+                        $('.card-body').append(`
+                            <div class="alert alert-warning mt-2 mb-0 storage-warning">
+                                <i class="bx bx-error-circle me-1"></i>
+                                Your dataroom is getting full. Please consider deleting unused files or contact your administrator to increase your storage limit.
+                            </div>
+                        `);
+                    }
+                } else {
+                    warningAlert.remove();
+                }
+            })
+            .fail(function() {
+                console.error('Failed to update storage information');
+            });
+    }
+
+    // Call updateStorageInfo after successful file upload
+    $(document).on('uploadComplete', function() {
+        updateStorageInfo();
+    });
 
     window.showDocumentReview = function(documentId, documentName) {
         state.currentDocumentId = documentId;

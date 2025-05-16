@@ -1,0 +1,128 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <style type="text/css">
+        .form-container {
+            margin: 20px 0;
+            max-width: 800px;
+        }
+        
+        .form-row {
+            margin-bottom: 15px;
+        }
+        
+        .form-label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .form-input {
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 100px;
+        }
+        
+        .form-select {
+            padding: 6px 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin-left: 10px;
+        }
+        
+        .form-help {
+            color: #666;
+            font-size: 0.85em;
+            margin-top: 4px;
+        }
+        
+        .submit-row {
+            margin-top: 25px;
+        }
+        
+        .warning-box {
+            background-color: #fff3cd;
+            border: 1px solid #ffeeba;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 20px;
+            color: #856404;
+        }
+        
+        .info-box {
+            background-color: #cff4fc;
+            border: 1px solid #b6effb;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 20px;
+            color: #055160;
+        }
+    </style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=app_label %}">{{ app_label|capfirst }}</a>
+&rsaquo; <a href="{% url 'admin:core_dataroom_changelist' %}">Datarooms</a>
+&rsaquo; <a href="{% url 'admin:core_dataroom_change' dataroom.id %}">{{ dataroom.name }}</a>
+&rsaquo; Set File Size Limit
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <h1>Set File Size Limit for {{ dataroom.name }}</h1>
+    
+    {% if has_warning %}
+    <div class="warning-box">
+        <strong>Warning:</strong> The maximum file size ({{ dataroom.max_file_size_formatted }}) 
+        is {{ file_size_percentage|floatformat:1 }}% of the total storage limit ({{ dataroom.storage_limit_formatted }}).
+        Consider setting a lower value to allow for multiple file uploads.
+    </div>
+    {% endif %}
+    
+    <div class="info-box">
+        <p><strong>Current File Size Limit:</strong> {{ dataroom.max_file_size_formatted }}</p>
+        <p><strong>Storage Limit:</strong> {{ dataroom.storage_limit_formatted }}</p>
+        <p>
+            The maximum file size should be significantly smaller than the total storage limit to allow for multiple files.
+            We recommend setting this to no more than 50% of your total storage limit.
+        </p>
+    </div>
+    
+    <form method="post">
+        {% csrf_token %}
+        <div class="form-container">
+            <div class="form-row">
+                <label class="form-label" for="id_max_file_size_value">
+                    Max File Size Value*
+                </label>
+                <input type="number" 
+                       name="max_file_size_value" 
+                       id="id_max_file_size_value" 
+                       class="form-input" 
+                       value="{{ max_file_size_mb }}" 
+                       min="0.1" 
+                       step="0.1" 
+                       required>
+                <select name="max_file_size_unit" id="id_max_file_size_unit" class="form-select">
+                    <option value="KB">KB</option>
+                    <option value="MB" selected>MB</option>
+                </select>
+                <div class="form-help">
+                    Enter the maximum file size value
+                </div>
+            </div>
+            
+            <div class="submit-row">
+                <input type="submit" value="Save" class="default" name="_save">
+                <a href="{% url 'admin:core_dataroom_change' dataroom.id %}" class="button cancel-link">Cancel</a>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %} 

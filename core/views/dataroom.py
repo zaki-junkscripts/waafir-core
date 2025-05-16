@@ -367,8 +367,60 @@ def upload_document(request):
             return JsonResponse({'error': 'No file provided'}, status=400)
         
         file = request.FILES['file']
+        if not file:
+            return JsonResponse({'error': 'Invalid file provided'}, status=400)
+            
         parent_folder_id = request.POST.get('parent_folder_id')
         current_path = request.POST.get('current_path', '/')
+        
+        # Check if file size exceeds the dataroom's max_file_size
+        try:
+            if file.size > dataroom.max_file_size:
+                return JsonResponse({
+                    'error': f'File size exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
+                }, status=400)
+        except (AttributeError, TypeError) as e:
+            return JsonResponse({'error': 'Invalid file size'}, status=400)
+        
+        # Check if the upload would exceed the dataroom storage limit
+        file_size = file.size
+        current_storage = dataroom.used_storage
+        storage_limit = dataroom.storage_limit
+        
+        # If this is a new version of an existing file, we need to consider only the additional size
+        existing_document = None
+        if parent_folder_id:
+            existing_document = Document.objects.filter(
+                dataroom=dataroom,
+                document_name=file.name,
+                parent_id=parent_folder_id,
+                is_folder=False
+            ).first()
+        else:
+            existing_document = Document.objects.filter(
+                dataroom=dataroom,
+                document_name=file.name,
+                parent=None,
+                is_folder=False
+            ).first()
+            
+        # If it's an update, we count only the difference in size
+        if existing_document and existing_document.size:
+            net_new_size = file_size - existing_document.size
+            if net_new_size < 0:
+                net_new_size = 0  # If new file is smaller, don't subtract
+        else:
+            net_new_size = file_size
+            
+        if current_storage + net_new_size > storage_limit:
+            logger.warning(f"Upload would exceed storage limit for dataroom {dataroom.id}: {current_storage + net_new_size} > {storage_limit}")
+            # Format the sizes for human-readable error message
+            current_gb = current_storage / (1024 * 1024 * 1024)
+            limit_gb = storage_limit / (1024 * 1024 * 1024)
+            remaining_gb = (storage_limit - current_storage) / (1024 * 1024 * 1024)
+            return JsonResponse({
+                'error': f'This upload would exceed your dataroom storage limit of {limit_gb:.2f} GB. You currently have {current_gb:.2f} GB used with only {remaining_gb:.2f} GB remaining. Please free up space or contact your administrator to increase the limit.'
+            }, status=400)
         
         # Log initial values for debugging
         logger.info(f"[UPLOAD] Initial parameters: parent_folder_id={parent_folder_id}, current_path={current_path}")
@@ -567,6 +619,14 @@ def upload_new_version(request, document_id):
         return JsonResponse({'error': 'No file provided'}, status=400)
     
     document = get_object_or_404(Document, id=document_id)
+    dataroom = document.dataroom
+    file = request.FILES['file']
+    
+    # Check if file size exceeds the dataroom's max_file_size
+    if file.size > dataroom.max_file_size:
+        return JsonResponse({
+            'error': f'File size exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
+        }, status=400)
     
     # Get business profile from dataroom
     business_profile = document.dataroom.business_profile
@@ -585,8 +645,6 @@ def upload_new_version(request, document_id):
     if not (is_owner or has_direct_access or has_role_permission):
         raise PermissionDenied("You don't have permission to upload new versions. Only Owners, Admins, and Editors can upload new versions.")
     
-    file = request.FILES['file']
-    
     # Use the centralized utility to get the document type
     document_type = get_mime_type_from_file(file)
     
@@ -596,6 +654,28 @@ def upload_new_version(request, document_id):
     
     if file.name != document.document_name:
         return JsonResponse({'error': 'New version must have the same filename as the original document'}, status=400)
+    
+    # Check if the upload would exceed the dataroom storage limit
+    file_size = file.size
+    dataroom = document.dataroom
+    current_storage = dataroom.used_storage
+    storage_limit = dataroom.storage_limit
+    
+    # Calculate the net new size (difference between new and old version)
+    current_size = document.size or 0
+    net_new_size = file_size - current_size
+    if net_new_size < 0:
+        net_new_size = 0  # If new file is smaller, don't subtract
+        
+    if current_storage + net_new_size > storage_limit:
+        logger.warning(f"Upload would exceed storage limit for dataroom {dataroom.id}: {current_storage + net_new_size} > {storage_limit}")
+        # Format the sizes for human-readable error message
+        current_gb = current_storage / (1024 * 1024 * 1024)
+        limit_gb = storage_limit / (1024 * 1024 * 1024)
+        remaining_gb = (storage_limit - current_storage) / (1024 * 1024 * 1024)
+        return JsonResponse({
+            'error': f'This upload would exceed your dataroom storage limit of {limit_gb:.2f} GB. You currently have {current_gb:.2f} GB used with only {remaining_gb:.2f} GB remaining. Please free up space or contact your administrator to increase the limit.'
+        }, status=400)
     
     # Validate file
     # try:
@@ -2861,3 +2941,45 @@ def create_folder(request):
     except Exception as e:
         logger.error(f"Error creating folder: {str(e)}")
         return JsonResponse({'status': 'error', 'message': 'An unexpected error occurred'}, status=500)
+
+@login_required(login_url='login')
+def get_storage_info(request):
+    """Get current storage information for the dataroom"""
+    try:
+        # Get user's business profile
+        active_profile_id = request.session.get('active_business_profile_id')
+        if active_profile_id:
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                id=active_profile_id,
+                user=request.user
+            ).first()
+            
+            if not user_business_profile:
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if user_business_profile:
+                    request.session['active_business_profile_id'] = str(user_business_profile.id)
+        else:
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if user_business_profile:
+                request.session['active_business_profile_id'] = str(user_business_profile.id)
+        
+        if not user_business_profile:
+            return JsonResponse({'error': 'No business profile found'}, status=400)
+        
+        dataroom = user_business_profile.business_profile.dataroom
+        
+        # Return raw byte values for storage calculations
+        return JsonResponse({
+            'used_storage': dataroom.used_storage,  # Raw bytes
+            'storage_limit': dataroom.storage_limit,  # Raw bytes
+            'max_file_size': dataroom.max_file_size,  # Raw bytes
+            'storage_percentage': dataroom.storage_percentage,
+            'used_storage_formatted': dataroom.used_storage_formatted,
+            'storage_limit_formatted': dataroom.storage_limit_formatted,
+            'max_file_size_formatted': dataroom.max_file_size_formatted
+        })
+    except Exception as e:
+        logger.error(f"Error getting storage info: {str(e)}")
+        return JsonResponse({'error': 'Error retrieving storage information'}, status=500)
