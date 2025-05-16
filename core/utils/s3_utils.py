@@ -84,6 +84,7 @@ def generate_presigned_upload_url(object_key, content_type, expiration=3600):
         tuple: (bool, str) - (Success status, Pre-signed URL or error message)
     """
     try:
+        logger.info(f"Generating presigned upload URL for object_key: {object_key}, content_type: {content_type}")
         s3_client = get_s3_client()
         url = s3_client.generate_presigned_url(
             'put_object',
@@ -94,6 +95,16 @@ def generate_presigned_upload_url(object_key, content_type, expiration=3600):
             },
             ExpiresIn=expiration
         )
+        
+        # Ensure the URL includes the region
+        if not settings.AWS_S3_REGION_NAME in url:
+            logger.info(f"Adding region {settings.AWS_S3_REGION_NAME} to presigned URL")
+            url = url.replace(
+                f"{settings.AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com",
+                f"{settings.AWS_STORAGE_BUCKET_NAME}.s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com"
+            )
+        
+        logger.info(f"Generated presigned upload URL: {url}")
         return True, url
     except Exception as e:
         logger.error(f"Error generating pre-signed upload URL: {str(e)}")

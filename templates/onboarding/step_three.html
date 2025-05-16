@@ -176,6 +176,10 @@
                                 <input type="tel" class="form-control" name="shareholder_phones[]" value="{{ shareholder.shareholder_phone }}" required>
                             </div>
                             <div class="col-12">
+                                <label class="form-label">Email Address*</label>
+                                <input type="email" class="form-control" name="shareholder_emails[]" value="{{ shareholder.shareholder_email }}" required>
+                            </div>
+                            <div class="col-12">
                                 <label class="form-label">Photo ID (Passport/ID Card/Driver's License)*</label>
                                 {% if shareholder.shareholder_picture %}
                                 <div class="mb-3 p-3 border rounded bg-light">
@@ -335,6 +339,10 @@
             <div class="col-md-6">
                 <label class="form-label">Phone Number*</label>
                 <input type="tel" class="form-control" name="shareholder_phones[]" required>
+            </div>
+            <div class="col-md-12">
+                <label class="form-label">Email Address*</label>
+                <input type="email" class="form-control" name="shareholder_emails[]" required>
             </div>
             <div class="col-12">
                 <label class="form-label">Photo ID (Passport/ID Card/Driver's License)*</label>
