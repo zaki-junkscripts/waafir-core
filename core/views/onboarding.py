@@ -19,6 +19,7 @@ from django.conf import settings
 import json
 import uuid
 import os
+import pycountry
 
 def get_friendly_file_error(field_name, error_message):
     """Convert technical file validation errors to user-friendly messages"""
@@ -144,11 +145,17 @@ def onboarding_step_one(request):
             messages.error(request, 'An unexpected error occurred. Please try again.')
             return render(request, 'onboarding/step_one.html')
     
+    # Get list of countries with their codes and names
+    countries = [(country.alpha_2, country.name) for country in pycountry.countries]
+    # Sort by country name
+    countries.sort(key=lambda x: x[1])
+    
     context = {
         'valid_types': {
             'investor': BusinessProfile.UserProfileType.INVESTOR.value,
             'startup': BusinessProfile.UserProfileType.STARTUP.value
-        }
+        },
+        'countries': countries
     }
     return render(request, 'onboarding/step_one.html', context)
 

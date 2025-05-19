@@ -60,9 +60,13 @@
             </div>
             
             <div class="col-12">
-                <label class="form-label">Countries of Operation*</label>
-                <input type="text" class="form-control" name="countries_operated" 
-                       placeholder="e.g., USA, UK, Germany" required>
+                <label class="form-label">Country of Operation*</label>
+                <select class="form-select" name="countries_operated" required>
+                    <option value="">Select Country</option>
+                    {% for code, name in countries %}
+                        <option value="{{ code }}">{{ name }}</option>
+                    {% endfor %}
+                </select>
             </div>
             
             <div class="col-md-6">
