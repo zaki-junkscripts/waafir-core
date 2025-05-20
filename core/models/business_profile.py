@@ -1,6 +1,8 @@
 from django.db import models
 import uuid
 from .base_model import BaseModel
+from django.core.exceptions import ValidationError
+from datetime import datetime
 
 class BusinessProfile(BaseModel):
 
@@ -27,7 +29,20 @@ class BusinessProfile(BaseModel):
     )
     countries_operated = models.CharField(max_length=255)
     team_size = models.PositiveIntegerField()
-    founded_date = models.DateField()
+    def validate_founded_date(value):
+        try:
+            # Try parsing as YYYY-MM format
+            date_obj = datetime.strptime(str(value), '%Y-%m')
+            # Set day to 1 for month-year format
+            return date_obj.date()
+        except ValueError:
+            try:
+                # Try parsing as YYYY-MM-DD format for backward compatibility
+                return datetime.strptime(str(value), '%Y-%m-%d').date()
+            except ValueError:
+                raise ValidationError('Date must be in YYYY-MM or YYYY-MM-DD format')
+
+    founded_date = models.DateField(validators=[validate_founded_date])
     user_profile_type = models.CharField(
         max_length=20,
         choices=[(profile.value, profile.name) for profile in UserProfileType],

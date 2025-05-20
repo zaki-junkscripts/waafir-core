@@ -92,7 +92,13 @@ def onboarding_step_one(request):
         
         try:
             # Convert string date to datetime object
-            founded_date = datetime.strptime(founded_date, '%Y-%m-%d').date()
+            try:
+                # First try YYYY-MM format
+                founded_date = datetime.strptime(founded_date, '%Y-%m').date()
+            except ValueError:
+                # Then try YYYY-MM-DD format
+                founded_date = datetime.strptime(founded_date, '%Y-%m-%d').date()
+            
             team_size = int(team_size)
             
             # Validate founded date is not in the future
@@ -146,16 +152,33 @@ def onboarding_step_one(request):
             return render(request, 'onboarding/step_one.html')
     
     # Get list of countries with their codes and names
-    countries = [(country.alpha_2, country.name) for country in pycountry.countries]
-    # Sort by country name
-    countries.sort(key=lambda x: x[1])
+    try:
+        logger.info("Attempting to get countries from pycountry")
+        countries = []
+        for country in pycountry.countries:
+            try:
+                countries.append((country.alpha_2, country.name))
+            except Exception as e:
+                logger.warning(f"Error processing country {country}: {str(e)}")
+                continue
+        
+        # Sort by country name
+        countries.sort(key=lambda x: x[1])
+        
+        # Log the countries list for debugging
+        logger.info(f"Number of countries after processing: {len(countries)}")
+        logger.info(f"First few processed countries: {countries[:5]}")
+    except Exception as e:
+        logger.error(f"Error getting countries: {str(e)}", exc_info=True)
+        countries = []
     
     context = {
         'valid_types': {
             'investor': BusinessProfile.UserProfileType.INVESTOR.value,
             'startup': BusinessProfile.UserProfileType.STARTUP.value
         },
-        'countries': countries
+        'countries': countries,
+        'debug': True  # Enable debug mode
     }
     return render(request, 'onboarding/step_one.html', context)
 

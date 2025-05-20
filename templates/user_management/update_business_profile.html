@@ -3,6 +3,144 @@
 
 {% block title %}Update Business Profile - Waafir{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/plugins/datetimepicker/css/classic.css' %}">
+<link rel="stylesheet" href="{% static 'assets/plugins/datetimepicker/css/classic.date.css' %}">
+<style>
+    /* Custom styling for date picker */
+    .picker {
+        max-width: 320px !important;
+        font-size: 14px !important;
+    }
+    
+    .picker__holder {
+        max-width: 320px !important;
+    }
+    
+    .picker__select--month,
+    .picker__select--year {
+        height: 2em !important;
+        padding: 0 0.5em !important;
+        font-size: 14px !important;
+    }
+    
+    .picker__box {
+        padding: 0 0.8em !important;
+    }
+    
+    .picker__header {
+        margin-top: 0.5em !important;
+    }
+    
+    .picker__table {
+        font-size: 0.9em !important;
+    }
+    
+    .picker__day {
+        padding: 0.3em 0 !important;
+    }
+    
+    .picker__footer {
+        padding: 0.3em !important;
+    }
+    
+    .picker__button--today,
+    .picker__button--clear,
+    .picker__button--close {
+        padding: 0.4em 0.8em !important;
+        font-size: 12px !important;
+    }
+
+    /* Month Picker Styles */
+    .month-picker {
+        position: absolute;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+        width: 300px;
+        z-index: 1000;
+        display: none;
+    }
+
+    .month-picker-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px;
+        border-bottom: 1px solid #ddd;
+    }
+
+    .month-picker-year {
+        font-size: 16px;
+        font-weight: 500;
+    }
+
+    .month-picker-nav {
+        cursor: pointer;
+        padding: 5px 10px;
+        background: none;
+        border: none;
+        font-size: 18px;
+    }
+
+    .month-picker-nav:hover {
+        background-color: #f0f0f0;
+        border-radius: 4px;
+    }
+
+    .month-picker-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 5px;
+        padding: 10px;
+    }
+
+    .month-picker-month {
+        padding: 8px;
+        text-align: center;
+        cursor: pointer;
+        border-radius: 4px;
+        border: none;
+        background: none;
+    }
+
+    .month-picker-month:hover {
+        background-color: #e9ecef;
+    }
+
+    .month-picker-month.selected {
+        background-color: #0d6efd;
+        color: white;
+    }
+
+    .month-picker-month.disabled {
+        color: #ccc;
+        cursor: not-allowed;
+        background-color: #f8f9fa;
+    }
+
+    .month-picker-footer {
+        padding: 10px;
+        text-align: right;
+        border-top: 1px solid #ddd;
+    }
+
+    .month-picker-footer button {
+        margin-left: 5px;
+        padding: 5px 10px;
+        border-radius: 4px;
+        border: 1px solid #ddd;
+        background: white;
+        cursor: pointer;
+    }
+
+    .month-picker-footer button:hover {
+        background-color: #f0f0f0;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="page-content">
     <div class="row">
@@ -74,8 +212,8 @@
                             
                             <div class="col-md-6 mb-3">
                                 <label for="founded_date" class="form-label">Founded Date*</label>
-                                <input type="date" class="form-control" id="founded_date" name="founded_date" 
-                                       value="{{ business_profile.founded_date|date:'Y-m-d' }}" required>
+                                <input type="text" class="form-control" id="founded_date" name="founded_date" 
+                                       value="{{ business_profile.founded_date|date:'F Y' }}" required readonly>
                                 <div class="invalid-feedback">Please enter a valid date.</div>
                             </div>
                         </div>
@@ -107,6 +245,8 @@
 </div>
 
 {% block extra_js %}
+<script src="{% static 'assets/plugins/datetimepicker/js/picker.js' %}"></script>
+<script src="{% static 'assets/plugins/datetimepicker/js/picker.date.js' %}"></script>
 <script src="{% static 'js/onboarding_validation.js' %}"></script>
 <script>
 // Form validation
@@ -128,6 +268,133 @@
         }, false)
     })
 })()
+
+document.addEventListener('DOMContentLoaded', function() {
+    const foundedDateInput = document.getElementById('founded_date');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth();
+    let selectedYear = null;
+    let selectedMonth = null;
+
+    // Create month picker HTML
+    const monthPicker = document.createElement('div');
+    monthPicker.className = 'month-picker';
+    monthPicker.innerHTML = `
+        <div class="month-picker-header">
+            <button class="month-picker-nav prev-year">&lt;</button>
+            <span class="month-picker-year"></span>
+            <button class="month-picker-nav next-year">&gt;</button>
+        </div>
+        <div class="month-picker-grid"></div>
+        <div class="month-picker-footer">
+            <button class="month-picker-today">Today</button>
+            <button class="month-picker-clear">Clear</button>
+        </div>
+    `;
+
+    // Insert picker after input
+    foundedDateInput.parentNode.style.position = 'relative';
+    foundedDateInput.parentNode.appendChild(monthPicker);
+
+    function updateMonthGrid(year) {
+        const grid = monthPicker.querySelector('.month-picker-grid');
+        grid.innerHTML = '';
+        
+        months.forEach((month, index) => {
+            const button = document.createElement('button');
+            button.className = 'month-picker-month';
+            button.textContent = month;
+            
+            // Disable future months in current year
+            if (year === currentYear && index > currentMonth) {
+                button.classList.add('disabled');
+            } else if (year === selectedYear && index === selectedMonth) {
+                button.classList.add('selected');
+            }
+            
+            if (!button.classList.contains('disabled')) {
+                button.addEventListener('click', () => selectMonth(index, year));
+            }
+            
+            grid.appendChild(button);
+        });
+        
+        monthPicker.querySelector('.month-picker-year').textContent = year;
+    }
+
+    function selectMonth(month, year) {
+        selectedMonth = month;
+        selectedYear = year;
+        const formattedDate = `${months[month]} ${year}`;
+        foundedDateInput.value = formattedDate;
+        updateMonthGrid(year);
+        monthPicker.style.display = 'none';
+    }
+
+    // Event Listeners
+    foundedDateInput.addEventListener('click', (e) => {
+        e.stopPropagation();
+        monthPicker.style.display = 'block';
+        if (!selectedYear) {
+            selectedYear = currentYear;
+        }
+        updateMonthGrid(selectedYear);
+    });
+
+    monthPicker.querySelector('.prev-year').addEventListener('click', () => {
+        selectedYear--;
+        updateMonthGrid(selectedYear);
+    });
+
+    monthPicker.querySelector('.next-year').addEventListener('click', () => {
+        if (selectedYear < currentYear) {
+            selectedYear++;
+            updateMonthGrid(selectedYear);
+        }
+    });
+
+    monthPicker.querySelector('.month-picker-today').addEventListener('click', () => {
+        selectMonth(currentMonth, currentYear);
+    });
+
+    monthPicker.querySelector('.month-picker-clear').addEventListener('click', () => {
+        foundedDateInput.value = '';
+        selectedMonth = null;
+        selectedYear = null;
+        monthPicker.style.display = 'none';
+    });
+
+    // Close picker when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!monthPicker.contains(e.target) && e.target !== foundedDateInput) {
+            monthPicker.style.display = 'none';
+        }
+    });
+
+    // Set initial value if exists
+    if (foundedDateInput.value) {
+        const date = new Date(foundedDateInput.value);
+        selectedYear = date.getFullYear();
+        selectedMonth = date.getMonth();
+        foundedDateInput.value = `${months[selectedMonth]} ${selectedYear}`;
+    }
+
+    // Form validation
+    const form = document.querySelector('.needs-validation');
+    form.addEventListener('submit', function(e) {
+        if (foundedDateInput.value) {
+            const [month, year] = foundedDateInput.value.split(' ');
+            const monthIndex = months.indexOf(month);
+            const formattedDate = `${year}-${(monthIndex + 1).toString().padStart(2, '0')}`;
+            const hiddenInput = document.createElement('input');
+            hiddenInput.type = 'hidden';
+            hiddenInput.name = 'founded_date';
+            hiddenInput.value = formattedDate;
+            form.appendChild(hiddenInput);
+        }
+    });
+});
 </script>
 {% endblock %}
 {% endblock %} 
