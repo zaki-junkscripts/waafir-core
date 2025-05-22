@@ -91,6 +91,7 @@
 
 {% block extra_js %}
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script type="text/javascript" src="http://localhost:80/web-apps/apps/api/documents/api.js"></script>
 <script>
     // Initialize state object
     const state = {
@@ -249,7 +250,7 @@
         
         // Check if it's an Excel file
         if (data.document_type && (data.document_type === 'application/xlsx')) {
-            // Create a container for the spreadsheet viewer
+            // Create a container for OnlyOffice viewer
             container.html(`
                 <style>
                     ${!state.documentPermissions[documentId]?.canPrint ? `
@@ -258,73 +259,49 @@
                         }
                     ` : ''}
                 </style>
-                <div id="spreadsheet-viewer" class="secure-pdf-viewer" style="width: 100%; height: 100%;"></div>
+                <div id="placeholder"></div>
             `);
             
-            // Load the Excel file using SpreadsheetViewer
-            import('/static/spreadsheet-viewer/client-library/clientLibrary.js')
-                .then(module => {
-                    const { SpreadsheetViewer } = module;
+            // Initialize OnlyOffice viewer
+            new DocsAPI.DocEditor("placeholder", {
+                width: "100%",
+                height: "100%",
+                documentType: "spreadsheet",
+                type: "embedded",
+                document: {
+                    url: data.preview_url,
+                    fileType: "xlsx",
+                    title: data.document_name || "Spreadsheet",
+                    key: documentId,
+                    "permissions": {
+                        "edit": false,
+                        "download": false,
+                        "review": false,
+                        "print": false,
+                        "comment": false
+                    }
+                },
+                editorConfig: {
+                    mode: 'view',
+                    lang: 'en',
+                    "customization": {
+                        "compactToolbar": true,
+                        "hideRightMenu": true,
+                        "hideRulers": true,
+                        "forceSave": false,
+                        "chat": false,
+                        "comments": false,
+                        "zoom": 100,
+                        "leftMenu": false,
+                        "rightMenu": false,
+                        "toolbar": false,
+                        "header": false,
+                        "statusBar": false,
+                        "autosave": false,
                     
-                    SpreadsheetViewer({
-                        container: document.getElementById('spreadsheet-viewer'),
-                        assetsUrl: '/static/spreadsheet-viewer/sv/index.html'
-                    })
-                    .then(instance => {
-                        instance.configure({
-                            licenseKey: 'evaluation'
-                        });
-                        
-                        // Use a dedicated endpoint for Excel files
-                        $.ajax({
-                            url: `/dataroom/document/${documentId}/excel-data/`,
-                            method: 'GET',
-                            xhrFields: {
-                                responseType: 'arraybuffer'
-                            },
-                            success: function(data) {
-                                const fileName = $('.document-name').text() || 'document.xlsx';
-                                instance.loadWorkbook(data, 0, fileName);
-                            },
-                            error: function(xhr, status, error) {
-                                console.error('Error fetching Excel file:', error);
-                                container.html(`
-                                    <div class="d-flex align-items-center justify-content-center h-100">
-                                        <div class="text-center text-muted">
-                                            <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
-                                            <h5>Error loading Excel file</h5>
-                                            <p class="mb-0">${error}</p>
-                                        </div>
-                                    </div>
-                                `);
-                            }
-                        });
-                    })
-                    .catch(error => {
-                        console.error('Error initializing SpreadsheetViewer:', error);
-                        container.html(`
-                            <div class="d-flex align-items-center justify-content-center h-100">
-                                <div class="text-center text-muted">
-                                    <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
-                                    <h5>Error initializing Excel viewer</h5>
-                                    <p class="mb-0">${error.message}</p>
-                                </div>
-                            </div>
-                        `);
-                    });
-                })
-                .catch(error => {
-                    console.error('Error loading SpreadsheetViewer module:', error);
-                    container.html(`
-                        <div class="d-flex align-items-center justify-content-center h-100">
-                            <div class="text-center text-muted">
-                                <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
-                                <h5>Error loading Excel viewer</h5>
-                                <p class="mb-0">Could not load the Excel viewer module</p>
-                            </div>
-                        </div>
-                    `);
-                });
+                    },
+                },
+            });
         } else if (data.document_type && data.document_type.startsWith('image/')) {
             container.html(`
                 <style>
