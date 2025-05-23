@@ -232,6 +232,10 @@ DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='noreply@waafir.com')
 # Frontend URL for email links
 FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:8000')
 
+# OnlyOffice configuration
+ONLYOFFICE_SERVER_URL = env('ONLYOFFICE_SERVER_URL', default='http://localhost:80')
+ONLYOFFICE_API_URL = f"{ONLYOFFICE_SERVER_URL}/web-apps/apps/api/documents/api.js"
+
 # Document sharing settings
 DOCUMENT_SHARE_EXPIRY_DAYS = env.int('DOCUMENT_SHARE_EXPIRY_DAYS', default=7)  # Default 7 days for share links
 

@@ -91,7 +91,7 @@
 
 {% block extra_js %}
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
-<script type="text/javascript" src="http://localhost:80/web-apps/apps/api/documents/api.js"></script>
+<script type="text/javascript" src="{{ onlyoffice_api_url }}"></script>
 <script>
     // Initialize state object
     const state = {
