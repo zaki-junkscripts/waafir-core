@@ -76,3 +76,7 @@ celerybeat.pid
 kyc_aml
 shareholder
 staticfiles/
+
+# Docker
+docker-compose.yml
+onlyoffice/
