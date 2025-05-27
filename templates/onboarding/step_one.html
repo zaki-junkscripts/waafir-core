@@ -157,24 +157,24 @@
         <div class="row g-3">
             <div class="col-12">
                 <label class="form-label">Company Name*</label>
-                <input type="text" class="form-control" name="company_name" required>
+                <input type="text" class="form-control" name="company_name" placeholder="Enter your company name" required>
             </div>
             
             <div class="col-12">
                 <label class="form-label">Company Address*</label>
-                <textarea class="form-control" name="address" rows="3" required></textarea>
+                <textarea class="form-control" name="address" rows="3" placeholder="Enter your company address" required></textarea>
             </div>
             
             <div class="col-12">
                 <label class="form-label">Company Website*</label>
-                <input type="url" class="form-control" name="website" id="website-input" required>
+                <input type="url" class="form-control" name="website" id="website-input" placeholder="https://www.example.com" required>
                 <div class="invalid-feedback">Please enter a valid website URL</div>
             </div>
 
             <div class="col-12">
                 <label class="form-label">Profile Type*</label>
                 <select class="form-select" name="user_profile_type" required>
-                    <option value="">Select Profile Type</option>
+                    <option value="" selected>Select your profile type</option>
                     <option value="investor">Investor</option>
                     <option value="startup">Startup</option>
                 </select>
@@ -183,7 +183,7 @@
             <div class="col-md-6">
                 <label class="form-label">Business Stage*</label>
                 <select class="form-select" name="business_segment" required>
-                    <option value="">Select Stage</option>
+                    <option value="" selected>Select your business stage</option>
                     <option value="seed">Seed</option>
                     <option value="early_stage">Early Stage</option>
                     <option value="growth_stage">Growth Stage</option>
@@ -193,13 +193,13 @@
             
             <div class="col-md-6">
                 <label class="form-label">Team Size*</label>
-                <input type="number" class="form-control" name="team_size" min="1" required>
+                <input type="number" class="form-control" name="team_size" min="1" placeholder="Enter team size" required>
             </div>
             
             <div class="col-12">
                 <label class="form-label">Country of Operation*</label>
                 <select class="form-select" name="countries_operated" required>
-                    <option value="">Select Country</option>
+                    <option value="" selected>Select your country of operation</option>
                     {% if countries %}
                         {% for code, name in countries %}
                             <option value="{{ code }}">{{ name }}</option>
@@ -215,12 +215,12 @@
             
             <div class="col-md-6">
                 <label class="form-label">Founded Date*</label>
-                <input type="text" class="form-control" name="founded_date" id="founded_date" required readonly>
+                <input type="text" class="form-control" name="founded_date" id="founded_date" required readonly placeholder="Select founding month/year">
                 <div class="invalid-feedback">Founded date cannot be in the future.</div>
             </div>
             
             <div class="col-12 mt-4">
-                <button type="submit" class="btn btn-primary float-end" id="submit-btn" disabled>
+                <button type="submit" class="btn btn-primary float-end" id="submit-btn">
                     <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true" id="btn-spinner"></span>
                     <span id="btn-text">Continue to Platform NDA</span>
                 </button>
@@ -247,14 +247,14 @@
         monthPicker.className = 'month-picker';
         monthPicker.innerHTML = `
             <div class="month-picker-header">
-                <button class="month-picker-nav prev-year">&lt;</button>
+                <button type="button" class="month-picker-nav prev-year">&lt;</button>
                 <span class="month-picker-year"></span>
-                <button class="month-picker-nav next-year">&gt;</button>
+                <button type="button" class="month-picker-nav next-year">&gt;</button>
             </div>
             <div class="month-picker-grid"></div>
             <div class="month-picker-footer">
-                <button class="month-picker-today">Today</button>
-                <button class="month-picker-clear">Clear</button>
+                <button type="button" class="month-picker-today">Today</button>
+                <button type="button" class="month-picker-clear">Clear</button>
             </div>
         `;
 
@@ -307,23 +307,27 @@
             updateMonthGrid(selectedYear);
         });
 
-        monthPicker.querySelector('.prev-year').addEventListener('click', () => {
+        monthPicker.querySelector('.prev-year').addEventListener('click', (e) => {
+            e.preventDefault();
             selectedYear--;
             updateMonthGrid(selectedYear);
         });
 
-        monthPicker.querySelector('.next-year').addEventListener('click', () => {
+        monthPicker.querySelector('.next-year').addEventListener('click', (e) => {
+            e.preventDefault();
             if (selectedYear < currentYear) {
                 selectedYear++;
                 updateMonthGrid(selectedYear);
             }
         });
 
-        monthPicker.querySelector('.month-picker-today').addEventListener('click', () => {
+        monthPicker.querySelector('.month-picker-today').addEventListener('click', (e) => {
+            e.preventDefault();
             selectMonth(currentMonth, currentYear);
         });
 
-        monthPicker.querySelector('.month-picker-clear').addEventListener('click', () => {
+        monthPicker.querySelector('.month-picker-clear').addEventListener('click', (e) => {
+            e.preventDefault();
             foundedDateInput.value = '';
             selectedMonth = null;
             selectedYear = null;
@@ -344,6 +348,7 @@
         const btnSpinner = document.getElementById('btn-spinner');
         const btnText = document.getElementById('btn-text');
         const requiredInputs = form.querySelectorAll('[required]');
+        const teamSizeInput = form.querySelector('[name="team_size"]');
         
         // URL validation function
         function isValidURL(url) {
@@ -355,60 +360,40 @@
             }
         }
         
-        // Check form validity and enable/disable submit button
-        function checkFormValidity() {
-            let isFormValid = true;
+        // Form validation
+        form.addEventListener('input', function() {
+            validateForm();
+        });
+        
+        form.addEventListener('change', function() {
+            validateForm();
+        });
+        
+        function validateForm() {
+            let isValid = true;
             
-            // Check all required fields
+            // Check all required fields have values
             requiredInputs.forEach(input => {
                 if (!input.value.trim()) {
-                    isFormValid = false;
-                }
-                
-                // Additional validation for specific inputs
-                if (input === websiteInput && input.value && !isValidURL(input.value)) {
-                    isFormValid = false;
-                }
-                
-                if (input === foundedDateInput && input.value) {
-                    const selectedDate = new Date(input.value);
-                    const currentDate = new Date();
-                    
-                    if (selectedDate > currentDate) {
-                        isFormValid = false;
-                    }
+                    isValid = false;
                 }
             });
             
-            submitBtn.disabled = !isFormValid;
-        }
-        
-        // Add event listeners to all inputs
-        requiredInputs.forEach(input => {
-            input.addEventListener('input', checkFormValidity);
-            input.addEventListener('change', checkFormValidity);
-        });
-        
-        // Website validation
-        websiteInput.addEventListener('input', function() {
-            validateWebsite();
-            checkFormValidity();
-        });
-        
-        websiteInput.addEventListener('blur', function() {
-            validateWebsite();
-            checkFormValidity();
-        });
-        
-        function validateWebsite() {
+            // Additional website validation
             if (websiteInput.value && !isValidURL(websiteInput.value)) {
-                websiteInput.classList.add('is-invalid');
-            } else {
-                websiteInput.classList.remove('is-invalid');
+                isValid = false;
             }
+            
+            // Team size validation - ensure it's greater than 0
+            if (teamSizeInput.value && (parseInt(teamSizeInput.value) <= 0)) {
+                isValid = false;
+            }
+            
+            console.log('Form valid:', isValid);
+            submitBtn.disabled = !isValid;
         }
         
-        // Form validation
+        // Form submission
         form.addEventListener('submit', function(event) {
             let isValid = true;
             
@@ -419,6 +404,14 @@
             } else if (!websiteInput.value && websiteInput.hasAttribute('required')) {
                 websiteInput.classList.add('is-invalid');
                 isValid = false;
+            }
+            
+            // Validate team size
+            if (teamSizeInput.value && parseInt(teamSizeInput.value) <= 0) {
+                teamSizeInput.classList.add('is-invalid');
+                isValid = false;
+            } else {
+                teamSizeInput.classList.remove('is-invalid');
             }
             
             // Validate founded date
@@ -454,8 +447,8 @@
             }
         });
         
-        // Initial check
-        checkFormValidity();
+        // Initial validation
+        validateForm();
     });
 </script>
 {% endblock %} 
