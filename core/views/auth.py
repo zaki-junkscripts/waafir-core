@@ -226,6 +226,15 @@ def register_view(request):
 
 def logout_view(request):
     try:
+        # Clear any existing messages before logout
+        storage = messages.get_messages(request)
+        # Iterate through messages to mark them as read
+        for _ in storage:
+            pass
+        # Clear the storage
+        storage.used = True
+        
+        # Now perform logout
         request.session.flush()
         logout(request)
         messages.success(request, SuccessMessages.LOGOUT_SUCCESS)
