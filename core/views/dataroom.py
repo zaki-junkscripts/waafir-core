@@ -2205,7 +2205,6 @@ def get_document_details(request, document_id):
             'latest_version': document.latest_version.version_number if document.latest_version else None,
             'specific_version': specific_version,  # Add the specific version to the response
             'last_modified': document.updated_at.isoformat() if document.updated_at else None,
-            'preview_url': preview_url,  # S3 URL for download
             'watermarked_url': watermarked_url,  # Temporary URL for viewing
             'owner': f"{document.owner.first_name} {document.owner.last_name}",
             'owner_id': str(document.owner.id),  # Ensure owner_id is a string
@@ -2932,91 +2931,6 @@ def unarchive_version(request, version_id):
         logger.error(f"Error unarchiving version {version_id}: {str(e)}")
         return JsonResponse({'error': str(e)}, status=500)
 
-@login_required
-def excel_data(request, document_id):
-    """Serve raw Excel file data for the spreadsheet viewer"""
-    try:
-        # Get the document
-        document = get_object_or_404(Document, id=document_id)
-        
-        # Check permissions
-        has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
-            document=document,
-            access_granted_user=request.user,
-            can_view=True
-        ).exists()
-        
-        has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
-        
-        # Check transaction-based access (adding this check)
-        has_transaction_access = False
-        
-        # Get all transactions this document is part of
-        transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
-        
-        if transactions.exists():
-            # Check if user is transaction owner
-            transaction_owner_access = Transaction.objects.filter(
-                id__in=transactions,
-                owner=request.user
-            ).exists()
-            
-            # Check if user has transaction access through business profile
-            transaction_profile_access = False
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            
-            if user_business_profile and user_business_profile.business_profile:
-                # Check if the user's business profile has access to the transaction
-                transaction_profile_access = TransactionAccess.objects.filter(
-                    transaction_id__in=transactions,
-                    investor=user_business_profile.business_profile,
-                    can_view=True,
-                    invitation_accepted=True
-                ).exists()
-            
-            has_transaction_access = transaction_owner_access or transaction_profile_access
-        
-        if not (has_direct_access or has_business_access or has_transaction_access):
-            logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
-            return HttpResponse('Access denied', status=403)
-        
-        # Check if document is an Excel file
-        if not document.document_type in ['application/xlsx', 'application/xls']:
-            return HttpResponse('Not an Excel file', status=400)
-        
-        # Get the latest version
-        if not document.latest_version:
-            return HttpResponse('No version available', status=404)
-        
-        # Get the S3 URL
-        success, s3_url = generate_presigned_url(
-            document.latest_version.document_path,
-            expiration=3600,
-            file_name=document.document_name
-        )
-        
-        if not success:
-            logger.error(f"Failed to generate S3 URL for document {document_id}")
-            return HttpResponse('Failed to generate file URL', status=500)
-        
-        # Fetch the file from S3
-        import requests
-        response = requests.get(s3_url)
-        
-        if response.status_code != 200:
-            logger.error(f"Failed to fetch Excel file from S3: {response.status_code}")
-            return HttpResponse('Failed to fetch file from storage', status=500)
-        
-        # Return the raw file data
-        return HttpResponse(
-            response.content,
-            content_type=document.document_type
-        )
-        
-    except Exception as e:
-        logger.exception(f"Error serving Excel file for document {document_id}: {str(e)}")
-        return HttpResponse(f'Error: {str(e)}', status=500)
-
 @login_required(login_url='login')
 def update_transactions(request):
     """Update transaction document references without requiring a new file upload"""
@@ -3267,6 +3181,62 @@ def get_storage_info(request):
     except Exception as e:
         logger.error(f"Error getting storage info: {str(e)}")
         return JsonResponse({'error': 'Error retrieving storage information'}, status=500)
+
+def get_file_securely(request, document_id):
+    """Serve raw Excel file data for the spreadsheet viewer"""
+    try:
+        # Log request headers
+        logger.info("Request Headers:")
+        for header, value in request.headers.items():
+            logger.info(f"a{header}: {value}")
+        
+        # Log request origin and referer
+        logger.info(f"Request Origin: {request.headers.get('Origin', 'Not provided')}")
+        logger.info(f"Request Referer: {request.headers.get('Referer', 'Not provided')}")
+        logger.info(f"Request Host: {request.headers.get('Host', 'Not provided')}")
+        logger.info(f"Request User-Agent: {request.headers.get('User-Agent', 'Not provided')}")
+        
+        logger.info(f"1get_document_details - All request parameters: {request.GET}")
+        logger.info(f"2get_document_details - URL Path: {request.path}")
+        
+        
+        # Get the document
+        document = get_object_or_404(Document, id=document_id)
+        logger.info(f"Document: {document}")
+        
+        # Get the latest version
+        if not document.latest_version:
+            return HttpResponse('No version available', status=404)
+        
+        # Get the S3 URL
+        success, s3_url = generate_presigned_url(
+            document.latest_version.document_path,
+            expiration=20,
+            file_name=document.document_name
+        )
+        
+        if not success:
+            logger.error(f"Failed to generate S3 URL for document {document_id}")
+            return HttpResponse('Failed to generate file URL', status=500)
+        
+        # Fetch the file from S3
+        import requests
+        response = requests.get(s3_url)
+        
+        if response.status_code != 200:
+            logger.error(f"Failed to fetch Excel file from S3: {response.status_code}")
+            return HttpResponse('Failed to fetch file from storage', status=500)
+        
+        # Return the raw file data
+        return HttpResponse(
+            response.content,
+            content_type=document.document_type
+        )
+        
+    except Exception as e:
+        logger.exception(f"Error serving Excel file for document {document_id}: {str(e)}")
+        return HttpResponse(f'Error: {str(e)}', status=500)
+
 
 @login_required(login_url='login')
 def folder_view(request, folder_id):
