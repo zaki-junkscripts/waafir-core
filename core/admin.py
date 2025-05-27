@@ -43,6 +43,13 @@ class CustomUserAdmin(UserAdmin):
     
     readonly_fields = ('email', 'created_at', 'updated_at', 'last_login', 'date_joined')
 
+    def has_delete_permission(self, request, obj=None):
+        # If obj is None, we're at the list view, so allow access
+        if obj is None:
+            return True
+        # Prevent users from deleting themselves
+        return obj.id != request.user.id
+
 # Custom tabular inline for UserBusinessProfile that mimics the user list
 class UserBusinessProfileInline(admin.TabularInline):
     model = UserBusinessProfile
