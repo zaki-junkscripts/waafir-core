@@ -127,8 +127,8 @@ a:not(.btn):hover {
 
 /* Pagination */
 .page-item.active .page-link {
-    background-color: var(--primary);
-    border-color: var(--primary);
+    background-color: var(--primary) !important;
+    border-color: var(--primary) !important;
 }
 
 .page-link {

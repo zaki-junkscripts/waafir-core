@@ -17,14 +17,27 @@ from .views import dataroom_admin_views as views
 from django.core.exceptions import ValidationError
 # Adjust import paths as needed
 
+# Define common admin settings
+ITEMS_PER_PAGE = 20
+
 # Unregister the Group model from admin
 admin.site.unregister(Group)
+
+# Custom form for BusinessProfile to simplify website field
+class BusinessProfileForm(forms.ModelForm):
+    # Override the website field to display it like other fields
+    website = forms.URLField(widget=forms.TextInput(attrs={'class': 'vTextField'}))
+    
+    class Meta:
+        model = BusinessProfile
+        fields = '__all__'
 
 class CustomUserAdmin(UserAdmin):
     list_display = ('email', 'first_name', 'last_name', 'is_onboarding_completed', 'nda_signed', 'created_at')
     list_filter = ('is_active', 'is_onboarding_completed', 'nda_signed')
     search_fields = ('email', 'first_name', 'last_name')
     ordering = ('email',)
+    list_per_page = ITEMS_PER_PAGE
     
     fieldsets = (
         (None, {'fields': ('email', 'password')}),
@@ -49,13 +62,24 @@ class CustomUserAdmin(UserAdmin):
             return True
         # Prevent users from deleting themselves
         return obj.id != request.user.id
+        
+    def save_model(self, request, obj, form, change):
+        """
+        Override save_model to set the _admin_save flag
+        to prevent the model's save method from overriding is_onboarding_completed
+        """
+        # Set the flag to indicate this save is from the admin
+        obj._admin_save = True
+        # Call the parent's save_model
+        super().save_model(request, obj, form, change)
 
 # Custom tabular inline for UserBusinessProfile that mimics the user list
 class UserBusinessProfileInline(admin.TabularInline):
     model = UserBusinessProfile
     extra = 0
-    verbose_name = "Account User"
-    verbose_name_plural = "Account Users"
+    verbose_name = "Organization User"
+    verbose_name_plural = "Organization Users"
+    max_num = ITEMS_PER_PAGE  # Limit the number of inline items per page
     
     # Define the fields to display
     fields = ('user', 'role', 'email_display')
@@ -78,14 +102,16 @@ class UserBusinessProfileInline(admin.TabularInline):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 class BusinessProfileAdmin(admin.ModelAdmin):
+    form = BusinessProfileForm
     list_display = ('company_name', 'business_segment', 'user_profile_type', 'team_size', 'created_at')
     search_fields = ('company_name', 'countries_operated')
     list_filter = ('business_segment', 'user_profile_type')
     readonly_fields = ('created_at', 'updated_at')
     inlines = [UserBusinessProfileInline]
+    list_per_page = ITEMS_PER_PAGE
     
     fieldsets = (
-        ('Account Information', {
+        ('Organization Information', {
             'fields': ('company_name', 'business_segment', 'user_profile_type', 'owner')
         }),
         ('Business Details', {
@@ -112,40 +138,35 @@ class CustomUserWithBusinessAdmin(CustomUserAdmin):
 admin.site.register(CustomUser, CustomUserWithBusinessAdmin)
 
 # Update the registration to include verbose names
-BusinessProfile._meta.verbose_name = "Account"
-BusinessProfile._meta.verbose_name_plural = "Accounts"
+BusinessProfile._meta.verbose_name = "Organization"
+BusinessProfile._meta.verbose_name_plural = "Organizations"
 admin.site.register(BusinessProfile, BusinessProfileAdmin)
+
+# Capitalize the field names for filter display
+CustomUser._meta.get_field('is_active').verbose_name = "Is Active"
+CustomUser._meta.get_field('is_onboarding_completed').verbose_name = "Onboarding Completed"
+CustomUser._meta.get_field('nda_signed').verbose_name = "NDA Signed"
+BusinessProfile._meta.get_field('business_segment').verbose_name = "Business Segment"
+BusinessProfile._meta.get_field('user_profile_type').verbose_name = "Profile Type"
 
 # Create a custom form for Dataroom to handle storage limits with unit selection
 class DataroomForm(forms.ModelForm):
-    # Add fields for storage limit value and unit
-    storage_limit_value = forms.FloatField(
-        label="Storage Limit Value",
+    # Simplified storage limit field (always in GB)
+    storage_limit_gb = forms.FloatField(
+        label="Storage Limit (GB)",
         min_value=0.1,
-        help_text="Enter the storage limit value",
+        initial=1.0,
+        help_text="Storage space allocated to this dataroom in gigabytes",
         widget=forms.NumberInput(attrs={'step': '0.1', 'min': '0.1'})
     )
     
-    storage_limit_unit = forms.ChoiceField(
-        label="Unit",
-        choices=[('MB', 'MB'), ('GB', 'GB')],
-        initial='GB',
-        help_text="Select the unit for storage limit"
-    )
-    
-    # Add fields for max file size value and unit
-    max_file_size_value = forms.FloatField(
-        label="Max File Size Value",
-        min_value=0.1,
-        help_text="Enter the maximum file size value",
-        widget=forms.NumberInput(attrs={'step': '0.1', 'min': '0.1'})
-    )
-    
-    max_file_size_unit = forms.ChoiceField(
-        label="Unit",
-        choices=[('KB', 'KB'), ('MB', 'MB')],
-        initial='MB',
-        help_text="Select the unit for max file size"
+    # Simplified max file size field (always in MB)
+    max_file_size_mb = forms.FloatField(
+        label="Max File Size (MB)",
+        min_value=1,
+        initial=100,
+        help_text="Maximum size for individual files in megabytes",
+        widget=forms.NumberInput(attrs={'step': '1', 'min': '1'})
     )
     
     # Add hidden fields for the actual model fields to ensure they're available for validation
@@ -156,8 +177,7 @@ class DataroomForm(forms.ModelForm):
         model = Dataroom
         fields = [
             'name', 'business_profile', 
-            'storage_limit_value', 'storage_limit_unit',
-            'max_file_size_value', 'max_file_size_unit',
+            'storage_limit_gb', 'max_file_size_mb',
             'storage_limit', 'max_file_size',
             'enable_secure_overlay', 'disable_right_click', 'disable_left_click'
         ]
@@ -171,61 +191,27 @@ class DataroomForm(forms.ModelForm):
             self.fields['storage_limit'].initial = instance.storage_limit
             self.fields['max_file_size'].initial = instance.max_file_size
             
-            # Initialize the storage limit fields based on the stored bytes value
-            bytes_value = instance.storage_limit
-            
-            # Default to GB for larger values, MB for smaller values
-            if bytes_value >= 1024**3:
-                # Convert to GB
-                self.initial['storage_limit_value'] = round(bytes_value / (1024**3), 2)
-                self.initial['storage_limit_unit'] = 'GB'
-            else:
-                # Convert to MB
-                self.initial['storage_limit_value'] = round(bytes_value / (1024**2), 2)
-                self.initial['storage_limit_unit'] = 'MB'
+            # Initialize the storage limit field in GB
+            self.initial['storage_limit_gb'] = round(instance.storage_limit / (1024**3), 2)
                 
-            # Initialize the max file size fields
-            file_size_bytes = instance.max_file_size
-            
-            # Default to MB for larger values, KB for smaller values
-            if file_size_bytes >= 1024**2:
-                # Convert to MB
-                self.initial['max_file_size_value'] = round(file_size_bytes / (1024**2), 2)
-                self.initial['max_file_size_unit'] = 'MB'
-            else:
-                # Convert to KB
-                self.initial['max_file_size_value'] = round(file_size_bytes / 1024, 2)
-                self.initial['max_file_size_unit'] = 'KB'
+            # Initialize the max file size field in MB
+            self.initial['max_file_size_mb'] = round(instance.max_file_size / (1024**2), 2)
 
     def clean(self):
         cleaned_data = super().clean()
         
-        # Process storage limit
-        storage_value = cleaned_data.get('storage_limit_value')
-        storage_unit = cleaned_data.get('storage_limit_unit')
-        
-        if storage_value and storage_unit:
-            # Convert to bytes based on the selected unit
-            if storage_unit == 'GB':
-                storage_bytes = int(storage_value * (1024**3))
-            else:  # MB
-                storage_bytes = int(storage_value * (1024**2))
-            
-            # Add to cleaned_data for model validation
+        # Process storage limit (always in GB)
+        storage_gb = cleaned_data.get('storage_limit_gb')
+        if storage_gb:
+            # Convert GB to bytes
+            storage_bytes = int(storage_gb * (1024**3))
             cleaned_data['storage_limit'] = storage_bytes
             
-        # Process max file size
-        file_size_value = cleaned_data.get('max_file_size_value')
-        file_size_unit = cleaned_data.get('max_file_size_unit')
-        
-        if file_size_value and file_size_unit:
-            # Convert to bytes based on the selected unit
-            if file_size_unit == 'MB':
-                file_size_bytes = int(file_size_value * (1024**2))
-            else:  # KB
-                file_size_bytes = int(file_size_value * 1024)
-            
-            # Add to cleaned_data for model validation
+        # Process max file size (always in MB)
+        file_size_mb = cleaned_data.get('max_file_size_mb')
+        if file_size_mb:
+            # Convert MB to bytes
+            file_size_bytes = int(file_size_mb * (1024**2))
             cleaned_data['max_file_size'] = file_size_bytes
         
         # Validate that max_file_size doesn't exceed storage_limit
@@ -248,9 +234,9 @@ class DataroomForm(forms.ModelForm):
             if hasattr(e, 'error_dict'):
                 for field, errors in e.error_dict.items():
                     if field == 'max_file_size':
-                        self.add_error('max_file_size_value', errors)
+                        self.add_error('max_file_size_mb', errors)
                     elif field == 'storage_limit':
-                        self.add_error('storage_limit_value', errors)
+                        self.add_error('storage_limit_gb', errors)
                     else:
                         self.add_error(field, errors)
             else:
@@ -279,13 +265,14 @@ class DataroomAdmin(admin.ModelAdmin):
     search_fields = ('name', 'business_profile__company_name')
     list_filter = ('business_profile__user_profile_type',)
     readonly_fields = ['id', 'created_at', 'updated_at']
+    list_per_page = ITEMS_PER_PAGE
     fieldsets = [
         (None, {
             'fields': ['name', 'business_profile']
         }),
         ('Storage Settings', {
-            'fields': ['storage_limit_value', 'storage_limit_unit', 'max_file_size_value', 'max_file_size_unit'],
-            'classes': ['collapse', 'in'],
+            'fields': ['storage_limit_gb', 'max_file_size_mb'],
+            'classes': ['in'],
             'description': 'Configure the storage space and file size limits allocated to this dataroom'
         }),
         ('Security Settings', {
@@ -413,7 +400,7 @@ admin.site.register(Dataroom, DataroomAdmin)
 
 # Also update the app label
 core_app = apps.get_app_config('core')
-core_app.verbose_name = "Account Management"
+core_app.verbose_name = "Organization Management"
 
 # Add this to the bottom of the file
 # Monkey patch the AdminSite.index method to include our custom context

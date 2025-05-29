@@ -50,9 +50,12 @@ JAZZMIN_SETTINGS = {
     "hide_apps": [],
     # Hide these models when generating side menu (e.g auth.user)
     "hide_models": ["auth.group"],  # Hide the groups model
-    # List of apps (and/or models) to base side menu ordering off of (does not need to contain all apps/models)
-    "order_with_respect_to": ["core.BusinessProfile", "core.CustomUser"],
-    # Custom icons for side menu apps/models
+   # List of apps (and optionally models) to base side menu ordering off of
+    "order_with_respect_to": ["core", "auditlog"],
+
+    # List of models to base side menu ordering within the core app
+    "order_with_respect_to": ["core", "core.BusinessProfile", "core.CustomUser", "auditlog"],
+    
     # Icons should be a font awesome class
     "icons": {
         "core.CustomUser": "fas fa-user-tie",
@@ -92,11 +95,11 @@ JAZZMIN_SETTINGS = {
     },
     # Custom verbose names
     "verbose_app_names": {
-        "core": "Account Management",
+        "core": "Organization Management",
     },
     "verbose_model_names": {
-        "businessprofile": "Accounts",
-        "userbusinessprofile": "Account Users",
+        "businessprofile": "Organizations",
+        "userbusinessprofile": "Organization Users",
         "customuser": "Users",
     },
     

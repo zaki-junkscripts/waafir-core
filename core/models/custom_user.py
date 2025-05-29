@@ -89,7 +89,9 @@ class CustomUser(AbstractUser):
         
         # Only update onboarding status if we're not already updating it
         update_fields = kwargs.get('update_fields', None)
-        if update_fields is None or 'is_onboarding_completed' not in update_fields:
+        is_admin_save = getattr(self, '_admin_save', False)
+        
+        if not is_admin_save and (update_fields is None or 'is_onboarding_completed' not in update_fields):
             # Only require business profile and NDA for onboarding completion
             self.is_onboarding_completed = bool(
                 self.has_business_profile and 
