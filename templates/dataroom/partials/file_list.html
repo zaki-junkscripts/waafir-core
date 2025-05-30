@@ -22,7 +22,7 @@
                                     <i class="bi {{ doc.icon_class }}" style="font-size: 18px;"></i>
                                 </div>
                                 {% if doc.is_folder %}
-                                <a href="?path={{ doc.document_path }}" class="text-decoration-none ms-3">
+                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-3">
                                     <div>
                                         <span class="fw-medium text-dark">{{ doc.document_name }}</span>
                                         <div class="small text-muted">{{ doc.active_children_count }} item{{ doc.active_children_count|pluralize }}</div>

@@ -322,9 +322,46 @@ $(function () {
     }
   };
 
+  function getCurrentPath() {
+    // Check for path parameter in URL (old style)
+    const urlParams = new URLSearchParams(window.location.search);
+    const pathParam = urlParams.get("path");
+    
+    if (pathParam) {
+      return pathParam;
+    }
+    
+    // Check for folder ID in URL (new style)
+    // URL pattern: /dataroom/folders/{id}/
+    const urlPath = window.location.pathname;
+    const folderMatch = urlPath.match(/\/dataroom\/folders\/([^\/]+)\/?$/);
+    
+    if (folderMatch && folderMatch[1]) {
+      // If we're in a specific folder view, return the folder ID
+      return folderMatch[1];
+    }
+    
+    // Default to root path
+    return "/";
+  }
+
   window.createFolder = function () {
     const name = $("#folder-name").val();
     if (!name) return;
+
+    // Get the current path or folder ID
+    const currentPath = getCurrentPath();
+    
+    // Prepare the data object
+    const data = {
+      folder_name: name,
+      current_path: currentPath,
+    };
+    
+    // If the path looks like a UUID (folder ID), send it as folder_id
+    if (currentPath.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+      data.folder_id = currentPath;
+    }
 
     $.ajax({
       url: "/dataroom/folder/create/",
@@ -332,10 +369,7 @@ $(function () {
       headers: {
         "X-CSRFToken": getCookie("csrftoken"),
       },
-      data: {
-        folder_name: name,
-        current_path: getCurrentPath(),
-      },
+      data: data,
       success: function (data) {
         if (data.error) {
           showNotification(data.error);
@@ -436,14 +470,31 @@ $(function () {
   let uploadQueue = [];
   let activeUploads = 0;
 
+  // Process the files for upload
   function processFiles(files) {
     if (!files || !files.length) {
-      console.log("No files selected");
+      console.log("[DEBUG] No files to process");
       return;
     }
 
-    // Convert FileList to Array
-    let newFiles = Array.from(files);
+    // Reset folder ID cache at the start of a new upload session
+    window.folderIdCache = {};
+    console.log("[DEBUG] Folder ID cache initialized");
+
+    // Convert FileList to Array and check if there are webkitRelativePath attributes
+    // If there are, this is a folder upload
+    const newFiles = Array.from(files);
+    
+    // Check if this is a folder upload
+    const isFolderUpload = newFiles.some(file => 
+      file.webkitRelativePath || file.relativePath || (file.name && file.name.includes('/'))
+    );
+    
+    if (isFolderUpload) {
+      console.log("[DEBUG] Detected folder upload, processing as folder");
+      processFolderUpload(newFiles);
+      return;
+    }
 
     // Calculate total size of files to be uploaded
     const totalUploadSize = newFiles.reduce((sum, file) => sum + file.size, 0);
@@ -460,42 +511,51 @@ $(function () {
       return;
     }
 
-    // Check file sizes before adding to queue
+    // Check individual file sizes before adding to queue
     const oversizedFiles = newFiles.filter(
       (file) => file.size > UPLOAD_CONFIG.MAX_FILE_SIZE
     );
+
     if (oversizedFiles.length > 0) {
       const maxSizeMB = UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024);
       showNotification(
         `One or more files were skipped for exceeding the ${maxSizeMB}MB size limit.`,
         "error"
       );
+      
       // Filter out oversized files
-      newFiles = newFiles.filter(
+      const validFiles = newFiles.filter(
         (file) => file.size <= UPLOAD_CONFIG.MAX_FILE_SIZE
       );
-      if (newFiles.length === 0) return;
+      
+      if (validFiles.length === 0) return;
+      
+      // Continue with valid files only
+      uploadQueue = uploadQueue.concat(validFiles);
+    } else {
+      // All files are valid, add them to the queue
+      uploadQueue = uploadQueue.concat(newFiles);
     }
 
-    // Add valid files to upload queue
-    uploadQueue = [...uploadQueue, ...newFiles];
-
-    // Show upload progress container - ensure it's visible and not hidden
+    // Show upload progress container - ensure it's visible
     $("#upload-progress-container").removeClass("d-none").show();
 
-    // Start processing queue
+    // Start processing the upload queue
     processUploadQueue();
   }
 
   function processUploadQueue() {
+    console.log("[DEBUG] processUploadQueue called. Queue size:", uploadQueue.length);
     // Process all files in the queue
     while (uploadQueue.length > 0) {
       const file = uploadQueue.shift();
+      console.log("[DEBUG] Processing file from queue:", file.name);
       uploadFile(file);
     }
   }
 
   function uploadFile(file) {
+    console.log("[DEBUG] uploadFile called for file:", file.name);
     // Create progress element
     const progressId = "upload-" + Date.now();
     $("#upload-progress-list").append(`
@@ -513,11 +573,43 @@ $(function () {
     // Prepare form data
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("current_path", getCurrentPath());
+    const currentPathValue = getCurrentPath();
+    formData.append("current_path", currentPathValue);
+    console.log("[DEBUG] Current path for upload:", currentPathValue);
+    
+    // Get the parent folder ID from the URL if we're in a folder
+    const url = new URL(window.location.href);
+    const pathname = url.pathname;
+    console.log("[DEBUG] Current URL pathname:", pathname);
+    
+    // Check if we're in a folder view
+    if (pathname.includes('/dataroom/folders/')) {
+      // Extract the folder ID from the URL
+      const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
+      console.log("[DEBUG] Folder ID match result:", folderIdMatch);
+      
+      if (folderIdMatch && folderIdMatch[1]) {
+        const folderId = folderIdMatch[1];
+        formData.append("parent_folder_id", folderId);
+        console.log("[DEBUG] Parent folder ID extracted and added to form data:", folderId);
+      } else {
+        console.log("[DEBUG] Could not extract folder ID from URL");
+      }
+    } else {
+      console.log("[DEBUG] Not in a folder view URL");
+    }
+
+    // Log all form data for debugging
+    console.log("[DEBUG] Form data for upload:");
+    for (const pair of formData.entries()) {
+      console.log(`[DEBUG] - ${pair[0]}: ${pair[1]}`);
+    }
 
     activeUploads++;
+    console.log("[DEBUG] Active uploads increased to:", activeUploads);
 
     // Start upload with progress tracking
+    console.log("[DEBUG] Starting AJAX upload request");
     $.ajax({
       url: "/dataroom/document/upload/",
       method: "POST",
@@ -539,27 +631,36 @@ $(function () {
         return xhr;
       },
       success: function (data) {
+        console.log("[DEBUG] Upload success response:", data);
         if (data.error) {
+          console.error("[DEBUG] Upload error:", data.error);
           $(`#${progressId}`).addClass("text-danger");
           showNotification(data.error);
         } else {
+          console.log("[DEBUG] Upload completed successfully");
           $(`#${progressId} .progress-bar`).addClass("bg-success");
           // Check if the document has transactions that need to be updated
           if (data.has_transactions && data.transactions) {
+            console.log("[DEBUG] Document has transactions, showing update modal");
             // Show the transaction update modal
             showTransactionUpdateModal(data);
           } else {
+            console.log("[DEBUG] Reloading document list");
             // Reload document list without refreshing page
             loadDocuments();
           }
         }
       },
       error: function (xhr) {
+        console.error("[DEBUG] Upload failed:", xhr.status, xhr.statusText);
+        console.error("[DEBUG] Error response:", xhr.responseText);
         $(`#${progressId}`).addClass("text-danger");
         showNotification(xhr.responseJSON?.error || "Failed to upload file");
       },
       complete: function () {
+        console.log("[DEBUG] Upload request completed");
         activeUploads--;
+        console.log("[DEBUG] Active uploads decreased to:", activeUploads);
         setTimeout(() => {
           $(`#${progressId}`).fadeOut(300, function () {
             $(this).remove();
@@ -576,6 +677,7 @@ $(function () {
 
         // Check if we should hide the progress container
         if (uploadQueue.length === 0 && activeUploads === 0) {
+          console.log("[DEBUG] No more uploads in queue or active");
           setTimeout(() => {
             // Only hide if there are no more items
             if ($("#upload-progress-list").children(".upload-item").length === 0) {
@@ -585,6 +687,7 @@ $(function () {
             }
           }, 2500);
         } else {
+          console.log("[DEBUG] Processing next file in queue");
           // Process next file in queue
           processUploadQueue();
         }
@@ -594,9 +697,26 @@ $(function () {
 
   // Function to load documents without page refresh
   function loadDocuments() {
+    // Check if we're in a folder view
+    const url = new URL(window.location.href);
+    const pathname = url.pathname;
+    const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
+    
+    let requestUrl;
+    if (folderIdMatch && folderIdMatch[1]) {
+      // If we're in a folder view, load documents from that folder
+      const folderId = folderIdMatch[1];
+      requestUrl = `/dataroom/folders/${folderId}/`;
+      console.log("[DEBUG] Reloading documents from folder ID:", folderId);
+    } else {
+      // Otherwise load from the current path (root or path-based)
+      requestUrl = `/dataroom/?path=${encodeURIComponent(getCurrentPath())}`;
+      console.log("[DEBUG] Reloading documents from path:", getCurrentPath());
+    }
+    
     // Use a regular page load approach but prevent full page reload
     $.ajax({
-      url: `/dataroom/?path=${encodeURIComponent(getCurrentPath())}`,
+      url: requestUrl,
       method: "GET",
       success: function(html) {
         // Extract the document table HTML from the response
@@ -720,7 +840,7 @@ $(function () {
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton-${doc.id}">
                             ${isFolder ? 
-                                `<li><a class="dropdown-item" href="#" onclick="navigateToFolder('${doc.path}')"><i class="bi bi-folder me-2"></i>Open</a></li>` : 
+                                `<li><a class="dropdown-item" href="#" onclick="navigateToFolder('${doc.path}', '${doc.id}')"><i class="bi bi-folder me-2"></i>Open</a></li>` : 
                                 `<li><a class="dropdown-item" href="/dataroom/document/${doc.id}/preview/"><i class="bi bi-eye me-2"></i>Preview</a></li>`
                             }
                             ${doc.can_download && !isFolder ? 
@@ -756,7 +876,7 @@ $(function () {
         
         // Make the name clickable
         if (isFolder) {
-            row.find('.document-name').wrap(`<a href="#" onclick="navigateToFolder('${doc.path}')" class="text-decoration-none text-dark"></a>`);
+            row.find('.document-name').wrap(`<a href="#" onclick="navigateToFolder('${doc.path}', '${doc.id}')" class="text-decoration-none text-dark"></a>`);
         } else {
             row.find('.document-name').wrap(`<a href="/dataroom/document/${doc.id}/preview/" class="text-decoration-none text-dark"></a>`);
         }
@@ -1459,12 +1579,6 @@ $(function () {
       });
   }
 
-
-  function getCurrentPath() {
-    const urlParams = new URLSearchParams(window.location.search);
-    return urlParams.get("path") || "/";
-  }
-
   // Initialize components
   function initializeComponents() {
     // Load favorites on page load
@@ -1554,11 +1668,13 @@ $(function () {
 
   // File Upload Functions
   window.handleFileUpload = function () {
+    console.log("[DEBUG] handleFileUpload triggered");
     $("#file-upload-input").trigger("click");
   };
 
   // Folder Upload Functions
   window.handleFolderUpload = function () {
+    console.log("[DEBUG] handleFolderUpload triggered");
     $("#folder-upload-input").trigger("click");
   };
 
@@ -1572,23 +1688,34 @@ $(function () {
       return;
     }
 
+    console.log("[DEBUG] Initializing file upload handlers");
+    
     $fileInput.on("change", function (event) {
+      console.log("[DEBUG] File input change event triggered");
       const files = event.target.files;
+      console.log("[DEBUG] Files selected:", files ? files.length : 0);
+      
       if (files && files.length > 0) {
+        console.log("[DEBUG] Processing files for upload");
         processFiles(files);
         // Clear the input to allow uploading the same file again
         $(this).val("");
+        console.log("[DEBUG] File input cleared");
       }
     });
 
     // Handle folder upload
     $folderInput.on("change", function (event) {
+      console.log("[DEBUG] Folder input change event triggered");
       const files = event.target.files;
+      console.log("[DEBUG] Files in folder:", files ? files.length : 0);
+      
       if (files && files.length > 0) {
         console.log("Processing folder upload");
         processFolderUpload(files);
         // Clear the input to allow uploading the same folder again
         $(this).val("");
+        console.log("[DEBUG] Folder input cleared");
       }
     });
   }
@@ -1734,7 +1861,7 @@ $(function () {
             // After creating the complete path, upload all files for this folder
             const files = folderStructure[folderPath];
             for (const fileObj of files) {
-              uploadFile(fileObj.file, folderPath);
+              uploadFileWithPath(fileObj.file, folderPath);
             }
           } catch (error) {
             console.error(`Error processing folder ${folderPath}:`, error);
@@ -1752,7 +1879,8 @@ $(function () {
   }
 
   // Upload file with folder path
-  function uploadFile(file, folderPath) {
+  function uploadFileWithPath(file, folderPath) {
+    console.log("[DEBUG] uploadFileWithPath called:", file.name, "Path:", folderPath);
     // Create progress element
     const progressId = "upload-" + Date.now();
     const displayPath = folderPath ? `${folderPath}/${file.name}` : file.name;
@@ -1775,17 +1903,65 @@ $(function () {
     
     // Construct the correct path for the file
     const currentPath = getCurrentPath();
+    console.log("[DEBUG] Current path:", currentPath);
     // Clean up the paths to prevent double slashes
     const cleanCurrentPath = currentPath.replace(/\/+/g, '/').replace(/\/$/, '');
     const cleanFolderPath = folderPath ? folderPath.replace(/\/+/g, '/').replace(/\/$/, '') : '';
     const targetPath = cleanFolderPath ? `${cleanCurrentPath}/${cleanFolderPath}` : cleanCurrentPath;
+    console.log("[DEBUG] Target path:", targetPath);
     
     formData.append("current_path", targetPath);
     formData.append("folder_upload", "true");
+    
+    // Get the parent folder ID from the URL if we're in a folder
+    const url = new URL(window.location.href);
+    const pathname = url.pathname;
+    console.log("[DEBUG] Current URL pathname:", pathname);
+    
+    // If we're in a folder view, use the folder ID as parent
+    let parentFolderId = null;
+    if (pathname.includes('/dataroom/folders/')) {
+      // Extract the folder ID from the URL
+      const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
+      console.log("[DEBUG] Folder ID match result:", folderIdMatch);
+      
+      if (folderIdMatch && folderIdMatch[1]) {
+        parentFolderId = folderIdMatch[1];
+        console.log("[DEBUG] Parent folder ID extracted from URL:", parentFolderId);
+      }
+    }
+    
+    // If we have a folder path, we need to find the folder ID for the target folder
+    if (folderPath) {
+      // We need to query the server to get the folder ID based on path
+      // First, check if we created this folder during this upload session
+      if (window.folderIdCache && window.folderIdCache[folderPath]) {
+        // Use the cached folder ID
+        console.log("[DEBUG] Using cached folder ID for path", folderPath, window.folderIdCache[folderPath]);
+        formData.append("parent_folder_id", window.folderIdCache[folderPath]);
+      } else if (parentFolderId) {
+        // If we don't have the folder ID cached, use the parent folder ID from the URL
+        // This ensures the files at least go into the current folder if we can't find the specific subfolder
+        console.log("[DEBUG] Using parent folder ID from URL:", parentFolderId);
+        formData.append("parent_folder_id", parentFolderId);
+      }
+    } else if (parentFolderId) {
+      // If no folder path but we are in a folder view, use that folder ID
+      console.log("[DEBUG] Using parent folder ID from URL (no folder path):", parentFolderId);
+      formData.append("parent_folder_id", parentFolderId);
+    }
+
+    // Log all form data for debugging
+    console.log("[DEBUG] Form data for folder upload:");
+    for (const pair of formData.entries()) {
+      console.log(`[DEBUG] - ${pair[0]}: ${pair[1]}`);
+    }
 
     activeUploads++;
+    console.log("[DEBUG] Active uploads increased to:", activeUploads);
 
     // Start upload with progress tracking
+    console.log("[DEBUG] Starting AJAX folder upload request");
     $.ajax({
       url: "/dataroom/document/upload/",
       method: "POST",
@@ -1807,27 +1983,36 @@ $(function () {
         return xhr;
       },
       success: function (data) {
+        console.log("[DEBUG] Folder upload success response:", data);
         if (data.error) {
+          console.error("[DEBUG] Folder upload error:", data.error);
           $(`#${progressId}`).addClass("text-danger");
           showNotification(data.error);
         } else {
+          console.log("[DEBUG] Folder upload completed successfully");
           $(`#${progressId} .progress-bar`).addClass("bg-success");
           // Check if the document has transactions that need to be updated
           if (data.has_transactions && data.transactions) {
+            console.log("[DEBUG] Document has transactions, showing update modal");
             // Show the transaction update modal
             showTransactionUpdateModal(data);
           } else {
+            console.log("[DEBUG] Reloading document list");
             // Reload document list without refreshing page
             loadDocuments();
           }
         }
       },
       error: function (xhr) {
+        console.error("[DEBUG] Folder upload failed:", xhr.status, xhr.statusText);
+        console.error("[DEBUG] Error response:", xhr.responseText);
         $(`#${progressId}`).addClass("text-danger");
         showNotification(xhr.responseJSON?.error || "Failed to upload file");
       },
       complete: function () {
+        console.log("[DEBUG] Folder upload request completed");
         activeUploads--;
+        console.log("[DEBUG] Active uploads decreased to:", activeUploads);
         setTimeout(() => {
           $(`#${progressId}`).fadeOut(300, function () {
             $(this).remove();
@@ -1844,6 +2029,7 @@ $(function () {
 
         // Check if we should hide the progress container
         if (uploadQueue.length === 0 && activeUploads === 0) {
+          console.log("[DEBUG] No more uploads in queue or active after folder upload");
           setTimeout(() => {
             // Only hide if there are no more items
             if ($("#upload-progress-list").children(".upload-item").length === 0) {
@@ -1853,6 +2039,7 @@ $(function () {
             }
           }, 2500);
         } else {
+          console.log("[DEBUG] Processing next file in queue after folder upload");
           // Process next file in queue
           processUploadQueue();
         }
@@ -1864,9 +2051,6 @@ $(function () {
   function createFolderForUpload(folderName, parentPath) {
     console.log('createFolderForUpload', folderName, parentPath);
     return new Promise((resolve, reject) => {
-      // Clean up the parent path
-      parentPath = parentPath.replace(/\/+/g, '/').replace(/\/$/, '');
-      
       // Clean up the folder name
       folderName = folderName.trim();
       
@@ -1875,23 +2059,56 @@ $(function () {
         return;
       }
       
+      // Prepare the data object
+      const data = {
+        folder_name: folderName,
+        create_if_not_exists: true
+      };
+      
+      // If parentPath looks like a UUID (folder ID), send it as folder_id
+      if (parentPath && parentPath.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+        data.folder_id = parentPath;
+      } else {
+        // Clean up the parent path
+        parentPath = parentPath ? parentPath.replace(/\/+/g, '/').replace(/\/$/, '') : '/';
+        data.current_path = parentPath;
+      }
+      
       $.ajax({
         url: "/dataroom/folder/create/",
         method: "POST",
         headers: {
           "X-CSRFToken": getCookie("csrftoken"),
         },
-        data: {
-          folder_name: folderName,
-          current_path: parentPath || '/',
-          create_if_not_exists: true
-        },
-        success: function (data) {
-          if (data.error) {
-            console.error(`Error creating folder ${folderName}:`, data.error);
-            reject(data.error);
+        data: data,
+        success: function (response) {
+          if (response.error) {
+            console.error(`Error creating folder ${folderName}:`, response.error);
+            reject(response.error);
           } else {
-            resolve(data);
+            // Cache the folder ID
+            if (!window.folderIdCache) {
+              window.folderIdCache = {};
+            }
+            
+            // Determine the full path for this folder
+            let fullPath;
+            if (parentPath === '/') {
+              fullPath = folderName;
+            } else if (parentPath.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+              // If parentPath is a UUID, use the current path from the response
+              fullPath = response.folder.path.split('/').filter(Boolean).pop();
+            } else {
+              fullPath = `${parentPath}/${folderName}`;
+            }
+            
+            // Store the folder ID in the cache
+            if (response.folder && response.folder.id) {
+              console.log(`[DEBUG] Caching folder ID for path ${fullPath}:`, response.folder.id);
+              window.folderIdCache[fullPath] = response.folder.id;
+            }
+            
+            resolve(response);
           }
         },
         error: function (xhr) {
@@ -2157,4 +2374,119 @@ $(function () {
 
   // Initialize everything
   initializeComponents();
+
+  // Folder navigation function - uses new Google Drive-style URLs
+  window.navigateToFolder = function(path, folderId) {
+    // If folder ID is provided, use the new URL structure
+    if (folderId) {
+      window.location.href = `/dataroom/folders/${folderId}/`;
+    } 
+    // If only path is provided, use the legacy URL structure temporarily (for backward compatibility)
+    else if (path) {
+      // First try to convert path to folder ID by calling API
+      $.ajax({
+        url: '/dataroom/',
+        method: 'GET',
+        data: { path: path },
+        complete: function(response) {
+          // Check if we were redirected to a folder ID URL
+          if (response.status === 302 || response.responseURL.includes('/folders/')) {
+            // If redirected, follow the redirect
+            window.location.href = response.responseURL;
+          } else {
+            // Fallback to old path-based navigation
+            window.location.href = `/dataroom/?path=${encodeURIComponent(path)}`;
+          }
+        }
+      });
+    } else {
+      // Default to root
+      window.location.href = '/dataroom/';
+    }
+  }
+
+  $(document).ready(function () {
+    // Check if user has dismissed the URL format notification
+    if (localStorage.getItem('url_format_notice_dismissed') === 'true') {
+      $('#url-format-update').hide();
+    }
+
+    // Initialize everything
+    initializeComponents();
+  });
+
+  // Helper function to get folder ID by path
+  function getFolderIdByPath(path) {
+    return new Promise((resolve, reject) => {
+      // Check if we have it in cache first
+      if (window.folderIdCache && window.folderIdCache[path]) {
+        console.log(`[DEBUG] Found folder ID in cache for path ${path}:`, window.folderIdCache[path]);
+        resolve(window.folderIdCache[path]);
+        return;
+      }
+      
+      // Not in cache, we need to search for it
+      console.log(`[DEBUG] Searching for folder ID for path ${path}`);
+      
+      // Create a simple search for folders matching this path
+      $.ajax({
+        url: "/dataroom/search/",
+        method: "GET",
+        data: {
+          q: path,
+          type: "folder"
+        },
+        success: function(data) {
+          if (data.results && data.results.length > 0) {
+            // Look for an exact path match
+            const exactMatch = data.results.find(item => 
+              item.is_folder && item.path === path
+            );
+            
+            if (exactMatch) {
+              console.log(`[DEBUG] Found exact folder match for path ${path}:`, exactMatch.id);
+              
+              // Cache the ID for future use
+              if (!window.folderIdCache) {
+                window.folderIdCache = {};
+              }
+              window.folderIdCache[path] = exactMatch.id;
+              
+              resolve(exactMatch.id);
+            } else {
+              console.log(`[DEBUG] No exact folder match found for ${path}`);
+              resolve(null);
+            }
+          } else {
+            console.log(`[DEBUG] No search results for folder path ${path}`);
+            resolve(null);
+          }
+        },
+        error: function(xhr) {
+          console.error(`[DEBUG] Error searching for folder path ${path}:`, xhr.status, xhr.statusText);
+          resolve(null);  // Resolve with null instead of rejecting to avoid breaking uploads
+        }
+      });
+    });
+  }
+
+  // Initialize components on document ready
+  $(function () {
+    "use strict";
+
+    // Initialize tooltips
+    $('[data-bs-toggle="tooltip"]').tooltip();
+
+    // Initialize dropzone
+    initializeFileUpload();
+
+    // Initialize all components
+    initializeComponents();
+
+    // Load favorites section if it exists
+    const $favoritesSection = $("#favorites-section");
+    if ($favoritesSection.length) {
+      loadFavorites();
+    }
+  });
 });

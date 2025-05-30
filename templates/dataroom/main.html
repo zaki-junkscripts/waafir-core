@@ -12,6 +12,18 @@
 {% csrf_token %}
 
 <div class="container-fluid py-4">
+    <!-- URL Format Update Notification -->
+    <div class="alert alert-info alert-dismissible fade show mb-4" role="alert" id="url-format-update">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-info-circle-fill me-2"></i>
+            <div>
+                <strong>Improved Navigation:</strong> We've updated folder URLs to a more reliable format that works better with special characters in folder names.
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" 
+                        onclick="localStorage.setItem('url_format_notice_dismissed', 'true')"></button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification Component -->
     <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080">
         <div id="notification-toast" class="toast shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
