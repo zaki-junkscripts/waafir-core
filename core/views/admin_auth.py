@@ -18,6 +18,13 @@ def admin_login(request):
     """
     Custom admin login view that supports 2FA
     """
+    # Handle logout request from 2FA page
+    if request.method == 'POST' and request.POST.get('logout') == '1':
+        request.session.flush()
+        logout(request)
+        messages.success(request, _('You have been successfully logged out.'))
+        return redirect('admin_login')
+        
     # If user is already authenticated and is staff, redirect to admin index
     if request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser):
         if request.user.two_factor_enabled and not request.session.get('2fa_verified'):
