@@ -15,6 +15,14 @@ from django import forms
 from django.urls import path
 from .views import dataroom_admin_views as views
 from django.core.exceptions import ValidationError
+from .admin_filters import (
+    IsActiveFilter, 
+    OnboardingCompletedFilter, 
+    NdaSignedFilter,
+    BusinessSegmentFilter,
+    UserProfileTypeFilter,
+    BusinessProfileUserProfileTypeFilter
+)
 # Adjust import paths as needed
 
 # Define common admin settings
@@ -34,7 +42,7 @@ class BusinessProfileForm(forms.ModelForm):
 
 class CustomUserAdmin(UserAdmin):
     list_display = ('email', 'first_name', 'last_name', 'is_onboarding_completed', 'nda_signed', 'created_at')
-    list_filter = ('is_active', 'is_onboarding_completed', 'nda_signed')
+    list_filter = (IsActiveFilter, OnboardingCompletedFilter, NdaSignedFilter)
     search_fields = ('email', 'first_name', 'last_name')
     ordering = ('email',)
     list_per_page = ITEMS_PER_PAGE
@@ -62,6 +70,10 @@ class CustomUserAdmin(UserAdmin):
             return True
         # Prevent users from deleting themselves
         return obj.id != request.user.id
+        
+    def has_add_permission(self, request):
+        """Disable the add functionality for User"""
+        return False
         
     def save_model(self, request, obj, form, change):
         """
@@ -105,7 +117,7 @@ class BusinessProfileAdmin(admin.ModelAdmin):
     form = BusinessProfileForm
     list_display = ('company_name', 'business_segment', 'user_profile_type', 'team_size', 'created_at')
     search_fields = ('company_name', 'countries_operated')
-    list_filter = ('business_segment', 'user_profile_type')
+    list_filter = (BusinessSegmentFilter, UserProfileTypeFilter)
     readonly_fields = ('created_at', 'updated_at')
     inlines = [UserBusinessProfileInline]
     list_per_page = ITEMS_PER_PAGE
@@ -263,7 +275,7 @@ class DataroomAdmin(admin.ModelAdmin):
     form = DataroomForm
     list_display = ('name', 'business_profile_name', 'used_storage_display', 'storage_limit_display', 'max_file_size_display', 'storage_usage_percentage')
     search_fields = ('name', 'business_profile__company_name')
-    list_filter = ('business_profile__user_profile_type',)
+    list_filter = (BusinessProfileUserProfileTypeFilter,)
     readonly_fields = ['id', 'created_at', 'updated_at']
     list_per_page = ITEMS_PER_PAGE
     fieldsets = [
