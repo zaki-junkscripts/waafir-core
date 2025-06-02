@@ -1027,64 +1027,45 @@ def delete_item(request, document_id):
     if not (has_role_permission or has_direct_permission or has_edit_access):
         raise PermissionDenied("You don't have permission to archive this item. Only Owners, Admins, and Editors can archive documents and folders.")
     
-    # Check if the item has transaction linkages
-    transactions = None
-    confirmed = request.POST.get('confirmed', '').lower() == 'true'
-    
-    if not document_item.is_folder:
-        transactions = TransactionDocument.objects.filter(document=document_item)
+    try:
+        # Archive the item
+        document_item.archived = True
+        document_item.save()
         
-        if transactions.exists() and not confirmed:
-            # Return information about linked transactions
-            transaction_data = []
-            for td in transactions:
-                transaction_data.append({
-                    'id': str(td.transaction.id),
-                    'name': f"Transaction {td.transaction.id} - {td.transaction.startup.company_name}"
-                })
+        # If it's a folder, archive all children recursively
+        if document_item.is_folder:
+            def archive_children(parent):
+                children = Document.objects.filter(parent=parent)
+                for child in children:
+                    child.archived = True
+                    # Keep the parent reference to maintain hierarchy
+                    child.save(update_fields=['archived'])
+                    if not child.is_folder:
+                        for version in child.versions.all():
+                            version.archived = True
+                            version.save()
+                    else:
+                        archive_children(child)
             
-            return JsonResponse({
-                'require_confirmation': True,
-                'transactions': transaction_data
-            })
-    
-    # For folders, check if it's empty before archiving
-    if document_item.is_folder:
-        children = Document.objects.filter(parent=document_item)
-        if children.exists():
-            return JsonResponse({
-                'error': 'Folder is not empty',
-                'folder_id': str(document_item.id)
-            }, status=400)
-    
-    # If we reach here, we can archive the item instead of deleting it
-    document_item.archived = True
-    document_item.save()
-    
-    # If it's a document, also archive all its versions
-    if not document_item.is_folder:
-        for version in document_item.versions.all():
-            version.archived = True
-            version.save()
-            
-        # After archiving all versions, find the latest non-archived version if any
-        latest_unarchived = DocumentVersion.objects.filter(
-            document=document_item,
-            archived=False
-        ).order_by('-version_number').first()
+            archive_children(document_item)
         
-        # If we found an unarchived version, make it the latest_version
-        if latest_unarchived:
-            document_item.latest_version = latest_unarchived
-            document_item.save(update_fields=['latest_version'])
-    
-    # Remove document from favorites when archived
-    Favorite.objects.filter(document=document_item).delete()
-    
-    return JsonResponse({
-        'success': True,
-        'id': str(document_id)
-    })
+        # If it's a document, also archive all its versions
+        if not document_item.is_folder:
+            for version in document_item.versions.all():
+                version.archived = True
+                version.save()
+        
+        # Remove document from favorites when archived
+        Favorite.objects.filter(document=document_item).delete()
+        
+        return JsonResponse({
+            'success': True,
+            'id': str(document_id)
+        })
+        
+    except Exception as e:
+        logger.error(f"Error archiving document {document_id}: {str(e)}")
+        return JsonResponse({'error': f"An error occurred while archiving: {str(e)}"}, status=500)
 
 def get_breadcrumbs(path):
     """Helper function to generate breadcrumb navigation"""
@@ -2440,143 +2421,80 @@ def security_settings_view(request):
 
 @login_required(login_url='login')
 def archived_files_view(request):
-    """View for archived files"""
-    # Get user's business profile
-    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    if not user_business_profile:
-        messages.error(request, 'You do not have a business profile. Please complete your onboarding first.')
-        return redirect('onboarding_step_one')
-    
-    business_profile = user_business_profile.business_profile
-    
-    # Check if the business profile has a dataroom
+    """View for displaying archived files and folders"""
     try:
-        dataroom = Dataroom.objects.get(business_profile=business_profile)
-    except Dataroom.DoesNotExist:
-        # Create a dataroom if it doesn't exist
-        dataroom = ensure_dataroom_exists(business_profile)
-    
-    # Check if user has permission to view the dataroom
-    if not can_view_dataroom_documents(request.user, business_profile):
-        messages.error(request, 'You do not have permission to view this dataroom. Investor accounts cannot access the dataroom feature.')
-        return redirect('home')
-    
-    # Check if user can modify documents (for UI controls)
-    has_modify_permission = can_modify_documents(request.user, business_profile)
-    
-    # Get all archived documents
-    archived_documents = Document.objects.filter(
-        dataroom=dataroom,
-        archived=True  # Documents that are fully archived
-    ).select_related(
-        'latest_version', 
-        'owner',
-        'parent'
-    ).annotate(
-        is_favorite=Exists(
-            Favorite.objects.filter(
-                user=request.user,
-                document=OuterRef('pk')
-            )
-        ),
-        can_edit=Case(
-            When(owner=request.user, then=Value(True)),
-            default=Exists(
-                DocumentAccess.objects.filter(
-                    document=OuterRef('pk'),
-                    access_granted_user=request.user,
-                    can_edit=True
-                )
-            ),
-            output_field=BooleanField()
-        ),
-        can_download=Case(
-            When(owner=request.user, then=Value(True)),
-            default=Exists(
-                DocumentAccess.objects.filter(
-                    document=OuterRef('pk'),
-                    access_granted_user=request.user,
-                    can_download=True
-                )
-            ),
-            output_field=BooleanField()
-        ),
-        # Add information about the document being a full document (not just a version)
-        is_full_document=Value(True, output_field=BooleanField()),
-        version_number=F('latest_version__version_number')
-    ).order_by('is_folder', 'document_name')
-    
-    # Get document IDs that have at least one archived version but aren't fully archived
-    documents_with_archived_versions = DocumentVersion.objects.filter(
-        document__dataroom=dataroom,
-        archived=True,
-        document__archived=False  # Only include documents that are not themselves archived
-    ).values('document').annotate(
-        latest_archived_version_number=Max('version_number')
-    ).values_list('document', flat=True).distinct()
-    
-    # Get these documents with their latest archived version
-    documents_with_versions = []
-    for doc_id in documents_with_archived_versions:
-        doc = Document.objects.filter(id=doc_id).select_related(
-            'latest_version', 
-            'owner',
-            'parent'
-        ).annotate(
-            is_favorite=Exists(
-                Favorite.objects.filter(
-                    user=request.user,
-                    document=OuterRef('pk')
-                )
-            ),
-            can_edit=Case(
-                When(owner=request.user, then=Value(True)),
-                default=Exists(
-                    DocumentAccess.objects.filter(
-                        document=OuterRef('pk'),
-                        access_granted_user=request.user,
-                        can_edit=True
-                    )
-                ),
-                output_field=BooleanField()
-            ),
-            can_download=Case(
-                When(owner=request.user, then=Value(True)),
-                default=Exists(
-                    DocumentAccess.objects.filter(
-                        document=OuterRef('pk'),
-                        access_granted_user=request.user,
-                        can_download=True
-                    )
-                ),
-                output_field=BooleanField()
-            ),
-            # Mark as version entry
-            is_full_document=Value(False, output_field=BooleanField())
-        ).first()
+        # Get active business profile
+        active_profile_id = request.session.get('active_business_profile_id')
+        logger.info(f"Archived files view - Active profile ID: {active_profile_id}")
         
-        if doc:
-            # Find the latest archived version for this document
-            latest_archived_version = DocumentVersion.objects.filter(
-                document=doc,
-                archived=True
-            ).order_by('-version_number').first()
-            
-            if latest_archived_version:
-                doc.archived_version = latest_archived_version
-                doc.version_number = latest_archived_version.version_number
-                documents_with_versions.append(doc)
-    
-    # Combine both lists
-    combined_documents = list(archived_documents) + documents_with_versions
-    # Sort by is_folder (folders first) then name
-    combined_documents.sort(key=lambda x: (not x.is_folder, x.document_name.lower()))
-    
-    return render(request, 'dataroom/archived_files.html', {
-        'dataroom': dataroom,
-        'archived_documents': combined_documents,
-        'can_modify_documents': has_modify_permission
-    })
+        if not active_profile_id:
+            logger.warning("Archived files view - No active business profile selected")
+            messages.error(request, 'No active business profile selected')
+            return redirect('home')
+        
+        user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+            id=active_profile_id,
+            user=request.user
+        )
+        logger.info(f"Archived files view - Found user business profile: {user_business_profile.id}")
+        
+        business_profile = user_business_profile.business_profile
+        
+        # Get the dataroom for this business profile
+        dataroom = get_object_or_404(Dataroom, business_profile=business_profile)
+        logger.info(f"Archived files view - Found dataroom: {dataroom.id}")
+        
+        # Check if user has permission to view the dataroom
+        if not can_view_dataroom_documents(request.user, business_profile):
+            logger.warning(f"Archived files view - User {request.user.id} does not have permission to view dataroom")
+            raise PermissionDenied("You don't have permission to view this dataroom")
+        
+        # Get current folder from query params
+        current_folder_id = request.GET.get('folder')
+        current_folder = None if not current_folder_id else get_object_or_404(Document, id=current_folder_id, is_folder=True)
+        
+        # Query for archived items in the current folder
+        archived_items = Document.objects.filter(
+            dataroom=dataroom,
+            archived=True
+        )
+        
+        if current_folder:
+            archived_items = archived_items.filter(parent=current_folder)
+        else:
+            # Only show root level archived items
+            archived_items = archived_items.filter(parent__isnull=True)
+        
+        # Order the items
+        archived_items = archived_items.order_by('-updated_at')
+        logger.info(f"Archived files view - Found {archived_items.count()} archived items")
+        
+        # Generate breadcrumbs for navigation
+        breadcrumbs = []
+        if current_folder:
+            temp_folder = current_folder.parent  # Start with parent since current_folder is shown as active
+            while temp_folder:
+                breadcrumbs.insert(0, {
+                    'id': str(temp_folder.id),
+                    'document_name': temp_folder.document_name
+                })
+                temp_folder = temp_folder.parent
+        
+        # Check if user has permission to modify documents
+        has_modify_permission = can_modify_documents(request.user, business_profile)
+        
+        return render(request, 'dataroom/archived_files.html', {
+            'archived_documents': archived_items,  # Changed from archived_items to match template
+            'current_folder': current_folder,
+            'breadcrumbs': breadcrumbs,
+            'can_modify_documents': has_modify_permission,
+            'dataroom': dataroom
+        })
+        
+    except Exception as e:
+        logger.error(f"Error in archived_files_view: {str(e)}", exc_info=True)  # Added exc_info for full traceback
+        messages.error(request, 'An error occurred while loading archived files')
+        return redirect('home')
 
 @login_required(login_url='login')
 def unarchive_item(request, document_id):
@@ -2584,76 +2502,54 @@ def unarchive_item(request, document_id):
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     
+    document_item = get_object_or_404(Document, id=document_id)
+    
+    # Check permissions
+    business_profile = document_item.dataroom.business_profile
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    has_direct_permission = document_item.owner == request.user
+    document_access = DocumentAccess.objects.filter(document=document_item, access_granted_user=request.user).first()
+    has_edit_access = document_access and document_access.can_edit
+    
+    if not (has_role_permission or has_direct_permission or has_edit_access):
+        raise PermissionDenied("You don't have permission to unarchive this item")
+    
     try:
-        document_item = get_object_or_404(Document, id=document_id)
+        # If it's a folder, unarchive all children recursively
+        if document_item.is_folder:
+            def unarchive_children(parent):
+                children = Document.objects.filter(parent=parent)
+                for child in children:
+                    child.archived = False
+                    # Keep the parent reference to maintain hierarchy
+                    child.save(update_fields=['archived'])
+                    if not child.is_folder:
+                        for version in child.versions.all():
+                            version.archived = False
+                            version.save()
+                    else:
+                        unarchive_children(child)
+            
+            unarchive_children(document_item)
         
-        # Get business profile from dataroom
-        business_profile = document_item.dataroom.business_profile
-        
-        # Check role-based permissions (Owners, Admins, Editors can modify)
-        has_role_permission = can_modify_documents(request.user, business_profile)
-        
-        # Check direct document permissions
-        has_direct_permission = document_item.owner == request.user
-        
-        # Get document access if it exists
-        document_access = DocumentAccess.objects.filter(document=document_item, access_granted_user=request.user).first()
-        has_edit_access = document_access and document_access.can_edit
-        
-        if not (has_role_permission or has_direct_permission or has_edit_access):
-            # Return a proper JSON response for permissions error instead of raising exception
-            return JsonResponse({
-                'error': "You don't have permission to unarchive this item. Only Owners, Admins, and Editors can unarchive documents and folders."
-            }, status=403)
-        
-        # Unarchive the document
+        # Unarchive the item itself
         document_item.archived = False
         document_item.save()
         
-        # If it's a document, check if we should unarchive all versions
+        # If it's a document, also unarchive its versions if requested
         if not document_item.is_folder:
-            # Get parameter that controls if all versions should be unarchived
-            unarchive_all_versions = request.POST.get('unarchive_all_versions', 'false').lower() == 'true'
-            
+            unarchive_all_versions = request.POST.get('unarchive_all_versions', 'true').lower() == 'true'
             if unarchive_all_versions:
-                # Unarchive all versions
-                all_versions = list(document_item.versions.all())
-                for version in all_versions:
+                for version in document_item.versions.all():
                     version.archived = False
                     version.save()
-                logger.info(f"All versions of document {document_id} unarchived by user {request.user.id}")
-            else:
-                # Only unarchive the latest version
-                latest_version = document_item.versions.order_by('-version_number').first()
-                if latest_version:
-                    latest_version.archived = False
-                    latest_version.save()
-                    logger.info(f"Only latest version of document {document_id} unarchived by user {request.user.id}")
         
-            # Update latest_version reference
-            highest_unarchived = document_item.versions.filter(
-                archived=False
-            ).order_by('-version_number').first()
-            
-            if highest_unarchived:
-                document_item.latest_version = highest_unarchived
-                document_item.save(update_fields=['latest_version'])
-        
-        # Log the successful unarchive
         logger.info(f"Document {document_id} successfully unarchived by user {request.user.id}")
+        return JsonResponse({'success': True})
         
-        # Note: We don't re-add to favorites when unarchiving to be consistent
-        # Users need to manually re-favorite if desired
-        
-        return JsonResponse({
-            'success': True,
-            'id': str(document_id)
-        })
     except Exception as e:
         logger.error(f"Error unarchiving document {document_id}: {str(e)}")
-        return JsonResponse({
-            'error': f"An error occurred while unarchiving: {str(e)}"
-        }, status=500)
+        return JsonResponse({'error': 'Failed to unarchive item'}, status=500)
 
 @login_required(login_url='login')
 def unarchive_version(request, version_id):
@@ -3347,3 +3243,113 @@ def folder_view(request, folder_id):
         logger.exception(f"Unexpected error in folder_view: {str(e)}")
         messages.error(request, 'An unexpected error occurred while loading the folder')
         return redirect('home')
+
+@require_POST
+@login_required
+def bulk_archive(request):
+    try:
+        data = json.loads(request.body)
+        document_ids = data.get('document_ids', [])
+        
+        # Get active business profile from session
+        active_profile_id = request.session.get('active_business_profile_id')
+        if not active_profile_id:
+            return JsonResponse({'success': False, 'error': 'No active business profile'})
+            
+        user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+            id=active_profile_id,
+            user=request.user
+        ).first()
+        
+        if not user_business_profile:
+            return JsonResponse({'success': False, 'error': 'Invalid business profile'})
+        
+        # Get documents that user has access to
+        documents = Document.objects.filter(
+            id__in=document_ids,
+            dataroom__business_profile=user_business_profile.business_profile
+        )
+        
+        # Archive documents and their versions
+        for document in documents:
+            document.archived = True
+            document.archived_at = timezone.now()
+            document.archived_by = request.user
+            document.save()
+            
+            # Archive all versions of the document
+            document.versions.all().update(archived=True)
+            
+            # Remove from favorites
+            Favorite.objects.filter(document=document).delete()
+        
+        return JsonResponse({'success': True})
+    except Exception as e:
+        logger.error(f"Error in bulk_archive: {str(e)}")
+        return JsonResponse({'success': False, 'error': str(e)})
+
+@require_POST
+@login_required
+def bulk_toggle_favorite(request):
+    try:
+        data = json.loads(request.body)
+        document_ids = data.get('document_ids', [])
+        is_favorite = data.get('is_favorite', False)
+        
+        # Get active business profile from session
+        active_profile_id = request.session.get('active_business_profile_id')
+        if not active_profile_id:
+            return JsonResponse({'success': False, 'error': 'No active business profile'})
+            
+        user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+            id=active_profile_id,
+            user=request.user
+        ).first()
+        
+        if not user_business_profile:
+            return JsonResponse({'success': False, 'error': 'Invalid business profile'})
+        
+        # Get documents that user has access to, excluding folders
+        documents = Document.objects.filter(
+            id__in=document_ids,
+            dataroom__business_profile=user_business_profile.business_profile,
+            is_folder=False  # Exclude folders
+        )
+        
+        # Check if any folders were attempted to be favorited
+        folder_count = Document.objects.filter(
+            id__in=document_ids,
+            is_folder=True
+        ).count()
+        
+        if folder_count > 0:
+            return JsonResponse({
+                'success': False, 
+                'error': 'Folders cannot be marked as favorites. Please select only documents.'
+            })
+        
+        if not documents.exists():
+            return JsonResponse({
+                'success': False,
+                'error': 'No valid documents selected for favorite action'
+            })
+        
+        # Toggle favorites
+        if is_favorite:
+            # Add to favorites
+            for document in documents:
+                Favorite.objects.get_or_create(
+                    user=request.user,
+                    document=document
+                )
+        else:
+            # Remove from favorites
+            Favorite.objects.filter(
+                user=request.user,
+                document__in=documents
+            ).delete()
+        
+        return JsonResponse({'success': True})
+    except Exception as e:
+        logger.error(f"Error in bulk_toggle_favorite: {str(e)}")
+        return JsonResponse({'success': False, 'error': str(e)})

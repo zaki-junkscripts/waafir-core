@@ -1411,11 +1411,12 @@ $(function () {
     itemToDelete = itemId;
     deleteConfirmed = false;
     
-    // Reset transaction warning
+    // Reset warnings
     $("#transaction-links-warning").addClass("d-none");
     $("#transaction-list").empty();
+    $("#delete-warning-message").text("Archiving a folder will archive all files and subfolders inside it.");
     
-    // Show the modal immediately without checking for transaction links
+    // Show the modal
     const modal = new bootstrap.Modal("#delete-confirmation-modal");
     modal.show();
   };
@@ -1430,93 +1431,43 @@ $(function () {
         "X-CSRFToken": getCookie("csrftoken"),
       },
       data: {
-        confirmed: deleteConfirmed
+        confirmed: true // Always send as confirmed since we're showing all warnings in the first modal
       },
       success: function (data) {
         if (data.success) {
           showNotification("Item archived successfully!", "success");
           
-          // Try multiple approaches to close the modal
+          // Close the modal
           try {
-            // 1. Try the Bootstrap 5 API
             const modal = bootstrap.Modal.getInstance(document.getElementById('delete-confirmation-modal'));
             if (modal) {
               modal.hide();
             } else {
-              // 2. If no instance found, try jQuery
               $('#delete-confirmation-modal').modal('hide');
             }
           } catch (e) {
             console.error("Error closing modal:", e);
           }
           
-          // 3. Force close with attribute and class removal as fallback
+          // Force close with attribute and class removal as fallback
           $('#delete-confirmation-modal').removeClass('show').css('display', 'none');
           $('.modal-backdrop').remove();
           $('body').removeClass('modal-open').css('padding-right', '');
           
           // Load documents instead of refreshing the page
           loadDocuments();
-        } else if (data.require_confirmation) {
-          // Show transaction warning
-          $("#transaction-links-warning").removeClass("d-none");
-          const transactionList = $("#transaction-list");
-          transactionList.empty();
-          
-          // Add transaction items to the list
-          data.transactions.forEach(transaction => {
-            transactionList.append(`<li>${transaction.name || transaction.id}</li>`);
-          });
-          
-          // Set confirmed flag
-          deleteConfirmed = true;
         } else if (data.error) {
           showNotification(data.error, "error");
-          
-          // Close modal with same approaches
-          try {
-            const modal = bootstrap.Modal.getInstance(document.getElementById('delete-confirmation-modal'));
-            if (modal) {
-              modal.hide();
-            } else {
-              $('#delete-confirmation-modal').modal('hide');
-            }
-          } catch (e) {
-            console.error("Error closing modal:", e);
-          }
-          
-          $('#delete-confirmation-modal').removeClass('show').css('display', 'none');
-          $('.modal-backdrop').remove();
-          $('body').removeClass('modal-open').css('padding-right', '');
         }
       },
       error: function (xhr) {
-        const errorMessage = xhr.responseJSON?.error || "Failed to delete item";
+        const errorMessage = xhr.responseJSON?.error || "Failed to archive item";
         showNotification(errorMessage, "error");
-        
-        // Close modal with same approaches
-        try {
-          const modal = bootstrap.Modal.getInstance(document.getElementById('delete-confirmation-modal'));
-          if (modal) {
-            modal.hide();
-          } else {
-            $('#delete-confirmation-modal').modal('hide');
-          }
-        } catch (e) {
-          console.error("Error closing modal:", e);
-        }
-        
-        $('#delete-confirmation-modal').removeClass('show').css('display', 'none');
-        $('.modal-backdrop').remove();
-        $('body').removeClass('modal-open').css('padding-right', '');
       },
       complete: function () {
-        // Only reset these variables if the deletion was completed (not on require_confirmation)
-        if (!deleteConfirmed) {
-          itemToDelete = null;
-          deleteConfirmed = false;
-        }
-      },
+        itemToDelete = null;
+        deleteConfirmed = false;
+      }
     });
   };
 
