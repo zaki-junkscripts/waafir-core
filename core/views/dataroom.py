@@ -1089,10 +1089,10 @@ def delete_item(request, document_id):
 def get_breadcrumbs(path):
     """Helper function to generate breadcrumb navigation"""
     if path == '/':
-        return [('Dataroom', '/')]
+        return [('Root', '/')]
     
     parts = path.strip('/').split('/')
-    breadcrumbs = [('Dataroom', '/')]
+    breadcrumbs = [('Root', '/')]
     current_path = ''
     
     for part in parts:
@@ -1104,7 +1104,7 @@ def get_breadcrumbs(path):
 def get_breadcrumbs_by_folder(folder):
     """Generate breadcrumb navigation based on folder hierarchy and IDs using Google Drive-style URLs"""
     if not folder:
-        return [('Dataroom', '/dataroom/')]
+        return [('Root', '/dataroom/')]
     
     # Start with the current folder
     breadcrumbs = []
