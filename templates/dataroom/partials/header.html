@@ -12,9 +12,13 @@
                         {% for name, path in breadcrumbs %}
                         <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
                             {% if not forloop.last %}
-                            <a href="?path={{ path }}" class="text-decoration-none">{{ name }}</a>
+                                {% if forloop.first %}
+                                <a href="/dataroom/" class="text-decoration-none">Root</a>
+                                {% else %}
+                                <a href="{{ path }}" class="text-decoration-none">{{ name }}</a>
+                                {% endif %}
                             {% else %}
-                            {{ name }}
+                                {{ name }}
                             {% endif %}
                         </li>
                         {% endfor %}

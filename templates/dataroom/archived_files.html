@@ -31,76 +31,123 @@
         </div>
     </div>
 
-    <!-- Include Dataroom-specific header -->
-    {% include 'dataroom/partials/header.html' %}
-
     <!-- Archived Files Header -->
     <div class="row mb-4">
         <div class="col-12">
-            <div class="d-flex justify-content-between align-items-center">
-                <h1 class="h3 mb-0">Archived Files</h1>
-                <a href="{% url 'dataroom' %}" class="btn btn-primary">
-                    <i class="bi bi-arrow-left me-2"></i>Back to Dataroom
-                </a>
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0 fw-semibold">
+                            <i class="bi bi-archive-fill text-primary me-2"></i>
+                            Archived Files
+                        </h4>
+                        <a href="{% url 'dataroom' %}" class="btn btn-light">
+                            <i class="bi bi-arrow-left me-2"></i>
+                            Back to Dataroom
+                        </a>
+                    </div>
+                    <!-- Breadcrumb Navigation -->
+                    <nav aria-label="breadcrumb" class="mt-2">
+                        <ol class="breadcrumb mb-0">
+                            <li class="breadcrumb-item">
+                                <a href="{% url 'archived_files' %}" class="text-decoration-none">
+                                    <i class="bi bi-archive me-1"></i>Archived Items
+                                </a>
+                            </li>
+                            {% if current_folder %}
+                                {% for crumb in breadcrumbs %}
+                                <li class="breadcrumb-item">
+                                    <a href="{% url 'archived_files' %}?folder={{ crumb.id }}" class="text-decoration-none">
+                                        {{ crumb.document_name }}
+                                    </a>
+                                </li>
+                                {% endfor %}
+                                <li class="breadcrumb-item active">{{ current_folder.document_name }}</li>
+                            {% endif %}
+                        </ol>
+                    </nav>
+                </div>
             </div>
-            <p class="text-muted">View and manage your archived files and folders</p>
         </div>
     </div>
 
     <!-- Archived Files List -->
     <div class="card shadow-sm border-0">
-        <div class="card-header bg-white border-0">
-            <h5 class="mb-0">Archived Items</h5>
-            <p class="text-muted small mb-0">Documents and document versions that have been archived</p>
-        </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="bg-light">
                         <tr>
-                            <th scope="col" style="width: 35%">Name</th>
-                            <th scope="col" style="width: 12%">Size</th>
-                            <th scope="col" style="width: 12%">Version</th>
-                            <th scope="col" style="width: 12%">Modified</th>
-                            <th scope="col" style="width: 15%">Owner</th>
-                            <th scope="col" style="width: 14%" class="text-center">Actions</th>
+                            <th class="border-0 ps-4" style="width: 42%;">
+                                <a href="#" class="text-dark text-decoration-none" onclick="sortTable('name', event)">
+                                    Name <i class="bi bi-arrow-down-up"></i>
+                                </a>
+                            </th>
+                            <th class="border-0" style="width: 15%;">
+                                <a href="#" class="text-dark text-decoration-none" onclick="sortTable('size', event)">
+                                    Size <i class="bi bi-arrow-down-up"></i>
+                                </a>
+                            </th>
+                            <th class="border-0" style="width: 10%;">Version</th>
+                            <th class="border-0" style="width: 15%;">
+                                <a href="#" class="text-dark text-decoration-none" onclick="sortTable('modified', event)">
+                                    Modified <i class="bi bi-arrow-down-up"></i>
+                                </a>
+                            </th>
+                            <th class="border-0" style="width: 15%;">Owner</th>
+                            <th class="border-0 text-end pe-4" style="width: 15%;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% if archived_documents %}
                             {% for document in archived_documents %}
-                                <tr style="height: 60px;">
-                                    <td>
+                                <tr style="height: 60px;" {% if not document.is_folder %}ondblclick="window.open('/dataroom/document/{{ document.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
+                                    <td class="ps-4">
                                         <div class="d-flex align-items-center">
-                                            <div class="rounded-circle bg-{{ document.icon_class.bg }} bg-opacity-10 p-2 me-3">
-                                                <i class="bi bi-{{ document.icon_class.icon }} text-{{ document.icon_class.bg }}"></i>
-                                            </div>
+                                            {% if document.is_folder %}
+                                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; min-width: 40px;">
+                                                    <i class="bi bi-folder-fill" style="font-size: 18px;"></i>
+                                                </div>
+                                            {% else %}
+                                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; min-width: 40px;">
+                                                    <i class="bi {{ document.icon_class }}" style="font-size: 18px;"></i>
+                                                </div>
+                                            {% endif %}
                                             <div>
                                                 {% if document.is_folder %}
-                                                    <a href="{% url 'dataroom' %}?path={{ document.document_path }}" class="text-decoration-none">{{ document.document_name }}</a>
+                                                    <a href="{% url 'archived_files' %}?folder={{ document.id }}" class="text-decoration-none">
+                                                        <span class="fw-medium text-dark">{{ document.document_name }}</span>
+                                                    </a>
                                                 {% else %}
-                                                    <a href="{% url 'document_preview' document.id %}" class="text-decoration-none document-preview-link">{{ document.document_name }}</a>
+                                                    <span class="fw-medium text-dark">{{ document.document_name }}</span>
                                                 {% endif %}
                                                 {% if document.is_favorite %}
                                                     <i class="bi bi-star-fill text-warning ms-2"></i>
                                                 {% endif %}
-                                                {% if not document.is_full_document %}
+                                                {% if document.active_document %}
                                                     <span class="badge bg-info ms-2">Active Document</span>
                                                 {% endif %}
+                                                <div class="small text-muted">
+                                                    {% if document.is_folder %}
+                                                        Folder
+                                                    {% else %}
+                                                        {{ document.document_type|default:"Unknown Type" }}
+                                                    {% endif %}
+                                                </div>
                                             </div>
                                         </div>
                                     </td>
                                     <td>
                                         {% if document.is_folder %}
-                                            Folder
+                                            -
                                         {% else %}
                                             {{ document.size|filesizeformat }}
                                         {% endif %}
                                     </td>
                                     <td>
                                         {% if not document.is_folder %}
-                                            {% if document.version_number %}
-                                                v{{ document.version_number }}
+                                            {% if document.current_version %}
+                                                v{{ document.current_version }}
                                             {% else %}
                                                 -
                                             {% endif %}
@@ -108,46 +155,57 @@
                                             -
                                         {% endif %}
                                     </td>
-                                    <td>{{ document.updated_at|date:"M d, Y" }}</td>
+                                    <td>
+                                        <span class="text-muted" title="{{ document.updated_at|date:'Y-m-d H:i:s' }}">
+                                            {{ document.updated_at|timesince }} ago
+                                        </span>
+                                    </td>
                                     <td>{{ document.owner.get_full_name }}</td>
-                                    <td class="text-center">
-                                        <div class="d-flex justify-content-center gap-2">
-                                            <a 
-                                            href="{% url 'document_preview' document.id %}"
-                                            class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                            data-bs-toggle="tooltip"
-                                            title="View Details"
-                                            style="width: 32px; height: 32px;"
-                                            >
-                                            <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
-                                            </a>
-                                            {% if not document.is_folder %}
-                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center view-history-btn" style="width: 32px; height: 32px;" data-document-id="{{ document.id }}" data-bs-toggle="tooltip" title="View Version History">
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group">
+                                            {% if document.is_folder %}
+                                                <a href="{% url 'archived_files' %}?folder={{ document.id }}"
+                                                   class="btn btn-light d-flex align-items-center justify-content-center"
+                                                   data-bs-toggle="tooltip"
+                                                   title="Open Folder"
+                                                   style="width: 32px; height: 32px;">
+                                                    <i class="bi bi-folder2-open" style="font-size: 14px;"></i>
+                                                </a>
+                                            {% else %}
+                                                <a href="{% url 'document_preview' document.id %}"
+                                                   class="btn btn-light d-flex align-items-center justify-content-center"
+                                                   data-bs-toggle="tooltip"
+                                                   title="View Details"
+                                                   style="width: 32px; height: 32px;">
+                                                    <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
+                                                </a>
+                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center view-history-btn" 
+                                                        style="width: 32px; height: 32px;" 
+                                                        data-document-id="{{ document.id }}" 
+                                                        data-bs-toggle="tooltip" 
+                                                        title="View Version History">
                                                     <i class="bi bi-clock-history" style="font-size: 14px;"></i>
                                                 </button>
                                             {% endif %}
-                                            {% if document.is_full_document %}
-                                                <!-- Full document unarchive -->
-                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center unarchive-trigger" style="width: 32px; height: 32px;" data-item-id="{{ document.id }}" data-bs-toggle="tooltip" title="Unarchive Document">
-                                                    <i class="bi bi-archive" style="font-size: 16px;"></i>
-                                                </button>
-                                            {% else %}
-                                                <!-- Version unarchive -->
-                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center unarchive-version-trigger" style="width: 32px; height: 32px;" data-version-id="{{ document.archived_version.id }}" data-bs-toggle="tooltip" title="Unarchive Version">
-                                                    <i class="bi bi-archive" style="font-size: 16px;"></i>
-                                                </button>
-                                            {% endif %}
+                                            <button type="button" 
+                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center unarchive-trigger" 
+                                                    style="width: 32px; height: 32px;" 
+                                                    data-item-id="{{ document.id }}" 
+                                                    data-is-folder="{{ document.is_folder|yesno:'true,false' }}"
+                                                    data-bs-toggle="tooltip" 
+                                                    title="Unarchive">
+                                                <i class="bi bi-archive" style="font-size: 16px;"></i>
+                                            </button>
                                         </div>
                                     </td>
                                 </tr>
                             {% endfor %}
                         {% else %}
                             <tr>
-                                <td colspan="6" class="text-center py-4">
+                                <td colspan="6" class="text-center py-5">
                                     <div class="text-muted">
-                                        <i class="bi bi-archive fs-1 mb-3"></i>
-                                        <p>No archived items found</p>
-                                        <p class="small">When you archive files, folders, or document versions, they will appear here</p>
+                                        <i class="bi bi-archive fs-1 d-block mb-3"></i>
+                                        <p class="mb-0">No archived items found in this folder</p>
                                     </div>
                                 </td>
                             </tr>
@@ -176,7 +234,7 @@
                 </div>
                 
                 <!-- Options for unarchiving will be added dynamically via JavaScript -->
-                <div id="unarchive-options" class="mt-3 d-none">
+                <div id="unarchive-options" class="mt-3">
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="unarchive-all-versions" checked>
                         <label class="form-check-label" for="unarchive-all-versions">
@@ -186,6 +244,7 @@
                 </div>
                 
                 <input type="hidden" id="unarchive-item-id">
+                <input type="hidden" id="unarchive-is-folder">
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -244,10 +303,19 @@
 <!-- Load shared scripts -->
 <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 
+<!-- Load table sorting functionality -->
+<script src="{% static 'assets/js/dataroom/table-sort.js' %}"></script>
+
 <!-- Load our custom archived-files.js script -->
 <script src="{% static 'assets/js/dataroom/archived-files.js' %}?v={% now 'U' %}"></script>
 
 <script>
+    // Initialize tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    });
+
     // Initialize state with current user ID
     if (window.state) {
         window.state.currentUserId = "{{ request.user.id }}";

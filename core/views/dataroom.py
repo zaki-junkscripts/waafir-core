@@ -79,6 +79,52 @@ def ensure_dataroom_exists(business_profile):
 def dataroom_view(request):
     """Main dataroom view"""
     try:
+        # Check if there's a path parameter and redirect to the folder view if needed
+        path_param = request.GET.get('path')
+        if path_param and path_param != '/':
+            # This is the old format with a path parameter
+            # We need to find the folder ID and redirect to the new URL format
+            
+            # Get user's business profile
+            try:
+                active_profile_id = request.session.get('active_business_profile_id')
+                if active_profile_id:
+                    user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                        id=active_profile_id,
+                        user=request.user
+                    ).first()
+                    
+                    if not user_business_profile:
+                        if 'active_business_profile_id' in request.session:
+                            del request.session['active_business_profile_id']
+                        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                else:
+                    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                
+                if user_business_profile:
+                    business_profile = user_business_profile.business_profile
+                    
+                    # Try to get the dataroom
+                    try:
+                        dataroom = Dataroom.objects.get(business_profile=business_profile)
+                        
+                        # Find the folder by path
+                        folder = Document.objects.filter(
+                            dataroom=dataroom,
+                            document_path=path_param,
+                            is_folder=True,
+                            archived=False
+                        ).first()
+                        
+                        if folder:
+                            # Redirect to the new URL format
+                            logger.info(f"Redirecting from old path format {path_param} to new folder ID format {folder.id}")
+                            return redirect('folder_view', folder_id=folder.id)
+                    except Exception as e:
+                        logger.error(f"Error finding dataroom or folder for path {path_param}: {str(e)}")
+            except Exception as e:
+                logger.error(f"Error processing redirect from path to folder ID: {str(e)}")
+        
         # Get user's business profile
         try:
             # Get active business profile from session
@@ -434,11 +480,17 @@ def upload_document(request):
             logger.info(f"[UPLOAD] Finding parent folder by ID: {parent_folder_id}")
             try:
                 parent_folder = Document.objects.get(id=parent_folder_id, is_folder=True)
-                # Calculate the full path including the parent folder
-                if parent_folder.document_path.endswith('/'):
-                    document_path = parent_folder.document_path + parent_folder.document_name + '/'
-                else:
-                    document_path = parent_folder.document_path + '/' + parent_folder.document_name + '/'
+                # Calculate the full path based on the folder's path
+                document_path = parent_folder.document_path
+                
+                # Make sure the path ends with a slash
+                if not document_path.endswith('/'):
+                    document_path += '/'
+                    
+                # If the document_path doesn't include the parent folder's name, add it
+                if not document_path.endswith(f"{parent_folder.document_name}/"):
+                    document_path += f"{parent_folder.document_name}/"
+                    
                 logger.info(f"[UPLOAD] Found parent folder by ID: {parent_folder.id}, name: {parent_folder.document_name}, calculated path: {document_path}")
             except Document.DoesNotExist:
                 logger.warning(f"[UPLOAD] Parent folder with ID {parent_folder_id} not found")
@@ -466,14 +518,6 @@ def upload_document(request):
         
         # Use the centralized utility to get the document type
         document_type = get_mime_type_from_file(file)
-        
-        # # Validate file for new document
-        # try:
-        #     validator = FileValidators.get_validator_for_field('document')
-        #     if validator:
-        #         validator(file)
-        # except Exception as e:
-        #     return JsonResponse({'error': str(e)}, status=400)
         
         # Check if a document with the same name and parent folder already exists
         # This ensures we only version files in the same folder
@@ -573,7 +617,7 @@ def upload_document(request):
                 document_type=document_type,
                 size=file.size,  # Add file size here
                 owner=request.user,
-                parent=parent_folder,
+                parent=parent_folder,  # Set the parent folder
                 is_folder=False,
                 archived=False
             )
@@ -983,77 +1027,81 @@ def delete_item(request, document_id):
     if not (has_role_permission or has_direct_permission or has_edit_access):
         raise PermissionDenied("You don't have permission to archive this item. Only Owners, Admins, and Editors can archive documents and folders.")
     
-    # Check if the item has transaction linkages
-    transactions = None
-    confirmed = request.POST.get('confirmed', '').lower() == 'true'
-    
-    if not document_item.is_folder:
-        transactions = TransactionDocument.objects.filter(document=document_item)
+    try:
+        # Archive the item
+        document_item.archived = True
+        document_item.save()
         
-        if transactions.exists() and not confirmed:
-            # Return information about linked transactions
-            transaction_data = []
-            for td in transactions:
-                transaction_data.append({
-                    'id': str(td.transaction.id),
-                    'name': f"Transaction {td.transaction.id} - {td.transaction.startup.company_name}"
-                })
+        # If it's a folder, archive all children recursively
+        if document_item.is_folder:
+            def archive_children(parent):
+                children = Document.objects.filter(parent=parent)
+                for child in children:
+                    child.archived = True
+                    # Keep the parent reference to maintain hierarchy
+                    child.save(update_fields=['archived'])
+                    if not child.is_folder:
+                        for version in child.versions.all():
+                            version.archived = True
+                            version.save()
+                    else:
+                        archive_children(child)
             
-            return JsonResponse({
-                'require_confirmation': True,
-                'transactions': transaction_data
-            })
-    
-    # For folders, check if it's empty before archiving
-    if document_item.is_folder:
-        children = Document.objects.filter(parent=document_item)
-        if children.exists():
-            return JsonResponse({
-                'error': 'Folder is not empty',
-                'folder_id': str(document_item.id)
-            }, status=400)
-    
-    # If we reach here, we can archive the item instead of deleting it
-    document_item.archived = True
-    document_item.save()
-    
-    # If it's a document, also archive all its versions
-    if not document_item.is_folder:
-        for version in document_item.versions.all():
-            version.archived = True
-            version.save()
-            
-        # After archiving all versions, find the latest non-archived version if any
-        latest_unarchived = DocumentVersion.objects.filter(
-            document=document_item,
-            archived=False
-        ).order_by('-version_number').first()
+            archive_children(document_item)
         
-        # If we found an unarchived version, make it the latest_version
-        if latest_unarchived:
-            document_item.latest_version = latest_unarchived
-            document_item.save(update_fields=['latest_version'])
-    
-    # Remove document from favorites when archived
-    Favorite.objects.filter(document=document_item).delete()
-    
-    return JsonResponse({
-        'success': True,
-        'id': str(document_id)
-    })
+        # If it's a document, also archive all its versions
+        if not document_item.is_folder:
+            for version in document_item.versions.all():
+                version.archived = True
+                version.save()
+        
+        # Remove document from favorites when archived
+        Favorite.objects.filter(document=document_item).delete()
+        
+        return JsonResponse({
+            'success': True,
+            'id': str(document_id)
+        })
+        
+    except Exception as e:
+        logger.error(f"Error archiving document {document_id}: {str(e)}")
+        return JsonResponse({'error': f"An error occurred while archiving: {str(e)}"}, status=500)
 
 def get_breadcrumbs(path):
     """Helper function to generate breadcrumb navigation"""
     if path == '/':
-        return [('Dataroom', '/')]
+        return [('Root', '/')]
     
     parts = path.strip('/').split('/')
-    breadcrumbs = [('Dataroom', '/')]
+    breadcrumbs = [('Root', '/')]
     current_path = ''
     
     for part in parts:
         current_path += f'/{part}'
         breadcrumbs.append((part, current_path))
+    
+    return breadcrumbs
+
+def get_breadcrumbs_by_folder(folder):
+    """Generate breadcrumb navigation based on folder hierarchy and IDs using Google Drive-style URLs"""
+    if not folder:
+        return [('Root', '/dataroom/')]
+    
+    # Start with the current folder
+    breadcrumbs = []
+    current = folder
+    
+    # Build the breadcrumbs by traversing up the folder tree
+    while current:
+        # Add the current folder to the beginning of the list
+        # Use Google Drive-style folder URL: /dataroom/folders/{id}/
+        breadcrumbs.insert(0, (current.document_name, f'/dataroom/folders/{current.id}/'))
+        
+        # Get the parent folder
+        current = current.parent
+    
+    # Add the root dataroom as the first breadcrumb
+    breadcrumbs.insert(0, ('Dataroom', '/dataroom/'))
     
     return breadcrumbs
 
@@ -1285,17 +1333,29 @@ def search_documents(request):
     
     dataroom = user_business_profile.business_profile.dataroom
     
+    # Split query into terms for more precise searching
+    search_terms = query.lower().split()
+    
+    # Build complex Q object for searching
+    search_query = Q()
+    for term in search_terms:
+        term_query = (
+            Q(document_name__icontains=term) |
+            Q(document_path__icontains=term) |
+            Q(document_type__icontains=term) |
+            Q(parent__document_name__icontains=term)  # Search in parent folder names
+        )
+        search_query &= term_query  # Use AND between terms
+    
     # Search in document names, paths, and consider document type
     documents = Document.objects.filter(
-        Q(dataroom=dataroom) &
-        (
-            Q(document_name__icontains=query) |
-            Q(document_path__icontains=query) |
-            Q(document_type__icontains=query)
-        )
+        Q(dataroom=dataroom) & search_query
     ).select_related(
         'latest_version',
-        'owner'
+        'owner',
+        'parent'  # Include parent for showing full path
+    ).prefetch_related(
+        'children'  # Prefetch children for better performance
     ).annotate(
         is_favorite=Exists(
             Favorite.objects.filter(
@@ -1326,6 +1386,14 @@ def search_documents(request):
     # Get preview URLs for documents
     results = []
     for doc in documents:
+        # Build full path
+        path_parts = []
+        current = doc
+        while current:
+            path_parts.insert(0, current.document_name)
+            current = current.parent
+        full_path = ' / '.join(path_parts)
+        
         preview_url = None
         if doc.latest_version and not doc.is_folder:
             success, result = generate_presigned_url(
@@ -1339,7 +1407,7 @@ def search_documents(request):
         results.append({
             'id': str(doc.id),
             'name': doc.document_name,
-            'path': doc.document_path,
+            'path': full_path,
             'type': doc.document_type,
             'size': doc.size,
             'is_folder': doc.is_folder,
@@ -2373,143 +2441,80 @@ def security_settings_view(request):
 
 @login_required(login_url='login')
 def archived_files_view(request):
-    """View for archived files"""
-    # Get user's business profile
-    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    if not user_business_profile:
-        messages.error(request, 'You do not have a business profile. Please complete your onboarding first.')
-        return redirect('onboarding_step_one')
-    
-    business_profile = user_business_profile.business_profile
-    
-    # Check if the business profile has a dataroom
+    """View for displaying archived files and folders"""
     try:
-        dataroom = Dataroom.objects.get(business_profile=business_profile)
-    except Dataroom.DoesNotExist:
-        # Create a dataroom if it doesn't exist
-        dataroom = ensure_dataroom_exists(business_profile)
-    
-    # Check if user has permission to view the dataroom
-    if not can_view_dataroom_documents(request.user, business_profile):
-        messages.error(request, 'You do not have permission to view this dataroom. Investor accounts cannot access the dataroom feature.')
-        return redirect('home')
-    
-    # Check if user can modify documents (for UI controls)
-    has_modify_permission = can_modify_documents(request.user, business_profile)
-    
-    # Get all archived documents
-    archived_documents = Document.objects.filter(
-        dataroom=dataroom,
-        archived=True  # Documents that are fully archived
-    ).select_related(
-        'latest_version', 
-        'owner',
-        'parent'
-    ).annotate(
-        is_favorite=Exists(
-            Favorite.objects.filter(
-                user=request.user,
-                document=OuterRef('pk')
-            )
-        ),
-        can_edit=Case(
-            When(owner=request.user, then=Value(True)),
-            default=Exists(
-                DocumentAccess.objects.filter(
-                    document=OuterRef('pk'),
-                    access_granted_user=request.user,
-                    can_edit=True
-                )
-            ),
-            output_field=BooleanField()
-        ),
-        can_download=Case(
-            When(owner=request.user, then=Value(True)),
-            default=Exists(
-                DocumentAccess.objects.filter(
-                    document=OuterRef('pk'),
-                    access_granted_user=request.user,
-                    can_download=True
-                )
-            ),
-            output_field=BooleanField()
-        ),
-        # Add information about the document being a full document (not just a version)
-        is_full_document=Value(True, output_field=BooleanField()),
-        version_number=F('latest_version__version_number')
-    ).order_by('is_folder', 'document_name')
-    
-    # Get document IDs that have at least one archived version but aren't fully archived
-    documents_with_archived_versions = DocumentVersion.objects.filter(
-        document__dataroom=dataroom,
-        archived=True,
-        document__archived=False  # Only include documents that are not themselves archived
-    ).values('document').annotate(
-        latest_archived_version_number=Max('version_number')
-    ).values_list('document', flat=True).distinct()
-    
-    # Get these documents with their latest archived version
-    documents_with_versions = []
-    for doc_id in documents_with_archived_versions:
-        doc = Document.objects.filter(id=doc_id).select_related(
-            'latest_version', 
-            'owner',
-            'parent'
-        ).annotate(
-            is_favorite=Exists(
-                Favorite.objects.filter(
-                    user=request.user,
-                    document=OuterRef('pk')
-                )
-            ),
-            can_edit=Case(
-                When(owner=request.user, then=Value(True)),
-                default=Exists(
-                    DocumentAccess.objects.filter(
-                        document=OuterRef('pk'),
-                        access_granted_user=request.user,
-                        can_edit=True
-                    )
-                ),
-                output_field=BooleanField()
-            ),
-            can_download=Case(
-                When(owner=request.user, then=Value(True)),
-                default=Exists(
-                    DocumentAccess.objects.filter(
-                        document=OuterRef('pk'),
-                        access_granted_user=request.user,
-                        can_download=True
-                    )
-                ),
-                output_field=BooleanField()
-            ),
-            # Mark as version entry
-            is_full_document=Value(False, output_field=BooleanField())
-        ).first()
+        # Get active business profile
+        active_profile_id = request.session.get('active_business_profile_id')
+        logger.info(f"Archived files view - Active profile ID: {active_profile_id}")
         
-        if doc:
-            # Find the latest archived version for this document
-            latest_archived_version = DocumentVersion.objects.filter(
-                document=doc,
-                archived=True
-            ).order_by('-version_number').first()
-            
-            if latest_archived_version:
-                doc.archived_version = latest_archived_version
-                doc.version_number = latest_archived_version.version_number
-                documents_with_versions.append(doc)
-    
-    # Combine both lists
-    combined_documents = list(archived_documents) + documents_with_versions
-    # Sort by is_folder (folders first) then name
-    combined_documents.sort(key=lambda x: (not x.is_folder, x.document_name.lower()))
-    
-    return render(request, 'dataroom/archived_files.html', {
-        'dataroom': dataroom,
-        'archived_documents': combined_documents,
-        'can_modify_documents': has_modify_permission
-    })
+        if not active_profile_id:
+            logger.warning("Archived files view - No active business profile selected")
+            messages.error(request, 'No active business profile selected')
+            return redirect('home')
+        
+        user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+            id=active_profile_id,
+            user=request.user
+        )
+        logger.info(f"Archived files view - Found user business profile: {user_business_profile.id}")
+        
+        business_profile = user_business_profile.business_profile
+        
+        # Get the dataroom for this business profile
+        dataroom = get_object_or_404(Dataroom, business_profile=business_profile)
+        logger.info(f"Archived files view - Found dataroom: {dataroom.id}")
+        
+        # Check if user has permission to view the dataroom
+        if not can_view_dataroom_documents(request.user, business_profile):
+            logger.warning(f"Archived files view - User {request.user.id} does not have permission to view dataroom")
+            raise PermissionDenied("You don't have permission to view this dataroom")
+        
+        # Get current folder from query params
+        current_folder_id = request.GET.get('folder')
+        current_folder = None if not current_folder_id else get_object_or_404(Document, id=current_folder_id, is_folder=True)
+        
+        # Query for archived items in the current folder
+        archived_items = Document.objects.filter(
+            dataroom=dataroom,
+            archived=True
+        )
+        
+        if current_folder:
+            archived_items = archived_items.filter(parent=current_folder)
+        else:
+            # Only show root level archived items
+            archived_items = archived_items.filter(parent__isnull=True)
+        
+        # Order the items
+        archived_items = archived_items.order_by('-updated_at')
+        logger.info(f"Archived files view - Found {archived_items.count()} archived items")
+        
+        # Generate breadcrumbs for navigation
+        breadcrumbs = []
+        if current_folder:
+            temp_folder = current_folder.parent  # Start with parent since current_folder is shown as active
+            while temp_folder:
+                breadcrumbs.insert(0, {
+                    'id': str(temp_folder.id),
+                    'document_name': temp_folder.document_name
+                })
+                temp_folder = temp_folder.parent
+        
+        # Check if user has permission to modify documents
+        has_modify_permission = can_modify_documents(request.user, business_profile)
+        
+        return render(request, 'dataroom/archived_files.html', {
+            'archived_documents': archived_items,  # Changed from archived_items to match template
+            'current_folder': current_folder,
+            'breadcrumbs': breadcrumbs,
+            'can_modify_documents': has_modify_permission,
+            'dataroom': dataroom
+        })
+        
+    except Exception as e:
+        logger.error(f"Error in archived_files_view: {str(e)}", exc_info=True)  # Added exc_info for full traceback
+        messages.error(request, 'An error occurred while loading archived files')
+        return redirect('home')
 
 @login_required(login_url='login')
 def unarchive_item(request, document_id):
@@ -2517,76 +2522,54 @@ def unarchive_item(request, document_id):
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     
+    document_item = get_object_or_404(Document, id=document_id)
+    
+    # Check permissions
+    business_profile = document_item.dataroom.business_profile
+    has_role_permission = can_modify_documents(request.user, business_profile)
+    has_direct_permission = document_item.owner == request.user
+    document_access = DocumentAccess.objects.filter(document=document_item, access_granted_user=request.user).first()
+    has_edit_access = document_access and document_access.can_edit
+    
+    if not (has_role_permission or has_direct_permission or has_edit_access):
+        raise PermissionDenied("You don't have permission to unarchive this item")
+    
     try:
-        document_item = get_object_or_404(Document, id=document_id)
+        # If it's a folder, unarchive all children recursively
+        if document_item.is_folder:
+            def unarchive_children(parent):
+                children = Document.objects.filter(parent=parent)
+                for child in children:
+                    child.archived = False
+                    # Keep the parent reference to maintain hierarchy
+                    child.save(update_fields=['archived'])
+                    if not child.is_folder:
+                        for version in child.versions.all():
+                            version.archived = False
+                            version.save()
+                    else:
+                        unarchive_children(child)
+            
+            unarchive_children(document_item)
         
-        # Get business profile from dataroom
-        business_profile = document_item.dataroom.business_profile
-        
-        # Check role-based permissions (Owners, Admins, Editors can modify)
-        has_role_permission = can_modify_documents(request.user, business_profile)
-        
-        # Check direct document permissions
-        has_direct_permission = document_item.owner == request.user
-        
-        # Get document access if it exists
-        document_access = DocumentAccess.objects.filter(document=document_item, access_granted_user=request.user).first()
-        has_edit_access = document_access and document_access.can_edit
-        
-        if not (has_role_permission or has_direct_permission or has_edit_access):
-            # Return a proper JSON response for permissions error instead of raising exception
-            return JsonResponse({
-                'error': "You don't have permission to unarchive this item. Only Owners, Admins, and Editors can unarchive documents and folders."
-            }, status=403)
-        
-        # Unarchive the document
+        # Unarchive the item itself
         document_item.archived = False
         document_item.save()
         
-        # If it's a document, check if we should unarchive all versions
+        # If it's a document, also unarchive its versions if requested
         if not document_item.is_folder:
-            # Get parameter that controls if all versions should be unarchived
-            unarchive_all_versions = request.POST.get('unarchive_all_versions', 'false').lower() == 'true'
-            
+            unarchive_all_versions = request.POST.get('unarchive_all_versions', 'true').lower() == 'true'
             if unarchive_all_versions:
-                # Unarchive all versions
-                all_versions = list(document_item.versions.all())
-                for version in all_versions:
+                for version in document_item.versions.all():
                     version.archived = False
                     version.save()
-                logger.info(f"All versions of document {document_id} unarchived by user {request.user.id}")
-            else:
-                # Only unarchive the latest version
-                latest_version = document_item.versions.order_by('-version_number').first()
-                if latest_version:
-                    latest_version.archived = False
-                    latest_version.save()
-                    logger.info(f"Only latest version of document {document_id} unarchived by user {request.user.id}")
         
-            # Update latest_version reference
-            highest_unarchived = document_item.versions.filter(
-                archived=False
-            ).order_by('-version_number').first()
-            
-            if highest_unarchived:
-                document_item.latest_version = highest_unarchived
-                document_item.save(update_fields=['latest_version'])
-        
-        # Log the successful unarchive
         logger.info(f"Document {document_id} successfully unarchived by user {request.user.id}")
+        return JsonResponse({'success': True})
         
-        # Note: We don't re-add to favorites when unarchiving to be consistent
-        # Users need to manually re-favorite if desired
-        
-        return JsonResponse({
-            'success': True,
-            'id': str(document_id)
-        })
     except Exception as e:
         logger.error(f"Error unarchiving document {document_id}: {str(e)}")
-        return JsonResponse({
-            'error': f"An error occurred while unarchiving: {str(e)}"
-        }, status=500)
+        return JsonResponse({'error': 'Failed to unarchive item'}, status=500)
 
 @login_required(login_url='login')
 def unarchive_version(request, version_id):
@@ -2850,6 +2833,9 @@ def create_folder(request):
         
         # Get folder data from request
         folder_name = request.POST.get('folder_name', '').strip()
+        
+        # Support both folder_id and current_path
+        folder_id = request.POST.get('folder_id')
         current_path = request.POST.get('current_path', '/').strip()
         create_if_not_exists = request.POST.get('create_if_not_exists', 'false').lower() == 'true'
         
@@ -2857,12 +2843,36 @@ def create_folder(request):
         if not folder_name:
             return JsonResponse({'status': 'error', 'message': 'Folder name is required'}, status=400)
         
-        # Clean up paths
-        current_path = '/' + current_path.strip('/') + '/'
-        
-        # Find parent folder based on current_path
+        # Find parent folder - prioritize folder_id over current_path
         parent_folder = None
-        if current_path != '/':
+        document_path = '/'
+        
+        if folder_id:
+            # If folder_id is provided, get the folder directly by ID
+            try:
+                parent_folder = Document.objects.get(
+                    dataroom=dataroom,
+                    id=folder_id,
+                    is_folder=True,
+                    archived=False
+                )
+                # Use the parent folder's path
+                document_path = parent_folder.document_path
+                if not document_path.endswith('/'):
+                    document_path += '/'
+                
+                logger.info(f"Found parent folder by ID: {parent_folder.id}, path: {document_path}")
+            except Document.DoesNotExist:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': f'Parent folder not found with ID: {folder_id}'
+                }, status=404)
+        elif current_path != '/':
+            # Backward compatibility: If no folder_id but we have a path, use path-based lookup
+            # Clean up paths
+            current_path = '/' + current_path.strip('/') + '/'
+            document_path = current_path
+            
             # Split path into components
             path_components = [p for p in current_path.split('/') if p]
             
@@ -2887,6 +2897,14 @@ def create_folder(request):
                     }, status=404)
             
             parent_folder = current_parent
+            # Ensure document_path includes the full path to the parent folder
+            if parent_folder:
+                document_path = current_path_build
+                logger.info(f"Found parent folder by path: {parent_folder.id}, name: {parent_folder.document_name}, calculated path: {document_path}")
+        else:
+            # Root folder
+            document_path = '/'
+            logger.info("Creating folder at root level")
         
         # Check if folder already exists at this path
         existing_folder = Document.objects.filter(
@@ -2900,6 +2918,7 @@ def create_folder(request):
         if existing_folder:
             if create_if_not_exists:
                 # Return success with existing folder info
+                folder_url = f'/dataroom/folders/{existing_folder.id}/'
                 return JsonResponse({
                     'status': 'success',
                     'message': 'Folder already exists',
@@ -2907,7 +2926,8 @@ def create_folder(request):
                         'id': str(existing_folder.id),
                         'name': existing_folder.document_name,
                         'path': existing_folder.document_path,
-                        'created_at': existing_folder.created_at.isoformat()
+                        'created_at': existing_folder.created_at.isoformat(),
+                        'url': folder_url
                     }
                 })
             else:
@@ -2917,17 +2937,27 @@ def create_folder(request):
                 }, status=400)
         
         # Create the folder
-        document_path = current_path
+        folder_document_path = document_path
+        # Make sure the path ends with a slash
+        if not folder_document_path.endswith('/'):
+            folder_document_path += '/'
+            
+        # Log the folder path for debugging
+        logger.info(f"Creating folder with name: {folder_name}, at path: {folder_document_path}, parent: {parent_folder.id if parent_folder else 'None'}")
+        
         folder = Document.objects.create(
             dataroom=dataroom,
             document_name=folder_name,
-            document_path=document_path,
+            document_path=folder_document_path,
             is_folder=True,
             owner=request.user,
             parent=parent_folder
         )
         
-        # Return success
+        # Generate Google Drive-style URL for the new folder
+        folder_url = f'/dataroom/folders/{folder.id}/'
+        
+        # Return success with ID and URL for future navigation
         return JsonResponse({
             'status': 'success',
             'message': 'Folder created successfully',
@@ -2935,12 +2965,13 @@ def create_folder(request):
                 'id': str(folder.id),
                 'name': folder.document_name,
                 'path': folder.document_path,
-                'created_at': folder.created_at.isoformat()
+                'created_at': folder.created_at.isoformat(),
+                'url': folder_url
             }
         })
     except Exception as e:
         logger.error(f"Error creating folder: {str(e)}")
-        return JsonResponse({'status': 'error', 'message': 'An unexpected error occurred'}, status=500)
+        return JsonResponse({'status': 'error', 'message': f'An unexpected error occurred: {str(e)}'}, status=500)
 
 @login_required(login_url='login')
 def get_storage_info(request):
@@ -2983,3 +3014,362 @@ def get_storage_info(request):
     except Exception as e:
         logger.error(f"Error getting storage info: {str(e)}")
         return JsonResponse({'error': 'Error retrieving storage information'}, status=500)
+
+@login_required(login_url='login')
+def folder_view(request, folder_id):
+    """
+    View for displaying a specific folder by ID using Google Drive-style URLs.
+    This provides a cleaner URL structure than using query parameters.
+    """
+    try:
+        # Get user's business profile
+        try:
+            # Get active business profile from session
+            active_profile_id = request.session.get('active_business_profile_id')
+            if active_profile_id:
+                user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                    id=active_profile_id,
+                    user=request.user
+                ).first()
+                
+                if not user_business_profile:
+                    # Clear invalid session data
+                    if 'active_business_profile_id' in request.session:
+                        del request.session['active_business_profile_id']
+                    # Fallback to first profile
+                    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                    if user_business_profile:
+                        # Set this as active
+                        request.session['active_business_profile_id'] = str(user_business_profile.id)
+            else:
+                # Fallback to first profile if no active profile is set
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if user_business_profile:
+                    # Set this as active
+                    request.session['active_business_profile_id'] = str(user_business_profile.id)
+            
+            if not user_business_profile:
+                messages.error(request, 'No business profile found')
+                return redirect('home')
+            
+            business_profile = user_business_profile.business_profile
+        except Exception as e:
+            logger.error(f"Error retrieving business profile for user {request.user.id}: {str(e)}")
+            messages.error(request, 'Error retrieving your business profile')
+            return redirect('home')
+        
+        # Get or create dataroom
+        try:
+            dataroom = Dataroom.objects.get(business_profile=business_profile)
+        except Dataroom.DoesNotExist:
+            # Create a dataroom if it doesn't exist
+            try:
+                dataroom = ensure_dataroom_exists(business_profile)
+            except Exception as e:
+                logger.error(f"Failed to create dataroom for business profile {business_profile.id}: {str(e)}")
+                messages.error(request, 'Error creating dataroom')
+                return redirect('home')
+        except Exception as e:
+            logger.error(f"Error retrieving dataroom for business profile {business_profile.id}: {str(e)}")
+            messages.error(request, 'Error accessing dataroom')
+            return redirect('home')
+        
+        # Check permissions
+        try:
+            if not can_view_dataroom_documents(request.user, business_profile):
+                messages.error(request, 'You do not have permission to view this dataroom. Investor accounts cannot access the dataroom feature.')
+                return redirect('home')
+            
+            # Check if user can modify documents (for UI controls)
+            has_modify_permission = can_modify_documents(request.user, business_profile)
+        except Exception as e:
+            logger.error(f"Error checking permissions for user {request.user.id}, business profile {business_profile.id}: {str(e)}")
+            messages.error(request, 'Error verifying permissions')
+            return redirect('home')
+        
+        # Get folder by ID
+        try:
+            parent_folder = Document.objects.filter(
+                dataroom=dataroom,
+                id=folder_id,
+                is_folder=True,
+                archived=False
+            ).first()
+            
+            if not parent_folder:
+                messages.error(request, 'Folder not found')
+                return redirect('dataroom')
+            
+            # Set the current_path for compatibility with existing code
+            current_path = parent_folder.document_path
+            logger.info(f"Accessing folder by ID: {folder_id}, path: {current_path}")
+        except Exception as e:
+            logger.error(f"Error retrieving folder with ID {folder_id}: {str(e)}")
+            messages.error(request, 'Error accessing folder')
+            return redirect('dataroom')
+        
+        # Get document versions
+        try:
+            # Get the latest unarchived version for each document using a subquery
+            latest_unarchived_version = DocumentVersion.objects.filter(
+                document=OuterRef('pk'),
+                archived=False
+            ).order_by('-version_number').values('id')[:1]
+        except Exception as e:
+            logger.error(f"Error creating subquery for document versions: {str(e)}")
+            messages.error(request, 'Error retrieving document versions')
+            return redirect('home')
+        
+        # Get documents in current folder
+        try:
+            # Get all documents in the current folder
+            documents = Document.objects.filter(
+                dataroom=dataroom,
+                parent=parent_folder,
+                archived=False  # Only include non-archived documents
+            ).select_related(
+                'latest_version', 
+                'owner'
+            ).annotate(
+                is_favorite=Exists(
+                    Favorite.objects.filter(
+                        user=request.user,
+                        document=OuterRef('pk')
+                    )
+                ),
+                latest_unarchived_version_id=Subquery(latest_unarchived_version),
+                can_edit=Case(
+                    When(owner=request.user, then=Value(True)),
+                    default=Exists(
+                        DocumentAccess.objects.filter(
+                            document=OuterRef('pk'),
+                            access_granted_user=request.user,
+                            can_edit=True
+                        )
+                    ),
+                    output_field=BooleanField()
+                ),
+                can_download=Case(
+                    When(owner=request.user, then=Value(True)),
+                    default=Exists(
+                        DocumentAccess.objects.filter(
+                            document=OuterRef('pk'),
+                            access_granted_user=request.user,
+                            can_download=True
+                        )
+                    ),
+                    output_field=BooleanField()
+                )
+            ).order_by('is_folder', 'document_name')
+        except Exception as e:
+            logger.error(f"Error retrieving documents for folder {folder_id}: {str(e)}")
+            messages.error(request, 'Error retrieving documents')
+            return redirect('home')
+        
+        # Get recent documents
+        try:
+            # Get recent documents, excluding folders
+            recent_documents = Document.objects.filter(
+                dataroom=dataroom,
+                is_folder=False,
+                archived=False  # Only include non-archived documents
+            ).select_related(
+                'latest_version',
+                'owner'
+            ).annotate(
+                is_favorite=Exists(
+                    Favorite.objects.filter(
+                        user=request.user,
+                        document=OuterRef('pk')
+                    )
+                ),
+                latest_unarchived_version_id=Subquery(latest_unarchived_version)
+            ).order_by('-updated_at')[:5]
+        except Exception as e:
+            logger.error(f"Error retrieving recent documents: {str(e)}")
+            # Continue without recent documents if there's an error
+            recent_documents = []
+        
+        # Build breadcrumbs
+        try:
+            breadcrumbs = get_breadcrumbs_by_folder(parent_folder)
+        except Exception as e:
+            logger.error(f"Error building breadcrumbs for folder {folder_id}: {str(e)}")
+            # Use simple breadcrumb if there's an error
+            breadcrumbs = [('Dataroom', '/')]
+        
+        # Process document versions
+        try:
+            # Prefetch the actual unarchived version objects for each document
+            document_ids = [doc.id for doc in documents]
+            version_map = {
+                str(v.document_id): v 
+                for v in DocumentVersion.objects.filter(
+                    document_id__in=document_ids,
+                    id__in=[doc.latest_unarchived_version_id for doc in documents if doc.latest_unarchived_version_id]
+                )
+            }
+            
+            # Attach the unarchived version object to each document
+            for doc in documents:
+                if hasattr(doc, 'latest_unarchived_version_id') and doc.latest_unarchived_version_id:
+                    doc.display_version = version_map.get(str(doc.id))
+                else:
+                    doc.display_version = doc.latest_version
+        except Exception as e:
+            logger.error(f"Error processing document versions: {str(e)}")
+            # Continue without version processing if there's an error
+        
+        # Process recent document versions
+        try:
+            # Do the same for recent documents
+            recent_document_ids = [doc.id for doc in recent_documents]
+            recent_version_map = {
+                str(v.document_id): v 
+                for v in DocumentVersion.objects.filter(
+                    document_id__in=recent_document_ids,
+                    id__in=[doc.latest_unarchived_version_id for doc in recent_documents if doc.latest_unarchived_version_id]
+                )
+            }
+            
+            for doc in recent_documents:
+                if hasattr(doc, 'latest_unarchived_version_id') and doc.latest_unarchived_version_id:
+                    doc.display_version = recent_version_map.get(str(doc.id))
+                else:
+                    doc.display_version = doc.latest_version
+        except Exception as e:
+            logger.error(f"Error processing recent document versions: {str(e)}")
+            # Continue without processing recent document versions if there's an error
+        
+        # Render the template
+        try:
+            return render(request, 'dataroom/main.html', {
+                'dataroom': dataroom,
+                'documents': documents,
+                'recent_documents': recent_documents,
+                'breadcrumbs': breadcrumbs,
+                'current_path': current_path,
+                'current_folder': parent_folder,
+                'parent_folder': parent_folder,
+                'can_modify_documents': has_modify_permission
+            })
+        except Exception as e:
+            logger.error(f"Error rendering dataroom template: {str(e)}")
+            messages.error(request, 'Error displaying dataroom')
+            return redirect('home')
+    
+    except Exception as e:
+        # Catch-all for any uncaught exceptions
+        logger.exception(f"Unexpected error in folder_view: {str(e)}")
+        messages.error(request, 'An unexpected error occurred while loading the folder')
+        return redirect('home')
+
+@require_POST
+@login_required
+def bulk_archive(request):
+    try:
+        data = json.loads(request.body)
+        document_ids = data.get('document_ids', [])
+        
+        # Get active business profile from session
+        active_profile_id = request.session.get('active_business_profile_id')
+        if not active_profile_id:
+            return JsonResponse({'success': False, 'error': 'No active business profile'})
+            
+        user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+            id=active_profile_id,
+            user=request.user
+        ).first()
+        
+        if not user_business_profile:
+            return JsonResponse({'success': False, 'error': 'Invalid business profile'})
+        
+        # Get documents that user has access to
+        documents = Document.objects.filter(
+            id__in=document_ids,
+            dataroom__business_profile=user_business_profile.business_profile
+        )
+        
+        # Archive documents and their versions
+        for document in documents:
+            document.archived = True
+            document.archived_at = timezone.now()
+            document.archived_by = request.user
+            document.save()
+            
+            # Archive all versions of the document
+            document.versions.all().update(archived=True)
+            
+            # Remove from favorites
+            Favorite.objects.filter(document=document).delete()
+        
+        return JsonResponse({'success': True})
+    except Exception as e:
+        logger.error(f"Error in bulk_archive: {str(e)}")
+        return JsonResponse({'success': False, 'error': str(e)})
+
+@require_POST
+@login_required
+def bulk_toggle_favorite(request):
+    try:
+        data = json.loads(request.body)
+        document_ids = data.get('document_ids', [])
+        is_favorite = data.get('is_favorite', False)
+        
+        # Get active business profile from session
+        active_profile_id = request.session.get('active_business_profile_id')
+        if not active_profile_id:
+            return JsonResponse({'success': False, 'error': 'No active business profile'})
+            
+        user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+            id=active_profile_id,
+            user=request.user
+        ).first()
+        
+        if not user_business_profile:
+            return JsonResponse({'success': False, 'error': 'Invalid business profile'})
+        
+        # Get documents that user has access to, excluding folders
+        documents = Document.objects.filter(
+            id__in=document_ids,
+            dataroom__business_profile=user_business_profile.business_profile,
+            is_folder=False  # Exclude folders
+        )
+        
+        # Check if any folders were attempted to be favorited
+        folder_count = Document.objects.filter(
+            id__in=document_ids,
+            is_folder=True
+        ).count()
+        
+        if folder_count > 0:
+            return JsonResponse({
+                'success': False, 
+                'error': 'Folders cannot be marked as favorites. Please select only documents.'
+            })
+        
+        if not documents.exists():
+            return JsonResponse({
+                'success': False,
+                'error': 'No valid documents selected for favorite action'
+            })
+        
+        # Toggle favorites
+        if is_favorite:
+            # Add to favorites
+            for document in documents:
+                Favorite.objects.get_or_create(
+                    user=request.user,
+                    document=document
+                )
+        else:
+            # Remove from favorites
+            Favorite.objects.filter(
+                user=request.user,
+                document__in=documents
+            ).delete()
+        
+        return JsonResponse({'success': True})
+    except Exception as e:
+        logger.error(f"Error in bulk_toggle_favorite: {str(e)}")
+        return JsonResponse({'success': False, 'error': str(e)})

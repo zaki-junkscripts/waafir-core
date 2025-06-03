@@ -1,28 +1,60 @@
+{% load static %}
 <!-- File List Section -->
-<div class="card">
-    {% include 'dataroom/partials/file_search.html' %}
+<div class="card">    
+    <!-- Bulk Actions Toolbar - Initially Hidden -->
+    <div id="bulk-actions-toolbar" class="card-body border-bottom d-none">
+        <div class="d-flex align-items-center">
+            <div class="me-3">
+                <span class="selected-count">0</span> items selected
+            </div>
+            <button class="btn btn-sm btn-danger me-2" onclick="bulkArchive()">
+                <i class="bi bi-archive"></i> Archive
+            </button>
+            <button class="btn btn-sm btn-outline-warning" onclick="bulkToggleFavorite()">
+                <i class="bi bi-star"></i> Toggle Favorite
+            </button>
+        </div>
+    </div>
+
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover mb-0 file-list-table">
                 <thead class="bg-light">
                     <tr>
-                        <th class="border-0 ps-4" style="width: 40%;">Name</th>
-                        <th class="border-0" style="width: 15%;">Type</th>
-                        <th class="border-0" style="width: 15%;">Size</th>
-                        <th class="border-0" style="width: 15%;">Modified</th>
+                        <th class="border-0 ps-4" style="width: 3%;">
+                            <input type="checkbox" class="form-check-input" id="select-all">
+                        </th>
+                        <th class="border-0" style="width: 42%;">
+                            <a href="#" class="text-dark text-decoration-none" onclick="sortTable('name', event)">
+                                Name <i class="bi bi-arrow-down-up"></i>
+                            </a>
+                        </th>
+                        <th class="border-0" style="width: 20%;">
+                            <a href="#" class="text-dark text-decoration-none" onclick="sortTable('size', event)">
+                                Size <i class="bi bi-arrow-down-up"></i>
+                            </a>
+                        </th>
+                        <th class="border-0" style="width: 20%;">
+                            <a href="#" class="text-dark text-decoration-none" onclick="sortTable('modified', event)">
+                                Modified <i class="bi bi-arrow-down-up"></i>
+                            </a>
+                        </th>
                         <th class="border-0 text-end pe-4" style="width: 15%;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for doc in documents %}
-                    <tr>
+                    <tr {% if not doc.is_folder %}ondblclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
+                        <td class="ps-4">
+                            <input type="checkbox" class="form-check-input item-checkbox" data-id="{{ doc.id }}" data-is-favorite="{{ doc.is_favorite|yesno:'true,false' }}">
+                        </td>
                         <td class="ps-4">
                             <div class="d-flex align-items-center">
                                 <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px;">
                                     <i class="bi {{ doc.icon_class }}" style="font-size: 18px;"></i>
                                 </div>
                                 {% if doc.is_folder %}
-                                <a href="?path={{ doc.document_path }}" class="text-decoration-none ms-3">
+                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-3">
                                     <div>
                                         <span class="fw-medium text-dark">{{ doc.document_name }}</span>
                                         <div class="small text-muted">{{ doc.active_children_count }} item{{ doc.active_children_count|pluralize }}</div>
@@ -35,15 +67,6 @@
                                 </div>
                                 {% endif %}
                             </div>
-                        </td>
-                        <td>
-                            <span class="badge rounded-pill bg-light text-dark border">
-                                {% if doc.is_folder %}
-                                Folder
-                                {% else %}
-                                {{ doc.document_type }}
-                                {% endif %}
-                            </span>
                         </td>
                         <td>
                             {% if not doc.is_folder %}
@@ -82,15 +105,6 @@
                                         title="{% if doc.is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}">
                                     <i class="bi {% if doc.is_favorite %}bi-star-fill text-warning{% else %}bi-star{% endif %}" style="font-size: 14px;"></i>
                                 </button>
-                                {% if can_modify_documents %}
-                                <button onclick="showShareModal('{{ doc.id }}', '{{ doc.document_name }}')" 
-                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                        style="width: 32px; height: 32px;"
-                                        data-bs-toggle="tooltip" 
-                                        title="Share document">
-                                    <i class="bi bi-share" style="font-size: 14px;"></i>
-                                </button>
-                                {% endif %}
                                 {% endif %}
                                 
                                 {% if can_modify_documents %}
@@ -114,7 +128,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="5" class="text-center py-5">
+                        <td colspan="4" class="text-center py-5">
                             <div class="text-muted">
                                 <i class="bi bi-folder-x display-4 mb-3"></i>
                                 <p class="mb-0">No files found</p>
@@ -128,3 +142,6 @@
         </div>
     </div>
 </div> 
+
+<!-- Include file list JavaScript -->
+<script src="{% static 'js/dataroom/file-list.js' %}"></script> 

@@ -52,16 +52,28 @@
                         <table class="table table-hover align-middle mb-0 file-list-table">
                             <thead class="bg-light">
                                 <tr>
-                                    <th class="border-0 ps-4" style="width: 40%;">Name</th>
+                                    <th class="border-0 ps-4" style="width: 42%;">
+                                        <a href="#" class="text-dark text-decoration-none" onclick="sortTable('name', event)">
+                                            Name <i class="bi bi-arrow-down-up"></i>
+                                        </a>
+                                    </th>
                                     <th class="border-0" style="width: 15%;">Type</th>
-                                    <th class="border-0" style="width: 15%;">Size</th>
-                                    <th class="border-0" style="width: 15%;">Modified</th>
+                                    <th class="border-0" style="width: 15%;">
+                                        <a href="#" class="text-dark text-decoration-none" onclick="sortTable('size', event)">
+                                            Size <i class="bi bi-arrow-down-up"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0" style="width: 15%;">
+                                        <a href="#" class="text-dark text-decoration-none" onclick="sortTable('modified', event)">
+                                            Modified <i class="bi bi-arrow-down-up"></i>
+                                        </a>
+                                    </th>
                                     <th class="border-0 text-end pe-4" style="width: 15%;">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for doc in documents %}
-                                <tr>
+                                <tr {% if not doc.is_folder %}ondblclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
                                     <td class="ps-4">
                                         <div class="d-flex align-items-center">
                                             <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px;">
@@ -69,7 +81,7 @@
                                             </div>
                                             <div class="ms-3">
                                                 <span class="fw-medium text-dark">{{ doc.document_name }}</span>
-                                                <div class="small text-muted">{{ doc.document_type|slice:"12:" }}</div>
+                                                <div class="small text-muted">{{ doc.document_type }}</div>
                                             </div>
                                         </div>
                                     </td>
@@ -96,7 +108,7 @@
                                                 <i class="bi bi-clock-history" style="font-size: 14px;"></i>
                                             </button>
                                             <button onclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')"
-                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
+                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
                                                     style="width: 32px; height: 32px;"
                                                     data-bs-toggle="tooltip"
                                                     title="Open in new page">
@@ -147,6 +159,9 @@
 {% block extra_js %}
 <!-- Load our dataroom script -->
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+
+<!-- Load table sorting functionality -->
+<script src="{% static 'assets/js/dataroom/table-sort.js' %}"></script>
 
 <script>
 // Add handler to reload the page if all favorites are removed

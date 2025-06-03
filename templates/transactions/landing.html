@@ -168,7 +168,11 @@
                         <tbody>
                             {% for transaction in recent_transactions %}
                             <tr>
-                                <td>{{ transaction.startup.company_name }}</td>
+                                <td>
+                                    <a href="{% url 'transaction-detail' transaction.id %}" class="text-decoration-none">
+                                        {{ transaction.startup.company_name }}
+                                    </a>
+                                </td>
                                 <td>
                                     <span class="badge transaction-type-badge">
                                         {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
