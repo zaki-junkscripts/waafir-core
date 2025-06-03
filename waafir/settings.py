@@ -37,6 +37,24 @@ DEBUG = True
 # Get ALLOWED_HOSTS from environment variable
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
 
+# CSRF Settings
+CSRF_COOKIE_SECURE = True  # Only send cookie over HTTPS
+CSRF_COOKIE_HTTPONLY = False  # Allow JavaScript to access the cookie
+CSRF_COOKIE_SAMESITE = 'Lax'  # Prevents CSRF in modern browsers
+CSRF_COOKIE_AGE = 6 * 60 * 60  # 2 hours in seconds, matching session age
+CSRF_USE_SESSIONS = False  # Store CSRF token in cookie instead of session
+CSRF_FAILURE_VIEW = 'django.views.csrf.csrf_failure'
+
+# Session Settings
+SESSION_COOKIE_AGE = 6 * 60 * 60  # 2 hours in seconds
+SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
+
+# Two-Factor Authentication Settings
+TWO_FACTOR_TIMEOUT = 10 * 60  # 10 minutes in seconds
+
 # Add a location for the templates folder
 TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 

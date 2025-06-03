@@ -1,11 +1,13 @@
 from django.shortcuts import render, redirect
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from django.utils.translation import gettext_lazy as _
 from core.models.otp_code import OTPCode
 from core.views.twofactor import send_otp_email, resend_otp
+from django.utils import timezone
+from django.conf import settings
 import logging
 
 logger = logging.getLogger(__name__)
@@ -70,6 +72,23 @@ def admin_2fa(request):
     if not request.user.is_authenticated or not (request.user.is_staff or request.user.is_superuser):
         return redirect('admin_login')
     
+    # Check if the 2FA page has expired
+    two_fa_start_time = request.session.get('2fa_start_time')
+    if two_fa_start_time:
+        current_time = timezone.now().timestamp()
+        elapsed_time = current_time - float(two_fa_start_time)
+        timeout = getattr(settings, 'TWO_FACTOR_TIMEOUT', 10 * 60)  # Default 10 minutes
+        if elapsed_time > timeout:
+            # Clear session and redirect to login
+            logger.info("Admin 2FA View - 2FA page expired, redirecting to login")
+            request.session.flush()
+            logout(request)
+            messages.error(request, _('Two-factor authentication session expired. Please login again.'))
+            return redirect('admin_login')
+    else:
+        # Set the start time when first accessing 2FA page
+        request.session['2fa_start_time'] = timezone.now().timestamp()
+    
     # If 2FA is not enabled for this user, redirect to admin
     if not request.user.two_factor_enabled:
         request.session['2fa_verified'] = True
@@ -107,6 +126,10 @@ def admin_2fa(request):
             otp.is_used = True
             otp.save()
             request.session['2fa_verified'] = True
+            
+            # Clear 2FA timeout on successful verification
+            if '2fa_start_time' in request.session:
+                del request.session['2fa_start_time']
             
             # Get the next URL from session
             next_url = request.session.get('admin_next', 'admin:index')
