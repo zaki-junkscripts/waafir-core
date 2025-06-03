@@ -87,6 +87,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.TwoFactorMiddleware",
     "core.middleware.OnboardingMiddleware",
+    "core.middleware.AdminRestrictionMiddleware",
     "auditlog.middleware.AuditlogMiddleware",
 ]
 
