@@ -44,63 +44,169 @@
         </div>
     </div>
 
-    <!-- Include Dataroom-specific header -->
-    {% include 'dataroom/partials/header.html' %}
-    {% include 'dataroom/partials/actions_bar.html' %}
-    {% include 'dataroom/partials/recent_documents.html' %}
-
-    <!-- Storage Usage Indicator -->
-    <div class="card mb-3">
-        <div class="card-body">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <h6 class="mb-0">Storage Usage</h6>
-                
-                <!-- Display current usage vs limit -->
-                <span class="text-secondary small storage-usage-display">{{ dataroom.used_storage_gb }} / {{ dataroom.storage_limit_gb }}</span>
+    <!-- Page Header with Actions -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h4 class="mb-0 fw-semibold">Dataroom</h4>
+                            <!-- Breadcrumb Navigation -->
+                            <nav aria-label="breadcrumb" class="mt-2">
+                                <ol class="breadcrumb mb-0">
+                                    {% for name, path in breadcrumbs %}
+                                    <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
+                                        {% if not forloop.last %}
+                                            {% if forloop.first %}
+                                            <a href="/dataroom/" class="text-decoration-none">Root</a>
+                                            {% else %}
+                                            <a href="{{ path }}" class="text-decoration-none">{{ name }}</a>
+                                            {% endif %}
+                                        {% else %}
+                                            {{ name }}
+                                        {% endif %}
+                                    </li>
+                                    {% endfor %}
+                                </ol>
+                            </nav>
+                        </div>
+                        <div class="d-flex align-items-center gap-3">
+                            <!-- Storage usage -->
+                            <div style="min-width: 200px;">
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <small class="text-muted">Storage</small>
+                                    <small class="text-secondary storage-usage-display">{{ dataroom.used_storage_gb }} / {{ dataroom.storage_limit_gb }}</small>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    {% with percentage=dataroom.storage_percentage|floatformat:1 %}
+                                        {% if percentage < 70 %}
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                        {% elif percentage < 90 %}
+                                        <div class="progress-bar bg-warning" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                        {% else %}
+                                        <div class="progress-bar bg-danger" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                        {% endif %}
+                                    {% endwith %}
+                                </div>
+                            </div>
+                            <!-- Action buttons -->
+                            <div class="d-flex gap-2">
+                                {% if can_modify_documents %}
+                                <button type="button" 
+                                        onclick="showCreateFolderModal()" 
+                                        class="btn btn-primary d-flex align-items-center px-4 py-2" 
+                                        style="height: 40px;"
+                                        data-bs-toggle="tooltip" 
+                                        title="Create a new folder">
+                                    <i class="bi bi-folder-plus me-2" style="font-size: 18px;"></i>
+                                    <span class="fw-medium">New Folder</span>
+                                </button>
+                                <button type="button" 
+                                        onclick="showUploadModal()"
+                                        class="btn btn-success d-flex align-items-center px-4 py-2" 
+                                        style="height: 40px;"
+                                        data-bs-toggle="tooltip" 
+                                        title="Upload files or folders">
+                                    <i class="bi bi-cloud-upload me-2" style="font-size: 18px;"></i>
+                                    <span class="fw-medium">Upload</span>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="progress" style="height: 10px;">
-                {% with percentage=dataroom.storage_percentage|floatformat:1 %}
-                    {% if percentage < 70 %}
-                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
-                    {% elif percentage < 90 %}
-                    <div class="progress-bar bg-warning" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
-                    {% else %}
-                    <div class="progress-bar bg-danger" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
-                    {% endif %}
-                {% endwith %}
-            </div>
-            <div class="mt-1 text-end">
-                <small class="text-muted storage-percentage">
-                    {% if dataroom.storage_percentage < 0.1 %}
-                        Less than 0.1% used
-                    {% else %}
-                        {{ dataroom.storage_percentage|floatformat:1 }}% used
-                    {% endif %}
-                </small>
-            </div>
-            
-            {% if dataroom.storage_percentage > 80 %}
-            <div class="alert alert-warning mt-2 mb-0">
-                <i class="bx bx-error-circle me-1"></i>
-                Your dataroom is getting full. Please consider deleting unused files or contact your administrator to increase your storage limit.
-            </div>
-            {% endif %}
         </div>
     </div>
 
+    <!-- Recent Documents and Search -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    {% include 'dataroom/partials/file_search.html' %}
+                    {% if recent_documents %}
+                    <div class="mt-3">
+                        <h6 class="fw-semibold mb-3">
+                            <i class="bi bi-clock-history me-2"></i>
+                            Recent Documents
+                        </h6>
+                        <div class="d-flex flex-wrap gap-3">
+                            {% for doc in recent_documents %}
+                            <a href="#" 
+                               onclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')"
+                               class="text-decoration-none">
+                                <div class="d-flex align-items-center p-2 rounded-3 bg-light" style="min-width: 200px;">
+                                    <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-2" 
+                                         style="width: 32px; height: 32px;">
+                                        <i class="bi {{ doc.icon_class }}" style="font-size: 16px;"></i>
+                                    </div>
+                                    <div class="text-truncate">
+                                        <div class="text-dark text-truncate" style="max-width: 150px;">{{ doc.document_name }}</div>
+                                        <small class="text-muted">{{ doc.updated_at|timesince }} ago</small>
+                                    </div>
+                                </div>
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- File List -->
     {% include 'dataroom/partials/file_list.html' %}
 
     {% if documents %}
-        <div class="documents-list">
-            <!-- Your documents listing code here -->
-        </div>
         {% include 'dataroom/includes/pagination.html' %}
-    {% else %}
-        <p>No documents found.</p>
     {% endif %}
 </div>
 
-<!-- Include Modals -->
+<!-- Upload Modal -->
+<div class="modal fade" id="upload-modal" tabindex="-1" aria-labelledby="upload-modal-label" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold" id="upload-modal-label">Upload Files</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <!-- Upload options -->
+                <div class="d-flex gap-2 mb-4">
+                    <button type="button" 
+                            class="btn btn-outline-dark flex-grow-1 py-2 upload-trigger"
+                            style="border-radius: 8px;">
+                        <i class="bi bi-file-earmark-arrow-up me-2"></i>
+                        Upload Files
+                    </button>
+                    <button type="button" 
+                            class="btn btn-outline-dark flex-grow-1 py-2 upload-folder-trigger"
+                            style="border-radius: 8px;">
+                        <i class="bi bi-folder-plus me-2"></i>
+                        Upload Folder
+                    </button>
+                </div>
+
+                <!-- Drag & Drop zone -->
+                <div id="dropzone" class="dropzone">
+                    <div class="dropzone-message">
+                        <i class="bi bi-cloud-arrow-up-fill text-primary" style="font-size: 48px;"></i>
+                        <h6 class="mt-3 mb-1">Drop files here to upload</h6>
+                        <p class="text-muted small mb-0">or use the buttons above</p>
+                    </div>
+                </div>
+
+                <input type="file" id="file-upload-input" data-file-input class="d-none" multiple accept="*/*">
+                <input type="file" id="folder-upload-input" data-folder-input class="d-none" webkitdirectory directory multiple>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Include other Modals -->
 {% include 'dataroom/modals/create_folder.html' %}
 {% include 'dataroom/modals/version_description.html' %}
 {% include 'dataroom/modals/version_history.html' %}
@@ -124,22 +230,208 @@
         currentDocumentId: null,
         currentDocumentName: null
     };
-    console.log("Initializing currentUserId:", window.state.currentUserId);
+
+    // Initialize upload modal functionality
+    function showUploadModal() {
+        const modal = new bootstrap.Modal('#upload-modal');
+        modal.show();
+    }
+
+    // Function to handle file uploads
+    function uploadFiles(files) {
+        if (!files.length) return;
+
+        // Create FormData
+        const formData = new FormData();
+        
+        // Append each file with proper naming
+        Array.from(files).forEach(file => {
+            // Use the relative path for folder uploads, otherwise just the filename
+            const filepath = file.webkitRelativePath || file.name;
+            formData.append('files', file); // Changed from 'files[]' to 'files'
+        });
+
+        // Add current folder ID if available
+        const currentFolderId = document.querySelector('[name=current_folder_id]')?.value;
+        if (currentFolderId) {
+            formData.append('folder_id', currentFolderId);
+        }
+
+        // Add CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        formData.append('csrfmiddlewaretoken', csrfToken);
+
+        // Show upload progress container
+        $('#upload-progress-container').removeClass('d-none');
+        $('#upload-progress-list').empty(); // Clear previous uploads
+
+        // Create progress items
+        Array.from(files).forEach(file => {
+            const progressId = 'progress-' + Math.random().toString(36).substr(2, 9);
+            $('#upload-progress-list').append(`
+                <div class="upload-progress-item mb-3" id="${progressId}">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <small class="text-truncate">${file.webkitRelativePath || file.name}</small>
+                        <small class="progress-percentage">0%</small>
+                    </div>
+                    <div class="progress" style="height: 4px;">
+                        <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                    </div>
+                </div>
+            `);
+        });
+
+        // Send the upload request
+        $.ajax({
+            url: '/dataroom/upload/',  // Make sure this matches your Django URL pattern
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            xhr: function() {
+                const xhr = new window.XMLHttpRequest();
+                xhr.upload.addEventListener('progress', function(e) {
+                    if (e.lengthComputable) {
+                        const percent = Math.round((e.loaded / e.total) * 100);
+                        $('.upload-progress-item').each(function() {
+                            $(this).find('.progress-bar').css('width', percent + '%');
+                            $(this).find('.progress-percentage').text(percent + '%');
+                        });
+                    }
+                }, false);
+                return xhr;
+            },
+            success: function(response) {
+                if (response.success) {
+                    showNotification('Files uploaded successfully', 'success');
+                    setTimeout(() => {
+                        $('#upload-progress-container').addClass('d-none');
+                        $('#upload-progress-list').empty();
+                        window.location.reload();
+                    }, 1000);
+                } else {
+                    showNotification(response.error || 'Upload failed', 'error');
+                    $('#upload-progress-container').addClass('d-none');
+                    $('#upload-progress-list').empty();
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error('Upload error:', error);
+                showNotification('Upload failed: ' + (xhr.responseJSON?.error || error), 'error');
+                $('#upload-progress-container').addClass('d-none');
+                $('#upload-progress-list').empty();
+            }
+        });
+    }
+
+    // Initialize drag and drop functionality
+    $(document).ready(function() {
+        const dropzone = $('#dropzone');
+        const uploadModal = $('#upload-modal');
+
+        // Handle file input change
+        $('#file-upload-input, #folder-upload-input').on('change', function(e) {
+            e.preventDefault();
+            if (this.files.length > 0) {
+                // Close the modal
+                const modal = bootstrap.Modal.getInstance(uploadModal[0]);
+                if (modal) {
+                    modal.hide();
+                }
+                
+                // Upload the files
+                uploadFiles(this.files);
+            }
+        });
+
+        // Prevent default drag behaviors on modal
+        uploadModal[0].addEventListener('dragover', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        uploadModal[0].addEventListener('drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+
+        // Handle drop on dropzone
+        dropzone[0].addEventListener('drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                // Close the modal
+                const modal = bootstrap.Modal.getInstance(uploadModal[0]);
+                if (modal) {
+                    modal.hide();
+                }
+                
+                // Upload the files
+                uploadFiles(files);
+            }
+            
+            dropzone.removeClass('drag-active');
+        });
+
+        // Visual feedback for drag and drop
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropzone[0].addEventListener(eventName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.addClass('drag-active');
+            }, false);
+
+            // Also handle events on the modal
+            uploadModal[0].addEventListener(eventName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.addClass('drag-active');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropzone[0].addEventListener(eventName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.target === dropzone[0]) {
+                    dropzone.removeClass('drag-active');
+                }
+            }, false);
+
+            // Also handle events on the modal
+            uploadModal[0].addEventListener(eventName, function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.target === uploadModal[0]) {
+                    dropzone.removeClass('drag-active');
+                }
+            }, false);
+        });
+
+        // Initialize upload buttons
+        $('.upload-trigger').on('click', function(e) {
+            e.preventDefault();
+            $('#file-upload-input').click();
+        });
+
+        $('.upload-folder-trigger').on('click', function(e) {
+            e.preventDefault();
+            $('#folder-upload-input').click();
+        });
+    });
 
     // Function to update storage information
     function updateStorageInfo() {
         $.get(`/dataroom/storage-info/`)
             .done(function(data) {
-                // Update storage usage display
                 $('.storage-usage-display').text(`${data.used_storage} / ${data.storage_limit}`);
-                
-                // Update progress bar
                 const percentage = data.storage_percentage;
                 const progressBar = $('.progress-bar');
                 progressBar.css('width', `${percentage}%`);
                 progressBar.attr('aria-valuenow', percentage);
                 
-                // Update progress bar color
                 progressBar.removeClass('bg-success bg-warning bg-danger');
                 if (percentage < 70) {
                     progressBar.addClass('bg-success');
@@ -147,30 +439,6 @@
                     progressBar.addClass('bg-warning');
                 } else {
                     progressBar.addClass('bg-danger');
-                }
-                
-                // Update percentage text
-                let percentageText;
-                if (percentage < 0.1) {
-                    percentageText = 'Less than 0.1% used';
-                } else {
-                    percentageText = `${percentage.toFixed(1)}% used`;
-                }
-                $('.storage-percentage').text(percentageText);
-                
-                // Show warning if storage is getting full
-                const warningAlert = $('.storage-warning');
-                if (percentage > 80) {
-                    if (warningAlert.length === 0) {
-                        $('.card-body').append(`
-                            <div class="alert alert-warning mt-2 mb-0 storage-warning">
-                                <i class="bx bx-error-circle me-1"></i>
-                                Your dataroom is getting full. Please consider deleting unused files or contact your administrator to increase your storage limit.
-                            </div>
-                        `);
-                    }
-                } else {
-                    warningAlert.remove();
                 }
             })
             .fail(function() {
@@ -183,23 +451,17 @@
         updateStorageInfo();
     });
 
+    // Document review functionality
     window.showDocumentReview = function(documentId, documentName) {
         state.currentDocumentId = documentId;
         const modal = new bootstrap.Modal('#document-review-modal');
-        
-        // Update modal title
         $('.document-name').text(documentName);
-        
-        // Show modal
         modal.show();
         
-        // Load document details
         $.get(`/dataroom/document/${documentId}/details/`)
             .done(function(data) {
                 $('.version-number').text(data.version);
                 $('.last-modified').text(new Date(data.last_modified).toLocaleString());
-                
-                // Load document preview based on type
                 loadDocumentPreview(data.preview_url, data.document_type);
             })
             .fail(function() {
@@ -213,7 +475,7 @@
         }
     };
 
-    // Add rename functionality
+    // Rename functionality
     window.showRenameModal = function(itemId, currentName) {
         $('#rename-item-id').val(itemId);
         $('#new-name').val(currentName);
@@ -268,23 +530,43 @@
 
 {% block extra_js_bottom %}
 <style>
-/* Custom scrollbar styles */
-.custom-scrollbar::-webkit-scrollbar {
-    width: 8px;
+/* Dropzone styles */
+.dropzone {
+    border: 1px dashed #dee2e6;
+    border-radius: 8px;
+    background-color: #f8f9fa;
+    transition: all 0.2s ease;
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-    background: #f1f1f1;
-    border-radius: 4px;
+.dropzone:hover, .dropzone.drag-active {
+    border-color: var(--bs-primary);
+    background-color: rgba(var(--bs-primary-rgb), 0.03);
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #ccc;
-    border-radius: 4px;
+.dropzone-message {
+    text-align: center;
+    color: #6c757d;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #999;
+/* Modal styles */
+.modal-content {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+.modal-header .btn-close {
+    background-size: 10px;
+    opacity: 0.5;
+}
+
+.modal-header .btn-close:hover {
+    opacity: 1;
 }
 
 /* Shake animation for toast alerts */
