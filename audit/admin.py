@@ -1,8 +1,13 @@
 from django.contrib import admin
 from auditlog.models import LogEntry
 from .admin_filters import ActionFilter, ResourceTypeFilter, DateRangeFilter
+from .models import LogEntryMaskedEmail
 import sys
 import json
+from django.utils.html import format_html
+
+# Register the LogEntryMaskedEmail model
+admin.site.register(LogEntryMaskedEmail)
 
 # We need to monkey patch the admin if it's already registered
 from auditlog.admin import LogEntryAdmin as DefaultLogEntryAdmin
@@ -16,8 +21,8 @@ DefaultLogEntryAdmin.list_filter = [
     ResourceTypeFilter,
     ('timestamp', DateRangeFilter)
 ]
-DefaultLogEntryAdmin.list_display = ['timestamp', 'resource_type', 'get_action_display', 'actor', 'get_changes_display']
-DefaultLogEntryAdmin.search_fields = ['actor__email', 'changes', 'object_repr']
+DefaultLogEntryAdmin.list_display = ['timestamp', 'resource_type', 'get_action_display', 'get_actor_with_email', 'get_changes_display']
+DefaultLogEntryAdmin.search_fields = ['actor__email', 'changes', 'object_repr', 'masked_email_info__masked_email', 'masked_email_info__user_name']
 DefaultLogEntryAdmin.date_hierarchy = 'timestamp'
 DefaultLogEntryAdmin.list_per_page = 20
 
@@ -41,6 +46,28 @@ def get_action_display(self, obj):
     return str(obj.action)
 get_action_display.short_description = "Action"
 DefaultLogEntryAdmin.get_action_display = get_action_display
+
+def get_actor_with_email(self, obj):
+    """
+    Display actor name with masked email in brackets
+    """
+    try:
+        masked_info = obj.masked_email_info
+    
+        if masked_info.user_name and masked_info.masked_email:
+            return format_html('{} <span style="color: #666;">({})</span>', 
+                             masked_info.user_name, 
+                             masked_info.masked_email)
+        elif masked_info.masked_email:
+            return format_html('<span style="color: #666;">{}</span>', 
+                             masked_info.masked_email)
+    except LogEntryMaskedEmail.DoesNotExist:
+        pass
+    
+    return "System (Automated Action)" if str(obj.actor) == "None" else str(obj.actor)
+
+get_actor_with_email.short_description = "Actor"
+DefaultLogEntryAdmin.get_actor_with_email = get_actor_with_email
 
 def get_changes_display(self, obj):
     """
