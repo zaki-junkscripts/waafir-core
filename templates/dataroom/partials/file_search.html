@@ -7,7 +7,8 @@
         <input type="text" 
                class="form-control border-0 bg-light ps-2 file-search"
                placeholder="Search files and folders..."
-               data-search-target=".file-list-table">
+               data-search-target=".file-list-table"
+               data-search-recursive="true">
         <button class="btn btn-light border-0 d-none clear-search" type="button">
             <i class="bi bi-x-lg"></i>
         </button>
@@ -33,6 +34,7 @@
 
                 const $clearBtn = $search.siblings('.clear-search');
                 const $table = $($search.data('search-target'));
+                const isRecursive = $search.data('search-recursive') === true;
                 
                 if (!$table.length) {
                     console.error('Target table not found:', $search.data('search-target'));
@@ -48,44 +50,175 @@
                     
                     // Remove any existing empty state first
                     $table.find('.empty-state').remove();
-                    
-                    $table.find('tbody tr:not(.empty-state)').each(function() {
-                        const $row = $(this);
-                        const fileName = $row.find('.fw-medium.text-dark').text().toLowerCase();
-                        const fileType = $row.find('.badge').text().toLowerCase();
-                        const size = $row.find('td:nth-child(3)').text().toLowerCase();
-                        const modified = $row.find('td:nth-child(4)').text().toLowerCase();
-                        
-                        if (searchText === '' || 
-                            fileName.includes(searchText) || 
-                            fileType.includes(searchText) ||
-                            size.includes(searchText) ||
-                            modified.includes(searchText)) {
-                            $row.show();
-                            hasResults = true;
-                        } else {
-                            $row.hide();
-                        }
-                    });
 
-                    // Handle empty state
-                    if (!hasResults && searchText) {
-                        $table.find('tbody').append(`
-                            <tr class="empty-state">
-                                <td colspan="5" class="text-center py-5">
-                                    <div class="text-muted">
-                                        <i class="bi bi-search display-4 d-block mb-3"></i>
-                                        <p class="mb-0">No files found matching "${searchText}"</p>
-                                        <small class="text-muted">Try a different search term</small>
-                                    </div>
-                                </td>
-                            </tr>
-                        `);
+                    // If search is empty, reload the original table content
+                    if (!searchText) {
+                        window.location.reload();
+                        return;
+                    }
+
+                    if (isRecursive && searchText.length >= 2) {
+                        // Perform server-side search for recursive results
+                        $.get(`/dataroom/search/?q=${encodeURIComponent(searchText)}`)
+                            .done(function(data) {
+                                if (data.error) {
+                                    console.error(data.error);
+                                    return;
+                                }
+
+                                // Clear existing table content
+                                const $tbody = $table.find('tbody');
+                                $tbody.empty();
+
+                                if (data.results.length > 0) {
+                                    data.results.forEach(function(item) {
+                                        const row = `
+                                            <tr ${!item.is_folder ? `ondblclick="window.open('/dataroom/document/${item.id}/preview/', '_blank')" style="cursor: pointer;"` : ''}>
+                                                <td class="ps-4">
+                                                    <input type="checkbox" class="form-check-input item-checkbox" data-id="${item.id}" data-is-favorite="${item.is_favorite ? 'true' : 'false'}">
+                                                </td>
+                                                <td class="ps-4">
+                                                    <div class="d-flex align-items-center">
+                                                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px;">
+                                                            <i class="bi ${item.icon_class}" style="font-size: 18px;"></i>
+                                                        </div>
+                                                        ${item.is_folder ? `
+                                                            <a href="/dataroom/folders/${item.id}/" class="text-decoration-none ms-3">
+                                                                <div>
+                                                                    <span class="fw-medium text-dark">${item.name}</span>
+                                                                    <div class="small text-muted">${item.children_count || 0} item${item.children_count !== 1 ? 's' : ''}</div>
+                                                                </div>
+                                                            </a>
+                                                        ` : `
+                                                            <div class="ms-3">
+                                                                <span class="fw-medium text-dark">${item.name}</span>
+                                                                <div class="small text-muted">${item.type}</div>
+                                                            </div>
+                                                        `}
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span class="text-muted">${item.size || '-'}</span>
+                                                </td>
+                                                <td>
+                                                    <span class="text-muted" title="${item.last_modified}">
+                                                        ${item.last_modified ? item.last_modified + ' ago' : '-'}
+                                                    </span>
+                                                </td>
+                                                <td class="text-end pe-4">
+                                                    <div class="btn-group">
+                                                        ${!item.is_folder ? `
+                                                            <button onclick="showVersionHistory('${item.id}')" 
+                                                                    class="btn btn-light d-flex align-items-center justify-content-center" 
+                                                                    style="width: 32px; height: 32px;"
+                                                                    data-bs-toggle="tooltip" 
+                                                                    title="View version history">
+                                                                <i class="bi bi-clock-history" style="font-size: 14px;"></i>
+                                                            </button>
+                                                            <button onclick="window.open('/dataroom/document/${item.id}/preview/', '_blank')"
+                                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                                    style="width: 32px; height: 32px;"
+                                                                    data-bs-toggle="tooltip"
+                                                                    title="Open in new page">
+                                                                <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
+                                                            </button>
+                                                            <button onclick="toggleFavorite('${item.id}')" 
+                                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
+                                                                    style="width: 32px; height: 32px;"
+                                                                    data-document-id="${item.id}"
+                                                                    data-bs-toggle="tooltip" 
+                                                                    title="${item.is_favorite ? 'Remove from favorites' : 'Add to favorites'}">
+                                                                <i class="bi ${item.is_favorite ? 'bi-star-fill text-warning' : 'bi-star'}" style="font-size: 14px;"></i>
+                                                            </button>
+                                                        ` : ''}
+                                                        
+                                                        ${item.can_edit ? `
+                                                            <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                                    style="width: 32px; height: 32px;"
+                                                                    onclick="showRenameModal('${item.id}', '${item.name}')"
+                                                                    data-bs-toggle="tooltip" 
+                                                                    title="Rename">
+                                                                <i class="bi bi-pencil" style="font-size: 14px;"></i>
+                                                            </button>
+                                                            <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center delete-trigger"
+                                                                    style="width: 32px; height: 32px;"
+                                                                    data-item-id="${item.id}" 
+                                                                    data-bs-toggle="tooltip" 
+                                                                    title="Delete">
+                                                                <i class="bi bi-trash text-danger" style="font-size: 14px;"></i>
+                                                            </button>
+                                                        ` : ''}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        `;
+                                        $tbody.append(row);
+                                    });
+                                    hasResults = true;
+                                }
+
+                                if (!hasResults) {
+                                    $tbody.append(`
+                                        <tr class="empty-state">
+                                            <td colspan="5" class="text-center py-5">
+                                                <div class="text-muted">
+                                                    <i class="bi bi-search display-4 d-block mb-3"></i>
+                                                    <p class="mb-0">No files found matching "${searchText}"</p>
+                                                    <small class="text-muted">Try a different search term</small>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    `);
+                                }
+                            })
+                            .fail(function(error) {
+                                console.error('Search failed:', error);
+                            });
+                    } else {
+                        // Perform client-side filtering for current folder
+                        $table.find('tbody tr:not(.empty-state)').each(function() {
+                            const $row = $(this);
+                            const fileName = $row.find('.fw-medium.text-dark').text().toLowerCase();
+                            const filePath = $row.find('.text-muted.small').text().toLowerCase();
+                            const fileType = $row.find('.badge').text().toLowerCase();
+                            const size = $row.find('td:nth-child(3)').text().toLowerCase();
+                            const modified = $row.find('td:nth-child(4)').text().toLowerCase();
+                            
+                            if (searchText === '' || 
+                                fileName.includes(searchText) || 
+                                filePath.includes(searchText) ||
+                                fileType.includes(searchText) ||
+                                size.includes(searchText) ||
+                                modified.includes(searchText)) {
+                                $row.show();
+                                hasResults = true;
+                            } else {
+                                $row.hide();
+                            }
+                        });
+
+                        if (!hasResults && searchText) {
+                            $table.find('tbody').append(`
+                                <tr class="empty-state">
+                                    <td colspan="5" class="text-center py-5">
+                                        <div class="text-muted">
+                                            <i class="bi bi-search display-4 d-block mb-3"></i>
+                                            <p class="mb-0">No files found matching "${searchText}"</p>
+                                            <small class="text-muted">Try a different search term</small>
+                                        </div>
+                                    </td>
+                                </tr>
+                            `);
+                        }
                     }
                 }
 
-                // Search input event
-                $search.off('input').on('input', performSearch);
+                // Search input event with debounce
+                let searchTimeout;
+                $search.off('input').on('input', function() {
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(performSearch, 300);
+                });
 
                 // Clear search button
                 $clearBtn.off('click').on('click', function() {

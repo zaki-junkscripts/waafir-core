@@ -1333,17 +1333,29 @@ def search_documents(request):
     
     dataroom = user_business_profile.business_profile.dataroom
     
+    # Split query into terms for more precise searching
+    search_terms = query.lower().split()
+    
+    # Build complex Q object for searching
+    search_query = Q()
+    for term in search_terms:
+        term_query = (
+            Q(document_name__icontains=term) |
+            Q(document_path__icontains=term) |
+            Q(document_type__icontains=term) |
+            Q(parent__document_name__icontains=term)  # Search in parent folder names
+        )
+        search_query &= term_query  # Use AND between terms
+    
     # Search in document names, paths, and consider document type
     documents = Document.objects.filter(
-        Q(dataroom=dataroom) &
-        (
-            Q(document_name__icontains=query) |
-            Q(document_path__icontains=query) |
-            Q(document_type__icontains=query)
-        )
+        Q(dataroom=dataroom) & search_query
     ).select_related(
         'latest_version',
-        'owner'
+        'owner',
+        'parent'  # Include parent for showing full path
+    ).prefetch_related(
+        'children'  # Prefetch children for better performance
     ).annotate(
         is_favorite=Exists(
             Favorite.objects.filter(
@@ -1374,6 +1386,14 @@ def search_documents(request):
     # Get preview URLs for documents
     results = []
     for doc in documents:
+        # Build full path
+        path_parts = []
+        current = doc
+        while current:
+            path_parts.insert(0, current.document_name)
+            current = current.parent
+        full_path = ' / '.join(path_parts)
+        
         preview_url = None
         if doc.latest_version and not doc.is_folder:
             success, result = generate_presigned_url(
@@ -1387,7 +1407,7 @@ def search_documents(request):
         results.append({
             'id': str(doc.id),
             'name': doc.document_name,
-            'path': doc.document_path,
+            'path': full_path,
             'type': doc.document_type,
             'size': doc.size,
             'is_folder': doc.is_folder,
