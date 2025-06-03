@@ -140,6 +140,51 @@ class BusinessProfileAdmin(admin.ModelAdmin):
     # Enable autocomplete for the owner field
     autocomplete_fields = ['owner']
 
+    def get_deleted_objects(self, objs, request):
+        """
+        Hook for customizing the delete process for the admin site.
+        """
+        deletable_objects, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
+        
+        # For each organization being deleted
+        for obj in objs:
+            # Get all users associated with this business profile
+            users_to_check = set()
+            users_to_check.add(obj.owner)  # Add owner
+            for user_profile in obj.user_profiles.all():
+                users_to_check.add(user_profile.user)
+            
+            # Check each user
+            for user in users_to_check:
+                if not user.user_business_profiles.count() > 1:  # If user has only this organization
+                    # Add user to deletable objects
+                    deletable_objects.append(user)
+                    # Update model count
+                    if 'CustomUser' in model_count:
+                        model_count['Users'] += 1
+                    else:
+                        model_count['Users'] = 1
+
+        return deletable_objects, model_count, perms_needed, protected
+
+    def delete_model(self, request, obj):
+        # Get all users associated with this business profile
+        users_to_check = set()
+        # Add the owner to users to check
+        users_to_check.add(obj.owner)
+        for user_profile in obj.user_profiles.all():
+            users_to_check.add(user_profile.user)
+
+        # Delete the business profile first
+        super().delete_model(request, obj)
+
+        # Now check each user
+        for user in users_to_check:
+            # Check if user is linked to any other organizations
+            if not user.user_business_profiles.exists():
+                # If user is not linked to any other organizations, delete the user
+                user.delete()
+
 # Update the CustomUser admin
 class CustomUserWithBusinessAdmin(CustomUserAdmin):
     def get_queryset(self, request):
