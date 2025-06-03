@@ -1,0 +1,22 @@
+/* Override metismenu arrow direction */
+.metismenu .has-arrow:after {
+    transform: rotate(-135deg) translateY(-50%);
+    right: 15px;
+}
+
+.metismenu .has-arrow[aria-expanded=true]:after,
+.metismenu .mm-active>.has-arrow:after {
+    transform: rotate(-225deg) translateY(-50%);
+}
+
+/* RTL support */
+[dir=rtl] .metismenu .has-arrow:after {
+    right: auto;
+    left: 15px;
+    transform: rotate(45deg) translateY(-50%);
+}
+
+[dir=rtl] .metismenu .has-arrow[aria-expanded=true]:after,
+[dir=rtl] .metismenu .mm-active>.has-arrow:after {
+    transform: rotate(-45deg) translateY(-50%);
+} 
