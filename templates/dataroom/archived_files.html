@@ -40,9 +40,6 @@
                         <h4 class="mb-0 fw-semibold">
                             <i class="bi bi-archive-fill text-primary me-2"></i>
                             Archived Files
-                            {% if total_archived_count %}
-                                <span class="badge bg-secondary ms-2">{{ total_archived_count }}</span>
-                            {% endif %}
                         </h4>
                         <div class="d-flex gap-2">
                             <!-- View Mode Toggle -->
@@ -98,8 +95,26 @@
     <!-- Archived Files List -->
     <div class="card shadow-sm border-0">
         <div class="card-body p-0">
+            <!-- Add File Search Component -->
+            <div class="px-4 py-3 border-bottom">
+                <div class="input-group">
+                    <span class="input-group-text border-0 bg-light ps-3">
+                        <i class="bi bi-search text-muted"></i>
+                    </span>
+                    <input type="text" 
+                           class="form-control border-0 bg-light ps-2 file-search"
+                           placeholder="Search archived files and folders..."
+                           data-search-target=".file-list-table"
+                           data-search-recursive="true"
+                           data-view-mode="{{ view_mode }}">
+                    <button class="btn btn-light border-0 d-none clear-search" type="button">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </div>
+            
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-0 file-list-table">
                     <thead class="bg-light">
                         <tr>
                             <th class="border-0 ps-4" style="width: 35%;">Name</th>
@@ -116,7 +131,7 @@
                     <tbody>
                         {% if archived_documents %}
                             {% for document in archived_documents %}
-                                <tr style="height: 60px;" {% if not document.is_folder %}ondblclick="window.open('/dataroom/document/{{ document.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
+                                <tr {% if not document.is_folder %}ondblclick="window.open('/dataroom/document/{{ document.id }}/preview/', '_blank')"{% endif %} style="height: 60px;{% if not document.is_folder %} cursor: pointer;{% endif %}">
                                     <td class="ps-4">
                                         <div class="d-flex align-items-center">
                                             {% if document.is_folder %}
@@ -205,6 +220,7 @@
                                                    class="btn btn-light d-flex align-items-center justify-content-center"
                                                    data-bs-toggle="tooltip"
                                                    title="View Details"
+                                                   target="_blank"
                                                    style="width: 32px; height: 32px;">
                                                     <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
                                                 </a>
@@ -231,7 +247,7 @@
                             {% endfor %}
                         {% else %}
                             <tr>
-                                <td colspan="6" class="text-center py-5">
+                                <td colspan="{% if view_mode == 'flat' %}7{% else %}6{% endif %}" class="text-center py-5">
                                     <div class="text-muted">
                                         <i class="bi bi-archive fs-1 d-block mb-3"></i>
                                         <p class="mb-0">No archived items found in this folder</p>

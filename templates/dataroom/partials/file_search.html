@@ -18,6 +18,43 @@
 <!-- Add search script -->
 <script>
 (function() {
+    // Utility functions for formatting
+    function formatFileSize(bytes) {
+        if (!bytes || bytes === 0) return '-';
+        
+        const sizes = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        
+        if (i === 0) return bytes + ' ' + sizes[i];
+        return (bytes / Math.pow(1024, i)).toFixed(1) + ' ' + sizes[i];
+    }
+    
+    function formatTimeSince(isoString) {
+        if (!isoString) return '-';
+        
+        const date = new Date(isoString);
+        const now = new Date();
+        const diffInSeconds = Math.floor((now - date) / 1000);
+        
+        const intervals = [
+            { label: 'year', seconds: 31536000 },
+            { label: 'month', seconds: 2592000 },
+            { label: 'week', seconds: 604800 },
+            { label: 'day', seconds: 86400 },
+            { label: 'hour', seconds: 3600 },
+            { label: 'minute', seconds: 60 }
+        ];
+        
+        for (const interval of intervals) {
+            const count = Math.floor(diffInSeconds / interval.seconds);
+            if (count >= 1) {
+                return count === 1 ? `1 ${interval.label} ago` : `${count} ${interval.label}s ago`;
+            }
+        }
+        
+        return 'just now';
+    }
+
     // Wait for jQuery and DOM
     function initSearch() {
         if (typeof jQuery === 'undefined') {
@@ -98,11 +135,11 @@
                                                     </div>
                                                 </td>
                                                 <td>
-                                                    <span class="text-muted">${item.size || '-'}</span>
+                                                    <span class="text-muted">${formatFileSize(item.size)}</span>
                                                 </td>
                                                 <td>
                                                     <span class="text-muted" title="${item.last_modified}">
-                                                        ${item.last_modified ? item.last_modified + ' ago' : '-'}
+                                                        ${formatTimeSince(item.last_modified)}
                                                     </span>
                                                 </td>
                                                 <td class="text-end pe-4">
