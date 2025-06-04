@@ -375,6 +375,7 @@ urlpatterns = [
         path('document/<uuid:document_id>/revoke-access/<uuid:user_id>/', views.revoke_access, name='revoke_access'),
         path('document/<uuid:document_id>/update-access/', views.update_access_permissions, name='update_access_permissions'),
         path('search/', views.search_documents, name='search_documents'),
+        path('search-archived/', views.search_archived_documents, name='search_archived_documents'),
         path('document/<uuid:document_id>/move/', views.move_document, name='move_document'),
         path('folder/<uuid:folder_id>/move/', views.move_folder, name='move_folder'),
         path('document/<uuid:document_id>/rename/', views.rename_item, name='rename_item'),

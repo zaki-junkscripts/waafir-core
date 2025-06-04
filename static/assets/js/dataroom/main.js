@@ -470,79 +470,115 @@ $(function () {
   let uploadQueue = [];
   let activeUploads = 0;
 
-  // Process the files for upload
+  // Process files for upload
   function processFiles(files) {
     if (!files || !files.length) {
       console.log("[DEBUG] No files to process");
       return;
     }
 
-    // Reset folder ID cache at the start of a new upload session
-    window.folderIdCache = {};
-    console.log("[DEBUG] Folder ID cache initialized");
+    console.log("[DEBUG] Processing", files.length, "files");
 
-    // Convert FileList to Array and check if there are webkitRelativePath attributes
-    // If there are, this is a folder upload
-    const newFiles = Array.from(files);
+    // Show upload loading indicator
+    $("#upload-loading").removeClass("d-none");
     
-    // Check if this is a folder upload
-    const isFolderUpload = newFiles.some(file => 
-      file.webkitRelativePath || file.relativePath || (file.name && file.name.includes('/'))
-    );
-    
-    if (isFolderUpload) {
-      console.log("[DEBUG] Detected folder upload, processing as folder");
-      processFolderUpload(newFiles);
-      return;
-    }
-
-    // Calculate total size of files to be uploaded
-    const totalUploadSize = newFiles.reduce((sum, file) => sum + file.size, 0);
-    
-    // Check if upload would exceed storage limit
-    if (UPLOAD_CONFIG.STORAGE_LIMIT && 
-        (UPLOAD_CONFIG.USED_STORAGE + totalUploadSize) > UPLOAD_CONFIG.STORAGE_LIMIT) {
-      const remainingSpace = UPLOAD_CONFIG.STORAGE_LIMIT - UPLOAD_CONFIG.USED_STORAGE;
-      const remainingSpaceMB = Math.floor(remainingSpace / (1024 * 1024));
-      showNotification(
-        `Upload would exceed storage limit. Only ${remainingSpaceMB}MB of space remaining.`,
-        "error"
-      );
-      return;
-    }
-
-    // Check individual file sizes before adding to queue
-    const oversizedFiles = newFiles.filter(
-      (file) => file.size > UPLOAD_CONFIG.MAX_FILE_SIZE
-    );
-
-    if (oversizedFiles.length > 0) {
-      const maxSizeMB = UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024);
-      showNotification(
-        `One or more files were skipped for exceeding the ${maxSizeMB}MB size limit.`,
-        "error"
-      );
+    // Process files after a short delay to show loading state
+    setTimeout(() => {
+      // Add files to selected files map
+      Array.from(files).forEach(file => {
+        const id = Math.random().toString(36).substr(2, 9);
+        selectedFiles.set(id, file);
+      });
       
-      // Filter out oversized files
-      const validFiles = newFiles.filter(
-        (file) => file.size <= UPLOAD_CONFIG.MAX_FILE_SIZE
-      );
+      // Update file preview
+      updateFilePreview();
       
-      if (validFiles.length === 0) return;
+      // Hide loading indicator
+      $("#upload-loading").addClass("d-none");
       
-      // Continue with valid files only
-      uploadQueue = uploadQueue.concat(validFiles);
-    } else {
-      // All files are valid, add them to the queue
-      uploadQueue = uploadQueue.concat(newFiles);
-    }
-
-    // Show upload progress container - ensure it's visible
-    $("#upload-progress-container").removeClass("d-none").show();
-
-    // Start processing the upload queue
-    processUploadQueue();
+      // Show file preview section
+      $("#file-preview").removeClass("d-none");
+    }, 300);
   }
+
+  // Update file preview
+  function updateFilePreview() {
+    console.log("[DEBUG] Updating file preview");
+    const $fileList = $(".selected-files-list");
+    $fileList.empty();
+
+    if (selectedFiles.size === 0) {
+      $("#file-preview").addClass("d-none");
+      return;
+    }
+
+    selectedFiles.forEach((file, id) => {
+      const fileSize = formatFileSize(file.size);
+      const $fileEntry = $(`
+        <div class="file-entry p-2 border rounded mb-2">
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center flex-grow-1 me-3">
+              <i class="bi bi-file-earmark me-2"></i>
+              <div class="text-truncate">
+                <div class="text-truncate">${file.name}</div>
+                <small class="text-muted">${fileSize}</small>
+              </div>
+            </div>
+            <button type="button" class="btn btn-light btn-sm remove-file" data-file-id="${id}">
+              <i class="bi bi-x"></i>
+            </button>
+          </div>
+        </div>
+      `);
+
+      $fileList.append($fileEntry);
+    });
+
+    // Update file count
+    const count = selectedFiles.size;
+    $("#fileCountText").text(`${count} file${count !== 1 ? 's' : ''} selected`);
+    
+    // Enable/disable upload button
+    $("#start-upload").prop("disabled", count === 0);
+  }
+
+  // Format file size
+  function formatFileSize(bytes) {
+    if (bytes === 0) return "0 Bytes";
+    const k = 1024;
+    const sizes = ["Bytes", "KB", "MB", "GB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+  }
+
+  // Initialize selected files map
+  let selectedFiles = new Map();
+
+  // Handle remove file
+  $(document).on("click", ".remove-file", function() {
+    const fileId = $(this).data("file-id");
+    selectedFiles.delete(fileId);
+    updateFilePreview();
+  });
+
+  // Handle clear all
+  $("#clear-all").on("click", function() {
+    selectedFiles.clear();
+    updateFilePreview();
+    $("#file-upload-input, #folder-upload-input").val("");
+  });
+
+  // Handle start upload
+  $("#start-upload").on("click", function() {
+    if (selectedFiles.size > 0) {
+      const files = Array.from(selectedFiles.values());
+      uploadFiles(files);
+      const modal = bootstrap.Modal.getInstance($("#upload-modal")[0]);
+      if (modal) {
+        modal.hide();
+      }
+    }
+  });
 
   function processUploadQueue() {
     console.log("[DEBUG] processUploadQueue called. Queue size:", uploadQueue.length);
@@ -756,163 +792,6 @@ $(function () {
         showNotification("Failed to refresh document list");
       }
     });
-  }
-
-  // Function to update document list after loading
-  function updateDocumentList(documents) {
-    // Check if we have the table element
-    const tableBody = $('.document-list tbody');
-    if (tableBody.length === 0) return;
-    
-    // Clear existing rows
-    tableBody.empty();
-    
-    // Populate table with new data
-    if (!documents || documents.length === 0) {
-        tableBody.append(`
-            <tr>
-                <td colspan="6" class="text-center py-5">
-                    <div class="text-muted">
-                        <i class="bi bi-folder2-open display-1 mb-3"></i>
-                        <h5>This folder is empty</h5>
-                        <p>Upload files or create folders to get started</p>
-                    </div>
-                </td>
-            </tr>
-        `);
-        return;
-    }
-    
-    // Iterate through documents
-    documents.forEach(doc => {
-        // Don't display archived documents in the main view
-        if (doc.archived) return;
-        
-        // Variables for icon and styling
-        const isFolder = doc.is_folder || false;
-        const iconClass = doc.icon_class || {
-            bg: isFolder ? 'primary' : 'secondary',
-            icon: isFolder ? 'folder' : 'file-earmark'
-        };
-        
-        // Format date
-        const formattedDate = doc.last_modified ? timeSince(new Date(doc.last_modified)) : 'N/A';
-        
-        // Favorite star
-        const favoriteIcon = doc.is_favorite ? 
-            '<i class="bi bi-star-fill text-warning"></i>' : 
-            '<i class="bi bi-star"></i>';
-        
-        // Create row
-        const row = $(`
-            <tr data-id="${doc.id}" class="document-item ${isFolder ? 'folder-item' : 'file-item'}">
-                <td style="width: 45%;">
-                    <div class="d-flex align-items-center">
-                        <div class="rounded-circle bg-${iconClass.bg} bg-opacity-10 d-flex justify-content-center align-items-center" style="width: 40px; height: 40px;">
-                            <i class="bi bi-${iconClass.icon} text-${iconClass.bg}"></i>
-                        </div>
-                        <div class="ms-3">
-                            <div class="document-name fw-medium">${doc.name}</div>
-                            ${doc.version ? `<div class="small text-muted">Version ${doc.version}</div>` : ''}
-                        </div>
-                    </div>
-                </td>
-                <td style="width: 12%;">${isFolder ? `<span class="text-muted small">Folder</span>` : formatFileSize(doc.size || 0)}</td>
-                <td style="width: 18%;" class="text-muted small">${formattedDate}</td>
-                <td style="width: 15%;" class="text-muted small">${doc.owner || 'Unknown'}</td>
-                <td style="width: 5%;" class="text-center">
-                    <button class="btn btn-sm btn-link favorite-btn p-0" 
-                            data-document-id="${doc.id}" 
-                            onclick="toggleFavorite('${doc.id}')"
-                            data-bs-toggle="tooltip" 
-                            title="${doc.is_favorite ? 'Remove from favorites' : 'Add to favorites'}">
-                        ${favoriteIcon}
-                    </button>
-                </td>
-                <td style="width: 5%;" class="text-end">
-                    <div class="dropdown">
-                        <button class="btn btn-sm btn-outline-primary dropdown-toggle" 
-                                type="button" 
-                                id="dropdownMenuButton-${doc.id}" 
-                                data-bs-toggle="dropdown" 
-                                aria-expanded="false">
-                            Actions
-                        </button>
-                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton-${doc.id}">
-                            ${isFolder ? 
-                                `<li><a class="dropdown-item" href="#" onclick="navigateToFolder('${doc.path}', '${doc.id}')"><i class="bi bi-folder me-2"></i>Open</a></li>` : 
-                                `<li><a class="dropdown-item" href="/dataroom/document/${doc.id}/preview/"><i class="bi bi-eye me-2"></i>Preview</a></li>`
-                            }
-                            ${doc.can_download && !isFolder ? 
-                                `<li><a class="dropdown-item" href="#" onclick="downloadDocument('${doc.id}')"><i class="bi bi-download me-2"></i>Download</a></li>` : 
-                                ''
-                            }
-                            ${doc.can_edit || isFolder ? 
-                                `<li><a class="dropdown-item" href="#" onclick="showRenameModal('${doc.id}', '${doc.name.replace(/'/g, "\\'")}')"><i class="bi bi-pencil me-2"></i>Rename</a></li>` : 
-                                ''
-                            }
-                            ${!isFolder ? 
-                                `<li><a class="dropdown-item" href="#" onclick="showVersionHistory('${doc.id}')"><i class="bi bi-clock-history me-2"></i>Version History</a></li>` : 
-                                ''
-                            }
-                            ${doc.can_edit || isFolder ? 
-                                `<li><a class="dropdown-item" href="#" onclick="showMoveModal('${doc.id}', '${doc.name.replace(/'/g, "\\'")}')"><i class="bi bi-arrow-right me-2"></i>Move</a></li>` : 
-                                ''
-                            }
-                            ${doc.can_edit ? 
-                                `<li><a class="dropdown-item" href="#" onclick="showShareModal('${doc.id}', '${doc.name.replace(/'/g, "\\'")}')"><i class="bi bi-share me-2"></i>Share</a></li>` : 
-                                ''
-                            }
-                            ${doc.can_edit ? 
-                                `<li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item text-danger" href="#" onclick="showDeleteConfirmation('${doc.id}', '${doc.name.replace(/'/g, "\\'")}')"><i class="bi bi-archive me-2"></i>Archive</a></li>` : 
-                                ''
-                            }
-                        </ul>
-                    </div>
-                </td>
-            </tr>
-        `);
-        
-        // Make the name clickable
-        if (isFolder) {
-            row.find('.document-name').wrap(`<a href="#" onclick="navigateToFolder('${doc.path}', '${doc.id}')" class="text-decoration-none text-dark"></a>`);
-        } else {
-            row.find('.document-name').wrap(`<a href="/dataroom/document/${doc.id}/preview/" class="text-decoration-none text-dark"></a>`);
-        }
-        
-        // Add to table
-        tableBody.append(row);
-    });
-    
-    // Initialize tooltips
-    $('[data-bs-toggle="tooltip"]').tooltip();
-  }
-
-  // Utility function to format file size
-  function formatFileSize(bytes) {
-    if (bytes === 0) return "0 Bytes";
-    const k = 1024;
-    const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-  }
-
-  // Utility function to format time since
-  function timeSince(date) {
-    const seconds = Math.floor((new Date() - date) / 1000);
-    let interval = seconds / 31536000;
-
-    if (interval > 1) return Math.floor(interval) + " years";
-    interval = seconds / 2592000;
-    if (interval > 1) return Math.floor(interval) + " months";
-    interval = seconds / 86400;
-    if (interval > 1) return Math.floor(interval) + " days";
-    interval = seconds / 3600;
-    if (interval > 1) return Math.floor(interval) + " hours";
-    interval = seconds / 60;
-    if (interval > 1) return Math.floor(interval) + " minutes";
-    return Math.floor(seconds) + " seconds";
   }
 
   
@@ -1403,6 +1282,111 @@ $(function () {
     window.location.href = `/dataroom/version/${versionId}/download/`;
   };
 
+  // Show rename modal
+  window.showRenameModal = function (documentId, currentName) {
+    // Set the current name in the input field
+    document.getElementById('new-name').value = currentName;
+    // Store the document ID in the hidden field
+    document.getElementById('rename-item-id').value = documentId;
+    
+    // Show the modal
+    const modal = new bootstrap.Modal(document.getElementById('rename-modal'));
+    modal.show();
+    
+    // Focus on the input field and select the text (excluding extension if it's a file)
+    setTimeout(() => {
+      const input = document.getElementById('new-name');
+      input.focus();
+      
+      // If it's a file (has extension), select only the name part
+      const lastDotIndex = currentName.lastIndexOf('.');
+      if (lastDotIndex > 0) {
+        input.setSelectionRange(0, lastDotIndex);
+      } else {
+        input.select();
+      }
+    }, 100);
+  };
+
+  // Handle item renaming
+  window.renameItem = function () {
+    const documentId = document.getElementById('rename-item-id').value;
+    const newName = document.getElementById('new-name').value.trim();
+    
+    if (!newName) {
+      showNotification('Please enter a new name', 'error');
+      return;
+    }
+    
+    if (!documentId) {
+      showNotification('Document ID not found', 'error');
+      return;
+    }
+    
+    // Send rename request to server
+    $.ajax({
+      url: `/dataroom/document/${documentId}/rename/`,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken')
+      },
+      data: JSON.stringify({
+        new_name: newName
+      }),
+      success: function(data) {
+        // Server returns {id, name, path} on success
+        if (data.id && data.name) {
+          // Hide the modal
+          const modal = bootstrap.Modal.getInstance(document.getElementById('rename-modal'));
+          if (modal) {
+            modal.hide();
+          }
+          
+          // Show success notification
+          showNotification(`Item renamed to "${data.name}" successfully`, 'success');
+          
+          // Update the document name in the UI instead of full page reload
+          const documentRow = $(`tr[data-id="${documentId}"]`);
+          if (documentRow.length) {
+            // Update the name in the document list
+            documentRow.find('.fw-medium.text-dark').text(data.name);
+            
+            // Update any onclick handlers that reference the old name
+            documentRow.find('button[onclick*="showRenameModal"]').attr(
+              'onclick', 
+              `showRenameModal('${data.id}', '${data.name.replace(/'/g, "\\'")}')` 
+            );
+          }
+          
+          // If we can't find the row, fall back to page reload
+          if (documentRow.length === 0) {
+            setTimeout(() => window.location.reload(), 1000);
+          }
+        } else {
+          showNotification(data.error || 'Failed to rename item', 'error');
+        }
+      },
+      error: function(xhr) {
+        console.error('Error:', xhr);
+        let errorMessage = 'Failed to rename item';
+        
+        if (xhr.responseJSON && xhr.responseJSON.error) {
+          errorMessage = xhr.responseJSON.error;
+        } else if (xhr.responseText) {
+          try {
+            const response = JSON.parse(xhr.responseText);
+            errorMessage = response.error || errorMessage;
+          } catch (e) {
+            // If response is not JSON, use default message
+          }
+        }
+        
+        showNotification(errorMessage, 'error');
+      }
+    });
+  };
+
   // Delete functionality (now Archive)
   let itemToDelete = null;
   let deleteConfirmed = false;
@@ -1590,11 +1574,16 @@ $(function () {
       }
     });
 
-    // Initialize file upload triggers
-    $(".upload-trigger").on("click", handleFileUpload);
-    
-    // Initialize folder upload triggers
-    $(".upload-folder-trigger").on("click", handleFolderUpload);
+    // Initialize file upload triggers - make sure we only attach these once
+    if (!window.uploadHandlersInitialized) {
+      $(".upload-trigger").off("click").on("click", handleFileUpload);
+      
+      // Initialize folder upload triggers
+      $(".upload-folder-trigger").off("click").on("click", handleFolderUpload);
+      
+      // Mark as initialized to prevent multiple bindings
+      window.uploadHandlersInitialized = true;
+    }
 
     // Check for upload action parameter
     const urlParams = new URLSearchParams(window.location.search);
@@ -1620,824 +1609,139 @@ $(function () {
   // File Upload Functions
   window.handleFileUpload = function () {
     console.log("[DEBUG] handleFileUpload triggered");
-    $("#file-upload-input").trigger("click");
+    // Use the FileUploader from uploader.js instead of direct implementation
+    if (window.FileUploader && typeof window.FileUploader.showUploadModal === 'function') {
+      window.FileUploader.showUploadModal();
+    } else {
+      console.error("[DEBUG] FileUploader not available");
+      // Fallback to basic file input
+      $("#file-upload-input").trigger("click");
+    }
   };
 
   // Folder Upload Functions
   window.handleFolderUpload = function () {
     console.log("[DEBUG] handleFolderUpload triggered");
-    $("#folder-upload-input").trigger("click");
+    // Use the FileUploader from uploader.js if available
+    if (window.FileUploader && typeof window.FileUploader.showUploadModal === 'function') {
+      window.FileUploader.showUploadModal();
+      // After modal is shown, trigger the folder button
+      setTimeout(() => {
+        $(".upload-folder-trigger").trigger("click");
+      }, 100);
+    } else {
+      console.error("[DEBUG] FileUploader not available");
+      // Fallback to basic folder input
+      $("#folder-upload-input").trigger("click");
+    }
   };
 
   // Initialize file upload
   function initializeFileUpload() {
+    console.log("[DEBUG] Starting file upload initialization");
+    
+    // Initialize the FileUploader from uploader.js if available
+    if (window.FileUploader && typeof window.FileUploader.init === 'function') {
+      window.FileUploader.init();
+      console.log("[DEBUG] FileUploader initialized from uploader.js");
+      return; // Exit early as we're using the external uploader
+    }
+    
+    // Fallback implementation if FileUploader is not available
+    console.log("[DEBUG] Using fallback file upload implementation");
+    
     const $fileInput = $("#file-upload-input");
-    const $folderInput = $("#folder-upload-input");
+    const $uploadTrigger = $(".upload-trigger");
+    const $dropzone = $("#dropzone");
     
-    if (!$fileInput.length) {
-      console.error("File input element not found");
-      return;
-    }
-
-    console.log("[DEBUG] Initializing file upload handlers");
+    // Log element existence
+    console.log("[DEBUG] File input exists:", $fileInput.length > 0);
+    console.log("[DEBUG] Dropzone exists:", $dropzone.length > 0);
     
-    $fileInput.on("change", function (event) {
-      console.log("[DEBUG] File input change event triggered");
-      const files = event.target.files;
-      console.log("[DEBUG] Files selected:", files ? files.length : 0);
-      
-      if (files && files.length > 0) {
-        console.log("[DEBUG] Processing files for upload");
-        processFiles(files);
-        // Clear the input to allow uploading the same file again
-        $(this).val("");
-        console.log("[DEBUG] File input cleared");
-      }
+    // Remove any existing handlers first
+    console.log("[DEBUG] Removing existing event handlers");
+    $fileInput.off("change");
+    $(document).off("click", ".upload-trigger");
+    
+    // Set up click handlers using event delegation
+    console.log("[DEBUG] Setting up click handlers");
+    $(document).on("click", ".upload-trigger", function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      console.log("[DEBUG] Upload trigger clicked");
+      handleFileUpload();
     });
 
-    // Handle folder upload
-    $folderInput.on("change", function (event) {
-      console.log("[DEBUG] Folder input change event triggered");
-      const files = event.target.files;
-      console.log("[DEBUG] Files in folder:", files ? files.length : 0);
-      
-      if (files && files.length > 0) {
-        console.log("Processing folder upload");
-        processFolderUpload(files);
-        // Clear the input to allow uploading the same folder again
-        $(this).val("");
-        console.log("[DEBUG] Folder input cleared");
-      }
-    });
-  }
-
-  // Process folder upload
-  function processFolderUpload(files) {
-    if (!files || !files.length) {
-      showNotification("No files selected", "error");
-      return;
-    }
-
-    // Convert FileList to Array
-    let newFiles = Array.from(files);
-
-    // Calculate total size of files to be uploaded
-    const totalUploadSize = newFiles.reduce((sum, file) => sum + file.size, 0);
-    
-    // Check if upload would exceed storage limit
-    if (UPLOAD_CONFIG.STORAGE_LIMIT && 
-        (UPLOAD_CONFIG.USED_STORAGE + totalUploadSize) > UPLOAD_CONFIG.STORAGE_LIMIT) {
-      const remainingSpace = UPLOAD_CONFIG.STORAGE_LIMIT - UPLOAD_CONFIG.USED_STORAGE;
-      const remainingSpaceMB = Math.floor(remainingSpace / (1024 * 1024));
-      showNotification(
-        `Upload would exceed storage limit. Only ${remainingSpaceMB}MB of space remaining.`,
-        "error"
-      );
-      return;
-    }
-
-    // Check individual file sizes before adding to queue
-    const oversizedFiles = newFiles.filter(
-      (file) => file.size > UPLOAD_CONFIG.MAX_FILE_SIZE
-    );
-
-    if (oversizedFiles.length > 0) {
-      const maxSizeMB = UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024);
-      showNotification(
-        `One or more files were skipped for exceeding the ${maxSizeMB}MB size limit.`,
-        "error"
-      );
-      // Filter out oversized files
-      newFiles = newFiles.filter(
-        (file) => file.size <= UPLOAD_CONFIG.MAX_FILE_SIZE
-      );
-      if (newFiles.length === 0) return;
-    }
-    
-    // Create a map to store folder structure
-    const folderStructure = {};
-    
-    // Process each file to build folder structure
-    newFiles.forEach(file => {
-      // Get the relative path from the folder root
-      const relativePath = file.webkitRelativePath || file.relativePath || file.name;
-      
-      // Split the path into segments
-      const pathSegments = relativePath.split('/');
-      
-      // The last segment is the filename
-      const fileName = pathSegments.pop();
-      
-      // The rest is the folder path
-      const folderPath = pathSegments.join('/');
-      
-      // Add to folder structure
-      if (!folderStructure[folderPath]) {
-        folderStructure[folderPath] = [];
-      }
-      
-      // Add file to its folder
-      folderStructure[folderPath].push({
-        file: file,
-        name: fileName,
-        fullPath: relativePath
-      });
-    });
-
-    // Show upload progress container - ensure it's visible and not hidden
-    $("#upload-progress-container").removeClass("d-none").show();
-    
-    // Add a summary of what's being uploaded
-    const totalFiles = newFiles.length;
-    const totalFolders = Object.keys(folderStructure).length;
-    
-    $("#upload-progress-list").prepend(`
-      <div class="alert alert-info mb-3">
-        <div class="d-flex align-items-center">
-          <i class="bi bi-folder2-open me-2"></i>
-          <div>
-            <strong>Processing Folder Upload</strong>
-            <div>Processing ${totalFiles} file${totalFiles === 1 ? '' : 's'} across ${totalFolders} folder${totalFolders === 1 ? '' : 's'}</div>
-          </div>
-        </div>
-      </div>
-    `);
-    
-    // First, create all folders
-    const folderPaths = Object.keys(folderStructure);
-    folderPaths.sort((a, b) => {
-      // Sort by path depth (shorter paths first)
-      return a.split('/').length - b.split('/').length;
-    });
-    
-    // Create folders sequentially
-    const createFoldersSequentially = async () => {
-      const basePath = getCurrentPath();
-      
-      // Keep track of created paths to avoid duplicates
-      const createdPaths = new Set();
-      
-      for (const folderPath of folderPaths) {
-        if (folderPath) {
-          try {
-            // Split the folder path into segments
-            const segments = folderPath.split('/');
-            let currentPath = basePath;
-            
-            // Create each segment of the path
-            for (let i = 0; i < segments.length; i++) {
-              const segment = segments[i];
-              const pathUpToHere = segments.slice(0, i + 1).join('/');
-              
-              // Only create folder if we haven't created it yet
-              if (!createdPaths.has(pathUpToHere)) {
-                try {
-                  // Create this folder segment
-                  await createFolderForUpload(segment, currentPath);
-                  createdPaths.add(pathUpToHere);
-                } catch (error) {
-                  // If folder already exists, just continue
-                  if (error.includes('already exists')) {
-                    createdPaths.add(pathUpToHere);
-                  } else {
-                    throw error;
-                  }
-                }
-              }
-              
-              // Update the current path for the next iteration
-              currentPath = basePath + (basePath.endsWith('/') ? '' : '/') + pathUpToHere;
-            }
-            
-            // After creating the complete path, upload all files for this folder
-            const files = folderStructure[folderPath];
-            for (const fileObj of files) {
-              uploadFileWithPath(fileObj.file, folderPath);
-            }
-          } catch (error) {
-            console.error(`Error processing folder ${folderPath}:`, error);
-            showNotification(`Error processing folder upload`);
-          }
-        }
-      }
-    };
-    
-    // Start the folder creation and file upload process
-    createFoldersSequentially().catch(error => {
-      console.error("Error in folder upload process:", error);
-      showNotification("Error processing folder upload");
-    });
-  }
-
-  // Upload file with folder path
-  function uploadFileWithPath(file, folderPath) {
-    console.log("[DEBUG] uploadFileWithPath called:", file.name, "Path:", folderPath);
-    // Create progress element
-    const progressId = "upload-" + Date.now();
-    const displayPath = folderPath ? `${folderPath}/${file.name}` : file.name;
-    
-    $("#upload-progress-list").append(`
-      <div class="upload-item mb-2" id="${progressId}">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <span class="text-truncate me-3" title="${displayPath}">${displayPath}</span>
-          <span class="progress-text">0%</span>
-        </div>
-        <div class="progress" style="height: 6px;">
-          <div class="progress-bar" role="progressbar" style="width: 0%"></div>
-        </div>
-      </div>
-    `);
-
-    // Prepare form data
-    const formData = new FormData();
-    formData.append("file", file);
-    
-    // Construct the correct path for the file
-    const currentPath = getCurrentPath();
-    console.log("[DEBUG] Current path:", currentPath);
-    // Clean up the paths to prevent double slashes
-    const cleanCurrentPath = currentPath.replace(/\/+/g, '/').replace(/\/$/, '');
-    const cleanFolderPath = folderPath ? folderPath.replace(/\/+/g, '/').replace(/\/$/, '') : '';
-    const targetPath = cleanFolderPath ? `${cleanCurrentPath}/${cleanFolderPath}` : cleanCurrentPath;
-    console.log("[DEBUG] Target path:", targetPath);
-    
-    formData.append("current_path", targetPath);
-    formData.append("folder_upload", "true");
-    
-    // Get the parent folder ID from the URL if we're in a folder
-    const url = new URL(window.location.href);
-    const pathname = url.pathname;
-    console.log("[DEBUG] Current URL pathname:", pathname);
-    
-    // If we're in a folder view, use the folder ID as parent
-    let parentFolderId = null;
-    if (pathname.includes('/dataroom/folders/')) {
-      // Extract the folder ID from the URL
-      const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
-      console.log("[DEBUG] Folder ID match result:", folderIdMatch);
-      
-      if (folderIdMatch && folderIdMatch[1]) {
-        parentFolderId = folderIdMatch[1];
-        console.log("[DEBUG] Parent folder ID extracted from URL:", parentFolderId);
-      }
-    }
-    
-    // If we have a folder path, we need to find the folder ID for the target folder
-    if (folderPath) {
-      // We need to query the server to get the folder ID based on path
-      // First, check if we created this folder during this upload session
-      if (window.folderIdCache && window.folderIdCache[folderPath]) {
-        // Use the cached folder ID
-        console.log("[DEBUG] Using cached folder ID for path", folderPath, window.folderIdCache[folderPath]);
-        formData.append("parent_folder_id", window.folderIdCache[folderPath]);
-      } else if (parentFolderId) {
-        // If we don't have the folder ID cached, use the parent folder ID from the URL
-        // This ensures the files at least go into the current folder if we can't find the specific subfolder
-        console.log("[DEBUG] Using parent folder ID from URL:", parentFolderId);
-        formData.append("parent_folder_id", parentFolderId);
-      }
-    } else if (parentFolderId) {
-      // If no folder path but we are in a folder view, use that folder ID
-      console.log("[DEBUG] Using parent folder ID from URL (no folder path):", parentFolderId);
-      formData.append("parent_folder_id", parentFolderId);
-    }
-
-    // Log all form data for debugging
-    console.log("[DEBUG] Form data for folder upload:");
-    for (const pair of formData.entries()) {
-      console.log(`[DEBUG] - ${pair[0]}: ${pair[1]}`);
-    }
-
-    activeUploads++;
-    console.log("[DEBUG] Active uploads increased to:", activeUploads);
-
-    // Start upload with progress tracking
-    console.log("[DEBUG] Starting AJAX folder upload request");
-    $.ajax({
-      url: "/dataroom/document/upload/",
-      method: "POST",
-      headers: {
-        "X-CSRFToken": getCookie("csrftoken"),
-      },
-      data: formData,
-      processData: false,
-      contentType: false,
-      xhr: function () {
-        const xhr = new window.XMLHttpRequest();
-        xhr.upload.addEventListener("progress", function (e) {
-          if (e.lengthComputable) {
-            const percent = Math.round((e.loaded / e.total) * 100);
-            $(`#${progressId} .progress-bar`).css("width", percent + "%");
-            $(`#${progressId} .progress-text`).text(percent + "%");
-          }
-        });
-        return xhr;
-      },
-      success: function (data) {
-        console.log("[DEBUG] Folder upload success response:", data);
-        if (data.error) {
-          console.error("[DEBUG] Folder upload error:", data.error);
-          $(`#${progressId}`).addClass("text-danger");
-          showNotification(data.error);
-        } else {
-          console.log("[DEBUG] Folder upload completed successfully");
-          $(`#${progressId} .progress-bar`).addClass("bg-success");
-          // Check if the document has transactions that need to be updated
-          if (data.has_transactions && data.transactions) {
-            console.log("[DEBUG] Document has transactions, showing update modal");
-            // Show the transaction update modal
-            showTransactionUpdateModal(data);
-          } else {
-            console.log("[DEBUG] Reloading document list");
-            // Reload document list without refreshing page
-            loadDocuments();
-          }
-        }
-      },
-      error: function (xhr) {
-        console.error("[DEBUG] Folder upload failed:", xhr.status, xhr.statusText);
-        console.error("[DEBUG] Error response:", xhr.responseText);
-        $(`#${progressId}`).addClass("text-danger");
-        showNotification(xhr.responseJSON?.error || "Failed to upload file");
-      },
-      complete: function () {
-        console.log("[DEBUG] Folder upload request completed");
-        activeUploads--;
-        console.log("[DEBUG] Active uploads decreased to:", activeUploads);
-        setTimeout(() => {
-          $(`#${progressId}`).fadeOut(300, function () {
-            $(this).remove();
-            
-            // Check if there are no more progress items
-            if ($("#upload-progress-list").children(".upload-item").length === 0) {
-              // Hide the entire container when no items remain
-              $("#upload-progress-container").fadeOut(300, function() {
-                $(this).addClass("d-none");
-              });
-            }
-          });
-        }, 2000);
-
-        // Check if we should hide the progress container
-        if (uploadQueue.length === 0 && activeUploads === 0) {
-          console.log("[DEBUG] No more uploads in queue or active after folder upload");
-          setTimeout(() => {
-            // Only hide if there are no more items
-            if ($("#upload-progress-list").children(".upload-item").length === 0) {
-              $("#upload-progress-container").fadeOut(300, function() {
-                $(this).addClass("d-none");
-              });
-            }
-          }, 2500);
-        } else {
-          console.log("[DEBUG] Processing next file in queue after folder upload");
-          // Process next file in queue
-          processUploadQueue();
-        }
-      },
-    });
-  }
-
-  // Create folder for upload
-  function createFolderForUpload(folderName, parentPath) {
-    console.log('createFolderForUpload', folderName, parentPath);
-    return new Promise((resolve, reject) => {
-      // Clean up the folder name
-      folderName = folderName.trim();
-      
-      if (!folderName) {
-        reject("Invalid folder name");
-        return;
-      }
-      
-      // Prepare the data object
-      const data = {
-        folder_name: folderName,
-        create_if_not_exists: true
-      };
-      
-      // If parentPath looks like a UUID (folder ID), send it as folder_id
-      if (parentPath && parentPath.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
-        data.folder_id = parentPath;
-      } else {
-        // Clean up the parent path
-        parentPath = parentPath ? parentPath.replace(/\/+/g, '/').replace(/\/$/, '') : '/';
-        data.current_path = parentPath;
-      }
-      
-      $.ajax({
-        url: "/dataroom/folder/create/",
-        method: "POST",
-        headers: {
-          "X-CSRFToken": getCookie("csrftoken"),
-        },
-        data: data,
-        success: function (response) {
-          if (response.error) {
-            console.error(`Error creating folder ${folderName}:`, response.error);
-            reject(response.error);
-          } else {
-            // Cache the folder ID
-            if (!window.folderIdCache) {
-              window.folderIdCache = {};
-            }
-            
-            // Determine the full path for this folder
-            let fullPath;
-            if (parentPath === '/') {
-              fullPath = folderName;
-            } else if (parentPath.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
-              // If parentPath is a UUID, use the current path from the response
-              fullPath = response.folder.path.split('/').filter(Boolean).pop();
-            } else {
-              fullPath = `${parentPath}/${folderName}`;
-            }
-            
-            // Store the folder ID in the cache
-            if (response.folder && response.folder.id) {
-              console.log(`[DEBUG] Caching folder ID for path ${fullPath}:`, response.folder.id);
-              window.folderIdCache[fullPath] = response.folder.id;
-            }
-            
-            resolve(response);
-          }
-        },
-        error: function (xhr) {
-          const errorMsg = xhr.responseJSON?.error || "Failed to create folder";
-          console.error(`Failed to create folder ${folderName}:`, errorMsg);
-          reject(errorMsg);
-        }
-      });
-    });
-  }
-
-  // Create HTML for transaction update modal if it doesn't exist
-  if (!$("#transaction-update-modal").length) {
-    $("body").append(`
-      <div class="modal fade" id="transaction-update-modal" tabindex="-1" role="dialog" aria-labelledby="transaction-update-modal-label" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content">
-            <div class="modal-header">
-              <h5 class="modal-title" id="transaction-update-modal-label">Update Transaction Documents</h5>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-              <p>This document is linked to the following transactions:</p>
-              <div id="transaction-list" class="mb-3">
-                <!-- Transactions will be listed here -->
-              </div>
-              <div class="form-group">
-                <label>Would you like to update the document in these transactions with the new version?</label>
-                <div class="mt-2">
-                  <div class="form-check">
-                    <input class="form-check-input" type="radio" name="update_type" id="update-all" value="all">
-                    <label class="form-check-label" for="update-all">
-                      Update all transactions with the new version
-                    </label>
-                  </div>
-                  <div class="form-check">
-                    <input class="form-check-input" type="radio" name="update_type" id="update-selected" value="selected">
-                    <label class="form-check-label" for="update-selected">
-                      Update only selected transactions
-                    </label>
-                  </div>
-                  <div class="form-check">
-                    <input class="form-check-input" type="radio" name="update_type" id="update-none" value="none" checked>
-                    <label class="form-check-label" for="update-none">
-                      Don't update any transactions
-                    </label>
-                  </div>
-                </div>
-              </div>
-              <div id="selected-transactions-container" class="mt-3 d-none">
-                <p>Select transactions to update:</p>
-                <div id="transactions-checkboxes">
-                  <!-- Transaction checkboxes will be added here -->
-                </div>
-              </div>
-            </div>
-            <div class="modal-footer">
-              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-              <button type="button" class="btn btn-primary" id="update-transactions-btn">Update</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `);
-
-    // Handle radio button change to show/hide selected transactions section
-    $(document).on('change', 'input[name="update_type"]', function() {
-      if ($(this).val() === 'selected') {
-        $('#selected-transactions-container').removeClass('d-none');
-      } else {
-        $('#selected-transactions-container').addClass('d-none');
-      }
-    });
-  }
-
-  // Function to show the transaction update modal
-  window.showTransactionUpdateModal = function(data) {
-    // Save reference to document data
-    window.currentTransactionDocument = data;
-    
-    // Populate transaction list
-    const $transactionList = $('#transaction-list');
-    $transactionList.empty();
-    
-    const $transactionsCheckboxes = $('#transactions-checkboxes');
-    $transactionsCheckboxes.empty();
-    
-    if (data.transactions && data.transactions.length > 0) {
-      // Add transaction info
-      const transactionsList = $('<ul class="list-group"></ul>');
-      const checkboxesList = $('<div></div>');
-      
-      data.transactions.forEach(transaction => {
-        transactionsList.append(`
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            ${transaction.transaction_name || 'Transaction'}
-            <span class="badge bg-primary">Version ${transaction.version || '1'}</span>
-          </li>
-        `);
+    // Only set up the rest of the implementation if FileUploader is not available
+    if (!window.FileUploader) {
+      // Initialize dropzone
+      if ($dropzone.length) {
+        console.log("[DEBUG] Setting up dropzone handlers");
         
-        checkboxesList.append(`
-          <div class="form-check">
-            <input class="form-check-input transaction-checkbox" type="checkbox" value="${transaction.transaction_id}" id="transaction-${transaction.transaction_id}">
-            <label class="form-check-label" for="transaction-${transaction.transaction_id}">
-              ${transaction.transaction_name || 'Transaction'} (Version ${transaction.version || '1'})
-            </label>
-          </div>
-        `);
-      });
-      
-      $transactionList.append(transactionsList);
-      $transactionsCheckboxes.append(checkboxesList);
-    } else {
-      $transactionList.append('<p>No transactions found.</p>');
-    }
-    
-    // Set update button click handler
-    $('#update-transactions-btn').off('click').on('click', function() {
-      updateTransactionDocuments(data);
-    });
-    
-    // Show the modal
-    const modal = new bootstrap.Modal(document.getElementById('transaction-update-modal'));
-    modal.show();
-  };
-
-  // Function to update transaction documents
-  window.updateTransactionDocuments = function(data) {
-    const updateType = $('input[name="update_type"]:checked').val();
-    
-    // If updating selected transactions, get the selected transaction IDs
-    let selectedTransactions = [];
-    if (updateType === 'selected') {
-      $('.transaction-checkbox:checked').each(function() {
-        selectedTransactions.push($(this).val());
-      });
-      
-      if (selectedTransactions.length === 0) {
-        showNotification("Please select at least one transaction or choose 'Don't update any transactions'", "warning");
-        return;
-      }
-    }
-    
-    // Show a loading spinner
-    const $updateBtn = $('#update-transactions-btn');
-    const originalText = $updateBtn.text();
-    $updateBtn.html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Updating...').prop('disabled', true);
-    
-    // Prepare the data to send
-    const formData = new FormData();
-    formData.append('update_transactions', 'true');
-    formData.append('update_type', updateType);
-    formData.append('document_id', data.document_id || data.id);
-    formData.append('transaction_update_only', 'true'); // Flag to indicate this is only a transaction update
-    
-    // Add selected transactions if applicable
-    if (updateType === 'selected' && selectedTransactions.length > 0) {
-      selectedTransactions.forEach(transactionId => {
-        formData.append('selected_transactions[]', transactionId);
-      });
-    }
-    
-    // Send the request to update transactions
-    $.ajax({
-      url: "/dataroom/document/update-transactions/",
-      method: "POST",
-      headers: {
-        "X-CSRFToken": getCookie("csrftoken"),
-      },
-      data: formData,
-      processData: false,
-      contentType: false,
-      success: function(response) {
-        if (response.error) {
-          showNotification(response.error);
-        } else {
-          showNotification("Document references updated successfully!", "success");
-          // Reload document list
-          loadDocuments();
-        }
-        
-        // Hide the modal
-        const modal = bootstrap.Modal.getInstance(document.getElementById('transaction-update-modal'));
-        if (modal) {
-          modal.hide();
-        }
-      },
-      error: function(xhr) {
-        // If we get a 404 error (endpoint not found), fall back to the original upload URL
-        if (xhr.status === 404) {
-          // Fall back to the original upload endpoint
-          formData.append('version', data.version); // Add the version number
-          
-          $.ajax({
-            url: "/dataroom/document/upload/",
-            method: "POST",
-            headers: {
-              "X-CSRFToken": getCookie("csrftoken"),
-            },
-            data: formData,
-            processData: false,
-            contentType: false,
-            success: function(response) {
-              if (response.error) {
-                showNotification(response.error);
-              } else {
-                showNotification("Document references updated successfully!", "success");
-                // Reload document list
-                loadDocuments();
-              }
-              
-              // Hide the modal
-              const modal = bootstrap.Modal.getInstance(document.getElementById('transaction-update-modal'));
-              if (modal) {
-                modal.hide();
-              }
-            },
-            error: function(innerXhr) {
-              showNotification(innerXhr.responseJSON?.error || "Failed to update transactions");
-            },
-            complete: function() {
-              // Restore the button
-              $updateBtn.html(originalText).prop('disabled', false);
-            }
-          });
-        } else {
-          showNotification(xhr.responseJSON?.error || "Failed to update transactions");
-          // Restore the button
-          $updateBtn.html(originalText).prop('disabled', false);
-        }
-      },
-      complete: function() {
-        // Always restore the button in the complete callback
-        // No need to check xhr here since it's not available in this scope
-        $updateBtn.html(originalText).prop('disabled', false);
-      }
-    });
-  };
-
-  // Update the download function to use the passed document ID
-  window.downloadCurrentDocument = function(documentId) {
-    if (!documentId) {
-      documentId = state.currentDocumentId;
-    }
-    if (!documentId) {
-      showNotification('Could not determine document ID', 'error');
-      return;
-    }
-    // First get the download URL from the server
-    $.get(`/dataroom/document/${documentId}/download/`)
-        .done(function(response) {
-            if (response && response.download_url) {
-                // Open the presigned URL in a new tab
-                window.open(response.download_url, '_blank');
-            } else {
-                showNotification('Download URL not available', 'error');
-            }
-        })
-        .fail(function() {
-            showNotification('Failed to get download URL', 'error');
+        // Prevent default drag behaviors
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+          $dropzone[0].addEventListener(eventName, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+          }, false);
         });
-  };
 
-  // Initialize everything
-  initializeComponents();
+        // Handle drag enter/leave
+        ['dragenter', 'dragover'].forEach(eventName => {
+          $dropzone[0].addEventListener(eventName, function() {
+            console.log("[DEBUG] Drag enter/over");
+            $dropzone.addClass('drag-active');
+            $dropzone.find('.dropzone-message').addClass('opacity-75');
+          }, false);
+        });
 
-  // Folder navigation function - uses new Google Drive-style URLs
-  window.navigateToFolder = function(path, folderId) {
-    // If folder ID is provided, use the new URL structure
-    if (folderId) {
-      window.location.href = `/dataroom/folders/${folderId}/`;
-    } 
-    // If only path is provided, use the legacy URL structure temporarily (for backward compatibility)
-    else if (path) {
-      // First try to convert path to folder ID by calling API
-      $.ajax({
-        url: '/dataroom/',
-        method: 'GET',
-        data: { path: path },
-        complete: function(response) {
-          // Check if we were redirected to a folder ID URL
-          if (response.status === 302 || response.responseURL.includes('/folders/')) {
-            // If redirected, follow the redirect
-            window.location.href = response.responseURL;
-          } else {
-            // Fallback to old path-based navigation
-            window.location.href = `/dataroom/?path=${encodeURIComponent(path)}`;
+        ['dragleave', 'drop'].forEach(eventName => {
+          $dropzone[0].addEventListener(eventName, function() {
+            console.log("[DEBUG] Drag leave/drop");
+            $dropzone.removeClass('drag-active');
+            $dropzone.find('.dropzone-message').removeClass('opacity-75');
+          }, false);
+        });
+
+        // Handle drop
+        $dropzone[0].addEventListener('drop', function(e) {
+          console.log("[DEBUG] Files dropped");
+          const files = e.dataTransfer.files;
+          if (files && files.length > 0) {
+            console.log("[DEBUG] Processing dropped files:", files.length);
+            processFiles(files);
           }
-        }
-      });
-    } else {
-      // Default to root
-      window.location.href = '/dataroom/';
-    }
-  }
-
-  $(document).ready(function () {
-    // Check if user has dismissed the URL format notification
-    if (localStorage.getItem('url_format_notice_dismissed') === 'true') {
-      $('#url-format-update').hide();
-    }
-
-    // Initialize everything
-    initializeComponents();
-  });
-
-  // Helper function to get folder ID by path
-  function getFolderIdByPath(path) {
-    return new Promise((resolve, reject) => {
-      // Check if we have it in cache first
-      if (window.folderIdCache && window.folderIdCache[path]) {
-        console.log(`[DEBUG] Found folder ID in cache for path ${path}:`, window.folderIdCache[path]);
-        resolve(window.folderIdCache[path]);
-        return;
+        }, false);
       }
-      
-      // Not in cache, we need to search for it
-      console.log(`[DEBUG] Searching for folder ID for path ${path}`);
-      
-      // Create a simple search for folders matching this path
-      $.ajax({
-        url: "/dataroom/search/",
-        method: "GET",
-        data: {
-          q: path,
-          type: "folder"
-        },
-        success: function(data) {
-          if (data.results && data.results.length > 0) {
-            // Look for an exact path match
-            const exactMatch = data.results.find(item => 
-              item.is_folder && item.path === path
-            );
-            
-            if (exactMatch) {
-              console.log(`[DEBUG] Found exact folder match for path ${path}:`, exactMatch.id);
-              
-              // Cache the ID for future use
-              if (!window.folderIdCache) {
-                window.folderIdCache = {};
-              }
-              window.folderIdCache[path] = exactMatch.id;
-              
-              resolve(exactMatch.id);
-            } else {
-              console.log(`[DEBUG] No exact folder match found for ${path}`);
-              resolve(null);
-            }
-          } else {
-            console.log(`[DEBUG] No search results for folder path ${path}`);
-            resolve(null);
-          }
-        },
-        error: function(xhr) {
-          console.error(`[DEBUG] Error searching for folder path ${path}:`, xhr.status, xhr.statusText);
-          resolve(null);  // Resolve with null instead of rejecting to avoid breaking uploads
+
+      // Set up file input change handler
+      $fileInput.on("change", function (event) {
+        console.log("[DEBUG] File input change event triggered");
+        const files = event.target.files;
+        console.log("[DEBUG] Files selected:", files ? files.length : 0);
+        
+        if (files && files.length > 0) {
+          console.log("[DEBUG] Processing files for upload");
+          processFiles(files);
+          // Clear the input to allow uploading the same file again
+          $(this).val("");
+          console.log("[DEBUG] File input cleared");
         }
       });
-    });
+    }
+    
+    console.log("[DEBUG] File upload initialization complete");
   }
 
-  // Initialize components on document ready
-  $(function () {
-    "use strict";
-
-    // Initialize tooltips
-    $('[data-bs-toggle="tooltip"]').tooltip();
-
-    // Initialize dropzone
+  // Initialize when document is ready
+  $(document).ready(function() {
+    console.log("[DEBUG] Document ready, initializing file upload");
     initializeFileUpload();
-
-    // Initialize all components
-    initializeComponents();
-
-    // Load favorites section if it exists
-    const $favoritesSection = $("#favorites-section");
-    if ($favoritesSection.length) {
-      loadFavorites();
-    }
+    
+    // Also initialize when any modal is shown
+    $('.modal').on('shown.bs.modal', function() {
+      console.log("[DEBUG] Modal shown, reinitializing file upload");
+      initializeFileUpload();
+    });
   });
 });

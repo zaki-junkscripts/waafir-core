@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse, FileResponse, Http404
-from django.db.models import Q, Exists, OuterRef, Case, When, Value, BooleanField, Subquery, Max, F
+from django.db.models import Q, Exists, OuterRef, Case, When, Value, BooleanField, Subquery, Max, F, CharField
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from ..models import Dataroom, Document, DocumentVersion, DocumentAccess, CustomUser, Favorite
@@ -1349,7 +1349,7 @@ def search_documents(request):
     
     # Search in document names, paths, and consider document type
     documents = Document.objects.filter(
-        Q(dataroom=dataroom) & search_query
+        Q(dataroom=dataroom) & search_query & Q(archived=False)  # Exclude archived files from regular search
     ).select_related(
         'latest_version',
         'owner',
@@ -1547,30 +1547,54 @@ def rename_item(request, document_id):
     ).exists())
     
     if not (has_role_permission or has_direct_permission):
-        raise PermissionDenied("You don't have permission to rename this item. Only Owners, Admins, and Editors can rename documents.")
+        return JsonResponse({
+            'error': "You don't have permission to rename this item. Only Owners, Admins, and Editors can rename documents."
+        }, status=403)
     
     try:
         data = json.loads(request.body)
         new_name = data.get('new_name', '').strip()
         
         if not new_name:
-            return JsonResponse({'error': 'New name is required'}, status=400)
+            return JsonResponse({'error': 'Please enter a valid name'}, status=400)
+        
+        # Check if a file/folder with the same name exists in the same folder
+        parent = item.parent
+        
+        # Query for items with the same name in the same parent folder
+        duplicate_check = Document.objects.filter(
+            dataroom=item.dataroom,
+            parent=parent,  # Items in the same parent folder
+            document_name=new_name,  # With the exact same name
+            archived=False  # Not archived
+        ).exclude(id=item.id)  # Exclude the current item
+        
+        if duplicate_check.exists():
+            return JsonResponse({
+                'error': f'Cannot rename: An item named "{new_name}" already exists in this folder'
+            }, status=400)
         
         # Update item name and path
         old_name = item.document_name
+        old_path = item.document_path
         item.document_name = new_name
-        item.document_path = item.document_path.replace(old_name, new_name)
+        
+        # Update the document path
+        if parent:
+            item.document_path = f"{parent.document_path}/{new_name}"
+        else:
+            item.document_path = f"/{new_name}"
         
         # If it's a folder, update paths of contained items
         if item.is_folder:
             contained_items = Document.objects.filter(
                 dataroom=item.dataroom,
-                document_path__startswith=f"{item.document_path}/"
+                document_path__startswith=f"{old_path}/"
             )
             for contained_item in contained_items:
                 contained_item.document_path = contained_item.document_path.replace(
-                    f"/{old_name}/",
-                    f"/{new_name}/",
+                    f"{old_path}/",
+                    f"{item.document_path}/",
                     1
                 )
                 contained_item.save()
@@ -1583,7 +1607,10 @@ def rename_item(request, document_id):
             'path': item.document_path
         })
     except json.JSONDecodeError:
-        return JsonResponse({'error': 'Invalid JSON data'}, status=400)
+        return JsonResponse({'error': 'Invalid request format'}, status=400)
+    except Exception as e:
+        logger.error(f"Error renaming item {document_id}: {str(e)}", exc_info=True)
+        return JsonResponse({'error': 'An error occurred while renaming the item'}, status=500)
 
 @login_required(login_url='login')
 def toggle_encryption(request, document_id):
@@ -2469,30 +2496,50 @@ def archived_files_view(request):
             logger.warning(f"Archived files view - User {request.user.id} does not have permission to view dataroom")
             raise PermissionDenied("You don't have permission to view this dataroom")
         
-        # Get current folder from query params
+        # Get view mode - 'folder' for hierarchical view, 'flat' for all archived files
+        view_mode = request.GET.get('view', 'folder')
         current_folder_id = request.GET.get('folder')
         current_folder = None if not current_folder_id else get_object_or_404(Document, id=current_folder_id, is_folder=True)
         
-        # Query for archived items in the current folder
+        # Query for archived items
         archived_items = Document.objects.filter(
             dataroom=dataroom,
             archived=True
         )
         
-        if current_folder:
-            archived_items = archived_items.filter(parent=current_folder)
+        if view_mode == 'flat':
+            # Show all archived files regardless of folder structure
+            archived_items = archived_items.order_by('-updated_at')
+            
+            # Add parent folder information for better context
+            archived_items = archived_items.select_related('parent', 'owner').annotate(
+                parent_folder_name=Case(
+                    When(parent__isnull=True, then=Value('Root')),
+                    default=F('parent__document_name'),
+                    output_field=CharField()
+                ),
+                parent_folder_archived=Case(
+                    When(parent__isnull=True, then=Value(False)),
+                    default=F('parent__archived'),
+                    output_field=BooleanField()
+                )
+            )
         else:
-            # Only show root level archived items
-            archived_items = archived_items.filter(parent__isnull=True)
+            # Hierarchical view - only show items in current folder
+            if current_folder:
+                archived_items = archived_items.filter(parent=current_folder)
+            else:
+                # Only show root level archived items
+                archived_items = archived_items.filter(parent__isnull=True)
+            
+            archived_items = archived_items.order_by('-updated_at')
         
-        # Order the items
-        archived_items = archived_items.order_by('-updated_at')
         logger.info(f"Archived files view - Found {archived_items.count()} archived items")
         
-        # Generate breadcrumbs for navigation
+        # Generate breadcrumbs for navigation (only for folder view)
         breadcrumbs = []
-        if current_folder:
-            temp_folder = current_folder.parent  # Start with parent since current_folder is shown as active
+        if view_mode == 'folder' and current_folder:
+            temp_folder = current_folder.parent
             while temp_folder:
                 breadcrumbs.insert(0, {
                     'id': str(temp_folder.id),
@@ -2503,16 +2550,24 @@ def archived_files_view(request):
         # Check if user has permission to modify documents
         has_modify_permission = can_modify_documents(request.user, business_profile)
         
+        # Count total archived files for context
+        total_archived_count = Document.objects.filter(
+            dataroom=dataroom,
+            archived=True
+        ).count()
+        
         return render(request, 'dataroom/archived_files.html', {
-            'archived_documents': archived_items,  # Changed from archived_items to match template
+            'archived_documents': archived_items,
             'current_folder': current_folder,
             'breadcrumbs': breadcrumbs,
             'can_modify_documents': has_modify_permission,
-            'dataroom': dataroom
+            'dataroom': dataroom,
+            'view_mode': view_mode,
+            'total_archived_count': total_archived_count
         })
         
     except Exception as e:
-        logger.error(f"Error in archived_files_view: {str(e)}", exc_info=True)  # Added exc_info for full traceback
+        logger.error(f"Error in archived_files_view: {str(e)}", exc_info=True)
         messages.error(request, 'An error occurred while loading archived files')
         return redirect('home')
 
@@ -2535,6 +2590,38 @@ def unarchive_item(request, document_id):
         raise PermissionDenied("You don't have permission to unarchive this item")
     
     try:
+        # Get restore options from request
+        restore_to_root = request.POST.get('restore_to_root', 'false').lower() == 'true'
+        new_parent_id = request.POST.get('new_parent_id')
+        
+        # Check if original parent folder still exists and is not archived
+        original_parent_exists = False
+        if document_item.parent:
+            original_parent_exists = not document_item.parent.archived
+        
+        # Determine where to restore the item
+        new_parent = None
+        restore_location = "original location"
+        
+        if restore_to_root or not original_parent_exists:
+            # Restore to root
+            new_parent = None
+            restore_location = "root folder"
+            if not original_parent_exists and document_item.parent:
+                logger.info(f"Original parent folder {document_item.parent.id} is archived or deleted, restoring {document_id} to root")
+        elif new_parent_id:
+            # Restore to specified folder
+            try:
+                new_parent = Document.objects.get(
+                    id=new_parent_id,
+                    dataroom=document_item.dataroom,
+                    is_folder=True,
+                    archived=False
+                )
+                restore_location = f"folder '{new_parent.document_name}'"
+            except Document.DoesNotExist:
+                return JsonResponse({'error': 'Target folder not found or is archived'}, status=400)
+        
         # If it's a folder, unarchive all children recursively
         if document_item.is_folder:
             def unarchive_children(parent):
@@ -2552,6 +2639,10 @@ def unarchive_item(request, document_id):
             
             unarchive_children(document_item)
         
+        # Update parent if necessary
+        if new_parent != document_item.parent:
+            document_item.parent = new_parent
+        
         # Unarchive the item itself
         document_item.archived = False
         document_item.save()
@@ -2564,8 +2655,12 @@ def unarchive_item(request, document_id):
                     version.archived = False
                     version.save()
         
-        logger.info(f"Document {document_id} successfully unarchived by user {request.user.id}")
-        return JsonResponse({'success': True})
+        logger.info(f"Document {document_id} successfully unarchived to {restore_location} by user {request.user.id}")
+        return JsonResponse({
+            'success': True,
+            'restore_location': restore_location,
+            'original_parent_exists': original_parent_exists
+        })
         
     except Exception as e:
         logger.error(f"Error unarchiving document {document_id}: {str(e)}")
@@ -2833,22 +2928,15 @@ def create_folder(request):
         
         # Get folder data from request
         folder_name = request.POST.get('folder_name', '').strip()
-        
-        # Support both folder_id and current_path
-        folder_id = request.POST.get('folder_id')
-        current_path = request.POST.get('current_path', '/').strip()
-        create_if_not_exists = request.POST.get('create_if_not_exists', 'false').lower() == 'true'
+        folder_id = request.POST.get('folder_id')  # Parent folder ID
         
         # Validate folder name
         if not folder_name:
             return JsonResponse({'status': 'error', 'message': 'Folder name is required'}, status=400)
         
-        # Find parent folder - prioritize folder_id over current_path
+        # Find parent folder
         parent_folder = None
-        document_path = '/'
-        
         if folder_id:
-            # If folder_id is provided, get the folder directly by ID
             try:
                 parent_folder = Document.objects.get(
                     dataroom=dataroom,
@@ -2856,57 +2944,16 @@ def create_folder(request):
                     is_folder=True,
                     archived=False
                 )
-                # Use the parent folder's path
-                document_path = parent_folder.document_path
-                if not document_path.endswith('/'):
-                    document_path += '/'
-                
-                logger.info(f"Found parent folder by ID: {parent_folder.id}, path: {document_path}")
+                logger.info(f"Found parent folder: {parent_folder.document_name} (ID: {parent_folder.id})")
             except Document.DoesNotExist:
                 return JsonResponse({
                     'status': 'error',
                     'message': f'Parent folder not found with ID: {folder_id}'
                 }, status=404)
-        elif current_path != '/':
-            # Backward compatibility: If no folder_id but we have a path, use path-based lookup
-            # Clean up paths
-            current_path = '/' + current_path.strip('/') + '/'
-            document_path = current_path
-            
-            # Split path into components
-            path_components = [p for p in current_path.split('/') if p]
-            
-            # Traverse the path to find the parent folder
-            current_parent = None
-            current_path_build = '/'
-            
-            for component in path_components:
-                try:
-                    current_parent = Document.objects.get(
-                        dataroom=dataroom,
-                        parent=current_parent,
-                        document_name=component,
-                        is_folder=True,
-                        archived=False
-                    )
-                    current_path_build += component + '/'
-                except Document.DoesNotExist:
-                    return JsonResponse({
-                        'status': 'error',
-                        'message': f'Parent folder not found: {current_path_build}'
-                    }, status=404)
-            
-            parent_folder = current_parent
-            # Ensure document_path includes the full path to the parent folder
-            if parent_folder:
-                document_path = current_path_build
-                logger.info(f"Found parent folder by path: {parent_folder.id}, name: {parent_folder.document_name}, calculated path: {document_path}")
         else:
-            # Root folder
-            document_path = '/'
             logger.info("Creating folder at root level")
         
-        # Check if folder already exists at this path
+        # Check if folder already exists in this location
         existing_folder = Document.objects.filter(
             dataroom=dataroom,
             parent=parent_folder,
@@ -2916,48 +2963,30 @@ def create_folder(request):
         ).first()
         
         if existing_folder:
-            if create_if_not_exists:
-                # Return success with existing folder info
-                folder_url = f'/dataroom/folders/{existing_folder.id}/'
-                return JsonResponse({
-                    'status': 'success',
-                    'message': 'Folder already exists',
-                    'folder': {
-                        'id': str(existing_folder.id),
-                        'name': existing_folder.document_name,
-                        'path': existing_folder.document_path,
-                        'created_at': existing_folder.created_at.isoformat(),
-                        'url': folder_url
-                    }
-                })
-            else:
-                return JsonResponse({
-                    'status': 'error',
-                    'message': f'A folder with the name "{folder_name}" already exists'
-                }, status=400)
+            return JsonResponse({
+                'status': 'error',
+                'message': f'A folder with the name "{folder_name}" already exists in this location'
+            }, status=400)
+        
+        # Build document path
+        if parent_folder:
+            document_path = f"{parent_folder.document_path.rstrip('/')}/{folder_name}/"
+        else:
+            document_path = f"/{folder_name}/"
         
         # Create the folder
-        folder_document_path = document_path
-        # Make sure the path ends with a slash
-        if not folder_document_path.endswith('/'):
-            folder_document_path += '/'
-            
-        # Log the folder path for debugging
-        logger.info(f"Creating folder with name: {folder_name}, at path: {folder_document_path}, parent: {parent_folder.id if parent_folder else 'None'}")
-        
         folder = Document.objects.create(
             dataroom=dataroom,
             document_name=folder_name,
-            document_path=folder_document_path,
+            document_path=document_path,
             is_folder=True,
             owner=request.user,
             parent=parent_folder
         )
         
-        # Generate Google Drive-style URL for the new folder
-        folder_url = f'/dataroom/folders/{folder.id}/'
+        logger.info(f"Created folder: {folder_name} at path: {document_path} (ID: {folder.id})")
         
-        # Return success with ID and URL for future navigation
+        # Return success response
         return JsonResponse({
             'status': 'success',
             'message': 'Folder created successfully',
@@ -2966,7 +2995,7 @@ def create_folder(request):
                 'name': folder.document_name,
                 'path': folder.document_path,
                 'created_at': folder.created_at.isoformat(),
-                'url': folder_url
+                'url': f'/dataroom/folders/{folder.id}/'
             }
         })
     except Exception as e:
@@ -3373,3 +3402,103 @@ def bulk_toggle_favorite(request):
     except Exception as e:
         logger.error(f"Error in bulk_toggle_favorite: {str(e)}")
         return JsonResponse({'success': False, 'error': str(e)})
+
+@login_required(login_url='login')
+def search_archived_documents(request):
+    """Search for archived documents in the dataroom"""
+    query = request.GET.get('q', '').strip()
+    if not query:
+        return JsonResponse({'error': 'Search query is required'}, status=400)
+    
+    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    if not user_business_profile:
+        return JsonResponse({'error': 'No business profile found'}, status=404)
+    
+    dataroom = user_business_profile.business_profile.dataroom
+    
+    # Split query into terms for more precise searching
+    search_terms = query.lower().split()
+    
+    # Build complex Q object for searching
+    search_query = Q()
+    for term in search_terms:
+        term_query = (
+            Q(document_name__icontains=term) |
+            Q(document_path__icontains=term) |
+            Q(document_type__icontains=term) |
+            Q(parent__document_name__icontains=term)  # Search in parent folder names
+        )
+        search_query &= term_query  # Use AND between terms
+    
+    # Search in archived documents only
+    documents = Document.objects.filter(
+        Q(dataroom=dataroom) & search_query & Q(archived=True)  # Only include archived files
+    ).select_related(
+        'latest_version',
+        'owner',
+        'parent'  # Include parent for showing full path
+    ).prefetch_related(
+        'children'  # Prefetch children for better performance
+    ).annotate(
+        is_favorite=Exists(
+            Favorite.objects.filter(
+                user=request.user,
+                document=OuterRef('pk')
+            )
+        ),
+        can_edit=Q(
+            owner=request.user
+        ) | Exists(
+            DocumentAccess.objects.filter(
+                document=OuterRef('pk'),
+                access_granted_user=request.user,
+                can_edit=True
+            )
+        ),
+        parent_folder_name=Case(
+            When(parent__isnull=True, then=Value('Root')),
+            default=F('parent__document_name'),
+            output_field=CharField()
+        ),
+        parent_folder_archived=Case(
+            When(parent__isnull=True, then=Value(False)),
+            default=F('parent__archived'),
+            output_field=BooleanField()
+        )
+    ).order_by('-updated_at')
+    
+    # Get results with additional context
+    results = []
+    for doc in documents:
+        # Build full path
+        path_parts = []
+        current = doc
+        while current:
+            path_parts.insert(0, current.document_name)
+            current = current.parent
+        full_path = ' / '.join(path_parts)
+        
+        results.append({
+            'id': str(doc.id),
+            'name': doc.document_name,
+            'path': full_path,
+            'type': doc.document_type,
+            'size': doc.size,
+            'is_folder': doc.is_folder,
+            'icon_class': doc.icon_class,
+            'owner': f"{doc.owner.first_name} {doc.owner.last_name}",
+            'version': doc.current_version,
+            'last_modified': doc.updated_at.isoformat() if doc.updated_at else None,
+            'is_favorite': doc.is_favorite,
+            'can_edit': doc.can_edit,
+            'children_count': doc.children.count() if doc.is_folder else None,
+            'parent_folder_name': doc.parent_folder_name,
+            'parent_folder_archived': doc.parent_folder_archived,
+            'parent_exists': not doc.parent_folder_archived if doc.parent else True
+        })
+    
+    return JsonResponse({
+        'results': results,
+        'total_count': len(results),
+        'query': query
+    })
