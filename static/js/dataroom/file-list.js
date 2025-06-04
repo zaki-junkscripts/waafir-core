@@ -6,6 +6,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const selectedCountSpan = document.querySelector('.selected-count');
     const actionButtons = document.querySelectorAll('.btn-group button');
 
+    // Initialize individual delete/archive triggers
+    initializeDeleteTriggers();
+
     // Select all functionality
     selectAllCheckbox.addEventListener('change', function() {
         const isChecked = this.checked;
@@ -60,6 +63,78 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 });
+
+// Initialize delete triggers for individual items
+function initializeDeleteTriggers() {
+    const deleteTriggers = document.querySelectorAll('.delete-trigger');
+    deleteTriggers.forEach(trigger => {
+        trigger.addEventListener('click', function(e) {
+            e.preventDefault();
+            const itemId = this.dataset.itemId;
+            if (itemId) {
+                showDeleteConfirmation(itemId);
+            }
+        });
+    });
+}
+
+// Make function globally accessible for dynamic content
+window.initializeDeleteTriggers = initializeDeleteTriggers;
+
+// Function to reinitialize all event handlers (useful for dynamic content)
+function reinitializeEventHandlers() {
+    initializeDeleteTriggers();
+}
+
+// Make reinitialize function globally accessible
+window.reinitializeFileListEventHandlers = reinitializeEventHandlers;
+
+// Individual delete/archive functionality
+function showDeleteConfirmation(itemId) {
+    // Try to use the global function first (from main.js)
+    if (typeof window.showDeleteConfirmation === 'function') {
+        window.showDeleteConfirmation(itemId);
+        return;
+    }
+    
+    // Fallback implementation
+    if (confirm('Are you sure you want to archive this item?')) {
+        archiveItem(itemId);
+    }
+}
+
+// Fallback archive function
+function archiveItem(itemId) {
+    fetch(`/dataroom/document/${itemId}/delete/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({
+            confirmed: true
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            showNotification('Item archived successfully!', 'success');
+            // Reload the page to refresh the file list
+            window.location.reload();
+        } else {
+            showNotification(data.error || 'Failed to archive item', 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('Failed to archive item', 'error');
+    });
+}
 
 // Sorting functionality
 let currentSort = { column: null, direction: 'asc' };
@@ -265,4 +340,22 @@ function getCookie(name) {
         }
     }
     return cookieValue;
+}
+
+// Simple notification function (fallback if not defined elsewhere)
+function showNotification(message, type = 'info') {
+    // Try to use existing notification system first
+    if (typeof window.showNotification === 'function') {
+        window.showNotification(message, type);
+        return;
+    }
+    
+    // Fallback: simple alert or console log
+    if (type === 'error') {
+        alert('Error: ' + message);
+    } else if (type === 'success') {
+        alert('Success: ' + message);
+    } else {
+        alert(message);
+    }
 } 

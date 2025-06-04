@@ -41,23 +41,38 @@
                             <i class="bi bi-archive-fill text-primary me-2"></i>
                             Archived Files
                         </h4>
-                        <a href="{% url 'dataroom' %}" class="btn btn-light">
-                            <i class="bi bi-arrow-left me-2"></i>
-                            Back to Dataroom
-                        </a>
+                        <div class="d-flex gap-2">
+                            <!-- View Mode Toggle -->
+                            <div class="btn-group" role="group" aria-label="View mode">
+                                <a href="{% url 'archived_files' %}?view=folder{% if current_folder %}&folder={{ current_folder.id }}{% endif %}" 
+                                   class="btn btn-sm {% if view_mode == 'folder' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                                    <i class="bi bi-folder2"></i> Folder View
+                                </a>
+                                <a href="{% url 'archived_files' %}?view=flat" 
+                                   class="btn btn-sm {% if view_mode == 'flat' %}btn-primary{% else %}btn-outline-primary{% endif %}">
+                                    <i class="bi bi-list-ul"></i> All Files
+                                </a>
+                            </div>
+                            <a href="{% url 'dataroom' %}" class="btn btn-light">
+                                <i class="bi bi-arrow-left me-2"></i>
+                                Back to Dataroom
+                            </a>
+                        </div>
                     </div>
-                    <!-- Breadcrumb Navigation -->
+                    
+                    <!-- Breadcrumb Navigation for folder view -->
+                    {% if view_mode == 'folder' %}
                     <nav aria-label="breadcrumb" class="mt-2">
                         <ol class="breadcrumb mb-0">
                             <li class="breadcrumb-item">
-                                <a href="{% url 'archived_files' %}" class="text-decoration-none">
+                                <a href="{% url 'archived_files' %}?view=folder" class="text-decoration-none">
                                     <i class="bi bi-archive me-1"></i>Archived Items
                                 </a>
                             </li>
                             {% if current_folder %}
                                 {% for crumb in breadcrumbs %}
                                 <li class="breadcrumb-item">
-                                    <a href="{% url 'archived_files' %}?folder={{ crumb.id }}" class="text-decoration-none">
+                                    <a href="{% url 'archived_files' %}?view=folder&folder={{ crumb.id }}" class="text-decoration-none">
                                         {{ crumb.document_name }}
                                     </a>
                                 </li>
@@ -66,6 +81,12 @@
                             {% endif %}
                         </ol>
                     </nav>
+                    {% else %}
+                    <div class="alert alert-info mt-3 mb-0">
+                        <i class="bi bi-info-circle me-2"></i>
+                        Showing all archived files regardless of folder structure. Files with archived parent folders are restored to the root when unarchived.
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -74,34 +95,43 @@
     <!-- Archived Files List -->
     <div class="card shadow-sm border-0">
         <div class="card-body p-0">
+            <!-- Add File Search Component -->
+            <div class="px-4 py-3 border-bottom">
+                <div class="input-group">
+                    <span class="input-group-text border-0 bg-light ps-3">
+                        <i class="bi bi-search text-muted"></i>
+                    </span>
+                    <input type="text" 
+                           class="form-control border-0 bg-light ps-2 file-search"
+                           placeholder="Search archived files and folders..."
+                           data-search-target=".file-list-table"
+                           data-search-recursive="true"
+                           data-view-mode="{{ view_mode }}">
+                    <button class="btn btn-light border-0 d-none clear-search" type="button">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </div>
+            
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover mb-0 file-list-table">
                     <thead class="bg-light">
                         <tr>
-                            <th class="border-0 ps-4" style="width: 42%;">
-                                <a href="#" class="text-dark text-decoration-none" onclick="sortTable('name', event)">
-                                    Name <i class="bi bi-arrow-down-up"></i>
-                                </a>
-                            </th>
-                            <th class="border-0" style="width: 15%;">
-                                <a href="#" class="text-dark text-decoration-none" onclick="sortTable('size', event)">
-                                    Size <i class="bi bi-arrow-down-up"></i>
-                                </a>
-                            </th>
-                            <th class="border-0" style="width: 10%;">Version</th>
-                            <th class="border-0" style="width: 15%;">
-                                <a href="#" class="text-dark text-decoration-none" onclick="sortTable('modified', event)">
-                                    Modified <i class="bi bi-arrow-down-up"></i>
-                                </a>
-                            </th>
+                            <th class="border-0 ps-4" style="width: 35%;">Name</th>
+                            {% if view_mode == 'flat' %}
+                            <th class="border-0" style="width: 20%;">Parent Folder</th>
+                            {% endif %}
+                            <th class="border-0" style="width: 15%;">Size</th>
+                            <th class="border-0" style="width: 15%;">Version</th>
+                            <th class="border-0" style="width: 15%;">Modified</th>
                             <th class="border-0" style="width: 15%;">Owner</th>
-                            <th class="border-0 text-end pe-4" style="width: 15%;">Actions</th>
+                            <th class="border-0 text-end pe-4" style="width: {% if view_mode == 'flat' %}10%{% else %}15%{% endif %};">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% if archived_documents %}
                             {% for document in archived_documents %}
-                                <tr style="height: 60px;" {% if not document.is_folder %}ondblclick="window.open('/dataroom/document/{{ document.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
+                                <tr {% if not document.is_folder %}ondblclick="window.open('/dataroom/document/{{ document.id }}/preview/', '_blank')"{% endif %} style="height: 60px;{% if not document.is_folder %} cursor: pointer;{% endif %}">
                                     <td class="ps-4">
                                         <div class="d-flex align-items-center">
                                             {% if document.is_folder %}
@@ -137,6 +167,20 @@
                                             </div>
                                         </div>
                                     </td>
+                                    {% if view_mode == 'flat' %}
+                                    <td>
+                                        {% if document.parent_folder_name %}
+                                            <span class="text-muted">
+                                                {{ document.parent_folder_name }}
+                                                {% if document.parent_folder_archived %}
+                                                    <span class="badge bg-warning text-dark ms-1" title="Parent folder is archived">Archived Parent</span>
+                                                {% endif %}
+                                            </span>
+                                        {% else %}
+                                            <span class="text-muted">Root</span>
+                                        {% endif %}
+                                    </td>
+                                    {% endif %}
                                     <td>
                                         {% if document.is_folder %}
                                             -
@@ -176,6 +220,7 @@
                                                    class="btn btn-light d-flex align-items-center justify-content-center"
                                                    data-bs-toggle="tooltip"
                                                    title="View Details"
+                                                   target="_blank"
                                                    style="width: 32px; height: 32px;">
                                                     <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
                                                 </a>
@@ -202,7 +247,7 @@
                             {% endfor %}
                         {% else %}
                             <tr>
-                                <td colspan="6" class="text-center py-5">
+                                <td colspan="{% if view_mode == 'flat' %}7{% else %}6{% endif %}" class="text-center py-5">
                                     <div class="text-muted">
                                         <i class="bi bi-archive fs-1 d-block mb-3"></i>
                                         <p class="mb-0">No archived items found in this folder</p>
@@ -231,6 +276,30 @@
                 <div class="alert alert-info">
                     <i class="bi bi-info-circle me-2"></i>
                     Only Owners, Admins, and Editors can unarchive files and folders.
+                </div>
+                
+                <!-- Restoration location options -->
+                <div id="restoration-options" class="mt-3">
+                    <h6>Restoration Location:</h6>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="restore_location" id="restore-original" value="original" checked>
+                        <label class="form-check-label" for="restore-original">
+                            Restore to original location
+                            <div class="small text-muted">File will be restored to its original folder if it still exists</div>
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="restore_location" id="restore-root" value="root">
+                        <label class="form-check-label" for="restore-root">
+                            Restore to root folder
+                            <div class="small text-muted">File will be placed in the main dataroom folder</div>
+                        </label>
+                    </div>
+                    
+                    <div id="parent-folder-warning" class="alert alert-warning mt-2 d-none">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        <strong>Warning:</strong> The original parent folder is archived or no longer exists. This file will be restored to the root folder unless you specify a different location.
+                    </div>
                 </div>
                 
                 <!-- Options for unarchiving will be added dynamically via JavaScript -->
