@@ -6,8 +6,10 @@ from core.models.otp_code import OTPCode
 from django.contrib import messages
 from ..utils.theme import ThemeColors
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
+from django.utils import timezone
 from ..models import UserBusinessProfile
+from django.contrib.auth import logout
 
 logger = logging.getLogger(__name__)
 
@@ -71,10 +73,28 @@ def two_factor_verification(request):
     is_admin_route = request.path.startswith('/admin/')
     redirect_url = 'admin:index' if is_admin_route else 'home'
     logger.info(f"2FA View - User: {request}, Authenticated: {request.user.is_authenticated}")
+    
     # If user is not authenticated, redirect to login
     if not request.user.is_authenticated:
         logger.info("2FA View - User not authenticated, redirecting to login")
         return redirect('login')
+
+    # Check if the 2FA page has expired
+    two_fa_start_time = request.session.get('2fa_start_time')
+    if two_fa_start_time:
+        current_time = timezone.now().timestamp()
+        elapsed_time = current_time - float(two_fa_start_time)
+        timeout = getattr(settings, 'TWO_FACTOR_TIMEOUT', 10 * 60)  # Default 10 minutes
+        if elapsed_time > timeout:
+            # Clear session and redirect to login
+            logger.info("2FA View - 2FA page expired, redirecting to login")
+            request.session.flush()
+            logout(request)
+            messages.error(request, 'Two-factor authentication session expired. Please login again.')
+            return redirect('login')
+    else:
+        # Set the start time when first accessing 2FA page
+        request.session['2fa_start_time'] = timezone.now().timestamp()
 
     # If 2FA is not enabled for this user, mark as verified and redirect
     if not request.user.two_factor_enabled:
@@ -134,8 +154,11 @@ def two_factor_verification(request):
                 otp.save()
                 request.session['2fa_verified'] = True
                 
+                # Clear 2FA timeout on successful verification
+                if '2fa_start_time' in request.session:
+                    del request.session['2fa_start_time']
+                
                 # Get the user's first business profile and set it as active in session
-                # This ensures the business profile is available after 2FA verification
                 try:
                     user_business_profile = UserBusinessProfile.objects.filter(
                         user=request.user

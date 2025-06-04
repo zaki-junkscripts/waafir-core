@@ -23,7 +23,42 @@
             <form id="logout-form" method="post" action="{% url 'logout' %}" class="d-none">
                 {% csrf_token %}
             </form>
-            <a class="dropdown-item" href="javascript:;" onclick="document.getElementById('logout-form').submit();"><i class='bx bx-log-out-circle'></i><span>Logout</span></a>
+            <a class="dropdown-item" href="javascript:;" onclick="handleLogout(event)"><i class='bx bx-log-out-circle'></i><span>Logout</span></a>
         </li>
     </ul>
-</div> 
+</div>
+
+<script>
+function handleLogout(event) {
+    event.preventDefault();
+    
+    // Get the form
+    const form = document.getElementById('logout-form');
+    
+    // Get the current CSRF token
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    // Submit the form
+    fetch(form.action, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrfToken,
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (response.ok) {
+            window.location.href = '{% url "login" %}';
+        } else {
+            // If there's an error, refresh the page to get a new CSRF token
+            window.location.reload();
+        }
+    })
+    .catch(error => {
+        console.error('Logout error:', error);
+        // On error, refresh the page to get a new CSRF token
+        window.location.reload();
+    });
+}
+</script> 

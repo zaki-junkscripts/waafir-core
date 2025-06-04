@@ -24,3 +24,6 @@ class AuditConfig(AppConfig):
         
         # Also register models now for immediate use
         register_models()
+        
+        # Import signals
+        import audit.signals  # noqa

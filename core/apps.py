@@ -4,7 +4,7 @@ from django.apps import AppConfig
 class CoreConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "core"
-    verbose_name = "Account Management"
+    verbose_name = "Organization Management"
 
     def ready(self):
         # Update model verbose names
@@ -12,9 +12,9 @@ class CoreConfig(AppConfig):
         from core.models.custom_user import CustomUser
         from core.models.user_business_profile import UserBusinessProfile
         
-        BusinessProfile._meta.verbose_name = "Account"
-        BusinessProfile._meta.verbose_name_plural = "Accounts"
+        BusinessProfile._meta.verbose_name = "Organization"
+        BusinessProfile._meta.verbose_name_plural = "Organizations"
         CustomUser._meta.verbose_name = "User"
         CustomUser._meta.verbose_name_plural = "Users"
-        UserBusinessProfile._meta.verbose_name = "Account User"
-        UserBusinessProfile._meta.verbose_name_plural = "Account Users"
+        UserBusinessProfile._meta.verbose_name = "Organization User"
+        UserBusinessProfile._meta.verbose_name_plural = "Organization Users"

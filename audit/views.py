@@ -178,20 +178,25 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             user_profiles__role=UserBusinessProfile.UserRole.OWNER
         )
         
-        # If user is a startup owner, include logs from all users in their startup(s)
+        # If user is a startup owner, get all logs including those with null actor_id
         if owned_business_profiles.exists():
             # Get all users who are members of the startup(s) owned by the current user
             startup_member_ids = UserBusinessProfile.objects.filter(
                 business_profile__in=owned_business_profiles
             ).values_list('user_id', flat=True)
             
-            # Get logs for all startup members or for the current user
+            # Get logs for all startup members, current user, and logs with null actor
             queryset = LogEntry.objects.filter(
-                Q(actor_id__in=startup_member_ids) | Q(actor=user)
-            ).select_related('content_type', 'actor').distinct()
+                Q(actor_id__in=startup_member_ids) | 
+                Q(actor=user) |
+                Q(actor_id__isnull=True)  # Include logs with null actor_id
+            ).select_related('content_type', 'masked_email_info').distinct()
         else:
             # Get logs only for the current user's actions
-            queryset = LogEntry.objects.filter(actor=user).select_related('content_type', 'actor')
+            queryset = LogEntry.objects.filter(
+                Q(actor=user) |
+                Q(actor_id__isnull=True)  # Include logs with null actor_id
+            ).select_related('content_type', 'masked_email_info')
         
         # Filter by business profile if specified
         business_profile_id = self.request.query_params.get('business_profile', None)
@@ -208,10 +213,10 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                     # Filter logs for members of this business profile
                     queryset = LogEntry.objects.filter(
                         actor_id__in=profile_member_ids
-                    ).select_related('content_type', 'actor')
+                    ).select_related('content_type', 'masked_email_info')
                 else:
                     # If not an owner, only show their own logs
-                    queryset = LogEntry.objects.filter(actor=user).select_related('content_type', 'actor')
+                    queryset = LogEntry.objects.filter(actor=user).select_related('content_type', 'masked_email_info')
             except BusinessProfile.DoesNotExist:
                 pass
         
@@ -340,18 +345,35 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             'action': log.get_action_display(),
             'content_type': log.content_type.model.capitalize() if log.content_type else 'Unknown',
             'object_id': str(log.object_id) if log.object_id else None,
-            'object_repr': log.object_repr,
+            'object_repr': log.object_repr or 'Deleted Object',
             'actor': {
-                'id': str(log.actor.id) if log.actor else None,
-                'name': f"{log.actor.first_name} {log.actor.last_name}" if log.actor else 'Unknown',
-                'email': log.actor.email if log.actor else None,
-                'business': self.get_business_for_user(log.actor) if log.actor else None
+                'id': str(log.actor_id) if log.actor_id else None,
+                'name': self._get_actor_name(log),
+                'email': None,  # Don't send the actual email
+                'masked_email': (
+                    log.masked_email_info.masked_email if hasattr(log, 'masked_email_info') and log.masked_email_info 
+                    else None
+                ),
+                'business': self.get_business_for_user(log.actor) if log.actor else None,
+                'is_deleted': not bool(log.actor_id)  # Changed to check actor_id instead of actor
             },
             'changes': log.changes,
             'remote_addr': log.remote_addr,
             'additional_data': log.additional_data
         } for log in queryset]
         
+    def _get_actor_name(self, log):
+        """Helper method to get actor name with proper fallbacks"""
+        if log.actor:
+            return f"{log.actor.first_name} {log.actor.last_name}"
+        elif hasattr(log, 'masked_email_info') and log.masked_email_info:
+            return log.masked_email_info.user_name or "Deleted User"
+        elif log.object_repr and 'email' in log.object_repr.lower():
+            # Try to extract information from object_repr if it contains email
+            return log.object_repr
+        else:
+            return "Deleted User"
+
     def get_business_for_user(self, user):
         """Get the business profile name for a user"""
         try:

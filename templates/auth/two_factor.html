@@ -6,6 +6,14 @@
 {% block content %}
 <div class="card">
     <div class="card-body">
+        <div class="text-start mb-3">
+            <form id="cancel-2fa-form" method="post" action="{% url 'logout' %}" class="d-inline">
+                {% csrf_token %}
+            </form>
+            <a href="javascript:;" onclick="document.getElementById('cancel-2fa-form').submit();" class="text-primary">
+                <i class="bx bx-arrow-back me-1"></i>Back to Login
+            </a>
+        </div>
         <div class="border p-4 rounded">
             <div class="text-center">
                 <h3 class="">Two-Factor Authentication</h3>

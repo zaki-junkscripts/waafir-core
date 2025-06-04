@@ -16,6 +16,8 @@ from django.db import transaction
 from django.utils import timezone
 from core.models import CompanyInvitation
 from django.utils.crypto import get_random_string
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.cache import never_cache
 
 logger = logging.getLogger(__name__)
 
@@ -224,7 +226,12 @@ def register_view(request):
     
     return render(request, 'auth/register.html', context)
 
+@csrf_protect
+@never_cache
 def logout_view(request):
+    if request.method != 'POST':
+        return redirect('home')
+        
     try:
         # Clear any existing messages before logout
         storage = messages.get_messages(request)
@@ -235,12 +242,30 @@ def logout_view(request):
         storage.used = True
         
         # Now perform logout
+        # Get CSRF token before clearing session
+        csrf_token = request.META.get('CSRF_COOKIE', None)
+        
+        # Clear the session first
         request.session.flush()
+        
+        # Then perform logout
         logout(request)
+        
+        # Set success message
         messages.success(request, SuccessMessages.LOGOUT_SUCCESS)
+        
+        response = redirect('login')
+        
+        # If we had a CSRF token, clear it properly
+        if csrf_token:
+            response.delete_cookie('csrftoken')
+            
+        return response
+        
     except Exception as e:
+        logger.error(f"Logout error: {str(e)}")
         handle_exception(request, e, ErrorMessages.LOGOUT_ERROR)
-    return redirect('login')
+        return redirect('login')
 
 class SignupView(APIView):
     def post(self, request):
