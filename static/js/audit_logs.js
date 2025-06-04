@@ -435,9 +435,9 @@ $(document).ready(function() {
                             row.append(`<td>${contentTypeBadge}</td>`);
                             
                             // Add user info column if it exists in the table
-                            if (hasUserColumn && log.actor) {
+                            if (hasUserColumn) {
                                 let businessInfo = '';
-                                if (log.actor.business) {
+                                if (log.actor && log.actor.business) {
                                     businessInfo = `
                                         <small class="d-block text-muted">
                                             ${log.actor.business.name} • ${log.actor.business.role}
@@ -445,14 +445,33 @@ $(document).ready(function() {
                                     `;
                                 }
                                 
+                                // Add masked email if available
+                                let emailInfo = '';
+                                if (log.actor && log.actor.masked_email) {
+                                    emailInfo = `
+                                        <small class="d-block text-muted">
+                                            <i class="bi bi-envelope"></i> ${log.actor.masked_email}
+                                        </small>
+                                    `;
+                                }
+                                
+                                // Add deleted user indicator
+                                const isDeleted = !log.actor || log.actor.is_deleted;
+                                const userNameClass = isDeleted ? 'text-decoration-line-through text-muted' : '';
+                                const deletedBadge = isDeleted ? '<span class="badge bg-danger ms-2">Deleted</span>' : '';
+                                const userName = log.actor ? log.actor.name : 'Deleted User';
+                                
                                 row.append(`
                                     <td>
-                                        <div class="d-flex align-items-center">
+                                        <div class="d-flex align-items-start">
                                             <div class="me-2">
-                                                <i class="bi bi-person-circle text-secondary"></i>
+                                                <i class="bi bi-person-circle ${isDeleted ? 'text-danger' : 'text-secondary'}"></i>
                                             </div>
-                                            <div>
-                                                ${log.actor.name}
+                                            <div class="flex-grow-1">
+                                                <div class="d-flex align-items-center">
+                                                    <span class="${userNameClass}">${userName}</span>${deletedBadge}
+                                                </div>
+                                                ${emailInfo}
                                                 ${businessInfo}
                                             </div>
                                         </div>
@@ -461,9 +480,9 @@ $(document).ready(function() {
                             }
                             
                             // Description with possible change details
-                            let description = `<strong>${log.object_repr || ''}</strong>`;
+                            let description = `<strong>${log.object_repr || 'Deleted Object'}</strong>`;
                             
-                            // Add time elapsed since the action (makes the logs more contextual)
+                            // Add time elapsed since the action
                             const timeElapsed = getTimeElapsed(new Date(log.timestamp));
                             description += `<div class="text-muted mt-1"><small>${timeElapsed}</small></div>`;
                             
