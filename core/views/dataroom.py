@@ -2218,7 +2218,7 @@ def favorites_view(request):
         'dataroom': dataroom,
         'documents': favorites_page,
         'is_favorites_page': True,
-        'breadcrumbs': [('Dataroom', '/'), ('Favorites', None)],
+        'breadcrumbs': [('Favorites', None)],
         'page_obj': favorites_page,
         'is_paginated': True
     }

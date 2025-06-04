@@ -23,20 +23,7 @@
                             Back to Dataroom
                         </a>
                     </div>
-                    <!-- Breadcrumb Navigation -->
-                    <nav aria-label="breadcrumb" class="mt-2">
-                        <ol class="breadcrumb mb-0">
-                            {% for name, path in breadcrumbs %}
-                            <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
-                                {% if not forloop.last %}
-                                <a href="{% if path %}?path={{ path }}{% else %}{% url 'dataroom' %}{% endif %}" class="text-decoration-none">{{ name }}</a>
-                                {% else %}
-                                {{ name }}
-                                {% endif %}
-                            </li>
-                            {% endfor %}
-                        </ol>
-                    </nav>
+
                 </div>
             </div>
         </div>
