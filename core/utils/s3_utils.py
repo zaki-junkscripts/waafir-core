@@ -4,6 +4,7 @@ from django.conf import settings
 import boto3
 from botocore.exceptions import ClientError
 import logging
+from urllib.parse import quote
 
 logger = logging.getLogger(__name__)
 
@@ -50,13 +51,17 @@ def generate_presigned_url(s3_path, expiration=3600, file_name=None, content_dis
             
             if content_disposition and file_name:
                 # Both content disposition type and filename provided
-                response_headers['ContentDisposition'] = f'{content_disposition}; filename="{file_name}"'
+                # URL encode the filename, preserving special characters
+                encoded_filename = quote(file_name)
+                response_headers['ContentDisposition'] = f'{content_disposition}; filename="{encoded_filename}"'
             elif content_disposition:
                 # Only content disposition type provided
                 response_headers['ContentDisposition'] = content_disposition
             elif file_name:
                 # Only filename provided, default to inline
-                response_headers['ContentDisposition'] = f'inline; filename="{file_name}"'
+                # URL encode the filename, preserving special characters
+                encoded_filename = quote(file_name)
+                response_headers['ContentDisposition'] = f'inline; filename="{encoded_filename}"'
                 
             params['ResponseContentDisposition'] = response_headers.get('ContentDisposition')
         
