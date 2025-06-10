@@ -604,7 +604,7 @@ $(document).ready(function() {
                             template: '<div class="tooltip" role="tooltip"><div class="tooltip-arrow"></div><div class="tooltip-inner"></div></div>'
                         });
                         
-                        updatePagination(response);
+                        updatePagination(response, page);
                     }
                     resolve(response);
                 })
@@ -629,13 +629,12 @@ $(document).ready(function() {
     }
 
     // Function to update pagination
-    function updatePagination(response) {
+    function updatePagination(response, page) {
         const pagination = $('#pagination');
         pagination.empty();
 
         const totalPages = Math.ceil(response.count / 20);
-        const currentPage = parseInt(new URLSearchParams(window.location.search).get('page')) || 1;
-
+        const currentPage = page;
         // Previous button
         pagination.append(`
             <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
