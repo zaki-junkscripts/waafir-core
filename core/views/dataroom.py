@@ -1934,7 +1934,8 @@ def get_document_details(request, document_id):
                             user_info = {
                                 'name': f"{request.user.first_name} {request.user.last_name}",
                                 'email': request.user.email,
-                                'company': user_business_profile.business_profile.company_name if user_business_profile else ''
+                                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S')
                             }
                             logger.debug(f"Applying image watermark with user info: {user_info}")
                             try:
@@ -1981,7 +1982,8 @@ def get_document_details(request, document_id):
                                 user_info = {
                                     'name': f"{request.user.first_name} {request.user.last_name}",
                                     'email': request.user.email,
-                                    'company': user_business_profile.business_profile.company_name if user_business_profile else ''
+                                    'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                                    'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S')
                                 }
                                 
                                 logger.debug(f"Adding watermark to PDF for document {document_id} with user info: {user_info}")
