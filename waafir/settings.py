@@ -92,6 +92,7 @@ MIDDLEWARE = [
     "core.middleware.TwoFactorMiddleware",
     "core.middleware.OnboardingMiddleware",
     "core.middleware.AdminRestrictionMiddleware",
+    "core.middleware.organization_context.OrganizationMiddleware",
     "auditlog.middleware.AuditlogMiddleware",
 ]
 
