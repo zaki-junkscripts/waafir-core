@@ -374,7 +374,7 @@ def dataroom_view(request):
 @login_required(login_url='login')
 @require_POST
 def upload_document(request):
-    """Upload a new document to the dataroom"""
+    """Upload new documents to the dataroom"""
     try:
         # Get user's business profile from session (same approach as in dataroom_view)
         active_profile_id = request.session.get('active_business_profile_id')
@@ -408,68 +408,20 @@ def upload_document(request):
             logger.warning(f"User {request.user.id} does not have permission to upload documents")
             return JsonResponse({'error': 'You do not have permission to upload documents'}, status=403)
         
-        # Get the file and parent folder
+        # Get the files - handle both single and multiple files
         if 'file' not in request.FILES:
             return JsonResponse({'error': 'No file provided'}, status=400)
         
-        file = request.FILES['file']
-        if not file:
-            return JsonResponse({'error': 'Invalid file provided'}, status=400)
+        # Use getlist to handle multiple files with the same field name
+        files = request.FILES.getlist('file')
+        if not files:
+            return JsonResponse({'error': 'No valid files provided'}, status=400)
             
         parent_folder_id = request.POST.get('parent_folder_id')
         current_path = request.POST.get('current_path', '/')
         
-        # Check if file size exceeds the dataroom's max_file_size
-        try:
-            if file.size > dataroom.max_file_size:
-                return JsonResponse({
-                    'error': f'File size exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
-                }, status=400)
-        except (AttributeError, TypeError) as e:
-            return JsonResponse({'error': 'Invalid file size'}, status=400)
-        
-        # Check if the upload would exceed the dataroom storage limit
-        file_size = file.size
-        current_storage = dataroom.used_storage
-        storage_limit = dataroom.storage_limit
-        
-        # If this is a new version of an existing file, we need to consider only the additional size
-        existing_document = None
-        if parent_folder_id:
-            existing_document = Document.objects.filter(
-                dataroom=dataroom,
-                document_name=file.name,
-                parent_id=parent_folder_id,
-                is_folder=False
-            ).first()
-        else:
-            existing_document = Document.objects.filter(
-                dataroom=dataroom,
-                document_name=file.name,
-                parent=None,
-                is_folder=False
-            ).first()
-            
-        # If it's an update, we count only the difference in size
-        if existing_document and existing_document.size:
-            net_new_size = file_size - existing_document.size
-            if net_new_size < 0:
-                net_new_size = 0  # If new file is smaller, don't subtract
-        else:
-            net_new_size = file_size
-            
-        if current_storage + net_new_size > storage_limit:
-            logger.warning(f"Upload would exceed storage limit for dataroom {dataroom.id}: {current_storage + net_new_size} > {storage_limit}")
-            # Format the sizes for human-readable error message
-            current_gb = current_storage / (1024 * 1024 * 1024)
-            limit_gb = storage_limit / (1024 * 1024 * 1024)
-            remaining_gb = (storage_limit - current_storage) / (1024 * 1024 * 1024)
-            return JsonResponse({
-                'error': f'This upload would exceed your dataroom storage limit of {limit_gb:.2f} GB. You currently have {current_gb:.2f} GB used with only {remaining_gb:.2f} GB remaining. Please free up space or contact your administrator to increase the limit.'
-            }, status=400)
-        
         # Log initial values for debugging
-        logger.info(f"[UPLOAD] Initial parameters: parent_folder_id={parent_folder_id}, current_path={current_path}")
+        logger.info(f"[UPLOAD] Processing {len(files)} files with parent_folder_id={parent_folder_id}, current_path={current_path}")
         
         # Find parent folder
         parent_folder = None
@@ -515,143 +467,238 @@ def upload_document(request):
                 logger.warning(f"[UPLOAD] Error finding parent folder by path {current_path}: {str(e)}")
         else:
             logger.info(f"[UPLOAD] Using root folder as no parent_folder_id or non-root path provided")
+
+        # Process each file
+        uploaded_files = []
+        failed_files = []
         
-        # Use the centralized utility to get the document type
-        document_type = get_mime_type_from_file(file)
+        for file_index, file in enumerate(files):
+            logger.info(f"[UPLOAD] Processing file {file_index + 1}/{len(files)}: {file.name}")
+            
+            try:
+                # Check if file size exceeds the dataroom's max_file_size
+                try:
+                    if file.size > dataroom.max_file_size:
+                        error_msg = f'File {file.name} exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
+                        logger.warning(f"[UPLOAD] {error_msg}")
+                        failed_files.append({'name': file.name, 'error': error_msg})
+                        continue
+                except (AttributeError, TypeError) as e:
+                    error_msg = f'Invalid file size for {file.name}'
+                    logger.warning(f"[UPLOAD] {error_msg}")
+                    failed_files.append({'name': file.name, 'error': error_msg})
+                    continue
+                
+                # Check if the upload would exceed the dataroom storage limit
+                file_size = file.size
+                current_storage = dataroom.used_storage
+                storage_limit = dataroom.storage_limit
+                
+                # If this is a new version of an existing file, we need to consider only the additional size
+                existing_document = None
+                if parent_folder_id:
+                    existing_document = Document.objects.filter(
+                        dataroom=dataroom,
+                        document_name=file.name,
+                        parent_id=parent_folder_id,
+                        is_folder=False
+                    ).first()
+                else:
+                    existing_document = Document.objects.filter(
+                        dataroom=dataroom,
+                        document_name=file.name,
+                        parent=None,
+                        is_folder=False
+                    ).first()
+                    
+                # If it's an update, we count only the difference in size
+                if existing_document and existing_document.size:
+                    net_new_size = file_size - existing_document.size
+                    if net_new_size < 0:
+                        net_new_size = 0  # If new file is smaller, don't subtract
+                else:
+                    net_new_size = file_size
+                    
+                if current_storage + net_new_size > storage_limit:
+                    logger.warning(f"[UPLOAD] Upload of {file.name} would exceed storage limit for dataroom {dataroom.id}")
+                    # Format the sizes for human-readable error message
+                    current_gb = current_storage / (1024 * 1024 * 1024)
+                    limit_gb = storage_limit / (1024 * 1024 * 1024)
+                    remaining_gb = (storage_limit - current_storage) / (1024 * 1024 * 1024)
+                    error_msg = f'Upload of {file.name} would exceed your dataroom storage limit of {limit_gb:.2f} GB. You currently have {current_gb:.2f} GB used with only {remaining_gb:.2f} GB remaining.'
+                    failed_files.append({'name': file.name, 'error': error_msg})
+                    continue
+                
+                # Use the centralized utility to get the document type
+                document_type = get_mime_type_from_file(file)
+                
+                # Check if a document with the same name and parent folder already exists
+                # This ensures we only version files in the same folder
+                existing_document = Document.objects.filter(
+                    dataroom=dataroom,
+                    document_name=file.name,
+                    parent=parent_folder,  # Must have the same parent folder
+                    is_folder=False
+                ).first()
+                
+                # Log information about current upload for debugging
+                logger.info(f"[UPLOAD] Uploading file {file.name} to path {document_path}, parent: {parent_folder.id if parent_folder else 'None'}")
+                if existing_document:
+                    logger.info(f"[UPLOAD] Found existing document with ID {existing_document.id} in the same folder")
+                
+                # Final confirmation of upload destination
+                parent_name = parent_folder.document_name if parent_folder else "Root"
+                logger.info(f"[UPLOAD] CONFIRMATION: File {file.name} will be uploaded to folder '{parent_name}' with path '{document_path}'")
+                
+                # Upload file to S3 with the correct path
+                success, result = upload_dataroom_file_to_s3(
+                    file, 
+                    business_profile.user_profile_type,
+                    str(business_profile.id),
+                    str(dataroom.id),
+                    document_path  # Use the correct document path
+                )
+                
+                if not success:
+                    logger.error(f"[UPLOAD] Failed to upload file {file.name} to S3: {result}")
+                    failed_files.append({'name': file.name, 'error': f'Failed to upload file: {result}'})
+                    continue
+                else:
+                    logger.info(f"[UPLOAD] Successfully uploaded {file.name} to S3: {result}")
+                
+                # If an existing document is found in the SAME FOLDER, create a new version
+                if existing_document:
+                    # Check if the document types match
+                    if document_type != existing_document.document_type:
+                        error_msg = f'New version of {file.name} must be the same file type as the original document'
+                        failed_files.append({'name': file.name, 'error': error_msg})
+                        continue
+                    
+                    # Check if user has permission to upload new versions
+                    is_owner = existing_document.owner == request.user
+                    has_direct_access = DocumentAccess.objects.filter(
+                        document=existing_document,
+                        access_granted_user=request.user,
+                        can_edit=True
+                    ).exists()
+                    
+                    has_role_permission = can_modify_documents(request.user, business_profile)
+                    
+                    if not (is_owner or has_direct_access or has_role_permission):
+                        error_msg = f"You don't have permission to update {file.name}. Only Owners, Admins, and Editors can upload new versions."
+                        failed_files.append({'name': file.name, 'error': error_msg})
+                        continue
+                    
+                    # Get the next version number
+                    latest_version = existing_document.versions.order_by('-version_number').first()
+                    next_version_number = (latest_version.version_number + 1) if latest_version else 1
+                    
+                    # Create new version
+                    version = DocumentVersion.objects.create(
+                        document=existing_document,
+                        uploaded_by=request.user,
+                        document_path=result,  # S3 URL
+                        change_description=request.POST.get('description', 'New version'),
+                        version_number=next_version_number,
+                        archived=False
+                    )
+                    
+                    # Update document with latest version and unarchive if it was archived
+                    existing_document.latest_version = version
+                    if existing_document.archived:
+                        existing_document.archived = False
+                    existing_document.updated_at = timezone.now()
+                    existing_document.save()
+                    
+                    logger.info(f"[UPLOAD] Created new version {next_version_number} for existing document {existing_document.id}")
+                    
+                    uploaded_files.append({
+                        'id': str(existing_document.id),
+                        'name': existing_document.document_name,
+                        'path': existing_document.document_path,
+                        'type': existing_document.document_type,
+                        'url': result,
+                        'created_at': existing_document.created_at.isoformat(),
+                        'updated_at': existing_document.updated_at.isoformat(),
+                        'owner': f"{existing_document.owner.first_name} {existing_document.owner.last_name}",
+                        'is_version': True,
+                        'version_number': next_version_number
+                    })
+                else:
+                    # Create new document record with the correct path
+                    document = Document.objects.create(
+                        dataroom=dataroom,
+                        document_name=file.name,
+                        document_path=document_path,  # Use the correct document path
+                        document_type=document_type,
+                        size=file.size,  # Add file size here
+                        owner=request.user,
+                        parent=parent_folder,  # Set the parent folder
+                        is_folder=False,
+                        archived=False
+                    )
+                    
+                    # Create initial version
+                    initial_version = DocumentVersion.objects.create(
+                        document=document,
+                        uploaded_by=request.user,
+                        document_path=result,  # S3 URL
+                        change_description='Initial upload',
+                        version_number=1,
+                        archived=False
+                    )
+                    
+                    # Set the latest version
+                    document.latest_version = initial_version
+                    document.save()
+                    
+                    logger.info(f"[UPLOAD] Created new document with ID {document.id}")
+                    
+                    uploaded_files.append({
+                        'id': str(document.id),
+                        'name': document.document_name,
+                        'path': document.document_path,
+                        'type': document.document_type,
+                        'url': result,
+                        'created_at': document.created_at.isoformat(),
+                        'updated_at': document.updated_at.isoformat(),
+                        'owner': f"{document.owner.first_name} {document.owner.last_name}",
+                        'is_version': False
+                    })
+                    
+            except Exception as e:
+                logger.error(f"[UPLOAD] Error processing file {file.name}: {str(e)}")
+                failed_files.append({'name': file.name, 'error': f'Error processing file: {str(e)}'})
+                continue
         
-        # Check if a document with the same name and parent folder already exists
-        # This ensures we only version files in the same folder
-        existing_document = Document.objects.filter(
-            dataroom=dataroom,
-            document_name=file.name,
-            parent=parent_folder,  # Must have the same parent folder
-            is_folder=False
-        ).first()
+        # Prepare response
+        response_data = {
+            'success': len(uploaded_files) > 0,
+            'uploaded_count': len(uploaded_files),
+            'failed_count': len(failed_files),
+            'uploaded_files': uploaded_files,
+            'failed_files': failed_files
+        }
         
-        # Log information about current upload for debugging
-        logger.info(f"[UPLOAD] Uploading file {file.name} to path {document_path}, parent: {parent_folder.id if parent_folder else 'None'}")
-        if existing_document:
-            logger.info(f"[UPLOAD] Found existing document with ID {existing_document.id} in the same folder")
-        
-        # Final confirmation of upload destination
-        parent_name = parent_folder.document_name if parent_folder else "Root"
-        logger.info(f"[UPLOAD] CONFIRMATION: File {file.name} will be uploaded to folder '{parent_name}' with path '{document_path}'")
-        
-        # Upload file to S3 with the correct path
-        success, result = upload_dataroom_file_to_s3(
-            file, 
-            business_profile.user_profile_type,
-            str(business_profile.id),
-            str(dataroom.id),
-            document_path  # Use the correct document path
-        )
-        
-        if not success:
-            logger.error(f"[UPLOAD] Failed to upload file to S3: {result}")
-            return JsonResponse({'error': f'Failed to upload file: {result}'}, status=500)
+        if len(uploaded_files) > 0 and len(failed_files) == 0:
+            # All files uploaded successfully
+            logger.info(f"[UPLOAD] All {len(uploaded_files)} files uploaded successfully")
+            response_data['message'] = f'All {len(uploaded_files)} files uploaded successfully'
+        elif len(uploaded_files) > 0 and len(failed_files) > 0:
+            # Some files uploaded, some failed
+            logger.info(f"[UPLOAD] {len(uploaded_files)} files uploaded, {len(failed_files)} failed")
+            response_data['message'] = f'{len(uploaded_files)} files uploaded successfully, {len(failed_files)} failed'
         else:
-            logger.info(f"[UPLOAD] Successfully uploaded to S3: {result}")
+            # All files failed
+            logger.error(f"[UPLOAD] All {len(failed_files)} files failed to upload")
+            response_data['message'] = f'All {len(failed_files)} files failed to upload'
+            return JsonResponse(response_data, status=400)
         
-        # If an existing document is found in the SAME FOLDER, create a new version
-        if existing_document:
-            # Check if the document types match
-            if document_type != existing_document.document_type:
-                return JsonResponse({'error': 'New version must be the same file type as the original document'}, status=400)
-            
-            # Check if user has permission to upload new versions
-            is_owner = existing_document.owner == request.user
-            has_direct_access = DocumentAccess.objects.filter(
-                document=existing_document,
-                access_granted_user=request.user,
-                can_edit=True
-            ).exists()
-            
-            has_role_permission = can_modify_documents(request.user, business_profile)
-            
-            if not (is_owner or has_direct_access or has_role_permission):
-                return JsonResponse({
-                    'error': "You don't have permission to update this document. Only Owners, Admins, and Editors can upload new versions."
-                }, status=403)
-            
-            # Get the next version number
-            latest_version = existing_document.versions.order_by('-version_number').first()
-            next_version_number = (latest_version.version_number + 1) if latest_version else 1
-            
-            # Create new version
-            version = DocumentVersion.objects.create(
-                document=existing_document,
-                uploaded_by=request.user,
-                document_path=result,  # S3 URL
-                change_description=request.POST.get('description', 'New version'),
-                version_number=next_version_number,
-                archived=False
-            )
-            
-            # Update document with latest version and unarchive if it was archived
-            existing_document.latest_version = version
-            if existing_document.archived:
-                existing_document.archived = False
-            existing_document.updated_at = timezone.now()
-            existing_document.save()
-            
-            logger.info(f"[UPLOAD] Created new version {next_version_number} for existing document {existing_document.id}")
-            
-            return JsonResponse({
-                'id': str(existing_document.id),
-                'name': existing_document.document_name,
-                'path': existing_document.document_path,
-                'type': existing_document.document_type,
-                'url': result,
-                'created_at': existing_document.created_at.isoformat(),
-                'updated_at': existing_document.updated_at.isoformat(),
-                'owner': f"{existing_document.owner.first_name} {existing_document.owner.last_name}",
-                'is_version': True,
-                'version_number': next_version_number
-            })
-        else:
-            # Create new document record with the correct path
-            document = Document.objects.create(
-                dataroom=dataroom,
-                document_name=file.name,
-                document_path=document_path,  # Use the correct document path
-                document_type=document_type,
-                size=file.size,  # Add file size here
-                owner=request.user,
-                parent=parent_folder,  # Set the parent folder
-                is_folder=False,
-                archived=False
-            )
-            
-            # Create initial version
-            version = DocumentVersion.objects.create(
-                document=document,
-                uploaded_by=request.user,
-                document_path=result,  # S3 URL
-                change_description='Initial version',
-                version_number=1,
-                archived=False
-            )
-            
-            # Update document with latest version
-            document.latest_version = version
-            document.save()
-            
-            logger.info(f"[UPLOAD] Created new document {document.id} with initial version at path {document_path}")
-            
-            return JsonResponse({
-                'id': str(document.id),
-                'name': document.document_name,
-                'path': document.document_path,
-                'type': document.document_type,
-                'url': result,
-                'created_at': document.created_at.isoformat(),
-                'owner': f"{document.owner.first_name} {document.owner.last_name}",
-                'is_version': False,
-                'version_number': 1
-            })
+        return JsonResponse(response_data)
+        
     except Exception as e:
-        logger.error(f"[UPLOAD] Error uploading document: {str(e)}")
-        return JsonResponse({'error': f'An error occurred: {str(e)}'}, status=500)
+        logger.error(f"[UPLOAD] Unexpected error in upload_document: {str(e)}")
+        return JsonResponse({'error': f'Upload failed: {str(e)}'}, status=500)
 
 @login_required(login_url='login')
 def upload_new_version(request, document_id):

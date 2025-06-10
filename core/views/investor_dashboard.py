@@ -10,6 +10,7 @@ import random
 import json
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
 from core.models import (
     Transaction, BusinessProfile, TransactionAccess, 
@@ -236,11 +237,13 @@ def investor_transaction_detail(request, pk):
     # Get the user's business profile
     user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     investor_profile = user_business_profile.business_profile if user_business_profile else None
+    
     # Get access permissions for this user
     transaction_access = TransactionAccess.objects.filter(
         transaction=transaction,
         investor=investor_profile
     ).first()
+    
     # Get current folder from query params
     current_folder_id = request.GET.get('folder')
     current_folder = None
@@ -255,24 +258,72 @@ def investor_transaction_detail(request, pk):
                 folder = folder.parent
         except Document.DoesNotExist:
             messages.warning(request, "Folder not found, showing root documents.")
-    # Get transaction documents, organized by folders
-    documents = TransactionDocument.objects.filter(
-        transaction=transaction,
-        is_latest=True,  # Only get latest versions
-        document__parent=current_folder  # Filter by current folder
-    ).select_related('document').order_by('document__is_folder', 'document__document_name')
-    # Get all latest documents for this transaction
+
+    # --- Recursive Search Helper ---
+    def recursive_transaction_docs(transaction_docs, parent_folder, query):
+        results = []
+        for doc in transaction_docs:
+            if doc.document.parent == parent_folder:
+                if query.lower() in doc.document.document_name.lower():
+                    results.append(doc)
+                if doc.document.is_folder:
+                    results += recursive_transaction_docs(transaction_docs, doc.document, query)
+        return results
+
+    # --- Search Logic ---
+    q = request.GET.get('q', '').strip()
+    is_search = bool(q)
+    page_obj = None
+    
+    if is_search:
+        # Get all documents for recursive search
+        all_documents = TransactionDocument.objects.filter(
+            transaction=transaction,
+            is_latest=True
+        ).select_related('document').order_by('document__is_folder', 'document__document_name')
+        
+        # Perform recursive search from current folder (or root if no folder)
+        search_results = recursive_transaction_docs(all_documents, current_folder, q)
+        search_results.sort(
+            key=lambda x: (
+                not x.document.is_folder,
+                x.document.document_name.lower()
+            )
+        )
+        
+        # Paginate search results
+        paginator = Paginator(search_results, 12)  # 12 items per page for grid layout
+        page_number = request.GET.get('page')
+        try:
+            page_obj = paginator.page(page_number)
+        except PageNotAnInteger:
+            page_obj = paginator.page(1)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
+        
+        documents = page_obj.object_list
+    else:
+        # Get transaction documents for current folder only
+        documents = TransactionDocument.objects.filter(
+            transaction=transaction,
+            is_latest=True,  # Only get latest versions
+            document__parent=current_folder  # Filter by current folder
+        ).select_related('document').order_by('document__is_folder', 'document__document_name')
+
+    # Get all latest documents for this transaction (for other purposes)
     transaction_documents = TransactionDocument.objects.filter(
         transaction=transaction,
         is_latest=True
     ).select_related('document').order_by('document__document_name')
+    
     # Dummy values for investor_kyc_complete and investor_profile_complete if not defined
     investor_kyc_complete = getattr(request.user, 'has_completed_kyc', True)
     investor_profile_complete = True
+    
     return render(request, 'transactions/investor/detail.html', {
         'transaction': transaction,
         'access': transaction_access,
-        'root_documents': documents,  # Now contains documents for current folder
+        'root_documents': documents,  # Now contains documents for current folder or search results
         'current_folder': current_folder,
         'breadcrumbs': breadcrumbs,
         'investor_kyc_complete': investor_kyc_complete,
@@ -280,6 +331,9 @@ def investor_transaction_detail(request, pk):
         'page_title': transaction.startup.company_name,
         'menu_active': 'investor_transactions',
         'transaction_documents': transaction_documents,
+        'is_search': is_search,
+        'q': q,
+        'page_obj': page_obj,
     })
 
 @login_required

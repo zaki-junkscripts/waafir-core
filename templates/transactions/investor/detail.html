@@ -211,38 +211,101 @@
                     </div>
                 </div>
                 <div class="card-body pt-2">
+                    <!-- Search Bar -->
+                    <div class="mb-3">
+                        <form method="get" class="position-relative">
+                            {% for key, value in request.GET.items %}
+                                {% if key != 'q' and key != 'page' %}
+                                    <input type="hidden" name="{{ key }}" value="{{ value }}">
+                                {% endif %}
+                            {% endfor %}
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0">
+                                    <i class="bi bi-search text-muted"></i>
+                                </span>
+                                <input type="text" 
+                                       name="q" 
+                                       class="form-control border-start-0 bg-light" 
+                                       placeholder="Search documents and folders..." 
+                                       value="{{ q|default:'' }}"
+                                       id="searchInput">
+                                {% if q %}
+                                    <button type="button" class="btn btn-outline-secondary" id="clearSearch" title="Clear search">
+                                        <i class="bi bi-x"></i>
+                                    </button>
+                                {% endif %}
+                            </div>
+                            {% if is_search %}
+                                <div class="small text-muted mt-1">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Found {{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }} for "{{ q }}"
+                                    {% if current_folder %}
+                                        in "{{ current_folder.document_name }}" and subfolders
+                                    {% else %}
+                                        across all folders
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        </form>
+                    </div>
+
                     <!-- Folder navigation breadcrumb -->
                     <nav aria-label="Folder navigation" class="mb-3">
                         <ol class="breadcrumb file-breadcrumb mb-0 py-2 px-3 bg-light rounded-2">
-                            <li class="breadcrumb-item">
-                                <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="text-decoration-none">
-                                    <i class="bi bi-folder-fill text-warning me-1"></i> Root
-                                </a>
-                            </li>
-                            {% for folder in breadcrumbs %}
-                                <li class="breadcrumb-item {% if folder == current_folder %}active{% endif %}">
-                                    {% if folder == current_folder %}
-                                        <i class="bi bi-folder2-open text-warning me-1"></i> {{ folder.document_name }}
-                                    {% else %}
-                                        <a href="{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ folder.id }}" class="text-decoration-none">
-                                            <i class="bi bi-folder-fill text-warning me-1"></i> {{ folder.document_name }}
-                                        </a>
-                                    {% endif %}
+                            {% if is_search %}
+                                <li class="breadcrumb-item">
+                                    <i class="bi bi-search text-primary me-1"></i> 
+                                    Search Results for "{{ q }}"
                                 </li>
-                            {% endfor %}
+                                {% if current_folder %}
+                                    <li class="breadcrumb-item text-muted">
+                                        <small>in {{ current_folder.document_name }} and subfolders</small>
+                                    </li>
+                                {% endif %}
+                            {% else %}
+                                <li class="breadcrumb-item">
+                                    <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="text-decoration-none">
+                                        <i class="bi bi-folder-fill text-warning me-1"></i> Root
+                                    </a>
+                                </li>
+                                {% for folder in breadcrumbs %}
+                                    <li class="breadcrumb-item {% if folder == current_folder %}active{% endif %}">
+                                        {% if folder == current_folder %}
+                                            <i class="bi bi-folder2-open text-warning me-1"></i> {{ folder.document_name }}
+                                        {% else %}
+                                            <a href="{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ folder.id }}" class="text-decoration-none">
+                                                <i class="bi bi-folder-fill text-warning me-1"></i> {{ folder.document_name }}
+                                            </a>
+                                        {% endif %}
+                                    </li>
+                                {% endfor %}
+                            {% endif %}
                         </ol>
                     </nav>
 
                     <!-- Directory path info -->
                     <div class="directory-info mb-3">
                         <h6 class="text-muted fs-6 mb-2">
-                            {% if current_folder %}
+                            {% if is_search %}
+                                Search Results
+                                {% if current_folder %}
+                                    in "{{ current_folder.document_name }}" and subfolders
+                                {% else %}
+                                    across all folders
+                                {% endif %}
+                                {% if page_obj %}
+                                    <span class="badge bg-primary text-white rounded-pill ms-2">{{ page_obj.paginator.count }} found</span>
+                                {% endif %}
+                            {% elif current_folder %}
                                 Current folder: <span class="fw-bold">{{ current_folder.document_name }}</span>
+                                {% if root_documents %}
+                                    <span class="badge bg-light text-dark rounded-pill ms-2">{{ root_documents|length }} items</span>
+                                {% endif %}
                             {% else %}
                                 Root directory
-                            {% endif %}
-                            {% if root_documents %}
-                                <span class="badge bg-light text-dark rounded-pill ms-2">{{ root_documents|length }} items</span>
+                                {% if root_documents %}
+                                    <span class="badge bg-light text-dark rounded-pill ms-2">{{ root_documents|length }} items</span>
+                                {% endif %}
                             {% endif %}
                         </h6>
                     </div>
@@ -330,24 +393,26 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {% if current_folder and current_folder.parent_folder %}
-                                            <tr class="table-light">
-                                                <td><i class="bi bi-arrow-up-circle text-primary"></i></td>
-                                                <td colspan="4">
-                                                    <a href="{% if current_folder.parent_folder %}{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ current_folder.parent_folder.id }}{% else %}{% url 'investor-transaction-detail' pk=transaction.id %}{% endif %}" class="text-decoration-none text-dark">
-                                                        <span class="fw-medium">..</span>
-                                                    </a>
-                                                </td>
-                                            </tr>
-                                        {% elif breadcrumbs|length > 0 %}
-                                            <tr class="table-light">
-                                                <td><i class="bi bi-arrow-up-circle text-primary"></i></td>
-                                                <td colspan="4">
-                                                    <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="text-decoration-none text-dark">
-                                                        <span class="fw-medium">..</span>
-                                                    </a>
-                                                </td>
-                                            </tr>
+                                        {% if not is_search %}
+                                            {% if current_folder and current_folder.parent_folder %}
+                                                <tr class="table-light">
+                                                    <td><i class="bi bi-arrow-up-circle text-primary"></i></td>
+                                                    <td colspan="4">
+                                                        <a href="{% if current_folder.parent_folder %}{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ current_folder.parent_folder.id }}{% else %}{% url 'investor-transaction-detail' pk=transaction.id %}{% endif %}" class="text-decoration-none text-dark">
+                                                            <span class="fw-medium">..</span>
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            {% elif breadcrumbs|length > 0 %}
+                                                <tr class="table-light">
+                                                    <td><i class="bi bi-arrow-up-circle text-primary"></i></td>
+                                                    <td colspan="4">
+                                                        <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="text-decoration-none text-dark">
+                                                            <span class="fw-medium">..</span>
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            {% endif %}
                                         {% endif %}
                                         
                                         {% for doc in root_documents %}
@@ -437,8 +502,57 @@
                             <div class="mb-3">
                                 <img src="{% static 'assets/images/illustrations/empty-folder.svg' %}" alt="No documents" class="img-fluid" style="max-width: 120px;">
                             </div>
-                            <h6 class="text-muted mb-2">No Documents Available</h6>
-                            <p class="text-muted small">This transaction doesn't have any documents yet.</p>
+                            <h6 class="text-muted mb-2">
+                                {% if is_search %}
+                                    No Results Found
+                                {% else %}
+                                    No Documents Available
+                                {% endif %}
+                            </h6>
+                            <p class="text-muted small">
+                                {% if is_search %}
+                                    Try adjusting your search terms or search from a different folder.
+                                {% else %}
+                                    This transaction doesn't have any documents yet.
+                                {% endif %}
+                            </p>
+                        </div>
+                    {% endif %}
+
+                    <!-- Pagination for search results -->
+                    {% if is_search and page_obj and page_obj.paginator.num_pages > 1 %}
+                        <div class="d-flex justify-content-center mt-4">
+                            <nav aria-label="Search results pagination">
+                                <ul class="pagination pagination-sm">
+                                    {% if page_obj.has_previous %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="?q={{ q|urlencode }}{% if current_folder %}&amp;folder={{ current_folder.id }}{% endif %}&amp;page={{ page_obj.previous_page_number }}">
+                                                <i class="bi bi-chevron-left"></i> Previous
+                                            </a>
+                                        </li>
+                                    {% endif %}
+                                    
+                                    {% for num in page_obj.paginator.page_range %}
+                                        {% if page_obj.number == num %}
+                                            <li class="page-item active">
+                                                <span class="page-link">{{ num }}</span>
+                                            </li>
+                                        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                            <li class="page-item">
+                                                <a class="page-link" href="?q={{ q|urlencode }}{% if current_folder %}&amp;folder={{ current_folder.id }}{% endif %}&amp;page={{ num }}">{{ num }}</a>
+                                            </li>
+                                        {% endif %}
+                                    {% endfor %}
+                                    
+                                    {% if page_obj.has_next %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="?q={{ q|urlencode }}{% if current_folder %}&amp;folder={{ current_folder.id }}{% endif %}&amp;page={{ page_obj.next_page_number }}">
+                                                Next <i class="bi bi-chevron-right"></i>
+                                            </a>
+                                        </li>
+                                    {% endif %}
+                                </ul>
+                            </nav>
                         </div>
                     {% endif %}
                 </div>
@@ -723,6 +837,46 @@ window.addEventListener('load', function() {
         if (savedViewPreference === 'list') {
             listViewBtn.click();
         }
+    }
+    
+    // Search functionality
+    const searchInput = document.getElementById('searchInput');
+    const clearSearchBtn = document.getElementById('clearSearch');
+    
+    if (searchInput) {
+        // Auto-submit search on Enter key
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                this.form.submit();
+            }
+        });
+        
+        // Add search delay for better UX (optional)
+        let searchTimeout;
+        searchInput.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            const query = this.value.trim();
+            
+            // Only auto-search if query is at least 2 characters or empty (to clear)
+            if (query.length >= 2 || query.length === 0) {
+                searchTimeout = setTimeout(() => {
+                    this.form.submit();
+                }, 500); // 500ms delay
+            }
+        });
+    }
+    
+    if (clearSearchBtn) {
+        clearSearchBtn.addEventListener('click', function() {
+            const form = searchInput.form;
+            searchInput.value = '';
+            // Remove the q parameter and submit
+            const url = new URL(window.location);
+            url.searchParams.delete('q');
+            url.searchParams.delete('page'); // Also reset page
+            window.location.href = url.toString();
+        });
     }
 });
 </script>

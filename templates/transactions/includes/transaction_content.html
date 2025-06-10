@@ -211,6 +211,25 @@
                 </div>
             </div>
             <div class="card-body">
+                <!-- Search Interface -->
+                <div class="search-interface mb-4">
+                    <form id="documentSearchForm" class="row g-3">
+                        <div class="col-12 col-md-10">
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0">
+                                    <i class="bi bi-search"></i>
+                                </span>
+                                <input type="text" class="form-control border-start-0" id="searchQuery" name="q" placeholder="Search documents..." value="{{ request.GET.q|default:'' }}">
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-2">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="bi bi-search me-1"></i> Search
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
                 <!-- Folder navigation breadcrumb -->
                 <nav aria-label="Folder navigation" class="mb-3">
                     <ol class="breadcrumb mb-0">
@@ -251,10 +270,19 @@
                                 <td colspan="6">
                                     <div class="text-center py-4">
                                         <div class="mb-3">
-                                            <i class="bi bi-folder text-muted" style="font-size: 48px;"></i>
+                                            {% if is_search %}
+                                                <i class="bi bi-search text-muted" style="font-size: 48px;"></i>
+                                            {% else %}
+                                                <i class="bi bi-folder text-muted" style="font-size: 48px;"></i>
+                                            {% endif %}
                                         </div>
-                                        <h6 class="fw-semibold">This Folder is Empty</h6>
-                                        <p class="text-muted mb-0">Use "Add Documents" to add content to this folder.</p>
+                                        {% if is_search %}
+                                            <h6 class="fw-semibold">No Documents Found</h6>
+                                            <p class="text-muted mb-0">No documents match your search for "{{ q }}". Try a different search term.</p>
+                                        {% else %}
+                                            <h6 class="fw-semibold">This Folder is Empty</h6>
+                                            <p class="text-muted mb-0">Use "Add Documents" to add content to this folder.</p>
+                                        {% endif %}
                                     </div>
                                 </td>
                             </tr>
@@ -355,6 +383,44 @@
                         </tbody>
                     </table>
                 </div>
+                {% if is_search %}
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <div class="text-muted">
+                        Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} results
+                    </div>
+                    <nav aria-label="Search results pages">
+                        <ul class="pagination pagination-sm mb-0">
+                            {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if request.GET.q %}q={{ request.GET.q }}&{% endif %}page={{ page_obj.previous_page_number }}" aria-label="Previous">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj.paginator.page_range %}
+                                {% if num == page_obj.number %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?{% if request.GET.q %}q={{ request.GET.q }}&{% endif %}page={{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                            {% endfor %}
+                            
+                            {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?{% if request.GET.q %}q={{ request.GET.q }}&{% endif %}page={{ page_obj.next_page_number }}" aria-label="Next">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                </div>
+                {% endif %}
                 {% else %}
                 <div class="text-center py-5">
                     <div class="mb-3">
@@ -950,6 +1016,93 @@ document.addEventListener('DOMContentLoaded', function() {
     const fileCountText = document.getElementById('fileCountText');
     const uploadButton = document.getElementById('uploadButton');
     
+    // Document Search Functionality
+    const searchForm = document.getElementById('documentSearchForm');
+    const searchQuery = document.getElementById('searchQuery');
+    let searchTimeout;
+
+    if (searchForm) {
+        // Handle form submission
+        searchForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            performSearch();
+        });
+
+        // Handle real-time search with debounce
+        searchQuery.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(performSearch, 500);
+        });
+    }
+
+    function performSearch() {
+        const formData = new FormData(searchForm);
+        const searchParams = new URLSearchParams(formData);
+        
+        // Show loading state
+        const tableBody = document.querySelector('.table tbody');
+        if (tableBody) {
+            tableBody.innerHTML = `
+                <tr>
+                    <td colspan="6">
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2 text-muted">Searching documents...</p>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }
+
+        // Update URL with search parameters
+        const newUrl = `${window.location.pathname}?${searchParams.toString()}`;
+        window.history.pushState({}, '', newUrl);
+
+        // Fetch search results
+        fetch(newUrl, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.text())
+        .then(html => {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            const newTableBody = doc.querySelector('.table tbody');
+            const newPagination = doc.querySelector('.pagination');
+            
+            if (tableBody && newTableBody) {
+                tableBody.innerHTML = newTableBody.innerHTML;
+            }
+            
+            // Update pagination if it exists
+            const paginationContainer = document.querySelector('.pagination');
+            if (paginationContainer && newPagination) {
+                paginationContainer.parentElement.innerHTML = newPagination.parentElement.innerHTML;
+            }
+        })
+        .catch(error => {
+            console.error('Error performing search:', error);
+            if (tableBody) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6">
+                            <div class="text-center py-4">
+                                <div class="mb-3">
+                                    <i class="bi bi-exclamation-circle text-danger" style="font-size: 48px;"></i>
+                                </div>
+                                <h6 class="fw-semibold">Error Performing Search</h6>
+                                <p class="text-muted mb-0">An error occurred while searching. Please try again.</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+        });
+    }
+
     if (fileInput && uploadArea) {
         // Handle drag & drop events
         ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
