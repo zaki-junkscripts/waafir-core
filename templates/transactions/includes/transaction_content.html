@@ -14,7 +14,7 @@
                     <div>
                         <h5 class="mb-1 fw-semibold">{{ transaction.startup.company_name }}</h5>
                         <p class="mb-0 text-muted">
-                            <span class="badge rounded-pill px-3 py-2 status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% else %}status-closed{% endif %}">
+                            <span class="badge rounded-pill px-3 py-2 status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% elif transaction.status == 'COMPLETED' %}status-completed{% else %}status-closed{% endif %}">
                                 {{ transaction.get_status_display }}
                             </span>
                         </p>
@@ -136,6 +136,15 @@
                         </div>
                     </div>
                     {% endif %}
+                    {% if transaction.status == 'COMPLETED' %}
+                    <div class="timeline-item">
+                        <div class="timeline-point timeline-point-completed"></div>
+                        <div class="timeline-content">
+                            <h6 class="mb-1 fw-semibold">Transaction Completed</h6>
+                            <p class="text-muted mb-0 small">{{ transaction.modified_at|date:"M d, Y" }}</p>
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -214,18 +223,13 @@
                 <!-- Search Interface -->
                 <div class="search-interface mb-4">
                     <form id="documentSearchForm" class="row g-3">
-                        <div class="col-12 col-md-10">
+                        <div class="col-12">
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0">
                                     <i class="bi bi-search"></i>
                                 </span>
                                 <input type="text" class="form-control border-start-0" id="searchQuery" name="q" placeholder="Search documents..." value="{{ request.GET.q|default:'' }}">
                             </div>
-                        </div>
-                        <div class="col-12 col-md-2">
-                            <button type="submit" class="btn btn-primary w-100">
-                                <i class="bi bi-search me-1"></i> Search
-                            </button>
                         </div>
                     </form>
                 </div>
@@ -316,6 +320,7 @@
                                     <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
                                     <td>
                                         <div class="d-flex gap-2">
+                                            {% if transaction.status != 'COMPLETED' %}
                                             <button type="button" class="btn btn-sm btn-outline-danger d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;"
                                                     data-bs-toggle="modal" 
                                                     data-bs-target="#removeDocumentModal"
@@ -324,6 +329,7 @@
                                                     title="Remove folder and its contents from transaction">
                                                 <i class="bi bi-x-lg m-auto" style="font-size: 14px;"></i>
                                             </button>
+                                            {% endif %}
                                         </div>
                                     </td>
                                 </tr>
@@ -366,6 +372,7 @@
                                             <a href="{% url 'download_document' doc.document.id %}" class="btn btn-sm btn-outline-success d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;" target="_blank" data-bs-toggle="tooltip" title="Download document">
                                                 <i class="bi bi-download m-auto" style="font-size: 14px;"></i>
                                             </a>
+                                            {% if transaction.status != 'COMPLETED' %}
                                             <button type="button" class="btn btn-sm btn-outline-danger d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;"
                                                     data-bs-toggle="modal" 
                                                     data-bs-target="#removeDocumentModal"
@@ -374,6 +381,7 @@
                                                     title="Remove from transaction">
                                                 <i class="bi bi-x-lg m-auto" style="font-size: 14px;"></i>
                                             </button>
+                                            {% endif %}
                                         </div>
                                     </td>
                                 </tr>
@@ -604,6 +612,7 @@
                                                 </div>
                                             </td>
                                             <td>
+                                                {% if transaction.status != 'COMPLETED' %}
                                                 <button type="button" class="btn btn-sm btn-outline-danger rounded-3" 
                                                         data-bs-toggle="modal" data-bs-target="#revokeAccessModal" 
                                                         data-access-id="{{ access.id }}"
@@ -612,6 +621,12 @@
                                                         data-investor-company="{{ access.investor.company_name }}">
                                                     <i class="bi bi-x-circle me-1"></i> Revoke Access
                                                 </button>
+                                                {% else %}
+                                                <span class="text-muted small">
+                                                    <i class="bi bi-lock-fill me-1"></i>
+                                                    Access locked - Transaction completed
+                                                </span>
+                                                {% endif %}
                                             </td>
                                         </tr>
                                         {% endif %}

@@ -335,6 +335,33 @@ class TransactionViewSet(viewsets.ModelViewSet):
         return Response({'status': 'transaction deactivated'})
 
     @action(detail=True, methods=['post'])
+    def complete(self, request, pk=None):
+        """Mark transaction as completed - only startup owners can do this"""
+        transaction = self.get_object()
+        
+        # Only transaction owner can complete it
+        if transaction.owner != request.user:
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Only the transaction owner can mark it as completed.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Only the transaction owner can complete transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Can only complete ACTIVE transactions
+        if transaction.status != 'ACTIVE':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Only active transactions can be marked as completed.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Only active transactions can be completed'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        transaction.status = 'COMPLETED'
+        transaction.save()
+        
+        if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+            messages.success(request, 'Transaction has been marked as completed.')
+            return redirect('transaction-detail', pk=transaction.pk)
+        return Response({'status': 'transaction completed'})
+
+    @action(detail=True, methods=['post'])
     def add_documents(self, request, pk=None):
         """Add documents from general dataroom to transaction dataroom"""
         transaction = self.get_object()
@@ -345,7 +372,14 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 messages.error(request, 'You do not have permission to add documents to this transaction.')
                 return redirect('transaction-detail', pk=transaction.pk)
             return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
-            
+        
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Cannot add documents to completed transactions.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Cannot add documents to completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
         document_ids = request.POST.getlist('document_ids')
         current_folder = request.POST.get('current_folder')
         
@@ -518,6 +552,13 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 return redirect('transaction-detail', pk=transaction.pk)
             return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
         
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Cannot upload documents to completed transactions.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Cannot upload documents to completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
         # Get target folder
         target_folder_id = request.POST.get('target_folder', '')
         target_folder = None
@@ -673,6 +714,16 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 messages.error(request, 'You do not have permission to remove documents from this transaction.')
                 return redirect('transaction-detail', pk=transaction.pk)
             return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Cannot remove documents from completed transactions.')
+                redirect_url = reverse('transaction-detail', kwargs={'pk': transaction.pk})
+                if current_folder:
+                    redirect_url = f"{redirect_url}?folder={current_folder}"
+                return redirect(redirect_url)
+            return Response({'error': 'Cannot remove documents from completed transactions'}, status=status.HTTP_403_FORBIDDEN)
         
         try:
             transaction_document = TransactionDocument.objects.get(
@@ -885,6 +936,13 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 'message': 'You need to complete KYC/AML verification before inviting investors to this transaction.'
             }, status=400)
         
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            return Response({
+                'error': 'Cannot invite investors to completed transactions.',
+                'message': 'This transaction has been completed and no new investors can be invited.'
+            }, status=400)
+        
         investor_ids = request.data.get('investor_ids', [])
         can_view = request.data.get('can_view', True)
         can_download = request.data.get('can_download', False)
@@ -1075,6 +1133,16 @@ The Waafir Team
                     return redirect('transaction-detail', pk=transaction.pk)
                 return Response(
                     {'error': 'Only the transaction owner can revoke access'}, 
+                    status=status.HTTP_403_FORBIDDEN
+                )
+            
+            # Check if transaction is completed
+            if transaction.status == 'COMPLETED':
+                if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                    messages.error(request, 'Cannot revoke access from completed transactions.')
+                    return redirect('transaction-detail', pk=transaction.pk)
+                return Response(
+                    {'error': 'Cannot revoke access from completed transactions'}, 
                     status=status.HTTP_403_FORBIDDEN
                 )
                 
@@ -1926,6 +1994,11 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
             
             if not transaction_access:
                 messages.error(request, 'You do not have access to this transaction.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Check if transaction is completed
+            if transaction.status == 'COMPLETED':
+                messages.error(request, 'Cannot make commitments to completed transactions.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Check if user's profile is complete

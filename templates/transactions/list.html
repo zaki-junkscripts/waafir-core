@@ -81,7 +81,7 @@
                                 <td class="py-3">
                                     <div class="d-flex align-items-center debug-type-cell">
                                         <!-- Debug Type: {{ transaction.transaction_type }} - {{ transaction.get_transaction_type_display }} -->
-                                        <span class="badge rounded-pill px-3 py-2" style="display: inline-block !important; visibility: visible !important; background-color: rgba(13, 110, 253, 0.1) !important; color: #0d6efd !important;">
+                                        <span class="badge rounded-pill px-3 py-2 bg-primary bg-opacity-10 text-white">
                                             {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
                                                 {{ transaction.custom_transaction_type }}
                                             {% elif transaction.transaction_type %}
@@ -98,7 +98,7 @@
                                 <td class="py-3">{{ transaction.target_closing_date|date:"M d, Y" }}</td>
                                 <td class="py-3">
                                     <div class="debug-status-cell">
-                                        <span class="badge rounded-pill px-3 py-2 status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% else %}status-closed{% endif %}">
+                                        <span class="rounded-pill px-3 py-2 status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% elif transaction.status == 'COMPLETED' %}status-completed{% else %}status-closed{% endif %}">
                                             {% if transaction.status %}
                                                 {{ transaction.get_status_display }}
                                             {% else %}

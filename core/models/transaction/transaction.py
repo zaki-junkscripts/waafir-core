@@ -22,6 +22,7 @@ class Transaction(BaseModel):
         ('ACTIVE', 'Active'),
         ('ARCHIVED', 'Archived'),
         ('CLOSED', 'Closed'),
+        ('COMPLETED', 'Completed'),
     ]
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='owned_transactions')

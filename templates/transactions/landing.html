@@ -184,7 +184,7 @@
                                 </td>
                                 <td>{{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}</td>
                                 <td>
-                                    <span class="badge status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% else %}status-closed{% endif %}">
+                                    <span class="badge status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% elif transaction.status == 'COMPLETED' %}status-completed{% else %}status-closed{% endif %}">
                                         {{ transaction.get_status_display }}
                                     </span>
                                 </td>

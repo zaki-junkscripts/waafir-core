@@ -20,7 +20,7 @@
                 </nav>
                 <h1 class="h2 text-white mb-0 fw-bold">{{ transaction.startup.company_name }}</h1>
                 <p class="text-white opacity-75 mt-1 mb-0 small">
-                    <span class="badge {% if transaction.status == 'ACTIVE' %}bg-success{% elif transaction.status == 'CLOSED' %}bg-info{% else %}bg-secondary{% endif %} rounded-pill px-2 py-1 me-2">
+                    <span class="badge {% if transaction.status == 'ACTIVE' %}bg-success{% elif transaction.status == 'COMPLETED' %}bg-completed{% elif transaction.status == 'CLOSED' %}bg-secondary{% else %}bg-secondary{% endif %} rounded-pill px-2 py-1 me-2">
                         {{ transaction.get_status_display }}
                     </span>
                     <span>
@@ -162,7 +162,12 @@
                             {% endwith %}
                             
                             <div class="d-grid mt-3">
-                                {% if investor_kyc_complete and investor_profile_complete %}
+                                {% if transaction.status == 'COMPLETED' %}
+                                    <div class="alert alert-info mb-0 small">
+                                        <i class="bi bi-info-circle-fill me-1"></i>
+                                        <strong>Transaction Completed:</strong> This transaction has been completed and no new commitments can be made.
+                                    </div>
+                                {% elif investor_kyc_complete and investor_profile_complete %}
                                     <button type="button" class="btn btn-primary rounded-pill" data-bs-toggle="modal" data-bs-target="#addCommitmentModal">
                                         <i class="bi bi-plus-circle me-1"></i> Add Commitment
                                     </button>
@@ -364,6 +369,7 @@
                                                             </button>
                                                         </form>
                                                     {% endif %}
+                                                    {% if transaction.status != 'COMPLETED' %}
                                                     <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
                                                             data-bs-toggle="modal" 
                                                             data-bs-target="#requestVersionModal"
@@ -371,6 +377,7 @@
                                                             data-document-name="{{ doc.document.document_name }}">
                                                         <i class="bi bi-arrow-repeat"></i>
                                                     </button>
+                                                    {% endif %}
                                                 </div>
                                             </div>
                                         {% endif %}
@@ -481,6 +488,7 @@
                                                                     </button>
                                                                 </form>
                                                             {% endif %}
+                                                            {% if transaction.status != 'COMPLETED' %}
                                                             <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
                                                                     data-bs-toggle="modal" 
                                                                     data-bs-target="#requestVersionModal"
@@ -488,6 +496,7 @@
                                                                     data-document-name="{{ doc.document.document_name }}">
                                                                 <i class="bi bi-arrow-repeat"></i>
                                                             </button>
+                                                            {% endif %}
                                                         </div>
                                                     {% endif %}
                                                 </td>
@@ -591,7 +600,13 @@
                 </div>
                 <div class="modal-footer border-0 bg-light py-2">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm">Submit Request</button>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <span class="button-content">Submit Request</span>
+                        <span class="loading-spinner d-none">
+                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                            <span class="ms-1">Processing...</span>
+                        </span>
+                    </button>
                 </div>
             </form>
         </div>
@@ -633,7 +648,13 @@
                     </div>
                     <div class="modal-footer border-0 pt-0">
                         <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary btn-sm">Submit Commitment</button>
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <span class="button-content">Submit Commitment</span>
+                            <span class="loading-spinner d-none">
+                                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                <span class="ms-1">Processing...</span>
+                            </span>
+                        </button>
                     </div>
                 </form>
             {% else %}
@@ -769,6 +790,15 @@ window.addEventListener('load', function() {
         requestVersionForm.addEventListener('submit', function(e) {
             e.preventDefault();
             
+            // Show loading state
+            const submitButton = this.querySelector('button[type="submit"]');
+            const buttonContent = submitButton.querySelector('.button-content');
+            const loadingSpinner = submitButton.querySelector('.loading-spinner');
+            
+            buttonContent.classList.add('d-none');
+            loadingSpinner.classList.remove('d-none');
+            submitButton.disabled = true;
+            
             const formData = new FormData(this);
             
             fetch(this.action, {
@@ -794,10 +824,18 @@ window.addEventListener('load', function() {
                         document.querySelector('.messages').innerHTML = messages.innerHTML;
                     }
                 }
+                // Reset button state
+                buttonContent.classList.remove('d-none');
+                loadingSpinner.classList.add('d-none');
+                submitButton.disabled = false;
             })
             .catch(error => {
                 console.error('Error:', error);
                 alert('An error occurred while submitting the request. Please try again.');
+                // Reset button state
+                buttonContent.classList.remove('d-none');
+                loadingSpinner.classList.add('d-none');
+                submitButton.disabled = false;
             });
         });
     }
@@ -876,6 +914,21 @@ window.addEventListener('load', function() {
             url.searchParams.delete('q');
             url.searchParams.delete('page'); // Also reset page
             window.location.href = url.toString();
+        });
+    }
+
+    // Handle add commitment form submission
+    const addCommitmentForm = document.querySelector('#addCommitmentModal form');
+    if (addCommitmentForm) {
+        addCommitmentForm.addEventListener('submit', function(e) {
+            // Show loading state
+            const submitButton = this.querySelector('button[type="submit"]');
+            const buttonContent = submitButton.querySelector('.button-content');
+            const loadingSpinner = submitButton.querySelector('.loading-spinner');
+            
+            buttonContent.classList.add('d-none');
+            loadingSpinner.classList.remove('d-none');
+            submitButton.disabled = true;
         });
     }
 });

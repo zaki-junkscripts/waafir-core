@@ -143,6 +143,25 @@ def transaction_list(request):
     view = TransactionViewSet.as_view({'get': 'list'})
     return view(request)
 
+def investor_transaction_detail(request, pk):
+    """
+    Wrapper function for the InvestorTransactionViewSet retrieve action.
+    This ensures proper initialization of the ViewSet.
+    """
+    # Create a function that will initialize the viewset with request
+    def create_view(request, *args, **kwargs):
+        # Instantiate the viewset with the request
+        viewset = InvestorTransactionViewSet(request=request)
+        # Configure the viewset
+        viewset.format_kwarg = None
+        viewset.args = args
+        viewset.kwargs = kwargs
+        # For the 'retrieve' action
+        return viewset.retrieve(request, *args, **kwargs)
+    
+    # Return the view function with the current request and pk
+    return create_view(request, pk=pk)
+
 def transaction_create(request):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -188,6 +207,18 @@ def transaction_activate(request, pk):
     
     # Use the proper DRF machinery to handle the rendering
     view = TransactionViewSet.as_view({'post': 'activate'})
+    return view(request, pk=pk)
+
+def transaction_complete(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'complete'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'post': 'complete'})
     return view(request, pk=pk)
 
 def transaction_add_documents(request, pk):
@@ -397,6 +428,7 @@ urlpatterns = [
     path('transactions/<int:pk>/edit/', transaction_update, name='transaction-edit'),
     path('transactions/<int:pk>/deactivate/', transaction_deactivate, name='transaction-deactivate'),
     path('transactions/<int:pk>/activate/', transaction_activate, name='transaction-activate'),
+    path('transactions/<int:pk>/complete/', transaction_complete, name='transaction-complete'),
     path('transactions/<int:pk>/add-documents/', transaction_add_documents, name='transaction-add-documents'),
     path('transactions/<int:pk>/upload-documents/', transaction_upload_documents, name='transaction-upload-documents'),
     path('transactions/<int:pk>/remove-document/<str:doc_id>/', transaction_remove_document, name='transaction-remove-document'),
@@ -413,8 +445,10 @@ urlpatterns = [
     # Fix the problematic URL pattern - Use the dedicated function-based view
     path('investor/transactions/list/', investor_dashboard.investor_transaction_list, name='investor-transaction-list'),
     
-    # Temporarily use a simple function-based view for debugging
-    path('investor/transactions/<int:pk>/', investor_dashboard.investor_transaction_detail, name='investor-transaction-detail'),
+    # SECURITY FIX: Use the secure ViewSet with proper wrapper function
+    path('investor/transactions/<int:pk>/', 
+         investor_transaction_detail, 
+         name='investor-transaction-detail'),
     
     # Explicitly define as a separate route for clarity - add "accept-invitation" action to improve debugging
     path('investor/transactions/<int:pk>/accept-invitation/', 

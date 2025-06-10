@@ -233,16 +233,29 @@ def investor_transaction_detail(request, pk):
     """
     Investor view for a specific transaction detail page
     """
-    transaction = get_object_or_404(Transaction, pk=pk)
-    # Get the user's business profile
+    # Get the user's business profile first
     user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     investor_profile = user_business_profile.business_profile if user_business_profile else None
     
-    # Get access permissions for this user
+    # Check if user has an investor profile
+    if not user_business_profile or not investor_profile or not investor_profile.is_investor():
+        messages.error(request, "You need an investor profile to access transactions.")
+        return redirect('investor-transaction-dashboard')
+    
+    # Get the transaction - but we'll verify access before using it
+    transaction = get_object_or_404(Transaction, pk=pk)
+    
+    # CRITICAL SECURITY CHECK: Verify that the investor has access to this transaction
     transaction_access = TransactionAccess.objects.filter(
         transaction=transaction,
-        investor=investor_profile
+        investor=investor_profile,
+        invitation_accepted=True  # Must have accepted invitation
     ).first()
+    
+    # If no access found, deny access
+    if not transaction_access:
+        messages.error(request, "You do not have permission to view this transaction.")
+        return redirect('investor-transaction-dashboard')
     
     # Get current folder from query params
     current_folder_id = request.GET.get('folder')
