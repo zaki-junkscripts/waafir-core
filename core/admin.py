@@ -205,7 +205,7 @@ CustomUser._meta.get_field('is_onboarding_completed').verbose_name = "Onboarding
 CustomUser._meta.get_field('nda_signed').verbose_name = "NDA Signed"
 BusinessProfile._meta.get_field('business_segment').verbose_name = "Business Segment"
 BusinessProfile._meta.get_field('user_profile_type').verbose_name = "Profile Type"
-
+Dataroom._meta.get_field('business_profile').verbose_name = "Organization"
 # Create a custom form for Dataroom to handle storage limits with unit selection
 class DataroomForm(forms.ModelForm):
     # Simplified storage limit field (always in GB)
@@ -321,7 +321,7 @@ class DataroomAdmin(admin.ModelAdmin):
     list_display = ('name', 'business_profile_name', 'used_storage_display', 'storage_limit_display', 'max_file_size_display', 'storage_usage_percentage')
     search_fields = ('name', 'business_profile__company_name')
     list_filter = (BusinessProfileUserProfileTypeFilter,)
-    readonly_fields = ['id', 'created_at', 'updated_at']
+    readonly_fields = ['id', 'created_at', 'updated_at', 'business_profile']
     list_per_page = ITEMS_PER_PAGE
     fieldsets = [
         (None, {
@@ -363,7 +363,7 @@ class DataroomAdmin(admin.ModelAdmin):
     
     def business_profile_name(self, obj):
         return obj.business_profile.company_name
-    business_profile_name.short_description = "Business Profile"
+    business_profile_name.short_description = "Organization"
     
     def used_storage_display(self, obj):
         return obj.used_storage_gb
