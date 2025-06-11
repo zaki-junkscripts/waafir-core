@@ -2,6 +2,7 @@ from django.shortcuts import render
 from rest_framework import viewsets, permissions, views
 from rest_framework.response import Response
 from auditlog.models import LogEntry
+from audit.models import LogEntryMaskedEmail
 from django.contrib.contenttypes.models import ContentType
 from rest_framework.pagination import PageNumberPagination
 from django.views.generic import TemplateView
@@ -178,47 +179,34 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             user_profiles__role=UserBusinessProfile.UserRole.OWNER
         )
         
-        # If user is a startup owner, get all logs including those with null actor_id
-        if owned_business_profiles.exists():
-            # Get all users who are members of the startup(s) owned by the current user
-            startup_member_ids = UserBusinessProfile.objects.filter(
-                business_profile__in=owned_business_profiles
-            ).values_list('user_id', flat=True)
-            
-            # Get logs for all startup members, current user, and logs with null actor
-            queryset = LogEntry.objects.filter(
-                Q(actor_id__in=startup_member_ids) | 
-                Q(actor=user) |
-                Q(actor_id__isnull=True)  # Include logs with null actor_id
-            ).select_related('content_type', 'masked_email_info').distinct()
-        else:
-            # Get logs only for the current user's actions
-            queryset = LogEntry.objects.filter(
-                Q(actor=user) |
-                Q(actor_id__isnull=True)  # Include logs with null actor_id
-            ).select_related('content_type', 'masked_email_info')
+        # Get the active business profile from session
+        active_profile_id = self.request.session.get('active_business_profile_id')
+        active_organization_id = None
         
-        # Filter by business profile if specified
-        business_profile_id = self.request.query_params.get('business_profile', None)
-        if business_profile_id:
+        if active_profile_id:
             try:
-                business_profile = BusinessProfile.objects.get(id=business_profile_id)
-                # Check if user is owner of the specified business profile
-                if is_business_owner(user, business_profile):
-                    # Get all users who are members of this specific business profile
-                    profile_member_ids = UserBusinessProfile.objects.filter(
-                        business_profile=business_profile
-                    ).values_list('user_id', flat=True)
-                    
-                    # Filter logs for members of this business profile
-                    queryset = LogEntry.objects.filter(
-                        actor_id__in=profile_member_ids
-                    ).select_related('content_type', 'masked_email_info')
-                else:
-                    # If not an owner, only show their own logs
-                    queryset = LogEntry.objects.filter(actor=user).select_related('content_type', 'masked_email_info')
-            except BusinessProfile.DoesNotExist:
+                active_business_profile = UserBusinessProfile.objects.get(
+                    id=active_profile_id,
+                    user=user
+                )
+                if active_business_profile.business_profile:
+                    active_organization_id = active_business_profile.business_profile.id
+            except UserBusinessProfile.DoesNotExist:
                 pass
+
+        # Start with all log entries
+        queryset = LogEntry.objects.all()
+        
+        if active_organization_id:
+            # Get log entries for active organization
+            log_ids = LogEntryMaskedEmail.objects.filter(
+                organization_id=active_organization_id
+            ).values_list('log_entry_id', flat=True)
+            
+            # Filter LogEntry by the found log IDs
+            queryset = LogEntry.objects.filter(
+                Q(id__in=log_ids)
+            ).select_related('content_type', 'masked_email_info').distinct()
         
         # Filter by content type if specified
         content_type = self.request.query_params.get('content_type', None)
@@ -241,16 +229,10 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                 start_date_str, end_date_str = date_range.split(' - ')
                 start_date = datetime.strptime(start_date_str.strip(), '%m/%d/%Y %H:%M:%S')
                 end_date = datetime.strptime(end_date_str.strip(), '%m/%d/%Y %H:%M:%S')
-                
-                # Ensure we're strictly enforcing the date boundaries
-                # Django's timestamp__range is inclusive on both ends, so we need to be precise
                 queryset = queryset.filter(
                     timestamp__gte=start_date,
                     timestamp__lte=end_date
                 )
-                
-                # Add logging for debugging date filter issues
-                print(f"Filtering logs between {start_date} and {end_date}")
             except (ValueError, AttributeError) as e:
                 print(f"Date parsing error: {e}")
                 pass
@@ -258,14 +240,16 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         # Filter by user IDs if requested (only available to business owners)
         user_ids = self.request.query_params.getlist('user_id', [])
         if user_ids and owned_business_profiles.exists():
-            # Convert all IDs to strings for comparison (they might come in as strings from the request)
             user_ids = [str(user_id) for user_id in user_ids]
-            queryset = queryset.filter(actor_id__in=user_ids)
+            # Get log entries for these users within the organization context
+            log_ids = LogEntryMaskedEmail.objects.filter(
+                log_entry__actor_id__in=user_ids
+            ).values_list('log_entry_id', flat=True)
+            queryset = queryset.filter(id__in=log_ids)
 
         # Filter by description text if provided
         description_search = self.request.query_params.get('description_search', None)
         if description_search:
-            # Search in both changes field and object_repr for comprehensive search
             queryset = queryset.filter(
                 Q(changes__icontains=description_search) | 
                 Q(object_repr__icontains=description_search)

@@ -6,6 +6,9 @@ from django.contrib.auth.password_validation import validate_password
 from ..models import CustomUser, DocumentAccess, UserBusinessProfile
 from ..utils.error_handlers import handle_exception, add_validation_errors_to_messages
 from ..utils.messages import ErrorMessages, SuccessMessages
+from ..middleware.rate_limit import login_rate_limit
+from ..utils.ip_utils import get_client_ip
+from django.core.cache import cache
 import logging
 from rest_framework import status
 from rest_framework.views import APIView
@@ -23,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
+@login_rate_limit
 def login_view(request):
     # If the user is already authenticated, redirect them to home page
     if request.user.is_authenticated:
@@ -43,6 +47,13 @@ def login_view(request):
         user = authenticate(request, username=email, password=password)
         
         if user is not None:
+            # Reset login attempts on successful login
+            ip = get_client_ip(request)
+            cache_key = f"login_attempts:{ip}:{email}"
+            lock_key = f"login_locked:{ip}:{email}"
+            cache.delete(cache_key)
+            cache.delete(lock_key)
+            
             login(request, user)
             messages.success(request, 'Login successful!')
             

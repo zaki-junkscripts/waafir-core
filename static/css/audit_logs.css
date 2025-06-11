@@ -325,12 +325,12 @@
 }
 
 .pagination .page-item.active .page-link {
-    background-color: #0d6efd;
-    border-color: #0d6efd;
+    background-color: var(--primary);
+    border-color: var(--primary);
 }
 
 .pagination .page-link {
-    color: #0d6efd;
+    color: var(--primary);
 }
 
 /* Form elements focus */

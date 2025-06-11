@@ -55,6 +55,10 @@ SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
 # Two-Factor Authentication Settings
 TWO_FACTOR_TIMEOUT = 10 * 60  # 10 minutes in seconds
 
+# Rate Limiting Settings
+LOGIN_MAX_ATTEMPTS = 5  # Maximum number of login attempts
+LOGIN_TIMEOUT = 10 * 60  # Timeout in seconds (10 minutes)
+
 # Add a location for the templates folder
 TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 
@@ -88,6 +92,7 @@ MIDDLEWARE = [
     "core.middleware.TwoFactorMiddleware",
     "core.middleware.OnboardingMiddleware",
     "core.middleware.AdminRestrictionMiddleware",
+    "core.middleware.organization_context.OrganizationMiddleware",
     "auditlog.middleware.AuditlogMiddleware",
 ]
 
@@ -293,3 +298,10 @@ def get_or_generate_fernet_key():
 
 ENCRYPTION_KEY = get_or_generate_fernet_key()
 
+# Cache configuration for rate limiting
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'unique-snowflake',
+    }
+}

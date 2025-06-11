@@ -23,6 +23,7 @@ class LogEntryMaskedEmail(models.Model):
     masked_email = models.CharField(max_length=255, null=True, blank=True, help_text='Masked version of the actor\'s email')
     user_name = models.CharField(max_length=255, null=True, blank=True, help_text='Full name of the user')
     created_at = models.DateTimeField(auto_now_add=True)
+    organization_id = models.UUIDField(null=True, blank=True, help_text='ID of the organization the user belongs to')
 
     class Meta:
         db_table = 'audit_logentry_masked_email'

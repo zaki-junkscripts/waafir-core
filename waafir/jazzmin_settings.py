@@ -76,7 +76,7 @@ JAZZMIN_SETTINGS = {
     #############
     # Relative paths to custom CSS/JS scripts (must be present in static files)
     "custom_css": "assets/css/admin-custom.css",
-    "custom_js": None,
+    "custom_js": "js/admin/custom_admin.js",
     # Whether to show the UI customizer on the sidebar
     "show_ui_builder": False,
     ###############

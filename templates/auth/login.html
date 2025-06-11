@@ -29,6 +29,13 @@
                                     {% endfor %}
                                 </div>
                                 {% endif %}
+                                {% if is_locked %}
+                                <div class="alert alert-warning mb-3">
+                                    <h6 class="mb-2">Account Temporarily Locked</h6>
+                                    <p class="mb-0">For security reasons, login has been disabled for {{ remaining_time }} minutes.</p>
+                                    <p class="mb-0">Please try again later or contact support if you need immediate assistance.</p>
+                                </div>
+                                {% endif %}
                                 <form class="row g-3" method="post">
                                     {% csrf_token %}
                                     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}

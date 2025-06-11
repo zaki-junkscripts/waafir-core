@@ -434,3 +434,11 @@ a[href$="/core/customuser/add/"] {
     background-color: var(--accent) !important;
     color: #fff !important;
 }
+
+.actions {
+    margin-top: 10px;
+}
+
+.dataTables_info {
+    display: none;
+}

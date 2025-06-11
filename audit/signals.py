@@ -2,6 +2,8 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from auditlog.models import LogEntry
 from .models import LogEntryMaskedEmail
+from core.models import UserBusinessProfile
+from core.middleware.organization_context import get_current_organization_id
 
 
 def mask_email(email):
@@ -53,6 +55,28 @@ def get_user_full_name(user):
     return user.email if hasattr(user, 'email') else None
 
 
+def get_user_organization_id(user):
+    """
+    Get the user's organization ID from their active business profile
+    """
+    # First try to get the current organization from thread local storage
+    current_org_id = get_current_organization_id()
+    if current_org_id:
+        return current_org_id
+        
+    # Fallback to getting the user's first organization
+    if not user:
+        return None
+        
+    try:
+        # Get the user's active business profile
+        user_profile = UserBusinessProfile.objects.filter(user=user).first()
+        if user_profile and user_profile.business_profile:
+            return user_profile.business_profile.id
+    except Exception:
+        pass
+    return None
+
 @receiver(post_save, sender=LogEntry)
 def create_masked_email(sender, instance, created, **kwargs):
     """
@@ -61,11 +85,13 @@ def create_masked_email(sender, instance, created, **kwargs):
     if instance.actor:
         masked_email = mask_email(instance.actor.email) if hasattr(instance.actor, 'email') else None
         user_name = get_user_full_name(instance.actor)
+        organization_id = get_user_organization_id(instance.actor)
         
         LogEntryMaskedEmail.objects.update_or_create(
             log_entry=instance,
             defaults={
                 'masked_email': masked_email,
-                'user_name': user_name
+                'user_name': user_name,
+                'organization_id': organization_id
             }
         ) 

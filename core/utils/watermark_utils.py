@@ -37,7 +37,8 @@ def create_watermark(text, user_info, opacity=0.5):
         info_text = [
             f"{user_info['name']}",
             f"{user_info['email']}",
-            f"{user_info['company']}"
+            f"{user_info['company']}",
+            f"{user_info['access_time']}"
         ]
         
         logger.debug(f"Adding watermark text with user info: {info_text}")
@@ -167,7 +168,8 @@ def watermark_image(image_content, user_info, opacity=0.5):
             watermark_lines = [
                 user_info['name'],
                 user_info['email'],
-                user_info['company']
+                user_info['company'],
+                user_info['access_time']
             ]
             
             logger.debug(f"Adding watermark text with user info: {watermark_lines}")

@@ -941,8 +941,8 @@ def get_versions(request, document_id):
     })
 
 @login_required(login_url='login')
-def download_document(request, document_id):
-    """Download the latest version of a document"""
+def download_document(request, document_id, version=None):
+    """Download a specific version of a document. If version is not specified, downloads the latest version."""
     document = get_object_or_404(Document, id=document_id)
     
     # Check if user has access to download
@@ -987,12 +987,19 @@ def download_document(request, document_id):
     if not (has_direct_access or has_transaction_access):
         raise PermissionDenied("You don't have permission to download this document")
     
-    if not document.latest_version:
-        return JsonResponse({'error': 'No version available'}, status=404)
+    # Get the appropriate version
+    if version is not None:
+        document_version = document.versions.filter(version_number=version).first()
+        if not document_version:
+            return JsonResponse({'error': f'Version {version} not found'}, status=404)
+    else:
+        document_version = document.latest_version
+        if not document_version:
+            return JsonResponse({'error': 'No version available'}, status=404)
     
     # Generate pre-signed URL for download
     success, result = generate_presigned_url(
-        document.latest_version.document_path,
+        document_version.document_path,
         expiration=3600,  # 1 hour expiration
         file_name=document.document_name,
         content_disposition='attachment'  # Force download instead of display
@@ -1027,12 +1034,23 @@ def download_version(request, version_id):
     ).exists():
         raise PermissionDenied("You don't have permission to download this document")
     
+    # Get original file extension
+    original_name = document.document_name
+    file_extension = original_name.split('.')[-1] if '.' in original_name else ''
+    
+    # Create version-specific filename while preserving extension
+    if file_extension:
+        base_name = original_name[:-(len(file_extension) + 1)]  # Remove extension and dot
+        version_filename = f"{base_name} (v{version.version_number}).{file_extension}"
+    else:
+        version_filename = f"{original_name} (v{version.version_number})"
+    
     # Generate pre-signed URL for download
     success, result = generate_presigned_url(
         version.document_path,
         expiration=3600,  # 1 hour expiration
-        file_name=f"{document.document_name} (v{version.version_number})",
-        content_disposition='attachment'  # Force download instead of display
+        file_name=version_filename,
+        content_disposition='attachment',  # Force download instead of display
     )
     
     if not success:
@@ -1044,7 +1062,7 @@ def download_version(request, version_id):
         # Return JSON for AJAX requests
         return JsonResponse({
             'download_url': result,
-            'filename': f"{document.document_name} (v{version.version_number})"
+            'filename': version_filename
         })
     else:
         # Redirect to the pre-signed URL directly
@@ -1916,7 +1934,8 @@ def get_document_details(request, document_id):
                             user_info = {
                                 'name': f"{request.user.first_name} {request.user.last_name}",
                                 'email': request.user.email,
-                                'company': user_business_profile.business_profile.company_name if user_business_profile else ''
+                                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S')
                             }
                             logger.debug(f"Applying image watermark with user info: {user_info}")
                             try:
@@ -1963,7 +1982,8 @@ def get_document_details(request, document_id):
                                 user_info = {
                                     'name': f"{request.user.first_name} {request.user.last_name}",
                                     'email': request.user.email,
-                                    'company': user_business_profile.business_profile.company_name if user_business_profile else ''
+                                    'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                                    'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S')
                                 }
                                 
                                 logger.debug(f"Adding watermark to PDF for document {document_id} with user info: {user_info}")
