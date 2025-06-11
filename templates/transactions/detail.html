@@ -44,6 +44,17 @@
             <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#addDocumentsModal">
                 <i class="bi bi-plus-lg me-2"></i> Add Documents
             </button>
+            
+            {% if transaction.owner == request.user %}
+            <button type="button" class="btn btn-success rounded-3" data-bs-toggle="modal" data-bs-target="#completeTransactionModal">
+                <i class="bi bi-check-circle me-2"></i> Mark as Completed
+            </button>
+            {% endif %}
+            {% elif transaction.status == 'COMPLETED' %}
+            <div class="alert alert-success mb-0 py-2 px-3">
+                <i class="bi bi-check-circle-fill me-2"></i>
+                <strong>Transaction Completed</strong>
+            </div>
             {% endif %}
         </div>
     </div>
@@ -146,6 +157,39 @@
                     <button type="submit" class="btn btn-danger">Revoke Access</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Complete Transaction Modal -->
+<div class="modal fade" id="completeTransactionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Complete Transaction</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <strong>Warning:</strong> This action cannot be undone.
+                </div>
+                <p>Are you sure you want to mark this transaction as completed?</p>
+                <p><strong>Once completed:</strong></p>
+                <ul>
+                    <li>Investors will no longer be able to make new commitments</li>
+                    <li>You will not be able to upload additional files</li>
+                    <li>No new investors can be invited</li>
+                    <li>Transaction information cannot be modified</li>
+                </ul>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" action="{% url 'transaction-complete' transaction.id %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success">Complete Transaction</button>
+                </form>
+            </div>
         </div>
     </div>
 </div>

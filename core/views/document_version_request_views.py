@@ -67,6 +67,11 @@ def request_document_version(request, pk):
             messages.error(request, 'You do not have access to this transaction.')
             return redirect('investor-transaction-detail', pk=transaction.pk)
         
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            messages.error(request, 'Cannot request document versions from completed transactions.')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+        
         # Get and validate form data
         document_id = request.POST.get('document_id')
         reason = request.POST.get('reason')

@@ -41,6 +41,7 @@ from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.db import transaction as db_transaction
 from collections import OrderedDict
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
 logger = logging.getLogger(__name__)
 
@@ -334,6 +335,33 @@ class TransactionViewSet(viewsets.ModelViewSet):
         return Response({'status': 'transaction deactivated'})
 
     @action(detail=True, methods=['post'])
+    def complete(self, request, pk=None):
+        """Mark transaction as completed - only startup owners can do this"""
+        transaction = self.get_object()
+        
+        # Only transaction owner can complete it
+        if transaction.owner != request.user:
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Only the transaction owner can mark it as completed.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Only the transaction owner can complete transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Can only complete ACTIVE transactions
+        if transaction.status != 'ACTIVE':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Only active transactions can be marked as completed.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Only active transactions can be completed'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        transaction.status = 'COMPLETED'
+        transaction.save()
+        
+        if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+            messages.success(request, 'Transaction has been marked as completed.')
+            return redirect('transaction-detail', pk=transaction.pk)
+        return Response({'status': 'transaction completed'})
+
+    @action(detail=True, methods=['post'])
     def add_documents(self, request, pk=None):
         """Add documents from general dataroom to transaction dataroom"""
         transaction = self.get_object()
@@ -344,7 +372,14 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 messages.error(request, 'You do not have permission to add documents to this transaction.')
                 return redirect('transaction-detail', pk=transaction.pk)
             return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
-            
+        
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Cannot add documents to completed transactions.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Cannot add documents to completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
         document_ids = request.POST.getlist('document_ids')
         current_folder = request.POST.get('current_folder')
         
@@ -517,6 +552,13 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 return redirect('transaction-detail', pk=transaction.pk)
             return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
         
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Cannot upload documents to completed transactions.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Cannot upload documents to completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
         # Get target folder
         target_folder_id = request.POST.get('target_folder', '')
         target_folder = None
@@ -672,6 +714,16 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 messages.error(request, 'You do not have permission to remove documents from this transaction.')
                 return redirect('transaction-detail', pk=transaction.pk)
             return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Cannot remove documents from completed transactions.')
+                redirect_url = reverse('transaction-detail', kwargs={'pk': transaction.pk})
+                if current_folder:
+                    redirect_url = f"{redirect_url}?folder={current_folder}"
+                return redirect(redirect_url)
+            return Response({'error': 'Cannot remove documents from completed transactions'}, status=status.HTTP_403_FORBIDDEN)
         
         try:
             transaction_document = TransactionDocument.objects.get(
@@ -884,6 +936,13 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 'message': 'You need to complete KYC/AML verification before inviting investors to this transaction.'
             }, status=400)
         
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            return Response({
+                'error': 'Cannot invite investors to completed transactions.',
+                'message': 'This transaction has been completed and no new investors can be invited.'
+            }, status=400)
+        
         investor_ids = request.data.get('investor_ids', [])
         can_view = request.data.get('can_view', True)
         can_download = request.data.get('can_download', False)
@@ -1074,6 +1133,16 @@ The Waafir Team
                     return redirect('transaction-detail', pk=transaction.pk)
                 return Response(
                     {'error': 'Only the transaction owner can revoke access'}, 
+                    status=status.HTTP_403_FORBIDDEN
+                )
+            
+            # Check if transaction is completed
+            if transaction.status == 'COMPLETED':
+                if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                    messages.error(request, 'Cannot revoke access from completed transactions.')
+                    return redirect('transaction-detail', pk=transaction.pk)
+                return Response(
+                    {'error': 'Cannot revoke access from completed transactions'}, 
                     status=status.HTTP_403_FORBIDDEN
                 )
                 
@@ -1348,7 +1417,6 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             # Get current folder from query params, default to root (None)
             current_folder_id = self.request.GET.get('folder')
             current_folder = None
-            
             if current_folder_id:
                 try:
                     current_folder = Document.objects.get(
@@ -1357,7 +1425,7 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     )
                 except Document.DoesNotExist:
                     logger.warning(f"Folder {current_folder_id} not found, defaulting to root")
-            
+
             # Build breadcrumb trail
             breadcrumbs = []
             if current_folder:
@@ -1365,37 +1433,77 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 while folder:
                     breadcrumbs.insert(0, folder)
                     folder = folder.parent
-            
-            # Get all transaction documents with necessary relations
+
+            # Always get all transaction documents and existing_document_ids
             transaction_docs = transaction.documents.select_related(
                 'document',
                 'document__parent',
                 'uploaded_by'
             ).all()
-            
-            # Get existing document IDs in the transaction
             existing_document_ids = set(doc.document.id for doc in transaction_docs)
-            
-            # Filter documents based on current folder
-            current_folder_docs = [
-                doc for doc in transaction_docs 
-                if doc.document.parent == current_folder
-            ]
-            
-            # Sort documents - folders first, then files alphabetically
-            current_folder_docs.sort(
-                key=lambda x: (
-                    not x.document.is_folder,  # Folders first
-                    x.document.document_name.lower()  # Then alphabetically
+
+            # --- Recursive Search Helper ---
+            def recursive_transaction_docs(transaction_docs, parent_folder, query):
+                results = []
+                for doc in transaction_docs:
+                    if doc.document.parent == parent_folder:
+                        if query.lower() in doc.document.document_name.lower():
+                            results.append(doc)
+                        if doc.document.is_folder:
+                            results += recursive_transaction_docs(transaction_docs, doc.document, query)
+                return results
+
+            # --- Search Logic ---
+            q = self.request.GET.get('q', '').strip()
+            is_search = bool(q)
+            page_obj = None
+            if is_search:
+                # Recursive search from current_folder (or root)
+                search_results = recursive_transaction_docs(transaction_docs, current_folder, q)
+                # Sort: folders first, then files alphabetically
+                search_results.sort(
+                    key=lambda x: (
+                        not x.document.is_folder,
+                        x.document.document_name.lower()
+                    )
                 )
-            )
-            
-            context.update({
-                'current_folder': current_folder,
-                'breadcrumbs': breadcrumbs,
-                'current_folder_docs': current_folder_docs,
-            })
-            
+                # Paginate
+                paginator = Paginator(search_results, 10)
+                page_number = self.request.GET.get('page')
+                try:
+                    page_obj = paginator.page(page_number)
+                except PageNotAnInteger:
+                    page_obj = paginator.page(1)
+                except EmptyPage:
+                    page_obj = paginator.page(paginator.num_pages)
+                context.update({
+                    'current_folder': current_folder,
+                    'breadcrumbs': breadcrumbs,
+                    'current_folder_docs': page_obj.object_list,
+                    'is_search': True,
+                    'page_obj': page_obj,
+                    'q': q,
+                })
+            else:
+                # Filter documents based on current folder
+                current_folder_docs = [
+                    doc for doc in transaction_docs 
+                    if doc.document.parent == current_folder
+                ]
+                # Sort documents - folders first, then files alphabetically
+                current_folder_docs.sort(
+                    key=lambda x: (
+                        not x.document.is_folder,  # Folders first
+                        x.document.document_name.lower()  # Then alphabetically
+                    )
+                )
+                context.update({
+                    'current_folder': current_folder,
+                    'breadcrumbs': breadcrumbs,
+                    'current_folder_docs': current_folder_docs,
+                    'is_search': False,
+                })
+
             # For the Add Documents modal
             if hasattr(transaction.startup, 'dataroom') and transaction.startup.dataroom:
                 # Get all documents and folders in current directory
@@ -1450,11 +1558,14 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         return context
 
     def get_template_names(self):
-        """Return different template for modal view"""
+        """Return different template for modal view and AJAX search"""
         if self.request.GET.get('modal') == 'add_documents':
             # If it's an AJAX request, return only the modal content template
             if self.request.GET.get('ajax') == 'true' or self.request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return ['transactions/includes/modal_folder_content.html']
+            return ['transactions/includes/transaction_content.html']
+        # AJAX search for documents table only
+        if self.request.headers.get('X-Requested-With') == 'XMLHttpRequest' and self.request.GET.get('q'):
             return ['transactions/includes/transaction_content.html']
         return [self.template_name]
 
@@ -1593,10 +1704,9 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
         Override retrieve to handle HTML rendering and JSON responses.
         """
         from django.http import Http404
-        
+        from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
         try:
             instance = self.get_object()
-            
             if self._is_html_renderer(request):
                 # Get access permissions for this user
                 user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
@@ -1607,147 +1717,141 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                     ).first()
                 else:
                     transaction_access = None
-                    
-                # Get transaction documents, organized by folders
-                documents = TransactionDocument.objects.filter(
-                    transaction=instance,
-                    is_latest=True  # Only get latest versions
-                ).select_related('document').order_by('document__is_folder', 'document__document_name')
-                
-                # Organize documents into folder structure
-                root_documents = []
-                folder_documents = {}
-                
-                for doc in documents:
-                    if doc.document.parent is None:
-                        root_documents.append(doc)
-                    else:
-                        parent_id = str(doc.document.parent.id)
-                        if parent_id not in folder_documents:
-                            folder_documents[parent_id] = []
-                        folder_documents[parent_id].append(doc)
-                
-                # Check investor KYC and profile completion status
-                investor_kyc_complete = request.user.has_completed_kyc
-                
-                # Check if investor profile is complete
-                investor_profile_complete = False
-                if user_business_profile and user_business_profile.business_profile:
-                    investor_profile = user_business_profile.business_profile
-                    if (investor_profile.company_name and 
-                        investor_profile.address and 
-                        investor_profile.user_profile_type == investor_profile.UserProfileType.INVESTOR.value):
-                        investor_profile_complete = True
-                
-                return render(request, self.template_name, {
-                    'transaction': instance,
-                    'access': transaction_access,
-                    'root_documents': root_documents,
-                    'folder_documents': folder_documents,
-                    'investor_kyc_complete': investor_kyc_complete,
-                    'investor_profile_complete': investor_profile_complete,
-                    'page_title': instance.startup.company_name,
-                    'menu_active': 'investor_transactions'
-                })
+
+                # Get current folder from query params
+                current_folder_id = request.GET.get('folder')
+                current_folder = None
+                if current_folder_id:
+                    try:
+                        current_folder = Document.objects.get(id=current_folder_id, is_folder=True)
+                    except Document.DoesNotExist:
+                        pass
+                # Build breadcrumb trail
+                breadcrumbs = []
+                if current_folder:
+                    folder = current_folder
+                    while folder:
+                        breadcrumbs.insert(0, folder)
+                        folder = folder.parent
+
+                # --- Recursive Search Helper ---
+                def recursive_transaction_docs(transaction_docs, parent_folder, query):
+                    results = []
+                    for doc in transaction_docs:
+                        if doc.document.parent == parent_folder:
+                            if query.lower() in doc.document.document_name.lower():
+                                results.append(doc)
+                            if doc.document.is_folder:
+                                results += recursive_transaction_docs(transaction_docs, doc.document, query)
+                    return results
+
+                # --- Search Logic ---
+                q = request.GET.get('q', '').strip()
+                is_search = bool(q)
+                page_obj = None
+                if is_search:
+                    documents = TransactionDocument.objects.filter(
+                        transaction=instance,
+                        is_latest=True
+                    ).select_related('document').order_by('document__is_folder', 'document__document_name')
+                    search_results = recursive_transaction_docs(documents, current_folder, q)
+                    search_results.sort(
+                        key=lambda x: (
+                            not x.document.is_folder,
+                            x.document.document_name.lower()
+                        )
+                    )
+                    paginator = Paginator(search_results, 10)
+                    page_number = request.GET.get('page')
+                    try:
+                        page_obj = paginator.page(page_number)
+                    except PageNotAnInteger:
+                        page_obj = paginator.page(1)
+                    except EmptyPage:
+                        page_obj = paginator.page(paginator.num_pages)
+                    context = {
+                        'transaction': instance,
+                        'access': transaction_access,
+                        'root_documents': page_obj.object_list,
+                        'current_folder': current_folder,
+                        'breadcrumbs': breadcrumbs,
+                        'investor_kyc_complete': request.user.has_completed_kyc,
+                        'investor_profile_complete': True,  # Simplified for now
+                        'page_title': instance.startup.company_name,
+                        'menu_active': 'investor_transactions',
+                        'is_search': True,
+                        'page_obj': page_obj,
+                        'q': q,
+                    }
+                else:
+                    # Get transaction documents for current folder only
+                    documents = TransactionDocument.objects.filter(
+                        transaction=instance,
+                        is_latest=True,  # Only get latest versions
+                        document__parent=current_folder  # Filter by current folder
+                    ).select_related('document').order_by('document__is_folder', 'document__document_name')
+
+                    context = {
+                        'transaction': instance,
+                        'access': transaction_access,
+                        'root_documents': documents,
+                        'current_folder': current_folder,
+                        'breadcrumbs': breadcrumbs,
+                        'investor_kyc_complete': request.user.has_completed_kyc,
+                        'investor_profile_complete': True,  # Simplified for now
+                        'page_title': instance.startup.company_name,
+                        'menu_active': 'investor_transactions',
+                        'is_search': False,
+                        'q': q,
+                        'page_obj': page_obj,
+                    }
+
+                return render(request, self.template_name, context)
             
-            # Default DRF response
+            # For API requests, return JSON
             serializer = self.get_serializer(instance)
             return Response(serializer.data)
             
         except Http404:
-            # Properly handle 404 errors
             if self._is_html_renderer(request):
-                messages.error(request, 'Transaction not found or you do not have access to it.')
+                messages.error(request, "Transaction not found or you don't have access to it.")
                 return redirect('investor-transaction-dashboard')
-            return Response({'error': 'Transaction not found or you do not have access to it.'}, 
-                            status=status.HTTP_404_NOT_FOUND)
-    
-    @action(detail=True, methods=['post', 'get'])
-    def accept_invitation(self, request, pk=None):
-        """Accept an invitation to access a transaction"""
-        # Add debug logging
-        logger.info(f"InvestorTransactionViewSet.accept_invitation called with pk={pk}")
-        logger.info(f"Request method: {request.method}")
-        logger.info(f"User: {request.user.email}")
-        logger.info(f"Path: {request.path}")
-        
-        # Simplified response - directly implement logic without all the checks
-        # Useful when there are complex issues with the ViewSet
-        from django.http import HttpResponse
-        from django.shortcuts import redirect
-        from django.contrib import messages
-        
-        try:
-            from ..models import Transaction, TransactionAccess
-            
-            # Convert pk to int if it's a string (just to be safe)
-            if isinstance(pk, str) and pk.isdigit():
-                pk = int(pk)
-            
-            # Get the transaction
-            transaction = Transaction.objects.get(pk=pk)
-            
-            # If this is a GET request, show a debug form
-            if request.method == 'GET':
-                from django.middleware.csrf import get_token
-                csrf_token = get_token(request)
-                html_content = f"""
-                <html>
-                <head><title>Accept Transaction Invitation</title></head>
-                <body>
-                    <h1>Accept Transaction Invitation (Debug Page)</h1>
-                    <p>Transaction ID: {pk}</p>
-                    <p>User: {request.user.email}</p>
-                    <form method="post" action="/investor/transactions/{pk}/accept-invitation/">
-                        <input type="hidden" name="csrfmiddlewaretoken" value="{csrf_token}">
-                        <input type="submit" value="Accept Invitation">
-                    </form>
-                </body>
-                </html>
-                """
-                return HttpResponse(html_content)
-            
-            # Get the user's investor business profile
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            
-            # Find the pending invitation
-            access = TransactionAccess.objects.filter(
-                transaction=transaction,
-                email=request.user.email,
-                invitation_accepted=False
-            ).first()
-            
-            if not access:
-                messages.error(request, 'No pending invitation found for this transaction.')
-                return redirect('investor-transaction-dashboard')
-            
-            # Update access record
-            access.investor = user_business_profile.business_profile
-            access.invitation_accepted = True
-            access.save()
-            
-            messages.success(request, 'You have successfully accepted the invitation to this transaction.')
-            return redirect('investor-transaction-detail', pk=transaction.pk)
-            
-        except Exception as e:
-            logger.exception(f"Error in accept_invitation: {str(e)}")
-            messages.error(request, f'An error occurred: {str(e)}')
-            return redirect('investor-transaction-dashboard')
-    
+            raise
+
     @action(detail=True, methods=['get'])
     def preview_document(self, request, pk=None, document_id=None):
-        """Preview a document from a transaction"""
+        """Preview a document from an investor transaction context"""
+        import logging
+        logger = logging.getLogger(__name__)
         logger.info(f"InvestorTransactionViewSet.preview_document called with pk={pk}, document_id={document_id}")
         
         try:
-            transaction = self.get_object()
+            # Log request information
+            logger.info(f"Request user: {request.user.email}, User ID: {request.user.id}")
+            logger.info(f"Document ID (raw): {document_id}, Type: {type(document_id)}")
             
-            # Check access permissions
+            # Ensure document_id is a valid UUID
+            try:
+                # If it's a string, try to convert it to UUID
+                if isinstance(document_id, str):
+                    import uuid
+                    document_id = uuid.UUID(document_id)
+                    logger.info(f"Converted string document_id to UUID: {document_id}")
+                # If it's already a UUID object, use it as is
+            except (ValueError, TypeError, AttributeError) as e:
+                logger.error(f"Invalid document_id format: {document_id}, Error: {str(e)}")
+                messages.error(request, 'Invalid document ID format.')
+                return redirect('investor-transaction-detail', pk=pk)
+            
+            transaction = self.get_object()
+            logger.info(f"Transaction found: {transaction.id}, Owner: {transaction.owner.email}")
+            
+            # Check if user has access to the transaction as an investor
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile:
-                logger.warning(f"User {request.user.email} has no business profile")
-                messages.error(request, 'You do not have access to this document.')
-                return redirect('investor-transaction-detail', pk=transaction.pk)
+                logger.warning(f"User {request.user.id} has no business profile")
+                messages.error(request, 'You need a business profile to access this transaction.')
+                return redirect('investor-transaction-detail', pk=pk)
             
             transaction_access = TransactionAccess.objects.filter(
                 transaction=transaction,
@@ -1757,46 +1861,68 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
             ).first()
             
             if not transaction_access:
-                logger.warning(f"User {request.user.email} has no access to transaction {transaction.id}")
-                messages.error(request, 'You do not have access to documents in this transaction.')
+                logger.warning(f"Access denied for user {request.user.id} to transaction {transaction.id}")
+                messages.error(request, 'You do not have permission to view documents in this transaction.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
-            # Get the document from transaction
-            transaction_document = TransactionDocument.objects.get(
-                transaction=transaction,
-                document_id=document_id,
-                is_latest=True
-            )
+            # Check if document exists in transaction
+            try:
+                logger.info(f"Looking for document {document_id} in transaction {transaction.id}")
+                transaction_document = TransactionDocument.objects.get(
+                    transaction=transaction,
+                    document_id=document_id
+                )
+                logger.info(f"Transaction document found: {transaction_document.id}, Document: {transaction_document.document.id}")
+                logger.info(f"Document name: {transaction_document.document.document_name}, Type: {transaction_document.document.document_type}")
+                logger.info(f"Document version in transaction: {transaction_document.version}")
+                    
+            except TransactionDocument.DoesNotExist:
+                logger.error(f"Document {document_id} not found in transaction {transaction.id}")
+                messages.error(request, 'Document not found in this transaction.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            except Exception as e:
+                logger.error(f"Error finding transaction document: {str(e)}")
+                messages.error(request, f'Error finding document in transaction: {str(e)}')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
             
-            # Create a URL with the specific version parameter
-            preview_url = reverse('document_preview', kwargs={'document_id': document_id})
-            preview_url = f"{preview_url}?version={transaction_document.version}&from_transaction={transaction.id}"
-            
-            # Store transaction access info in request for downstream processing
-            request.transaction_document = transaction_document
-            request.transaction_access = transaction_access
-            
-            return redirect(preview_url)
-            
-        except TransactionDocument.DoesNotExist:
-            messages.error(request, 'Document not found in this transaction.')
-            return redirect('investor-transaction-detail', pk=transaction.pk)
+            # Redirect to the document preview view with specific version in URL
+            logger.info(f"Redirecting to document preview with specific version {transaction_document.version}")
+            try:
+                # First, set the transaction_document attribute on the request (as backup)
+                request.transaction_document = transaction_document
+                
+                # Create a URL with the specific version parameter
+                from django.urls import reverse
+                preview_url = reverse('document_preview', kwargs={'document_id': document_id})
+                preview_url = f"{preview_url}?version={transaction_document.version}&from_transaction={transaction.id}"
+                
+                logger.info(f"Redirecting to URL: {preview_url}")
+                return redirect(preview_url)
+            except Exception as e:
+                logger.exception(f"Error creating preview URL: {str(e)}")
+                messages.error(request, f'Error previewing document: {str(e)}')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+                
         except Exception as e:
-            logger.exception(f"Error previewing document: {str(e)}")
+            logger.exception(f"Unhandled exception in preview_document: {str(e)}")
             messages.error(request, f'An error occurred: {str(e)}')
             return redirect('investor-transaction-detail', pk=transaction.pk)
-    
+
     @action(detail=True, methods=['post'])
     def download_document(self, request, pk=None, document_id=None):
-        """Download a document from a transaction if user has permission"""
+        """Download a document from an investor transaction context"""
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"InvestorTransactionViewSet.download_document called with pk={pk}, document_id={document_id}")
+        
         try:
             transaction = self.get_object()
             
-            # Check download permission
+            # Check if user has access to the transaction as an investor with download permissions
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile:
-                messages.error(request, 'You do not have access to this document.')
-                return redirect('investor-transaction-detail', pk=transaction.pk)
+                messages.error(request, 'You need a business profile to access this transaction.')
+                return redirect('investor-transaction-detail', pk=pk)
             
             transaction_access = TransactionAccess.objects.filter(
                 transaction=transaction,
@@ -1809,137 +1935,84 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                 messages.error(request, 'You do not have permission to download documents from this transaction.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
-            # Get the document from transaction
-            transaction_document = TransactionDocument.objects.get(
-                transaction=transaction,
-                document_id=document_id,
-                is_latest=True
-            )
-            
-            # Delegate to the document download view
-            from ..views.dataroom import download_document
-            return download_document(request, document_id, transaction_document.version)
-            
-        except TransactionDocument.DoesNotExist:
-            messages.error(request, 'Document not found in this transaction.')
-            return redirect('investor-transaction-detail', pk=transaction.pk)
-        except Exception as e:
-            logger.exception(f"Error downloading document: {str(e)}")
-            messages.error(request, f'An error occurred: {str(e)}')
-            return redirect('investor-transaction-detail', pk=transaction.pk)
-
-    @action(detail=True, methods=['post'])
-    def request_document_version(self, request, pk=None):
-        """Request a new version of a document from a transaction"""
-        try:
-            transaction = self.get_object()
-            document_id = request.POST.get('document_id')
-            reason = request.POST.get('reason')
-            notes = request.POST.get('notes', '')
-            
-            if not document_id or not reason:
-                messages.error(request, 'Document ID and reason are required.')
-                return redirect('investor-transaction-detail', pk=transaction.pk)
-            
-            # Get user's business profile
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            if not user_business_profile or not user_business_profile.business_profile:
-                messages.error(request, 'You must have a business profile to request document updates.')
-                return redirect('investor-transaction-detail', pk=transaction.pk)
-            
-            # Ensure document exists in this transaction
+            # Get the document through transaction
             try:
                 transaction_document = TransactionDocument.objects.get(
                     transaction=transaction,
-                    document_id=document_id,
-                    is_latest=True
+                    document_id=document_id
                 )
+                document = transaction_document.document
             except TransactionDocument.DoesNotExist:
                 messages.error(request, 'Document not found in this transaction.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
-            # Create document version request
-            from ..models import DocumentVersionRequest
-            
-            DocumentVersionRequest.objects.create(
-                document=transaction_document.document,
-                requested_by=request.user,
-                transaction=transaction,
-                request_reason=reason,
-                additional_notes=notes,
-                status='PENDING'
-            )
-            
-            # Notify transaction owner via email
+            # Serve the document
+            from django.http import HttpResponse, Http404
             try:
-                transaction_owner = transaction.owner
-                context = {
-                    'transaction': transaction,
-                    'document': transaction_document.document,
-                    'requester': request.user,
-                    'requester_company': user_business_profile.business_profile.company_name,
-                    'reason': reason,
-                    'notes': notes,
-                    'url': request.build_absolute_uri(reverse('transaction-detail', kwargs={'pk': transaction.pk}))
-                }
-                
-                subject = f"New document version requested - {transaction.startup.company_name}"
-                html_message = render_to_string('emails/document_version_requested.html', context)
-                plain_message = render_to_string('emails/document_version_requested.txt', context)
-                
-                send_mail(
-                    subject=subject,
-                    message=plain_message,
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[transaction_owner.email],
-                    html_message=html_message
-                )
+                response = HttpResponse(document.document_file.read(), content_type=document.document_type)
+                response['Content-Disposition'] = f'attachment; filename="{document.document_name}"'
+                return response
             except Exception as e:
-                logger.error(f"Error sending document version request email: {str(e)}")
-                # Continue even if email fails
-            
-            messages.success(request, 'Document version request submitted successfully.')
-            return redirect('investor-transaction-detail', pk=transaction.pk)
-            
+                logger.error(f"Error serving document: {str(e)}")
+                messages.error(request, 'Error downloading document.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+                
         except Exception as e:
-            logger.exception(f"Error requesting document version: {str(e)}")
+            logger.exception(f"Unhandled exception in download_document: {str(e)}")
             messages.error(request, f'An error occurred: {str(e)}')
             return redirect('investor-transaction-detail', pk=transaction.pk)
 
     @action(detail=True, methods=['post'])
     def add_commitment(self, request, pk=None):
-        """Add a commitment from an investor to a transaction"""
+        """Add an investment commitment to a transaction"""
+        import logging
+        from decimal import Decimal, InvalidOperation
+        from django.core.mail import send_mail
+        from django.template.loader import render_to_string
+        from django.conf import settings
+        from django.urls import reverse
+        
+        logger = logging.getLogger(__name__)
+        logger.info(f"InvestorTransactionViewSet.add_commitment called with pk={pk}")
+        
         try:
             transaction = self.get_object()
+            
+            # Get user's business profile
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
+            # Check if user has access to the transaction
+            if not user_business_profile or not user_business_profile.business_profile:
+                messages.error(request, 'You need a business profile to make commitments.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            transaction_access = TransactionAccess.objects.filter(
+                transaction=transaction,
+                investor=user_business_profile.business_profile,
+                invitation_accepted=True
+            ).first()
+            
+            if not transaction_access:
+                messages.error(request, 'You do not have access to this transaction.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Check if transaction is completed
+            if transaction.status == 'COMPLETED':
+                messages.error(request, 'Cannot make commitments to completed transactions.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Check if user's profile is complete
+            if not request.user.has_completed_kyc:
+                messages.error(request, 'You must complete your KYC verification before making a commitment.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Get form data
             amount = request.POST.get('amount')
             date = request.POST.get('date')
             notes = request.POST.get('notes', '')
             
             if not amount or not date:
-                messages.error(request, 'Commitment amount and date are required.')
-                return redirect('investor-transaction-detail', pk=transaction.pk)
-            
-            # Check KYC and profile completion
-            investor_kyc_complete = request.user.has_completed_kyc
-            
-            # Check if investor profile is complete
-            investor_profile_complete = False
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            
-            if user_business_profile and user_business_profile.business_profile:
-                investor_profile = user_business_profile.business_profile
-                if (investor_profile.company_name and 
-                    investor_profile.address and 
-                    investor_profile.user_profile_type == investor_profile.UserProfileType.INVESTOR.value):
-                    investor_profile_complete = True
-            
-            if not investor_kyc_complete or not investor_profile_complete:
-                if not investor_kyc_complete and not investor_profile_complete:
-                    messages.error(request, 'You must complete your profile and KYC verification before making a commitment.')
-                elif not investor_kyc_complete:
-                    messages.error(request, 'You must complete your KYC verification before making a commitment.')
-                else:
-                    messages.error(request, 'You must complete your profile information before making a commitment.')
+                messages.error(request, 'Amount and date are required.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Validate amount
@@ -1958,11 +2031,6 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                 commitment_date = datetime.strptime(date, '%Y-%m-%d').date()
             except ValueError:
                 messages.error(request, 'Invalid date format. Please use YYYY-MM-DD.')
-                return redirect('investor-transaction-detail', pk=transaction.pk)
-            
-            # Get user's business profile
-            if not user_business_profile or not user_business_profile.business_profile:
-                messages.error(request, 'You must have a business profile to add commitments.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Create the commitment
@@ -2011,6 +2079,99 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
             
         except Exception as e:
             logger.exception(f"Error adding commitment: {str(e)}")
+            messages.error(request, f'An error occurred: {str(e)}')
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+
+    @action(detail=True, methods=['post'])
+    def request_document_version(self, request, pk=None):
+        """Request a new version of a document in a transaction"""
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"InvestorTransactionViewSet.request_document_version called with pk={pk}")
+        
+        try:
+            transaction = self.get_object()
+            
+            # Check if user has access to the transaction as an investor
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile or not user_business_profile.business_profile:
+                messages.error(request, 'You need a business profile to request document versions.')
+                return redirect('investor-transaction-detail', pk=pk)
+            
+            transaction_access = TransactionAccess.objects.filter(
+                transaction=transaction,
+                investor=user_business_profile.business_profile,
+                invitation_accepted=True
+            ).first()
+            
+            if not transaction_access:
+                messages.error(request, 'You do not have access to this transaction.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Get form data
+            document_id = request.POST.get('document_id')
+            reason = request.POST.get('reason')
+            notes = request.POST.get('notes', '')
+            
+            if not document_id or not reason:
+                messages.error(request, 'Document ID and reason are required.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Validate document exists in transaction
+            try:
+                transaction_document = TransactionDocument.objects.get(
+                    transaction=transaction,
+                    document_id=document_id
+                )
+            except TransactionDocument.DoesNotExist:
+                messages.error(request, 'Document not found in this transaction.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Create the document version request
+            version_request = DocumentVersionRequest.objects.create(
+                document=transaction_document.document,
+                requester=request.user,
+                transaction=transaction,
+                reason=reason,
+                additional_notes=notes,
+                status='PENDING'
+            )
+            
+            # Notify transaction owner via email
+            try:
+                context = {
+                    'transaction': transaction,
+                    'document': transaction_document.document,
+                    'requester': request.user,
+                    'investor': user_business_profile.business_profile,
+                    'reason': reason,
+                    'notes': notes,
+                    'request_url': request.build_absolute_uri(reverse('transaction-detail', kwargs={'pk': transaction.pk}))
+                }
+                
+                subject = f"Document version request - {transaction.startup.company_name}"
+                html_message = render_to_string('emails/document_version_request.html', context)
+                plain_message = render_to_string('emails/document_version_request.txt', context)
+                
+                send_mail(
+                    subject=subject,
+                    message=plain_message,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[transaction.owner.email],
+                    html_message=html_message
+                )
+            except Exception as e:
+                logger.error(f"Error sending document version request email: {str(e)}")
+                # Continue even if email fails
+            
+            messages.success(
+                request, 
+                f'Your request for a new version of "{transaction_document.document.document_name}" has been submitted.'
+            )
+            return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+        except Exception as e:
+            logger.exception(f"Error requesting document version: {str(e)}")
             messages.error(request, f'An error occurred: {str(e)}')
             return redirect('investor-transaction-detail', pk=transaction.pk)
 

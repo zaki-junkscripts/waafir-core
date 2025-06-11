@@ -412,19 +412,43 @@ function uploadFilesToFolder(files, folderId, folderName) {
             },
             success: function(response) {
                 console.log(`[DEBUG-DETAILED] File ${file.name} uploaded successfully. Response:`, JSON.stringify(response));
-                uploadedCount++;
-                // Move to the next file
-                uploadNextFile(index + 1);
+                
+                // Handle both old and new response formats
+                if (response.success || response.id || (response.uploaded_count && response.uploaded_count > 0)) {
+                    uploadedCount++;
+                    // Move to the next file
+                    uploadNextFile(index + 1);
+                } else if (response.failed_count && response.failed_count > 0) {
+                    // File was processed but failed
+                    console.error(`[DEBUG-DETAILED] File ${file.name} failed according to response:`, response.failed_files);
+                    failedCount++;
+                    uploadNextFile(index + 1);
+                } else {
+                    // Unexpected response format
+                    console.error(`[DEBUG-DETAILED] Unexpected response format for file ${file.name}:`, response);
+                    failedCount++;
+                    uploadNextFile(index + 1);
+                }
             },
             error: function(xhr, status, errorThrown) {
                 console.error(`[DEBUG-DETAILED] Failed to upload ${file.name}. Status: ${status}, Error: ${errorThrown}`);
                 console.error(`[DEBUG-DETAILED] Error response:`, xhr.responseText);
+                
                 try {
                     const errorResponse = JSON.parse(xhr.responseText);
                     console.error(`[DEBUG-DETAILED] Parsed error:`, JSON.stringify(errorResponse));
+                    
+                    // Check if there's specific error information for this file
+                    if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
+                        const fileError = errorResponse.failed_files.find(f => f.name === file.name);
+                        if (fileError) {
+                            console.error(`[DEBUG-DETAILED] Specific error for ${file.name}:`, fileError.error);
+                        }
+                    }
                 } catch (e) {
                     console.error(`[DEBUG-DETAILED] Could not parse error response`);
                 }
+                
                 failedCount++;
                 // Move to the next file despite the error
                 uploadNextFile(index + 1);
@@ -526,8 +550,18 @@ function uploadFilesDirectly(files) {
         },
         success: function(response) {
             console.log("[DEBUG-DETAILED] Upload response:", JSON.stringify(response));
-            if (response.id || response.success) {
-                showNotification('Files uploaded successfully', 'success');
+            
+            // Handle the new response format with uploaded_files and failed_files
+            if (response.success && response.uploaded_count > 0) {
+                let message = response.message || `${response.uploaded_count} files uploaded successfully`;
+                
+                // If there were failed files, show a warning instead of success
+                if (response.failed_count > 0) {
+                    showNotification(message, 'warning');
+                    console.log("[DEBUG-DETAILED] Some files failed:", response.failed_files);
+                } else {
+                    showNotification(message, 'success');
+                }
                 
                 // Hide progress indicators
                 $('#upload-progress-container').addClass('d-none');
@@ -550,7 +584,15 @@ function uploadFilesDirectly(files) {
                     refreshDocumentList();
                 }
             } else {
-                showNotification(response.error || 'Upload failed', 'error');
+                // All files failed or no files uploaded
+                let errorMessage = response.message || 'Upload failed';
+                if (response.failed_files && response.failed_files.length > 0) {
+                    // Show details of failed files
+                    console.error("[DEBUG-DETAILED] Failed files:", response.failed_files);
+                    const failedNames = response.failed_files.map(f => f.name).join(', ');
+                    errorMessage += `: ${failedNames}`;
+                }
+                showNotification(errorMessage, 'error');
                 $('#upload-progress-container').addClass('d-none');
                 $('#upload-progress-list').empty();
             }
@@ -558,13 +600,34 @@ function uploadFilesDirectly(files) {
         error: function(xhr, status, error) {
             console.error('[DEBUG-DETAILED] Upload error:', error);
             console.error('[DEBUG-DETAILED] Server response:', xhr.responseText);
+            
+            let errorMessage = 'Upload failed';
+            
             try {
                 const errorResponse = JSON.parse(xhr.responseText);
                 console.error('[DEBUG-DETAILED] Parsed error response:', JSON.stringify(errorResponse));
+                
+                // Handle the new error response format
+                if (errorResponse.message) {
+                    errorMessage = errorResponse.message;
+                } else if (errorResponse.error) {
+                    errorMessage = errorResponse.error;
+                }
+                
+                // If there are failed_files in the error response, show details
+                if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
+                    console.error('[DEBUG-DETAILED] Failed files in error:', errorResponse.failed_files);
+                }
+                
             } catch (e) {
                 console.error('[DEBUG-DETAILED] Could not parse error response');
+                // Fallback to the original error message
+                if (xhr.responseJSON?.error) {
+                    errorMessage = xhr.responseJSON.error;
+                }
             }
-            showNotification('Upload failed: ' + (xhr.responseJSON?.error || error), 'error');
+            
+            showNotification(errorMessage, 'error');
             $('#upload-progress-container').addClass('d-none');
             $('#upload-progress-list').empty();
         }
