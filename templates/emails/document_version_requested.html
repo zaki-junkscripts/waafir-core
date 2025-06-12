@@ -62,6 +62,7 @@
             <h3>Request Details:</h3>
             <p><strong>Transaction:</strong> {{ transaction.startup.company_name }}</p>
             <p><strong>Document:</strong> {{ document.document_name }}</p>
+            <p><strong>Document URL:</strong> <a href="{{ document_url }}" target="_blank">{{ document_url }}</a></p>
             <p><strong>Requested By:</strong> {{ requester.get_full_name }} ({{ requester_company }})</p>
             <p><strong>Reason:</strong> {{ reason }}</p>
             {% if notes %}

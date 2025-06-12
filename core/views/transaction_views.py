@@ -2139,19 +2139,27 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
             
             # Notify transaction owner via email
             try:
+                # Build the document URL for viewing (startup owner uses different URL pattern than investors)
+                document_url = request.build_absolute_uri(
+                    reverse('transaction-document-preview', kwargs={
+                        'pk': transaction.pk,
+                        'document_id': transaction_document.document.id
+                    })
+                )                
                 context = {
                     'transaction': transaction,
                     'document': transaction_document.document,
                     'requester': request.user,
-                    'investor': user_business_profile.business_profile,
+                    'requester_company': user_business_profile.business_profile.company_name,
                     'reason': reason,
                     'notes': notes,
-                    'request_url': request.build_absolute_uri(reverse('transaction-detail', kwargs={'pk': transaction.pk}))
+                    'document_url': document_url,
+                    'url': request.build_absolute_uri(reverse('transaction-detail', kwargs={'pk': transaction.pk}))
                 }
                 
-                subject = f"Document version request - {transaction.startup.company_name}"
-                html_message = render_to_string('emails/document_version_request.html', context)
-                plain_message = render_to_string('emails/document_version_request.txt', context)
+                subject = f"New document version requested - {transaction.startup.company_name}"
+                html_message = render_to_string('emails/document_version_requested.html', context)
+                plain_message = render_to_string('emails/document_version_requested.txt', context)
                 
                 send_mail(
                     subject=subject,

@@ -104,6 +104,14 @@ def request_document_version(request, pk):
         
         # Send notification email to transaction owner
         try:
+            # Build the document URL for viewing (startup owner uses different URL pattern than investors)
+            document_url = request.build_absolute_uri(
+                reverse('transaction-document-preview', kwargs={
+                    'pk': transaction.pk,
+                    'document_id': transaction_document.document.id
+                })
+            )
+            
             context = {
                 'transaction': transaction,
                 'document': transaction_document.document,
@@ -111,6 +119,7 @@ def request_document_version(request, pk):
                 'requester_company': user_business_profile.business_profile.company_name,
                 'reason': reason,
                 'notes': notes,
+                'document_url': document_url,
                 'url': request.build_absolute_uri(
                     reverse('transaction-detail', kwargs={'pk': transaction.pk})
                 )
