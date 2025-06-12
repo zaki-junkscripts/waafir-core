@@ -112,6 +112,9 @@ def request_document_version(request, pk):
                 })
             )
             
+            # Import theme context
+            from ..utils.theme import get_theme_context
+            
             context = {
                 'transaction': transaction,
                 'document': transaction_document.document,
@@ -122,7 +125,8 @@ def request_document_version(request, pk):
                 'document_url': document_url,
                 'url': request.build_absolute_uri(
                     reverse('transaction-detail', kwargs={'pk': transaction.pk})
-                )
+                ),
+                **get_theme_context()  # Include theme colors
             }
             
             subject = f"New document version requested - {transaction.startup.company_name}"
