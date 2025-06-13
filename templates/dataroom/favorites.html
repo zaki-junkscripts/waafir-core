@@ -13,19 +13,22 @@
         <div class="col-12">
             <div class="card border-0 shadow-sm">
                 <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h4 class="mb-0 fw-semibold">
-                            <i class="bi bi-star-fill text-warning me-2"></i>
-                            Favorite Documents
-                        </h4>
-                        <a href="{% url 'dataroom' %}" class="btn btn-light">
-                            <i class="bi bi-arrow-left me-2"></i>
-                            Back to Dataroom
-                        </a>
-                    </div>
-
+                    <h4 class="mb-0 fw-semibold">
+                        <i class="bi bi-star-fill text-warning me-2"></i>
+                        Favorite Documents
+                    </h4>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Back to Dataroom Link -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <a href="{% url 'dataroom' %}" class="btn btn-light">
+                <i class="bi bi-arrow-left me-2"></i>
+                Back to Dataroom
+            </a>
         </div>
     </div>
 
@@ -39,15 +42,20 @@
                         <table class="table table-hover align-middle mb-0 file-list-table">
                             <thead class="bg-light">
                                 <tr>
-                                    <th class="border-0 ps-4" style="width: 42%;">
+                                    <th class="border-0 ps-4" style="width: 32%;">
                                         <a href="#" class="text-dark text-decoration-none" onclick="sortTable('name', event)">
                                             Name <i class="bi bi-arrow-down-up"></i>
                                         </a>
                                     </th>
-                                    <th class="border-0" style="width: 15%;">Type</th>
-                                    <th class="border-0" style="width: 15%;">
+                                    <th class="border-0" style="width: 13%;">Type</th>
+                                    <th class="border-0" style="width: 13%;">
                                         <a href="#" class="text-dark text-decoration-none" onclick="sortTable('size', event)">
                                             Size <i class="bi bi-arrow-down-up"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0" style="width: 12%;">
+                                        <a href="#" class="text-dark text-decoration-none" onclick="sortTable('version', event)">
+                                            Version <i class="bi bi-arrow-down-up"></i>
                                         </a>
                                     </th>
                                     <th class="border-0" style="width: 15%;">
@@ -79,6 +87,13 @@
                                     </td>
                                     <td>
                                         <span class="text-muted">{{ doc.size|filesizeformat }}</span>
+                                    </td>
+                                    <td>
+                                        {% if doc.current_version %}
+                                        <span class="badge bg-primary">v{{ doc.current_version }}</span>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
                                     </td>
                                     <td>
                                         <span class="text-muted" title="{{ doc.updated_at|date:'Y-m-d H:i:s' }}">
@@ -114,7 +129,7 @@
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="5" class="text-center py-5">
+                                    <td colspan="6" class="text-center py-5">
                                         <div class="text-muted">
                                             <i class="bi bi-star display-4 d-block mb-3"></i>
                                             <p class="mb-0">No favorite documents yet</p>

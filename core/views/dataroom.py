@@ -1447,13 +1447,26 @@ def search_documents(request):
     # Get preview URLs for documents
     results = []
     for doc in documents:
-        # Build full path
+        # Build full path and collect folder hierarchy
         path_parts = []
+        folder_hierarchy = []  # Store folder objects for navigation
         current = doc
         while current:
             path_parts.insert(0, current.document_name)
+            if current.parent:  # Don't include the current item itself in folder hierarchy
+                folder_hierarchy.insert(0, {
+                    'id': str(current.parent.id),
+                    'name': current.parent.document_name
+                })
             current = current.parent
         full_path = ' / '.join(path_parts)
+        
+        # Build parent path (excluding current item name)
+        parent_path_parts = path_parts[:-1]  # Exclude the current item name
+        parent_path = ' / '.join(parent_path_parts) if parent_path_parts else 'Root'
+        
+        # Get direct parent folder ID for navigation
+        parent_folder_id = str(doc.parent.id) if doc.parent else None
         
         preview_url = None
         if doc.latest_version and not doc.is_folder:
@@ -1469,6 +1482,9 @@ def search_documents(request):
             'id': str(doc.id),
             'name': doc.document_name,
             'path': full_path,
+            'parent_path': parent_path,
+            'parent_folder_id': parent_folder_id,
+            'folder_hierarchy': folder_hierarchy,
             'type': doc.document_type,
             'size': doc.size,
             'is_folder': doc.is_folder,
@@ -3533,18 +3549,34 @@ def search_archived_documents(request):
     # Get results with additional context
     results = []
     for doc in documents:
-        # Build full path
+        # Build full path and collect folder hierarchy
         path_parts = []
+        folder_hierarchy = []  # Store folder objects for navigation
         current = doc
         while current:
             path_parts.insert(0, current.document_name)
+            if current.parent:  # Don't include the current item itself in folder hierarchy
+                folder_hierarchy.insert(0, {
+                    'id': str(current.parent.id),
+                    'name': current.parent.document_name
+                })
             current = current.parent
         full_path = ' / '.join(path_parts)
+        
+        # Build parent path (excluding current item name)
+        parent_path_parts = path_parts[:-1]  # Exclude the current item name
+        parent_path = ' / '.join(parent_path_parts) if parent_path_parts else 'Root'
+        
+        # Get direct parent folder ID for navigation
+        parent_folder_id = str(doc.parent.id) if doc.parent else None
         
         results.append({
             'id': str(doc.id),
             'name': doc.document_name,
             'path': full_path,
+            'parent_path': parent_path,
+            'parent_folder_id': parent_folder_id,
+            'folder_hierarchy': folder_hierarchy,
             'type': doc.document_type,
             'size': doc.size,
             'is_folder': doc.is_folder,

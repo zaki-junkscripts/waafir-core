@@ -1,20 +1,93 @@
 {% load static %}
+
+<style>
+#bulk-actions-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 8px 16px;
+  font-family: 'Roboto', sans-serif;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+/* Show when active */
+#bulk-actions-toolbar.active {
+  display: flex !important;
+}
+
+/* Selected count text */
+.selected-text {
+  font-size: 14px;
+  color: #5f6368;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: none;
+  background-color: transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  line-height: 0;
+}
+
+.icon-btn i {
+  font-size: 18px;
+  color: #212529;
+  display: block;
+  text-align: center;
+  line-height: 1;
+  margin-right: 0.05rem !important;
+}
+
+/* Optional: hover effect with light gray circle background */
+.icon-btn:hover {
+  background-color: rgba(33, 37, 41, 0.1); /* light transparent background of #212529 */
+}
+
+/* Compact table rows */
+.file-list-table tbody tr {
+  height: 50px;
+}
+
+.file-list-table tbody td {
+  padding: 8px 12px;
+  vertical-align: middle;
+}
+
+.file-list-table thead th {
+  padding: 10px 12px;
+}
+
+
+</style>
+
 <!-- File List Section -->
 <div class="card">    
     <!-- Bulk Actions Toolbar - Initially Hidden -->
     <div id="bulk-actions-toolbar" class="card-body border-bottom d-none">
-        <div class="d-flex align-items-center">
-            <div class="me-3">
-                <span class="selected-count">0</span> items selected
+        <div class="d-flex align-items-center justify-content-between">
+            <div class="me-3 text-muted selected-text">
+                <span class="selected-count">0</span> selected
             </div>
-            <button class="btn btn-sm btn-danger me-2" onclick="bulkArchive()">
-                <i class="bi bi-archive"></i> Archive
-            </button>
-            <button class="btn btn-sm btn-outline-warning" onclick="bulkToggleFavorite()">
-                <i class="bi bi-star"></i> Toggle Favorite
-            </button>
+            <div class="d-flex gap-2">
+                <button class="icon-btn btn-archive" onclick="bulkArchive()" title="Archive">
+                    <i class="bi bi-archive"></i>
+                </button>
+                <button class="icon-btn btn-favorite" onclick="bulkToggleFavorite()" title="Toggle Favorite">
+                    <i class="bi bi-star"></i>
+                </button>
+            </div>
         </div>
     </div>
+    
 
     <div class="card-body p-0">
         <div class="table-responsive">
@@ -24,14 +97,19 @@
                         <th class="border-0 ps-4" style="width: 3%;">
                             <input type="checkbox" class="form-check-input" id="select-all">
                         </th>
-                        <th class="border-0" style="width: 42%;">
+                        <th class="border-0" style="width: 35%;">
                             <a href="#" class="text-dark text-decoration-none" onclick="sortTable('name', event)">
                                 Name <i class="bi bi-arrow-down-up"></i>
                             </a>
                         </th>
-                        <th class="border-0" style="width: 20%;">
+                        <th class="border-0" style="width: 15%;">
                             <a href="#" class="text-dark text-decoration-none" onclick="sortTable('size', event)">
                                 Size <i class="bi bi-arrow-down-up"></i>
+                            </a>
+                        </th>
+                        <th class="border-0" style="width: 12%;">
+                            <a href="#" class="text-dark text-decoration-none" onclick="sortTable('version', event)">
+                                Version <i class="bi bi-arrow-down-up"></i>
                             </a>
                         </th>
                         <th class="border-0" style="width: 20%;">
@@ -50,18 +128,18 @@
                         </td>
                         <td class="ps-4">
                             <div class="d-flex align-items-center">
-                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px;">
-                                    <i class="bi {{ doc.icon_class }}" style="font-size: 18px;"></i>
+                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; min-width: 32px;">
+                                    <i class="bi {{ doc.icon_class }}" style="font-size: 16px;"></i>
                                 </div>
                                 {% if doc.is_folder %}
-                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-3">
+                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-2">
                                     <div>
                                         <span class="fw-medium text-dark">{{ doc.document_name }}</span>
                                         <div class="small text-muted">{{ doc.active_children_count }} item{{ doc.active_children_count|pluralize }}</div>
                                     </div>
                                 </a>
                                 {% else %}
-                                <div class="ms-3">
+                                <div class="ms-2">
                                     <span class="fw-medium text-dark">{{ doc.document_name }}</span>
                                     <div class="small text-muted">{{ doc.document_type }}</div>
                                 </div>
@@ -73,6 +151,17 @@
                             <span class="text-muted">{{ doc.size|filesizeformat }}</span>
                             {% else %}
                             <span class="text-muted">{{ doc.total_size|filesizeformat }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if not doc.is_folder %}
+                                {% if doc.current_version %}
+                                <span class="badge bg-primary">v{{ doc.current_version }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            {% else %}
+                            <span class="text-muted">-</span>
                             {% endif %}
                         </td>
                         <td>
@@ -128,9 +217,9 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="4" class="text-center py-5">
+                        <td colspan="6" class="text-center py-4">
                             <div class="text-muted">
-                                <i class="bi bi-folder-x display-4 mb-3"></i>
+                                <i class="bi bi-folder-x display-6 mb-2"></i>
                                 <p class="mb-0">No files found</p>
                                 <small class="text-muted">Upload files or create a new folder to get started</small>
                             </div>

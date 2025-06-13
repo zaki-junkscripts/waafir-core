@@ -170,6 +170,15 @@ function sortTable(column, event) {
                 aValue = parseFileSize(a.querySelectorAll('td')[2].textContent);
                 bValue = parseFileSize(b.querySelectorAll('td')[2].textContent);
                 break;
+            case 'version':
+                // Get version number from the version column (4th column, index 3)
+                const aVersionText = a.querySelectorAll('td')[3].textContent.trim();
+                const bVersionText = b.querySelectorAll('td')[3].textContent.trim();
+                
+                // Extract version numbers (handle "v1", "v2", etc. and "-" for folders)
+                aValue = aVersionText === '-' ? -1 : parseInt(aVersionText.replace('v', '')) || 0;
+                bValue = bVersionText === '-' ? -1 : parseInt(bVersionText.replace('v', '')) || 0;
+                break;
             case 'modified':
                 aValue = a.querySelector('[title]').getAttribute('title');
                 bValue = b.querySelector('[title]').getAttribute('title');

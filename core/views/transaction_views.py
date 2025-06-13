@@ -309,6 +309,11 @@ class TransactionViewSet(viewsets.ModelViewSet):
             try:
                 transaction = self.get_object()
                 
+                # Check if transaction is completed
+                if transaction.status == 'COMPLETED':
+                    messages.error(request, 'Cannot edit completed transactions. Completed transactions are locked and cannot be modified.')
+                    return redirect('transaction-detail', pk=transaction.id)
+                
                 # Check if user can modify transaction attributes (owner or admin)
                 has_permission = (
                     transaction.owner == request.user or
@@ -337,11 +342,24 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 logger.error(f"Error updating transaction: {str(e)}")
                 messages.error(request, 'An error occurred while updating the transaction.')
                 return redirect('transaction-list')
+        # For API requests, also check if transaction is completed
+        transaction = self.get_object()
+        if transaction.status == 'COMPLETED':
+            return Response({'error': 'Cannot edit completed transactions. Completed transactions are locked and cannot be modified.'}, status=status.HTTP_403_FORBIDDEN)
+        
         return super().update(request, *args, **kwargs)
     
     @action(detail=True, methods=['post'])
     def activate(self, request, pk=None):
         transaction = self.get_object()
+        
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Cannot reactivate completed transactions. Completed transactions are permanently closed.')
+                return redirect('transaction-list')
+            return Response({'error': 'Cannot reactivate completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
         transaction.status = 'ACTIVE'
         transaction.save()
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
@@ -352,6 +370,14 @@ class TransactionViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def deactivate(self, request, pk=None):
         transaction = self.get_object()
+        
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Cannot archive completed transactions. Completed transactions are permanently closed.')
+                return redirect('transaction-list')
+            return Response({'error': 'Cannot archive completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
         transaction.status = 'ARCHIVED'
         transaction.save()
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
@@ -1395,7 +1421,8 @@ The Waafir Team
                 'message': f'Successfully switched {document.document_name} from version {old_version} to version {new_version_number}',
                 'old_version': old_version,
                 'new_version': new_version_number,
-                'is_latest': transaction_document.is_latest
+                'is_latest': transaction_document.is_latest,
+                'is_using_document_latest_version': transaction_document.is_using_latest_document_version
             })
             
         except TransactionDocument.DoesNotExist:
@@ -1906,15 +1933,36 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                         breadcrumbs.insert(0, folder)
                         folder = folder.parent
 
-                # --- Recursive Search Helper ---
-                def recursive_transaction_docs(transaction_docs, parent_folder, query):
+                # --- Enhanced Recursive Search Helper with Path Information ---
+                def recursive_transaction_docs_with_paths(transaction_docs, parent_folder, query):
                     results = []
                     for doc in transaction_docs:
                         if doc.document.parent == parent_folder:
                             if query.lower() in doc.document.document_name.lower():
+                                # Add path information to each result
+                                path_parts = []
+                                current = doc.document
+                                while current:
+                                    path_parts.insert(0, current.document_name)
+                                    current = current.parent
+                                
+                                # Create enhanced document object with path info
+                                doc.full_path = ' / '.join(path_parts)
+                                doc.parent_path = ' / '.join(path_parts[:-1]) if len(path_parts) > 1 else 'Root'
+                                
+                                # Build folder hierarchy for navigation
+                                doc.folder_hierarchy = []
+                                current = doc.document.parent
+                                while current:
+                                    doc.folder_hierarchy.insert(0, {
+                                        'id': str(current.id),
+                                        'name': current.document_name
+                                    })
+                                    current = current.parent
+                                
                                 results.append(doc)
                             if doc.document.is_folder:
-                                results += recursive_transaction_docs(transaction_docs, doc.document, query)
+                                results += recursive_transaction_docs_with_paths(transaction_docs, doc.document, query)
                     return results
 
                 # --- Search Logic ---
@@ -1925,8 +1973,8 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                     documents = TransactionDocument.objects.filter(
                         transaction=instance,
                         is_latest=True
-                    ).select_related('document').order_by('document__is_folder', 'document__document_name')
-                    search_results = recursive_transaction_docs(documents, current_folder, q)
+                    ).select_related('document', 'document__parent').order_by('document__is_folder', 'document__document_name')
+                    search_results = recursive_transaction_docs_with_paths(documents, current_folder, q)
                     search_results.sort(
                         key=lambda x: (
                             not x.document.is_folder,

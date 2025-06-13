@@ -11,7 +11,7 @@
 <!-- Add CSRF Token input -->
 {% csrf_token %}
 
-<div class="container-fluid py-4">
+<div class="container-fluid py-2">
     <!-- Toast Notification Component -->
     <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080">
         <div id="notification-toast" class="toast shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
@@ -45,31 +45,13 @@
     </div>
 
     <!-- Page Header with Actions -->
-    <div class="row mb-3">
+    <div class="row mb-2">
         <div class="col-12">
             <div class="card border-0 shadow-sm">
-                <div class="card-body">
+                <div class="card-body py-2">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
                             <h4 class="mb-0 fw-semibold">Dataroom</h4>
-                            <!-- Breadcrumb Navigation -->
-                            <nav aria-label="breadcrumb" class="mt-2">
-                                <ol class="breadcrumb mb-0">
-                                    {% for name, path in breadcrumbs %}
-                                    <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
-                                        {% if not forloop.last %}
-                                            {% if forloop.first %}
-                                            <a href="/dataroom/" class="text-decoration-none">Root</a>
-                                            {% else %}
-                                            <a href="{{ path }}" class="text-decoration-none">{{ name }}</a>
-                                            {% endif %}
-                                        {% else %}
-                                            {{ name }}
-                                        {% endif %}
-                                    </li>
-                                    {% endfor %}
-                                </ol>
-                            </nav>
                         </div>
                         <div class="d-flex align-items-center gap-3">
                             <!-- Storage usage -->
@@ -121,18 +103,18 @@
     </div>
 
     <!-- Recent Documents and Search -->
-    <div class="row mb-3">
+    <div class="row mb-2">
         <div class="col-12">
             <div class="card border-0 shadow-sm">
-                <div class="card-body">
+                <div class="card-body py-2">
                     {% include 'dataroom/partials/file_search.html' %}
                     {% if recent_documents %}
-                    <div class="mt-3">
-                        <h6 class="fw-semibold mb-3">
+                    <div class="mt-2">
+                        <h6 class="fw-semibold mb-2">
                             <i class="bi bi-clock-history me-2"></i>
                             Recent Documents
                         </h6>
-                        <div class="d-flex flex-wrap gap-3">
+                        <div class="d-flex flex-wrap gap-2">
                             {% for doc in recent_documents %}
                             <a href="#" 
                                onclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')"
@@ -158,6 +140,32 @@
     </div>
 
     <!-- File List -->
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body py-1">
+                    <!-- Breadcrumb Navigation -->
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-0">
+                            {% for name, path in breadcrumbs %}
+                            <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
+                                {% if not forloop.last %}
+                                    {% if forloop.first %}
+                                    <a href="/dataroom/" class="text-decoration-none">Root</a>
+                                    {% else %}
+                                    <a href="{{ path }}" class="text-decoration-none">{{ name }}</a>
+                                    {% endif %}
+                                {% else %}
+                                    {{ name }}
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ol>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
     {% include 'dataroom/partials/file_list.html' %}
 
     {% if documents %}

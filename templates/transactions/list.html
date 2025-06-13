@@ -44,15 +44,7 @@
             </div>
             <div class="card-body">
                 <div class="table-responsive">
-                    <!-- Debug information -->
-                    <div style="display: none;">
-                        <p>Debug Info:</p>
-                        <p>transactions variable exists: {% if transactions %}Yes{% else %}No{% endif %}</p>
-                        <p>Number of transactions: {% if transactions %}{{ transactions|length }}{% else %}None{% endif %}</p>
-                        <p>Raw transactions object: {{ transactions }}</p>
-                    </div>
                     {% if transactions %}
-                    <!-- Debug: Number of transactions: {{ transactions|length }} -->
                     <table class="table align-middle table-hover" id="transactionsTable">
                         <thead>
                             <tr class="bg-light">
@@ -109,6 +101,7 @@
                                 </td>
                                 <td class="py-3">
                                     <div class="table-actions d-flex align-items-center gap-3">
+                                        {% if transaction.status != 'COMPLETED' %}
                                         <a href="{% url 'transaction-edit' transaction.id %}" 
                                            class="text-primary btn btn-sm btn-light rounded-circle" 
                                            data-bs-toggle="tooltip" 
@@ -116,6 +109,14 @@
                                            title="Edit transaction">
                                             <i class="bi bi-pencil-fill"></i>
                                         </a>
+                                        {% else %}
+                                        <span class="btn btn-sm btn-light rounded-circle text-muted" 
+                                              data-bs-toggle="tooltip" 
+                                              data-bs-placement="bottom" 
+                                              title="Cannot edit completed transaction">
+                                            <i class="bi bi-pencil-fill"></i>
+                                        </span>
+                                        {% endif %}
                                         {% if transaction.status == 'ACTIVE' %}
                                         <button type="button" 
                                                 class="btn btn-sm btn-light text-danger rounded-circle" 
@@ -156,7 +157,7 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        {% else %}
+                                        {% elif transaction.status == 'ARCHIVED' %}
                                         <form method="POST" action="{% url 'transaction-activate' transaction.id %}" class="d-inline">
                                             {% csrf_token %}
                                             <button type="submit" 
@@ -168,6 +169,13 @@
                                                 <i class="bi bi-check-circle-fill"></i>
                                             </button>
                                         </form>
+                                        {% elif transaction.status == 'COMPLETED' %}
+                                        <span class="btn btn-sm btn-light rounded-circle text-muted" 
+                                              data-bs-toggle="tooltip" 
+                                              data-bs-placement="bottom" 
+                                              title="Transaction completed - No actions available">
+                                            <i class="bi bi-lock-fill"></i>
+                                        </span>
                                         {% endif %}
                                     </div>
                                 </td>
@@ -251,8 +259,82 @@
 {% block extra_js %}
 <script src="{% static 'js/transactions.js' %}"></script>
 <script>
-    // Format transaction amounts with commas
+    // Debug and test search functionality
     document.addEventListener('DOMContentLoaded', function() {
+        console.log('DOMContentLoaded: Testing search functionality...');
+        
+        // Check if search elements exist
+        const searchInput = document.getElementById('searchTransactions');
+        const table = document.getElementById('transactionsTable');
+        
+        console.log('Search input found:', !!searchInput);
+        console.log('Table found:', !!table);
+        
+                 if (searchInput && table) {
+             console.log('Adding manual search listener...');
+             
+             // Manual search implementation as fallback
+             searchInput.addEventListener('input', function(e) {
+                 console.log('Search input detected:', e.target.value);
+                 
+                 const tbody = table.querySelector('tbody');
+                 const rows = tbody.querySelectorAll('tr:not(.search-no-results)');
+                 const term = e.target.value.toLowerCase().trim();
+                 
+                 console.log('Filtering', rows.length, 'rows with term:', term);
+                 
+                 // Remove existing "no results" message
+                 const existingNoResults = tbody.querySelector('.search-no-results');
+                 if (existingNoResults) {
+                     existingNoResults.remove();
+                 }
+                 
+                 let visibleCount = 0;
+                 rows.forEach(row => {
+                     if (term === '') {
+                         row.style.display = '';
+                         visibleCount++;
+                         return;
+                     }
+                     
+                     // Get text content from relevant cells
+                     const cells = row.querySelectorAll('td');
+                     const searchableText = Array.from(cells).slice(0, 5).map(cell => {
+                         return cell.textContent.toLowerCase().trim();
+                     }).join(' ');
+                     
+                     if (searchableText.includes(term)) {
+                         row.style.display = '';
+                         visibleCount++;
+                     } else {
+                         row.style.display = 'none';
+                     }
+                 });
+                 
+                 console.log('Visible rows after search:', visibleCount);
+                 
+                 // Show "no results found" message if no rows are visible and search term is not empty
+                 if (visibleCount === 0 && term !== '') {
+                     const noResultsRow = document.createElement('tr');
+                     noResultsRow.className = 'search-no-results';
+                     noResultsRow.innerHTML = `
+                         <td colspan="6" class="text-center py-5">
+                             <div class="mb-3">
+                                 <i class="bi bi-search text-muted" style="font-size: 48px;"></i>
+                             </div>
+                             <h6 class="fw-semibold mb-2">No search results found</h6>
+                             <p class="text-muted mb-0">No transactions match your search for "<strong>${term}</strong>". Try different keywords.</p>
+                             <button class="btn btn-sm btn-outline-primary mt-3" onclick="document.getElementById('searchTransactions').value=''; document.getElementById('searchTransactions').dispatchEvent(new Event('input'));">
+                                 <i class="bi bi-x-circle me-1"></i> Clear Search
+                             </button>
+                         </td>
+                     `;
+                     tbody.appendChild(noResultsRow);
+                 }
+             });
+         }
+        
+        // Format transaction amounts with commas
         const amountElements = document.querySelectorAll('.transaction-amount');
         
         amountElements.forEach(function(element) {
