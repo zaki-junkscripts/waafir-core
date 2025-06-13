@@ -316,7 +316,6 @@
                                 <th>Name</th>
                                 {% if is_search %}
                                 <th class="location-column">
-                                    <i class="bi bi-folder-symlink me-1"></i>
                                     Location
                                 </th>
                                 {% endif %}
@@ -476,15 +475,6 @@
                                             <a href="{% url 'download_document' doc.document.id %}" class="btn btn-sm btn-outline-success d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;" target="_blank" data-bs-toggle="tooltip" title="Download document">
                                                 <i class="bi bi-download m-auto" style="font-size: 14px;"></i>
                                             </a>
-                                            {% if is_search %}
-                                            <a href="{% if doc.document.parent %}{% url 'transaction-detail' transaction.id %}?folder={{ doc.document.parent.id }}{% else %}{% url 'transaction-detail' transaction.id %}{% endif %}" 
-                                               class="btn btn-sm btn-outline-info d-flex align-items-center justify-content-center" 
-                                               style="width: 28px; height: 28px; border-radius: 4px;" 
-                                               data-bs-toggle="tooltip" 
-                                               title="Go to parent folder">
-                                                <i class="bi bi-folder-symlink m-auto" style="font-size: 14px;"></i>
-                                            </a>
-                                            {% endif %}
                                             {% if transaction.status != 'COMPLETED' %}
                                             <button type="button" class="btn btn-sm btn-outline-warning d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;"
                                                     onclick="openVersionSwitcher('{{ doc.document.id }}', '{{ doc.document.document_name|escapejs }}', {{ doc.version }})"
@@ -1190,13 +1180,19 @@ document.addEventListener('DOMContentLoaded', function() {
     function performSearch() {
         const formData = new FormData(searchForm);
         const searchParams = new URLSearchParams(formData);
+        const query = searchParams.get('q') || '';
+        const isSearch = query.trim().length > 0;
         
         // Show loading state
         const tableBody = document.querySelector('.table tbody');
+        const tableHeader = document.querySelector('.table thead tr');
+        
         if (tableBody) {
+            // Update colspan based on whether we're searching or not
+            const colspan = isSearch ? "6" : "5";
             tableBody.innerHTML = `
                 <tr>
-                    <td colspan="6">
+                    <td colspan="${colspan}">
                         <div class="text-center py-4">
                             <div class="spinner-border text-primary" role="status">
                                 <span class="visually-hidden">Loading...</span>
@@ -1223,10 +1219,58 @@ document.addEventListener('DOMContentLoaded', function() {
             const parser = new DOMParser();
             const doc = parser.parseFromString(html, 'text/html');
             const newTableBody = doc.querySelector('.table tbody');
+            const newTableHeader = doc.querySelector('.table thead tr');
             const newPagination = doc.querySelector('.pagination');
+            const newSearchInfo = doc.querySelector('.search-interface .mt-2');
+            const newClearBtn = doc.querySelector('#clearSearchBtn');
             
+            // Update table body
             if (tableBody && newTableBody) {
                 tableBody.innerHTML = newTableBody.innerHTML;
+            }
+            
+            // Update table header to show/hide Location column
+            if (tableHeader && newTableHeader) {
+                tableHeader.innerHTML = newTableHeader.innerHTML;
+            }
+            
+            // Update search info message
+            const searchInfoContainer = document.querySelector('.search-interface .mt-2');
+            if (isSearch && newSearchInfo) {
+                if (searchInfoContainer) {
+                    searchInfoContainer.innerHTML = newSearchInfo.innerHTML;
+                } else {
+                    // Create the search info if it doesn't exist
+                    const searchInterface = document.querySelector('.search-interface .col-12');
+                    if (searchInterface) {
+                        const infoDiv = document.createElement('div');
+                        infoDiv.className = 'mt-2';
+                        infoDiv.innerHTML = newSearchInfo.innerHTML;
+                        searchInterface.appendChild(infoDiv);
+                    }
+                }
+            } else if (!isSearch && searchInfoContainer) {
+                // Remove search info when not searching
+                searchInfoContainer.remove();
+            }
+            
+            // Update clear search button
+            const currentClearBtn = document.querySelector('#clearSearchBtn');
+            const searchInputGroup = document.querySelector('.search-interface .input-group');
+            if (isSearch && newClearBtn && !currentClearBtn && searchInputGroup) {
+                // Add clear button if it doesn't exist
+                searchInputGroup.appendChild(newClearBtn.cloneNode(true));
+                // Re-bind the clear button event
+                const addedClearBtn = document.querySelector('#clearSearchBtn');
+                if (addedClearBtn) {
+                    addedClearBtn.addEventListener('click', function() {
+                        searchQuery.value = '';
+                        window.location.href = window.location.pathname;
+                    });
+                }
+            } else if (!isSearch && currentClearBtn) {
+                // Remove clear button when not searching
+                currentClearBtn.remove();
             }
             
             // Update pagination if it exists
@@ -1238,9 +1282,10 @@ document.addEventListener('DOMContentLoaded', function() {
         .catch(error => {
             console.error('Error performing search:', error);
             if (tableBody) {
+                const colspan = isSearch ? "6" : "5";
                 tableBody.innerHTML = `
                     <tr>
-                        <td colspan="6">
+                        <td colspan="${colspan}">
                             <div class="text-center py-4">
                                 <div class="mb-3">
                                     <i class="bi bi-exclamation-circle text-danger" style="font-size: 48px;"></i>
