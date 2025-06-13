@@ -24,7 +24,7 @@
                     <h1 class="h3 text-white mb-0 fw-bold">{{ transaction.startup.company_name }}</h1>
                 </div>
                 <div class="col-4 text-end">
-                    <a href="{% url 'investor-transaction-list' %}" class="btn btn-light btn-sm rounded-pill px-2 position-relative" style="z-index: 10;">
+                    <a href="{% url 'investor-transaction-list' %}" class="btn btn-light btn-sm rounded-pill px-2 position-relative">
                         <i class="bi bi-arrow-left me-1"></i> Back to Transactions
                     </a>
                 </div>
@@ -225,8 +225,8 @@
                     </nav>
 
                     {% if root_documents %}
-                        <!-- Grid View (default) -->
-                        <div class="document-grid row" id="gridView">
+                        <!-- Grid View (hidden by default) -->
+                        <div class="document-grid row d-none" id="gridView">
                             {% for doc in root_documents %}
                                 <div class="col-xl-3 col-lg-4 col-md-6 mb-3">
                                     <div class="document-item d-flex flex-column h-100 p-3 rounded-3 {% if doc.document.is_folder %}bg-warning-subtle{% else %}bg-light{% endif %} hover-bg-light">
@@ -314,8 +314,8 @@
                             {% endfor %}
                         </div>
 
-                        <!-- List View (hidden by default) -->
-                        <div class="document-list d-none" id="listView">
+                        <!-- List View (default) -->
+                        <div class="document-list" id="listView">
                             <div class="table-responsive">
                                 <table class="table table-hover align-middle">
                                     <thead class="table-light">
@@ -941,10 +941,16 @@ window.addEventListener('load', function() {
             saveViewPreference('list');
         });
         
-        // Load saved preference if it exists
+        // Load saved preference if it exists, default to list view
         const savedViewPreference = localStorage.getItem('dataRoomViewPreference');
-        if (savedViewPreference === 'list') {
-            listViewBtn.click();
+        if (savedViewPreference === 'grid') {
+            gridViewBtn.click();
+        } else {
+            // Default to list view (ensure it's active)
+            gridView.classList.add('d-none');
+            listView.classList.remove('d-none');
+            gridViewBtn.classList.remove('active');
+            listViewBtn.classList.add('active');
         }
     }
     

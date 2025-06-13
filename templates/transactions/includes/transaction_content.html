@@ -998,6 +998,128 @@
     </div>
 </div>
 
+<!-- Remove Document Modal -->
+<div class="modal fade" id="removeDocumentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold text-danger">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Remove Document
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <div class="mb-3">
+                    <p class="mb-3">Are you sure you want to remove this document from the transaction?</p>
+                    <div class="d-flex align-items-center p-3 bg-light rounded">
+                        <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+                            <i class="bi bi-file-earmark text-primary" style="font-size: 18px;"></i>
+                        </div>
+                        <div>
+                            <span class="fw-medium" id="documentName"></span>
+                            <small class="text-muted d-block">This will only remove it from this transaction, not from the dataroom.</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="alert alert-warning">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>Note:</strong> This action cannot be undone. The document will be removed from this transaction but will remain in your dataroom.
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light px-4 rounded-3" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" id="removeDocumentForm" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger px-4 rounded-3">
+                        <i class="bi bi-trash me-1"></i>Remove Document
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Revoke Access Modal -->
+<div class="modal fade" id="revokeAccessModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold text-danger">
+                    <i class="bi bi-person-x me-2"></i>Revoke Access
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <div class="mb-3">
+                    <p class="mb-3">Are you sure you want to revoke access for this investor?</p>
+                    <div class="d-flex align-items-center p-3 bg-light rounded">
+                        <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+                            <i class="bi bi-person text-primary" style="font-size: 18px;"></i>
+                        </div>
+                        <div>
+                            <span class="fw-medium" id="investorName"></span>
+                            <small class="text-muted d-block" id="investorEmail"></small>
+                            <small class="text-muted d-block" id="investorCompany"></small>
+                        </div>
+                    </div>
+                </div>
+                <div class="alert alert-warning">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>Note:</strong> This action cannot be undone. The investor will lose access to this transaction immediately.
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light px-4 rounded-3" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" id="revokeAccessForm" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger px-4 rounded-3">
+                        <i class="bi bi-person-x me-1"></i>Revoke Access
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Version Switcher Modal -->
+<div class="modal fade" id="versionSwitcherModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold">Switch Document Version</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <div class="mb-3">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+                            <i class="bi bi-file-earmark text-primary" style="font-size: 18px;"></i>
+                        </div>
+                        <div>
+                            <span class="fw-medium" id="documentNameDisplay"></span>
+                            <small class="text-muted d-block">Current version: v<span id="currentVersionDisplay"></span></small>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="versionsContainer">
+                    <div class="text-center py-3">
+                        <div class="spinner-border spinner-border-sm" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="text-muted mt-2 mb-0">Loading versions...</p>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button type="button" class="btn btn-light px-4 rounded-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary px-4 rounded-3" id="switchVersionBtn" disabled>Switch Version</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 function navigateFolder(folderId) {
     const modal = document.getElementById('addDocumentsModal');
@@ -1439,6 +1561,244 @@ document.addEventListener('DOMContentLoaded', function() {
             const i = Math.floor(Math.log(bytes) / Math.log(k));
             return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
         }
+    }
+
+    // Version Switcher functionality
+    let selectedDocumentId = null;
+    let selectedVersionNumber = null;
+
+    window.openVersionSwitcher = function(documentId, documentName, currentVersion) {
+        selectedDocumentId = documentId;
+        selectedVersionNumber = null;
+
+        // Update modal with document info
+        document.getElementById('documentNameDisplay').textContent = documentName;
+        document.getElementById('currentVersionDisplay').textContent = currentVersion;
+
+        // Reset container
+        const container = document.getElementById('versionsContainer');
+        container.innerHTML = `
+            <div class="text-center py-3">
+                <div class="spinner-border spinner-border-sm" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="text-muted mt-2 mb-0">Loading versions...</p>
+            </div>
+        `;
+
+        // Disable switch button
+        document.getElementById('switchVersionBtn').disabled = true;
+
+        // Show modal
+        const modal = new bootstrap.Modal(document.getElementById('versionSwitcherModal'));
+        modal.show();
+
+        // Load versions
+        loadDocumentVersions(documentId);
+    }
+
+    async function loadDocumentVersions(documentId) {
+        try {
+            const response = await fetch(`/api/transactions/{{ transaction.id }}/document-versions/${documentId}/`);
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Failed to load versions');
+            }
+
+            renderVersions(data.versions, data.current_version_in_transaction);
+        } catch (error) {
+            console.error('Error loading versions:', error);
+            document.getElementById('versionsContainer').innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    Failed to load versions: ${error.message}
+                </div>
+            `;
+        }
+    }
+
+    function renderVersions(versions, currentVersion) {
+        const container = document.getElementById('versionsContainer');
+
+        if (versions.length === 0) {
+            container.innerHTML = `
+                <div class="text-center py-3">
+                    <p class="text-muted mb-0">No versions available</p>
+                </div>
+            `;
+            return;
+        }
+
+        let html = '<div class="version-list">';
+
+        versions.forEach(version => {
+            const isCurrentInTransaction = version.is_current_in_transaction;
+            const isLatestDocument = version.is_latest_document_version;
+            const isArchived = version.archived;
+
+            html += `
+                <div class="version-item border rounded p-3 mb-2 ${isCurrentInTransaction ? 'border-primary bg-light' : ''}" 
+                     style="cursor: ${isCurrentInTransaction ? 'default' : 'pointer'};" 
+                     ${!isCurrentInTransaction ? `onclick="selectVersion(${version.version_number})"` : ''}>
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-center">
+                            <div class="form-check me-3">
+                                <input class="form-check-input" type="radio" name="versionRadio" 
+                                       id="version${version.version_number}" value="${version.version_number}"
+                                       ${isCurrentInTransaction ? 'checked disabled' : ''}>
+                            </div>
+                            <div>
+                                <div class="fw-medium">
+                                    Version ${version.version_number}
+                                    ${isLatestDocument ? '<span class="badge bg-success ms-2">Latest</span>' : ''}
+                                    ${isCurrentInTransaction ? '<span class="badge bg-primary ms-2">Current</span>' : ''}
+                                    ${isArchived ? '<span class="badge bg-secondary ms-2">Archived</span>' : ''}
+                                </div>
+                                <div class="small text-muted">
+                                    Uploaded by ${version.uploaded_by} on ${new Date(version.upload_timestamp).toLocaleDateString()}
+                                </div>
+                                ${version.description ? `<div class="small text-muted mt-1">${version.description}</div>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
+    window.selectVersion = function(versionNumber) {
+        selectedVersionNumber = versionNumber;
+
+        // Update radio buttons
+        const radios = document.querySelectorAll('input[name="versionRadio"]');
+        radios.forEach(radio => {
+            radio.checked = (radio.value == versionNumber);
+        });
+
+        // Enable switch button
+        document.getElementById('switchVersionBtn').disabled = false;
+    }
+
+
+
+    // Handle switch version button click
+    document.getElementById('switchVersionBtn').addEventListener('click', async function() {
+        if (!selectedVersionNumber || !selectedDocumentId) return;
+
+        const button = this;
+        const originalText = button.textContent;
+
+        try {
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Switching...';
+
+            const formData = new FormData();
+            formData.append('version_number', selectedVersionNumber);
+
+            const response = await fetch(`/api/transactions/{{ transaction.id }}/switch-document-version/${selectedDocumentId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Failed to switch version');
+            }
+
+            // Show success message
+            showToast('success', data.message || 'Document version switched successfully');
+            
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('versionSwitcherModal'));
+            modal.hide();
+            
+            // Reload the page to show updated version
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+
+        } catch (error) {
+            console.error('Error switching version:', error);
+            showToast('error', error.error || error.message || 'Failed to switch document version');
+
+        } finally {
+            button.disabled = false;
+            button.textContent = originalText;
+        }
+    });
+
+    // Helper function to get CSRF token
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // Helper function to show toast notifications
+    function showToast(type, message) {
+        const toastId = type === 'success' ? 'success-toast' : 'error-toast';
+        const messageId = type === 'success' ? 'success-toast-message' : 'error-toast-message';
+        
+        document.getElementById(messageId).textContent = message;
+        
+        const toastElement = document.getElementById(toastId);
+        const toast = new bootstrap.Toast(toastElement);
+        toast.show();
+    }
+
+    // Handle document removal modal
+    const removeDocumentModal = document.getElementById('removeDocumentModal');
+    if (removeDocumentModal) {
+        removeDocumentModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const documentId = button.getAttribute('data-document-id');
+            const documentName = button.getAttribute('data-document-name');
+            
+            // Update modal content
+            document.getElementById('documentName').textContent = documentName;
+            
+            // Set form action URL
+            const form = document.getElementById('removeDocumentForm');
+            form.action = `{% url 'transaction-remove-document' transaction.id 0 %}`.replace('0', documentId);
+        });
+    }
+
+    // Handle revoke access modal
+    const revokeAccessModal = document.getElementById('revokeAccessModal');
+    if (revokeAccessModal) {
+        revokeAccessModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const accessId = button.getAttribute('data-access-id');
+            const investorName = button.getAttribute('data-investor-name');
+            const investorEmail = button.getAttribute('data-investor-email');
+            const investorCompany = button.getAttribute('data-investor-company');
+            
+            // Update modal content
+            document.getElementById('investorName').textContent = investorName || 'Invited User';
+            document.getElementById('investorEmail').textContent = investorEmail || '';
+            document.getElementById('investorCompany').textContent = investorCompany || '';
+            
+            // Set form action URL
+            const form = document.getElementById('revokeAccessForm');
+            form.action = `{% url 'transaction-revoke-access' transaction.id 0 %}`.replace('0', accessId);
+        });
     }
 });
 </script>
