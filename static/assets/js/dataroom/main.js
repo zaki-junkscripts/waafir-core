@@ -675,6 +675,25 @@ $(function () {
         } else {
           console.log("[DEBUG] Upload completed successfully");
           $(`#${progressId} .progress-bar`).addClass("bg-success");
+          
+          // Show notifications for each uploaded file
+          if (data.uploaded_files && data.uploaded_files.length > 0) {
+            data.uploaded_files.forEach(file => {
+              showNotification(file.message, "success");
+              
+              // If it's a new version, highlight the row
+              if (file.is_new_version) {
+                const row = $(`tr[data-document-id="${file.id}"]`);
+                if (row.length) {
+                  row.addClass('table-success');
+                  setTimeout(() => {
+                    row.removeClass('table-success');
+                  }, 3000);
+                }
+              }
+            });
+          }
+          
           // Check if the document has transactions that need to be updated
           if (data.has_transactions && data.transactions) {
             console.log("[DEBUG] Document has transactions, showing update modal");
