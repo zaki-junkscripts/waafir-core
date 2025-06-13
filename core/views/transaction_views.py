@@ -1641,15 +1641,36 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             ).all()
             existing_document_ids = set(doc.document.id for doc in transaction_docs)
 
-            # --- Recursive Search Helper ---
-            def recursive_transaction_docs(transaction_docs, parent_folder, query):
+            # --- Enhanced Recursive Search Helper with Path Information ---
+            def recursive_transaction_docs_with_paths(transaction_docs, parent_folder, query):
                 results = []
                 for doc in transaction_docs:
                     if doc.document.parent == parent_folder:
                         if query.lower() in doc.document.document_name.lower():
+                            # Add path information to each result
+                            path_parts = []
+                            current = doc.document
+                            while current:
+                                path_parts.insert(0, current.document_name)
+                                current = current.parent
+                            
+                            # Create enhanced document object with path info
+                            doc.full_path = ' / '.join(path_parts)
+                            doc.parent_path = ' / '.join(path_parts[:-1]) if len(path_parts) > 1 else 'Root'
+                            
+                            # Build folder hierarchy for navigation
+                            doc.folder_hierarchy = []
+                            current = doc.document.parent
+                            while current:
+                                doc.folder_hierarchy.insert(0, {
+                                    'id': str(current.id),
+                                    'name': current.document_name
+                                })
+                                current = current.parent
+                            
                             results.append(doc)
                         if doc.document.is_folder:
-                            results += recursive_transaction_docs(transaction_docs, doc.document, query)
+                            results += recursive_transaction_docs_with_paths(transaction_docs, doc.document, query)
                 return results
 
             # --- Search Logic ---
@@ -1658,7 +1679,7 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             page_obj = None
             if is_search:
                 # Recursive search from current_folder (or root)
-                search_results = recursive_transaction_docs(transaction_docs, current_folder, q)
+                search_results = recursive_transaction_docs_with_paths(transaction_docs, current_folder, q)
                 # Sort: folders first, then files alphabetically
                 search_results.sort(
                     key=lambda x: (
