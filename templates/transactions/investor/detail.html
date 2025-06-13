@@ -6,198 +6,134 @@
 {% block content %}
 <div class="container-xl py-3">
     <!-- Page Header with Company Banner -->
-    <div class="bg-gradient-primary-to-secondary rounded-3 shadow-sm mb-3 p-3 position-relative overflow-hidden">
+    <div class="bg-gradient-primary-to-secondary rounded-3 shadow-sm mb-4 position-relative overflow-hidden">
         <div class="position-absolute opacity-10 end-0 top-0">
-            <i class="bi bi-building text-white" style="font-size: 120px;"></i>
+            <i class="bi bi-building text-white" style="font-size: 140px;"></i>
         </div>
-        <div class="row align-items-center">
-            <div class="col-lg-8">
-                <nav aria-label="breadcrumb">
-                    <ol class="breadcrumb mb-1 small">
-                        <li class="breadcrumb-item"><a href="{% url 'investor-transaction-dashboard' %}" class="text-white opacity-75">Transactions</a></li>
-                        <li class="breadcrumb-item active text-white" aria-current="page">{{ transaction.startup.company_name }}</li>
-                    </ol>
-                </nav>
-                <h1 class="h2 text-white mb-0 fw-bold">{{ transaction.startup.company_name }}</h1>
-                <p class="text-white opacity-75 mt-1 mb-0 small">
-                    <span class="badge {% if transaction.status == 'ACTIVE' %}bg-success{% elif transaction.status == 'COMPLETED' %}bg-completed{% elif transaction.status == 'CLOSED' %}bg-secondary{% else %}bg-secondary{% endif %} rounded-pill px-2 py-1 me-2">
-                        {{ transaction.get_status_display }}
-                    </span>
-                    <span>
-                        {% if transaction.transaction_type == 'OTHER' %}
-                            {{ transaction.custom_transaction_type }}
-                        {% else %}
-                            {{ transaction.get_transaction_type_display }}
-                        {% endif %}
-                    </span>
-                </p>
+        
+        <!-- Header Section -->
+        <div class="border-bottom border-white border-opacity-25 p-3 pb-2">
+            <div class="row align-items-center">
+                <div class="col-8">
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-1" style="font-size: 0.75rem;">
+                            <li class="breadcrumb-item"><a href="{% url 'investor-transaction-dashboard' %}" class="text-white opacity-75 text-decoration-none">Transactions</a></li>
+                            <li class="breadcrumb-item active text-white" aria-current="page">{{ transaction.startup.company_name }}</li>
+                        </ol>
+                    </nav>
+                    <h1 class="h3 text-white mb-0 fw-bold">{{ transaction.startup.company_name }}</h1>
+                </div>
+                <div class="col-4 text-end">
+                    <a href="{% url 'investor-transaction-list' %}" class="btn btn-light btn-sm rounded-pill px-2 position-relative" style="z-index: 10;">
+                        <i class="bi bi-arrow-left me-1"></i> Back to Transactions
+                    </a>
+                </div>
             </div>
-            <div class="col-lg-4 text-lg-end mt-2 mt-lg-0">
-                <a href="{% url 'investor-transaction-list' %}" class="btn btn-light">
-                    <i class="bi bi-arrow-left me-1"></i> Back to Transactions
-                </a>
+        </div>
+
+        <!-- Transaction Details Grid -->
+        <div class="px-3 py-2">
+            <div class="row g-3">
+                <!-- Status Card -->
+                <div class="col-6 col-md-3">
+                    <div class="d-flex align-items-center">
+                        <div class="me-2">
+                            <i class="bi bi-activity text-white opacity-75 fs-6"></i>
+                        </div>
+                        <div>
+                            <div class="text-white opacity-50" style="font-size: 0.7rem;">Status</div>
+                            <span class="badge {% if transaction.status == 'ACTIVE' %}bg-success{% elif transaction.status == 'COMPLETED' %}bg-completed{% elif transaction.status == 'CLOSED' %}bg-secondary{% else %}bg-secondary{% endif %} rounded-pill px-2 py-1 fw-semibold small">
+                                {{ transaction.get_status_display }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transaction Type Card -->
+                <div class="col-6 col-md-3">
+                    <div class="d-flex align-items-center">
+                        <div class="me-2">
+                            <i class="bi bi-tag text-white opacity-75 fs-6"></i>
+                        </div>
+                        <div>
+                            <div class="text-white opacity-50" style="font-size: 0.7rem;">Type</div>
+                            <div class="text-white fw-semibold small">
+                                {% if transaction.transaction_type == 'OTHER' %}
+                                    {{ transaction.custom_transaction_type }}
+                                {% else %}
+                                    {{ transaction.get_transaction_type_display }}
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Target Size Card -->
+                <div class="col-6 col-md-3">
+                    <div class="d-flex align-items-center">
+                        <div class="me-2">
+                            <i class="bi bi-currency-dollar text-white opacity-75 fs-6"></i>
+                        </div>
+                        <div>
+                            <div class="text-white opacity-50" style="font-size: 0.7rem;">Target Size</div>
+                            <div class="text-white fw-bold small">{{ transaction.currency }} {{ transaction.target_size|floatformat:0 }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Closing Date Card -->
+                <div class="col-6 col-md-3">
+                    <div class="d-flex align-items-center">
+                        <div class="me-2">
+                            <i class="bi bi-calendar-event text-white opacity-75 fs-6"></i>
+                        </div>
+                        <div>
+                            <div class="text-white opacity-50" style="font-size: 0.7rem;">Target Closing</div>
+                            <div class="text-white fw-semibold small">{{ transaction.target_closing_date|date:"M d, Y" }}</div>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Additional Info Row (if needed) -->
+            {% if transaction.minimum_investment or transaction.description %}
+                <div class="row g-3 mt-1 pt-2 border-top border-white border-opacity-25">
+                    {% if transaction.minimum_investment %}
+                        <div class="col-6 col-md-3">
+                            <div class="d-flex align-items-center">
+                                <div class="me-2">
+                                    <i class="bi bi-cash-coin text-white opacity-75 fs-5"></i>
+                                </div>
+                                <div>
+                                    <div class="text-white opacity-50 small">Min. Investment</div>
+                                    <div class="text-white fw-semibold">{{ transaction.currency }} {{ transaction.minimum_investment|floatformat:0 }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                    
+                    {% if transaction.description %}
+                        <div class="col-12 col-md-9">
+                            <div class="d-flex align-items-start">
+                                <div class="me-2">
+                                    <i class="bi bi-info-circle text-white opacity-75 fs-5"></i>
+                                </div>
+                                <div>
+                                    <div class="text-white opacity-50 small">Description</div>
+                                    <div class="text-white opacity-90 small">{{ transaction.description|truncatechars:100 }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
         </div>
     </div>
 
     <!-- Main Content with New Layout -->
     <div class="row g-3">
-        <!-- Left Sidebar: Transaction Info (Collapsible on Mobile) -->
-        <div class="col-lg-3">
-            <div class="accordion" id="transactionInfoAccordion">
-                <!-- Transaction Details Card -->
-                <div class="accordion-item border-0 rounded-3 shadow-sm mb-3">
-                    <h2 class="accordion-header" id="headingDetails">
-                        <button class="accordion-button fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDetails" aria-expanded="true" aria-controls="collapseDetails">
-                            <i class="bi bi-info-circle-fill text-primary me-2"></i> Transaction Details
-                        </button>
-                    </h2>
-                    <div id="collapseDetails" class="accordion-collapse collapse show" aria-labelledby="headingDetails">
-                        <div class="accordion-body pt-2">
-                            <div class="mb-3">
-                                <small class="text-uppercase text-muted fw-semibold d-block mb-1 fs-xs">Target Size</small>
-                                <h3 class="mb-0 fw-bold text-primary h4">{{ transaction.currency }} {{ transaction.target_size }}</h3>
-                            </div>
-                            
-                            <div class="mb-3">
-                                <small class="text-uppercase text-muted fw-semibold d-block mb-1 fs-xs">Target Closing Date</small>
-                                <div class="d-flex align-items-center">
-                                    <i class="bi bi-calendar-event text-primary me-2 fs-6"></i>
-                                    <span>{{ transaction.target_closing_date|date:"F d, Y" }}</span>
-                                </div>
-                            </div>
-                            
-                            <div class="mb-3">
-                                <small class="text-uppercase text-muted fw-semibold d-block mb-1 fs-xs">Transaction Type</small>
-                                <div class="d-flex align-items-center">
-                                    <i class="bi bi-tag text-primary me-2 fs-6"></i>
-                                    <span>
-                                        {% if transaction.transaction_type == 'OTHER' %}
-                                            {{ transaction.custom_transaction_type }}
-                                        {% else %}
-                                            {{ transaction.get_transaction_type_display }}
-                                        {% endif %}
-                                    </span>
-                                </div>
-                            </div>
-                            
-                            <hr class="my-3">
-                            
-                            <div class="mb-3">
-                                <small class="text-uppercase text-muted fw-semibold d-block mb-2 fs-xs">Your Access Level</small>
-                                <div class="access-privileges">
-                                    <div class="d-flex align-items-center mb-2 p-2 rounded-2 {% if access.can_view %}bg-success-subtle{% else %}bg-light{% endif %}">
-                                        <i class="bi {% if access.can_view %}bi-check-circle-fill text-success{% else %}bi-x-circle-fill text-muted{% endif %} me-2"></i>
-                                        <div>
-                                            <span class="fw-medium small">View documents</span>
-                                            <small class="d-block text-muted">Access to view all transaction documents</small>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center mb-2 p-2 rounded-2 {% if access.can_download %}bg-success-subtle{% else %}bg-light{% endif %}">
-                                        <i class="bi {% if access.can_download %}bi-check-circle-fill text-success{% else %}bi-x-circle-fill text-muted{% endif %} me-2"></i>
-                                        <div>
-                                            <span class="fw-medium small">Download documents</span>
-                                            <small class="d-block text-muted">Ability to download transaction files</small>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-center p-2 rounded-2 {% if access.can_edit %}bg-success-subtle{% else %}bg-light{% endif %}">
-                                        <i class="bi {% if access.can_edit %}bi-check-circle-fill text-success{% else %}bi-x-circle-fill text-muted{% endif %} me-2"></i>
-                                        <div>
-                                            <span class="fw-medium small">Upload new versions</span>
-                                            <small class="d-block text-muted">Permission to update existing documents</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Your Commitments Card -->
-                <div class="accordion-item border-0 rounded-3 shadow-sm">
-                    <h2 class="accordion-header" id="headingCommitments">
-                        <button class="accordion-button fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCommitments" aria-expanded="true" aria-controls="collapseCommitments">
-                            <i class="bi bi-cash-coin text-primary me-2"></i> Your Commitments
-                        </button>
-                    </h2>
-                    <div id="collapseCommitments" class="accordion-collapse collapse show" aria-labelledby="headingCommitments">
-                        <div class="accordion-body pt-2">
-                            {% with investor_commitments=transaction.commitments.all|dictsort:"id" %}
-                                {% if investor_commitments|length > 0 %}
-                                    {% for commitment in investor_commitments %}
-                                        {% if commitment.investor.id == access.investor.id %}
-                                            <div class="commitment-card rounded-3 border-0 shadow-sm p-3 mb-2 position-relative overflow-hidden">
-                                                <div class="position-absolute opacity-10 end-0 top-0">
-                                                    <i class="bi bi-cash-stack text-success" style="font-size: 50px;"></i>
-                                                </div>
-                                                <div class="d-flex justify-content-between align-items-start mb-2">
-                                                    <div>
-                                                        <small class="text-uppercase text-muted fw-semibold d-block mb-1 fs-xs">Amount</small>
-                                                        <h4 class="mb-0 text-success fw-bold h5">{{ transaction.currency }} {{ commitment.amount|floatformat:2 }}</h4>
-                                                    </div>
-                                                    <span class="badge bg-success rounded-pill px-2 py-1">Active</span>
-                                                </div>
-                                                <div class="d-flex align-items-center text-muted small mb-2">
-                                                    <i class="bi bi-calendar3 me-1"></i>
-                                                    <span>{{ commitment.commitment_date|date:"F d, Y" }}</span>
-                                                </div>
-                                                {% if commitment.notes %}
-                                                    <div class="mt-2 p-2 bg-light rounded-2 small">
-                                                        <small class="fw-semibold">Notes:</small>
-                                                        <p class="small mb-0 mt-1">{{ commitment.notes }}</p>
-                                                    </div>
-                                                {% endif %}
-                                            </div>
-                                        {% endif %}
-                                    {% endfor %}
-                                {% else %}
-                                    <div class="text-center py-2">
-                                        <div class="mb-2">
-                                            <img src="{% static 'assets/images/illustrations/empty-state.svg' %}" alt="No commitments" class="img-fluid" style="max-width: 80px;">
-                                        </div>
-                                        <h6 class="text-muted mb-2">No Commitments Yet</h6>
-                                        <p class="text-muted small mb-3">You haven't made any commitments to this transaction yet.</p>
-                                    </div>
-                                {% endif %}
-                            {% endwith %}
-                            
-                            <div class="d-grid mt-3">
-                                {% if transaction.status == 'COMPLETED' %}
-                                    <div class="alert alert-info mb-0 small">
-                                        <i class="bi bi-info-circle-fill me-1"></i>
-                                        <strong>Transaction Completed:</strong> This transaction has been completed and no new commitments can be made.
-                                    </div>
-                                {% elif investor_kyc_complete and investor_profile_complete %}
-                                    <button type="button" class="btn btn-primary rounded-pill" data-bs-toggle="modal" data-bs-target="#addCommitmentModal">
-                                        <i class="bi bi-plus-circle me-1"></i> Add Commitment
-                                    </button>
-                                {% else %}
-                                    <div class="alert alert-warning mb-0 small">
-                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                                        <strong>Action Required:</strong> 
-                                        {% if not investor_kyc_complete and not investor_profile_complete %}
-                                            Please complete your profile and KYC verification to make commitments.
-                                        {% elif not investor_kyc_complete %}
-                                            Please complete your KYC verification to make commitments.
-                                        {% else %}
-                                            Please complete your profile information to make commitments.
-                                        {% endif %}
-                                        <div class="mt-2">
-                                            <a href="{% url 'update_kyc' %}" class="btn btn-sm btn-warning rounded-pill">
-                                                <i class="bi bi-person-fill me-1"></i> Complete Profile
-                                            </a>
-                                        </div>
-                                    </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <!-- Main Content Area: Documents (Takes up ~70% of the screen) -->
-        <div class="col-lg-9">
+        <div class="col-lg-12">
             <div class="card border-0 rounded-3 shadow-sm h-100">
                 <div class="card-header bg-transparent border-0 pt-3 pb-0">
                     <div class="d-flex justify-content-between align-items-center">
@@ -562,6 +498,91 @@
                             </nav>
                         </div>
                     {% endif %}
+                </div>
+            </div>
+        </div>
+        <!-- Left Sidebar: Transaction Info (Collapsible on Mobile) -->
+        <div class="col-lg-12">
+            <div class="accordion" id="transactionInfoAccordion">
+                <!-- Your Commitments Card -->
+                <div class="accordion-item border-0 rounded-3 shadow-sm">
+                    <h2 class="accordion-header" id="headingCommitments">
+                        <button class="accordion-button fw-bold collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCommitments" aria-expanded="false" aria-controls="collapseCommitments">
+                            <i class="bi bi-cash-coin text-primary me-2"></i> Your Commitments
+                        </button>
+                    </h2>
+                    <div id="collapseCommitments" class="accordion-collapse collapse" aria-labelledby="headingCommitments">
+                        <div class="accordion-body pt-2">
+                            {% with investor_commitments=transaction.commitments.all|dictsort:"id" %}
+                                {% if investor_commitments|length > 0 %}
+                                    {% for commitment in investor_commitments %}
+                                        {% if commitment.investor.id == access.investor.id %}
+                                            <div class="commitment-card rounded-3 border-0 shadow-sm p-3 mb-2 position-relative overflow-hidden">
+                                                <div class="position-absolute opacity-10 end-0 top-0">
+                                                    <i class="bi bi-cash-stack text-success" style="font-size: 50px;"></i>
+                                                </div>
+                                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                                    <div>
+                                                        <small class="text-uppercase text-muted fw-semibold d-block mb-1 fs-xs">Amount</small>
+                                                        <h4 class="mb-0 text-success fw-bold h5">{{ transaction.currency }} {{ commitment.amount|floatformat:2 }}</h4>
+                                                    </div>
+                                                    <span class="badge bg-success rounded-pill px-2 py-1">Active</span>
+                                                </div>
+                                                <div class="d-flex align-items-center text-muted small mb-2">
+                                                    <i class="bi bi-calendar3 me-1"></i>
+                                                    <span>{{ commitment.commitment_date|date:"F d, Y" }}</span>
+                                                </div>
+                                                {% if commitment.notes %}
+                                                    <div class="mt-2 p-2 bg-light rounded-2 small">
+                                                        <small class="fw-semibold">Notes:</small>
+                                                        <p class="small mb-0 mt-1">{{ commitment.notes }}</p>
+                                                    </div>
+                                                {% endif %}
+                                            </div>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% else %}
+                                    <div class="text-center py-2">
+                                        <div class="mb-2">
+                                            <img src="{% static 'assets/images/illustrations/empty-state.svg' %}" alt="No commitments" class="img-fluid" style="max-width: 80px;">
+                                        </div>
+                                        <h6 class="text-muted mb-2">No Commitments Yet</h6>
+                                        <p class="text-muted small mb-3">You haven't made any commitments to this transaction yet.</p>
+                                    </div>
+                                {% endif %}
+                            {% endwith %}
+                            
+                            <div class="d-flex justify-content-center">
+                                {% if transaction.status == 'COMPLETED' %}
+                                    <div class="alert alert-info mb-0 small">
+                                        <i class="bi bi-info-circle-fill me-1"></i>
+                                        <strong>Transaction Completed:</strong> This transaction has been completed and no new commitments can be made.
+                                    </div>
+                                {% elif investor_kyc_complete and investor_profile_complete %}
+                                    <button type="button" class="btn btn-primary rounded-pill" data-bs-toggle="modal" data-bs-target="#addCommitmentModal">
+                                        <i class="bi bi-plus-circle me-1"></i> Add Commitment
+                                    </button>
+                                {% else %}
+                                    <div class="alert alert-warning mb-0 small">
+                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                        <strong>Action Required:</strong> 
+                                        {% if not investor_kyc_complete and not investor_profile_complete %}
+                                            Please complete your profile and KYC verification to make commitments.
+                                        {% elif not investor_kyc_complete %}
+                                            Please complete your KYC verification to make commitments.
+                                        {% else %}
+                                            Please complete your profile information to make commitments.
+                                        {% endif %}
+                                        <div class="mt-2">
+                                            <a href="{% url 'update_kyc' %}" class="btn btn-sm btn-warning rounded-pill">
+                                                <i class="bi bi-person-fill me-1"></i> Complete Profile
+                                            </a>
+                                        </div>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

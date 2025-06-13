@@ -13,19 +13,22 @@
         <div class="col-12">
             <div class="card border-0 shadow-sm">
                 <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h4 class="mb-0 fw-semibold">
-                            <i class="bi bi-star-fill text-warning me-2"></i>
-                            Favorite Documents
-                        </h4>
-                        <a href="{% url 'dataroom' %}" class="btn btn-light">
-                            <i class="bi bi-arrow-left me-2"></i>
-                            Back to Dataroom
-                        </a>
-                    </div>
-
+                    <h4 class="mb-0 fw-semibold">
+                        <i class="bi bi-star-fill text-warning me-2"></i>
+                        Favorite Documents
+                    </h4>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Back to Dataroom Link -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <a href="{% url 'dataroom' %}" class="btn btn-light">
+                <i class="bi bi-arrow-left me-2"></i>
+                Back to Dataroom
+            </a>
         </div>
     </div>
 
