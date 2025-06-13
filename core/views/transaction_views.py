@@ -45,6 +45,31 @@ from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 
 logger = logging.getLogger(__name__)
 
+
+# Helper function to get the latest version number for a document
+def get_document_latest_version_number(document, override_version=None):
+    """
+    Get the latest version number for a document, with optional override.
+    
+    Args:
+        document: The Document instance
+        override_version: Optional specific version number to use instead of latest
+        
+    Returns:
+        int: The version number to use
+    """
+    if override_version is not None:
+        # Validate that the override version exists
+        if document.versions.filter(version_number=override_version).exists():
+            return override_version
+        else:
+            logger.warning(f"Override version {override_version} does not exist for document {document.id}, using latest")
+    
+    # Get the latest version number
+    latest_version = document.versions.order_by('-version_number').first()
+    return latest_version.version_number if latest_version else 1
+
+
 class TransactionDashboardView(LoginRequiredMixin, TemplateView):
     template_name = 'transactions/landing.html'
 
@@ -424,11 +449,16 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 transaction=transaction,
                 document=document.parent
             ).exists() and document.parent.id not in processed_ids:
+                # Get the version to use (latest by default, unless overridden)
+                version_to_use = get_document_latest_version_number(
+                    document.parent, 
+                    request.POST.get('version_override')
+                )
                 TransactionDocument.objects.create(
                     transaction=transaction,
                     document=document.parent,
                     uploaded_by=request.user,
-                    version=1,
+                    version=version_to_use,
                     is_latest=True
                 )
                 added_count += 1
@@ -446,11 +476,16 @@ class TransactionViewSet(viewsets.ModelViewSet):
                 transaction=transaction,
                 document=folder
             ).exists() and folder.id not in processed_ids:
+                # Get the version to use (latest by default, unless overridden)
+                version_to_use = get_document_latest_version_number(
+                    folder, 
+                    request.POST.get('version_override')
+                )
                 TransactionDocument.objects.create(
                     transaction=transaction,
                     document=folder,
                     uploaded_by=request.user,
-                    version=1,
+                    version=version_to_use,
                     is_latest=True
                 )
                 added_count += 1
@@ -476,11 +511,16 @@ class TransactionViewSet(viewsets.ModelViewSet):
                         transaction=transaction,
                         document=child
                     ).exists() and child.document_path not in processed_paths and child.id not in processed_ids:
+                        # Get the version to use (latest by default, unless overridden)
+                        version_to_use = get_document_latest_version_number(
+                            child, 
+                            request.POST.get('version_override')
+                        )
                         TransactionDocument.objects.create(
                             transaction=transaction,
                             document=child,
                             uploaded_by=request.user,
-                            version=1,
+                            version=version_to_use,
                             is_latest=True
                         )
                         added_count += 1
@@ -507,11 +547,16 @@ class TransactionViewSet(viewsets.ModelViewSet):
                     transaction=transaction,
                     document=item
                 ).exists() and item.document_path not in processed_paths and item.id not in processed_ids:
+                    # Get the version to use (latest by default, unless overridden)
+                    version_to_use = get_document_latest_version_number(
+                        item, 
+                        request.POST.get('version_override')
+                    )
                     TransactionDocument.objects.create(
                         transaction=transaction,
                         document=item,
                         uploaded_by=request.user,
-                        version=1,
+                        version=version_to_use,
                         is_latest=True
                     )
                     added_count += 1
@@ -666,12 +711,16 @@ class TransactionViewSet(viewsets.ModelViewSet):
                     document.latest_version = version
                     document.save()
                     
-                    # Link to transaction
+                    # Link to transaction - for new uploads, always use the latest version (which is 1 for new documents)
+                    version_to_use = get_document_latest_version_number(
+                        document, 
+                        request.POST.get('version_override')
+                    )
                     TransactionDocument.objects.create(
                         transaction=transaction,
                         document=document,
                         uploaded_by=request.user,
-                        version=1,
+                        version=version_to_use,
                         is_latest=True
                     )
                     
@@ -1231,6 +1280,129 @@ The Waafir Team
             logger.exception(f"Error viewing document version requests: {str(e)}")
             messages.error(request, f'An error occurred: {str(e)}')
             return redirect('transaction-detail', pk=transaction.pk)
+
+    @action(detail=True, methods=['get'], url_path='document-versions/(?P<doc_id>[^/.]+)')
+    def get_document_versions(self, request, pk=None, doc_id=None):
+        """Get available versions for a document in this transaction"""
+        transaction = self.get_object()
+        
+        # Check if user can manage transaction documents (owners, admins, editors)
+        if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        
+        try:
+            # Get the transaction document
+            transaction_document = TransactionDocument.objects.select_related('document').get(
+                transaction=transaction,
+                document_id=doc_id
+            )
+            document = transaction_document.document
+            
+            # Get all versions of this document
+            versions = document.versions.order_by('-version_number')
+            
+            versions_data = [{
+                'version_number': version.version_number,
+                'uploaded_by': f"{version.uploaded_by.first_name} {version.uploaded_by.last_name}",
+                'upload_timestamp': version.upload_timestamp.isoformat(),
+                'description': version.change_description or '',
+                'is_current_in_transaction': version.version_number == transaction_document.version,
+                'is_latest_document_version': version.version_number == (document.latest_version.version_number if document.latest_version else 0),
+                'archived': version.archived
+            } for version in versions]
+            
+            return Response({
+                'document_name': document.document_name,
+                'current_version_in_transaction': transaction_document.version,
+                'versions': versions_data
+            })
+            
+        except TransactionDocument.DoesNotExist:
+            return Response({'error': 'Document not found in this transaction'}, status=status.HTTP_404_NOT_FOUND)
+
+    @action(detail=True, methods=['post'], url_path='switch-document-version/(?P<doc_id>[^/.]+)')
+    def switch_document_version(self, request, pk=None, doc_id=None):
+        """Switch the version of a document in this transaction"""
+        transaction = self.get_object()
+        
+        # Check if user can manage transaction documents (owners, admins, editors)
+        if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'You do not have permission to change document versions in this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Cannot change document versions in completed transactions.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Cannot change document versions in completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
+        new_version_number = request.POST.get('version_number')
+        if not new_version_number:
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Version number is required.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Version number is required'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            new_version_number = int(new_version_number)
+        except (ValueError, TypeError):
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Invalid version number.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Invalid version number'}, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            # Get the transaction document
+            transaction_document = TransactionDocument.objects.select_related('document').get(
+                transaction=transaction,
+                document_id=doc_id
+            )
+            document = transaction_document.document
+            
+            # Validate that the requested version exists
+            if not document.versions.filter(version_number=new_version_number).exists():
+                if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                    messages.error(request, f'Version {new_version_number} does not exist for this document.')
+                    return redirect('transaction-detail', pk=transaction.pk)
+                return Response({'error': f'Version {new_version_number} does not exist for this document'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Don't update if it's already the current version
+            if transaction_document.version == new_version_number:
+                if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                    messages.info(request, f'Document is already at version {new_version_number}.')
+                    return redirect('transaction-detail', pk=transaction.pk)
+                return Response({'message': f'Document is already at version {new_version_number}'})
+            
+            # Update the transaction document version using the model helper method
+            old_version = transaction_document.version
+            if not transaction_document.update_version(new_version_number):
+                # This shouldn't happen since we already validated, but just in case
+                if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                    messages.error(request, f'Failed to update to version {new_version_number}.')
+                    return redirect('transaction-detail', pk=transaction.pk)
+                return Response({'error': f'Failed to update to version {new_version_number}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            
+            logger.info(f"Switched document {document.document_name} in transaction {transaction.id} from version {old_version} to version {new_version_number}")
+            
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.success(request, f'Successfully switched {document.document_name} from version {old_version} to version {new_version_number}.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            
+            return Response({
+                'message': f'Successfully switched {document.document_name} from version {old_version} to version {new_version_number}',
+                'old_version': old_version,
+                'new_version': new_version_number,
+                'is_latest': transaction_document.is_latest
+            })
+            
+        except TransactionDocument.DoesNotExist:
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'Document not found in this transaction.')
+                return redirect('transaction-detail', pk=transaction.pk)
+            return Response({'error': 'Document not found in this transaction'}, status=status.HTTP_404_NOT_FOUND)
 
 class TransactionForm(forms.ModelForm):
     class Meta:
@@ -2139,19 +2311,27 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
             
             # Notify transaction owner via email
             try:
+                # Build the document URL for viewing (startup owner uses different URL pattern than investors)
+                document_url = request.build_absolute_uri(
+                    reverse('transaction-document-preview', kwargs={
+                        'pk': transaction.pk,
+                        'document_id': transaction_document.document.id
+                    })
+                )                
                 context = {
                     'transaction': transaction,
                     'document': transaction_document.document,
                     'requester': request.user,
-                    'investor': user_business_profile.business_profile,
+                    'requester_company': user_business_profile.business_profile.company_name,
                     'reason': reason,
                     'notes': notes,
-                    'request_url': request.build_absolute_uri(reverse('transaction-detail', kwargs={'pk': transaction.pk}))
+                    'document_url': document_url,
+                    'url': request.build_absolute_uri(reverse('transaction-detail', kwargs={'pk': transaction.pk}))
                 }
                 
-                subject = f"Document version request - {transaction.startup.company_name}"
-                html_message = render_to_string('emails/document_version_request.html', context)
-                plain_message = render_to_string('emails/document_version_request.txt', context)
+                subject = f"New document version requested - {transaction.startup.company_name}"
+                html_message = render_to_string('emails/document_version_requested.html', context)
+                plain_message = render_to_string('emails/document_version_requested.txt', context)
                 
                 send_mail(
                     subject=subject,

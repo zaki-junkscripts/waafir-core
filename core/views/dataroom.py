@@ -511,7 +511,6 @@ def upload_document(request):
                         is_folder=False
                     ).first()
                     
-                # If it's an update, we count only the difference in size
                 if existing_document and existing_document.size:
                     net_new_size = file_size - existing_document.size
                     if net_new_size < 0:
@@ -532,14 +531,7 @@ def upload_document(request):
                 # Use the centralized utility to get the document type
                 document_type = get_mime_type_from_file(file)
                 
-                # Check if a document with the same name and parent folder already exists
-                # This ensures we only version files in the same folder
-                existing_document = Document.objects.filter(
-                    dataroom=dataroom,
-                    document_name=file.name,
-                    parent=parent_folder,  # Must have the same parent folder
-                    is_folder=False
-                ).first()
+
                 
                 # Log information about current upload for debugging
                 logger.info(f"[UPLOAD] Uploading file {file.name} to path {document_path}, parent: {parent_folder.id if parent_folder else 'None'}")
@@ -622,7 +614,9 @@ def upload_document(request):
                         'updated_at': existing_document.updated_at.isoformat(),
                         'owner': f"{existing_document.owner.first_name} {existing_document.owner.last_name}",
                         'is_version': True,
-                        'version_number': next_version_number
+                        'version_number': next_version_number,
+                        'is_new_version': True,
+                        'message': f'New version of {file.name} uploaded successfully'
                     })
                 else:
                     # Create new document record with the correct path
@@ -663,7 +657,9 @@ def upload_document(request):
                         'created_at': document.created_at.isoformat(),
                         'updated_at': document.updated_at.isoformat(),
                         'owner': f"{document.owner.first_name} {document.owner.last_name}",
-                        'is_version': False
+                        'is_version': False,
+                        'is_new_version': False,
+                        'message': f'{file.name} uploaded successfully'
                     })
                     
             except Exception as e:

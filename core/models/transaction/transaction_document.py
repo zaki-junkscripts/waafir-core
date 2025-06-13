@@ -14,6 +14,43 @@ class TransactionDocument(BaseModel):
 
     class Meta:
         ordering = ['-version']
+        unique_together = ('transaction', 'document')  # Ensure each document appears only once per transaction
 
     def __str__(self):
-        return f"Document {self.document.document_name} - Version {self.version}" 
+        return f"Document {self.document.document_name} - Version {self.version}"
+    
+    def update_version(self, new_version_number):
+        """
+        Update the version of this transaction document and adjust is_latest accordingly.
+        
+        Args:
+            new_version_number (int): The new version number to set
+        
+        Returns:
+            bool: True if update was successful, False if version doesn't exist
+        """
+        # Validate that the version exists
+        if not self.document.versions.filter(version_number=new_version_number).exists():
+            return False
+        
+        # Update the version
+        self.version = new_version_number
+        
+        # Update is_latest based on whether this is the document's latest version
+        document_latest_version = self.document.latest_version.version_number if self.document.latest_version else 0
+        self.is_latest = (new_version_number == document_latest_version)
+        
+        self.save()
+        return True
+    
+    @property
+    def document_version_object(self):
+        """Get the DocumentVersion object for the current version"""
+        return self.document.versions.filter(version_number=self.version).first()
+    
+    @property 
+    def is_using_latest_document_version(self):
+        """Check if this transaction document is using the latest version of the document"""
+        if not self.document.latest_version:
+            return True  # If no latest version, assume we're using the right one
+        return self.version == self.document.latest_version.version_number 
