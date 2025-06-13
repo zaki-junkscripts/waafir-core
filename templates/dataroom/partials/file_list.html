@@ -24,14 +24,19 @@
                         <th class="border-0 ps-4" style="width: 3%;">
                             <input type="checkbox" class="form-check-input" id="select-all">
                         </th>
-                        <th class="border-0" style="width: 42%;">
+                        <th class="border-0" style="width: 35%;">
                             <a href="#" class="text-dark text-decoration-none" onclick="sortTable('name', event)">
                                 Name <i class="bi bi-arrow-down-up"></i>
                             </a>
                         </th>
-                        <th class="border-0" style="width: 20%;">
+                        <th class="border-0" style="width: 15%;">
                             <a href="#" class="text-dark text-decoration-none" onclick="sortTable('size', event)">
                                 Size <i class="bi bi-arrow-down-up"></i>
+                            </a>
+                        </th>
+                        <th class="border-0" style="width: 12%;">
+                            <a href="#" class="text-dark text-decoration-none" onclick="sortTable('version', event)">
+                                Version <i class="bi bi-arrow-down-up"></i>
                             </a>
                         </th>
                         <th class="border-0" style="width: 20%;">
@@ -73,6 +78,17 @@
                             <span class="text-muted">{{ doc.size|filesizeformat }}</span>
                             {% else %}
                             <span class="text-muted">{{ doc.total_size|filesizeformat }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if not doc.is_folder %}
+                                {% if doc.current_version %}
+                                <span class="badge bg-primary">v{{ doc.current_version }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            {% else %}
+                            <span class="text-muted">-</span>
                             {% endif %}
                         </td>
                         <td>
@@ -128,7 +144,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="4" class="text-center py-5">
+                        <td colspan="6" class="text-center py-5">
                             <div class="text-muted">
                                 <i class="bi bi-folder-x display-4 mb-3"></i>
                                 <p class="mb-0">No files found</p>

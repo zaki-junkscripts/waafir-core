@@ -36,9 +36,10 @@ class TransactionDocument(BaseModel):
         # Update the version
         self.version = new_version_number
         
-        # Update is_latest based on whether this is the document's latest version
-        document_latest_version = self.document.latest_version.version_number if self.document.latest_version else 0
-        self.is_latest = (new_version_number == document_latest_version)
+        # For transaction documents, is_latest should always be True since there's only one version
+        # per document per transaction. The is_latest field indicates this is the active version
+        # in this transaction, not whether it's the document's latest version overall.
+        self.is_latest = True
         
         self.save()
         return True
@@ -53,4 +54,9 @@ class TransactionDocument(BaseModel):
         """Check if this transaction document is using the latest version of the document"""
         if not self.document.latest_version:
             return True  # If no latest version, assume we're using the right one
-        return self.version == self.document.latest_version.version_number 
+        return self.version == self.document.latest_version.version_number
+    
+    @property
+    def is_using_document_latest_version(self):
+        """Alias for is_using_latest_document_version for consistency"""
+        return self.is_using_latest_document_version 

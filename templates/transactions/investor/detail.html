@@ -206,11 +206,11 @@
                             Data Room
                         </h5>
                         <div class="btn-group btn-group-sm" role="group" aria-label="View options">
-                            <button type="button" class="btn btn-outline-primary active" id="gridViewBtn">
-                                <i class="bi bi-grid-3x3-gap-fill"></i>
-                            </button>
-                            <button type="button" class="btn btn-outline-primary" id="listViewBtn">
+                            <button type="button" class="btn btn-outline-primary active" id="listViewBtn">
                                 <i class="bi bi-list-ul"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-primary" id="gridViewBtn">
+                                <i class="bi bi-grid-3x3-gap-fill"></i>
                             </button>
                         </div>
                     </div>
@@ -288,33 +288,6 @@
                         </ol>
                     </nav>
 
-                    <!-- Directory path info -->
-                    <div class="directory-info mb-3">
-                        <h6 class="text-muted fs-6 mb-2">
-                            {% if is_search %}
-                                Search Results
-                                {% if current_folder %}
-                                    in "{{ current_folder.document_name }}" and subfolders
-                                {% else %}
-                                    across all folders
-                                {% endif %}
-                                {% if page_obj %}
-                                    <span class="badge bg-primary text-white rounded-pill ms-2">{{ page_obj.paginator.count }} found</span>
-                                {% endif %}
-                            {% elif current_folder %}
-                                Current folder: <span class="fw-bold">{{ current_folder.document_name }}</span>
-                                {% if root_documents %}
-                                    <span class="badge bg-light text-dark rounded-pill ms-2">{{ root_documents|length }} items</span>
-                                {% endif %}
-                            {% else %}
-                                Root directory
-                                {% if root_documents %}
-                                    <span class="badge bg-light text-dark rounded-pill ms-2">{{ root_documents|length }} items</span>
-                                {% endif %}
-                            {% endif %}
-                        </h6>
-                    </div>
-
                     {% if root_documents %}
                         <!-- Grid View (default) -->
                         <div class="document-grid row" id="gridView">
@@ -346,6 +319,25 @@
                                             {% else %}
                                                 <span class="fw-medium">{{ doc.document.document_name }}</span>
                                             {% endif %}
+                                            
+                                            <!-- Show full path for search results -->
+                                            {% if is_search and doc.full_path %}
+                                                <div class="mt-1 mb-2">
+                                                    <small class="text-muted d-block">
+                                                        <i class="bi bi-folder-symlink me-1"></i>
+                                                        <span class="path-breadcrumb">
+                                                            {% for folder in doc.folder_hierarchy %}
+                                                                <a href="{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ folder.id }}" 
+                                                                   class="text-decoration-none text-muted hover-text-primary"
+                                                                   title="Navigate to {{ folder.name }}">{{ folder.name }}</a>
+                                                                {% if not forloop.last %} / {% endif %}
+                                                            {% endfor %}
+                                                            {% if doc.folder_hierarchy %} / {% endif %}
+                                                        </span>
+                                                    </small>
+                                                </div>
+                                            {% endif %}
+                                            
                                             <div class="d-flex align-items-center justify-content-center mt-1">
                                                 <small class="text-muted me-2 fs-xs">
                                                     {% if doc.document.is_folder %}Folder{% else %}{{ doc.document.size|filesizeformat }}{% endif %}
@@ -394,34 +386,13 @@
                                         <tr>
                                             <th style="width: 40px"></th>
                                             <th>Name</th>
+                                            {% if is_search %}<th>Location</th>{% endif %}
                                             <th>Size</th>
                                             <th>Type</th>
                                             <th class="text-end">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {% if not is_search %}
-                                            {% if current_folder and current_folder.parent_folder %}
-                                                <tr class="table-light">
-                                                    <td><i class="bi bi-arrow-up-circle text-primary"></i></td>
-                                                    <td colspan="4">
-                                                        <a href="{% if current_folder.parent_folder %}{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ current_folder.parent_folder.id }}{% else %}{% url 'investor-transaction-detail' pk=transaction.id %}{% endif %}" class="text-decoration-none text-dark">
-                                                            <span class="fw-medium">..</span>
-                                                        </a>
-                                                    </td>
-                                                </tr>
-                                            {% elif breadcrumbs|length > 0 %}
-                                                <tr class="table-light">
-                                                    <td><i class="bi bi-arrow-up-circle text-primary"></i></td>
-                                                    <td colspan="4">
-                                                        <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="text-decoration-none text-dark">
-                                                            <span class="fw-medium">..</span>
-                                                        </a>
-                                                    </td>
-                                                </tr>
-                                            {% endif %}
-                                        {% endif %}
-                                        
                                         {% for doc in root_documents %}
                                             <tr>
                                                 <td>
@@ -450,6 +421,24 @@
                                                         <span class="fw-medium">{{ doc.document.document_name }}</span>
                                                     {% endif %}
                                                 </td>
+                                                {% if is_search %}
+                                                <td>
+                                                    <small class="text-muted">
+                                                        {% if doc.folder_hierarchy %}
+                                                            {% for folder in doc.folder_hierarchy %}
+                                                                <a href="{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ folder.id }}" 
+                                                                   class="text-decoration-none text-muted hover-text-primary"
+                                                                   title="Navigate to {{ folder.name }}">{{ folder.name }}</a>
+                                                                {% if not forloop.last %} / {% endif %}
+                                                            {% endfor %}
+                                                        {% else %}
+                                                            <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" 
+                                                               class="text-decoration-none text-muted hover-text-primary"
+                                                               title="Navigate to Root">Root</a>
+                                                        {% endif %}
+                                                    </small>
+                                                </td>
+                                                {% endif %}
                                                 <td>
                                                     <small class="text-muted">
                                                         {% if doc.document.is_folder %}—{% else %}{{ doc.document.size|filesizeformat }}{% endif %}
@@ -498,6 +487,15 @@
                                                             </button>
                                                             {% endif %}
                                                         </div>
+                                                    {% else %}
+                                                        <!-- For folders in search results, add navigation button -->
+                                                        {% if is_search %}
+                                                            <a href="{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ doc.document.id }}" 
+                                                               class="btn btn-sm btn-outline-primary btn-icon w-auto"
+                                                               title="Open folder">
+                                                                <i class="bi bi-folder2-open"></i>
+                                                            </a>
+                                                        {% endif %}
                                                     {% endif %}
                                                 </td>
                                             </tr>
@@ -749,6 +747,58 @@
 .directory-info {
     border-bottom: 1px solid rgba(0,0,0,0.05);
     padding-bottom: 0.75rem;
+}
+
+/* Enhanced styles for search results with paths */
+.path-breadcrumb a:hover {
+    text-decoration: underline !important;
+    color: var(--bs-primary) !important;
+}
+
+.hover-text-primary:hover {
+    color: var(--bs-primary) !important;
+    text-decoration: underline !important;
+}
+
+.path-breadcrumb {
+    font-size: 0.8rem;
+    line-height: 1.2;
+}
+
+/* Search result path styling */
+.document-item .path-breadcrumb {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.document-item .path-breadcrumb:hover {
+    white-space: normal;
+    word-break: break-word;
+}
+
+/* Table row hover enhancement for search results */
+.document-list table tbody tr:hover .hover-text-primary {
+    color: var(--bs-primary) !important;
+}
+
+/* Search result highlighting */
+.search-result-item {
+    border-left: 3px solid var(--bs-primary);
+    padding-left: 0.5rem;
+}
+
+/* Responsive path display */
+@media (max-width: 768px) {
+    .path-breadcrumb {
+        font-size: 0.7rem;
+    }
+    
+    .document-item .path-breadcrumb {
+        white-space: normal;
+        word-break: break-word;
+    }
 }
 </style>
 

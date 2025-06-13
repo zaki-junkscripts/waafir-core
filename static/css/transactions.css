@@ -19,6 +19,57 @@
     color: #0d6efd;
 }
 
+/* Search and Sorting Styles */
+.search-input:focus {
+    box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+    border-color: #0d6efd;
+}
+
+.sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.2s ease;
+}
+
+.sortable:hover {
+    background-color: rgba(13, 110, 253, 0.05);
+}
+
+.sortable.sort-asc .bi-arrow-down-up::before {
+    content: "\f145"; /* bi-arrow-up */
+    color: #0d6efd;
+}
+
+.sortable.sort-desc .bi-arrow-down-up::before {
+    content: "\f148"; /* bi-arrow-down */
+    color: #0d6efd;
+}
+
+.sortable .bi-arrow-down-up {
+    transition: color 0.2s ease;
+}
+
+/* No Search Results Styling */
+.search-no-results {
+    background-color: #f8f9fa;
+}
+
+.search-no-results td {
+    border: none !important;
+}
+
+.search-no-results .bi-search {
+    opacity: 0.6;
+}
+
+.search-no-results h6 {
+    color: #495057;
+}
+
+.search-no-results p {
+    color: #6c757d;
+}
+
 /* Timeline */
 .timeline-vertical {
     position: relative;

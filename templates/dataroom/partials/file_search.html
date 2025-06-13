@@ -124,18 +124,23 @@
                                                                 <div>
                                                                     <span class="fw-medium text-dark">${item.name}</span>
                                                                     <div class="small text-muted">${item.children_count || 0} item${item.children_count !== 1 ? 's' : ''}</div>
+                                                                    ${item.parent_path && item.parent_path !== 'Root' ? `<div class="small" style="font-size: 0.75rem;"><i class="bi bi-folder me-1 text-primary"></i><a href="${item.parent_folder_id ? '/dataroom/folders/' + item.parent_folder_id + '/' : '/dataroom/'}" class="text-decoration-none text-primary folder-path-link" title="Click to go to folder: ${item.parent_path}" style="font-weight: 500; transition: all 0.2s ease;" onmouseover="this.style.textDecoration='underline'; this.style.color='#0d6efd';" onmouseout="this.style.textDecoration='none'; this.style.color='#0d6efd';">${item.parent_path}</a></div>` : ''}
                                                                 </div>
                                                             </a>
                                                         ` : `
                                                             <div class="ms-3">
                                                                 <span class="fw-medium text-dark">${item.name}</span>
                                                                 <div class="small text-muted">${item.type}</div>
+                                                                ${item.parent_path && item.parent_path !== 'Root' ? `<div class="small text-muted" style="font-size: 0.75rem;"><i class="bi bi-folder me-1"></i><a href="${item.parent_folder_id ? '/dataroom/folders/' + item.parent_folder_id + '/' : '/dataroom/'}" class="text-decoration-none text-muted folder-path-link" title="Go to folder: ${item.parent_path}" style="border-bottom: 1px dotted transparent; transition: border-color 0.2s;" onmouseover="this.style.borderBottomColor='#6c757d'" onmouseout="this.style.borderBottomColor='transparent'">${item.parent_path}</a></div>` : ''}
                                                             </div>
                                                         `}
                                                     </div>
                                                 </td>
                                                 <td>
                                                     <span class="text-muted">${formatFileSize(item.size)}</span>
+                                                </td>
+                                                <td>
+                                                    ${!item.is_folder ? (item.version ? `<span class="badge bg-primary">v${item.version}</span>` : '<span class="text-muted">-</span>') : '<span class="text-muted">-</span>'}
                                                 </td>
                                                 <td>
                                                     <span class="text-muted" title="${item.last_modified}">
@@ -197,7 +202,7 @@
                                 if (!hasResults) {
                                     $tbody.append(`
                                         <tr class="empty-state">
-                                            <td colspan="5" class="text-center py-5">
+                                            <td colspan="6" class="text-center py-5">
                                                 <div class="text-muted">
                                                     <i class="bi bi-search display-4 d-block mb-3"></i>
                                                     <p class="mb-0">No files found matching "${searchText}"</p>
@@ -237,7 +242,7 @@
                         if (!hasResults && searchText) {
                             $table.find('tbody').append(`
                                 <tr class="empty-state">
-                                    <td colspan="5" class="text-center py-5">
+                                    <td colspan="6" class="text-center py-5">
                                         <div class="text-muted">
                                             <i class="bi bi-search display-4 d-block mb-3"></i>
                                             <p class="mb-0">No files found matching "${searchText}"</p>

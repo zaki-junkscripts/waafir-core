@@ -161,6 +161,171 @@ window.TransactionDocuments = {
     }
 };
 
+// Transaction Search Management
+const TransactionSearch = {
+    init() {
+        console.log('TransactionSearch.init() called');
+        this.bindSearchInput();
+        this.bindTableSorting();
+    },
+
+    bindSearchInput() {
+        const searchInput = document.getElementById('searchTransactions');
+        const table = document.getElementById('transactionsTable');
+        
+        console.log('TransactionSearch - searchInput found:', !!searchInput);
+        console.log('TransactionSearch - table found:', !!table);
+        
+        if (!searchInput || !table) {
+            console.warn('TransactionSearch: Required elements not found');
+            return;
+        }
+
+        console.log('TransactionSearch: Binding search input event');
+        searchInput.addEventListener('input', (e) => {
+            console.log('TransactionSearch: Search input event fired with value:', e.target.value);
+            this.filterTransactions(e.target.value, table);
+        });
+    },
+
+    filterTransactions(searchTerm, table) {
+        const tbody = table.querySelector('tbody');
+        const rows = tbody.querySelectorAll('tr:not(.search-no-results)');
+        const term = searchTerm.toLowerCase().trim();
+
+        // Remove existing "no results" message
+        const existingNoResults = tbody.querySelector('.search-no-results');
+        if (existingNoResults) {
+            existingNoResults.remove();
+        }
+
+        let visibleCount = 0;
+        rows.forEach(row => {
+            if (term === '') {
+                row.style.display = '';
+                visibleCount++;
+                return;
+            }
+
+            // Get text content from relevant cells (startup, type, amount, date, status)
+            const cells = row.querySelectorAll('td');
+            const searchableText = Array.from(cells).slice(0, 5).map(cell => {
+                return cell.textContent.toLowerCase().trim();
+            }).join(' ');
+
+            // Show/hide row based on search match
+            if (searchableText.includes(term)) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+
+        // Show "no results found" message if no rows are visible and search term is not empty
+        if (visibleCount === 0 && term !== '') {
+            this.showNoResultsMessage(tbody, term);
+        }
+    },
+
+    showNoResultsMessage(tbody, searchTerm) {
+        const noResultsRow = document.createElement('tr');
+        noResultsRow.className = 'search-no-results';
+        noResultsRow.innerHTML = `
+            <td colspan="6" class="text-center py-5">
+                <div class="mb-3">
+                    <i class="bi bi-search text-muted" style="font-size: 48px;"></i>
+                </div>
+                <h6 class="fw-semibold mb-2">No search results found</h6>
+                <p class="text-muted mb-0">No transactions match your search for "<strong>${searchTerm}</strong>". Try different keywords.</p>
+                <button class="btn btn-sm btn-outline-primary mt-3" onclick="this.clearSearch()">
+                    <i class="bi bi-x-circle me-1"></i> Clear Search
+                </button>
+            </td>
+        `;
+        tbody.appendChild(noResultsRow);
+    },
+
+    clearSearch() {
+        const searchInput = document.getElementById('searchTransactions');
+        if (searchInput) {
+            searchInput.value = '';
+            searchInput.dispatchEvent(new Event('input'));
+        }
+    },
+
+
+
+    bindTableSorting() {
+        const sortableHeaders = document.querySelectorAll('.sortable');
+        
+        sortableHeaders.forEach(header => {
+            header.addEventListener('click', () => {
+                this.sortTable(header);
+            });
+        });
+    },
+
+    sortTable(header) {
+        const table = document.getElementById('transactionsTable');
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr:not(.search-no-results)'));
+        const sortKey = header.dataset.sort;
+        const isAscending = header.classList.contains('sort-desc');
+
+        // Remove sort classes from all headers
+        document.querySelectorAll('.sortable').forEach(h => {
+            h.classList.remove('sort-asc', 'sort-desc');
+        });
+
+        // Add appropriate sort class to current header
+        header.classList.add(isAscending ? 'sort-asc' : 'sort-desc');
+
+        // Sort rows
+        rows.sort((a, b) => {
+            let aValue, bValue;
+
+            switch (sortKey) {
+                case 'startup':
+                    aValue = a.querySelector('td:nth-child(1)').textContent.trim();
+                    bValue = b.querySelector('td:nth-child(1)').textContent.trim();
+                    break;
+                case 'type':
+                    aValue = a.querySelector('td:nth-child(2)').textContent.trim();
+                    bValue = b.querySelector('td:nth-child(2)').textContent.trim();
+                    break;
+                case 'amount':
+                    // Extract numeric value for proper sorting
+                    aValue = parseFloat(a.querySelector('td:nth-child(3)').textContent.replace(/[^\d.-]/g, '')) || 0;
+                    bValue = parseFloat(b.querySelector('td:nth-child(3)').textContent.replace(/[^\d.-]/g, '')) || 0;
+                    break;
+                case 'date':
+                    aValue = new Date(a.querySelector('td:nth-child(4)').textContent.trim());
+                    bValue = new Date(b.querySelector('td:nth-child(4)').textContent.trim());
+                    break;
+                case 'status':
+                    aValue = a.querySelector('td:nth-child(5)').textContent.trim();
+                    bValue = b.querySelector('td:nth-child(5)').textContent.trim();
+                    break;
+                default:
+                    return 0;
+            }
+
+            if (typeof aValue === 'string') {
+                aValue = aValue.toLowerCase();
+                bValue = bValue.toLowerCase();
+            }
+
+            if (aValue < bValue) return isAscending ? -1 : 1;
+            if (aValue > bValue) return isAscending ? 1 : -1;
+            return 0;
+        });
+
+        // Re-append sorted rows
+        rows.forEach(row => tbody.appendChild(row));
+    }
+};
+
 // Transaction Status Management
 const TransactionStatus = {
     init() {
@@ -261,8 +426,31 @@ const TransactionForm = {
 };
 
 // Initialize all transaction functionality
-$(document).ready(function() {
-    window.TransactionDocuments.init();
-    TransactionStatus.init();
-    TransactionForm.init();
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Initializing transaction functionality...');
+    
+    // Initialize with error handling
+    try {
+        if (window.TransactionDocuments) {
+            window.TransactionDocuments.init();
+            console.log('TransactionDocuments initialized');
+        }
+        
+        if (typeof TransactionStatus !== 'undefined') {
+            TransactionStatus.init();
+            console.log('TransactionStatus initialized');
+        }
+        
+        if (typeof TransactionForm !== 'undefined') {
+            TransactionForm.init();
+            console.log('TransactionForm initialized');
+        }
+        
+        if (typeof TransactionSearch !== 'undefined') {
+            TransactionSearch.init();
+            console.log('TransactionSearch initialized');
+        }
+    } catch (error) {
+        console.error('Error initializing transaction functionality:', error);
+    }
 }); 

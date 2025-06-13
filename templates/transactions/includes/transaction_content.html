@@ -356,7 +356,12 @@
                                             {{ doc.document.document_type }}
                                         </span>
                                     </td>
-                                    <td>v{{ doc.version }}</td>
+                                    <td>
+                                        v{{ doc.version }}
+                                        {% if not doc.is_using_latest_document_version %}
+                                            <span class="badge bg-warning text-dark ms-1" data-bs-toggle="tooltip" title="Not using latest version">OLD</span>
+                                        {% endif %}
+                                    </td>
                                     <td>{{ doc.uploaded_by.get_full_name }}</td>
                                     <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
                                     <td>
