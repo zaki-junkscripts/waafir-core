@@ -111,7 +111,7 @@ def filter_document_actions(sender, instance, created, **kwargs):
                 changes = instance.changes
                 if isinstance(changes, str):
                     changes = json.loads(changes)
-                    if 'archived' in changes or 'latest_version' in changes:
+                    if 'archived' in changes or 'latest_version' in changes or 'updated_at' in changes:
                         instance.delete()
             except Exception as e:
                 print(f"Error processing document changes: {e}")

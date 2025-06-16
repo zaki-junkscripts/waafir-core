@@ -33,6 +33,8 @@ from django.db import transaction
 from pathlib import Path
 from datetime import datetime, timedelta
 from core.utils.url_utils import get_invitation_url
+from django.contrib.contenttypes.models import ContentType
+from auditlog.models import LogEntry
 
 logger = logging.getLogger(__name__)
 
@@ -947,6 +949,17 @@ def download_document(request, document_id, version=None):
         access_granted_user=request.user,
         can_download=True
     ).exists()
+    
+    LogEntry.objects.create(
+            actor=request.user,
+            action=3,  # Access action
+            content_type=ContentType.objects.get_for_model(Document),
+            object_id=None,  # Convert UUID to string
+            object_repr=f"Downloaded document: {document.document_name}",
+            changes={
+                'access_type': 'direct' if has_direct_access else 'business'
+            }
+        )
     
     # Check if user has access through a transaction
     has_transaction_access = False
@@ -2352,7 +2365,18 @@ def document_preview(request, document_id):
             access_granted_user=request.user,
             can_view=True
         ).exists()
-        
+                
+        LogEntry.objects.create(
+            actor=request.user,
+            action=3,  # Access action
+            content_type=ContentType.objects.get_for_model(Document),
+            object_id=None,  # Convert UUID to string
+            object_repr=f"{'Previewed'} document: {document.document_name}",
+            changes={
+                'access_type': 'direct' if has_direct_access else 'business'
+            }
+        )
+    
         # Check access through transaction
         has_transaction_access = False
         
