@@ -2,8 +2,10 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from auditlog.models import LogEntry
 from .models import LogEntryMaskedEmail
-from core.models import UserBusinessProfile
+from core.models import UserBusinessProfile, Document
 from core.middleware.organization_context import get_current_organization_id
+from django.contrib.contenttypes.models import ContentType
+import json
 
 
 def mask_email(email):
@@ -94,4 +96,24 @@ def create_masked_email(sender, instance, created, **kwargs):
                 'user_name': user_name,
                 'organization_id': organization_id
             }
-        ) 
+        )
+
+@receiver(post_save, sender=LogEntry)
+def filter_document_actions(sender, instance, created, **kwargs):
+    """
+    Filter out create actions and update actions (except archiving) for Document model
+    """
+    if instance.content_type == ContentType.objects.get_for_model(Document):
+        if instance.action == 0:  # Create action
+            instance.delete()
+        elif instance.action == 1:  # Update action
+            try:
+                changes = instance.changes
+                if isinstance(changes, str):
+                    changes = json.loads(changes)
+                    if 'archived' in changes or 'latest_version' in changes:
+                        instance.delete()
+            except Exception as e:
+                print(f"Error processing document changes: {e}")
+                # If there's an error parsing changes, keep the log to be safe
+                pass 
