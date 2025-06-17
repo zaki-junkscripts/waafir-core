@@ -26,7 +26,7 @@ import logging
 from ..utils.theme import get_theme_context
 from ..permissions import can_modify_transaction_attributes, can_manage_transaction_documents
 from django.core.files.storage import default_storage
-from ..utils.s3_utils import upload_dataroom_file_to_s3
+from ..utils.s3_utils import upload_dataroom_file_to_s3, generate_presigned_url
 from django.http import Http404
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Count, Sum, F, Value, CharField
@@ -42,6 +42,8 @@ from django.template.loader import render_to_string
 from django.db import transaction as db_transaction
 from collections import OrderedDict
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from django.contrib.contenttypes.models import ContentType
+from auditlog.models import LogEntry
 
 logger = logging.getLogger(__name__)
 
@@ -896,10 +898,6 @@ class TransactionViewSet(viewsets.ModelViewSet):
                     transaction=transaction,
                     document_id=document_id
                 )
-                logger.info(f"Transaction document found: {transaction_document.id}, Document: {transaction_document.document.id}")
-                logger.info(f"Document name: {transaction_document.document.document_name}, Type: {transaction_document.document.document_type}")
-                logger.info(f"Document version in transaction: {transaction_document.version}")
-                
                 # Log document attributes for debugging
                 from core.models import Document
                 try:
@@ -2149,7 +2147,7 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
             messages.error(request, f'An error occurred: {str(e)}')
             return redirect('investor-transaction-detail', pk=transaction.pk)
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=['get', 'post'])
     def download_document(self, request, pk=None, document_id=None):
         """Download a document from an investor transaction context"""
         import logging
@@ -2187,12 +2185,30 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                 messages.error(request, 'Document not found in this transaction.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
-            # Serve the document
-            from django.http import HttpResponse, Http404
             try:
-                response = HttpResponse(document.document_file.read(), content_type=document.document_type)
-                response['Content-Disposition'] = f'attachment; filename="{document.document_name}"'
-                return response
+                # Get the specific version of the document from the transaction
+                version_to_use = transaction_document.version
+                document_version = document.versions.filter(version_number=version_to_use).first()
+                print(document_version, "document_versionxy")
+                if not document_version:
+                    logger.error(f"Document version {version_to_use} not found for document {document_id}")
+                    messages.error(request, 'Document version not found.')
+                    return redirect('investor-transaction-detail', pk=transaction.pk)
+                
+                success, result = generate_presigned_url(
+                    document_version.document_path,
+                    expiration=3600,  # 1 hour expiration
+                    file_name=document.document_name,
+                    content_disposition='attachment'  # Force download instead of display
+                )
+                
+                if not success:
+                    logger.error(f"Failed to generate download URL for document {document.id}: {result}")
+                    messages.error(request, 'Failed to generate download URL.')
+                    return redirect('investor-transaction-detail', pk=transaction.pk)
+                
+                # For direct requests, redirect to the pre-signed URL
+                return redirect(result)
             except Exception as e:
                 logger.error(f"Error serving document: {str(e)}")
                 messages.error(request, 'Error downloading document.')

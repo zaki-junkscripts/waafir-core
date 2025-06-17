@@ -290,12 +290,9 @@
                                                         <i class="bi bi-eye"></i>
                                                     </a>
                                                     {% if access.can_download %}
-                                                        <form action="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" method="post" class="d-inline">
-                                                            {% csrf_token %}
-                                                            <button type="submit" class="btn btn-sm btn-outline-primary btn-icon w-auto">
-                                                                <i class="bi bi-download"></i>
-                                                            </button>
-                                                        </form>
+                                                        <a href="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto">
+                                                            <i class="bi bi-download"></i>
+                                                        </a>
                                                     {% endif %}
                                                     {% if transaction.status != 'COMPLETED' %}
                                                     <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
@@ -406,12 +403,9 @@
                                                                 <i class="bi bi-eye"></i>
                                                             </a>
                                                             {% if access.can_download %}
-                                                                <form action="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" method="post" class="d-inline">
-                                                                    {% csrf_token %}
-                                                                    <button type="submit" class="btn btn-sm btn-outline-primary btn-icon w-auto">
-                                                                        <i class="bi bi-download"></i>
-                                                                    </button>
-                                                                </form>
+                                                                <a href="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto">
+                                                                    <i class="bi bi-download"></i>
+                                                                </a>
                                                             {% endif %}
                                                             {% if transaction.status != 'COMPLETED' %}
                                                             <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
