@@ -33,6 +33,9 @@ from django.db import transaction
 from pathlib import Path
 from datetime import datetime, timedelta
 from core.utils.url_utils import get_invitation_url
+from django.contrib.contenttypes.models import ContentType
+from auditlog.models import LogEntry
+from core.utils.ip_utils import get_client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -947,6 +950,17 @@ def download_document(request, document_id, version=None):
         access_granted_user=request.user,
         can_download=True
     ).exists()
+    
+    LogEntry.objects.create(
+            actor=request.user,
+            action=3,  # Access action
+            content_type=ContentType.objects.get_for_model(Document),
+            object_id=None,  # Convert UUID to string
+            object_repr=f"Downloaded document: {document.document_name}",
+            changes={
+                'access_type': 'direct' if has_direct_access else 'business'
+            }
+        )
     
     # Check if user has access through a transaction
     has_transaction_access = False
@@ -1947,7 +1961,8 @@ def get_document_details(request, document_id):
                                 'name': f"{request.user.first_name} {request.user.last_name}",
                                 'email': request.user.email,
                                 'company': user_business_profile.business_profile.company_name if user_business_profile else '',
-                                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S')
+                                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                                'ip': get_client_ip(request)
                             }
                             logger.debug(f"Applying image watermark with user info: {user_info}")
                             try:
@@ -1995,7 +2010,8 @@ def get_document_details(request, document_id):
                                     'name': f"{request.user.first_name} {request.user.last_name}",
                                     'email': request.user.email,
                                     'company': user_business_profile.business_profile.company_name if user_business_profile else '',
-                                    'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S')
+                                    'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                                    'ip': get_client_ip(request)
                                 }
                                 
                                 logger.debug(f"Adding watermark to PDF for document {document_id} with user info: {user_info}")
@@ -2352,7 +2368,18 @@ def document_preview(request, document_id):
             access_granted_user=request.user,
             can_view=True
         ).exists()
-        
+                
+        LogEntry.objects.create(
+            actor=request.user,
+            action=3,  # Access action
+            content_type=ContentType.objects.get_for_model(Document),
+            object_id=None,  # Convert UUID to string
+            object_repr=f"{'Previewed'} document: {document.document_name}",
+            changes={
+                'access_type': 'direct' if has_direct_access else 'business'
+            }
+        )
+    
         # Check access through transaction
         has_transaction_access = False
         
