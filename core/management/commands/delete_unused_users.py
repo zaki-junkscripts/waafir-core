@@ -16,17 +16,16 @@ class Command(BaseCommand):
         ).filter(
             business_profile_count=0,  # No user_business_profiles relationships
             owned_profile_count=0,     # Not an owner of any business profile
-            is_staff=False,            # Not staff
             is_superuser=False         # Not superuser
         )
         
         if not users_without_profiles.exists():
-            self.stdout.write(self.style.SUCCESS('No users without business profiles found (excluding staff and superusers).'))
+            self.stdout.write(self.style.SUCCESS('No users without business profiles found (excluding admins).'))
             return
             
         # Display count of users without profiles
         count = users_without_profiles.count()
-        self.stdout.write(self.style.WARNING(f'Found {count} users without business profiles (excluding staff and superusers):'))
+        self.stdout.write(self.style.WARNING(f'Found {count} users without business profiles (excluding admins):'))
         self.stdout.write('=' * 80)
         
         # Display list of users with more details
