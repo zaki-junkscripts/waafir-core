@@ -35,6 +35,7 @@ from datetime import datetime, timedelta
 from core.utils.url_utils import get_invitation_url
 from django.contrib.contenttypes.models import ContentType
 from auditlog.models import LogEntry
+from core.utils.ip_utils import get_client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -1960,7 +1961,8 @@ def get_document_details(request, document_id):
                                 'name': f"{request.user.first_name} {request.user.last_name}",
                                 'email': request.user.email,
                                 'company': user_business_profile.business_profile.company_name if user_business_profile else '',
-                                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S')
+                                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                                'ip': get_client_ip(request)
                             }
                             logger.debug(f"Applying image watermark with user info: {user_info}")
                             try:
@@ -2008,7 +2010,8 @@ def get_document_details(request, document_id):
                                     'name': f"{request.user.first_name} {request.user.last_name}",
                                     'email': request.user.email,
                                     'company': user_business_profile.business_profile.company_name if user_business_profile else '',
-                                    'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S')
+                                    'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                                    'ip': get_client_ip(request)
                                 }
                                 
                                 logger.debug(f"Adding watermark to PDF for document {document_id} with user info: {user_info}")
