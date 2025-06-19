@@ -78,5 +78,4 @@ shareholder
 staticfiles/
 
 # Docker
-docker-compose.yml
 onlyoffice/

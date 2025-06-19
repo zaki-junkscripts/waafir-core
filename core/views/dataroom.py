@@ -2015,7 +2015,7 @@ def get_document_details(request, document_id):
             logger.info(f"Accessing archived document: {document_id}, user: {request.user.id}")
         
         # Get S3 pre-signed URL for preview/download
-        preview_url = None
+        excel_url = None
         watermarked_url = None
         
         if document_version:
@@ -2026,14 +2026,12 @@ def get_document_details(request, document_id):
                 file_name=document.document_name
             )
             view_as_pdf = can_be_converted_to_pdf(document.document_type)
-            if success:
-                preview_url = download_url  # Store S3 URL for download
-                
-                # For Excel files, just use the direct URL without watermarking
-                if document.document_type == 'application/xlsx':
-                    logger.info(f"Excel document {document_id} - using direct URL without watermarking")
-                    # For Excel files, we'll use the direct URL
-                    preview_url = download_url
+            if success:          
+                # For Excel files, use our secure endpoint with absolute URL
+                if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+                    logger.info(f"Excel document {document_id} - generating secure absolute URL")
+                    # Generate absolute URL with token for OnlyOffice (preview purpose)
+                    excel_url = generate_secure_document_url(document.id)
                 # Handle PDF, DOCX, TXT, and images with watermarking
                 elif view_as_pdf:
                     logger.info(f"Processing document {document_id} for watermarking, type: {document.document_type}, size: {document.size} bytes")
@@ -2178,8 +2176,6 @@ def get_document_details(request, document_id):
                     except Exception as e:
                         logger.error(f"Error in watermarking process for document {document_id}: {str(e)}")
                         raise
-                else:
-                    preview_url = download_url
             else:
                 logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
         
@@ -2210,6 +2206,7 @@ def get_document_details(request, document_id):
             'owner_id': str(document.owner.id),  # Ensure owner_id is a string
             'is_favorite': Favorite.objects.filter(user=request.user, document=document).exists(),
             'is_archived': document.archived,  # Add archived status
+            'excel_url': excel_url,
             'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
                 document=document,
                 access_granted_user=request.user,
@@ -3712,3 +3709,8 @@ def search_archived_documents(request):
         'total_count': len(results),
         'query': query
     })
+
+def generate_secure_document_url(document_id):
+    host = getattr(settings, 'ONLYOFFICE_PUBLIC_URL', None)
+
+    return f"{host}/dataroom/document/{document_id}/get-file-securely"
