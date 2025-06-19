@@ -398,7 +398,7 @@ urlpatterns = [
         path('document/<uuid:document_id>/view/', views.view_document, name='view_document'),
         path('document/<uuid:document_id>/details/', views.get_document_details, name='get_document_details'),
         path('document/<uuid:document_id>/versions/', views.get_versions, name='get_document_versions'),
-    path('dataroom/document/<uuid:document_id>/get-file-securely/', dataroom.get_file_securely, name='get_file_securely'),
+        path('dataroom/document/<uuid:document_id>/get-file-securely/', dataroom.get_file_securely, name='get_file_securely'),
         path('document/<uuid:document_id>/upload-version/', views.upload_new_version, name='upload_new_version'),
         path('version/<uuid:version_id>/download/', views.download_version, name='download_version'),
         path('version/<uuid:version_id>/unarchive/', views.unarchive_version, name='unarchive_version'),
@@ -436,7 +436,6 @@ urlpatterns = [
     path('transactions/<int:pk>/document/<uuid:document_id>/preview/', transaction_preview_document, name='transaction-document-preview'),
     path('transactions/<int:pk>/search_investors/', transaction_search_investors, name='transaction-search-investors'),
     path('transactions/<int:pk>/invite_investors/', transaction_invite_investors, name='transaction-invite-investors'),
-    path('dataroom/document/<uuid:document_id>/excel-data/', views.excel_data, name='excel_data'),
     path('transactions/<int:pk>/resend-invitation/<int:access_id>/', transaction_resend_invitation, name='transaction-resend-invitation'),
     path('transactions/<int:pk>/revoke-access/<int:access_id>/', transaction_revoke_access, name='transaction-revoke-access'),
     
