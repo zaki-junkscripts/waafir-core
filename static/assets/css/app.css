@@ -385,8 +385,7 @@ a:hover {
 	display: inline-block;
 	padding-right: .5rem;
 	color: #6c757d;
-	font-family: LineIcons;
-	content: "\ea5c"
+	content: ">"
 }
 
 .icon-badge {

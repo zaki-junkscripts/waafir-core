@@ -377,7 +377,7 @@
                                                         <a href="{% url 'transaction-detail' transaction.id %}?folder={{ folder.id }}" 
                                                            class="text-decoration-none text-muted hover-text-primary"
                                                            title="Navigate to {{ folder.name }}">{{ folder.name }}</a>
-                                                        {% if not forloop.last %} / {% endif %}
+                                                        {% if not forloop.last %} > {% endif %}
                                                     {% endfor %}
                                                 {% else %}
                                                     <a href="{% url 'transaction-detail' transaction.id %}" 
@@ -443,7 +443,7 @@
                                                         <a href="{% url 'transaction-detail' transaction.id %}?folder={{ folder.id }}" 
                                                            class="text-decoration-none text-muted hover-text-primary"
                                                            title="Navigate to {{ folder.name }}">{{ folder.name }}</a>
-                                                        {% if not forloop.last %} / {% endif %}
+                                                        {% if not forloop.last %} > {% endif %}
                                                     {% endfor %}
                                                 {% else %}
                                                     <a href="{% url 'transaction-detail' transaction.id %}" 
