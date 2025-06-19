@@ -233,11 +233,17 @@ function createTopLevelFolder(folderName, files) {
     
     console.log("[DEBUG-CRITICAL] Making folder creation request with data:", data);
 
-    // Fallback function for failed folder creation
-    function handleFolderCreationFailure() {
-        console.log("[DEBUG-CRITICAL] Attempting fallback: direct upload without folder creation");
-        showNotification("Folder creation failed. Uploading files directly.", "warning");
-        uploadFilesDirectly(files);
+    // Handle failed folder creation - abort the entire operation
+    function handleFolderCreationFailure(errorMessage) {
+        console.log("[DEBUG-CRITICAL] Folder creation failed, aborting upload operation");
+        showNotification(errorMessage || "Folder creation failed. Upload operation cancelled.", "error");
+        
+        // Hide progress indicators
+        $('#upload-progress-container').addClass('d-none');
+        $('#upload-progress-list').empty();
+        
+        // Do NOT upload files without the folder - this prevents orphaned files
+        console.log("[DEBUG-CRITICAL] Upload operation aborted to prevent orphaned files");
     }
 
     // Create the folder
@@ -256,16 +262,15 @@ function createTopLevelFolder(folderName, files) {
                 uploadFilesToFolder(files, response.folder.id, folderName);
             } else {
                 console.error("[DEBUG-DETAILED] Unexpected response format:", response);
-                showNotification("Failed to create folder: " + (response.message || "Unknown error"), "error");
-                handleFolderCreationFailure();
+                const errorMessage = "Failed to create folder: " + (response.message || "Unknown error");
+                handleFolderCreationFailure(errorMessage);
             }
         },
         error: function(xhr) {
             console.error("[DEBUG-DETAILED] Folder creation failed. Status:", xhr.status);
             console.error("[DEBUG-DETAILED] Response text:", xhr.responseText);
-            const errorMessage = xhr.responseJSON?.message || xhr.statusText || "Unknown error";
-            showNotification("Failed to create folder: " + errorMessage, "error");
-            handleFolderCreationFailure();
+            const errorMessage = "Failed to create folder: " + (xhr.responseJSON?.message || xhr.statusText || "Unknown error");
+            handleFolderCreationFailure(errorMessage);
         }
     });
 }
@@ -676,6 +681,11 @@ function refreshDocumentList() {
                 // Reinitialize tooltips and any other required components
                 if (typeof $ !== 'undefined' && typeof $.fn.tooltip !== 'undefined') {
                     $('[data-bs-toggle="tooltip"]').tooltip();
+                }
+                
+                // Call file-list.js reinitialization if available
+                if (typeof window.reinitializeFileListEventHandlers === 'function') {
+                    window.reinitializeFileListEventHandlers();
                 }
                 
                 console.log("[DEBUG] Document list refreshed successfully");

@@ -3,6 +3,98 @@ import uuid
 from .base_model import BaseModel
 from django.core.exceptions import ValidationError
 from datetime import datetime
+import re
+
+
+def validate_website_domain(value):
+    """
+    Custom validator to ensure proper domain structure in URLs.
+    Rejects malformed domains like:
+    - https://..com (consecutive dots)
+    - .example.com (starting with dot)
+    - example..com (double dots)
+    - domains with invalid characters
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    if not value:
+        logger.debug(f"Empty URL value provided")
+        return
+        
+    logger.info(f"Validating website domain: {value}")
+        
+    # First check for invalid characters before the protocol
+    if not re.match(r'^https?://', value, re.IGNORECASE):
+        logger.warning(f"Invalid URL protocol: {value}")
+        raise ValidationError('URL must start with http:// or https://')
+        
+    # Extract domain from URL (handle port numbers)
+    url_pattern = r'^https?://([^/:]+)'
+    match = re.match(url_pattern, value, re.IGNORECASE)
+    
+    if not match:
+        logger.warning(f"Invalid URL format: {value}")
+        raise ValidationError('Invalid URL format')
+        
+    domain = match.group(1)
+    logger.debug(f"Extracted domain: {domain}")
+    
+    # Check for malformed domain patterns
+    if (
+        domain.startswith('.') or  # Domain starting with dot
+        domain.endswith('.') or   # Domain ending with dot
+        '..' in domain or         # Consecutive dots
+        domain.count('.') == 0 or # No dots (invalid domain)
+        re.search(r'[^a-zA-Z0-9.-]', domain) or  # Invalid characters
+        domain.startswith('-') or domain.endswith('-') or  # Domain starting/ending with hyphen
+        any(part == '' for part in domain.split('.'))  # Empty parts between dots
+    ):
+        logger.warning(f"Invalid domain format detected: {domain}")
+        raise ValidationError(
+            'Invalid domain format. Domain cannot contain consecutive dots, '
+            'start/end with dots or hyphens, or have empty segments.'
+        )
+    
+    # Validate each domain part
+    parts = domain.split('.')
+    logger.debug(f"Domain parts: {parts}")
+    
+    # Check TLD (last part) has at least 2 characters and is not numeric or common invalid patterns
+    tld = parts[-1].lower()
+    if len(tld) < 2:
+        logger.warning(f"Invalid TLD length: {tld}")
+        raise ValidationError('Top-level domain must be at least 2 characters long')
+    
+    # Reject common invalid TLD patterns
+    if tld.isdigit() or tld in ['www', 'localhost', 'local', 'test', 'invalid']:
+        logger.warning(f"Invalid TLD pattern: {tld}")
+        raise ValidationError('Invalid top-level domain')
+        
+    for part in parts:
+        if len(part) == 0 or len(part) > 63:  # RFC compliance
+            logger.warning(f"Invalid domain part length: {part}")
+            raise ValidationError('Domain parts must be 1-63 characters long')
+        if part.startswith('-') or part.endswith('-'):
+            logger.warning(f"Invalid domain part with hyphen: {part}")
+            raise ValidationError('Domain parts cannot start or end with hyphens')
+            
+    logger.info(f"Website domain validation successful: {value}")
+
+
+def validate_founded_date(value):
+    try:
+        # Try parsing as YYYY-MM format
+        date_obj = datetime.strptime(str(value), '%Y-%m')
+        # Set day to 1 for month-year format
+        return date_obj.date()
+    except ValueError:
+        try:
+            # Try parsing as YYYY-MM-DD format for backward compatibility
+            return datetime.strptime(str(value), '%Y-%m-%d').date()
+        except ValueError:
+            raise ValidationError('Date must be in YYYY-MM or YYYY-MM-DD format')
+
 
 class BusinessProfile(BaseModel):
 
@@ -21,7 +113,7 @@ class BusinessProfile(BaseModel):
 
     company_name = models.CharField(max_length=255)
     address = models.TextField()
-    website = models.URLField()
+    website = models.URLField(validators=[validate_website_domain])
     business_segment = models.CharField(
         max_length=20,
         choices=[(segment.value, segment.name) for segment in BusinessStage],
@@ -29,19 +121,6 @@ class BusinessProfile(BaseModel):
     )
     countries_operated = models.CharField(max_length=255)
     team_size = models.PositiveIntegerField()
-    def validate_founded_date(value):
-        try:
-            # Try parsing as YYYY-MM format
-            date_obj = datetime.strptime(str(value), '%Y-%m')
-            # Set day to 1 for month-year format
-            return date_obj.date()
-        except ValueError:
-            try:
-                # Try parsing as YYYY-MM-DD format for backward compatibility
-                return datetime.strptime(str(value), '%Y-%m-%d').date()
-            except ValueError:
-                raise ValidationError('Date must be in YYYY-MM or YYYY-MM-DD format')
-
     founded_date = models.DateField(validators=[validate_founded_date])
     user_profile_type = models.CharField(
         max_length=20,

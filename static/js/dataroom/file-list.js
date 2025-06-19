@@ -1,55 +1,79 @@
-// Handle bulk selection
-document.addEventListener('DOMContentLoaded', function() {
+// Initialize bulk selection functionality
+function initializeBulkSelection() {
     const selectAllCheckbox = document.getElementById('select-all');
     const itemCheckboxes = document.querySelectorAll('.item-checkbox');
     const bulkActionsToolbar = document.getElementById('bulk-actions-toolbar');
     const selectedCountSpan = document.querySelector('.selected-count');
     const actionButtons = document.querySelectorAll('.btn-group button');
 
-    // Initialize individual delete/archive triggers
-    initializeDeleteTriggers();
-
-    // Select all functionality
-    selectAllCheckbox.addEventListener('change', function() {
-        const isChecked = this.checked;
-        itemCheckboxes.forEach(checkbox => {
-            checkbox.checked = isChecked;
+    // Clear existing event listeners to prevent duplicates
+    if (selectAllCheckbox) {
+        selectAllCheckbox.replaceWith(selectAllCheckbox.cloneNode(true));
+        const newSelectAllCheckbox = document.getElementById('select-all');
+        
+        // Select all functionality
+        newSelectAllCheckbox.addEventListener('change', function() {
+            const isChecked = this.checked;
+            const currentItemCheckboxes = document.querySelectorAll('.item-checkbox');
+            currentItemCheckboxes.forEach(checkbox => {
+                checkbox.checked = isChecked;
+            });
+            updateBulkActionsToolbar();
         });
-        updateBulkActionsToolbar();
-    });
+    }
 
-    // Individual checkbox functionality
+    // Individual checkbox functionality - remove old listeners and add new ones
     itemCheckboxes.forEach(checkbox => {
-        checkbox.addEventListener('change', function() {
+        const newCheckbox = checkbox.cloneNode(true);
+        checkbox.parentNode.replaceChild(newCheckbox, checkbox);
+        
+        newCheckbox.addEventListener('change', function() {
             updateBulkActionsToolbar();
             
             // Update select all checkbox
-            const allChecked = Array.from(itemCheckboxes).every(cb => cb.checked);
-            const someChecked = Array.from(itemCheckboxes).some(cb => cb.checked);
-            selectAllCheckbox.checked = allChecked;
-            selectAllCheckbox.indeterminate = someChecked && !allChecked;
+            const currentItemCheckboxes = document.querySelectorAll('.item-checkbox');
+            const currentSelectAllCheckbox = document.getElementById('select-all');
+            if (currentSelectAllCheckbox) {
+                const allChecked = Array.from(currentItemCheckboxes).every(cb => cb.checked);
+                const someChecked = Array.from(currentItemCheckboxes).some(cb => cb.checked);
+                currentSelectAllCheckbox.checked = allChecked;
+                currentSelectAllCheckbox.indeterminate = someChecked && !allChecked;
+            }
         });
     });
 
     function updateBulkActionsToolbar() {
         const selectedCount = document.querySelectorAll('.item-checkbox:checked').length;
+        const currentBulkActionsToolbar = document.getElementById('bulk-actions-toolbar');
+        const currentSelectedCountSpan = document.querySelector('.selected-count');
+        const currentActionButtons = document.querySelectorAll('.btn-group button');
+        
         if (selectedCount > 0) {
-            bulkActionsToolbar.classList.remove('d-none');
-            selectedCountSpan.textContent = selectedCount;
+            if (currentBulkActionsToolbar) {
+                currentBulkActionsToolbar.classList.remove('d-none');
+            }
+            if (currentSelectedCountSpan) {
+                currentSelectedCountSpan.textContent = selectedCount;
+            }
             // Disable individual action buttons when in multi-select mode
-            actionButtons.forEach(btn => {
+            currentActionButtons.forEach(btn => {
                 btn.style.pointerEvents = 'none';
                 btn.style.opacity = '0.5';
             });
         } else {
-            bulkActionsToolbar.classList.add('d-none');
+            if (currentBulkActionsToolbar) {
+                currentBulkActionsToolbar.classList.add('d-none');
+            }
             // Enable individual action buttons when not in multi-select mode
-            actionButtons.forEach(btn => {
+            currentActionButtons.forEach(btn => {
                 btn.style.pointerEvents = 'auto';
                 btn.style.opacity = '1';
             });
         }
     }
+
+    // Make updateBulkActionsToolbar globally accessible
+    window.updateBulkActionsToolbar = updateBulkActionsToolbar;
 
     // Disable favorite functionality for folders
     const folderRows = document.querySelectorAll('tr:has(.folder-icon)');
@@ -62,6 +86,15 @@ document.addEventListener('DOMContentLoaded', function() {
             checkbox.closest('tr').classList.remove('is-favorite');
         }
     });
+}
+
+// Handle bulk selection
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize individual delete/archive triggers
+    initializeDeleteTriggers();
+    
+    // Initialize bulk selection
+    initializeBulkSelection();
 });
 
 // Initialize delete triggers for individual items
@@ -78,12 +111,14 @@ function initializeDeleteTriggers() {
     });
 }
 
-// Make function globally accessible for dynamic content
+// Make functions globally accessible for dynamic content
 window.initializeDeleteTriggers = initializeDeleteTriggers;
+window.initializeBulkSelection = initializeBulkSelection;
 
 // Function to reinitialize all event handlers (useful for dynamic content)
 function reinitializeEventHandlers() {
     initializeDeleteTriggers();
+    initializeBulkSelection();
 }
 
 // Make reinitialize function globally accessible

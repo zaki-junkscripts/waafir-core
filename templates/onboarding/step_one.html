@@ -167,8 +167,12 @@
             
             <div class="col-12">
                 <label class="form-label">Company Website*</label>
-                <input type="url" class="form-control" name="website" id="website-input" placeholder="https://www.example.com" required>
-                <div class="invalid-feedback">Please enter a valid website URL</div>
+                <input type="url" class="form-control" name="website" id="website-input" 
+                       placeholder="https://www.example.com"
+                       pattern="https?://[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z]{2,})+(:[0-9]+)?(/.*)?"
+                       title="Please enter a valid URL with proper domain structure (e.g., https://www.example.com)."
+                       required>
+                <div class="invalid-feedback">Please enter a valid website URL with proper domain structure</div>
             </div>
 
             <div class="col-12">
@@ -295,6 +299,9 @@
             foundedDateInput.value = formattedDate;
             updateMonthGrid(year);
             monthPicker.style.display = 'none';
+            
+            // Trigger change event and validation
+            foundedDateInput.dispatchEvent(new Event('change'));
         }
 
         // Event Listeners
@@ -332,6 +339,9 @@
             selectedMonth = null;
             selectedYear = null;
             monthPicker.style.display = 'none';
+            
+            // Trigger change event and validation
+            foundedDateInput.dispatchEvent(new Event('change'));
         });
 
         // Close picker when clicking outside
@@ -350,22 +360,107 @@
         const requiredInputs = form.querySelectorAll('[required]');
         const teamSizeInput = form.querySelector('[name="team_size"]');
         
-        // URL validation function
+        // Debounce function
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
         function isValidURL(url) {
+            // Step 1: Basic format check
+            const protocolAndDomainRegex = /^https?:\/\/[^\/\s]+/i;
+            if (!protocolAndDomainRegex.test(url.trim())) {
+                console.log('Invalid URL: Missing or incomplete domain', url);
+                return false;
+            }
+
             try {
-                new URL(url);
+                const urlObj = new URL(url);
+                const domain = urlObj.hostname;
+
+                if (
+                    !domain ||
+                    domain.startsWith('.') ||
+                    domain.endsWith('.') ||
+                    domain.includes('..') ||
+                    domain.startsWith('-') ||
+                    domain.endsWith('-') ||
+                    /[^a-zA-Z0-9.-]/.test(domain)
+                ) {
+                    console.log('Invalid URL: Malformed domain', url);
+                    return false;
+                }
+
+                const parts = domain.split('.');
+                if (parts.length < 2) {
+                    console.log('Invalid URL: Domain must have at least one dot', url);
+                    return false;
+                }
+
+                const tld = parts[parts.length - 1].toLowerCase();
+
+                // Reject numeric or short TLDs or ones that look like junk (e.g., 'wwwwww')
+                if (
+                    /^\d+$/.test(tld) ||                         // All numeric
+                    !/^[a-z]{2,}$/i.test(tld) ||                 // Must be alphabetic
+                    /^([a-z])\1{2,}$/i.test(tld) ||              // All same letter, e.g. www, aaa
+                    /^([a-z]{2,})\1{1,}$/i.test(tld)             // Repeated segments, e.g. ababab
+                ) {
+                    console.log('Invalid URL: Suspicious or malformed TLD', url);
+                    return false;
+                }
+
+                // Reject domain if all segments are identical (e.g., www.www)
+                const uniqueParts = new Set(parts);
+                if (uniqueParts.size === 1) {
+                    console.log('Invalid URL: All domain segments are identical', url);
+                    return false;
+                }
+
+                console.log('Valid URL:', url);
                 return true;
+
             } catch (e) {
+                console.log('Invalid URL: Exception thrown', e.message);
                 return false;
             }
         }
-        
-        // Form validation
+
+
+        // Debounced validation function
+        const debouncedValidateWebsite = debounce(function(websiteInput) {
+            const url = websiteInput.value.trim();
+            if (url && !isValidURL(url)) {
+                websiteInput.classList.add('is-invalid');
+            } else {
+                websiteInput.classList.remove('is-invalid');
+            }
+            validateForm(); // Trigger form validation after website validation
+        }, 500); // 500ms delay
+                
+        // Real-time website validation with debounce
+        websiteInput.addEventListener('input', function() {
+            debouncedValidateWebsite(this);
+        });
+
+        // Form validation events
         form.addEventListener('input', function() {
             validateForm();
         });
         
         form.addEventListener('change', function() {
+            validateForm();
+        });
+
+        // Add validation trigger for when month picker changes the founded date
+        foundedDateInput.addEventListener('change', function() {
             validateForm();
         });
         
@@ -374,22 +469,25 @@
             
             // Check all required fields have values
             requiredInputs.forEach(input => {
-                if (!input.value.trim()) {
+                const value = input.value ? input.value.trim() : '';
+                if (!value) {
                     isValid = false;
+                    return;
+                }
+                
+                // Special validation for specific fields
+                if (input.name === 'team_size' && parseInt(value) <= 0) {
+                    isValid = false;
+                    return;
+                }
+                
+                if (input.name === 'website' && !isValidURL(value)) {
+                    isValid = false;
+                    return;
                 }
             });
             
-            // Additional website validation
-            if (websiteInput.value && !isValidURL(websiteInput.value)) {
-                isValid = false;
-            }
-            
-            // Team size validation - ensure it's greater than 0
-            if (teamSizeInput.value && (parseInt(teamSizeInput.value) <= 0)) {
-                isValid = false;
-            }
-            
-            console.log('Form valid:', isValid);
+            // console.log('Form valid:', isValid);
             submitBtn.disabled = !isValid;
         }
         
@@ -447,8 +545,31 @@
             }
         });
         
-        // Initial validation
-        validateForm();
+        // Multiple event listeners to ensure validation triggers properly
+        const triggerValidation = () => {
+            setTimeout(validateForm, 100); // Small delay to ensure DOM updates
+        };
+
+        // Listen to multiple events to catch all scenarios
+        requiredInputs.forEach(input => {
+            input.addEventListener('input', triggerValidation);
+            input.addEventListener('change', triggerValidation);
+            input.addEventListener('blur', triggerValidation);
+            input.addEventListener('keyup', triggerValidation);
+        });
+
+        // Periodically check form state to catch any missed updates
+        const periodicCheck = setInterval(() => {
+            validateForm();
+        }, 1000);
+
+        // Stop periodic check after 10 seconds (form should be stable by then)
+        setTimeout(() => {
+            clearInterval(periodicCheck);
+        }, 10000);
+
+        // Initial validation with a small delay to ensure all elements are ready
+        setTimeout(validateForm, 500);
     });
 </script>
 {% endblock %} 
