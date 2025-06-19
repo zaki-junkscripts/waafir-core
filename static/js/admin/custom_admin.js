@@ -1,8 +1,9 @@
 document.addEventListener("DOMContentLoaded", function () {
   const actionSelectContainer = document.querySelector(".actions");
   const formElement = document.querySelector("#changelist-form");
+  const resultsTable = document.querySelector(".card");
 
-  if (actionSelectContainer && formElement) {
+  if (actionSelectContainer && formElement && resultsTable) {
     // Create a "Bulk Actions" placeholder option
     const selectElement = actionSelectContainer.querySelector("select");
     if (selectElement) {
@@ -13,9 +14,16 @@ document.addEventListener("DOMContentLoaded", function () {
       bulkActionsOption.textContent = "Bulk Actions";
       selectElement.insertBefore(bulkActionsOption, selectElement.firstChild);
     }
-
-    // Move the actions container below the form
-    const formParent = formElement.parentNode;
-    formParent.insertBefore(actionSelectContainer, formElement.nextSibling);
+    
+    // Create a container for the actions below the table
+    const actionsAfterTableContainer = document.createElement("div");
+    actionsAfterTableContainer.className = "actions-after-table mt-3";
+    
+    // Move the actions container below the table
+    actionsAfterTableContainer.appendChild(actionSelectContainer);
+    resultsTable.parentNode.insertBefore(actionsAfterTableContainer, resultsTable.nextSibling);
+    
+    // Add the actions container back to the form to ensure it's submitted
+    formElement.appendChild(actionsAfterTableContainer);
   }
 });
