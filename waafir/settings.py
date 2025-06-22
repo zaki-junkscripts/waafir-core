@@ -36,6 +36,7 @@ DEBUG = True
 
 # Get ALLOWED_HOSTS from environment variable
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS')
 
 # CSRF Settings
 CSRF_COOKIE_SECURE = True  # Only send cookie over HTTPS
