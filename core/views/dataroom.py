@@ -3180,7 +3180,6 @@ def get_storage_info(request):
         return JsonResponse({'error': 'Error retrieving storage information'}, status=500)
 
 def get_file_securely(request, document_id):
-    print("Called get_file_securely-staging")
     """Serve raw file data for the OnlyOffice document server in a secure manner.
     
     This endpoint is called by the OnlyOffice document server to retrieve document content.
@@ -3191,8 +3190,11 @@ def get_file_securely(request, document_id):
         allowed_ips = getattr(settings, 'ONLYOFFICE_ALLOWED_IPS')
         
         # # Get client IP
-        client_ip = request.META.get('REMOTE_ADDR')
-        print("client_ip", client_ip)
+        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+        if x_forwarded_for:
+            client_ip = x_forwarded_for.split(",")[0]
+        else:
+            client_ip = request.META.get("REMOTE_ADDR")
         
         # # Check if client IP is in the allowed list
         if client_ip not in allowed_ips:
