@@ -379,8 +379,9 @@ $(function () {
           loadDocuments();
         }
       },
-      error: function () {
-        showNotification("Failed to create folder. Please try again.");
+      error: function (e) {
+        console.log("Error creating folder:", e);
+        showNotification(e.responseJSON.message ?? "Failed to create folder. Please try again.");
       },
       complete: function () {
         hideCreateFolderModal();
@@ -792,6 +793,11 @@ $(function () {
             const itemId = $(this).data("item-id");
             showDeleteConfirmation(itemId);
           });
+          
+          // Call file-list.js reinitialization if available
+          if (typeof window.reinitializeFileListEventHandlers === 'function') {
+            window.reinitializeFileListEventHandlers();
+          }
           
           // Hide upload progress container if no active uploads
           if (uploadQueue.length === 0 && activeUploads === 0) {

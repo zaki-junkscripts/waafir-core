@@ -266,9 +266,9 @@
                                                                 <a href="{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ folder.id }}" 
                                                                    class="text-decoration-none text-muted hover-text-primary"
                                                                    title="Navigate to {{ folder.name }}">{{ folder.name }}</a>
-                                                                {% if not forloop.last %} / {% endif %}
+                                                                {% if not forloop.last %} > {% endif %}
                                                             {% endfor %}
-                                                            {% if doc.folder_hierarchy %} / {% endif %}
+                                                            {% if doc.folder_hierarchy %} > {% endif %}
                                                         </span>
                                                     </small>
                                                 </div>
@@ -362,7 +362,7 @@
                                                                 <a href="{% url 'investor-transaction-detail' pk=transaction.id %}?folder={{ folder.id }}" 
                                                                    class="text-decoration-none text-muted hover-text-primary"
                                                                    title="Navigate to {{ folder.name }}">{{ folder.name }}</a>
-                                                                {% if not forloop.last %} / {% endif %}
+                                                                {% if not forloop.last %} > {% endif %}
                                                             {% endfor %}
                                                         {% else %}
                                                             <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" 

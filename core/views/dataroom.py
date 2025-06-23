@@ -502,14 +502,14 @@ def upload_document(request):
                 if parent_folder_id:
                     existing_document = Document.objects.filter(
                         dataroom=dataroom,
-                        document_name=file.name,
+                        document_name__iexact=file.name,  # Case-insensitive check
                         parent_id=parent_folder_id,
                         is_folder=False
                     ).first()
                 else:
                     existing_document = Document.objects.filter(
                         dataroom=dataroom,
-                        document_name=file.name,
+                        document_name__iexact=file.name,  # Case-insensitive check
                         parent=None,
                         is_folder=False
                     ).first()
@@ -1656,13 +1656,14 @@ def rename_item(request, document_id):
         duplicate_check = Document.objects.filter(
             dataroom=item.dataroom,
             parent=parent,  # Items in the same parent folder
-            document_name=new_name,  # With the exact same name
+            document_name__iexact=new_name,  # Case-insensitive name check
             archived=False  # Not archived
         ).exclude(id=item.id)  # Exclude the current item
         
         if duplicate_check.exists():
+            existing_item = duplicate_check.first()
             return JsonResponse({
-                'error': f'Cannot rename: An item named "{new_name}" already exists in this folder'
+                'error': f'Cannot rename: An item named "{new_name}" already exists in this folder (found existing item: "{existing_item.document_name}").'
             }, status=400)
         
         # Update item name and path
@@ -3063,7 +3064,7 @@ def create_folder(request):
         existing_folder = Document.objects.filter(
             dataroom=dataroom,
             parent=parent_folder,
-            document_name=folder_name,
+            document_name__iexact=folder_name,  # Case-insensitive check
             is_folder=True,
             archived=False
         ).first()
@@ -3071,7 +3072,7 @@ def create_folder(request):
         if existing_folder:
             return JsonResponse({
                 'status': 'error',
-                'message': f'A folder with the name "{folder_name}" already exists in this location'
+                'message': f'A folder with the name "{folder_name}" already exists in this location (found existing folder: "{existing_folder.document_name}").'
             }, status=400)
         
         # Build document path

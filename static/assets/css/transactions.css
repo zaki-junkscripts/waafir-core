@@ -165,7 +165,7 @@
 }
 
 .breadcrumb-item + .breadcrumb-item::before {
-    content: "•";
+    content: ">";
     color: #6c757d;
 }
 
