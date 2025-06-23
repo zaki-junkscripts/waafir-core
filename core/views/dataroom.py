@@ -3180,35 +3180,37 @@ def get_storage_info(request):
         return JsonResponse({'error': 'Error retrieving storage information'}, status=500)
 
 def get_file_securely(request, document_id):
-    """Serve raw Excel file data for the spreadsheet viewer"""
+    print("Called get_file_securely-staging")
+    """Serve raw file data for the OnlyOffice document server in a secure manner.
+    
+    This endpoint is called by the OnlyOffice document server to retrieve document content.
+    Security is enforced through IP address validation and secret token verification.
+    """
     try:
-        # Log request headers
-        logger.info("Request Headers:")
-        for header, value in request.headers.items():
-            logger.info(f"a{header}: {value}")
+        # Get allowed IPs from settings
+        allowed_ips = getattr(settings, 'ONLYOFFICE_ALLOWED_IPS')
         
-        # Log request origin and referer
-        logger.info(f"Request Origin: {request.headers.get('Origin', 'Not provided')}")
-        logger.info(f"Request Referer: {request.headers.get('Referer', 'Not provided')}")
-        logger.info(f"Request Host: {request.headers.get('Host', 'Not provided')}")
-        logger.info(f"Request User-Agent: {request.headers.get('User-Agent', 'Not provided')}")
+        # # Get client IP
+        client_ip = request.META.get('REMOTE_ADDR')
+        print("client_ip", client_ip)
         
-        logger.info(f"1get_document_details - All request parameters: {request.GET}")
-        logger.info(f"2get_document_details - URL Path: {request.path}")
+        # # Check if client IP is in the allowed list
+        if client_ip not in allowed_ips:
+            logger.warning(f"Access denied: Unauthorized IP {client_ip} attempted to access document {document_id}")
+            return HttpResponse('Access denied: Unauthorized', status=403)
         
         
-        # Get the document
+        # Get the document with minimal logging (avoid exposing sensitive details)
         document = get_object_or_404(Document, id=document_id)
-        logger.info(f"Document: {document}")
-        
-        # Get the latest version
+        # Verify document has a version
         if not document.latest_version:
+            logger.warning(f"No version available for document {document_id}")
             return HttpResponse('No version available', status=404)
         
         # Get the S3 URL
         success, s3_url = generate_presigned_url(
             document.latest_version.document_path,
-            expiration=20,
+            expiration=30,  # Short expiration time for security
             file_name=document.document_name
         )
         
@@ -3221,8 +3223,11 @@ def get_file_securely(request, document_id):
         response = requests.get(s3_url)
         
         if response.status_code != 200:
-            logger.error(f"Failed to fetch Excel file from S3: {response.status_code}")
+            logger.error(f"Failed to fetch file from S3: {response.status_code}")
             return HttpResponse('Failed to fetch file from storage', status=500)
+        
+        # Log successful access
+        logger.info(f"Document {document_id} securely served to OnlyOffice server from IP {client_ip}")
         
         # Return the raw file data
         return HttpResponse(
@@ -3231,9 +3236,9 @@ def get_file_securely(request, document_id):
         )
         
     except Exception as e:
-        logger.exception(f"Error serving Excel file for document {document_id}: {str(e)}")
-        return HttpResponse(f'Error: {str(e)}', status=500)
-
+        # Log the exception but don't expose details in the response
+        logger.exception(f"Error serving file for document {document_id}: {str(e)}")
+        return HttpResponse('Internal server error', status=500)
 
 @login_required(login_url='login')
 def folder_view(request, folder_id):

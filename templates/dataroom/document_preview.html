@@ -249,7 +249,7 @@
         const container = $('.document-preview-container');
         
         // Check if it's an Excel file
-        if (data.document_type && (data.document_type === 'application/xlsx')) {
+        if (data.document_type && (data.document_type === 'application/xlsx' || data.document_type === 'application/xls')) {
             // Create a container for OnlyOffice viewer
             container.html(`
                 <style>
@@ -261,7 +261,7 @@
                 </style>
                 <div id="onlyoffice-viewer"></div>
             `);
-            
+            console.log("data.excel_url", data.excel_url);
             // Initialize OnlyOffice viewer
             new DocsAPI.DocEditor("onlyoffice-viewer", {
                 width: "100%",
@@ -272,7 +272,7 @@
                     url: data.excel_url,  // This will now be an absolute URL with a security token
                     fileType: "xlsx",
                     title: data.document_name || "Spreadsheet",
-                    key: documentId,
+                    key: documentId + "_" + data.version,
                     "permissions": {
                         "edit": false,
                         "download": false,
