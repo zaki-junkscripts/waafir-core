@@ -136,6 +136,12 @@ DATABASES = {
 
 AUTH_USER_MODEL = "core.CustomUser"
 
+# Authentication backends
+AUTHENTICATION_BACKENDS = [
+    'core.authentication.EmailAuthenticationBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
 

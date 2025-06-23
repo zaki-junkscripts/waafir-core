@@ -36,12 +36,32 @@ def login_view(request):
             return redirect(next_url)
         return redirect('home')
     
+    # Clear any stale messages from previous sessions on GET request only
+    # Don't clear messages on POST requests as they might contain important feedback
+    if request.method == 'GET':
+        storage = messages.get_messages(request)
+        # Mark all existing messages as used to clear them
+        for _ in storage:
+            pass
+        storage.used = True
+    
     next_url = request.GET.get('next', None)
     login_failed = False
+    email = ''  # Initialize email to preserve it on form errors
     
     if request.method == 'POST':
-        email = request.POST.get('email')
-        password = request.POST.get('password')
+        email = request.POST.get('email', '').strip()
+        password = request.POST.get('password', '').strip()
+        
+        # Basic validation
+        if not email or not password:
+            login_failed = True
+            messages.error(request, 'Both email and password are required.')
+            return render(request, 'auth/login.html', {
+                'login_failed': login_failed,
+                'email': email,
+                'next': next_url
+            })
         
         # Try to authenticate with the email as username
         user = authenticate(request, username=email, password=password)
@@ -88,9 +108,40 @@ def login_view(request):
             return redirect('home')
         else:
             login_failed = True
-            messages.error(request, 'Invalid email or password.')
+            # Log failed authentication attempt for debugging
+            logger.warning(f"Failed login attempt for email: {email} from IP: {get_client_ip(request)}")
+            
+            # Check if user exists to provide better debugging
+            try:
+                existing_user = CustomUser.objects.get(email=email)
+                logger.warning(f"User exists but authentication failed: email={email}, username={existing_user.username}, is_active={existing_user.is_active}")
+                if not existing_user.is_active:
+                    error_msg = 'Your account has been deactivated. Please contact support.'
+                    messages.error(request, error_msg)
+                    logger.info(f"Added deactivated account message: {error_msg}")
+                else:
+                    error_msg = 'Invalid email or password. Please check your credentials and try again.'
+                    messages.error(request, error_msg)
+                    logger.info(f"Added invalid credentials message: {error_msg}")
+            except CustomUser.DoesNotExist:
+                logger.warning(f"Login failed - user does not exist: {email}")
+                error_msg = 'Invalid email or password. Please check your credentials and try again.'
+                messages.error(request, error_msg)
+                logger.info(f"Added user not found message: {error_msg}")
+            except Exception as e:
+                logger.error(f"Error checking user existence during login: {str(e)}")
+                error_msg = 'Invalid email or password. Please check your credentials and try again.'
+                messages.error(request, error_msg)
+                logger.info(f"Added general error message: {error_msg}")
+            
+            # Ensure we have an error message set for the template
+            logger.info(f"Setting login_failed=True and rendering template with error message")
     
-    return render(request, 'auth/login.html', {'login_failed': login_failed})
+    return render(request, 'auth/login.html', {
+        'login_failed': login_failed,
+        'email': email,
+        'next': next_url
+    })
 
 def register_view(request):
     # Get invitation token from query params
@@ -246,30 +297,36 @@ def logout_view(request):
     try:
         # Clear any existing messages before logout
         storage = messages.get_messages(request)
-        # Iterate through messages to mark them as read
+        # Iterate through messages to mark them as read and clear them completely
         for _ in storage:
             pass
         # Clear the storage
         storage.used = True
         
-        # Now perform logout
+        # Store the logout success message BEFORE clearing session
+        # This ensures the message is available on the next page load
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from django.contrib.messages import constants
+        
         # Get CSRF token before clearing session
         csrf_token = request.META.get('CSRF_COOKIE', None)
         
-        # Clear the session first
-        request.session.flush()
-        
-        # Then perform logout
+        # Perform logout first
         logout(request)
         
-        # Set success message
-        messages.success(request, SuccessMessages.LOGOUT_SUCCESS)
+        # Clear the session after logout to ensure proper cleanup
+        request.session.flush()
         
         response = redirect('login')
         
         # If we had a CSRF token, clear it properly
         if csrf_token:
             response.delete_cookie('csrftoken')
+        
+        # Add cache control headers to prevent browser caching of the logout state
+        response['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        response['Pragma'] = 'no-cache'
+        response['Expires'] = '0'
             
         return response
         

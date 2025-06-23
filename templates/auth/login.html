@@ -41,12 +41,12 @@
                                     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
                                     <div class="col-12">
                                         <label for="id_email" class="form-label">Email</label>
-                                        <input type="email" name="email" class="form-control" id="id_email" placeholder="Enter your email" value="{{ email }}">
+                                        <input type="email" name="email" class="form-control{% if login_failed %} is-invalid{% endif %}" id="id_email" placeholder="Enter your email" value="{{ email }}" required>
                                     </div>
                                     <div class="col-12">
                                         <label for="id_password" class="form-label">Password</label>
                                         <div class="input-group">
-                                            <input type="password" name="password" class="form-control" id="id_password" placeholder="Enter Password">
+                                            <input type="password" name="password" class="form-control{% if login_failed %} is-invalid{% endif %}" id="id_password" placeholder="Enter Password" required>
                                             <span class="input-group-text"><i class="bx bx-hide"></i></span>
                                         </div>
                                     </div>
@@ -76,4 +76,52 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Clear any persistent notification remnants on login page load
+document.addEventListener('DOMContentLoaded', function() {
+    // Remove any lingering Lobibox notifications but preserve Django messages
+    if (typeof Lobibox !== 'undefined' && Lobibox.notify && Lobibox.notify.closeAll) {
+        Lobibox.notify.closeAll();
+    }
+    
+    // Remove any lingering notification elements from the DOM, but NOT Django messages
+    const notificationSelectors = [
+        '.lobibox-notify',
+        '.toast:not(.messages .alert)',
+        '.notification:not(.messages .alert)',
+        '[class*="lobibox"]'
+    ];
+    
+    notificationSelectors.forEach(selector => {
+        const elements = document.querySelectorAll(selector);
+        elements.forEach(element => {
+            if (element && element.classList.contains('fade') && !element.closest('.messages')) {
+                element.remove();
+            }
+        });
+    });
+    
+    // Auto-dismiss alerts after a longer delay, but only non-error messages
+    const alerts = document.querySelectorAll('.alert-dismissible:not(.alert-danger)');
+    alerts.forEach(alert => {
+        setTimeout(() => {
+            const closeBtn = alert.querySelector('.btn-close');
+            if (closeBtn) {
+                closeBtn.click();
+            }
+        }, 15000); // 15 seconds for non-error messages
+    });
+
+    // Show error messages prominently
+    const errorAlerts = document.querySelectorAll('.alert-danger');
+    errorAlerts.forEach(alert => {
+        alert.style.display = 'block';
+        alert.style.opacity = '1';
+        // Don't auto-dismiss error messages
+    });
+});
+</script>
 {% endblock %}
