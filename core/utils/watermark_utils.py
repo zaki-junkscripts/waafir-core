@@ -140,37 +140,47 @@ def add_watermark_to_pdf(input_pdf, watermark_text, user_info, output):
         raise Exception(f"Failed to watermark PDF: {str(e)}")
 
 def watermark_image(image_content, user_info, opacity=0.5):
-    """Add watermark to image"""
+    """Add watermark to image with dynamic font scaling for any image size."""
     try:
         logger.debug("Creating image from bytes")
-        # Create image from bytes
         image_buffer = BytesIO(image_content)
         with Image.open(image_buffer) as img:
-            # Convert to RGBA if needed
             if img.mode != 'RGBA':
                 logger.debug(f"Converting image from {img.mode} to RGBA")
                 img = img.convert('RGBA')
             
-            # Get image dimensions
             width, height = img.size
             logger.debug(f"Image dimensions: {width}x{height}")
             
             logger.debug("Creating transparent overlay")
-            # Create a transparent overlay the same size as the image
             overlay = Image.new('RGBA', img.size, (255, 255, 255, 0))
             draw = ImageDraw.Draw(overlay)
             
             # Calculate font size based on image dimensions
-            min_dimension = min(width, height)
-            # Adjust font size based on image size - smaller for small images, larger for big images
-            font_size = int(min_dimension * 0.04)  # 4% of smallest dimension
-            font_size = max(16, min(48, font_size))  # Keep between 16 and 48
+            avg_dimension = (width + height) / 2
+            reference_dimension = 3000  # Reference for balanced scaling
+            reference_font_size = 90    # Base font size to hit ~172 for 4160x6240
+            scale = avg_dimension / reference_dimension
+            font_size = int(reference_font_size * scale)
+            font_size = max(8, min(300, font_size))  # Allow larger fonts for big images
+            logger.debug(f"Initial font size based on image size: {font_size}")
             
-            logger.debug(f"Using font size {font_size} for {width}x{height} image")
+            # Apply DPI adjustment for high-DPI images
+            dpi = img.info.get("dpi", (72, 72))[0]
+            logger.debug(f"DPI: {dpi}")
+            dpi_scale = dpi / 72
+            logger.debug(f"DPI scale: {dpi_scale}")
+            if dpi_scale > 1.5:  # Only scale for high-DPI images
+                font_size = int(font_size * min(dpi_scale, 1.2))  # Cap DPI scaling at 1.2x
+                font_size = max(8, min(300, font_size))  # Re-clamp after DPI adjustment
+                logger.debug(f"DPI-adjusted font size: {font_size}")
+            
+            logger.debug(f"Final font size: {font_size}")
             
             # Load font
             try:
-                font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", font_size)
+                font_path = os.path.join(os.path.dirname(__file__), 'fonts', 'DejaVuSans-Bold.ttf')
+                font = ImageFont.truetype(font_path, font_size)
                 logger.debug("Successfully loaded DejaVuSans-Bold font")
             except Exception as font_error:
                 logger.warning(f"Failed to load custom font, using default: {str(font_error)}")
@@ -187,28 +197,25 @@ def watermark_image(image_content, user_info, opacity=0.5):
             
             logger.debug(f"Adding watermark text with user info: {watermark_lines}")
             
-            # Calculate text block dimensions
-            line_height = int(font_size * 1.5)  # Scale line height with font size
+            # Calculate text block size
+            line_height = int(font_size * 1.2)  # Tighter spacing
             text_block_height = len(watermark_lines) * line_height
             
-            # Calculate maximum text width for centering
             max_text_width = 0
             for text in watermark_lines:
                 text_width = draw.textlength(text, font=font)
                 max_text_width = max(max_text_width, text_width)
             
-            # Create a text overlay of appropriate size for the text block
-            text_overlay_width = int(max_text_width * 1.5)  # Add some padding
-            text_overlay_height = int(text_block_height * 1.5)  # Add some padding
+            text_overlay_width = int(max_text_width * 1.2)
+            text_overlay_height = int(text_block_height * 1.2)
             text_overlay = Image.new('RGBA', (text_overlay_width, text_overlay_height), (255, 255, 255, 0))
             text_draw = ImageDraw.Draw(text_overlay)
             
-            # Draw text centered on the text overlay
+            # Draw text on overlay
             y = (text_overlay_height - text_block_height) // 2
             for text in watermark_lines:
                 text_width = text_draw.textlength(text, font=font)
                 x = (text_overlay_width - text_width) // 2
-                
                 text_draw.text(
                     (x, y),
                     text,
@@ -218,28 +225,24 @@ def watermark_image(image_content, user_info, opacity=0.5):
                 y += line_height
             
             logger.debug("Rotating text overlay")
-            # Rotate the text overlay
             rotated_overlay = text_overlay.rotate(45, expand=True, fillcolor=(0, 0, 0, 0))
             
-            # Calculate position to place rotated text in center of the image
+            # Position watermark
             paste_x = (width - rotated_overlay.width) // 2
             paste_y = (height - rotated_overlay.height) // 2
-            
-            # Ensure the watermark is fully visible
             paste_x = max(0, paste_x)
             paste_y = max(0, paste_y)
             
             logger.debug(f"Placing watermark at position ({paste_x}, {paste_y})")
             
-            # Composite the watermark with original image
             img.paste(rotated_overlay, (paste_x, paste_y), rotated_overlay)
             
             logger.debug("Converting to RGB and saving")
-            # Convert back to RGB and save
             output_buffer = BytesIO()
             img.convert('RGB').save(output_buffer, format='JPEG', quality=95)
             return output_buffer.getvalue()
             
     except Exception as e:
         logger.error(f"Failed to watermark image: {str(e)}")
-        raise Exception(f"Failed to watermark image: {str(e)}") 
+        raise Exception(f"Failed to watermark image: {str(e)}")
+
