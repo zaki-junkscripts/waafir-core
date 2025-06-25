@@ -100,27 +100,15 @@
     
     #excel-watermark-overlay .watermark-content {
         position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%) rotate(-45deg);
-        text-align: center;
-        font-family: 'DejaVuSansBold', sans-serif;
-        color: rgba(128, 128, 128, 0.3);
-        font-size: 32px;
-        line-height: 1.4;
-        white-space: nowrap;
-        text-shadow: 1px 1px 2px rgba(255, 255, 255, 0.3);
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
         user-select: none;
         -webkit-user-select: none;
         -moz-user-select: none;
         -ms-user-select: none;
-    }
-    
-    #excel-watermark-overlay .watermark-text {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
+        pointer-events: none;
     }
     
     /* Responsive font sizing for Excel watermark */
@@ -156,6 +144,7 @@
 
 {% block extra_js %}
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
 <script type="text/javascript" src="{{ onlyoffice_api_url }}"></script>
 <script>
     // Initialize state object
@@ -307,6 +296,13 @@
             }
             downloadDocument(documentId);
         });
+
+        // Cleanup watermark protection on page unload
+        $(window).on('beforeunload unload', function() {
+            if (window.SecureViewer) {
+                window.SecureViewer.stopWatermarkProtection();
+            }
+        });
     });
 
     // Function to load preview
@@ -329,7 +325,17 @@
             console.log("data.excel_url", data.excel_url);
             
             // Show Excel watermark overlay with user information
-            showExcelWatermark();
+            const userInfo = {
+                name: "{{ user.get_full_name|default:user.email }}",
+                email: "{{ user.email }}",
+                company: "{% if user.user_business_profiles.first %}{{ user.user_business_profiles.first.business_profile.company_name }}{% endif %}",
+                access_time: new Date().toLocaleString(),
+                ip_placeholder: "IP: " + "{{ request.META.REMOTE_ADDR }}"
+            };
+            
+            if (window.SecureViewer) {
+                window.SecureViewer.showExcelWatermark(userInfo);
+            }
             
             // Initialize OnlyOffice viewer
             new DocsAPI.DocEditor("onlyoffice-viewer", {
@@ -373,7 +379,9 @@
             });
         } else if (data.document_type && data.document_type.startsWith('image/')) {
             // Hide Excel watermark overlay for non-Excel files
-            hideExcelWatermark();
+            if (window.SecureViewer) {
+                window.SecureViewer.hideExcelWatermark();
+            }
             
             container.html(`
                 <style>
@@ -390,7 +398,9 @@
             `);
         } else if (data.view_as_pdf) {
             // Hide Excel watermark overlay for non-Excel files
-            hideExcelWatermark();
+            if (window.SecureViewer) {
+                window.SecureViewer.hideExcelWatermark();
+            }
             
             container.html(`
                 <style>
@@ -411,7 +421,9 @@
             `);
         } else {
             // Hide Excel watermark overlay for non-Excel files
-            hideExcelWatermark();
+            if (window.SecureViewer) {
+                window.SecureViewer.hideExcelWatermark();
+            }
             
             container.html(`
                 <div class="d-flex align-items-center justify-content-center h-100">
@@ -452,47 +464,7 @@
         });
     }
 
-    // Function to show Excel watermark overlay
-    function showExcelWatermark() {
-        try {
-            // Get current user information (you may need to pass this from the server)
-            const userInfo = {
-                name: "{{ user.get_full_name|default:user.email }}",
-                email: "{{ user.email }}",
-                company: "{% if user.user_business_profiles.first %}{{ user.user_business_profiles.first.business_profile.company_name }}{% endif %}",
-                access_time: new Date().toLocaleString(),
-                ip_placeholder: "IP: " + "{{ request.META.REMOTE_ADDR }}" // We don't expose IP in frontend for security
-            };
-            
-            // Create watermark content
-            const watermarkLines = [
-                userInfo.name,
-                userInfo.email,
-                userInfo.company,
-                userInfo.access_time,
-                userInfo.ip_placeholder
-            ];
-            
-            // Filter out empty lines
-            const filteredLines = watermarkLines.filter(line => line && line.trim());
-            
-            // Create HTML for watermark text
-            const watermarkHtml = filteredLines.map(line => `<div>${line}</div>`).join('');
-            
-            // Update watermark content and show overlay
-            $('#excel-watermark-overlay .watermark-text').html(watermarkHtml);
-            $('#excel-watermark-overlay').show();
-            
-            console.log('Excel watermark overlay displayed');
-        } catch (error) {
-            console.error('Error showing Excel watermark:', error);
-        }
-    }
-    
-    // Function to hide Excel watermark overlay
-    function hideExcelWatermark() {
-        $('#excel-watermark-overlay').hide();
-    }
+
 
     // Function to download document
     function downloadDocument(documentId) {
