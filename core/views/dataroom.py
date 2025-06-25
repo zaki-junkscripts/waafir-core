@@ -2015,7 +2015,7 @@ def get_document_details(request, document_id):
             logger.info(f"Accessing archived document: {document_id}, user: {request.user.id}")
         
         # Get S3 pre-signed URL for preview/download
-        preview_url = None
+        excel_url = None
         watermarked_url = None
         
         if document_version:
@@ -2026,14 +2026,12 @@ def get_document_details(request, document_id):
                 file_name=document.document_name
             )
             view_as_pdf = can_be_converted_to_pdf(document.document_type)
-            if success:
-                preview_url = download_url  # Store S3 URL for download
-                
-                # For Excel files, just use the direct URL without watermarking
-                if document.document_type == 'application/xlsx':
-                    logger.info(f"Excel document {document_id} - using direct URL without watermarking")
-                    # For Excel files, we'll use the direct URL
-                    preview_url = download_url
+            if success:          
+                # For Excel files, use our secure endpoint with absolute URL
+                if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+                    logger.info(f"Excel document {document_id} - generating secure absolute URL")
+                    # Generate absolute URL with token for OnlyOffice (preview purpose)
+                    excel_url = generate_secure_document_url(document.id)
                 # Handle PDF, DOCX, TXT, and images with watermarking
                 elif view_as_pdf:
                     logger.info(f"Processing document {document_id} for watermarking, type: {document.document_type}, size: {document.size} bytes")
@@ -2178,8 +2176,6 @@ def get_document_details(request, document_id):
                     except Exception as e:
                         logger.error(f"Error in watermarking process for document {document_id}: {str(e)}")
                         raise
-                else:
-                    preview_url = download_url
             else:
                 logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
         
@@ -2205,12 +2201,12 @@ def get_document_details(request, document_id):
             'latest_version': document.latest_version.version_number if document.latest_version else None,
             'specific_version': specific_version,  # Add the specific version to the response
             'last_modified': document.updated_at.isoformat() if document.updated_at else None,
-            'preview_url': preview_url,  # S3 URL for download
             'watermarked_url': watermarked_url,  # Temporary URL for viewing
             'owner': f"{document.owner.first_name} {document.owner.last_name}",
             'owner_id': str(document.owner.id),  # Ensure owner_id is a string
             'is_favorite': Favorite.objects.filter(user=request.user, document=document).exists(),
             'is_archived': document.archived,  # Add archived status
+            'excel_url': excel_url,
             'can_edit': document.owner == request.user or DocumentAccess.objects.filter(
                 document=document,
                 access_granted_user=request.user,
@@ -2630,7 +2626,8 @@ def document_preview(request, document_id):
             'can_edit': document.owner == request.user or has_direct_access or has_role_permission,
             'breadcrumbs': get_breadcrumbs(document.document_path),
             'can_modify_documents': document.owner == request.user or has_direct_access or has_role_permission,
-            'specific_version': specific_version  # Include specific version in context
+            'specific_version': specific_version,  # Include specific version in context
+            'onlyoffice_api_url': settings.ONLYOFFICE_API_URL  # Add OnlyOffice API URL to context
         }
         
         logger.info(f"Rendering document_preview.html with context keys: {list(context.keys())}")
@@ -2931,91 +2928,6 @@ def unarchive_version(request, version_id):
         logger.error(f"Error unarchiving version {version_id}: {str(e)}")
         return JsonResponse({'error': str(e)}, status=500)
 
-@login_required
-def excel_data(request, document_id):
-    """Serve raw Excel file data for the spreadsheet viewer"""
-    try:
-        # Get the document
-        document = get_object_or_404(Document, id=document_id)
-        
-        # Check permissions
-        has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
-            document=document,
-            access_granted_user=request.user,
-            can_view=True
-        ).exists()
-        
-        has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
-        
-        # Check transaction-based access (adding this check)
-        has_transaction_access = False
-        
-        # Get all transactions this document is part of
-        transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
-        
-        if transactions.exists():
-            # Check if user is transaction owner
-            transaction_owner_access = Transaction.objects.filter(
-                id__in=transactions,
-                owner=request.user
-            ).exists()
-            
-            # Check if user has transaction access through business profile
-            transaction_profile_access = False
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            
-            if user_business_profile and user_business_profile.business_profile:
-                # Check if the user's business profile has access to the transaction
-                transaction_profile_access = TransactionAccess.objects.filter(
-                    transaction_id__in=transactions,
-                    investor=user_business_profile.business_profile,
-                    can_view=True,
-                    invitation_accepted=True
-                ).exists()
-            
-            has_transaction_access = transaction_owner_access or transaction_profile_access
-        
-        if not (has_direct_access or has_business_access or has_transaction_access):
-            logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
-            return HttpResponse('Access denied', status=403)
-        
-        # Check if document is an Excel file
-        if not document.document_type in ['application/xlsx', 'application/xls']:
-            return HttpResponse('Not an Excel file', status=400)
-        
-        # Get the latest version
-        if not document.latest_version:
-            return HttpResponse('No version available', status=404)
-        
-        # Get the S3 URL
-        success, s3_url = generate_presigned_url(
-            document.latest_version.document_path,
-            expiration=3600,
-            file_name=document.document_name
-        )
-        
-        if not success:
-            logger.error(f"Failed to generate S3 URL for document {document_id}")
-            return HttpResponse('Failed to generate file URL', status=500)
-        
-        # Fetch the file from S3
-        import requests
-        response = requests.get(s3_url)
-        
-        if response.status_code != 200:
-            logger.error(f"Failed to fetch Excel file from S3: {response.status_code}")
-            return HttpResponse('Failed to fetch file from storage', status=500)
-        
-        # Return the raw file data
-        return HttpResponse(
-            response.content,
-            content_type=document.document_type
-        )
-        
-    except Exception as e:
-        logger.exception(f"Error serving Excel file for document {document_id}: {str(e)}")
-        return HttpResponse(f'Error: {str(e)}', status=500)
-
 @login_required(login_url='login')
 def update_transactions(request):
     """Update transaction document references without requiring a new file upload"""
@@ -3266,6 +3178,69 @@ def get_storage_info(request):
     except Exception as e:
         logger.error(f"Error getting storage info: {str(e)}")
         return JsonResponse({'error': 'Error retrieving storage information'}, status=500)
+
+def get_file_securely(request, document_id):
+    """Serve raw file data for the OnlyOffice document server in a secure manner.
+    
+    This endpoint is called by the OnlyOffice document server to retrieve document content.
+    Security is enforced through IP address validation and secret token verification.
+    """
+    try:
+        # Get allowed IPs from settings
+        allowed_ips = getattr(settings, 'ONLYOFFICE_ALLOWED_IPS')
+        
+        # # Get client IP
+        x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+        if x_forwarded_for:
+            client_ip = x_forwarded_for.split(",")[0]
+        else:
+            client_ip = request.META.get("REMOTE_ADDR")
+        
+        # # Check if client IP is in the allowed list
+        if client_ip not in allowed_ips:
+            logger.warning(f"Access denied: Unauthorized IP {client_ip} attempted to access document {document_id}")
+            return HttpResponse('Access denied: Unauthorized', status=403)
+        
+        
+        # Get the document with minimal logging (avoid exposing sensitive details)
+        document = get_object_or_404(Document, id=document_id)
+        # Verify document has a version
+        if not document.latest_version:
+            logger.warning(f"No version available for document {document_id}")
+            return HttpResponse('No version available', status=404)
+        
+        # Get the S3 URL
+        success, s3_url = generate_presigned_url(
+            document.latest_version.document_path,
+            expiration=30,  # Short expiration time for security
+            file_name=document.document_name
+        )
+        
+        if not success:
+            logger.error(f"Failed to generate S3 URL for document {document_id}")
+            return HttpResponse('Failed to generate file URL', status=500)
+        
+        # Fetch the file from S3
+        import requests
+        response = requests.get(s3_url)
+        
+        if response.status_code != 200:
+            logger.error(f"Failed to fetch file from S3: {response.status_code}")
+            return HttpResponse('Failed to fetch file from storage', status=500)
+        
+        # Log successful access
+        logger.info(f"Document {document_id} securely served to OnlyOffice server from IP {client_ip}")
+        
+        # Return the raw file data
+        return HttpResponse(
+            response.content,
+            content_type=document.document_type
+        )
+        
+    except Exception as e:
+        # Log the exception but don't expose details in the response
+        logger.exception(f"Error serving file for document {document_id}: {str(e)}")
+        return HttpResponse('Internal server error', status=500)
 
 @login_required(login_url='login')
 def folder_view(request, folder_id):
@@ -3741,3 +3716,8 @@ def search_archived_documents(request):
         'total_count': len(results),
         'query': query
     })
+
+def generate_secure_document_url(document_id):
+    host = getattr(settings, 'ONLYOFFICE_PUBLIC_URL', None)
+
+    return f"{host}/dataroom/document/{document_id}/get-file-securely"

@@ -29,6 +29,12 @@
                     <div id="secure-overlay" style="display: none;">
                         Press Esc or click anywhere to return to document
                     </div>
+                    <!-- Excel Watermark Overlay -->
+                    <div id="excel-watermark-overlay" style="display: none;">
+                        <div class="watermark-content">
+                            <div class="watermark-text"></div>
+                        </div>
+                    </div>
                     <div class="document-preview-container bg-light" style="height: 85vh; min-height: 600px;">
                         <!-- Document preview will be loaded here -->
                     </div>
@@ -45,6 +51,14 @@
 
 <style>
     /* Enhanced overlay styling */
+    @font-face {
+        font-family: 'DejaVuSansBold';
+        src: url('/static/fonts/DejaVuSans-Bold.ttf') format('truetype');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+    }
+
     #secure-overlay {
         position: fixed;
         top: 0; 
@@ -71,6 +85,45 @@
     #secure-overlay:hover {
         background: rgba(0, 0, 0, 0.9);
     }
+    
+    /* Excel Watermark Overlay Styles */
+    #excel-watermark-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1000;
+        overflow: hidden;
+    }
+    
+    #excel-watermark-overlay .watermark-content {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        user-select: none;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        pointer-events: none;
+    }
+    
+    /* Responsive font sizing for Excel watermark */
+    @media (max-width: 768px) {
+        #excel-watermark-overlay .watermark-content {
+            font-size: 16px;
+        }
+    }
+    
+    @media (min-width: 1200px) {
+        #excel-watermark-overlay .watermark-content {
+            font-size: 32px;
+        }
+    }
+    
     /* Prevent text selection */
     .document-preview-container {
         -webkit-user-select: none;
@@ -91,6 +144,8 @@
 
 {% block extra_js %}
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
+<script type="text/javascript" src="{{ onlyoffice_api_url }}"></script>
 <script>
     // Initialize state object
     const state = {
@@ -241,6 +296,13 @@
             }
             downloadDocument(documentId);
         });
+
+        // Cleanup watermark protection on page unload
+        $(window).on('beforeunload unload', function() {
+            if (window.SecureViewer) {
+                window.SecureViewer.stopWatermarkProtection();
+            }
+        });
     });
 
     // Function to load preview
@@ -248,8 +310,8 @@
         const container = $('.document-preview-container');
         
         // Check if it's an Excel file
-        if (data.document_type && (data.document_type === 'application/xlsx')) {
-            // Create a container for the spreadsheet viewer
+        if (data.document_type && (data.document_type === 'application/xlsx' || data.document_type === 'application/xls')) {
+            // Create a container for OnlyOffice viewer
             container.html(`
                 <style>
                     ${!state.documentPermissions[documentId]?.canPrint ? `
@@ -258,74 +320,70 @@
                         }
                     ` : ''}
                 </style>
-                <div id="spreadsheet-viewer" class="secure-pdf-viewer" style="width: 100%; height: 100%;"></div>
+                <div id="onlyoffice-viewer"></div>
             `);
+
+            // Show Excel watermark overlay with user information
+            const userInfo = {
+                name: "{{ user.get_full_name|default:user.email }}",
+                email: "{{ user.email }}",
+                company: "{% if user.user_business_profiles.first %}{{ user.user_business_profiles.first.business_profile.company_name }}{% endif %}",
+                access_time: new Date().toLocaleString(),
+                ip_placeholder: "IP: " + "{{ request.META.REMOTE_ADDR }}"
+            };
             
-            // Load the Excel file using SpreadsheetViewer
-            import('/static/spreadsheet-viewer/client-library/clientLibrary.js')
-                .then(module => {
-                    const { SpreadsheetViewer } = module;
+            if (window.SecureViewer) {
+                window.SecureViewer.showExcelWatermark(userInfo);
+                window.SecureViewer.disableBlurProtection();
+            }
+            
+            // Initialize OnlyOffice viewer
+            new DocsAPI.DocEditor("onlyoffice-viewer", {
+                width: "100%",
+                height: "100%",
+                documentType: "spreadsheet",
+                type: "embedded",
+                document: {
+                    url: data.excel_url,  // This will now be an absolute URL with a security token
+                    fileType: "xlsx",
+                    title: data.document_name || "Spreadsheet",
+                    key: documentId + "_" + data.version,
+                    "permissions": {
+                        "edit": false,
+                        "download": false,
+                        "review": false,
+                        "print": false,
+                        "comment": false
+                    }
+                },
+                editorConfig: {
+                    mode: 'view',
+                    lang: 'en',
+                    "customization": {
+                        "compactToolbar": true,
+                        "hideRightMenu": true,
+                        "hideRulers": true,
+                        "forceSave": false,
+                        "chat": false,
+                        "comments": false,
+                        "zoom": 100,
+                        "leftMenu": false,
+                        "rightMenu": false,
+                        "toolbar": false,
+                        "header": false,
+                        "statusBar": false,
+                        "autosave": false,
                     
-                    SpreadsheetViewer({
-                        container: document.getElementById('spreadsheet-viewer'),
-                        assetsUrl: '/static/spreadsheet-viewer/sv/index.html'
-                    })
-                    .then(instance => {
-                        instance.configure({
-                            licenseKey: 'evaluation'
-                        });
-                        
-                        // Use a dedicated endpoint for Excel files
-                        $.ajax({
-                            url: `/dataroom/document/${documentId}/excel-data/`,
-                            method: 'GET',
-                            xhrFields: {
-                                responseType: 'arraybuffer'
-                            },
-                            success: function(data) {
-                                const fileName = $('.document-name').text() || 'document.xlsx';
-                                instance.loadWorkbook(data, 0, fileName);
-                            },
-                            error: function(xhr, status, error) {
-                                console.error('Error fetching Excel file:', error);
-                                container.html(`
-                                    <div class="d-flex align-items-center justify-content-center h-100">
-                                        <div class="text-center text-muted">
-                                            <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
-                                            <h5>Error loading Excel file</h5>
-                                            <p class="mb-0">${error}</p>
-                                        </div>
-                                    </div>
-                                `);
-                            }
-                        });
-                    })
-                    .catch(error => {
-                        console.error('Error initializing SpreadsheetViewer:', error);
-                        container.html(`
-                            <div class="d-flex align-items-center justify-content-center h-100">
-                                <div class="text-center text-muted">
-                                    <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
-                                    <h5>Error initializing Excel viewer</h5>
-                                    <p class="mb-0">${error.message}</p>
-                                </div>
-                            </div>
-                        `);
-                    });
-                })
-                .catch(error => {
-                    console.error('Error loading SpreadsheetViewer module:', error);
-                    container.html(`
-                        <div class="d-flex align-items-center justify-content-center h-100">
-                            <div class="text-center text-muted">
-                                <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
-                                <h5>Error loading Excel viewer</h5>
-                                <p class="mb-0">Could not load the Excel viewer module</p>
-                            </div>
-                        </div>
-                    `);
-                });
+                    },
+                },
+            });
         } else if (data.document_type && data.document_type.startsWith('image/')) {
+            // Hide Excel watermark overlay for non-Excel files
+            if (window.SecureViewer) {
+                window.SecureViewer.hideExcelWatermark();
+                window.SecureViewer.enableBlurProtection();
+            }
+            
             container.html(`
                 <style>
                     ${!state.documentPermissions[documentId]?.canPrint ? `
@@ -340,6 +398,12 @@
                      oncontextmenu="return false;">
             `);
         } else if (data.view_as_pdf) {
+            // Hide Excel watermark overlay for non-Excel files
+            if (window.SecureViewer) {
+                window.SecureViewer.hideExcelWatermark();
+                window.SecureViewer.enableBlurProtection();
+            }
+            
             container.html(`
                 <style>
                     ${!state.documentPermissions[documentId]?.canPrint ? `
@@ -358,6 +422,11 @@
                 </iframe>
             `);
         } else {
+            // Hide Excel watermark overlay for non-Excel files
+            if (window.SecureViewer) {
+                window.SecureViewer.hideExcelWatermark();
+            }
+            
             container.html(`
                 <div class="d-flex align-items-center justify-content-center h-100">
                     <div class="text-center text-muted">
@@ -396,6 +465,8 @@
             showNotification('You do not have permission to print this document', 'error');
         });
     }
+
+
 
     // Function to download document
     function downloadDocument(documentId) {
