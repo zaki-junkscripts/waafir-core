@@ -423,21 +423,21 @@ $(function () {
                 storageUsageDisplay.text(`${data.used_storage_formatted} / ${data.storage_limit_formatted}`);
             }
             
-            // Update progress bar if it exists
-            const progressBar = $('.progress-bar');
-            if (progressBar.length) {
+            // Update progress bar if it exists - be more specific to avoid conflicts
+            const storageProgressBar = $('.storage-progress .progress-bar');
+            if (storageProgressBar.length) {
                 const percentage = data.storage_percentage;
-                progressBar.css('width', `${percentage}%`);
-                progressBar.attr('aria-valuenow', percentage);
+                storageProgressBar.css('width', `${percentage}%`);
+                storageProgressBar.attr('aria-valuenow', percentage);
                 
                 // Update progress bar color
-                progressBar.removeClass('bg-success bg-warning bg-danger');
+                storageProgressBar.removeClass('bg-success bg-warning bg-danger');
                 if (percentage < 70) {
-                    progressBar.addClass('bg-success');
+                    storageProgressBar.addClass('bg-success');
                 } else if (percentage < 90) {
-                    progressBar.addClass('bg-warning');
+                    storageProgressBar.addClass('bg-warning');
                 } else {
-                    progressBar.addClass('bg-danger');
+                    storageProgressBar.addClass('bg-danger');
                 }
             }
             
@@ -462,9 +462,24 @@ $(function () {
         });
   }
 
+  // Make updateStorageConfig globally available
+  window.updateStorageConfig = updateStorageConfig;
+
   // Call updateStorageConfig when page loads
   $(document).ready(function() {
     updateStorageConfig();
+    
+    // Listen for storage update events from uploader.js
+    $(document).on('storageUpdated', function() {
+      console.log('[DEBUG] Storage update event received, refreshing storage display');
+      updateStorageConfig();
+    });
+    
+    // Also listen for uploadComplete events for backward compatibility
+    $(document).on('uploadComplete', function() {
+      console.log('[DEBUG] Upload complete event received, refreshing storage display');
+      updateStorageConfig();
+    });
   });
 
   // File upload queue and tracking
@@ -694,6 +709,9 @@ $(function () {
               }
             });
           }
+          
+          // Update storage information in header
+          updateStorageConfig();
           
           // Check if the document has transactions that need to be updated
           if (data.has_transactions && data.transactions) {
@@ -1269,6 +1287,10 @@ $(function () {
           $("#upload-version-btn").prop("disabled", false);
         } else {
           showNotification("New version uploaded successfully!", "success");
+          
+          // Update storage information in header
+          updateStorageConfig();
+          
           const modal = bootstrap.Modal.getInstance(
             "#version-description-modal"
           );

@@ -44,6 +44,8 @@ class Document(BaseModel):
     encrypted = models.BooleanField(default=False)
     watermark_enabled = models.BooleanField(default=False)
     archived = models.BooleanField(default=False)  # New field to indicate if document is archived
+    hierarchy_depth = models.IntegerField(default=0)  # Depth in the folder hierarchy (0 = root level)
+    hierarchy_path = models.TextField(default='')  # Full path for hierarchy navigation
 
     class Meta:
         db_table = 'documents'
@@ -74,10 +76,33 @@ class Document(BaseModel):
         
         parent_path = self.parent.full_path.rstrip('/')
         return f"{parent_path}/{self.document_name}"
+    
+    def _calculate_hierarchy_fields(self):
+        """Calculate hierarchy_depth and hierarchy_path fields"""
+        # Calculate depth by counting parent levels
+        depth = 0
+        current = self.parent
+        while current:
+            depth += 1
+            current = current.parent
+        
+        self.hierarchy_depth = depth
+        
+        # Build hierarchy path for efficient querying
+        path_parts = []
+        current = self
+        while current:
+            path_parts.insert(0, current.document_name)
+            current = current.parent
+        
+        self.hierarchy_path = '/'.join(path_parts)
 
     def save(self, *args, **kwargs):
         # Update document_path based on parent hierarchy
         self.document_path = self.full_path
+        
+        # Calculate hierarchy_depth and hierarchy_path
+        self._calculate_hierarchy_fields()
         
         # Check if this is an existing document being archived
         is_new = self.pk is None  # Check if this is a new document
