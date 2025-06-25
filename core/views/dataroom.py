@@ -420,11 +420,25 @@ def upload_document(request):
         if not files:
             return JsonResponse({'error': 'No valid files provided'}, status=400)
             
-        parent_folder_id = request.POST.get('parent_folder_id')
+        # Check if this is a folder upload with structure preservation
+        preserve_structure = request.POST.get('preserve_structure', 'false').lower() == 'true'
+        is_folder_upload = request.POST.get('is_folder_upload', 'false').lower() == 'true'
+        top_level_folder_id = request.POST.get('top_level_folder_id')
+        top_level_folder_name = request.POST.get('top_level_folder_name', '')
+        
+        # Get relative paths for folder structure
+        relative_paths = request.POST.getlist('relative_paths')
+        
+        # Legacy support for old upload parameters
+        parent_folder_id = request.POST.get('parent_folder_id') or top_level_folder_id
         current_path = request.POST.get('current_path', '/')
         
         # Log initial values for debugging
-        logger.info(f"[UPLOAD] Processing {len(files)} files with parent_folder_id={parent_folder_id}, current_path={current_path}")
+        logger.info(f"[UPLOAD] Processing {len(files)} files with preserve_structure={preserve_structure}")
+        logger.info(f"[UPLOAD] parent_folder_id={parent_folder_id}, top_level_folder_id={top_level_folder_id}")
+        logger.info(f"[UPLOAD] relative_paths count={len(relative_paths)}")
+        if relative_paths:
+            logger.info(f"[UPLOAD] First few relative paths: {relative_paths[:5]}")
         
         # Find parent folder
         parent_folder = None
@@ -441,10 +455,6 @@ def upload_document(request):
                 # Make sure the path ends with a slash
                 if not document_path.endswith('/'):
                     document_path += '/'
-                    
-                # If the document_path doesn't include the parent folder's name, add it
-                if not document_path.endswith(f"{parent_folder.document_name}/"):
-                    document_path += f"{parent_folder.document_name}/"
                     
                 logger.info(f"[UPLOAD] Found parent folder by ID: {parent_folder.id}, name: {parent_folder.document_name}, calculated path: {document_path}")
             except Document.DoesNotExist:
@@ -471,6 +481,75 @@ def upload_document(request):
         else:
             logger.info(f"[UPLOAD] Using root folder as no parent_folder_id or non-root path provided")
 
+        # Helper function to create nested folder structure
+        def create_nested_folders(relative_path, top_folder):
+            """
+            Create nested folder structure based on relative path.
+            Returns the final folder where the file should be placed.
+            """
+            if not relative_path or '/' not in relative_path:
+                return top_folder
+            
+            # Split the path and remove the filename
+            path_parts = relative_path.split('/')[1:-1]  # Skip root folder name and filename
+            current_folder = top_folder
+            current_path = top_folder.document_path.rstrip('/')
+            
+            logger.info(f"[FOLDER_CREATION] Creating nested structure for path: {relative_path}")
+            logger.info(f"[FOLDER_CREATION] Path parts to create: {path_parts}")
+            logger.info(f"[FOLDER_CREATION] Starting from folder: {top_folder.document_name} (ID: {top_folder.id})")
+            
+            for folder_name in path_parts:
+                if not folder_name:  # Skip empty parts
+                    continue
+                    
+                # Build the expected path for this folder
+                expected_path = f"{current_path}/{folder_name}/"
+                
+                # Check if folder already exists
+                existing_folder = Document.objects.filter(
+                    dataroom=dataroom,
+                    parent=current_folder,
+                    document_name=folder_name,
+                    is_folder=True,
+                    archived=False
+                ).first()
+                
+                if existing_folder:
+                    logger.info(f"[FOLDER_CREATION] Using existing folder: {folder_name} (ID: {existing_folder.id})")
+                    current_folder = existing_folder
+                else:
+                    # Create new folder
+                    logger.info(f"[FOLDER_CREATION] Creating new folder: {folder_name} at path: {expected_path}")
+                    
+                    # Calculate hierarchy values
+                    parent_depth = current_folder.hierarchy_depth if current_folder else 0
+                    new_depth = parent_depth + 1
+                    
+                    # Build hierarchy path
+                    parent_hierarchy_path = current_folder.hierarchy_path if current_folder else ''
+                    new_hierarchy_path = f"{parent_hierarchy_path}/{folder_name}" if parent_hierarchy_path else folder_name
+                    
+                    new_folder = Document.objects.create(
+                        dataroom=dataroom,
+                        document_name=folder_name,
+                        document_path=expected_path,
+                        is_folder=True,
+                        owner=request.user,
+                        parent=current_folder,
+                        archived=False,
+                        hierarchy_depth=new_depth,
+                        hierarchy_path=new_hierarchy_path
+                    )
+                    logger.info(f"[FOLDER_CREATION] Created folder: {folder_name} (ID: {new_folder.id}) at depth {new_depth}")
+                    current_folder = new_folder
+                
+                # Update current path for next iteration
+                current_path = current_folder.document_path.rstrip('/')
+            
+            logger.info(f"[FOLDER_CREATION] Final folder for file: {current_folder.document_name} (ID: {current_folder.id})")
+            return current_folder
+
         # Process each file
         uploaded_files = []
         failed_files = []
@@ -492,27 +571,43 @@ def upload_document(request):
                     failed_files.append({'name': file.name, 'error': error_msg})
                     continue
                 
+                # Determine the target folder for this file
+                target_folder = parent_folder
+                file_relative_path = None
+                
+                if preserve_structure and relative_paths and file_index < len(relative_paths):
+                    file_relative_path = relative_paths[file_index]
+                    logger.info(f"[UPLOAD] Processing file with relative path: {file_relative_path}")
+                    
+                    # Create nested folder structure if needed
+                    if file_relative_path and '/' in file_relative_path:
+                        target_folder = create_nested_folders(file_relative_path, parent_folder)
+                        logger.info(f"[UPLOAD] Target folder for {file.name}: {target_folder.document_name} (ID: {target_folder.id})")
+                    else:
+                        logger.info(f"[UPLOAD] No nested structure needed for {file.name}")
+                
+                # Calculate target document path
+                if target_folder:
+                    target_document_path = target_folder.document_path
+                    if not target_document_path.endswith('/'):
+                        target_document_path += '/'
+                else:
+                    target_document_path = '/'
+                
+                logger.info(f"[UPLOAD] Target document path for {file.name}: {target_document_path}")
+                
                 # Check if the upload would exceed the dataroom storage limit
                 file_size = file.size
                 current_storage = dataroom.used_storage
                 storage_limit = dataroom.storage_limit
                 
-                # If this is a new version of an existing file, we need to consider only the additional size
-                existing_document = None
-                if parent_folder_id:
-                    existing_document = Document.objects.filter(
-                        dataroom=dataroom,
-                        document_name__iexact=file.name,  # Case-insensitive check
-                        parent_id=parent_folder_id,
-                        is_folder=False
-                    ).first()
-                else:
-                    existing_document = Document.objects.filter(
-                        dataroom=dataroom,
-                        document_name__iexact=file.name,  # Case-insensitive check
-                        parent=None,
-                        is_folder=False
-                    ).first()
+                # Check for existing document in the target folder
+                existing_document = Document.objects.filter(
+                    dataroom=dataroom,
+                    document_name__iexact=file.name,  # Case-insensitive check
+                    parent=target_folder,
+                    is_folder=False
+                ).first()
                     
                 if existing_document and existing_document.size:
                     net_new_size = file_size - existing_document.size
@@ -534,16 +629,11 @@ def upload_document(request):
                 # Use the centralized utility to get the document type
                 document_type = get_mime_type_from_file(file)
                 
-
-                
                 # Log information about current upload for debugging
-                logger.info(f"[UPLOAD] Uploading file {file.name} to path {document_path}, parent: {parent_folder.id if parent_folder else 'None'}")
+                target_name = target_folder.document_name if target_folder else "Root"
+                logger.info(f"[UPLOAD] CONFIRMATION: File {file.name} will be uploaded to folder '{target_name}' with path '{target_document_path}'")
                 if existing_document:
-                    logger.info(f"[UPLOAD] Found existing document with ID {existing_document.id} in the same folder")
-                
-                # Final confirmation of upload destination
-                parent_name = parent_folder.document_name if parent_folder else "Root"
-                logger.info(f"[UPLOAD] CONFIRMATION: File {file.name} will be uploaded to folder '{parent_name}' with path '{document_path}'")
+                    logger.info(f"[UPLOAD] Found existing document with ID {existing_document.id} in the target folder")
                 
                 # Upload file to S3 with the correct path
                 success, result = upload_dataroom_file_to_s3(
@@ -551,7 +641,7 @@ def upload_document(request):
                     business_profile.user_profile_type,
                     str(business_profile.id),
                     str(dataroom.id),
-                    document_path  # Use the correct document path
+                    target_document_path  # Use the target document path
                 )
                 
                 if not success:
@@ -561,7 +651,7 @@ def upload_document(request):
                 else:
                     logger.info(f"[UPLOAD] Successfully uploaded {file.name} to S3: {result}")
                 
-                # If an existing document is found in the SAME FOLDER, create a new version
+                # If an existing document is found in the target folder, create a new version
                 if existing_document:
                     # Check if the document types match
                     if document_type != existing_document.document_type:
@@ -622,17 +712,27 @@ def upload_document(request):
                         'message': f'New version of {file.name} uploaded successfully'
                     })
                 else:
+                    # Calculate hierarchy values for the document
+                    parent_depth = target_folder.hierarchy_depth if target_folder else 0
+                    document_depth = parent_depth + 1
+                    
+                    # Build hierarchy path for the document
+                    parent_hierarchy_path = target_folder.hierarchy_path if target_folder else ''
+                    document_hierarchy_path = f"{parent_hierarchy_path}/{file.name}" if parent_hierarchy_path else file.name
+                    
                     # Create new document record with the correct path
                     document = Document.objects.create(
                         dataroom=dataroom,
                         document_name=file.name,
-                        document_path=document_path,  # Use the correct document path
+                        document_path=target_document_path,  # Use the target document path
                         document_type=document_type,
                         size=file.size,  # Add file size here
                         owner=request.user,
-                        parent=parent_folder,  # Set the parent folder
+                        parent=target_folder,  # Set the target folder as parent
                         is_folder=False,
-                        archived=False
+                        archived=False,
+                        hierarchy_depth=document_depth,
+                        hierarchy_path=document_hierarchy_path
                     )
                     
                     # Create initial version
@@ -649,7 +749,7 @@ def upload_document(request):
                     document.latest_version = initial_version
                     document.save()
                     
-                    logger.info(f"[UPLOAD] Created new document with ID {document.id}")
+                    logger.info(f"[UPLOAD] Created new document with ID {document.id} in folder {target_name}")
                     
                     uploaded_files.append({
                         'id': str(document.id),
@@ -662,7 +762,7 @@ def upload_document(request):
                         'owner': f"{document.owner.first_name} {document.owner.last_name}",
                         'is_version': False,
                         'is_new_version': False,
-                        'message': f'{file.name} uploaded successfully'
+                        'message': f'{file.name} uploaded successfully to {target_name}'
                     })
                     
             except Exception as e:
@@ -682,11 +782,17 @@ def upload_document(request):
         if len(uploaded_files) > 0 and len(failed_files) == 0:
             # All files uploaded successfully
             logger.info(f"[UPLOAD] All {len(uploaded_files)} files uploaded successfully")
-            response_data['message'] = f'All {len(uploaded_files)} files uploaded successfully'
+            if preserve_structure and is_folder_upload:
+                response_data['message'] = f'All {len(uploaded_files)} files uploaded successfully with preserved folder structure'
+            else:
+                response_data['message'] = f'All {len(uploaded_files)} files uploaded successfully'
         elif len(uploaded_files) > 0 and len(failed_files) > 0:
             # Some files uploaded, some failed
             logger.info(f"[UPLOAD] {len(uploaded_files)} files uploaded, {len(failed_files)} failed")
-            response_data['message'] = f'{len(uploaded_files)} files uploaded successfully, {len(failed_files)} failed'
+            if preserve_structure and is_folder_upload:
+                response_data['message'] = f'{len(uploaded_files)} files uploaded successfully with preserved folder structure, {len(failed_files)} failed'
+            else:
+                response_data['message'] = f'{len(uploaded_files)} files uploaded successfully, {len(failed_files)} failed'
         else:
             # All files failed
             logger.error(f"[UPLOAD] All {len(failed_files)} files failed to upload")
@@ -3081,6 +3187,14 @@ def create_folder(request):
         else:
             document_path = f"/{folder_name}/"
         
+        # Calculate hierarchy values
+        parent_depth = parent_folder.hierarchy_depth if parent_folder else 0
+        folder_depth = parent_depth + 1
+        
+        # Build hierarchy path
+        parent_hierarchy_path = parent_folder.hierarchy_path if parent_folder else ''
+        folder_hierarchy_path = f"{parent_hierarchy_path}/{folder_name}" if parent_hierarchy_path else folder_name
+        
         # Create the folder
         folder = Document.objects.create(
             dataroom=dataroom,
@@ -3088,7 +3202,9 @@ def create_folder(request):
             document_path=document_path,
             is_folder=True,
             owner=request.user,
-            parent=parent_folder
+            parent=parent_folder,
+            hierarchy_depth=folder_depth,
+            hierarchy_path=folder_hierarchy_path
         )
         
         logger.info(f"Created folder: {folder_name} at path: {document_path} (ID: {folder.id})")

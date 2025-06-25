@@ -280,10 +280,6 @@ function uploadFilesToFolder(files, folderId, folderName) {
     console.log("[DEBUG-DETAILED] Uploading files to folder ID:", folderId);
     console.log("[DEBUG-DETAILED] Original folder name:", folderName);
     
-    // Add folder name with unique suffix to prevent collisions
-    const uniqueFolderName = folderName + '_' + Date.now().toString().substr(-6);
-    console.log("[DEBUG-DETAILED] Using unique folder name:", uniqueFolderName);
-    
     // Update progress display
     $('#upload-progress-list').empty();
     
@@ -305,20 +301,124 @@ function uploadFilesToFolder(files, folderId, folderName) {
         `);
     });
     
-    // Create a form data object for each file and upload them sequentially
-    let uploadedCount = 0;
-    let failedCount = 0;
-    let totalFiles = files.length;
+    // Group files by their folder structure and create a batch upload
+    const filesByFolder = new Map();
+    const relativePaths = [];
     
-    function uploadNextFile(index) {
-        if (index >= files.length) {
-            // All files have been processed
-            console.log("[DEBUG-DETAILED] All files processed. Uploaded:", uploadedCount, "Failed:", failedCount);
+    files.forEach(file => {
+        if (file.webkitRelativePath) {
+            const relativePath = file.webkitRelativePath;
+            relativePaths.push(relativePath);
             
-            if (uploadedCount > 0) {
-                showNotification(`${uploadedCount} files uploaded to ${folderName}`, "success");
+            // Parse the folder structure
+            const pathParts = relativePath.split('/');
+            const folderPath = pathParts.slice(1, -1).join('/'); // Exclude root folder and filename
+            
+            if (!filesByFolder.has(folderPath)) {
+                filesByFolder.set(folderPath, []);
+            }
+            filesByFolder.get(folderPath).push({
+                file: file,
+                relativePath: relativePath
+            });
+        } else {
+            // For files without relative path
+            if (!filesByFolder.has('')) {
+                filesByFolder.set('', []);
+            }
+            filesByFolder.get('').push({
+                file: file,
+                relativePath: file.name
+            });
+        }
+    });
+    
+    console.log("[DEBUG-DETAILED] Files grouped by folder structure:", filesByFolder);
+    console.log("[DEBUG-DETAILED] All relative paths:", relativePaths);
+    
+    // Create a single FormData with all files and their structure information
+    const formData = new FormData();
+    
+    // Add all files
+    files.forEach(file => {
+        formData.append('file', file);
+    });
+    
+    // Add all relative paths
+    relativePaths.forEach(path => {
+        formData.append('relative_paths', path);
+    });
+    
+    // Add folder structure information
+    formData.append('top_level_folder_id', folderId);
+    formData.append('top_level_folder_name', folderName);
+    formData.append('is_folder_upload', 'true');
+    formData.append('preserve_structure', 'true');
+    
+    // Get the original parent folder ID where we started from
+    const originalPathname = window.location.pathname;
+    const originalFolderIdMatch = originalPathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\/?/);
+    if (originalFolderIdMatch && originalFolderIdMatch[1]) {
+        const originalParentId = originalFolderIdMatch[1];
+        formData.append('original_parent_id', originalParentId);
+        console.log(`[DEBUG-DETAILED] Adding original parent folder ID: ${originalParentId}`);
+    }
+
+    // Add current URL to help server understand context
+    formData.append('current_url', window.location.pathname);
+    
+    // Add CSRF token
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    formData.append('csrfmiddlewaretoken', csrfToken);
+    
+    console.log(`[DEBUG-DETAILED] Sending batch upload request for ${files.length} files`);
+    
+    // Log form data content (excluding files for brevity)
+    console.log('[DEBUG-DETAILED] FormData entries (excluding files):');
+    for (const pair of formData.entries()) {
+        if (pair[1] instanceof File) {
+            console.log(`[DEBUG-DETAILED] Form field: ${pair[0]}, value: [File] ${pair[1].name}`);
+        } else {
+            console.log(`[DEBUG-DETAILED] Form field: ${pair[0]}, value: ${pair[1]}`);
+        }
+    }
+    
+    // Send the batch upload request
+    $.ajax({
+        url: '/dataroom/document/upload/',
+        type: 'POST',
+        data: formData,
+        processData: false,
+        contentType: false,
+        xhr: function() {
+            const xhr = new window.XMLHttpRequest();
+            xhr.upload.addEventListener('progress', function(e) {
+                if (e.lengthComputable) {
+                    const percent = Math.round((e.loaded / e.total) * 100);
+                    // Update progress bar for all files
+                    $('.upload-progress-item').each(function() {
+                        $(this).find('.progress-bar').css('width', percent + '%');
+                        $(this).find('.progress-percentage').text(percent + '%');
+                    });
+                }
+            }, false);
+            return xhr;
+        },
+        success: function(response) {
+            console.log("[DEBUG-DETAILED] Batch upload successful. Response:", JSON.stringify(response));
+            
+            if (response.success && response.uploaded_count > 0) {
+                showNotification(`${response.uploaded_count} files uploaded to ${folderName} with preserved folder structure`, "success");
+                
+                if (response.failed_count > 0) {
+                    console.log("[DEBUG-DETAILED] Some files failed:", response.failed_files);
+                    showNotification(`Note: ${response.failed_count} files failed to upload`, "warning");
+                }
             } else {
                 showNotification("Failed to upload files", "error");
+                if (response.failed_files) {
+                    console.error("[DEBUG-DETAILED] Failed files:", response.failed_files);
+                }
             }
             
             // Hide progress container after a delay
@@ -327,143 +427,40 @@ function uploadFilesToFolder(files, folderId, folderName) {
                 $('#upload-progress-list').empty();
             }, 1000);
             
+            // Update storage information in header
+            if (typeof window.updateStorageConfig === 'function') {
+                window.updateStorageConfig();
+                console.log("[DEBUG-DETAILED] Storage configuration updated after batch upload");
+            }
+            
+            // Trigger storage update event
+            $(document).trigger('storageUpdated');
+            
             // Refresh document list
             refreshDocumentList();
-            return;
-        }
-        
-        const file = files[index];
-        const formData = new FormData();
-        
-        console.log(`[DEBUG-DETAILED] Processing file ${index + 1}/${files.length}: ${file.name}`);
-        
-        // Add file
-        formData.append('file', file);
-        
-        // CRITICAL: Add folder ID - this is the parent folder where the files should go
-        // This folderId is the ID of the newly created folder, not the current location
-        formData.append('parent_folder_id', folderId);
-        console.log(`[DEBUG-DETAILED] Adding parent folder ID to request: ${folderId}`);
-
-        // Get the original parent folder ID where we started from
-        const originalPathname = window.location.pathname;
-        const originalFolderIdMatch = originalPathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\/?/);
-        if (originalFolderIdMatch && originalFolderIdMatch[1]) {
-            const originalParentId = originalFolderIdMatch[1];
-            formData.append('original_parent_id', originalParentId);
-            console.log(`[DEBUG-DETAILED] Adding original parent folder ID: ${originalParentId}`);
-        }
-
-        // Add current URL to help server understand context
-        formData.append('current_url', window.location.pathname);
-        console.log(`[DEBUG-DETAILED] Adding current URL: ${window.location.pathname}`);
-
-        // Add CSRF token
-        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-        formData.append('csrfmiddlewaretoken', csrfToken);
-        console.log(`[DEBUG-DETAILED] CSRF token added to request: ${csrfToken ? "Yes" : "No"}`);
-        
-        // Add the relative path for proper file location within the folder
-        if (file.webkitRelativePath) {
-            // Extract the path excluding the top-level folder name
-            // This is critical to maintain the proper folder structure
-            const relativePath = file.webkitRelativePath;
-            const pathParts = relativePath.split('/');
+        },
+        error: function(xhr, status, errorThrown) {
+            console.error(`[DEBUG-DETAILED] Batch upload failed. Status: ${status}, Error: ${errorThrown}`);
+            console.error(`[DEBUG-DETAILED] Error response:`, xhr.responseText);
             
-            // Always add the full relative path, let the server handle the path structure
-            formData.append('relative_paths', relativePath);
-            console.log(`[DEBUG-DETAILED] Adding relative path: ${relativePath}`);
+            try {
+                const errorResponse = JSON.parse(xhr.responseText);
+                console.error(`[DEBUG-DETAILED] Parsed error:`, JSON.stringify(errorResponse));
+                
+                if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
+                    console.error(`[DEBUG-DETAILED] Failed files:`, errorResponse.failed_files);
+                }
+            } catch (e) {
+                console.error(`[DEBUG-DETAILED] Could not parse error response`);
+            }
             
-            // Add sub-path flag for multi-level folders
-            if (pathParts.length > 2) {
-                formData.append('has_subfolders', 'true');
-                console.log(`[DEBUG-DETAILED] File is in a subfolder: ${pathParts.slice(1, -1).join('/')}`);
-            }
+            showNotification("Upload failed", "error");
+            
+            // Hide progress container
+            $('#upload-progress-container').addClass('d-none');
+            $('#upload-progress-list').empty();
         }
-        
-        // Create a flag for folder upload
-        formData.append('is_folder_upload', 'true');
-        
-        console.log(`[DEBUG-DETAILED] Sending upload request for file ${index + 1}/${files.length}: ${file.name}`);
-        
-        // Log form data content
-        console.log('[DEBUG-DETAILED] FormData entries:');
-        for (const pair of formData.entries()) {
-            console.log(`[DEBUG-DETAILED] Form field: ${pair[0]}, value: ${pair[1]}`);
-        }
-        
-        // Send the upload request
-        $.ajax({
-            url: '/dataroom/document/upload/',
-            type: 'POST',
-            data: formData,
-            processData: false,
-            contentType: false,
-            xhr: function() {
-                const xhr = new window.XMLHttpRequest();
-                xhr.upload.addEventListener('progress', function(e) {
-                    if (e.lengthComputable) {
-                        const percent = Math.round((e.loaded / e.total) * 100);
-                        // Update progress bar for this file
-                        const progressItem = $($('.upload-progress-item')[index]);
-                        progressItem.find('.progress-bar').css('width', percent + '%');
-                        progressItem.find('.progress-percentage').text(percent + '%');
-                    }
-                }, false);
-                return xhr;
-            },
-            beforeSend: function(xhr) {
-                console.log(`[DEBUG-DETAILED] Upload request headers for file ${index + 1}:`, xhr.getAllResponseHeaders());
-            },
-            success: function(response) {
-                console.log(`[DEBUG-DETAILED] File ${file.name} uploaded successfully. Response:`, JSON.stringify(response));
-                
-                // Handle both old and new response formats
-                if (response.success || response.id || (response.uploaded_count && response.uploaded_count > 0)) {
-                    uploadedCount++;
-                    // Move to the next file
-                    uploadNextFile(index + 1);
-                } else if (response.failed_count && response.failed_count > 0) {
-                    // File was processed but failed
-                    console.error(`[DEBUG-DETAILED] File ${file.name} failed according to response:`, response.failed_files);
-                    failedCount++;
-                    uploadNextFile(index + 1);
-                } else {
-                    // Unexpected response format
-                    console.error(`[DEBUG-DETAILED] Unexpected response format for file ${file.name}:`, response);
-                    failedCount++;
-                    uploadNextFile(index + 1);
-                }
-            },
-            error: function(xhr, status, errorThrown) {
-                console.error(`[DEBUG-DETAILED] Failed to upload ${file.name}. Status: ${status}, Error: ${errorThrown}`);
-                console.error(`[DEBUG-DETAILED] Error response:`, xhr.responseText);
-                
-                try {
-                    const errorResponse = JSON.parse(xhr.responseText);
-                    console.error(`[DEBUG-DETAILED] Parsed error:`, JSON.stringify(errorResponse));
-                    
-                    // Check if there's specific error information for this file
-                    if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
-                        const fileError = errorResponse.failed_files.find(f => f.name === file.name);
-                        if (fileError) {
-                            console.error(`[DEBUG-DETAILED] Specific error for ${file.name}:`, fileError.error);
-                        }
-                    }
-                } catch (e) {
-                    console.error(`[DEBUG-DETAILED] Could not parse error response`);
-                }
-                
-                failedCount++;
-                // Move to the next file despite the error
-                uploadNextFile(index + 1);
-            }
-        });
-    }
-    
-    // Start the upload process with the first file
-    console.log("[DEBUG-DETAILED] Starting sequential file uploads");
-    uploadNextFile(0);
+    });
 }
 
 // Function for direct file upload (non-folder uploads)
@@ -572,8 +569,15 @@ function uploadFilesDirectly(files) {
                 $('#upload-progress-container').addClass('d-none');
                 $('#upload-progress-list').empty();
                 
-                // Trigger storage update
+                // Update storage information in header
+                if (typeof window.updateStorageConfig === 'function') {
+                    window.updateStorageConfig();
+                    console.log("[DEBUG-DETAILED] Storage configuration updated after direct upload");
+                }
+                
+                // Trigger storage update events
                 $(document).trigger('uploadComplete');
+                $(document).trigger('storageUpdated');
                 
                 // Reload documents without page refresh
                 console.log("[DEBUG-DETAILED] Attempting to update document listing");
