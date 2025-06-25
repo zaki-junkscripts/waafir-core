@@ -2627,7 +2627,8 @@ def document_preview(request, document_id):
             'breadcrumbs': get_breadcrumbs(document.document_path),
             'can_modify_documents': document.owner == request.user or has_direct_access or has_role_permission,
             'specific_version': specific_version,  # Include specific version in context
-            'onlyoffice_api_url': settings.ONLYOFFICE_API_URL  # Add OnlyOffice API URL to context
+            'onlyoffice_api_url': settings.ONLYOFFICE_API_URL,  # Add OnlyOffice API URL to context
+            'client_ip': get_client_ip(request)  # Add real client IP to context
         }
         
         logger.info(f"Rendering document_preview.html with context keys: {list(context.keys())}")
