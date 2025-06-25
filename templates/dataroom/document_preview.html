@@ -329,7 +329,7 @@
                 email: "{{ user.email }}",
                 company: "{% if user.user_business_profiles.first %}{{ user.user_business_profiles.first.business_profile.company_name }}{% endif %}",
                 access_time: new Date().toLocaleString(),
-                ip_placeholder: "IP: " + "{{ request.META.REMOTE_ADDR }}"
+                ip_placeholder: "IP: " + "{{ client_ip }}",    
             };
             
             if (window.SecureViewer) {
