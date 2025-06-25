@@ -322,8 +322,7 @@
                 </style>
                 <div id="onlyoffice-viewer"></div>
             `);
-            console.log("data.excel_url", data.excel_url);
-            
+
             // Show Excel watermark overlay with user information
             const userInfo = {
                 name: "{{ user.get_full_name|default:user.email }}",
@@ -335,6 +334,7 @@
             
             if (window.SecureViewer) {
                 window.SecureViewer.showExcelWatermark(userInfo);
+                window.SecureViewer.disableBlurProtection();
             }
             
             // Initialize OnlyOffice viewer
@@ -381,6 +381,7 @@
             // Hide Excel watermark overlay for non-Excel files
             if (window.SecureViewer) {
                 window.SecureViewer.hideExcelWatermark();
+                window.SecureViewer.enableBlurProtection();
             }
             
             container.html(`
@@ -400,6 +401,7 @@
             // Hide Excel watermark overlay for non-Excel files
             if (window.SecureViewer) {
                 window.SecureViewer.hideExcelWatermark();
+                window.SecureViewer.enableBlurProtection();
             }
             
             container.html(`

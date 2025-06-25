@@ -242,11 +242,6 @@
                     overlayContent.style.maxHeight = '';
                 }
                 
-                // Log protection activity every 30 seconds
-                if (watermarkProtection.checkCount % 30 === 0) {
-                    console.log(`Watermark protection active - Check #${watermarkProtection.checkCount}`);
-                }
-                
             } catch (error) {
                 console.error('Error in watermark protection:', error);
                 // Try to recreate watermark on error
@@ -335,8 +330,9 @@
             }
         });
 
-        // Window blur/focus handlers
-        window.addEventListener('blur', showOverlay);
+        // Check if onlyoffice-viewer exists
+       
+        // window.addEventListener('blur', showOverlay);
         window.addEventListener('focus', hideOverlay);
 
         // Visibility change handler
@@ -378,8 +374,21 @@
         hideExcelWatermark: hideExcelWatermark,
         stopWatermarkProtection: stopWatermarkProtection,
         showOverlay: showOverlay,
-        hideOverlay: hideOverlay
+        hideOverlay: hideOverlay,
+        enableBlurProtection: enableBlurProtection,
+        disableBlurProtection: disableBlurProtection
     };
+
+    
+    function enableBlurProtection() {
+        window.addEventListener('blur', showOverlay);
+        console.log('Blur protection enabled');
+    }
+
+    function disableBlurProtection() {
+        window.removeEventListener('blur', showOverlay);
+        console.log('Blur protection disabled');
+    }
 
     // Initialize when document is ready
     document.addEventListener('DOMContentLoaded', function() {
