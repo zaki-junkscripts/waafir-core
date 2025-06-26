@@ -314,6 +314,9 @@
             // Create a container for OnlyOffice viewer
             container.html(`
                 <style>
+                    .document-preview-container {
+                        height: 73vh !important;
+                    }
                     ${!state.documentPermissions[documentId]?.canPrint ? `
                         @media print {
                             .document-preview-container { display: none !important; }
