@@ -314,6 +314,20 @@
             // Create a container for OnlyOffice viewer
             container.html(`
                 <style>
+                    .document-preview-container {
+                        height: 73vh !important;
+                        position: relative;
+                    }
+                    .logo-cover {
+                        position: absolute;
+                        top: 0;
+                        left: 0;
+                        right: 0;
+                        height: 28px;
+                        background-color: white;
+                        z-index: 1000;
+                        pointer-events: none;
+                    }
                     ${!state.documentPermissions[documentId]?.canPrint ? `
                         @media print {
                             .document-preview-container { display: none !important; }
@@ -321,6 +335,7 @@
                     ` : ''}
                 </style>
                 <div id="onlyoffice-viewer"></div>
+                <div class="logo-cover"></div>
             `);
 
             // Show Excel watermark overlay with user information
