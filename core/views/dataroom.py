@@ -36,6 +36,9 @@ from core.utils.url_utils import get_invitation_url
 from django.contrib.contenttypes.models import ContentType
 from auditlog.models import LogEntry
 from core.utils.ip_utils import get_client_ip
+from ..utils.excel_watermark_utils import process_excel_with_watermark
+import requests
+                
 
 logger = logging.getLogger(__name__)
 
@@ -1120,7 +1123,42 @@ def download_document(request, document_id, version=None):
         file_name=document.document_name,
         content_disposition='attachment'  # Force download instead of display
     )
-    
+            
+    view_as_pdf = can_be_converted_to_pdf(document.document_type)
+    if success:          
+        if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+            logger.info(f"Excel document {document_id} - generating secure absolute URL FUCK")
+            response = requests.get(result)
+        
+            if response.status_code != 200:
+                logger.error(f"Failed to fetch file from S3: {response.status_code}")
+                return HttpResponse('Failed to fetch file from storage', status=500)
+            
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile:
+                logger.error(f"No business profile found for user {request.user.id}")
+                return HttpResponse('User business profile not found', status=500)
+                
+            user_info = {
+                'name': f"{document.owner.first_name} {document.owner.last_name}",
+                'email': document.owner.email,
+                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'ip': get_client_ip(request)
+            }
+            # Check if this is an Excel file and apply watermarking
+            file_content = response.content
+            watermarked_content = process_excel_with_watermark(file_content, user_info)
+            watermarked_url = None
+            watermark_success = True
+            watermark_error = None
+        elif view_as_pdf:
+                    
+            watermarked_content, watermarked_url, watermark_success, watermark_error = process_document_for_watermarking(document, document_version, request)        
+            if not watermark_success:
+                logger.error(f"Failed to process document {document_id} for watermarking: {watermark_error}")
+                raise Exception(f"Failed to process document for watermarking: {watermark_error}")
+
     if not success:
         logger.error(f"Failed to generate download URL for document {document.id}: {result}")
         return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
@@ -1129,12 +1167,26 @@ def download_document(request, document_id, version=None):
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         # Return JSON for AJAX requests
         return JsonResponse({
-            'download_url': result,
+            'download_url': watermarked_url,
             'filename': document.document_name
         })
     else:
-        # For direct requests, redirect to the pre-signed URL
-        return redirect(result)
+        # For direct requests, return the watermarked content
+        filename = f"{document.document_name}"
+        content_type = determine_content_type(document)    
+        response = HttpResponse(watermarked_content, content_type=content_type)
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
+
+def determine_content_type(document):
+    if document.document_type == 'application/pdf':
+        return 'application/pdf'
+    elif document.document_type.startswith('image/'):
+        return document.document_type
+    elif document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+        return document.document_type
+    else:
+        return 'application/pdf'
 
 @login_required(login_url='login')
 def download_version(request, version_id):
@@ -1173,16 +1225,64 @@ def download_version(request, version_id):
         logger.error(f"Failed to generate download URL for version {version.id}: {result}")
         return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
     
-    # Check if this is an AJAX request
-    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        # Return JSON for AJAX requests
-        return JsonResponse({
-            'download_url': result,
-            'filename': version_filename
-        })
+    # Check if document type supports watermarking
+    view_as_pdf = can_be_converted_to_pdf(document.document_type)
+    
+    if view_as_pdf:
+        # Use watermarking for supported document types
+        try:
+            # Generate a unique cache key for this version download
+            cache_key = f'watermarked_download_{document.id}_v{version.version_number}'
+            
+            # Process document for watermarking
+            watermarked_content, watermarked_url, watermark_success, watermark_error = process_document_for_watermarking(
+                document, version, request, cache_key
+            )
+            
+            if not watermark_success:
+                logger.error(f"Failed to process version {version_id} for watermarked download: {watermark_error}")
+                return JsonResponse({'error': f'Failed to process document for download: {watermark_error}'}, status=500)
+            
+            # Check if this is an AJAX request
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                # Return JSON for AJAX requests
+                return JsonResponse({
+                    'download_url': watermarked_url,
+                    'filename': version_filename
+                })
+            else:
+                # For direct requests, return the watermarked content
+                # Determine the correct content type
+                if document.document_type == 'application/pdf':
+                    content_type = 'application/pdf'
+                elif document.document_type.startswith('image/'):
+                    content_type = document.document_type
+                else:
+                    # For converted documents (DOCX, TXT, etc.), they become PDF
+                    content_type = 'application/pdf'
+                    # Update filename to reflect PDF conversion
+                    if not version_filename.lower().endswith('.pdf'):
+                        version_filename = f"{version_filename}.pdf"
+                
+                response = HttpResponse(watermarked_content, content_type=content_type)
+                response['Content-Disposition'] = f'attachment; filename="{version_filename}"'
+                return response
+                
+        except Exception as e:
+            logger.error(f"Error in watermarked download for version {version_id}: {str(e)}")
+            return JsonResponse({'error': f'Error processing document for download: {str(e)}'}, status=500)
     else:
-        # Redirect to the pre-signed URL directly
-        return redirect(result)
+        # For unsupported document types, use regular download
+        # Check if this is an AJAX request
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            # Return JSON for AJAX requests
+            return JsonResponse({
+                'download_url': result,
+                'filename': version_filename
+            })
+        else:
+            # Redirect to the pre-signed URL directly
+            return redirect(result)
 
 @login_required(login_url='login')
 def delete_item(request, document_id):
@@ -2034,150 +2134,16 @@ def get_document_details(request, document_id):
                     excel_url = generate_secure_document_url(document.id)
                 # Handle PDF, DOCX, TXT, and images with watermarking
                 elif view_as_pdf:
-                    logger.info(f"Processing document {document_id} for watermarking, type: {document.document_type}, size: {document.size} bytes")
-                    import requests
-                    import tempfile
-                    import os
+                    # Use the new watermarking function
+                    watermarked_content, watermarked_url, watermark_success, watermark_error = process_document_for_watermarking(
+                        document, document_version, request
+                    )
                     
-                    # Download content
-                    try:
-                        response = requests.get(download_url)
-                        response.raise_for_status()  # Will raise an exception for 4XX/5XX status codes
-                        content_size = len(response.content)
-                        logger.debug(f"Successfully downloaded content for document {document_id} (size: {content_size} bytes)")
-                        
-                        if content_size == 0:
-                            raise Exception("Downloaded content is empty")
-                            
-                    except requests.exceptions.RequestException as e:
-                        logger.error(f"Failed to download document {document_id} from S3: {str(e)}")
-                        raise Exception(f"Failed to download document: {str(e)}")
-                    
-                    try:
-                        if document.document_type.startswith('image/'):
-                            logger.debug(f"Processing image watermark for document {document_id}")
-                            # Handle images
-                            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-                            if not user_business_profile:
-                                logger.error(f"No business profile found for user {request.user.id}")
-                                raise Exception("User business profile not found")
-                                
-                            user_info = {
-                                'name': f"{request.user.first_name} {request.user.last_name}",
-                                'email': request.user.email,
-                                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
-                                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
-                                'ip': get_client_ip(request)
-                            }
-                            logger.debug(f"Applying image watermark with user info: {user_info}")
-                            try:
-                                watermarked_content = watermark_image(response.content, user_info)
-                                logger.debug(f"Successfully watermarked image for document {document_id}")
-                            except Exception as e:
-                                logger.error(f"Failed to watermark image for document {document_id}: {str(e)}")
-                                raise Exception(f"Failed to watermark image: {str(e)}")
-                        else:
-                            # Handle documents (PDF, DOCX, etc.)
-                            try:
-                                # Create temp files
-                                file_ext = '.pdf' if document.document_type == 'application/pdf' else '.tmp'
-                                temp_original = tempfile.NamedTemporaryFile(delete=False, suffix=file_ext)
-                                temp_watermarked = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
-                                
-                                logger.debug(f"Created temporary files for document {document_id}: original={temp_original.name}, watermarked={temp_watermarked.name}")
-                                
-                                # Save original file
-                                temp_original.write(response.content)
-                                temp_original.close()
-                                logger.debug(f"Saved original content to temporary file for document {document_id}")
-                                
-                                # Convert to PDF if not already PDF
-                                if document.document_type != 'application/pdf':
-                                    logger.debug(f"Converting document {document_id} to PDF using LibreOffice")
-                                    try:
-                                        pdf_path = convert_to_pdf(temp_original.name)
-                                        if not os.path.exists(pdf_path):
-                                            raise Exception(f"PDF conversion failed - output file not found at {pdf_path}")
-                                        logger.debug(f"Successfully converted document {document_id} to PDF at {pdf_path}")
-                                    except Exception as e:
-                                        logger.error(f"Failed to convert document {document_id} to PDF: {str(e)}")
-                                        raise Exception(f"PDF conversion failed: {str(e)}")
-                                else:
-                                    pdf_path = temp_original.name
-                                
-                                # Add watermark
-                                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-                                if not user_business_profile:
-                                    logger.error(f"No business profile found for user {request.user.id}")
-                                    raise Exception("User business profile not found")
-                                    
-                                user_info = {
-                                    'name': f"{request.user.first_name} {request.user.last_name}",
-                                    'email': request.user.email,
-                                    'company': user_business_profile.business_profile.company_name if user_business_profile else '',
-                                    'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
-                                    'ip': get_client_ip(request)
-                                }
-                                
-                                logger.debug(f"Adding watermark to PDF for document {document_id} with user info: {user_info}")
-                                try:
-                                    watermarked_path = add_watermark_to_pdf(
-                                        pdf_path,
-                                        "CONFIDENTIAL",
-                                        user_info,
-                                        temp_watermarked.name
-                                    )
-                                    if not os.path.exists(watermarked_path):
-                                        raise Exception(f"Watermarked PDF not found at {watermarked_path}")
-                                    logger.debug(f"Successfully added watermark to PDF for document {document_id}")
-                                except Exception as e:
-                                    logger.error(f"Failed to add watermark to PDF for document {document_id}: {str(e)}")
-                                    raise Exception(f"Failed to add watermark: {str(e)}")
-                                
-                                # Read watermarked content
-                                try:
-                                    with open(watermarked_path, 'rb') as f:
-                                        watermarked_content = f.read()
-                                        if len(watermarked_content) == 0:
-                                            raise Exception("Watermarked content is empty")
-                                        logger.debug(f"Successfully read watermarked content for document {document_id} (size: {len(watermarked_content)} bytes)")
-                                except Exception as e:
-                                    logger.error(f"Failed to read watermarked content for document {document_id}: {str(e)}")
-                                    raise Exception(f"Failed to read watermarked content: {str(e)}")
-                            except Exception as e:
-                                logger.error(f"Error in document processing for {document_id}: {str(e)}")
-                                raise
-                            finally:
-                                # Clean up temp files for documents
-                                try:
-                                    if os.path.exists(temp_original.name):
-                                        os.unlink(temp_original.name)
-                                    if document.document_type != 'application/pdf' and 'pdf_path' in locals() and os.path.exists(pdf_path):
-                                        os.unlink(pdf_path)
-                                    if os.path.exists(temp_watermarked.name):
-                                        os.unlink(temp_watermarked.name)
-                                    logger.debug(f"Cleaned up temporary files for document {document_id}")
-                                except Exception as e:
-                                    logger.error(f"Error cleaning up temporary files for document {document_id}: {str(e)}")
-                        
-                        # Store watermarked content in cache for view endpoint
-                        try:
-                            if not watermarked_content:
-                                raise Exception("No watermarked content to cache")
-                            cache.set(f'watermarked_pdf_{document_id}', watermarked_content, timeout=3600)
-                            logger.debug(f"Successfully stored watermarked content in cache for document {document_id}")
-                        except Exception as e:
-                            logger.error(f"Failed to store watermarked content in cache for document {document_id}: {str(e)}")
-                            raise Exception(f"Failed to cache watermarked content: {str(e)}")
-                        
-                        # Create a temporary URL for the watermarked content
-                        watermarked_url = f'/dataroom/document/{document_id}/view/'
-                        
-                    except Exception as e:
-                        logger.error(f"Error in watermarking process for document {document_id}: {str(e)}")
-                        raise
+                    if not watermark_success:
+                        logger.error(f"Failed to process document {document_id} for watermarking: {watermark_error}")
+                        raise Exception(f"Failed to process document for watermarking: {watermark_error}")
             else:
-                logger.error(f"Failed to generate preview URL for document {document.id}: {result}")
+                logger.error(f"Failed to generate preview URL for document {document.id}")
         
         dataroom = document.dataroom
         security_settings = {
@@ -3229,12 +3195,35 @@ def get_file_securely(request, document_id):
             logger.error(f"Failed to fetch file from S3: {response.status_code}")
             return HttpResponse('Failed to fetch file from storage', status=500)
         
+        # Check if this is an Excel file and apply watermarking
+        file_content = response.content
+        
+        try:
+            user_business_profile = document.owner.user_business_profiles.select_related('business_profile').first()
+                
+            user_info = {
+                'name': f"{document.owner.first_name} {document.owner.last_name}",
+                'email': document.owner.email,
+                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'ip': client_ip
+            }
+                
+            file_content = process_excel_with_watermark(file_content, user_info)
+                
+        except Exception as e:
+            logger.error(f"Error applying Excel watermark to document {document_id}: {str(e)}")
+            # Continue without watermarking if there's an error
+            pass
+        else:
+            logger.info(f"Successfully applied Excel watermark to document {document_id}")
+        
         # Log successful access
         logger.info(f"Document {document_id} securely served to OnlyOffice server from IP {client_ip}")
         
-        # Return the raw file data
+        # Return the raw file data (watermarked if Excel, original otherwise)
         return HttpResponse(
-            response.content,
+            file_content,
             content_type=document.document_type
         )
         
@@ -3722,3 +3711,180 @@ def generate_secure_document_url(document_id):
     host = getattr(settings, 'ONLYOFFICE_PUBLIC_URL', None)
 
     return f"{host}/dataroom/document/{document_id}/get-file-securely"
+
+def process_document_for_watermarking(document, document_version, request, cache_key=None):
+    """
+    Process a document for watermarking and return the watermarked content and URL.
+    
+    Args:
+        document: The document object
+        document_version: The document version object
+        request: The HTTP request object
+        cache_key: Optional custom cache key (if None, will use default)
+    
+    Returns:
+        tuple: (watermarked_content, watermarked_url, success, error_message)
+    """
+    try:
+        logger.info(f"Processing document {document.id} for watermarking, type: {document.document_type}, size: {document.size} bytes")
+        
+        # Generate presigned URL for the document version
+        success, download_url = generate_presigned_url(
+            document_version.document_path,
+            expiration=3600,
+            file_name=document.document_name
+        )
+        
+        if not success:
+            logger.error(f"Failed to generate presigned URL for document {document.id}")
+            return None, None, False, "Failed to generate document URL"
+        
+        # Download content
+        import requests
+        try:
+            response = requests.get(download_url)
+            response.raise_for_status()
+            content_size = len(response.content)
+            logger.debug(f"Successfully downloaded content for document {document.id} (size: {content_size} bytes)")
+            
+            if content_size == 0:
+                raise Exception("Downloaded content is empty")
+                
+        except requests.exceptions.RequestException as e:
+            logger.error(f"Failed to download document {document.id} from S3: {str(e)}")
+            return None, None, False, f"Failed to download document: {str(e)}"
+        
+        # Process based on document type
+        if document.document_type.startswith('image/'):
+            logger.debug(f"Processing image watermark for document {document.id}")
+            # Handle images
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile:
+                logger.error(f"No business profile found for user {request.user.id}")
+                return None, None, False, "User business profile not found"
+                
+            user_info = {
+                'name': f"{request.user.first_name} {request.user.last_name}",
+                'email': request.user.email,
+                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'ip': get_client_ip(request)
+            }
+            logger.debug(f"Applying image watermark with user info: {user_info}")
+            
+            try:
+                watermarked_content = watermark_image(response.content, user_info)
+                logger.debug(f"Successfully watermarked image for document {document.id}")
+            except Exception as e:
+                logger.error(f"Failed to watermark image for document {document.id}: {str(e)}")
+                return None, None, False, f"Failed to watermark image: {str(e)}"
+        else:
+            # Handle documents (PDF, DOCX, etc.)
+            import tempfile
+            import os
+            
+            try:
+                # Create temp files
+                file_ext = '.pdf' if document.document_type == 'application/pdf' else '.tmp'
+                temp_original = tempfile.NamedTemporaryFile(delete=False, suffix=file_ext)
+                temp_watermarked = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
+                
+                logger.debug(f"Created temporary files for document {document.id}: original={temp_original.name}, watermarked={temp_watermarked.name}")
+                
+                # Save original file
+                temp_original.write(response.content)
+                temp_original.close()
+                logger.debug(f"Saved original content to temporary file for document {document.id}")
+                
+                # Convert to PDF if not already PDF
+                if document.document_type != 'application/pdf':
+                    logger.debug(f"Converting document {document.id} to PDF using LibreOffice")
+                    try:
+                        pdf_path = convert_to_pdf(temp_original.name)
+                        if not os.path.exists(pdf_path):
+                            raise Exception(f"PDF conversion failed - output file not found at {pdf_path}")
+                        logger.debug(f"Successfully converted document {document.id} to PDF at {pdf_path}")
+                    except Exception as e:
+                        logger.error(f"Failed to convert document {document.id} to PDF: {str(e)}")
+                        return None, None, False, f"PDF conversion failed: {str(e)}"
+                else:
+                    pdf_path = temp_original.name
+                
+                # Add watermark
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if not user_business_profile:
+                    logger.error(f"No business profile found for user {request.user.id}")
+                    return None, None, False, "User business profile not found"
+                    
+                user_info = {
+                    'name': f"{request.user.first_name} {request.user.last_name}",
+                    'email': request.user.email,
+                    'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                    'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    'ip': get_client_ip(request)
+                }
+                
+                logger.debug(f"Adding watermark to PDF for document {document.id} with user info: {user_info}")
+                try:
+                    watermarked_path = add_watermark_to_pdf(
+                        pdf_path,
+                        "CONFIDENTIAL",
+                        user_info,
+                        temp_watermarked.name
+                    )
+                    if not os.path.exists(watermarked_path):
+                        raise Exception(f"Watermarked PDF not found at {watermarked_path}")
+                    logger.debug(f"Successfully added watermark to PDF for document {document.id}")
+                except Exception as e:
+                    logger.error(f"Failed to add watermark to PDF for document {document.id}: {str(e)}")
+                    return None, None, False, f"Failed to add watermark: {str(e)}"
+                
+                # Read watermarked content
+                try:
+                    with open(watermarked_path, 'rb') as f:
+                        watermarked_content = f.read()
+                        if len(watermarked_content) == 0:
+                            raise Exception("Watermarked content is empty")
+                        logger.debug(f"Successfully read watermarked content for document {document.id} (size: {len(watermarked_content)} bytes)")
+                except Exception as e:
+                    logger.error(f"Failed to read watermarked content for document {document.id}: {str(e)}")
+                    return None, None, False, f"Failed to read watermarked content: {str(e)}"
+            except Exception as e:
+                logger.error(f"Error in document processing for {document.id}: {str(e)}")
+                return None, None, False, str(e)
+            finally:
+                # Clean up temp files for documents
+                try:
+                    if os.path.exists(temp_original.name):
+                        os.unlink(temp_original.name)
+                    if document.document_type != 'application/pdf' and 'pdf_path' in locals() and os.path.exists(pdf_path):
+                        os.unlink(pdf_path)
+                    if os.path.exists(temp_watermarked.name):
+                        os.unlink(temp_watermarked.name)
+                    logger.debug(f"Cleaned up temporary files for document {document.id}")
+                except Exception as e:
+                    logger.error(f"Error cleaning up temporary files for document {document.id}: {str(e)}")
+        
+        # Store watermarked content in cache
+        try:
+            if not watermarked_content:
+                raise Exception("No watermarked content to cache")
+            
+            # Use provided cache key or generate default one
+            if cache_key is None:
+                cache_key = f'watermarked_pdf_{document.id}'
+            
+            cache.set(cache_key, watermarked_content, timeout=3600)
+            logger.debug(f"Successfully stored watermarked content in cache for document {document.id}")
+        except Exception as e:
+            logger.error(f"Failed to store watermarked content in cache for document {document.id}: {str(e)}")
+            return None, None, False, f"Failed to cache watermarked content: {str(e)}"
+        
+        # Create a temporary URL for the watermarked content
+        watermarked_url = f'/dataroom/document/{document.id}/view/'
+        
+        return watermarked_content, watermarked_url, True, None
+        
+    except Exception as e:
+        logger.error(f"Error in watermarking process for document {document.id}: {str(e)}")
+        return None, None, False, str(e)

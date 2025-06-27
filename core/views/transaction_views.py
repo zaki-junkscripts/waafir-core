@@ -27,7 +27,7 @@ from ..utils.theme import get_theme_context
 from ..permissions import can_modify_transaction_attributes, can_manage_transaction_documents
 from django.core.files.storage import default_storage
 from ..utils.s3_utils import upload_dataroom_file_to_s3, generate_presigned_url
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Count, Sum, F, Value, CharField
 from django.http import Http404, JsonResponse, HttpResponseRedirect
@@ -44,6 +44,11 @@ from collections import OrderedDict
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.contrib.contenttypes.models import ContentType
 from auditlog.models import LogEntry
+from core.utils.document_utils import can_be_converted_to_pdf
+from core.utils.ip_utils import get_client_ip
+from django.core.cache import cache
+import requests
+from ..utils.excel_watermark_utils import process_excel_with_watermark
 
 logger = logging.getLogger(__name__)
 
@@ -2189,26 +2194,108 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                 # Get the specific version of the document from the transaction
                 version_to_use = transaction_document.version
                 document_version = document.versions.filter(version_number=version_to_use).first()
-                print(document_version, "document_versionxy")
+                logger.info(f"Using document version {version_to_use} for document {document_id}")
+                
                 if not document_version:
                     logger.error(f"Document version {version_to_use} not found for document {document_id}")
                     messages.error(request, 'Document version not found.')
                     return redirect('investor-transaction-detail', pk=transaction.pk)
                 
-                success, result = generate_presigned_url(
-                    document_version.document_path,
-                    expiration=3600,  # 1 hour expiration
-                    file_name=document.document_name,
-                    content_disposition='attachment'  # Force download instead of display
-                )
+                # Check if document type supports watermarking
+                view_as_pdf = can_be_converted_to_pdf(document.document_type)
+                print(view_as_pdf, "view_as_pdf")
+                if view_as_pdf:
+                    if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+                        watermarked_content, watermarked_url, watermark_success, watermark_error = process_excel_with_watermark(file_content, user_info)
+                    
+                    # Use watermarking for supported document types
+                    try:
+                        # Generate a unique cache key for this transaction document download
+                        cache_key = f'watermarked_transaction_download_{document.id}_v{version_to_use}_t{transaction.id}'
+                        
+                        # Import the watermarking function from dataroom views
+                        from core.views.dataroom import process_document_for_watermarking
+                        
+                        # Process document for watermarking
+                        watermarked_content, watermarked_url, watermark_success, watermark_error = process_document_for_watermarking(
+                            document, document_version, request, cache_key
+                        )
+                        
+                        if not watermark_success:
+                            logger.error(f"Failed to process document {document_id} for watermarked download: {watermark_error}")
+                            messages.error(request, f'Failed to process document for download: {watermark_error}')
+                            return redirect('investor-transaction-detail', pk=transaction.pk)
+                        
+                        # For direct requests, return the watermarked content
+                        filename = f"{document.document_name}"
+                        
+                        # Determine the correct content type
+                        if document.document_type == 'application/pdf':
+                            content_type = 'application/pdf'
+                        elif document.document_type.startswith('image/'):
+                            content_type = document.document_type
+                        else:
+                            # For converted documents (DOCX, TXT, etc.), they become PDF
+                            content_type = 'application/pdf'
+                            # Update filename to reflect PDF conversion
+                            if not filename.lower().endswith('.pdf'):
+                                filename = f"{filename}.pdf"
+                        
+                        response = HttpResponse(watermarked_content, content_type=content_type)
+                        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                        return response
+                        
+                    except Exception as e:
+                        logger.error(f"Error in watermarked download for document {document_id}: {str(e)}")
+                        messages.error(request, f'Error processing document for download: {str(e)}')
+                        return redirect('investor-transaction-detail', pk=transaction.pk)
                 
-                if not success:
-                    logger.error(f"Failed to generate download URL for document {document.id}: {result}")
-                    messages.error(request, 'Failed to generate download URL.')
-                    return redirect('investor-transaction-detail', pk=transaction.pk)
-                
-                # For direct requests, redirect to the pre-signed URL
-                return redirect(result)
+                else:
+                    # For unsupported document types, use regular download
+                    success, result = generate_presigned_url(
+                        document_version.document_path,
+                        expiration=3600,  # 1 hour expiration
+                        file_name=document.document_name,
+                        content_disposition='attachment'  # Force download instead of display
+                    )
+                    if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+                        logger.info(f"Excel document {document_id} - generating secure absolute URL FUCK")
+                        response = requests.get(result)
+                    
+                        if response.status_code != 200:
+                            logger.error(f"Failed to fetch file from S3: {response.status_code}")
+                            return HttpResponse('Failed to fetch file from storage', status=500)
+                        
+                        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                        if not user_business_profile:
+                            logger.error(f"No business profile found for user {request.user.id}")
+                            return HttpResponse('User business profile not found', status=500)
+                            
+                        user_info = {
+                            'name': f"{document.owner.first_name} {document.owner.last_name}",
+                            'email': document.owner.email,
+                            'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                            'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                            'ip': get_client_ip(request)
+                        }
+                        # Check if this is an Excel file and apply watermarking
+                        file_content = response.content
+                        watermarked_content = process_excel_with_watermark(file_content, user_info)
+                        
+                        filename = f"{document.document_name}"
+                        content_type = document.document_type
+                        response = HttpResponse(watermarked_content, content_type=content_type)
+                        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                        return response
+                        
+                    if not success:
+                        logger.error(f"Failed to generate download URL for document {document.id}: {result}")
+                        messages.error(request, 'Failed to generate download URL.')
+                        return redirect('investor-transaction-detail', pk=transaction.pk)
+                    
+                    # For direct requests, redirect to the pre-signed URL
+                    return redirect(result)
+                    
             except Exception as e:
                 logger.error(f"Error serving document: {str(e)}")
                 messages.error(request, 'Error downloading document.')
