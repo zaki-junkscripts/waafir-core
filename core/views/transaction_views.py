@@ -2259,7 +2259,7 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                         content_disposition='attachment'  # Force download instead of display
                     )
                     if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
-                        logger.info(f"Excel document {document_id} - generating secure absolute URL FUCK")
+                        logger.info(f"Excel document {document_id} - generating secure absolute URL")
                         response = requests.get(result)
                     
                         if response.status_code != 200:

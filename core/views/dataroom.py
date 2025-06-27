@@ -1127,7 +1127,7 @@ def download_document(request, document_id, version=None):
     view_as_pdf = can_be_converted_to_pdf(document.document_type)
     if success:          
         if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
-            logger.info(f"Excel document {document_id} - generating secure absolute URL FUCK")
+            logger.info(f"Excel document {document_id} - generating secure absolute URL")
             response = requests.get(result)
         
             if response.status_code != 200:
@@ -1173,7 +1173,11 @@ def download_document(request, document_id, version=None):
     else:
         # For direct requests, return the watermarked content
         filename = f"{document.document_name}"
-        content_type = determine_content_type(document)    
+        content_type = determine_content_type(document)
+        if content_type == 'application/pdf':
+            if not filename.lower().endswith('.pdf'):
+                filename = f"{filename}.pdf"
+            
         response = HttpResponse(watermarked_content, content_type=content_type)
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         return response
@@ -3163,6 +3167,7 @@ def get_file_securely(request, document_id):
         else:
             client_ip = request.META.get("REMOTE_ADDR")
         
+        remote_addr = request.META.get("REMOTE_ADDR")
         # # Check if client IP is in the allowed list
         if client_ip not in allowed_ips:
             logger.warning(f"Access denied: Unauthorized IP {client_ip} attempted to access document {document_id}")
@@ -3206,7 +3211,7 @@ def get_file_securely(request, document_id):
                 'email': document.owner.email,
                 'company': user_business_profile.business_profile.company_name if user_business_profile else '',
                 'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
-                'ip': client_ip
+                'ip': remote_addr
             }
                 
             file_content = process_excel_with_watermark(file_content, user_info)
