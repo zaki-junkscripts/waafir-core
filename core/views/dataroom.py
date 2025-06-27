@@ -36,6 +36,8 @@ from core.utils.url_utils import get_invitation_url
 from django.contrib.contenttypes.models import ContentType
 from auditlog.models import LogEntry
 from core.utils.ip_utils import get_client_ip
+from ..utils.excel_watermark_utils import process_excel_with_watermark
+                
 
 logger = logging.getLogger(__name__)
 
@@ -3229,12 +3231,35 @@ def get_file_securely(request, document_id):
             logger.error(f"Failed to fetch file from S3: {response.status_code}")
             return HttpResponse('Failed to fetch file from storage', status=500)
         
+        # Check if this is an Excel file and apply watermarking
+        file_content = response.content
+        
+        try:
+            user_business_profile = document.owner.user_business_profiles.select_related('business_profile').first()
+                
+            user_info = {
+                'name': f"{document.owner.first_name} {document.owner.last_name}",
+                'email': document.owner.email,
+                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'ip': client_ip
+            }
+                
+            file_content = process_excel_with_watermark(file_content, user_info)
+                
+        except Exception as e:
+            logger.error(f"Error applying Excel watermark to document {document_id}: {str(e)}")
+            # Continue without watermarking if there's an error
+            pass
+        else:
+            logger.info(f"Successfully applied Excel watermark to document {document_id}")
+        
         # Log successful access
         logger.info(f"Document {document_id} securely served to OnlyOffice server from IP {client_ip}")
         
-        # Return the raw file data
+        # Return the raw file data (watermarked if Excel, original otherwise)
         return HttpResponse(
-            response.content,
+            file_content,
             content_type=document.document_type
         )
         
