@@ -24,8 +24,6 @@ class OrganizationMiddleware:
             
         # Get active business profile from session
         if hasattr(request, 'user') and request.user.is_authenticated:
-            print("Session contents:", dict(request.session))
-            
             # First check if there's an active transaction ID
             active_transaction_id = request.session.get('active_transaction_id')
             if active_transaction_id:
