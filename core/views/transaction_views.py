@@ -49,6 +49,8 @@ from core.utils.ip_utils import get_client_ip
 from django.core.cache import cache
 import requests
 from ..utils.excel_watermark_utils import process_excel_with_watermark
+from django.contrib.contenttypes.models import ContentType
+from auditlog.models import LogEntry
 
 logger = logging.getLogger(__name__)
 
@@ -2190,6 +2192,15 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                 messages.error(request, 'Document not found in this transaction.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
+            
+            LogEntry.objects.create(
+                actor=request.user,
+                action=3,  # Access action
+                content_type=ContentType.objects.get_for_model(Document),
+                object_id=None,  # Convert UUID to string
+                object_repr=f"Downloaded document: {document.document_name}"
+            )
+            
             try:
                 # Get the specific version of the document from the transaction
                 version_to_use = transaction_document.version
@@ -2203,7 +2214,7 @@ class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
                 
                 # Check if document type supports watermarking
                 view_as_pdf = can_be_converted_to_pdf(document.document_type)
-                print(view_as_pdf, "view_as_pdf")
+                
                 if view_as_pdf:
                     if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
                         watermarked_content, watermarked_url, watermark_success, watermark_error = process_excel_with_watermark(file_content, user_info)
