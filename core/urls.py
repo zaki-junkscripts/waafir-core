@@ -45,6 +45,7 @@ from django.utils.decorators import method_decorator
 from django.middleware import csrf
 from django.middleware.csrf import get_token
 from .views import dataroom_admin_views
+from django.contrib.auth.decorators import login_required
 
 # API Router
 router = DefaultRouter()
@@ -52,6 +53,7 @@ router.register(r'transactions', TransactionViewSet, basename='transaction-api')
 router.register(r'investor-transactions', InvestorTransactionViewSet, basename='investor-transaction-api')
 
 # Create proper wrapper functions for InvestorTransactionViewSet
+@login_required(login_url='login')
 def investor_document_preview(request, pk, document_id):
     """
     Custom wrapper for the preview_document action of InvestorTransactionViewSet.
@@ -71,6 +73,7 @@ def investor_document_preview(request, pk, document_id):
     # Return the view function with the current request, pk and document_id
     return create_view(request, pk=pk, document_id=document_id)
 
+@login_required(login_url='login')
 def investor_document_download(request, pk, document_id):
     """
     Custom wrapper for the download_document action of InvestorTransactionViewSet.
@@ -90,6 +93,7 @@ def investor_document_download(request, pk, document_id):
     # Return the view function with the current request, pk and document_id
     return create_view(request, pk=pk, document_id=document_id)
 
+@login_required(login_url='login')
 def investor_request_document_version(request, pk):
     """
     Custom wrapper for the request_document_version action of InvestorTransactionViewSet.
@@ -109,6 +113,7 @@ def investor_request_document_version(request, pk):
     # Return the view function with the current request and pk
     return create_view(request, pk=pk)
 
+@login_required(login_url='login')
 def investor_add_commitment(request, pk):
     """
     Custom wrapper for the add_commitment action of InvestorTransactionViewSet.
@@ -132,6 +137,7 @@ def investor_add_commitment(request, pk):
     return create_view(request, pk=pk)
 
 # Similarly, create wrapper functions for TransactionViewSet
+@login_required(login_url='login')
 def transaction_list(request):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -143,6 +149,7 @@ def transaction_list(request):
     view = TransactionViewSet.as_view({'get': 'list'})
     return view(request)
 
+@login_required(login_url='login')
 def investor_transaction_detail(request, pk):
     """
     Wrapper function for the InvestorTransactionViewSet retrieve action.
@@ -162,6 +169,7 @@ def investor_transaction_detail(request, pk):
     # Return the view function with the current request and pk
     return create_view(request, pk=pk)
 
+@login_required(login_url='login')
 def transaction_create(request):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -173,6 +181,7 @@ def transaction_create(request):
     view = TransactionViewSet.as_view({'get': 'create', 'post': 'create'})
     return view(request)
 
+@login_required(login_url='login')
 def transaction_update(request, pk):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -185,6 +194,7 @@ def transaction_update(request, pk):
     view = TransactionViewSet.as_view({'get': 'update', 'post': 'update'})
     return view(request, pk=pk)
 
+@login_required(login_url='login')
 def transaction_deactivate(request, pk):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -197,6 +207,7 @@ def transaction_deactivate(request, pk):
     view = TransactionViewSet.as_view({'post': 'deactivate'})
     return view(request, pk=pk)
 
+@login_required(login_url='login')
 def transaction_activate(request, pk):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -209,6 +220,7 @@ def transaction_activate(request, pk):
     view = TransactionViewSet.as_view({'post': 'activate'})
     return view(request, pk=pk)
 
+@login_required(login_url='login')
 def transaction_complete(request, pk):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -221,6 +233,7 @@ def transaction_complete(request, pk):
     view = TransactionViewSet.as_view({'post': 'complete'})
     return view(request, pk=pk)
 
+@login_required(login_url='login')
 def transaction_add_documents(request, pk):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -233,6 +246,7 @@ def transaction_add_documents(request, pk):
     view = TransactionViewSet.as_view({'post': 'add_documents'})
     return view(request, pk=pk)
 
+@login_required(login_url='login')
 def transaction_upload_documents(request, pk):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -245,6 +259,7 @@ def transaction_upload_documents(request, pk):
     view = TransactionViewSet.as_view({'post': 'upload_documents'})
     return view(request, pk=pk)
 
+@login_required(login_url='login')
 def transaction_remove_document(request, pk, doc_id):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -257,6 +272,7 @@ def transaction_remove_document(request, pk, doc_id):
     view = TransactionViewSet.as_view({'post': 'remove_document'})
     return view(request, pk=pk, doc_id=doc_id)
 
+@login_required(login_url='login')
 def transaction_preview_document(request, pk, document_id):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -269,6 +285,7 @@ def transaction_preview_document(request, pk, document_id):
     view = TransactionViewSet.as_view({'get': 'preview_document'})
     return view(request, pk=pk, document_id=document_id)
 
+@login_required(login_url='login')
 def transaction_search_investors(request, pk):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -281,6 +298,7 @@ def transaction_search_investors(request, pk):
     view = TransactionViewSet.as_view({'get': 'search_investors'})
     return view(request, pk=pk)
 
+@login_required(login_url='login')
 def transaction_invite_investors(request, pk):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -293,6 +311,7 @@ def transaction_invite_investors(request, pk):
     view = TransactionViewSet.as_view({'get': 'invite_investors', 'post': 'invite_investors'})
     return view(request, pk=pk)
 
+@login_required(login_url='login')
 def transaction_resend_invitation(request, pk, access_id):
     viewset = TransactionViewSet()
     viewset.request = request
@@ -305,6 +324,7 @@ def transaction_resend_invitation(request, pk, access_id):
     view = TransactionViewSet.as_view({'post': 'resend_invitation'})
     return view(request, pk=pk, access_id=access_id)
 
+@login_required(login_url='login')
 def transaction_revoke_access(request, pk, access_id):
     viewset = TransactionViewSet()
     viewset.request = request

@@ -45,7 +45,7 @@ def login_view(request):
             pass
         storage.used = True
     
-    next_url = request.GET.get('next', None)
+    next_url = '/'
     login_failed = False
     email = ''  # Initialize email to preserve it on form errors
     

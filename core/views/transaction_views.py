@@ -36,7 +36,6 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.generic import DetailView, CreateView, UpdateView, ListView, TemplateView
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.db import transaction as db_transaction
@@ -176,7 +175,7 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         
         return context
 
-class TransactionViewSet(viewsets.ModelViewSet):
+class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     serializer_class = TransactionSerializer
     permission_classes = [permissions.IsAuthenticated, IsStartupOwner]
     template_name = 'transactions/form.html'
@@ -1794,7 +1793,7 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             return ['transactions/includes/transaction_content.html']
         return [self.template_name]
 
-class InvestorTransactionViewSet(viewsets.ReadOnlyModelViewSet):
+class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewSet):
     """
     ViewSet for investors to view transactions they have access to.
     Investors cannot create, update, or delete transactions.
