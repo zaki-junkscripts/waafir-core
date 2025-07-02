@@ -58,7 +58,9 @@ function initializeBulkSelection() {
             // Disable individual action buttons when in multi-select mode
             currentActionButtons.forEach(btn => {
                 btn.style.pointerEvents = 'none';
-                btn.style.opacity = '0.5';
+                btn.style.opacity = '0.3';
+                btn.style.filter = 'grayscale(100%)';
+                btn.style.cursor = 'not-allowed';
             });
         } else {
             if (currentBulkActionsToolbar) {
@@ -68,6 +70,8 @@ function initializeBulkSelection() {
             currentActionButtons.forEach(btn => {
                 btn.style.pointerEvents = 'auto';
                 btn.style.opacity = '1';
+                btn.style.filter = 'none';
+                btn.style.cursor = 'pointer';
             });
         }
     }
