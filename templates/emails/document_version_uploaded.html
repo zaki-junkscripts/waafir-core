@@ -8,7 +8,7 @@
         body {
             font-family: Arial, sans-serif;
             line-height: 1.6;
-            color: #333;
+            color: {{ theme.colors.gray_text }};
             margin: 0;
             padding: 0;
         }
@@ -18,41 +18,41 @@
             padding: 20px;
         }
         .header {
-            background-color: #f8f9fa;
+            background-color: {{ theme.colors.gray_lighter }};
             padding: 20px;
             text-align: center;
             border-radius: 5px 5px 0 0;
         }
         .content {
             padding: 20px;
-            background-color: #ffffff;
-            border-left: 1px solid #e9ecef;
-            border-right: 1px solid #e9ecef;
+            background-color: {{ theme.colors.white }};
+            border-left: 1px solid {{ theme.colors.border }};
+            border-right: 1px solid {{ theme.colors.border }};
         }
         .footer {
-            background-color: #f8f9fa;
+            background-color: {{ theme.colors.gray_lighter }};
             padding: 20px;
             text-align: center;
             font-size: 14px;
-            color: #6c757d;
+            color: {{ theme.colors.gray_light }};
             border-radius: 0 0 5px 5px;
         }
         .button {
             display: inline-block;
-            background-color: #007bff;
-            color: #ffffff !important;
+            background-color: {{ theme.colors.primary }};
+            color: {{ theme.colors.white }} !important;
             text-decoration: none;
             padding: 10px 20px;
             border-radius: 5px;
             margin: 20px 0;
         }
         h1 {
-            color: #007bff;
+            color: {{ theme.colors.primary }};
             margin-top: 0;
         }
         .info-box {
-            background-color: #f8f9fa;
-            border-left: 4px solid #007bff;
+            background-color: {{ theme.colors.gray_lighter }};
+            border-left: 4px solid {{ theme.colors.primary }};
             padding: 15px;
             margin: 20px 0;
         }
@@ -63,10 +63,10 @@
         .info-table th, .info-table td {
             padding: 10px;
             text-align: left;
-            border-bottom: 1px solid #e9ecef;
+            border-bottom: 1px solid {{ theme.colors.border }};
         }
         .info-table th {
-            background-color: #f8f9fa;
+            background-color: {{ theme.colors.gray_lighter }};
             font-weight: bold;
             width: 40%;
         }
@@ -74,10 +74,12 @@
 </head>
 <body>
     <div class="container">
-        <div class="header">
-            <h1>New Document Version Available</h1>
+        <!-- Header -->
+        <div class="header" style="padding: 40px 30px; background-color: {{ theme.colors.primary }}; text-align: center;">
+            <h1 style="color: {{ theme.colors.white }}; margin: 0; font-size: 24px;">Waafir</h1>
         </div>
         <div class="content">
+            <h2 style="color: {{ theme.colors.primary }}; margin-bottom: 20px; font-size: 20px;">New Document Version Available</h2>
             <p>Hello {{ request.requested_by.get_full_name }},</p>
             
             <p>A new version of the document you requested has been uploaded to the transaction dataroom.</p>

@@ -22,6 +22,7 @@ import logging
 from django.http import JsonResponse
 from core.utils.s3_utils import upload_dataroom_file_to_s3
 from core.utils.document_utils import get_mime_type_from_file
+from core.utils.theme import get_theme_context
 
 logger = logging.getLogger(__name__)
 
@@ -39,12 +40,16 @@ def request_document_version(request, pk):
         
         # Validate user is an investor with access to this transaction
         if not is_investor(request.user):
+            if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'error': 'Only investors can request document versions.'}, status=403)
             messages.error(request, 'Only investors can request document versions.')
             return redirect('investor-transaction-detail', pk=transaction.pk)
             
         # Get the active business profile from session
         active_profile_id = request.session.get('active_business_profile_id')
         if not active_profile_id:
+            if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'error': 'No active business profile selected.'}, status=400)
             messages.error(request, 'No active business profile selected.')
             return redirect('investor-transaction-detail', pk=transaction.pk)
             
@@ -54,6 +59,8 @@ def request_document_version(request, pk):
                 user=request.user
             )
         except UserBusinessProfile.DoesNotExist:
+            if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'error': 'Invalid business profile selected.'}, status=400)
             messages.error(request, 'Invalid business profile selected.')
             return redirect('investor-transaction-detail', pk=transaction.pk)
             
@@ -64,11 +71,15 @@ def request_document_version(request, pk):
         ).first()
         
         if not transaction_access:
+            if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'error': 'You do not have access to this transaction.'}, status=403)
             messages.error(request, 'You do not have access to this transaction.')
             return redirect('investor-transaction-detail', pk=transaction.pk)
         
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
+            if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'error': 'Cannot request document versions from completed transactions.'}, status=400)
             messages.error(request, 'Cannot request document versions from completed transactions.')
             return redirect('investor-transaction-detail', pk=transaction.pk)
         
@@ -78,6 +89,8 @@ def request_document_version(request, pk):
         notes = request.POST.get('notes', '')
         
         if not document_id or not reason:
+            if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'error': 'Document ID and reason are required.'}, status=400)
             messages.error(request, 'Document ID and reason are required.')
             return redirect('investor-transaction-detail', pk=transaction.pk)
             
@@ -89,6 +102,8 @@ def request_document_version(request, pk):
                 is_latest=True
             )
         except TransactionDocument.DoesNotExist:
+            if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'error': 'Document not found in this transaction.'}, status=404)
             messages.error(request, 'Document not found in this transaction.')
             return redirect('investor-transaction-detail', pk=transaction.pk)
             
@@ -112,9 +127,6 @@ def request_document_version(request, pk):
                 })
             )
             
-            # Import theme context
-            from ..utils.theme import get_theme_context
-            
             context = {
                 'transaction': transaction,
                 'document': transaction_document.document,
@@ -123,10 +135,8 @@ def request_document_version(request, pk):
                 'reason': reason,
                 'notes': notes,
                 'document_url': document_url,
-                'url': request.build_absolute_uri(
-                    reverse('transaction-detail', kwargs={'pk': transaction.pk})
-                ),
-                **get_theme_context()  # Include theme colors
+                'url': request.build_absolute_uri(reverse('transaction-detail', kwargs={'pk': transaction.pk})),
+                **get_theme_context()
             }
             
             subject = f"New document version requested - {transaction.startup.company_name}"
@@ -143,14 +153,43 @@ def request_document_version(request, pk):
         except Exception as e:
             logger.error(f"Error sending document version request email: {str(e)}")
             # Continue even if email fails
-            
-        messages.success(request, 'Document version request submitted successfully.')
-        return redirect('investor-transaction-detail', pk=transaction.pk)
+        
+        success_message = f'Your request for a new version of "{transaction_document.document.document_name}" has been submitted.'
+        
+        # Return appropriate response based on request type
+        if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'success': True, 
+                'message': success_message,
+                'document_name': transaction_document.document.document_name
+            })
+        
+        messages.success(request, success_message)
+        
+        # Preserve folder context when redirecting
+        folder_param = request.GET.get('folder')
+        redirect_url = reverse('investor-transaction-detail', kwargs={'pk': transaction.pk})
+        if folder_param:
+            redirect_url += f'?folder={folder_param}'
+        
+        return redirect(redirect_url)
         
     except Exception as e:
         logger.exception(f"Error requesting document version: {str(e)}")
-        messages.error(request, 'An error occurred while processing your request.')
-        return redirect('investor-transaction-detail', pk=transaction.pk)
+        error_message = 'An error occurred while processing your request.'
+        
+        if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'success': False, 'error': error_message}, status=500)
+        
+        messages.error(request, error_message)
+        
+        # Preserve folder context when redirecting
+        folder_param = request.GET.get('folder')
+        redirect_url = reverse('investor-transaction-detail', kwargs={'pk': transaction.pk})
+        if folder_param:
+            redirect_url += f'?folder={folder_param}'
+            
+        return redirect(redirect_url)
 
 @login_required
 @require_POST
@@ -183,7 +222,8 @@ def approve_document_version_request(request, request_id):
                 'request': version_request,
                 'url': request.build_absolute_uri(
                     reverse('investor-transaction-detail', kwargs={'pk': version_request.transaction.pk})
-                )
+                ),
+                **get_theme_context()  # Include theme colors
             }
             
             subject = f"Document version request approved - {version_request.transaction.startup.company_name}"
@@ -246,7 +286,8 @@ def reject_document_version_request(request, request_id):
                 'rejection_reason': rejection_reason,
                 'url': request.build_absolute_uri(
                     reverse('investor-transaction-detail', kwargs={'pk': version_request.transaction.pk})
-                )
+                ),
+                **get_theme_context()  # Include theme colors
             }
             
             subject = f"Document version request rejected - {version_request.transaction.startup.company_name}"
@@ -431,7 +472,8 @@ def upload_new_version_for_request(request, request_id):
                 'transaction': transaction,
                 'url': request.build_absolute_uri(
                     reverse('investor-transaction-detail', kwargs={'pk': transaction.pk})
-                )
+                ),
+                **get_theme_context()  # Include theme colors
             }
             
             subject = f"New document version uploaded - {transaction.startup.company_name}"

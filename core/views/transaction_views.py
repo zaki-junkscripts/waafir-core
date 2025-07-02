@@ -48,6 +48,7 @@ from core.utils.ip_utils import get_client_ip
 from django.core.cache import cache
 import requests
 from ..utils.excel_watermark_utils import process_excel_with_watermark
+from core.utils.bulk_permission_manager import BulkPermissionManager
 from django.contrib.contenttypes.models import ContentType
 from auditlog.models import LogEntry
 
@@ -279,20 +280,13 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     def list(self, request, *args, **kwargs):
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             transactions = self.get_queryset()
-            # Debug printing
-            print(f"\nDEBUG: User email: {request.user.email}")
-            print(f"DEBUG: Number of transactions found: {transactions.count()}")
-            print("DEBUG: Transactions:")
-            for transaction in transactions:
-                print(f"DEBUG: Transaction {transaction.id}: Startup={transaction.startup.company_name if transaction.startup else 'None'}, "
-                      f"Type={transaction.get_transaction_type_display()}, Status={transaction.get_status_display()}")
-            
+
             context = {
                 'transactions': transactions,
                 'page_title': 'Transactions',
                 'menu_active': 'transactions'
             }
-            print(f"DEBUG: Context being passed to template: {context}")
+
             return render(request, self.list_template_name, context)
         return super().list(request, *args, **kwargs)
     
@@ -442,9 +436,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         document_ids = request.POST.getlist('document_ids')
         current_folder = request.POST.get('current_folder')
         
-        # Debug information
-        logger.info(f"Adding documents to transaction {pk}. Selected document IDs: {document_ids}")
-        logger.info(f"Current folder: {current_folder}")
         
         if not document_ids:
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
@@ -617,13 +608,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         """Upload new files to dataroom and add them to transaction"""
         transaction = self.get_object()
         
-        # Debug logging
-        logger.info(f"upload_documents called for transaction {pk}")
-        logger.info(f"Request method: {request.method}")
-        logger.info(f"Content type: {request.content_type}")
-        logger.info(f"POST data: {request.POST}")
-        logger.info(f"FILES data: {request.FILES}")
-        
+
         # Check if user can manage transaction documents (owners, admins, editors)
         if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
@@ -642,8 +627,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         target_folder_id = request.POST.get('target_folder', '')
         target_folder = None
         
-        logger.info(f"Target folder ID: {target_folder_id}")
-        
         if target_folder_id:
             try:
                 target_folder = Document.objects.get(
@@ -651,7 +634,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     is_folder=True,
                     dataroom__business_profile=transaction.startup
                 )
-                logger.info(f"Found target folder: {target_folder.document_name}")
             except Document.DoesNotExist:
                 logger.error(f"Target folder {target_folder_id} not found")
                 if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
@@ -662,12 +644,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         # Handle uploaded files
         files = request.FILES.getlist('files')
         
-        logger.info(f"Number of files: {len(files)}")
-        for file in files:
-            logger.info(f"File: {file.name}, Size: {file.size}")
-        
         if not files:
-            logger.warning("No files found in the request")
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'No files were uploaded.')
                 return redirect('transaction-detail', pk=transaction.pk)
@@ -759,7 +736,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     )
                     
                     added_count += 1
-                    logger.info(f"Successfully uploaded and added document: {file.name}")
                 except Exception as e:
                     logger.error(f"Error processing document version for {file.name}: {str(e)}", exc_info=True)
                     # If an error occurs with the version, delete the document to avoid orphaned records
@@ -769,8 +745,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                         pass
             except Exception as e:
                 logger.error(f"Error processing file {file.name}: {str(e)}")
-        
-        logger.info(f"Total files added: {added_count}")
+
         
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             if added_count > 0:
@@ -840,20 +815,14 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['get'])
     def preview_document(self, request, pk=None, document_id=None):
         """Preview a document from a transaction context"""
-        logger.info(f"TransactionViewSet.preview_document called with pk={pk}, document_id={document_id}")
         
         try:
-            # Log request information
-            logger.info(f"Request user: {request.user.email}, User ID: {request.user.id}")
-            logger.info(f"Document ID (raw): {document_id}, Type: {type(document_id)}")
-            
             # Ensure document_id is a valid UUID
             try:
                 # If it's a string, try to convert it to UUID
                 if isinstance(document_id, str):
                     import uuid
                     document_id = uuid.UUID(document_id)
-                    logger.info(f"Converted string document_id to UUID: {document_id}")
                 # If it's already a UUID object, use it as is
             except (ValueError, TypeError, AttributeError) as e:
                 logger.error(f"Invalid document_id format: {document_id}, Error: {str(e)}")
@@ -861,7 +830,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 return redirect('transaction-detail', pk=pk)
             
             transaction = self.get_object()
-            logger.info(f"Transaction found: {transaction.id}, Owner: {transaction.owner.email}")
             
             # Check if user has access to the transaction
             has_access = False
@@ -869,12 +837,10 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             # User is transaction owner
             if transaction.owner == request.user:
                 has_access = True
-                logger.info(f"User has access as transaction owner")
             
             # User has transaction access through business profile
             if not has_access:
                 user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-                logger.info(f"Checking business profile access: {user_business_profile}")
                 
                 if user_business_profile and user_business_profile.business_profile:
                     access_exists = TransactionAccess.objects.filter(
@@ -886,11 +852,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     
                     if access_exists:
                         has_access = True
-                        logger.info(f"User has access through business profile")
-                    else:
-                        logger.info(f"No business profile access found")
-                else:
-                    logger.info(f"User has no business profile")
             
             if not has_access:
                 logger.warning(f"Access denied for user {request.user.id} to transaction {transaction.id}")
@@ -899,22 +860,10 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             
             # Check if document exists in transaction
             try:
-                logger.info(f"Looking for document {document_id} in transaction {transaction.id}")
                 transaction_document = TransactionDocument.objects.get(
                     transaction=transaction,
                     document_id=document_id
                 )
-                # Log document attributes for debugging
-                from core.models import Document
-                try:
-                    doc = Document.objects.get(id=document_id)
-                    logger.info(f"Document exists with name: {doc.document_name}")
-                    logger.info(f"Document direct query attributes: {doc.__dict__}")
-                except Document.DoesNotExist:
-                    logger.error(f"Document with ID {document_id} does not exist in Document model")
-                except Exception as e:
-                    logger.error(f"Error looking up document directly: {str(e)}")
-                    
             except TransactionDocument.DoesNotExist:
                 logger.error(f"Document {document_id} not found in transaction {transaction.id}")
                 messages.error(request, 'Document not found in this transaction.')
@@ -925,7 +874,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 return redirect('transaction-detail', pk=transaction.pk)
             
             # Redirect to the document preview view with specific version in URL
-            logger.info(f"Redirecting to document preview with specific version {transaction_document.version}")
             try:
                 # First, set the transaction_document attribute on the request (as backup)
                 request.transaction_document = transaction_document
@@ -935,7 +883,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 preview_url = reverse('document_preview', kwargs={'document_id': document_id})
                 preview_url = f"{preview_url}?version={transaction_document.version}&from_transaction={transaction.id}"
                 
-                logger.info(f"Redirecting to URL: {preview_url}")
                 return redirect(preview_url)
             except Exception as e:
                 logger.exception(f"Error creating preview URL: {str(e)}")
@@ -1434,6 +1381,471 @@ The Waafir Team
                 messages.error(request, 'Document not found in this transaction.')
                 return redirect('transaction-detail', pk=transaction.pk)
             return Response({'error': 'Document not found in this transaction'}, status=status.HTTP_404_NOT_FOUND)
+
+    # NEW PERMISSION MANAGEMENT ENDPOINTS
+    @action(detail=True, methods=['get'], url_path='permissions/investors')
+    def get_investor_permissions(self, request, pk=None):
+        """Get all investors with their permission status and custom labels"""
+        transaction = self.get_object()
+        # Check permission (only transaction owner and admins)
+        if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        
+        try:
+            investors_data = []
+            for access in transaction.access_permissions.filter(invitation_accepted=True):
+                investors_data.append({
+                    'id': access.id,
+                    'investor_id': access.investor.id,
+                    'company_name': access.investor.company_name,
+                    'owner_name': access.investor.owner.get_full_name(),
+                    'email': access.investor.owner.email,
+                    'has_custom_permissions': access.has_custom_document_permissions(),
+                    'transaction_permissions': {
+                        'can_view': True,  # Always true
+                        'can_download': access.can_download,
+                        'can_edit': access.can_edit
+                    }
+                })
+            
+            return Response({
+                'success': True,
+                'investors': investors_data,
+                'total_count': len(investors_data)
+            })
+            
+        except Exception as e:
+            logger.exception(f"Error getting investor permissions: {str(e)}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['post'], url_path='permissions/set')
+    def set_permissions(self, request, pk=None):
+        """Set permissions for investor at transaction/folder/file level"""
+        transaction = self.get_object()
+        
+        # Check permission (only transaction owner and admins)
+        if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            return Response({'error': 'Cannot modify permissions for completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
+        try:
+            investor_access_id = request.data.get('investor_access_id')
+            document_id = request.data.get('document_id')  # None for transaction level
+            permissions = request.data.get('permissions', {})
+            
+            if not investor_access_id:
+                return Response({'error': 'investor_access_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Get transaction access
+            try:
+                access = TransactionAccess.objects.get(
+                    id=investor_access_id,
+                    transaction=transaction,
+                    invitation_accepted=True
+                )
+            except TransactionAccess.DoesNotExist:
+                return Response({'error': 'Investor access not found'}, status=status.HTTP_404_NOT_FOUND)
+            
+            if document_id is None:
+                # Transaction-level permissions
+                if 'can_download' in permissions:
+                    access.can_download = permissions['can_download']
+                if 'can_edit' in permissions:
+                    access.can_edit = permissions['can_edit']
+                access.save()
+                
+                # Clean up any custom document permissions that now match the new defaults
+                cleaned_count = access.cleanup_redundant_custom_permissions()
+                
+                # Send notification email
+                self._send_permission_change_email(access, 'transaction', permissions)
+                
+                message = 'Transaction-level permissions updated successfully'
+                if cleaned_count > 0:
+                    message += f' and {cleaned_count} redundant custom permissions were removed'
+                
+                return Response({
+                    'success': True,
+                    'message': message,
+                    'level': 'transaction',
+                    'cleaned_custom_permissions': cleaned_count
+                })
+                
+            else:
+                # Document/folder-level permissions
+                try:
+                    document = Document.objects.get(
+                        id=document_id, 
+                        dataroom__business_profile=transaction.startup
+                    )
+                except Document.DoesNotExist:
+                    return Response({'error': 'Document not found'}, status=status.HTTP_404_NOT_FOUND)
+                
+                # Validate document is in transaction
+                if not TransactionDocument.objects.filter(
+                    transaction=transaction,
+                    document=document
+                ).exists():
+                    return Response({'error': 'Document not found in this transaction'}, status=status.HTTP_404_NOT_FOUND)
+                
+                
+                # Handle folder vs document permissions differently
+                if document.is_folder:
+                    
+                    # Import here for both branches to use
+                    from core.models.transaction.transaction_investor_document_permission import TransactionInvestorDocumentPermission
+                    
+                    # For folders, use the cascading logic exclusively
+                    if not permissions:
+                        # Reset folder to inherit - remove any custom permissions
+                        deleted_folder = TransactionInvestorDocumentPermission.objects.filter(
+                            transaction=transaction,
+                            investor_access=access,
+                            document=document
+                        ).delete()
+                        
+                        # Also remove any descendant custom permissions so they inherit from transaction
+                        descendant_ids = document.get_descendant_ids()
+                        if descendant_ids:
+                            deleted_descendants = TransactionInvestorDocumentPermission.objects.filter(
+                                transaction=transaction,
+                                investor_access=access,
+                                document_id__in=descendant_ids
+                            ).delete()
+                        
+                        perm = None
+                    else:
+                        try:
+                            # Apply folder permissions to entire hierarchy
+                            access.apply_folder_permissions_to_hierarchy(document, permissions, request.user)
+                            
+                            # Invalidate permission caches for all descendants to ensure immediate effect
+                            descendant_ids = document.get_descendant_ids()
+                            from django.core.cache import cache
+                            cache_keys_to_invalidate = []
+                            for desc_id in descendant_ids:
+                                cache_keys_to_invalidate.append(f"perm:{transaction.id}:{access.id}:{desc_id}")
+                            if cache_keys_to_invalidate:
+                                cache.delete_many(cache_keys_to_invalidate)
+                            
+                            # Query the result to verify it was saved
+                            perm = TransactionInvestorDocumentPermission.objects.filter(
+                                transaction=transaction,
+                                investor_access=access,
+                                document=document
+                            ).first()
+                            
+                            if not perm:
+                                logger.error(f"No permission record found after apply_folder_permissions_to_hierarchy")
+                                
+                        except Exception as e:
+                            logger.error(f"Error in apply_folder_permissions_to_hierarchy: {str(e)}")
+                            raise
+                else:
+                    # For regular documents, use the standard document permission logic
+                    if not permissions:
+                        # Remove any existing custom permissions for this document
+                        from core.models.transaction.transaction_investor_document_permission import TransactionInvestorDocumentPermission
+                        TransactionInvestorDocumentPermission.objects.filter(
+                            transaction=transaction,
+                            investor_access=access,
+                            document=document
+                        ).delete()
+                        perm = None
+                    else:
+                        perm = access.set_document_permission(document, permissions, request.user)
+                
+                # Send notification email
+                self._send_permission_change_email(access, document.document_name, permissions)
+                
+                return Response({
+                    'success': True,
+                    'message': f'Permissions updated for {document.document_name}',
+                    'level': 'folder' if document.is_folder else 'document',
+                    'document_name': document.document_name
+                })
+                
+        except Exception as e:
+            logger.exception(f"Error setting permissions: {str(e)}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['get'], url_path='permissions/document/(?P<document_id>[^/.]+)')
+    def get_document_permissions(self, request, pk=None, document_id=None):
+        """
+        Get all investor permissions for a specific document.
+        
+        IMPORTANT: This uses a hierarchical inheritance model for permissions where:
+        1. Documents inherit permissions from their parent folders
+        2. Child documents don't have their own database records unless explicitly overridden
+        3. The get_effective_document_permissions() method traverses up the hierarchy
+           to find applicable permissions from folders/ancestors
+        
+        This explains why direct database queries for child documents might show no records,
+        even though permissions are correctly applied through inheritance.
+        """
+        transaction = self.get_object()
+        
+        # Check permission
+        if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        
+        try:
+            document = Document.objects.get(
+                id=document_id, 
+                dataroom__business_profile=transaction.startup
+            )
+        except Document.DoesNotExist:
+            return Response({'error': 'Document not found'}, status=status.HTTP_404_NOT_FOUND)
+        
+        # Validate document is in transaction
+        if not TransactionDocument.objects.filter(
+            transaction=transaction,
+            document=document
+        ).exists():
+            return Response({'error': 'Document not found in this transaction'}, status=status.HTTP_404_NOT_FOUND)
+        
+        try:
+            permissions_data = []
+            for access in transaction.access_permissions.filter(invitation_accepted=True):
+                # This uses inheritance - permissions don't need direct database records for each document
+                effective_perms = access.get_effective_document_permissions(document)
+                if effective_perms:  # Only include if document is accessible
+                    permissions_data.append({
+                        'investor_id': access.investor.id,
+                        'investor_access_id': access.id,
+                        'company_name': access.investor.company_name,
+                        'owner_name': access.investor.owner.get_full_name(),
+                        'email': access.investor.owner.email,
+                        'permissions': effective_perms
+                    })
+            
+            # Add information about inheritance to help debug permission issues
+            parent_info = None
+            if document.parent:
+                parent_info = {
+                    'id': str(document.parent.id),
+                    'name': document.parent.document_name
+                }
+            
+            return Response({
+                'success': True,
+                'document': {
+                    'id': document.id,
+                    'name': document.document_name,
+                    'is_folder': document.is_folder,
+                    'parent': parent_info
+                },
+                'investor_permissions': permissions_data,
+                'total_count': len(permissions_data),
+                'note': 'Permissions may be inherited from parent folders - database records not required for every document'
+            })
+            
+        except Exception as e:
+            logger.exception(f"Error getting document permissions: {str(e)}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['get'], url_path='permissions/folder/(?P<folder_id>[^/.]+)/child-count')
+    def get_folder_child_count(self, request, pk=None, folder_id=None):
+        """
+        Get the count of child documents in a folder for permission cascading display.
+        """
+        try:
+            transaction = self.get_object()
+            
+            # Verify user access
+            if not transaction.can_user_access(request.user):
+                return Response({'error': 'Access denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            # Get the folder document
+            try:
+                folder = Document.objects.get(
+                    id=folder_id,
+                    dataroom__business_profile=transaction.startup
+                )
+            except Document.DoesNotExist:
+                return Response({'error': 'Folder not found'}, status=status.HTTP_404_NOT_FOUND)
+            
+            if not folder.is_folder:
+                return Response({'error': 'Document is not a folder'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Get child document IDs
+            child_ids = folder.get_descendant_ids()
+            
+            # Filter to only include documents that are in this transaction
+            from core.models.transaction.transaction_document import TransactionDocument
+            transaction_doc_ids = TransactionDocument.objects.filter(
+                transaction=transaction,
+                document_id__in=child_ids
+            ).values_list('document_id', flat=True)
+            
+            return Response({
+                'success': True,
+                'folder_id': str(folder.id),
+                'folder_name': folder.document_name,
+                'child_count': len(transaction_doc_ids),
+                'total_descendants': len(child_ids)
+            })
+            
+        except Exception as e:
+            logger.exception(f"Error getting folder child count: {str(e)}")
+            return Response({'error': 'Internal server error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['get'], url_path='permissions/folder')
+    def get_folder_permissions(self, request, pk=None):
+        """
+        Get permissions for all files in the transaction, optimized for folder management.
+        Now using the bulk permission manager for better performance.
+        """
+        try:
+            transaction = self.get_object()
+            
+            # Verify user access
+            if not transaction.can_user_access(request.user):
+                return Response({'error': 'Access denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            # Get the folder ID from query params (None = root level)
+            folder_id = request.query_params.get('folder_id')
+            
+            # Use the optimized bulk permission manager
+            permission_manager = BulkPermissionManager(transaction)
+            folder_perms = permission_manager.get_folder_permissions(folder_id)
+            
+            # Organize by investor for the frontend
+            permissions_by_investor = {}
+            for doc_id, doc_data in folder_perms.items():
+                perms = doc_data.get('permissions', {})
+                for access_id, access_perms in perms.items():
+                    investor_name = access_perms.get('investor_company', 'Unknown Investor')
+                    
+                    if investor_name not in permissions_by_investor:
+                        permissions_by_investor[investor_name] = {
+                            'documents': {}
+                        }
+                    
+                    permissions_by_investor[investor_name]['documents'][doc_id] = doc_data
+            
+            return Response({
+                'success': True,
+                'permissions_by_investor': permissions_by_investor,
+                'folder_id': folder_id
+            })
+            
+        except Exception as e:
+            logger.exception(f"Error getting folder permissions: {str(e)}")
+            return Response({'error': 'Internal server error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['post'], url_path='permissions/bulk-set')
+    def set_bulk_permissions(self, request, pk=None):
+        """Update permissions for multiple documents efficiently"""
+        transaction = self.get_object()
+        
+        # Check permission
+        if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+        
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            return Response({'error': 'Cannot modify permissions for completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+        
+        try:
+            investor_access_id = request.data.get('investor_access_id')
+            document_ids = request.data.get('document_ids', [])
+            permissions = request.data.get('permissions', {})
+            
+            if not investor_access_id or not document_ids or not permissions:
+                return Response({
+                    'error': 'investor_access_id, document_ids, and permissions are required'
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Get transaction access
+            try:
+                access = TransactionAccess.objects.get(
+                    id=investor_access_id,
+                    transaction=transaction,
+                    invitation_accepted=True
+                )
+            except TransactionAccess.DoesNotExist:
+                return Response({'error': 'Investor access not found'}, status=status.HTTP_404_NOT_FOUND)
+            
+            # Use bulk permission manager
+            from core.utils.bulk_permission_manager import BulkPermissionManager
+            permission_manager = BulkPermissionManager(transaction, access)
+            
+            result = permission_manager.set_bulk_permissions(document_ids, permissions, request.user)
+            
+            if result['success']:
+                # Send notification email for bulk changes
+                self._send_permission_change_email(
+                    access, 
+                    f"{result['processed']} documents", 
+                    permissions
+                )
+                
+                return Response({
+                    'success': True,
+                    'message': f"Bulk permissions updated for {result['processed']} documents",
+                    'processed': result['processed'],
+                    'errors': result['errors'],
+                    'total': result['total']
+                })
+            else:
+                return Response({
+                    'success': False,
+                    'error': result.get('error', 'Unknown error occurred')
+                }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                
+        except Exception as e:
+            logger.exception(f"Error setting bulk permissions: {str(e)}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    def _send_permission_change_email(self, access, item_name, permissions):
+        """Send email notification about permission changes"""
+        try:
+            from django.core.mail import send_mail
+            from django.conf import settings
+            from django.urls import reverse
+            
+            context = {
+                'investor_name': access.investor.owner.get_full_name(),
+                'company_name': access.investor.company_name,
+                'transaction_name': str(access.transaction),
+                'item_name': item_name,
+                'permissions': permissions,
+                'startup_name': access.transaction.startup.company_name,
+            }
+            
+            subject = f"Permission Update - {access.transaction.startup.company_name}"
+            
+            # For now, send a simple email. We'll create proper templates later
+            message = f"""
+Dear {context['investor_name']},
+
+Your permissions for the transaction with {context['startup_name']} have been updated.
+
+Updated Item: {context['item_name']}
+Permissions: {', '.join([f"{k}: {'Yes' if v else 'No'}" for k, v in permissions.items()])}
+
+You can access the transaction from your dashboard.
+
+Best regards,
+{context['startup_name']} Team
+            """
+            
+            send_mail(
+                subject=subject,
+                message=message,
+                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@waafir.com'),
+                recipient_list=[access.investor.owner.email],
+                fail_silently=True  # Don't fail the main operation if email fails
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to send permission change email: {str(e)}")
+            # Don't raise exception - email failure shouldn't break permission changes
+
 
 class TransactionForm(forms.ModelForm):
     class Meta:
@@ -1958,6 +2370,23 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                         breadcrumbs.insert(0, folder)
                         folder = folder.parent
 
+                # Helper function to add permissions to documents
+                def add_permissions_to_documents(docs, transaction_access):
+                    """Add effective permissions to each document"""
+                    enhanced_docs = []
+                    for doc in docs:
+                        # Get effective permissions for this document
+                        if transaction_access:
+                            effective_perms = transaction_access.get_effective_document_permissions(doc.document)
+                        else:
+                            effective_perms = None
+                        
+                        # Add permissions as an attribute to the document object
+                        doc.effective_permissions = effective_perms
+                        enhanced_docs.append(doc)
+                    
+                    return enhanced_docs
+
                 # --- Enhanced Recursive Search Helper with Path Information ---
                 def recursive_transaction_docs_with_paths(transaction_docs, parent_folder, query):
                     results = []
@@ -2006,7 +2435,11 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                             x.document.document_name.lower()
                         )
                     )
-                    paginator = Paginator(search_results, 10)
+                    
+                    # Add permissions to search results
+                    search_results_with_perms = add_permissions_to_documents(search_results, transaction_access)
+                    
+                    paginator = Paginator(search_results_with_perms, 10)
                     page_number = request.GET.get('page')
                     try:
                         page_obj = paginator.page(page_number)
@@ -2035,11 +2468,14 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                         is_latest=True,  # Only get latest versions
                         document__parent=current_folder  # Filter by current folder
                     ).select_related('document').order_by('document__is_folder', 'document__document_name')
-
+                    
+                    # Add permissions to documents
+                    documents_with_perms = add_permissions_to_documents(documents, transaction_access)
+                    
                     context = {
                         'transaction': instance,
                         'access': transaction_access,
-                        'root_documents': documents,
+                        'root_documents': documents_with_perms,
                         'current_folder': current_folder,
                         'breadcrumbs': breadcrumbs,
                         'investor_kyc_complete': request.user.has_completed_kyc,
@@ -2049,6 +2485,7 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                         'is_search': False,
                         'q': q,
                         'page_obj': page_obj,
+
                     }
 
                 return render(request, self.template_name, context)
@@ -2068,20 +2505,14 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         """Preview a document from an investor transaction context"""
         import logging
         logger = logging.getLogger(__name__)
-        logger.info(f"InvestorTransactionViewSet.preview_document called with pk={pk}, document_id={document_id}")
         
         try:
-            # Log request information
-            logger.info(f"Request user: {request.user.email}, User ID: {request.user.id}")
-            logger.info(f"Document ID (raw): {document_id}, Type: {type(document_id)}")
-            
             # Ensure document_id is a valid UUID
             try:
                 # If it's a string, try to convert it to UUID
                 if isinstance(document_id, str):
                     import uuid
                     document_id = uuid.UUID(document_id)
-                    logger.info(f"Converted string document_id to UUID: {document_id}")
                 # If it's already a UUID object, use it as is
             except (ValueError, TypeError, AttributeError) as e:
                 logger.error(f"Invalid document_id format: {document_id}, Error: {str(e)}")
@@ -2089,7 +2520,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 return redirect('investor-transaction-detail', pk=pk)
             
             transaction = self.get_object()
-            logger.info(f"Transaction found: {transaction.id}, Owner: {transaction.owner.email}")
             
             # Check if user has access to the transaction as an investor
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
@@ -2112,15 +2542,10 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             
             # Check if document exists in transaction
             try:
-                logger.info(f"Looking for document {document_id} in transaction {transaction.id}")
                 transaction_document = TransactionDocument.objects.get(
                     transaction=transaction,
                     document_id=document_id
                 )
-                logger.info(f"Transaction document found: {transaction_document.id}, Document: {transaction_document.document.id}")
-                logger.info(f"Document name: {transaction_document.document.document_name}, Type: {transaction_document.document.document_type}")
-                logger.info(f"Document version in transaction: {transaction_document.version}")
-                    
             except TransactionDocument.DoesNotExist:
                 logger.error(f"Document {document_id} not found in transaction {transaction.id}")
                 messages.error(request, 'Document not found in this transaction.')
@@ -2131,7 +2556,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Redirect to the document preview view with specific version in URL
-            logger.info(f"Redirecting to document preview with specific version {transaction_document.version}")
             try:
                 # First, set the transaction_document attribute on the request (as backup)
                 request.transaction_document = transaction_document
@@ -2141,7 +2565,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 preview_url = reverse('document_preview', kwargs={'document_id': document_id})
                 preview_url = f"{preview_url}?version={transaction_document.version}&from_transaction={transaction.id}"
                 
-                logger.info(f"Redirecting to URL: {preview_url}")
                 return redirect(preview_url)
             except Exception as e:
                 logger.exception(f"Error creating preview URL: {str(e)}")
@@ -2158,12 +2581,12 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         """Download a document from an investor transaction context"""
         import logging
         logger = logging.getLogger(__name__)
-        logger.info(f"InvestorTransactionViewSet.download_document called with pk={pk}, document_id={document_id}")
         
+        logger.info(f"----->>> DD Downloading document {document_id} for transaction {pk}")
         try:
             transaction = self.get_object()
             
-            # Check if user has access to the transaction as an investor with download permissions
+            # Check if user has access to the transaction as an investor
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile:
                 messages.error(request, 'You need a business profile to access this transaction.')
@@ -2172,12 +2595,11 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             transaction_access = TransactionAccess.objects.filter(
                 transaction=transaction,
                 investor=user_business_profile.business_profile,
-                can_download=True,
                 invitation_accepted=True
             ).first()
-            
+            logger.info(f"----->>> DD Transaction access: {transaction_access}")
             if not transaction_access:
-                messages.error(request, 'You do not have permission to download documents from this transaction.')
+                messages.error(request, 'You do not have access to this transaction.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Get the document through transaction
@@ -2189,6 +2611,13 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 document = transaction_document.document
             except TransactionDocument.DoesNotExist:
                 messages.error(request, 'Document not found in this transaction.')
+                return redirect('investor-transaction-detail', pk=transaction.pk)
+            
+            # Check granular permissions for this specific document
+            effective_permissions = transaction_access.get_effective_document_permissions(document)
+            if not effective_permissions or not effective_permissions.get('can_download', False):
+                logger.warning(f"Download permission denied for user {request.user.id} on document {document_id} in transaction {transaction.id}")
+                messages.error(request, 'You do not have permission to download this document.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             
@@ -2204,7 +2633,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 # Get the specific version of the document from the transaction
                 version_to_use = transaction_document.version
                 document_version = document.versions.filter(version_number=version_to_use).first()
-                logger.info(f"Using document version {version_to_use} for document {document_id}")
                 
                 if not document_version:
                     logger.error(f"Document version {version_to_use} not found for document {document_id}")
@@ -2213,7 +2641,7 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 
                 # Check if document type supports watermarking
                 view_as_pdf = can_be_converted_to_pdf(document.document_type)
-                
+                print(view_as_pdf, "view_as_pdf")
                 if view_as_pdf:
                     if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
                         watermarked_content, watermarked_url, watermark_success, watermark_error = process_excel_with_watermark(file_content, user_info)
@@ -2269,7 +2697,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                         content_disposition='attachment'  # Force download instead of display
                     )
                     if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
-                        logger.info(f"Excel document {document_id} - generating secure absolute URL")
                         response = requests.get(result)
                     
                         if response.status_code != 200:
