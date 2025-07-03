@@ -1466,7 +1466,7 @@ The Waafir Team
                 # Create LogEntry for transaction-level permission changes
                 LogEntry.objects.create(
                     actor=request.user,
-                    action=2,  # Update action
+                    action=3,  # Update action
                     content_type=ContentType.objects.get_for_model(TransactionAccess),
                     object_id=str(access.id),
                     object_repr=f"""
@@ -1591,7 +1591,7 @@ The Waafir Team
 
                 LogEntry.objects.create(
                     actor=request.user,
-                    action=2,  # Access action
+                    action=3,  # Access action
                     content_type=ContentType.objects.get_for_model(TransactionAccess),
                     object_id=str(access.id),
                     object_repr = f"""
