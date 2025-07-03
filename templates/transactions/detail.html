@@ -2,10 +2,14 @@
 {% load static %}
 {% load humanize %}
 
-{% block title %}{{ transaction.startup.company_name }} - Transaction Details{% endblock %}
+{% block title %}{{ transaction.startup.company_name }} - Transaction Details {% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/permission-management.css' %}">
+{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
+<div class="container-fluid py-4" data-transaction-id="{{ transaction.id }}">
     <!-- Header -->
     <div class="d-flex align-items-center justify-content-between mb-4">
         <div>
@@ -193,9 +197,136 @@
         </div>
     </div>
 </div>
+
+<!-- Manage Permissions Modal -->
+<div class="modal fade" id="managePermissionsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-2">
+                <h5 class="modal-title fw-semibold">
+                    <i class="bi bi-shield-check me-2 text-primary"></i>
+                    Manage Permissions
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Investor Information -->
+                <div class="d-flex align-items-center p-3 bg-light rounded-3 mb-4">
+                    <div class="rounded-circle bg-primary bg-opacity-10 d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
+                        <i class="bi bi-person-fill text-primary fs-4"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <h6 class="mb-1 fw-bold" id="permissionInvestorName">Investor Name</h6>
+                        <div class="text-muted small">
+                            <div class="d-flex align-items-center mb-1">
+                                <i class="bi bi-building me-2"></i>
+                                <span id="permissionInvestorCompany">Company Name</span>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-envelope me-2"></i>
+                                <span id="permissionInvestorEmail">email@example.com</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-success" id="accessLevelBadge">Standard Access</span>
+                    </div>
+                </div>
+
+                <!-- Permissions Section -->
+                <div class="mb-4">
+                    <h6 class="mb-3 fw-semibold">
+                        <i class="bi bi-gear me-2 text-primary"></i>
+                        Transaction Permissions
+                    </h6>
+                    <p class="text-muted mb-4">Configure what this investor can do with documents in this transaction.</p>
+                    
+                    <!-- View Permission (Always Enabled) -->
+                    <div class="permission-item d-flex align-items-center p-3 border rounded-3 mb-3 bg-light">
+                        <div class="me-3">
+                            <div class="rounded-circle bg-success bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                                <i class="bi bi-eye-fill text-success"></i>
+                            </div>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">View Documents</div>
+                            <small class="text-muted">Can view and read all transaction documents</small>
+                        </div>
+                        <div>
+                            <span class="badge bg-success">Always Enabled</span>
+                        </div>
+                    </div>
+
+                    <!-- Download Permission -->
+                    <div class="permission-item d-flex align-items-center p-3 border rounded-3 mb-3">
+                        <div class="me-3">
+                            <div class="rounded-circle bg-info bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                                <i class="bi bi-download text-info"></i>
+                            </div>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">Download Documents</div>
+                            <small class="text-muted">Can download and save transaction documents locally</small>
+                        </div>
+                        <div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="transactionCanDownload" style="transform: scale(1.2);">
+                                <label class="form-check-label" for="transactionCanDownload"></label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Version Request Permission -->
+                    <div class="permission-item d-flex align-items-center p-3 border rounded-3 mb-3">
+                        <div class="me-3">
+                            <div class="rounded-circle bg-warning bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                                <i class="bi bi-arrow-up-circle text-warning"></i>
+                            </div>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">Request Document Updates</div>
+                            <small class="text-muted">Can request new versions or updates to existing documents</small>
+                        </div>
+                        <div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="transactionCanEdit" style="transform: scale(1.2);">
+                                <label class="form-check-label" for="transactionCanEdit"></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Help Section -->
+                <div class="alert alert-info border-0">
+                    <div class="d-flex">
+                        <i class="bi bi-info-circle-fill me-3 mt-1 text-info"></i>
+                        <div>
+                            <strong>How it works:</strong>
+                            <ul class="mb-0 mt-2 small">
+                                <li>View access is automatically granted to all invited investors</li>
+                                <li>Download permission controls whether investors can save files locally</li>
+                                <li>Version request permission allows investors to ask for document updates</li>
+                                <li>Changes take effect immediately after saving</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle me-2"></i>Cancel
+                </button>
+                <button type="button" class="btn btn-primary px-4" id="updateTransactionPermissions">
+                    <i class="bi bi-check-circle me-2"></i>Save Permissions
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/permission-management.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize tooltips
@@ -235,6 +366,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                  style="cursor: pointer;">
                                 <strong>${investor.owner_name}</strong>
                                 <small class="d-block text-muted">${investor.company_name}</small>
+                                <small class="d-block text-muted">${investor.email}</small>
                             </div>
                         `).join('');
                         investorResults.classList.remove('d-none');
@@ -344,6 +476,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.invitations && data.invitations.length > 0) {
                     console.log('Updating invitations list with:', data.invitations);
                     updateInvitationsList(data.invitations);
+                    updateBadgeCounts(data.invitations.length);
                 }
                 
                 // Close modal and reset form
@@ -512,7 +645,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             </div>
                             <div class="permission-item ${invitation.can_edit ? 'text-success' : 'text-muted'}">
                                 <i class="bi ${invitation.can_edit ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
-                                Upload new versions
+                                Request new versions
                             </div>
                         </div>
                     </td>
@@ -533,6 +666,79 @@ document.addEventListener('DOMContentLoaded', function() {
             if (pendingCount) {
                 const currentCount = parseInt(pendingCount.textContent) || 0;
                 pendingCount.textContent = currentCount + invitations.length;
+            }
+        }
+    }
+
+    // Function to update badge counts in tabs
+    function updateBadgeCounts(newInvitationsCount) {
+        // Update pending invitations count
+        const pendingBadge = document.querySelector('#pending-tab .badge');
+        if (pendingBadge) {
+            const currentCount = parseInt(pendingBadge.textContent) || 0;
+            pendingBadge.textContent = currentCount + newInvitationsCount;
+        }
+        
+        // Find the Investor Management section and update if no tabs exist yet
+        const investorManagementSections = Array.from(document.querySelectorAll('.card-header .fw-semibold')).filter(
+            el => el.textContent.trim() === 'Investor Management'
+        );
+        
+        if (investorManagementSections.length > 0) {
+            const investorManagementCard = investorManagementSections[0].closest('.card');
+            const cardBody = investorManagementCard.querySelector('.card-body');
+            const noInvestorsMessage = cardBody.querySelector('.text-center');
+            
+            // If showing "No Investors Yet" message, we need to create the tabs structure
+            if (noInvestorsMessage && noInvestorsMessage.querySelector('h6')?.textContent.includes('No Investors Yet')) {
+                // Replace the empty state with tabs
+                cardBody.innerHTML = `
+                    <ul class="nav nav-tabs mb-3" id="invitationTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="accepted-tab" data-bs-toggle="tab" data-bs-target="#accepted-invitations" type="button" role="tab" aria-controls="accepted-invitations" aria-selected="true">
+                                Accepted
+                                <span class="badge rounded-pill bg-success text-white ms-2">0</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-invitations" type="button" role="tab" aria-controls="pending-invitations" aria-selected="false">
+                                Pending
+                                <span class="badge rounded-pill bg-warning text-dark ms-2">${newInvitationsCount}</span>
+                            </button>
+                        </li>
+                    </ul>
+                    <div class="tab-content" id="invitationTabsContent">
+                        <div class="tab-pane fade show active" id="accepted-invitations" role="tabpanel" aria-labelledby="accepted-tab">
+                            <div class="text-center py-5">
+                                <div class="mb-3">
+                                    <i class="bi bi-person-plus text-muted" style="font-size: 48px;"></i>
+                                </div>
+                                <h6 class="fw-semibold">No Active Investors</h6>
+                                <p class="text-muted mb-3">No investors have accepted invitations to this transaction yet. Start by inviting investors to give them access.</p>
+                                <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#inviteInvestorModal">
+                                    <i class="bi bi-envelope-plus me-2"></i>Invite Investor
+                                </button>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="pending-invitations" role="tabpanel" aria-labelledby="pending-tab">
+                            <div class="table-responsive">
+                                <table class="table align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Invited User</th>
+                                            <th>Company</th>
+                                            <th>Email</th>
+                                            <th>Sent At</th>
+                                            <th>Permissions</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                `;
             }
         }
     }
@@ -569,6 +775,346 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('revokeAccessForm').action = `/transactions/{{ transaction.id }}/revoke-access/${accessId}/`;
         });
     }
+
+    // PERMISSION MANAGEMENT FUNCTIONALITY
+    let currentInvestorAccess = null;
+    let currentDocuments = [];
+    let selectedDocuments = new Set();
+
+    // Permission Management Modal
+    const managePermissionsModal = document.getElementById('managePermissionsModal');
+    if (managePermissionsModal) {
+        managePermissionsModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            currentInvestorAccess = {
+                accessId: button.getAttribute('data-access-id'),
+                investorId: button.getAttribute('data-investor-id'),
+                investorName: button.getAttribute('data-investor-name'),
+                investorEmail: button.getAttribute('data-investor-email'),
+                investorCompany: button.getAttribute('data-investor-company'),
+                canDownload: button.getAttribute('data-can-download') === 'true',
+                canEdit: button.getAttribute('data-can-edit') === 'true'
+            };
+
+            // Populate investor info
+            document.getElementById('permissionInvestorName').textContent = currentInvestorAccess.investorName;
+            document.getElementById('permissionInvestorCompany').textContent = currentInvestorAccess.investorCompany;
+            document.getElementById('permissionInvestorEmail').textContent = currentInvestorAccess.investorEmail;
+
+            // Set transaction level permissions
+            document.getElementById('transactionCanDownload').checked = currentInvestorAccess.canDownload;
+            document.getElementById('transactionCanEdit').checked = currentInvestorAccess.canEdit;
+
+            // Initialize PermissionManager with current investor data
+            if (window.permissionManager) {
+                window.permissionManager.setCurrentInvestorAccess(currentInvestorAccess);
+            }
+        });
+        
+        // Handle tab changes within the permission modal
+        managePermissionsModal.addEventListener('shown.bs.tab', function(event) {
+            const targetTab = event.target.getAttribute('data-bs-target');
+            
+            if (targetTab === '#document-permissions' && window.permissionManager && currentInvestorAccess) {
+                // Load documents using PermissionManager when Documents & Folders tab is shown
+                window.permissionManager.setCurrentInvestorAccess(currentInvestorAccess);
+                window.permissionManager.loadDocumentPermissions();
+            }
+        });
+    }
+    
+    // Also listen for direct tab clicks
+    document.addEventListener('shown.bs.tab', function(event) {
+        const targetTab = event.target.getAttribute('data-bs-target');
+        
+        if (targetTab === '#document-permissions' && window.permissionManager && currentInvestorAccess) {
+            // Load documents using PermissionManager when Documents & Folders tab is shown
+            window.permissionManager.setCurrentInvestorAccess(currentInvestorAccess);
+            window.permissionManager.loadDocumentPermissions();
+        }
+    });
+
+    // Update Transaction Permissions
+    document.getElementById('updateTransactionPermissions')?.addEventListener('click', function() {
+        const permissions = {
+            can_download: document.getElementById('transactionCanDownload').checked,
+            can_edit: document.getElementById('transactionCanEdit').checked
+        };
+
+        updatePermissions(null, permissions);
+    });
+
+    // Bulk Actions
+    document.getElementById('bulkPermissionsBtn')?.addEventListener('click', function() {
+        const panel = document.getElementById('bulkActionsPanel');
+        panel.classList.toggle('d-none');
+    });
+
+    document.getElementById('cancelBulkActions')?.addEventListener('click', function() {
+        document.getElementById('bulkActionsPanel').classList.add('d-none');
+        selectedDocuments.clear();
+        updateDocumentSelectionUI();
+    });
+
+    document.getElementById('applyBulkPermissions')?.addEventListener('click', function() {
+        if (selectedDocuments.size === 0) {
+            alert('Please select documents first.');
+            return;
+        }
+
+        const permissions = {
+            can_download: document.getElementById('bulkCanDownload').checked,
+            can_edit: document.getElementById('bulkCanEdit').checked
+        };
+
+        updateBulkPermissions(Array.from(selectedDocuments), permissions);
+    });
+
+    // Load Document Permissions
+    async function loadDocumentPermissions() {
+        const container = document.getElementById('documentPermissionsTree');
+        
+        try {
+            container.innerHTML = `
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Loading documents...</p>
+                </div>
+            `;
+
+            const response = await fetch(`/transactions/{{ transaction.id }}/permissions/folder/`);
+            const data = await response.json();
+
+            if (data.success) {
+                const investorData = data.permissions_by_investor[currentInvestorAccess.investorCompany];
+                if (investorData && investorData.documents) {
+                    currentDocuments = Object.values(investorData.documents);
+                    renderDocumentTree(currentDocuments);
+                } else {
+                    container.innerHTML = '<div class="text-center py-4 text-muted">No documents found.</div>';
+                }
+            } else {
+                throw new Error(data.error || 'Failed to load documents');
+            }
+        } catch (error) {
+            console.error('Error loading documents:', error);
+            container.innerHTML = `
+                <div class="text-center py-4 text-danger">
+                    <i class="bi bi-exclamation-triangle fs-4"></i>
+                    <p class="mt-2">Error loading documents: ${error.message}</p>
+                </div>
+            `;
+        }
+    }
+
+    // Render Document Tree
+    function renderDocumentTree(documents) {
+        const container = document.getElementById('documentPermissionsTree');
+        
+        if (!documents || documents.length === 0) {
+            container.innerHTML = '<div class="text-center py-4 text-muted">No documents found.</div>';
+            return;
+        }
+
+        const documentHtml = documents.map(doc => {
+            const permissions = doc.permissions || {};
+            const isInherited = permissions.is_inherited !== false;
+            const sourceText = isInherited ? 
+                `Inherited from ${permissions.inherited_from_name || 'Transaction'}` : 
+                'Custom';
+
+            return `
+                <div class="document-item border-bottom py-2" data-doc-id="${doc.id}">
+                    <div class="d-flex align-items-center">
+                        <div class="form-check me-3">
+                            <input class="form-check-input document-checkbox" type="checkbox" 
+                                   value="${doc.id}" id="doc-${doc.id}">
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="d-flex align-items-center">
+                                <i class="bi ${doc.is_folder ? 'bi-folder' : 'bi-file-earmark'} me-2"></i>
+                                <strong>${doc.name}</strong>
+                                <span class="badge ms-2 ${isInherited ? 'bg-light text-dark' : 'bg-warning text-dark'}">
+                                    ${sourceText}
+                                </span>
+                            </div>
+                            <div class="mt-1">
+                                <small class="d-flex gap-3">
+                                    <span class="${permissions.can_download ? 'text-success' : 'text-muted'}">
+                                        <i class="bi ${permissions.can_download ? 'bi-check-circle' : 'bi-x-circle'} me-1"></i>
+                                        Download
+                                    </span>
+                                    <span class="${permissions.can_edit ? 'text-success' : 'text-muted'}">
+                                        <i class="bi ${permissions.can_edit ? 'bi-check-circle' : 'bi-x-circle'} me-1"></i>
+                                        Version Request
+                                    </span>
+                                </small>
+                            </div>
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary" onclick="editDocumentPermissions('${doc.id}')">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        container.innerHTML = documentHtml;
+
+        // Add event listeners for document selection
+        container.querySelectorAll('.document-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                if (this.checked) {
+                    selectedDocuments.add(this.value);
+                } else {
+                    selectedDocuments.delete(this.value);
+                }
+                updateDocumentSelectionUI();
+            });
+        });
+    }
+
+    // Update Document Selection UI
+    function updateDocumentSelectionUI() {
+        const selectedCount = selectedDocuments.size;
+        const bulkBtn = document.getElementById('bulkPermissionsBtn');
+        
+        if (selectedCount > 0) {
+            bulkBtn.innerHTML = `<i class="bi bi-gear me-2"></i>Bulk Actions (${selectedCount})`;
+            bulkBtn.classList.add('btn-primary');
+            bulkBtn.classList.remove('btn-outline-primary');
+        } else {
+            bulkBtn.innerHTML = '<i class="bi bi-gear me-2"></i>Bulk Actions';
+            bulkBtn.classList.remove('btn-primary');
+            bulkBtn.classList.add('btn-outline-primary');
+        }
+    }
+
+    // Edit Document Permissions - delegate to PermissionManager
+    window.editDocumentPermissions = function(documentId) {
+        if (window.permissionManager) {
+            window.permissionManager.editDocumentPermissions(documentId);
+        }
+    };
+
+    // Update Permissions (single document or transaction level)
+    async function updatePermissions(documentId, permissions) {
+        try {
+            const requestData = {
+                investor_access_id: currentInvestorAccess.accessId,
+                permissions: permissions
+            };
+
+            if (documentId) {
+                requestData.document_id = documentId;
+            }
+
+            const response = await fetch(`/transactions/{{ transaction.id }}/permissions/set/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify(requestData)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                // Show success message
+                showNotification('Permissions updated successfully!', 'success');
+                
+                // Reload document tree to show updated permissions
+                if (documentId) {
+                    loadDocumentPermissions();
+                } else {
+                    // Update transaction level display
+                    currentInvestorAccess.canDownload = permissions.can_download;
+                    currentInvestorAccess.canEdit = permissions.can_edit;
+                }
+            } else {
+                throw new Error(data.error || 'Failed to update permissions');
+            }
+        } catch (error) {
+            console.error('Error updating permissions:', error);
+            showNotification(`Error: ${error.message}`, 'error');
+        }
+    }
+
+    // Update Bulk Permissions
+    async function updateBulkPermissions(documentIds, permissions) {
+        try {
+            const response = await fetch(`/transactions/{{ transaction.id }}/permissions/bulk-set/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify({
+                    investor_access_id: currentInvestorAccess.accessId,
+                    document_ids: documentIds,
+                    permissions: permissions
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                showNotification(`Bulk permissions updated for ${data.processed} documents!`, 'success');
+                
+                // Clear selections and reload
+                selectedDocuments.clear();
+                document.getElementById('bulkActionsPanel').classList.add('d-none');
+                updateDocumentSelectionUI();
+                loadDocumentPermissions();
+            } else {
+                throw new Error(data.error || 'Failed to update bulk permissions');
+            }
+        } catch (error) {
+            console.error('Error updating bulk permissions:', error);
+            showNotification(`Error: ${error.message}`, 'error');
+        }
+    }
+
+    // Show Notification
+    function showNotification(message, type = 'info') {
+        // Create a Bootstrap alert
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type === 'error' ? 'danger' : type === 'success' ? 'success' : 'info'} alert-dismissible fade show position-fixed`;
+        alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+
+        document.body.appendChild(alertDiv);
+
+        // Auto remove after 5 seconds
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.remove();
+            }
+        }, 5000);
+    }
+
+    // Document Search
+    document.getElementById('documentSearchInput')?.addEventListener('input', function() {
+        const query = this.value.toLowerCase();
+        const documentItems = document.querySelectorAll('.document-item');
+
+        documentItems.forEach(item => {
+            const name = item.querySelector('strong').textContent.toLowerCase();
+            if (name.includes(query)) {
+                item.style.display = 'block';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    });
 });
 </script>
 

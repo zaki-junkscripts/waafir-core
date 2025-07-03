@@ -459,6 +459,26 @@ urlpatterns = [
     path('transactions/<int:pk>/resend-invitation/<int:access_id>/', transaction_resend_invitation, name='transaction-resend-invitation'),
     path('transactions/<int:pk>/revoke-access/<int:access_id>/', transaction_revoke_access, name='transaction-revoke-access'),
     
+    # Permission Management URLs
+    path('transactions/<int:pk>/permissions/investors/', 
+         TransactionViewSet.as_view({'get': 'get_investors_permissions'}), 
+         name='transaction-investors-permissions'),
+    path('transactions/<int:pk>/permissions/set/', 
+         TransactionViewSet.as_view({'post': 'set_permissions'}), 
+         name='transaction-set-permissions'),
+    path('transactions/<int:pk>/permissions/document/<uuid:document_id>/', 
+         TransactionViewSet.as_view({'get': 'get_document_permissions'}), 
+         name='transaction-document-permissions'),
+    path('transactions/<int:pk>/permissions/folder/', 
+         TransactionViewSet.as_view({'get': 'get_folder_permissions'}), 
+         name='transaction-folder-permissions'),
+    path('transactions/<int:pk>/permissions/folder/<uuid:folder_id>/child-count/',
+        TransactionViewSet.as_view({'get': 'get_folder_child_count'}),
+        name='transaction-folder-child-count'),
+    path('transactions/<int:pk>/permissions/bulk-set/', 
+         TransactionViewSet.as_view({'post': 'bulk_set_permissions'}), 
+         name='transaction-bulk-set-permissions'),
+    
     # Investor Transaction URLs (HTML pages)
     path('investor/transactions/', InvestorTransactionDashboardView.as_view(), name='investor-transaction-dashboard'),
     
@@ -510,4 +530,5 @@ urlpatterns = [
     path('transactions/deactivate/<int:pk>/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
     path('transactions/<int:pk>/document-version-requests/', TransactionViewSet.as_view({'get': 'document_version_requests'}), name='document_version_requests'),
     path('dataroom/storage/info/', views.get_storage_info, name='dataroom_storage_info'),
+
 ]

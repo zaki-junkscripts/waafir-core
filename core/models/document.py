@@ -44,11 +44,28 @@ class Document(BaseModel):
     encrypted = models.BooleanField(default=False)
     watermark_enabled = models.BooleanField(default=False)
     archived = models.BooleanField(default=False)  # New field to indicate if document is archived
-    hierarchy_depth = models.IntegerField(default=0)  # Depth in the folder hierarchy (0 = root level)
-    hierarchy_path = models.TextField(default='')  # Full path for hierarchy navigation
+    
+    # PERFORMANCE OPTIMIZATION: Add denormalized hierarchy data for fast permission resolution
+    hierarchy_path = models.TextField(
+        blank=True, 
+        help_text="Comma-separated parent document IDs from root to this document (for performance)"
+    )
+    hierarchy_depth = models.PositiveIntegerField(
+        default=0,
+        help_text="Depth in the folder hierarchy (0 = root level)"
+    )
 
     class Meta:
         db_table = 'documents'
+        indexes = [
+            # Existing indexes
+            models.Index(fields=['dataroom', 'parent']),
+            models.Index(fields=['dataroom', 'archived']),
+            # NEW: Performance indexes for permission resolution
+            models.Index(fields=['hierarchy_path'], name='documents_hierarchy_path_idx'),
+            models.Index(fields=['hierarchy_depth'], name='documents_hierarchy_depth_idx'),
+            models.Index(fields=['dataroom', 'hierarchy_depth'], name='documents_dataroom_depth_idx'),
+        ]
 
     def __str__(self):
         return self.document_name
@@ -97,12 +114,95 @@ class Document(BaseModel):
         
         self.hierarchy_path = '/'.join(path_parts)
 
+    def get_ancestor_ids(self):
+        """
+        Get all ancestor document IDs efficiently using the hierarchy_path field.
+        Returns list of UUIDs from immediate parent to root.
+        """
+        ancestor_ids = []
+        
+        # First add immediate parent (not included in hierarchy_path)
+        if self.parent:
+            ancestor_ids.append(self.parent.id)
+        
+        # Then add ancestors from hierarchy_path (grandparents and above)
+        if self.hierarchy_path:
+            try:
+                hierarchy_ancestor_ids = [uuid.UUID(id_str) for id_str in self.hierarchy_path.split(',') if id_str.strip()]
+                ancestor_ids.extend(hierarchy_ancestor_ids)
+            except (ValueError, AttributeError):
+                # Fallback to slow method if hierarchy_path is corrupted
+                logger.warning(f"Corrupted hierarchy_path for document {self.id}, using fallback method")
+                return self._get_ancestor_ids_fallback()
+        
+        return ancestor_ids
+    
+    def _get_ancestor_ids_fallback(self):
+        """Fallback method for getting ancestor IDs (slower but reliable)"""
+        ancestor_ids = []
+        current = self.parent
+        while current:
+            ancestor_ids.append(current.id)
+            current = current.parent
+        return ancestor_ids
+    
+    def get_descendant_ids(self):
+        """
+        Get all descendant document IDs efficiently.
+        Returns all documents that are children or deeper descendants of this folder.
+        """
+        if not self.is_folder:
+            return []
+        
+        # Get direct children using parent relationship
+        direct_children = Document.objects.filter(
+            dataroom=self.dataroom,
+            parent=self,
+            archived=False
+        ).values_list('id', flat=True)
+        
+        # Get deeper descendants using hierarchy_path 
+        # (documents that have this folder's ID in their hierarchy path)
+        deeper_descendants = Document.objects.filter(
+            dataroom=self.dataroom,
+            hierarchy_path__contains=str(self.id),
+            archived=False
+        ).values_list('id', flat=True)
+        
+        # Combine both sets and remove duplicates
+        all_descendant_ids = list(set(list(direct_children) + list(deeper_descendants)))
+        
+        return all_descendant_ids
+
+    def _update_hierarchy_info(self):
+        """Update denormalized hierarchy data for performance optimization"""
+        try:
+            # Build hierarchy path from parent chain
+            path_ids = []
+            current = self.parent
+            depth = 0
+            
+            while current:
+                path_ids.append(str(current.id))
+                current = current.parent
+                depth += 1
+            
+            # Store path from root to immediate parent (reversed)
+            self.hierarchy_path = ','.join(reversed(path_ids))
+            self.hierarchy_depth = depth
+            
+        except Exception as e:
+            logger.error(f"Error updating hierarchy info for document {self.id}: {str(e)}")
+            # Set safe defaults
+            self.hierarchy_path = ''
+            self.hierarchy_depth = 0
+
     def save(self, *args, **kwargs):
         # Update document_path based on parent hierarchy
         self.document_path = self.full_path
         
-        # Calculate hierarchy_depth and hierarchy_path
-        self._calculate_hierarchy_fields()
+        # Update hierarchy information for performance optimization
+        self._update_hierarchy_info()
         
         # Check if this is an existing document being archived
         is_new = self.pk is None  # Check if this is a new document
@@ -126,6 +226,24 @@ class Document(BaseModel):
         # If document was archived, remove from transactions
         if should_remove_from_transactions:
             self.remove_from_transactions()
+        
+        # If hierarchy changed, update children's hierarchy info
+        if not is_new and self.is_folder:
+            self._update_children_hierarchy()
+
+    def _update_children_hierarchy(self):
+        """Update hierarchy information for all children when this folder's hierarchy changes"""
+        try:
+            children = Document.objects.filter(parent=self)
+            for child in children:
+                child._update_hierarchy_info()
+                # Use update() to avoid triggering full save() which could cause recursion
+                Document.objects.filter(pk=child.pk).update(
+                    hierarchy_path=child.hierarchy_path,
+                    hierarchy_depth=child.hierarchy_depth
+                )
+        except Exception as e:
+            logger.error(f"Error updating children hierarchy for document {self.id}: {str(e)}")
 
     def remove_from_transactions(self):
         """Remove this document from all linked transactions when archived"""

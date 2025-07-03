@@ -1,0 +1,24 @@
+{% load custom_filters %}
+Permission Update - {{ startup_name }}
+
+Dear {{ investor_name }},
+
+Your permissions for the transaction with {{ startup_name }} have been updated.
+
+Update Details:
+- Transaction: {{ transaction_name }}
+- Updated Item: {{ item_name }}
+
+New Permissions:
+{% for permission, value in permissions.items %}
+- {{ permission|capfirst|replace:"_: " }}: {% if value %}Enabled{% else %}Disabled{% endif %}
+{% endfor %}
+
+You can access the transaction from your dashboard to see these changes in effect.
+
+Best regards,
+{{ startup_name }} Team
+
+---
+This is an automated notification. Please do not reply directly to this email.
+© {{ year }} Waafir. All rights reserved. 

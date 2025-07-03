@@ -1,0 +1,26 @@
+Document Version Request Rejected
+
+Dear {{ request.requested_by.first_name }},
+
+Unfortunately, your document version request has been rejected by the startup.
+
+Request Details:
+* Transaction: {{ request.transaction.startup.company_name }}
+* Document: {{ request.document.document_name }}
+* Requested On: {{ request.created_at|date:"F d, Y \a\t g:i A" }}
+* Your Reason: {{ request.reason }}
+{% if request.notes %}* Your Notes: {{ request.notes }}{% endif %}
+
+Rejection Reason:
+{{ rejection_reason }}
+
+You can view the transaction and submit a new request if needed.
+
+View Transaction: {{ url }}
+
+Thank you,
+The Waafir Team
+
+---
+This is an automated message, please do not reply directly to this email.
+© {% now "Y" %} Waafir. All rights reserved. 

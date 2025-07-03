@@ -8,14 +8,18 @@ from datetime import timedelta
 from decimal import Decimal
 import random
 import json
+import logging
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from django.core.cache import cache
 
 from core.models import (
     Transaction, BusinessProfile, TransactionAccess, 
     UserBusinessProfile, TransactionDocument, Document
 )
+
+logger = logging.getLogger(__name__)
 
 class InvestorStartupDashboardView(LoginRequiredMixin, ListView):
     """View for investors to see all startups that have invited them"""
@@ -336,6 +340,30 @@ def investor_transaction_detail(request, pk):
             page_obj = paginator.page(paginator.num_pages)
         
         documents = page_obj.object_list
+        
+        # For search results, we need to manually attach permissions
+        search_permissions = {}
+        search_doc_ids = [doc.document.id for doc in documents]
+        
+        
+        # Get permissions for each document
+        for doc_id in search_doc_ids:
+            doc_obj = next((td.document for td in documents if td.document.id == doc_id), None)
+            if doc_obj:
+                permissions = transaction_access.get_effective_document_permissions(doc_obj)
+                search_permissions[str(doc_id)] = permissions
+                
+        # Attach permissions to each document in search results
+        for doc in documents:
+            doc.permissions = search_permissions.get(str(doc.document.id), {
+                'can_view': True,
+                'can_download': transaction_access.can_download,
+                'can_edit': transaction_access.can_edit,
+                'is_inherited': True,
+                'inherited_from_type': 'transaction',
+                'inherited_from_name': 'Transaction Default'
+            })
+           
     else:
         # Get transaction documents for current folder only
         documents = TransactionDocument.objects.filter(
@@ -350,14 +378,121 @@ def investor_transaction_detail(request, pk):
         is_latest=True
     ).select_related('document').order_by('document__document_name')
     
+    # Get document IDs for bulk permission lookup
+    document_ids = [td.document.id for td in documents]
+    print(f"DEBUG: Processing {len(documents)} documents")
+    print(f"DEBUG: Document IDs: {document_ids}")
+    
+    # First, clear ALL related permission caches
+    for doc_id in document_ids:
+        cache_key = f"perm:{transaction.id}:{transaction_access.id}:{doc_id}"
+        cache.delete(cache_key)
+        print(f"CLEARED CACHE for document {doc_id}")
+    
+    # Verify transaction_access exists and has proper values
+    print(f"DEBUG: transaction_access ID: {transaction_access.id}")
+    print(f"DEBUG: transaction_access investor: {transaction_access.investor}")
+    print(f"DEBUG: transaction_access can_download: {transaction_access.can_download}")
+    print(f"DEBUG: transaction_access can_edit: {transaction_access.can_edit}")
+    
+    # Get effective permissions for each document using the hierarchical model
+    document_permissions = {}
+    debug_log = []
+    
+    for doc_id in document_ids:
+        # Get the document object
+        doc_obj = next((td.document for td in documents if td.document.id == doc_id), None)
+        if doc_obj:
+            print(f"DEBUG: Processing document {doc_obj.id} ({doc_obj.document_name})")
+            
+            # Get effective permissions using the hierarchical model
+            debug_msg = f"\nDocument: {doc_obj.id} ({doc_obj.document_name})"
+            debug_log.append(debug_msg)
+            logger.debug(debug_msg)
+            
+            try:
+                permissions = transaction_access.get_effective_document_permissions(doc_obj)
+                print(f"DEBUG: get_effective_document_permissions returned: {permissions}")
+                print(f"DEBUG: permissions type: {type(permissions)}")
+                
+                if permissions:
+                    document_permissions[str(doc_id)] = permissions
+                    
+                    # Force boolean conversion
+                    permissions['can_download'] = bool(permissions.get('can_download'))
+                    permissions['can_edit'] = bool(permissions.get('can_edit'))
+                    
+                    debug_msg = f"  Permission result: can_download={permissions.get('can_download')} (type: {type(permissions.get('can_download'))}), can_edit={permissions.get('can_edit')}"
+                    debug_log.append(debug_msg)
+                    logger.debug(debug_msg)
+                    
+                    debug_msg = f"  Is Inherited: {permissions.get('is_inherited')}, From: {permissions.get('inherited_from_type')} - {permissions.get('inherited_from_name')}"
+                    debug_log.append(debug_msg)
+                    logger.debug(debug_msg)
+                else:
+                    print(f"ERROR: get_effective_document_permissions returned None/empty for {doc_obj.document_name}")
+            except Exception as e:
+                print(f"ERROR: Exception in get_effective_document_permissions for {doc_obj.document_name}: {str(e)}")
+                import traceback
+                traceback.print_exc()
+        else:
+            print(f"ERROR: Could not find document object for ID {doc_id}")
+    
+    print(f"DEBUG: Total calculated permissions: {len(document_permissions)}")
+    print(f"DEBUG: document_permissions dict: {document_permissions}")
+    
+    # Attach permissions to each document in the documents queryset with explicit debugging
+    for doc in documents:
+        doc_id = str(doc.document.id)
+        print(f"DEBUG: Setting permissions for document {doc.document.document_name} (ID: {doc_id})")
+        
+        # Get calculated permissions if they exist, otherwise use transaction defaults
+        calc_permissions = document_permissions.get(doc_id)
+        print(f"DEBUG: calc_permissions for {doc.document.document_name}: {calc_permissions}")
+        
+        if calc_permissions:
+            # Create a NEW dict to avoid reference issues and ensure clean boolean types
+            doc.permissions = {
+                'can_view': True,
+                'can_download': bool(calc_permissions.get('can_download')),  # Explicit boolean conversion
+                'can_edit': bool(calc_permissions.get('can_edit')),
+                'is_inherited': calc_permissions.get('is_inherited', True),
+                'inherited_from_type': calc_permissions.get('inherited_from_type', 'transaction'),
+                'inherited_from_name': calc_permissions.get('inherited_from_name', 'Transaction Default')
+            }
+            print(f"DEBUG: Set permissions from calculation for {doc.document.document_name}: {doc.permissions}")
+        else:
+            # Fallback to transaction defaults if no specific permissions are found
+            doc.permissions = {
+                'can_view': True,
+                'can_download': bool(transaction_access.can_download),  # Explicit boolean conversion
+                'can_edit': bool(transaction_access.can_edit),
+                'is_inherited': True,
+                'inherited_from_type': 'transaction',
+                'inherited_from_name': 'Transaction Default'
+            }
+            print(f"DEBUG: Set fallback permissions for {doc.document.document_name}: {doc.permissions}")
+        
+        # Final verification
+        logger.debug("---------------------------------------------------------")
+        logger.debug(f"FINAL DOCUMENT PERMISSIONS: {doc.document.document_name}")
+        logger.debug(f"  can_download: {doc.permissions.get('can_download')} (type: {type(doc.permissions.get('can_download'))})")
+        logger.debug(f"  can_edit: {doc.permissions.get('can_edit')} (type: {type(doc.permissions.get('can_edit'))})")
+        logger.debug(f"  is_inherited: {doc.permissions.get('is_inherited')}")
+        logger.debug(f"  inherited_from_type: {doc.permissions.get('inherited_from_type')}")
+        logger.debug(f"  inherited_from_name: {doc.permissions.get('inherited_from_name')}")
+        logger.debug("---------------------------------------------------------")
+    
     # Dummy values for investor_kyc_complete and investor_profile_complete if not defined
     investor_kyc_complete = getattr(request.user, 'has_completed_kyc', True)
     investor_profile_complete = True
     
-    return render(request, 'transactions/investor/detail.html', {
+    # Add debug_log to context if user is staff
+    context = {
         'transaction': transaction,
         'access': transaction_access,
-        'root_documents': documents,  # Now contains documents for current folder or search results
+        'root_documents': documents,  # Main documents list
+        'documents': documents,       # Also pass as 'documents' for debug section
         'current_folder': current_folder,
         'breadcrumbs': breadcrumbs,
         'investor_kyc_complete': investor_kyc_complete,
@@ -368,7 +503,23 @@ def investor_transaction_detail(request, pk):
         'is_search': is_search,
         'q': q,
         'page_obj': page_obj,
-    })
+        'transaction_access': transaction_access,  # Add this for debugging
+    }
+    
+    # Add debug log only for staff users
+    if request.user.is_staff:
+        context['debug_log'] = '\n'.join(debug_log)
+    
+    # FINAL VERIFICATION: Check that all documents have permissions set
+    print("=== FINAL TEMPLATE VERIFICATION ===")
+    for doc in documents:
+        if hasattr(doc, 'permissions'):
+            print(f"Document {doc.document.document_name} has permissions: {doc.permissions}")
+        else:
+            print(f"ERROR: Document {doc.document.document_name} does NOT have permissions attribute!")
+    print("=== END VERIFICATION ===")
+    
+    return render(request, 'transactions/investor/detail.html', context)
 
 @login_required
 def investor_transaction_list(request):

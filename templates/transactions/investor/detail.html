@@ -10,7 +10,6 @@
         <div class="position-absolute opacity-10 end-0 top-0">
             <i class="bi bi-building text-white" style="font-size: 140px;"></i>
         </div>
-        
         <!-- Header Section -->
         <div class="border-bottom border-white border-opacity-25 p-3 pb-2">
             <div class="row align-items-center">
@@ -141,13 +140,21 @@
                             <i class="bi bi-file-earmark-text text-primary me-1"></i>
                             Data Room
                         </h5>
-                        <div class="btn-group btn-group-sm" role="group" aria-label="View options">
-                            <button type="button" class="btn btn-outline-primary active" id="listViewBtn">
-                                <i class="bi bi-list-ul"></i>
-                            </button>
-                            <button type="button" class="btn btn-outline-primary" id="gridViewBtn">
-                                <i class="bi bi-grid-3x3-gap-fill"></i>
-                            </button>
+                        <div class="d-flex align-items-center">
+                            <div class="me-3 small permission-legend">
+                                <span class="badge rounded-pill bg-success text-white me-1" style="font-size: 0.6rem; padding: 0.2rem 0.3rem;">
+                                    <i class="bi bi-asterisk" style="font-size: 0.55rem;"></i>
+                                </span>
+                                <span class="text-muted">Custom permissions</span>
+                            </div>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="View options">
+                                <button type="button" class="btn btn-outline-primary active" id="listViewBtn">
+                                    <i class="bi bi-list-ul"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" id="gridViewBtn">
+                                    <i class="bi bi-grid-3x3-gap-fill"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -289,20 +296,44 @@
                                                     <a href="{% url 'investor-transaction-document-preview' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto" target="_blank">
                                                         <i class="bi bi-eye"></i>
                                                     </a>
-                                                    {% if access.can_download %}
-                                                        <a href="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto">
-                                                            <i class="bi bi-download"></i>
-                                                        </a>
-                                                    {% endif %}
-                                                    {% if transaction.status != 'COMPLETED' %}
-                                                    <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
-                                                            data-bs-toggle="modal" 
-                                                            data-bs-target="#requestVersionModal"
-                                                            data-document-id="{{ doc.document.id }}"
-                                                            data-document-name="{{ doc.document.document_name }}">
-                                                        <i class="bi bi-arrow-repeat"></i>
-                                                    </button>
-                                                    {% endif %}
+                                                    {% with doc_permissions=doc.effective_permissions %}
+                                                        
+                                                        <!-- Use simple equality check for boolean values -->
+                                                        {% if doc_permissions.can_download == True %}
+                                                            <a href="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" 
+                                                               class="btn btn-sm btn-outline-primary btn-icon w-auto">
+                                                                <i class="bi bi-download"></i>
+                                                                {% if doc_permissions.is_inherited == False or doc_permissions.inherited_from_type != 'transaction' %}
+                                                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success custom-permission-badge" 
+                                                                      data-bs-toggle="tooltip" 
+                                                                      data-bs-placement="top" 
+                                                                      title="Custom permissions applied">
+                                                                    <i class="bi bi-asterisk mr-0"></i>
+                                                                </span>
+                                                                {% endif %}
+                                                            </a>
+                                                        {% endif %}
+                                                    {% endwith %}
+                                                    
+                                                    {% with doc_permissions=doc.effective_permissions %}
+                                                        {% if transaction.status != 'COMPLETED' and doc_permissions.can_edit == True %}
+                                                        <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
+                                                                data-bs-toggle="modal" 
+                                                                data-bs-target="#requestVersionModal"
+                                                                data-document-id="{{ doc.document.id }}"
+                                                                data-document-name="{{ doc.document.document_name }}">
+                                                            <i class="bi bi-arrow-repeat"></i>
+                                                            {% if doc_permissions.is_inherited == False or doc_permissions.inherited_from_type != 'transaction' %}
+                                                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success custom-permission-badge" 
+                                                                  data-bs-toggle="tooltip" 
+                                                                  data-bs-placement="top" 
+                                                                  title="Custom permissions applied">
+                                                                <i class="bi bi-asterisk mr-0"></i>
+                                                            </span>
+                                                            {% endif %}
+                                                        </button>
+                                                        {% endif %}
+                                                    {% endwith %}
                                                 </div>
                                             </div>
                                         {% endif %}
@@ -402,20 +433,43 @@
                                                             <a href="{% url 'investor-transaction-document-preview' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto" target="_blank">
                                                                 <i class="bi bi-eye"></i>
                                                             </a>
-                                                            {% if access.can_download %}
-                                                                <a href="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto">
-                                                                    <i class="bi bi-download"></i>
-                                                                </a>
-                                                            {% endif %}
-                                                            {% if transaction.status != 'COMPLETED' %}
-                                                            <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
-                                                                    data-bs-toggle="modal" 
-                                                                    data-bs-target="#requestVersionModal"
-                                                                    data-document-id="{{ doc.document.id }}"
-                                                                    data-document-name="{{ doc.document.document_name }}">
-                                                                <i class="bi bi-arrow-repeat"></i>
-                                                            </button>
-                                                            {% endif %}
+                                                            
+                                                            {% with doc_permissions=doc.effective_permissions %}
+                                                                <!-- Use simple equality check for boolean values -->
+                                                                {% if doc_permissions.can_download == True %}
+                                                                    <a href="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" 
+                                                                       class="btn btn-sm btn-outline-primary btn-icon w-auto">
+                                                                        <i class="bi bi-download"></i>
+                                                                        {% if doc_permissions.is_inherited == False or doc_permissions.inherited_from_type != 'transaction' %}
+                                                                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success custom-permission-badge" 
+                                                                              data-bs-toggle="tooltip" 
+                                                                              data-bs-placement="top" 
+                                                                              title="Custom permissions applied">
+                                                                            <i class="bi bi-asterisk mr-0"></i>
+                                                                        </span>
+                                                                        {% endif %}
+                                                                    </a>
+                                                                {% endif %}
+                                                            {% endwith %}
+                                                            {% with doc_permissions=doc.effective_permissions %}
+                                                                {% if transaction.status != 'COMPLETED' and doc_permissions.can_edit == True %}
+                                                                <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
+                                                                        data-bs-toggle="modal" 
+                                                                        data-bs-target="#requestVersionModal"
+                                                                        data-document-id="{{ doc.document.id }}"
+                                                                        data-document-name="{{ doc.document.document_name }}">
+                                                                    <i class="bi bi-arrow-repeat"></i>
+                                                                    {% if doc_permissions.is_inherited == False or doc_permissions.inherited_from_type != 'transaction' %}
+                                                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success custom-permission-badge" 
+                                                                          data-bs-toggle="tooltip" 
+                                                                          data-bs-placement="top" 
+                                                                          title="Custom permissions applied">
+                                                                        <i class="bi bi-asterisk mr-0"></i>
+                                                                    </span>
+                                                                    {% endif %}
+                                                                </button>
+                                                                {% endif %}
+                                                            {% endwith %}
                                                         </div>
                                                     {% else %}
                                                         <!-- For folders in search results, add navigation button -->
@@ -706,6 +760,38 @@
     background-color: rgba(0,0,0,0.03) !important;
     transition: all 0.2s ease;
 }
+/* Custom permission styling */
+.btn-outline-primary[data-bs-toggle="tooltip"] {
+    position: relative;
+    border-color: var(--bs-success);
+}
+.btn-outline-primary[data-bs-toggle="tooltip"]:hover {
+    background-color: rgba(var(--bs-success-rgb), 0.1);
+}
+.custom-permission-badge {
+    font-size: 0.6rem !important;
+    padding: 0.2rem 0.3rem !important;
+    min-width: 1rem;
+    height: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.custom-permission-badge i {
+    font-size: 0.55rem;
+    line-height: 1;
+}
+.custom-permission-badge:hover {
+    background-color: var(--bs-success) !important;
+    transform: scale(1.1);
+    transition: all 0.2s ease;
+}
+.btn-icon {
+    position: relative;
+    overflow: visible;
+}
 .document-item {
     transition: all 0.2s ease;
     height: 100%;
@@ -814,6 +900,27 @@
         white-space: normal;
         word-break: break-word;
     }
+    
+    .permission-legend {
+        display: none;
+    }
+}
+@media (max-width: 992px) {
+    .permission-legend .text-muted {
+        display: none;
+    }
+    .permission-legend .badge {
+        margin-right: 0 !important;
+    }
+    .custom-permission-badge {
+        font-size: 0.5rem !important;
+        min-width: 0.8rem;
+        height: 0.8rem;
+        padding: 0.15rem 0.2rem !important;
+    }
+    .custom-permission-badge i {
+        font-size: 0.45rem;
+    }
 }
 </style>
 
@@ -821,6 +928,11 @@
 <script>
 // Wait for both DOM and Bootstrap to be ready
 window.addEventListener('load', function() {
+    // Initialize tooltips
+    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl, {
+        placement: 'top'
+    }));
     // Get the modal element
     const requestVersionModal = document.getElementById('requestVersionModal');
     if (!requestVersionModal) {
@@ -842,10 +954,27 @@ window.addEventListener('load', function() {
         // Update the form fields
         const idField = document.getElementById('requestVersionDocumentId');
         const nameField = document.getElementById('requestVersionDocumentName');
+        const reasonField = document.getElementById('requestReason');
+        const notesField = document.getElementById('requestNotes');
         
         if (idField && nameField) {
             idField.value = documentId;
             nameField.value = documentName;
+        }
+        
+        // Reset form fields
+        if (reasonField) reasonField.value = '';
+        if (notesField) notesField.value = '';
+        
+        // Reset button state in case it was left in loading state
+        const submitButton = document.querySelector('#requestVersionForm button[type="submit"]');
+        if (submitButton) {
+            const buttonContent = submitButton.querySelector('.button-content');
+            const loadingSpinner = submitButton.querySelector('.loading-spinner');
+            
+            buttonContent.classList.remove('d-none');
+            loadingSpinner.classList.add('d-none');
+            submitButton.disabled = false;
         }
     });
     
@@ -870,37 +999,42 @@ window.addEventListener('load', function() {
                 method: 'POST',
                 body: formData,
                 headers: {
-                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                    'X-Requested-With': 'XMLHttpRequest'
                 }
             })
-            .then(response => {
-                if (response.redirected) {
-                    window.location.href = response.url;
-                } else {
-                    return response.text();
-                }
-            })
-            .then(text => {
-                if (text) {
-                    const parser = new DOMParser();
-                    const doc = parser.parseFromString(text, 'text/html');
-                    const messages = doc.querySelector('.messages');
-                    if (messages) {
-                        document.querySelector('.messages').innerHTML = messages.innerHTML;
-                    }
-                }
+            .then(response => response.json())
+            .then(data => {
                 // Reset button state
                 buttonContent.classList.remove('d-none');
                 loadingSpinner.classList.add('d-none');
                 submitButton.disabled = false;
+                
+                if (data.success) {
+                    // Show success toast
+                    showSuccessToast(data.message);
+                    
+                    // Close the modal
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('requestVersionModal'));
+                    modal.hide();
+                    
+                    // Reset form
+                    this.reset();
+                } else {
+                    // Show error toast
+                    showErrorToast(data.error || 'An error occurred while submitting the request.');
+                }
             })
             .catch(error => {
                 console.error('Error:', error);
-                alert('An error occurred while submitting the request. Please try again.');
+                
                 // Reset button state
                 buttonContent.classList.remove('d-none');
                 loadingSpinner.classList.add('d-none');
                 submitButton.disabled = false;
+                
+                // Show error toast
+                showErrorToast('An error occurred while submitting the request. Please try again.');
             });
         });
     }
@@ -1003,5 +1137,56 @@ window.addEventListener('load', function() {
         });
     }
 });
+
+// Toast utility functions
+function showSuccessToast(message) {
+    const toast = document.getElementById('successToast');
+    const messageEl = document.getElementById('successToastMessage');
+    messageEl.textContent = message;
+    const bsToast = new bootstrap.Toast(toast);
+    bsToast.show();
+}
+
+function showErrorToast(message) {
+    const toast = document.getElementById('errorToast');
+    const messageEl = document.getElementById('errorToastMessage');
+    messageEl.textContent = message;
+    const bsToast = new bootstrap.Toast(toast);
+    bsToast.show();
+}
 </script>
-{% endblock %} 
+{% endblock %}
+
+<!-- Include Toast Messages -->
+{% include 'includes/toasts.html' %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+    // ... existing scripts ...
+    
+    // Add AJAX cache clearing
+    $(document).ready(function() {
+        $('#clearCacheBtn').on('click', function(e) {
+            e.preventDefault();
+            
+            $.ajax({
+                url: $(this).attr('href'),
+                type: 'GET',
+                success: function(data) {
+                    alert('Cache cleared: ' + data.message);
+                    // Reload page to see updated permissions
+                    location.reload();
+                },
+                error: function(xhr) {
+                    alert('Error clearing cache: ' + (xhr.responseJSON ? xhr.responseJSON.message : 'Unknown error'));
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
+
+{% block footer %}
+{{ block.super }}
+{% endblock %}

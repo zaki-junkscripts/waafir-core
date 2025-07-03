@@ -19,6 +19,7 @@ from .transaction.transaction import Transaction
 from .transaction.investor_commitment import InvestorCommitment
 from .transaction.transaction_document import TransactionDocument
 from .transaction.transaction_access import TransactionAccess
+from .transaction.transaction_investor_document_permission import TransactionInvestorDocumentPermission
 from auditlog.registry import auditlog
 
 # Register models for audit logging
@@ -43,6 +44,7 @@ auditlog.register(Sharelink)
 auditlog.register(UserBusinessProfile)
 auditlog.register(Transaction)
 auditlog.register(InvestorCommitment)
+auditlog.register(TransactionInvestorDocumentPermission)
 
 __all__ = [
     'BaseModel',
@@ -66,4 +68,5 @@ __all__ = [
     'InvestorCommitment',
     'TransactionDocument',
     'TransactionAccess',
+    'TransactionInvestorDocumentPermission',
 ]

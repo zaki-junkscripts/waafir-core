@@ -1,0 +1,26 @@
+Document Version Request Approved
+
+Dear {{ request.requested_by.first_name }},
+
+Great news! Your document version request has been approved and a new version will be uploaded soon.
+
+Request Details:
+* Transaction: {{ request.transaction.startup.company_name }}
+* Document: {{ request.document.document_name }}
+* Requested On: {{ request.created_at|date:"F d, Y \a\t g:i A" }}
+* Your Reason: {{ request.reason }}
+{% if request.notes %}* Your Notes: {{ request.notes }}{% endif %}
+
+✓ Request Approved
+The startup will upload a new version of the document soon. You will receive another notification when the new version is available.
+
+You can view the transaction to see any updates.
+
+View Transaction: {{ url }}
+
+Thank you,
+The Waafir Team
+
+---
+This is an automated message, please do not reply directly to this email.
+© {% now "Y" %} Waafir. All rights reserved. 

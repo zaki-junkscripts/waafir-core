@@ -39,4 +39,20 @@ def endswith(value, suffix):
     if not value:
         return False
     
-    return value.endswith(suffix) 
+    return value.endswith(suffix)
+
+@register.filter(name='replace')
+def replace(value, arg):
+    """Replace all occurrences of the first part with the second part"""
+    if not value:
+        return value
+    
+    try:
+        # Parse the argument as "old:new"
+        if ':' in arg:
+            old, new = arg.split(':', 1)
+            return value.replace(old, new)
+        else:
+            return value
+    except (ValueError, AttributeError):
+        return value 
