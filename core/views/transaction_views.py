@@ -204,6 +204,10 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     def dispatch(self, request, *args, **kwargs):
         from django.http import Http404
         try:
+            # First, check if user is authenticated - if not, let LoginRequiredMixin handle it
+            if not request.user.is_authenticated:
+                return super().dispatch(request, *args, **kwargs)
+                
             # Check if user's active profile is an investor
             active_profile_id = request.session.get('active_business_profile_id')
             
@@ -1061,7 +1065,7 @@ Access granted to transaction: {transaction}
 Access Permissions:
 {' - View transaction details' if can_view else ''}
 {' - Download transaction documents' if can_download else ''}
-{' - Upload new document versions' if can_edit else ''}
+{' -  Request new versions' if can_edit else ''}
 
 You can access this transaction from your dashboard.
 
@@ -1939,6 +1943,10 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
 
     def dispatch(self, request, *args, **kwargs):
         try:
+            # First, check if user is authenticated - if not, let LoginRequiredMixin handle it
+            if not request.user.is_authenticated:
+                return super().dispatch(request, *args, **kwargs)
+                
             # Check if user's active profile is an investor
             active_profile_id = request.session.get('active_business_profile_id')
             

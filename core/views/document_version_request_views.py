@@ -26,7 +26,7 @@ from core.utils.theme import get_theme_context
 
 logger = logging.getLogger(__name__)
 
-@login_required
+@login_required(login_url='login')
 @require_POST
 @csrf_protect
 def request_document_version(request, pk):
