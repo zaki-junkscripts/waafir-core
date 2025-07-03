@@ -408,7 +408,7 @@ function uploadFilesToFolder(files, folderId, folderName) {
             console.log("[DEBUG-DETAILED] Batch upload successful. Response:", JSON.stringify(response));
             
             if (response.success && response.uploaded_count > 0) {
-                showNotification(`${response.uploaded_count} files uploaded to ${folderName} with preserved folder structure`, "success");
+                showNotification(`${response.uploaded_count} files uploaded to Folder: ${folderName}`, "success");
                 
                 if (response.failed_count > 0) {
                     console.log("[DEBUG-DETAILED] Some files failed:", response.failed_files);

@@ -782,25 +782,43 @@ def upload_document(request):
             'failed_files': failed_files
         }
         
+        # Build detailed message with failed file names, one per line
         if len(uploaded_files) > 0 and len(failed_files) == 0:
             # All files uploaded successfully
             logger.info(f"[UPLOAD] All {len(uploaded_files)} files uploaded successfully")
-            if preserve_structure and is_folder_upload:
-                response_data['message'] = f'All {len(uploaded_files)} files uploaded successfully with preserved folder structure'
-            else:
-                response_data['message'] = f'All {len(uploaded_files)} files uploaded successfully'
+            response_data['message'] = f'All {len(uploaded_files)} files uploaded successfully'
+
         elif len(uploaded_files) > 0 and len(failed_files) > 0:
             # Some files uploaded, some failed
             logger.info(f"[UPLOAD] {len(uploaded_files)} files uploaded, {len(failed_files)} failed")
-            if preserve_structure and is_folder_upload:
-                response_data['message'] = f'{len(uploaded_files)} files uploaded successfully with preserved folder structure, {len(failed_files)} failed'
-            else:
-                response_data['message'] = f'{len(uploaded_files)} files uploaded successfully, {len(failed_files)} failed'
+
+            failed_names = [file['name'].strip() for file in failed_files]
+            failed_names_html = '<br>'.join(failed_names[:5])  # For frontend
+
+            if len(failed_files) > 5:
+                failed_names_html += f'<br>... and {len(failed_files) - 5} more files'
+
+            response_data['message'] = (
+                f'{len(uploaded_files)} files uploaded successfully.<br><br>'
+                f'Failed files:<br>{failed_names_html}'
+            )
+
         else:
             # All files failed
-            logger.error(f"[UPLOAD] All {len(failed_files)} files failed to upload")
-            response_data['message'] = f'All {len(failed_files)} files failed to upload'
+            logger.info(f"[UPLOAD] All {len(failed_files)} files failed to upload")
+
+            failed_names = [file['name'].strip() for file in failed_files]
+            failed_names_html = '<br>'.join(failed_names[:10])
+
+            if len(failed_files) > 10:
+                failed_names_html += f'<br>... and {len(failed_files) - 10} more files'
+
+            response_data['message'] = (
+                f'All {len(failed_files)} files failed to upload:<br>{failed_names_html}'
+            )
+
             return JsonResponse(response_data, status=400)
+
         
         return JsonResponse(response_data)
         

@@ -74,9 +74,7 @@ function showNotification(message, type = 'error') {
     const toast = $('#notification-toast');
     const toastBody = toast.find('.toast-body');
     const icon = toastBody.find('i');
-    
-    // Update toast content
-    toastBody.find('#toast-message').text(message);
+    toastBody.find("#toast-message").html(message.replace(/\n/g, "<br>"));
     
     // Update icon and color based on type
     if (type === 'success') {
