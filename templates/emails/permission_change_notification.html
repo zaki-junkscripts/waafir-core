@@ -1,0 +1,79 @@
+{% load custom_filters %}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Permission Update - {{ startup_name }}</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: {{ theme.colors.background }};">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" width="100%" style="max-width: 600px; margin: auto; background-color: {{ theme.colors.white }};">
+        <!-- Header -->
+        <tr>
+            <td style="padding: 40px 30px; background-color: {{ theme.colors.primary }}; text-align: center;">
+                <h1 style="color: {{ theme.colors.white }}; margin: 0; font-size: 24px;">Waafir</h1>
+            </td>
+        </tr>
+        
+        <!-- Main Content -->
+        <tr>
+            <td style="padding: 40px 30px;">
+                <h2 style="color: {{ theme.colors.primary }}; margin-bottom: 20px; font-size: 20px;">Permission Update</h2>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">Dear {{ investor_name }},</p>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">Your permissions for the transaction with {{ startup_name }} have been updated.</p>
+                
+                <div style="background-color: {{ theme.colors.gray_lighter }}; border-radius: 8px; padding: 20px; margin: 30px 0;">
+                    <h3 style="color: {{ theme.colors.primary }}; margin-top: 0; margin-bottom: 15px;">Update Details:</h3>
+                    <p style="color: {{ theme.colors.gray_text }}; margin: 10px 0;"><strong>Transaction:</strong> {{ transaction_name }}</p>
+                    <p style="color: {{ theme.colors.gray_text }}; margin: 10px 0;"><strong>Updated Item:</strong> {{ item_name }}</p>
+                    
+                    <div style="margin-top: 15px;">
+                        <h4 style="color: {{ theme.colors.primary }}; margin-bottom: 10px; font-size: 14px;">New Permissions:</h4>
+                        <ul style="color: {{ theme.colors.gray_text }}; margin: 0; padding-left: 20px; font-size: 14px;">
+                            {% for permission, value in permissions.items %}
+                            <li style="margin: 5px 0;">
+                                <span style="color: {{ theme.colors.primary }}; font-weight: bold;">
+                                    {% if permission == 'can_edit' %}
+                                        Can request new version:
+                                    {% else %}
+                                        {{ permission|capfirst|replace:"_: " }}:
+                                    {% endif %}
+                                </span>
+                                {% if value %}
+                                    <span style="color: #28a745; font-weight: bold;">✓ Enabled</span>
+                                {% else %}
+                                    <span style="color: #dc3545; font-weight: bold;">✗ Disabled</span>
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">You can access the transaction from your dashboard to see these changes in effect.</p>
+                
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{{ dashboard_url|default:'#' }}" style="display: inline-block; padding: 12px 24px; background-color: {{ theme.colors.primary }}; color: {{ theme.colors.white }} !important; text-decoration: none; border-radius: 8px; font-weight: bold;">View Transaction</a>
+                </div>
+
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">
+                    Best regards,<br>
+                    {{ startup_name }} Team
+                </p>
+            </td>
+        </tr>
+        
+        <!-- Footer -->
+        <tr>
+            <td style="padding: 30px; background-color: {{ theme.colors.gray_lighter }}; text-align: center; border-top: 1px solid {{ theme.colors.border }};">
+                <p style="color: {{ theme.colors.gray_light }}; font-size: 14px; margin: 0;">
+                    This is an automated notification. Please do not reply directly to this email.
+                </p>
+                <p style="color: {{ theme.colors.gray_light }}; font-size: 14px; margin: 10px 0 0;">
+                    &copy; {{ year }} Waafir. All rights reserved.
+                </p>
+            </td>
+        </tr>
+    </table>
+</body>
+</html> 

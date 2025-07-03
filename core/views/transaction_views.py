@@ -1807,6 +1807,16 @@ The Waafir Team
             from django.core.mail import send_mail
             from django.conf import settings
             from django.urls import reverse
+            from django.template.loader import render_to_string
+            from datetime import datetime
+            
+            # Build dashboard URL for the investor
+            try:
+                dashboard_url = self.request.build_absolute_uri(
+                    reverse('investor-transaction-detail', kwargs={'pk': access.transaction.pk})
+                )
+            except:
+                dashboard_url = None
             
             context = {
                 'investor_name': access.investor.owner.get_full_name(),
@@ -1815,30 +1825,25 @@ The Waafir Team
                 'item_name': item_name,
                 'permissions': permissions,
                 'startup_name': access.transaction.startup.company_name,
+                'dashboard_url': dashboard_url,
+                'year': datetime.now().year,
+                **get_theme_context()  # Include theme colors
             }
             
             subject = f"Permission Update - {access.transaction.startup.company_name}"
             
-            # For now, send a simple email. We'll create proper templates later
-            message = f"""
-Dear {context['investor_name']},
-
-Your permissions for the transaction with {context['startup_name']} have been updated.
-
-Updated Item: {context['item_name']}
-Permissions: {', '.join([f"{k}: {'Yes' if v else 'No'}" for k, v in permissions.items()])}
-
-You can access the transaction from your dashboard.
-
-Best regards,
-{context['startup_name']} Team
-            """
+            # Render HTML email
+            html_message = render_to_string('emails/permission_change_notification.html', context)
+            
+            # Render plain text email
+            plain_message = render_to_string('emails/permission_change_notification.txt', context)
             
             send_mail(
                 subject=subject,
-                message=message,
+                message=plain_message,
                 from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@waafir.com'),
                 recipient_list=[access.investor.owner.email],
+                html_message=html_message,
                 fail_silently=True  # Don't fail the main operation if email fails
             )
             
