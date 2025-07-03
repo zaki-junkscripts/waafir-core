@@ -1085,6 +1085,7 @@ class PermissionManager {
     }
 
     async updatePermissions(documentId, permissions) {
+        console.log('updatePermissions called 1');
         try {
             const requestData = {
                 investor_access_id: this.currentInvestorAccess.accessId,

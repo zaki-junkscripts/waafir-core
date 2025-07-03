@@ -34,7 +34,7 @@ auditlog.register(Shareholders)
 auditlog.register(Invoice)
 auditlog.register(CompanyInvitation)
 auditlog.register(TransactionDocument)
-auditlog.register(TransactionAccess)
+# auditlog.register(TransactionAccess)
 
 # Register additional models for audit logging
 auditlog.register(Countries)
@@ -44,7 +44,7 @@ auditlog.register(Sharelink)
 auditlog.register(UserBusinessProfile)
 auditlog.register(Transaction)
 auditlog.register(InvestorCommitment)
-auditlog.register(TransactionInvestorDocumentPermission)
+# auditlog.register(TransactionInvestorDocumentPermission)
 
 __all__ = [
     'BaseModel',
@@ -67,6 +67,6 @@ __all__ = [
     'Transaction',
     'InvestorCommitment',
     'TransactionDocument',
-    'TransactionAccess',
-    'TransactionInvestorDocumentPermission',
+    # 'TransactionAccess',
+    # 'TransactionInvestorDocumentPermission',
 ]

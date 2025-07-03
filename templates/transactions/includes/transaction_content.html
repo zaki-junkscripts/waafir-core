@@ -3073,14 +3073,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Update the existing transaction permissions button to use the new handler
-    const updateTransactionBtn = document.getElementById('updateTransactionPermissions');
-    if (updateTransactionBtn) {
-        // Remove any existing event listeners and add the new one
-        updateTransactionBtn.replaceWith(updateTransactionBtn.cloneNode(true));
-        document.getElementById('updateTransactionPermissions').addEventListener('click', handleTransactionPermissionUpdate);
-    }
-
     // Listen for document permission updates to refresh investor management
     window.addEventListener('documentPermissionUpdated', function(event) {
         const { accessId, isCustomMode } = event.detail;

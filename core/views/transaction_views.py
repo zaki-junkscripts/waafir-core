@@ -50,7 +50,6 @@ import requests
 from ..utils.excel_watermark_utils import process_excel_with_watermark
 from core.utils.bulk_permission_manager import BulkPermissionManager
 from django.contrib.contenttypes.models import ContentType
-from auditlog.models import LogEntry
 
 logger = logging.getLogger(__name__)
 
@@ -1464,6 +1463,20 @@ The Waafir Team
                 # Clean up any custom document permissions that now match the new defaults
                 cleaned_count = access.cleanup_redundant_custom_permissions()
                 
+                # Create LogEntry for transaction-level permission changes
+                LogEntry.objects.create(
+                    actor=request.user,
+                    action=2,  # Update action
+                    content_type=ContentType.objects.get_for_model(TransactionAccess),
+                    object_id=str(access.id),
+                    object_repr=f"""
+                    Transaction-level permission updated for <strong>{access.investor.company_name}</strong><br>
+                    Investor Name: <strong>{access.investor.owner.get_full_name()}</strong><br>
+                    Download: <strong>{permissions.get('can_download', access.can_download)}</strong><br>
+                    Can request new version: <strong>{permissions.get('can_edit', access.can_edit)}</strong>
+                    """
+                )
+                
                 # Send notification email
                 self._send_permission_change_email(access, 'transaction', permissions)
                 
@@ -1562,6 +1575,33 @@ The Waafir Team
                     else:
                         perm = access.set_document_permission(document, permissions, request.user)
                 
+
+                # Prepare permission display with default values when reverted
+                download_permission = permissions.get('can_download')
+                if download_permission is None:
+                    download_display = f"Reverted to default transaction permission ({access.can_download})"
+                else:
+                    download_display = str(download_permission)
+                
+                edit_permission = permissions.get('can_edit')
+                if edit_permission is None:
+                    edit_display = f"Reverted to default transaction permission ({access.can_edit})"
+                else:
+                    edit_display = str(edit_permission)
+
+                LogEntry.objects.create(
+                    actor=request.user,
+                    action=2,  # Access action
+                    content_type=ContentType.objects.get_for_model(TransactionAccess),
+                    object_id=str(access.id),
+                    object_repr = f"""
+                    Permission updated for <strong>{document.document_name}</strong><br>
+                    Investor Company: <strong>{access.investor.company_name}</strong><br>
+                    Investor Name: <strong>{access.investor.owner.get_full_name()}</strong><br>
+                    Download: <strong>{download_display}</strong><br>
+                    Can request new version: <strong>{edit_display}</strong>
+                    """)
+                    
                 # Send notification email
                 self._send_permission_change_email(access, document.document_name, permissions)
                 
