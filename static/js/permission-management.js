@@ -625,16 +625,20 @@ class PermissionManager {
             // Add unsaved indicator to the card
             card.classList.add('border-warning');
             
+            // Ensure card has relative positioning for absolute badge
+            card.style.position = 'relative';
+            
             // Add or update unsaved badge
             let unsavedBadge = card.querySelector('.unsaved-badge');
             if (!unsavedBadge) {
                 const badgeContainer = document.createElement('div');
-                badgeContainer.className = 'position-absolute top-0 end-0 mt-2 me-2';
+                badgeContainer.className = 'position-absolute';
+                badgeContainer.style.cssText = 'top: 8px; right: 8px; z-index: 10;';
                 unsavedBadge = document.createElement('span');
                 unsavedBadge.className = 'badge bg-warning text-dark unsaved-badge';
                 unsavedBadge.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i>Unsaved';
                 badgeContainer.appendChild(unsavedBadge);
-                card.querySelector('.card-body').prepend(badgeContainer);
+                card.appendChild(badgeContainer);
             }
         }
     }
