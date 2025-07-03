@@ -351,7 +351,7 @@
                 window.SecureViewer.showExcelWatermark(userInfo);
                 window.SecureViewer.disableBlurProtection();
             }
-            const DocumentKey = `${documentId}_${data.version}_${Date.now()}`;
+            
             // Initialize OnlyOffice viewer
             new DocsAPI.DocEditor("onlyoffice-viewer", {
                 width: "100%",
@@ -362,7 +362,7 @@
                     url: data.excel_url,  // This will now be an absolute URL with a security token
                     fileType: "xlsx",
                     title: data.document_name || "Spreadsheet",
-                    key: DocumentKey,
+                    key: documentId + "_" + data.version,
                     "permissions": {
                         "edit": false,
                         "download": false,
