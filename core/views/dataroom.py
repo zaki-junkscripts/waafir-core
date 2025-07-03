@@ -1250,8 +1250,52 @@ def download_version(request, version_id):
     # Check if document type supports watermarking
     view_as_pdf = can_be_converted_to_pdf(document.document_type)
     
-    if view_as_pdf:
-        # Use watermarking for supported document types
+    # Handle Excel files with watermarking
+    if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+        try:
+            logger.info(f"Excel document version {version_id} - applying watermark")
+            
+            # Download file content from S3
+            response = requests.get(result)
+            if response.status_code != 200:
+                logger.error(f"Failed to fetch file from S3: {response.status_code}")
+                return JsonResponse({'error': 'Failed to fetch file from storage'}, status=500)
+            
+            # Get user business profile for watermarking info
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile:
+                logger.error(f"No business profile found for user {request.user.id}")
+                return JsonResponse({'error': 'User business profile not found'}, status=500)
+                
+            user_info = {
+                'name': f"{request.user.first_name} {request.user.last_name}",
+                'email': request.user.email,
+                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                'ip': get_client_ip(request)
+            }
+            
+            # Apply Excel watermarking
+            file_content = response.content
+            watermarked_content = process_excel_with_watermark(file_content, user_info)
+            
+            # Check if this is an AJAX request
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                # For AJAX requests, we need to create a temporary URL or return the content directly
+                # Since we can't easily create a temporary URL, we'll return an error asking for direct download
+                return JsonResponse({'error': 'Excel downloads must be requested directly, not via AJAX'}, status=400)
+            else:
+                # For direct requests, return the watermarked content
+                response = HttpResponse(watermarked_content, content_type=document.document_type)
+                response['Content-Disposition'] = f'attachment; filename="{version_filename}"'
+                return response
+                
+        except Exception as e:
+            logger.error(f"Error in Excel watermarked download for version {version_id}: {str(e)}")
+            return JsonResponse({'error': f'Error processing Excel file for download: {str(e)}'}, status=500)
+    
+    elif view_as_pdf:
+        # Use watermarking for supported document types (PDF, DOCX, TXT, images)
         try:
             # Generate a unique cache key for this version download
             cache_key = f'watermarked_download_{document.id}_v{version.version_number}'
@@ -3218,28 +3262,7 @@ def get_file_securely(request, document_id):
             logger.error(f"Failed to fetch file from S3: {response.status_code}")
             return HttpResponse('Failed to fetch file from storage', status=500)
         
-        # Check if this is an Excel file and apply watermarking
         file_content = response.content
-        
-        try:
-            user_business_profile = document.owner.user_business_profiles.select_related('business_profile').first()
-                
-            user_info = {
-                'name': f"{document.owner.first_name} {document.owner.last_name}",
-                'email': document.owner.email,
-                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
-                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
-                'ip': remote_addr
-            }
-                
-            file_content = process_excel_with_watermark(file_content, user_info)
-                
-        except Exception as e:
-            logger.error(f"Error applying Excel watermark to document {document_id}: {str(e)}")
-            # Continue without watermarking if there's an error
-            pass
-        else:
-            logger.info(f"Successfully applied Excel watermark to document {document_id}")
         
         # Log successful access
         logger.info(f"Document {document_id} securely served to OnlyOffice server from IP {client_ip}")
