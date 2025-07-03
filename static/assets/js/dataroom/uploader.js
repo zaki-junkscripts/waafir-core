@@ -3,6 +3,10 @@ let selectedFiles = new Map();
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB (configurable)
 let uploadSource = 'direct'; // 'direct' or 'dragdrop'
 
+// Global drag state
+let dragCounter = 0; // Track drag enter/leave events
+let isDraggingFiles = false;
+
 // Utility function to get cookie value
 function getCookie(name) {
     let cookieValue = null;
@@ -94,6 +98,8 @@ function updateFilePreview() {
     console.log("[DEBUG] Updating file preview, files count:", selectedFiles.size);
     const filesList = $('.selected-files-list');
     const filePreview = $('#file-preview');
+    const uploadOptions = $('#upload-options');
+    const uploadModalTitle = $('#upload-modal-title');
     
     filesList.empty();
 
@@ -122,10 +128,14 @@ function updateFilePreview() {
         });
         
         filePreview.removeClass('d-none');
+        uploadOptions.addClass('d-none');
         checkFileSizeLimits();
+        uploadModalTitle.text('Review Files');
     } else {
         filePreview.addClass('d-none');
+        uploadOptions.removeClass('d-none');
         $('#start-upload').prop('disabled', true);
+        uploadModalTitle.text('Upload Files');
     }
 }
 
@@ -1084,6 +1094,90 @@ function initializeUploader() {
         }
     }
 
+    // Handle dropped items globally (show modal after processing)
+    function handleDroppedItemsGlobally(items) {
+        console.log("[DEBUG] Handling dropped items globally:", items.length);
+        
+        const allFiles = [];
+        const promises = [];
+        
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            
+            if (item.kind === 'file') {
+                const entry = item.webkitGetAsEntry();
+                
+                if (entry) {
+                    if (entry.isFile) {
+                        // Handle single file
+                        promises.push(new Promise((resolve) => {
+                            entry.file((file) => {
+                                console.log("[DEBUG] Single file globally:", file.name);
+                                allFiles.push(file);
+                                resolve();
+                            });
+                        }));
+                    } else if (entry.isDirectory) {
+                        // Handle directory
+                        console.log("[DEBUG] Directory detected globally:", entry.name);
+                        promises.push(readDirectory(entry, entry.name, allFiles));
+                    }
+                }
+            }
+        }
+        
+        // Wait for all files to be processed
+        Promise.all(promises).then(() => {
+            console.log("[DEBUG] All dropped items processed globally. Total files:", allFiles.length);
+            
+            if (allFiles.length > 0) {
+                // Clear any existing files first
+                selectedFiles.clear();
+                
+                // Add each file with unique ID
+                allFiles.forEach(file => {
+                    const fileId = generateUniqueId();
+                    selectedFiles.set(fileId, file);
+                    console.log("[DEBUG] Added file globally:", file.name, "ID:", fileId);
+                });
+                
+                // Show modal with files preserved and update preview
+                FileUploader.showUploadModal(true);
+                updateFilePreview();
+            } else {
+                console.log("[DEBUG] No files found in globally dropped items");
+                showNotification('No files found in the dropped folder', 'warning');
+            }
+        }).catch((error) => {
+            console.error("[DEBUG] Error processing globally dropped items:", error);
+            showNotification('Error processing dropped items', 'error');
+        });
+    }
+    
+    // Process files globally (show modal after processing)
+    function processFilesGlobally(files) {
+        console.log("[DEBUG] Processing files globally:", files.length);
+        
+        if (!files || files.length === 0) {
+            console.log("[DEBUG] No files to process globally");
+            return;
+        }
+        
+        // Clear any existing files first
+        selectedFiles.clear();
+        
+        // Add each file with unique ID
+        Array.from(files).forEach(file => {
+            const fileId = generateUniqueId();
+            selectedFiles.set(fileId, file);
+            console.log("[DEBUG] Added file globally:", file.name, "ID:", fileId);
+        });
+        
+        // Show modal with files preserved and update preview
+        FileUploader.showUploadModal(true);
+        updateFilePreview();
+    }
+
     // Handle dropped items (files and folders) using DataTransferItem API
     function handleDroppedItems(items) {
         console.log("[DEBUG] Handling dropped items:", items.length);
@@ -1252,45 +1346,118 @@ function initializeUploader() {
         folderInput.val('');
     });
 
-    // Drag and drop setup
+    // Global drag and drop setup - allow dropping anywhere on the page
+    // Prevent default behavior for all drag events on the entire document
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-        dropzone[0].addEventListener(eventName, preventDefaults, false);
-        document.body.addEventListener(eventName, preventDefaults, false);
+        document.addEventListener(eventName, preventDefaults, false);
     });
 
-    // Highlight dropzone on drag
-    dropzone[0].addEventListener('dragenter', function() {
-        dropzone.addClass('drag-active');
-        dropzoneMessage.addClass('opacity-75');
+    // Global drag enter - detect when files are being dragged over the page
+    document.addEventListener('dragenter', function(e) {
+        dragCounter++;
+        
+        // Check if we're dragging files (not just text or other elements)
+        if (e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.includes('Files')) {
+            isDraggingFiles = true;
+            
+            // Add global drag overlay/indication
+            if (!$('#global-drag-overlay').length) {
+                $('body').append(`
+                    <div id="global-drag-overlay" class="global-drag-overlay">
+                        <div class="global-drag-overlay-message">
+                            <i class="bi bi-cloud-upload-fill"></i>
+                            Drop files anywhere to uploads
+                        </div>
+                    </div>
+                `);
+            }
+        }
+    }, false);
+
+    // Global drag over
+    document.addEventListener('dragover', function(e) {
+        if (isDraggingFiles) {
+            e.dataTransfer.dropEffect = 'copy';
+        }
+    }, false);
+
+    // Global drag leave
+    document.addEventListener('dragleave', function(e) {
+        dragCounter--;
+        
+        // Only remove overlay when we've left the entire document
+        if (dragCounter === 0) {
+            isDraggingFiles = false;
+            $('#global-drag-overlay').remove();
+        }
+    }, false);
+
+    // Global drop handler - works anywhere on the page
+    document.addEventListener('drop', function(e) {
+        dragCounter = 0;
+        isDraggingFiles = false;
+        $('#global-drag-overlay').remove();
+        
+        // Check if files were dropped
+        if (e.dataTransfer && (e.dataTransfer.files.length > 0 || e.dataTransfer.items.length > 0)) {
+            console.log("[DEBUG] Files dropped globally on the page");
+            
+            // Process the dropped files first, then show modal
+            if (e.dataTransfer.items) {
+                console.log("[DEBUG] Processing", e.dataTransfer.items.length, "dropped items globally");
+                handleDroppedItemsGlobally(e.dataTransfer.items);
+            } else {
+                const droppedFiles = e.dataTransfer.files;
+                if (droppedFiles && droppedFiles.length > 0) {
+                    console.log("[DEBUG] Processing", droppedFiles.length, "dropped files globally (fallback)");
+                    processFilesGlobally(droppedFiles);
+                }
+            }
+        }
+    }, false);
+
+    // Specific dropzone handling (for when modal is already open)
+    // Highlight dropzone on drag when modal is visible
+    dropzone[0].addEventListener('dragenter', function(e) {
+        if ($('#upload-modal').hasClass('show')) {
+            dropzone.addClass('drag-active');
+            dropzoneMessage.addClass('opacity-75');
+        }
     }, false);
     
-    dropzone[0].addEventListener('dragover', function() {
-        dropzone.addClass('drag-active');
-        dropzoneMessage.addClass('opacity-75');
+    dropzone[0].addEventListener('dragover', function(e) {
+        if ($('#upload-modal').hasClass('show')) {
+            dropzone.addClass('drag-active');
+            dropzoneMessage.addClass('opacity-75');
+        }
     }, false);
     
-    // Remove highlight
-    dropzone[0].addEventListener('dragleave', function() {
-        dropzone.removeClass('drag-active');
-        dropzoneMessage.removeClass('opacity-75');
+    // Remove dropzone highlight
+    dropzone[0].addEventListener('dragleave', function(e) {
+        if ($('#upload-modal').hasClass('show')) {
+            dropzone.removeClass('drag-active');
+            dropzoneMessage.removeClass('opacity-75');
+        }
     }, false);
     
-    // Handle file drop
+    // Handle file drop on dropzone (when modal is open)
     dropzone[0].addEventListener('drop', function(e) {
-        dropzone.removeClass('drag-active');
-        dropzoneMessage.removeClass('opacity-75');
-        
-        console.log("[DEBUG] Files dropped");
-        
-        // Use DataTransferItem API for better folder support
-        if (e.dataTransfer.items) {
-            handleDroppedItems(e.dataTransfer.items);
-        } else {
-            // Fallback for older browsers
-            const droppedFiles = e.dataTransfer.files;
-            if (droppedFiles && droppedFiles.length > 0) {
-                console.log("[DEBUG] Processing", droppedFiles.length, "dropped files (fallback)");
-                processFiles(droppedFiles, 'dragdrop');
+        if ($('#upload-modal').hasClass('show')) {
+            dropzone.removeClass('drag-active');
+            dropzoneMessage.removeClass('opacity-75');
+            
+            console.log("[DEBUG] Files dropped on dropzone");
+            
+            // Use DataTransferItem API for better folder support
+            if (e.dataTransfer.items) {
+                handleDroppedItems(e.dataTransfer.items);
+            } else {
+                // Fallback for older browsers
+                const droppedFiles = e.dataTransfer.files;
+                if (droppedFiles && droppedFiles.length > 0) {
+                    console.log("[DEBUG] Processing", droppedFiles.length, "dropped files (dropzone fallback)");
+                    processFiles(droppedFiles, 'dragdrop');
+                }
             }
         }
     }, false);
@@ -1305,6 +1472,11 @@ function initializeUploader() {
         uploadOptions.removeClass('d-none');
         uploadLoading.addClass('d-none');
         $('#upload-modal-title').text('Upload Files');
+        
+        // Clean up any lingering global drag overlay
+        $('#global-drag-overlay').remove();
+        dragCounter = 0;
+        isDraggingFiles = false;
     });
 
     // Handle upload button click
@@ -1359,15 +1531,28 @@ window.FileUploader = {
             console.log("[DEBUG] FileUploader initialized");
         }
     },
-    showUploadModal: function() {
-        console.log("[DEBUG] Showing upload modal");
-        // Reset state
-        selectedFiles.clear();
+    showUploadModal: function(preserveFiles = false) {
+        console.log("[DEBUG] Showing upload modal, preserveFiles:", preserveFiles);
+        
+        // Reset state (but preserve files if requested)
+        if (!preserveFiles) {
+            selectedFiles.clear();
+        }
+        
         $('#file-upload-input, #folder-upload-input').val('');
-        $('#upload-options').removeClass('d-none');
-        $('#file-preview').addClass('d-none');
+        
+        /*Show appropriate sections based on whether we have files*/
+        if (selectedFiles.size > 0) {
+            $('#upload-options').addClass('d-none');
+            $('#file-preview').removeClass('d-none');
+            $('#upload-modal-title').text('Review Files');
+        } else {
+            $('#upload-options').removeClass('d-none');
+            $('#file-preview').addClass('d-none');
+            $('#upload-modal-title').text('Upload Files');
+        }
+        
         $('#upload-loading').addClass('d-none');
-        $('#upload-modal-title').text('Upload Files');
         
         // Show modal
         const modal = new bootstrap.Modal('#upload-modal');
