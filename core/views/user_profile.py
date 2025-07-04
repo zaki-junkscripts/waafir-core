@@ -11,7 +11,7 @@ import uuid
 
 logger = logging.getLogger(__name__)
 
-@login_required
+@login_required(login_url='login')
 def user_profile_view(request):
     """View personal user profile information"""
     user = request.user
@@ -23,7 +23,7 @@ def user_profile_view(request):
     return render(request, 'user_profile/profile.html', context)
 
 
-@login_required
+@login_required(login_url='login')
 def update_user_profile(request):
     """Update personal user profile information"""
     user = request.user
@@ -103,7 +103,7 @@ def update_user_profile(request):
     return render(request, 'user_profile/update_profile.html', context)
 
 
-@login_required
+@login_required(login_url='login')
 def delete_profile_picture(request):
     """Delete the user's profile picture"""
     if request.method != 'POST':
