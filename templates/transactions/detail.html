@@ -112,15 +112,15 @@
                             </label>
                         </div>
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="canDownload" name="can_download">
-                            <label class="form-check-label" for="canDownload">
-                                Download documents
+                            <input class="form-check-input" type="checkbox" id="canEdit" name="can_edit" checked disabled>
+                            <label class="form-check-label" for="canEdit">
+                                Request new versions
                             </label>
                         </div>
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="canEdit" name="can_edit">
-                            <label class="form-check-label" for="canEdit">
-                                Request new versions
+                            <input class="form-check-input" type="checkbox" id="canDownload" name="can_download">
+                            <label class="form-check-label" for="canDownload">
+                                Download documents
                             </label>
                         </div>
                     </div>
@@ -257,6 +257,28 @@
                         </div>
                     </div>
 
+                    <!-- Version Request Permission -->
+                    <div class="permission-item d-flex align-items-center p-3 border rounded-3 mb-3">
+                        <div class="me-3">
+                            <div class="rounded-circle bg-warning bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                                <i class="bi bi-arrow-up-circle text-warning"></i>
+                            </div>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="fw-semibold">Request Document Updates</div>
+                            <small class="text-muted">Can request new versions of existing documents</small>
+                        </div>
+                        <div>
+                            <div>
+                                <span class="badge bg-success">Always Enabled</span>
+                            </div>
+                            <!-- <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="transactionCanEdit" style="transform: scale(1.2);">
+                                <label class="form-check-label" for="transactionCanEdit"></label>
+                            </div> -->
+                        </div>
+                    </div>
+
                     <!-- Download Permission -->
                     <div class="permission-item d-flex align-items-center p-3 border rounded-3 mb-3">
                         <div class="me-3">
@@ -276,24 +298,6 @@
                         </div>
                     </div>
 
-                    <!-- Version Request Permission -->
-                    <div class="permission-item d-flex align-items-center p-3 border rounded-3 mb-3">
-                        <div class="me-3">
-                            <div class="rounded-circle bg-warning bg-opacity-10 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
-                                <i class="bi bi-arrow-up-circle text-warning"></i>
-                            </div>
-                        </div>
-                        <div class="flex-grow-1">
-                            <div class="fw-semibold">Request Document Updates</div>
-                            <small class="text-muted">Can request new versions or updates to existing documents</small>
-                        </div>
-                        <div>
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" id="transactionCanEdit" style="transform: scale(1.2);">
-                                <label class="form-check-label" for="transactionCanEdit"></label>
-                            </div>
-                        </div>
-                    </div>
                 </div>
 
                 <!-- Help Section -->
@@ -316,7 +320,7 @@
                 <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">
                     <i class="bi bi-x-circle me-2"></i>Cancel
                 </button>
-                <button type="button" class="btn btn-primary px-4" id="updateTransactionPermissions">
+                <button type="button" class="btn btn-secondary px-4" id="updateTransactionPermissions" disabled>
                     <i class="bi bi-check-circle me-2"></i>Save Permissions
                 </button>
             </div>
@@ -627,13 +631,13 @@ document.addEventListener('DOMContentLoaded', function() {
                                 <i class="bi ${invitation.can_view ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
                                 View transaction details
                             </div>
-                            <div class="permission-item ${invitation.can_download ? 'text-success' : 'text-muted'}">
-                                <i class="bi ${invitation.can_download ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
-                                Download documents
-                            </div>
                             <div class="permission-item ${invitation.can_edit ? 'text-success' : 'text-muted'}">
                                 <i class="bi ${invitation.can_edit ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
                                 Request new versions
+                            </div>
+                            <div class="permission-item ${invitation.can_download ? 'text-success' : 'text-muted'}">
+                                <i class="bi ${invitation.can_download ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
+                                Download documents
                             </div>
                         </div>
                     </td>
@@ -727,6 +731,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentInvestorAccess = null;
     let currentDocuments = [];
     let selectedDocuments = new Set();
+    let initialPermissions = {};
 
     // Permission Management Modal
     const managePermissionsModal = document.getElementById('managePermissionsModal');
@@ -748,13 +753,47 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('permissionInvestorCompany').textContent = currentInvestorAccess.investorCompany;
             document.getElementById('permissionInvestorEmail').textContent = currentInvestorAccess.investorEmail;
 
+            console.log('Inside managePermissionsModal in details');
+
             // Set transaction level permissions
             document.getElementById('transactionCanDownload').checked = currentInvestorAccess.canDownload;
-            document.getElementById('transactionCanEdit').checked = currentInvestorAccess.canEdit;
+            // document.getElementById('transactionCanEdit').checked = currentInvestorAccess.canEdit;
+
+            // Store initial permissions state
+            initialPermissions = {
+                canDownload: currentInvestorAccess.canDownload,
+            };
+            console.log('Initial permissions set:', initialPermissions);
+
+            // Reset save button state
+            updateSaveButtonState();
+
+            // Add event listener to permission checkbox when modal is shown
+            const transactionCanDownload = document.getElementById('transactionCanDownload');
+            if (transactionCanDownload) {
+                // Remove any existing listeners to avoid duplicates
+                transactionCanDownload.removeEventListener('change', updateSaveButtonState);
+                // Add the listener
+                transactionCanDownload.addEventListener('change', updateSaveButtonState);
+                console.log('Event listener added to transactionCanDownload');
+            } else {
+                console.log('transactionCanDownload element not found');
+            }
 
             // Initialize PermissionManager with current investor data
             if (window.permissionManager) {
                 window.permissionManager.setCurrentInvestorAccess(currentInvestorAccess);
+            }
+        });
+
+        // Reset button state when modal is hidden
+        managePermissionsModal.addEventListener('hidden.bs.modal', function() {
+            const saveButton = document.getElementById('updateTransactionPermissions');
+            if (saveButton) {
+                saveButton.disabled = true;
+                saveButton.classList.remove('btn-primary');
+                saveButton.classList.add('btn-secondary');
+                saveButton.innerHTML = '<i class="bi bi-check-circle me-2"></i>Save Permissions';
             }
         });
         
@@ -769,6 +808,73 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
+
+    // Function to check if permissions have changed and update save button state
+    function updateSaveButtonState() {
+        console.log("updateSaveButtonState called");
+     
+        const saveButton = document.getElementById('updateTransactionPermissions');
+        console.log("saveButton", saveButton);
+        if (!saveButton) return;
+
+        const currentCanDownload = document.getElementById('transactionCanDownload')?.checked || false;
+        console.log("currentCanDownload", currentCanDownload);
+        console.log("initialPermissions", initialPermissions);
+        const hasChanges = (
+            currentCanDownload !== initialPermissions.canDownload
+        );
+        console.log('hasChanges:', hasChanges);
+
+        if (hasChanges) {
+            saveButton.disabled = false;
+            saveButton.classList.remove('btn-secondary');
+            saveButton.classList.add('btn-primary');
+        } else {
+            saveButton.disabled = true;
+            saveButton.classList.remove('btn-primary');
+            saveButton.classList.add('btn-secondary');
+        }
+    }
+
+    // Add event listeners to permission checkboxes
+    document.addEventListener('DOMContentLoaded', function() {
+        // Add click handler for save button
+        const saveButton = document.getElementById('updateTransactionPermissions');
+        if (saveButton) {
+            saveButton.addEventListener('click', async function() {
+                if (this.disabled) return;
+
+                // Show loading state
+                const originalText = this.innerHTML;
+                this.disabled = true;
+                this.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Saving...';
+
+                try {
+                    const permissions = {
+                        can_download: document.getElementById('transactionCanDownload')?.checked || false,
+                    };
+
+                    await updatePermissions(null, permissions); // null for transaction-level permissions
+
+                    // Update initial permissions to current state
+                    initialPermissions.canDownload = permissions.can_download;
+
+                    // Update currentInvestorAccess object
+                    currentInvestorAccess.canDownload = permissions.can_download;
+
+                    // Close modal after successful update
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('managePermissionsModal'));
+                    modal.hide();
+
+                } catch (error) {
+                    console.error('Error saving permissions:', error);
+                    // Restore button state on error
+                    this.innerHTML = originalText;
+                    updateSaveButtonState();
+                }
+            });
+        }
+    });
     
     // Also listen for direct tab clicks
     document.addEventListener('shown.bs.tab', function(event) {

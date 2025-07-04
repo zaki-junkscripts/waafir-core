@@ -40,6 +40,7 @@ class PermissionManager {
 
         // Transaction Level Permission Updates
         const updateTransactionBtn = document.getElementById('updateTransactionPermissions');
+        console.log("updateTransactionBtn clicked");
         if (updateTransactionBtn) {
             updateTransactionBtn.addEventListener('click', () => {
                 this.updateTransactionPermissions();
@@ -98,6 +99,7 @@ class PermissionManager {
     }
 
     handleManagePermissionsModal(event) {
+        console.log('Inside handleManagePermissionsModal in permission-management.js');
         const button = event.relatedTarget;
         this.currentInvestorAccess = {
             accessId: button.getAttribute('data-access-id'),
@@ -116,8 +118,7 @@ class PermissionManager {
 
         // Set transaction level permissions
         document.getElementById('transactionCanDownload').checked = this.currentInvestorAccess.canDownload;
-        document.getElementById('transactionCanEdit').checked = this.currentInvestorAccess.canEdit;
-
+        console.log("loading from here");
         // Load document tree
         this.loadDocumentPermissions();
     }
@@ -302,16 +303,12 @@ class PermissionManager {
             container.innerHTML = this.getErrorHTML('No investors found for this transaction.');
             return;
         }
-        
-        console.log('🔍 DEBUG: PermissionManager renderDocumentPermissions called with:', permissions);
-        
+                
         // Use transaction status from modal or default to "active" if not set
         const modal = document.getElementById('documentPermissionsModal');
         const transactionStatus = modal.getAttribute('data-transaction-status') || 'ACTIVE';
         const isCompleted = modal.getAttribute('data-is-completed') === 'true';
-        
-        console.log('🔍 DEBUG: Transaction status from modal:', transactionStatus, 'isCompleted:', isCompleted);
-        
+                
         // Store document data for later reference
         this.currentDocuments = permissions;
         
@@ -323,18 +320,6 @@ class PermissionManager {
             const permissionData = perm.permissions || {};
             const accessId = perm.investor_access_id;
             const isInherited = permissionData.is_inherited !== false;
-            
-            console.log(`🔍 DEBUG: Permission ${index + 1}:`, {
-                investor,
-                accessId,
-                transactionStatus,
-                isCompleted,
-                isInherited,
-                can_download: permissionData.can_download,
-                can_edit: permissionData.can_edit,
-                inherited_from_type: permissionData.inherited_from_type,
-                inherited_from_name: permissionData.inherited_from_name
-            });
             
             // Clean strings to avoid issues with quotes in attributes
             const cleanName = (investor || '').toLowerCase().replace(/['"]/g, '');
@@ -353,19 +338,6 @@ class PermissionManager {
                     inheritedText = `This document uses the same permissions as the transaction level`;
                 }
             }
-            
-            console.log(`🔍 DEBUG: Permission ${index+1} inherited info:`, {
-                isInherited,
-                inheritedFromType,
-                inheritedFromName,
-                inheritedText
-            });
-            
-            console.log(`🔍 DEBUG: Clean data for card ${index+1}:`, {
-                cleanName,
-                cleanEmail,
-                cleanCompany
-            });
             
             return `
                 <div class="card mb-3" data-investor-access-id="${accessId}" 
@@ -477,18 +449,15 @@ class PermissionManager {
             `;
         }).join('');
 
-        console.log('🔍 DEBUG: About to set innerHTML with permissions HTML');
         container.innerHTML = permissionsHtml;
         
         // Update search count and bind search functionality
         this.updateInvestorSearchCount();
         this.bindInvestorSearch();
         
-        console.log('🔍 DEBUG: Calling bindPermissionControls()');
         // Bind events for the simplified controls - directly call our method instead of relying on external function
         this.bindPermissionControls();
         
-        console.log('🔍 DEBUG: PermissionManager renderDocumentPermissions completed');
     }
 
     bindPermissionControls() {
@@ -543,12 +512,6 @@ class PermissionManager {
                     } else {
                         messageSpan.textContent = `This document uses the same permissions as the transaction level`;
                     }
-                    
-                    console.log(`🔍 DEBUG: Updated inheritance message for ${accessId}:`, {
-                        inheritedFromType,
-                        inheritedFromName,
-                        message: messageSpan.textContent
-                    });
                 }
             }
         });
@@ -1064,7 +1027,6 @@ class PermissionManager {
             
             const permissions = {
                 can_download: document.getElementById('transactionCanDownload').checked,
-                can_edit: document.getElementById('transactionCanEdit').checked
             };
 
             await this.updatePermissions(null, permissions);
@@ -1085,7 +1047,6 @@ class PermissionManager {
     }
 
     async updatePermissions(documentId, permissions) {
-        console.log('updatePermissions called 1');
         try {
             const requestData = {
                 investor_access_id: this.currentInvestorAccess.accessId,
@@ -1132,7 +1093,6 @@ class PermissionManager {
                 } else {
                     // Update transaction level permissions in memory
                     this.currentInvestorAccess.canDownload = permissions.can_download;
-                    this.currentInvestorAccess.canEdit = permissions.can_edit;
                     
                     // Update the investor list in real-time
                     this.updateInvestorPermissionsInList(this.currentInvestorAccess.accessId, permissions);
@@ -1167,8 +1127,7 @@ class PermissionManager {
                 const permissionsCell = row.querySelector('td:nth-child(5)');
                 if (permissionsCell) {
                     // Update the permission items
-                    const downloadPermission = permissionsCell.querySelector('.permission-item:nth-child(2)');
-                    const editPermission = permissionsCell.querySelector('.permission-item:nth-child(3)');
+                    const downloadPermission = permissionsCell.querySelector('.permission-item:nth-child(3)');
                     
                     if (downloadPermission) {
                         const downloadIcon = downloadPermission.querySelector('i');
@@ -1181,21 +1140,11 @@ class PermissionManager {
                         }
                     }
                     
-                    if (editPermission) {
-                        const editIcon = editPermission.querySelector('i');
-                        if (permissions.can_edit) {
-                            editPermission.className = 'permission-item text-success';
-                            editIcon.className = 'bi bi-check-circle-fill me-1';
-                        } else {
-                            editPermission.className = 'permission-item text-muted';
-                            editIcon.className = 'bi bi-x-circle-fill me-1';
-                        }
-                    }
                 }
                 
+
                 // Update the button data attributes for next time
                 button.setAttribute('data-can-download', permissions.can_download ? 'true' : 'false');
-                button.setAttribute('data-can-edit', permissions.can_edit ? 'true' : 'false');
                 
                 // Add a subtle highlight animation to show the row was updated
                 row.style.backgroundColor = '#e7f3ff';
