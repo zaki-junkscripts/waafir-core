@@ -4,7 +4,7 @@ from django.http import Http404
 from core.models import Document, DocumentVersion
 
 
-@login_required
+@login_required(login_url='login')
 def document_compare_view(request):
     """
     View for comparing two versions of a document.

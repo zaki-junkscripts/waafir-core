@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 class InvestorStartupDashboardView(LoginRequiredMixin, ListView):
     """View for investors to see all startups that have invited them"""
     template_name = 'investor/startup_list.html'
+    login_url = 'login'
     context_object_name = 'startups'
     
     def dispatch(self, request, *args, **kwargs):
@@ -77,6 +78,7 @@ class InvestorStartupDashboardView(LoginRequiredMixin, ListView):
 class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
     """Detailed performance dashboard for a specific startup"""
     template_name = 'investor/startup_performance.html'
+    login_url = 'login'
     context_object_name = 'startup'
     model = BusinessProfile
     
@@ -232,7 +234,7 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         
         return context 
 
-@login_required
+@login_required(login_url='login')
 def investor_transaction_detail(request, pk):
     """
     Investor view for a specific transaction detail page
@@ -521,7 +523,7 @@ def investor_transaction_detail(request, pk):
     
     return render(request, 'transactions/investor/detail.html', context)
 
-@login_required
+@login_required(login_url='login')
 def investor_transaction_list(request):
     """View function for listing all transactions accessible to the current investor"""
     from django.shortcuts import render
@@ -547,7 +549,7 @@ def investor_transaction_list(request):
         'menu_active': 'investor_transactions'
     }) 
 
-@login_required
+@login_required(login_url='login')
 def investor_accept_invitation(request, pk):
     """
     Function-based view to handle investor transaction invitation acceptance.

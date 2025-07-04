@@ -9,7 +9,7 @@ from ..permissions import (
 )
 from django.core.exceptions import PermissionDenied
 
-@login_required
+@login_required(login_url='login')
 def team_management(request, business_profile_id):
     """View for managing team members of a business profile"""
     business_profile = get_object_or_404(BusinessProfile, id=business_profile_id)

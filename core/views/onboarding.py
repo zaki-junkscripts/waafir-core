@@ -182,7 +182,7 @@ def onboarding_step_one(request):
     }
     return render(request, 'onboarding/step_one.html', context)
 
-@login_required
+@login_required(login_url='login')
 def onboarding_step_two(request):
     logger = logging.getLogger(__name__)
     
@@ -664,7 +664,7 @@ def join_company_view(request):
         messages.error(request, 'Failed to join company. Please try again.')
         return redirect('company_choice')
 
-@login_required
+@login_required(login_url='login')
 def join_company_with_nda(request):
     """Handle joining a company after accepting the NDA"""
     logger = logging.getLogger(__name__)
@@ -783,7 +783,7 @@ def join_company_with_nda(request):
 
 logger = logging.getLogger(__name__)
 
-@login_required
+@login_required(login_url='login')
 def get_presigned_url(request):
     """Generate a presigned URL for direct S3 upload"""
     try:

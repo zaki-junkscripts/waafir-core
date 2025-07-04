@@ -375,6 +375,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
 
 class AuditLogView(LoginRequiredMixin, TemplateView):
     template_name = 'audit/audit_logs.html'
+    login_url = 'login'
     
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_authenticated:

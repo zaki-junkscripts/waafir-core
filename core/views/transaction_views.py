@@ -80,6 +80,7 @@ def get_document_latest_version_number(document, override_version=None):
 
 class TransactionDashboardView(LoginRequiredMixin, TemplateView):
     template_name = 'transactions/landing.html'
+    login_url = 'login'
 
     def dispatch(self, request, *args, **kwargs):
         # Check if user's active profile is an investor
@@ -180,6 +181,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, IsStartupOwner]
     template_name = 'transactions/form.html'
     list_template_name = 'transactions/list.html'
+    login_url = 'login'
     renderer_classes = [JSONRenderer, TemplateHTMLRenderer]
     
     def get_object(self):
@@ -1961,6 +1963,7 @@ class TransactionForm(forms.ModelForm):
 class TransactionDetailView(LoginRequiredMixin, DetailView):
     model = Transaction
     template_name = 'transactions/detail.html'
+    login_url = 'login'
     context_object_name = 'transaction'
     
     def get_object(self, queryset=None):
@@ -2267,6 +2270,7 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
     permission_classes = [permissions.IsAuthenticated]
     template_name = 'transactions/investor/detail.html'
     list_template_name = 'transactions/investor/list.html'
+    login_url = 'login'
     renderer_classes = [JSONRenderer, TemplateHTMLRenderer]
     basename = 'investor-transaction'
 
@@ -2290,6 +2294,10 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
     def dispatch(self, request, *args, **kwargs):
         from django.http import Http404
         try:
+            # First, check if user is authenticated - if not, let LoginRequiredMixin handle it
+            if not request.user.is_authenticated:
+                return super().dispatch(request, *args, **kwargs)
+            
             # Attempt to resolve the URL to get the view function and args
             resolved = resolve(request.path_info)
             view_name = resolved.view_name if hasattr(resolved, 'view_name') else ""
@@ -3020,6 +3028,7 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
 class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
     """Dashboard view for investor's transactions"""
     template_name = 'transactions/investor/dashboard.html'
+    login_url = 'login'
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

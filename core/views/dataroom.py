@@ -2268,7 +2268,7 @@ def get_document_details(request, document_id):
         logger.exception(f"Error processing document {document_id}: {str(e)}")
         return JsonResponse({'error': str(e)}, status=500)
 
-@login_required
+@login_required(login_url='login')
 def view_document(request, document_id):
     """Serve watermarked PDF from cache"""
     try:
@@ -2454,7 +2454,7 @@ def favorites_view(request):
     }
     return render(request, 'dataroom/favorites.html', context)
 
-@login_required
+@login_required(login_url='login')
 def serve_pdf(request, filename):
     file_path = os.path.join(settings.MEDIA_ROOT, 'watermarked', filename)
     if os.path.exists(file_path):
@@ -3528,7 +3528,7 @@ def folder_view(request, folder_id):
         return redirect('home')
 
 @require_POST
-@login_required
+@login_required(login_url='login')
 def bulk_archive(request):
     try:
         data = json.loads(request.body)
@@ -3572,7 +3572,7 @@ def bulk_archive(request):
         return JsonResponse({'success': False, 'error': str(e)})
 
 @require_POST
-@login_required
+@login_required(login_url='login')
 def bulk_toggle_favorite(request):
     try:
         data = json.loads(request.body)
