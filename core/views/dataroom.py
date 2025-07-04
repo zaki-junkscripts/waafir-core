@@ -799,7 +799,7 @@ def upload_document(request):
                 failed_names_html += f'<br>... and {len(failed_files) - 5} more files'
 
             response_data['message'] = (
-                f'{len(uploaded_files)} files uploaded successfully.<br><br>'
+                f'{len(uploaded_files)} file{"s" if len(uploaded_files) > 1 else ""} uploaded successfully.<br><br>'
                 f'Failed files:<br>{failed_names_html}'
             )
 
@@ -814,7 +814,7 @@ def upload_document(request):
                 failed_names_html += f'<br>... and {len(failed_files) - 10} more files'
 
             response_data['message'] = (
-                f'All {len(failed_files)} files failed to upload:<br>{failed_names_html}'
+                f'All {len(failed_files)} {"file" if len(failed_files) == 1 else "files"} failed to upload:<br>{failed_names_html}'
             )
 
             return JsonResponse(response_data, status=400)
