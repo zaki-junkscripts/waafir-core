@@ -1190,15 +1190,21 @@ def download_document(request, document_id, version=None):
         })
     else:
         # For direct requests, return the watermarked content
-        filename = f"{document.document_name}"
-        content_type = determine_content_type(document)
-        if content_type == 'application/pdf':
-            if not filename.lower().endswith('.pdf'):
-                filename = f"{filename}.pdf"
-            
-        response = HttpResponse(watermarked_content, content_type=content_type)
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        return response
+        try:
+            filename = f"{document.document_name}"
+            content_type = determine_content_type(document)
+            if view_as_pdf:
+                content_type = 'application/pdf'
+                if not filename.lower().endswith('.pdf'):
+                    filename = f"{filename}.pdf"
+                response = HttpResponse(watermarked_content, content_type=content_type)
+                response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                return response
+            else:
+                return redirect(result)
+        except Exception as e:
+            logger.error(f"Error in direct download for document {document.id}: {str(e)}")
+            return JsonResponse({'error': f'Error processing document for download: {str(e)}'}, status=500)
 
 def determine_content_type(document):
     if document.document_type == 'application/pdf':

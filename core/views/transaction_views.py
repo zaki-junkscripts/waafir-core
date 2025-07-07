@@ -2702,7 +2702,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 
                 # Check if document type supports watermarking
                 view_as_pdf = can_be_converted_to_pdf(document.document_type)
-                print(view_as_pdf, "view_as_pdf")
                 if view_as_pdf:
                     if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
                         watermarked_content, watermarked_url, watermark_success, watermark_error = process_excel_with_watermark(file_content, user_info)
