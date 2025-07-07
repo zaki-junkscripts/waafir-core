@@ -345,8 +345,8 @@
         });
 
         // Mouse leave/enter handlers
-        document.addEventListener('mouseleave', showOverlay);
-        document.addEventListener('mouseenter', hideOverlay);
+        // document.addEventListener('mouseleave', showOverlay);
+        // document.addEventListener('mouseenter', hideOverlay);
 
         // Handle iframe load
         document.addEventListener('load', function(e) {
@@ -376,7 +376,9 @@
         showOverlay: showOverlay,
         hideOverlay: hideOverlay,
         enableBlurProtection: enableBlurProtection,
-        disableBlurProtection: disableBlurProtection
+        disableBlurProtection: disableBlurProtection,
+        disableOverlay: disableOverlay,
+        enableOverlay: enableOverlay
     };
 
     
@@ -388,6 +390,16 @@
     function disableBlurProtection() {
         window.removeEventListener('blur', showOverlay);
         console.log('Blur protection disabled');
+    }
+
+    function disableOverlay() {
+        document.removeEventListener('mouseleave', showOverlay);
+        document.removeEventListener('mouseenter', hideOverlay);
+    }
+
+    function enableOverlay() {
+        document.addEventListener('mouseleave', showOverlay);
+        document.addEventListener('mouseenter', hideOverlay);
     }
 
     // Initialize when document is ready

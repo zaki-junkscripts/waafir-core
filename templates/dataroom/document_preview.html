@@ -349,6 +349,12 @@
             
             if (window.SecureViewer) {
                 window.SecureViewer.showExcelWatermark(userInfo);
+            
+                if (state.securitySettings.enable_secure_overlay) {
+                    window.SecureViewer.enableOverlay();
+                } else {
+                    window.SecureViewer.disableOverlay();
+                }
                 window.SecureViewer.disableBlurProtection();
             }
             
@@ -396,7 +402,15 @@
             // Hide Excel watermark overlay for non-Excel files
             if (window.SecureViewer) {
                 window.SecureViewer.hideExcelWatermark();
-                window.SecureViewer.enableBlurProtection();
+                if (state.securitySettings.disable_left_click) {
+                    window.SecureViewer.enableBlurProtection();
+                }
+
+                if (state.securitySettings.enable_secure_overlay) {
+                    window.SecureViewer.enableOverlay();
+                } else {
+                    window.SecureViewer.disableOverlay();
+                }
             }
             
             container.html(`
@@ -415,8 +429,18 @@
         } else if (data.view_as_pdf) {
             // Hide Excel watermark overlay for non-Excel files
             if (window.SecureViewer) {
+                
                 window.SecureViewer.hideExcelWatermark();
-                window.SecureViewer.enableBlurProtection();
+                
+                if (state.securitySettings.disable_left_click) {
+                    window.SecureViewer.enableBlurProtection();
+                }
+
+                if (state.securitySettings.enable_secure_overlay) {
+                    window.SecureViewer.enableOverlay();
+                } else {
+                    window.SecureViewer.disableOverlay();
+                }
             }
             
             container.html(`
