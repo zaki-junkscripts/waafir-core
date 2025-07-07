@@ -1200,6 +1200,10 @@ def download_document(request, document_id, version=None):
                 response = HttpResponse(watermarked_content, content_type=content_type)
                 response['Content-Disposition'] = f'attachment; filename="{filename}"'
                 return response
+            elif document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+                response = HttpResponse(watermarked_content, content_type=content_type)
+                response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                return response
             else:
                 return redirect(result)
         except Exception as e:
