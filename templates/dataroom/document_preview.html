@@ -423,9 +423,8 @@
                 </style>
                 <img src="${data.watermarked_url}" 
                      style="max-width: 100%; max-height: 100%; object-fit: contain;"
-                     class="h-100 w-100"
-                     oncontextmenu="return false;">
-            `);
+                     class="h-100 w-100">`
+            );
         } else if (data.view_as_pdf) {
             // Hide Excel watermark overlay for non-Excel files
             if (window.SecureViewer) {
@@ -455,7 +454,6 @@
                     src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}${!state.documentPermissions[documentId]?.canPrint ? '&print=false' : ''}&select=false&copy=false"
                     style="width: 100%; height: 100%; border: none;"
                     data-document-id="${documentId}"
-                    oncontextmenu="return false;"
                     class="secure-pdf-viewer"
                     allowfullscreen>
                 </iframe>
