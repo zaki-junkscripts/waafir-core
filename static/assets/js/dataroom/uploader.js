@@ -268,14 +268,14 @@ function uploadMultipleFolders(folderNames, allFiles) {
     function handleAllFoldersComplete() {
         console.log("[DEBUG-DETAILED] All folders processed. Total uploaded:", allUploadedCount, "Total failed:", allFailedCount);
         if (allUploadedCount > 0) {
-            let message = `${allUploadedCount} files uploaded successfully from ${totalFolders} folders`;
+            let message = `${allUploadedCount} files uploaded from ${totalFolders} folders`;
             if (allFailedCount > 0) {
                 // Show details of failed files if available
                 if (allFailedFiles && allFailedFiles.length > 0) {
                     const failedNames = allFailedFiles.map(f => f.name).join('<br>');
-                    showNotification(message + ` ${allFailedCount} files failed: <br>${failedNames}`, 'warning');
+                    showNotification(message + ` <br>${allFailedCount} files failed: <br>${failedNames}`, 'warning');
                 } else {
-                    showNotification(message + ` (${allFailedCount} files failed)`, 'warning');
+                    showNotification(message + ` <br>${allFailedCount} files failed`, 'warning');
                 }
             } else {
                 showNotification(message, 'success');

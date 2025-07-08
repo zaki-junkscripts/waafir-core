@@ -5,6 +5,7 @@ from .models import LogEntryMaskedEmail
 import sys
 import json
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
 # Register the LogEntryMaskedEmail model
 admin.site.register(LogEntryMaskedEmail)
@@ -21,7 +22,7 @@ DefaultLogEntryAdmin.list_filter = [
     ResourceTypeFilter,
     ('timestamp', DateRangeFilter)
 ]
-DefaultLogEntryAdmin.list_display = ['timestamp', 'resource_type', 'get_action_display', 'get_actor_with_email', 'get_changes_display']
+DefaultLogEntryAdmin.list_display = ['timestamp', 'resource_type', 'get_action_display', 'get_actor_with_email', 'get_changes_display', 'get_object_repr_display']
 DefaultLogEntryAdmin.search_fields = ['actor__email', 'changes', 'object_repr', 'masked_email_info__masked_email', 'masked_email_info__user_name']
 DefaultLogEntryAdmin.date_hierarchy = 'timestamp'
 DefaultLogEntryAdmin.list_per_page = 20
@@ -108,6 +109,14 @@ def get_changes_display(self, obj):
 
 get_changes_display.short_description = "Changes"
 DefaultLogEntryAdmin.get_changes_display = get_changes_display
+
+def get_object_repr_display(self, obj):
+    # If object_repr contains HTML tags, allow it to render
+    if obj.object_repr and ('<' in obj.object_repr and '>' in obj.object_repr):
+        return mark_safe(obj.object_repr)
+    return obj.object_repr or "-"
+get_object_repr_display.short_description = "Message"
+DefaultLogEntryAdmin.get_object_repr_display = get_object_repr_display
 
 # No need to register again as it's already registered by auditlog
 
