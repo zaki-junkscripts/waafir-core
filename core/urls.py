@@ -461,7 +461,7 @@ urlpatterns = [
     
     # Permission Management URLs
     path('transactions/<int:pk>/permissions/investors/', 
-         TransactionViewSet.as_view({'get': 'get_investors_permissions'}), 
+         TransactionViewSet.as_view({'get': 'get_investor_permissions'}), 
          name='transaction-investors-permissions'),
     path('transactions/<int:pk>/permissions/set/', 
          TransactionViewSet.as_view({'post': 'set_permissions'}), 
@@ -476,7 +476,7 @@ urlpatterns = [
         TransactionViewSet.as_view({'get': 'get_folder_child_count'}),
         name='transaction-folder-child-count'),
     path('transactions/<int:pk>/permissions/bulk-set/', 
-         TransactionViewSet.as_view({'post': 'bulk_set_permissions'}), 
+         TransactionViewSet.as_view({'post': 'set_bulk_permissions'}), 
          name='transaction-bulk-set-permissions'),
     
     # Investor Transaction URLs (HTML pages)

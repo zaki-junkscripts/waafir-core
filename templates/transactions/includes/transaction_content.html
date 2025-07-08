@@ -2197,6 +2197,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 override_custom: true // Always override custom permissions when updating from transaction level
             };
 
+            console.log('permissions called from here 3');
             const response = await fetch(`/transactions/{{ transaction.id }}/permissions/set/`, {
                 method: 'POST',
                 headers: {
@@ -2631,7 +2632,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 permissions: permissionData.permissions
             };
             
-            
+            console.log('permissions called from here 4');
             const response = await fetch(`/transactions/{{ transaction.id }}/permissions/set/`, {
                 method: 'POST',
                 headers: {

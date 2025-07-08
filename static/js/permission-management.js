@@ -7,7 +7,8 @@ class PermissionManager {
     constructor(transactionId) {
         this.transactionId = transactionId;
         this.currentInvestorAccess = null;
-        this.currentDocuments = [];
+        this.currentDocuments = []; // For document tree data
+        this.currentInvestorPermissions = []; // For investor permissions data
         this.selectedDocuments = new Set();
         this.processingPermissions = new Set(); // Track which permissions are being processed
         this.init();
@@ -40,7 +41,6 @@ class PermissionManager {
 
         // Transaction Level Permission Updates
         const updateTransactionBtn = document.getElementById('updateTransactionPermissions');
-        console.log("updateTransactionBtn clicked");
         if (updateTransactionBtn) {
             updateTransactionBtn.addEventListener('click', () => {
                 this.updateTransactionPermissions();
@@ -99,7 +99,6 @@ class PermissionManager {
     }
 
     handleManagePermissionsModal(event) {
-        console.log('Inside handleManagePermissionsModal in permission-management.js');
         const button = event.relatedTarget;
         this.currentInvestorAccess = {
             accessId: button.getAttribute('data-access-id'),
@@ -118,7 +117,6 @@ class PermissionManager {
 
         // Set transaction level permissions
         document.getElementById('transactionCanDownload').checked = this.currentInvestorAccess.canDownload;
-        console.log("loading from here");
         // Load document tree
         this.loadDocumentPermissions();
     }
@@ -143,7 +141,6 @@ class PermissionManager {
         
         // Check if the container exists - if not, this modal isn't using the tree structure
         if (!container) {
-            console.log('documentPermissionsTree not found - using simplified modal structure');
             return;
         }
         
@@ -165,7 +162,6 @@ class PermissionManager {
                 throw new Error(data.error || 'Failed to load documents');
             }
         } catch (error) {
-            console.error('Error loading documents:', error);
             if (container) {
                 container.innerHTML = this.getErrorHTML(`Error loading documents: ${error.message}`);
             }
@@ -177,7 +173,6 @@ class PermissionManager {
         
         // Check if the container exists
         if (!container) {
-            console.log('documentPermissionsContent not found - modal structure mismatch');
             return;
         }
         
@@ -193,7 +188,6 @@ class PermissionManager {
                 throw new Error(data.error || 'Failed to load permissions');
             }
         } catch (error) {
-            console.error('Error loading document permissions:', error);
             if (container) {
                 container.innerHTML = this.getErrorHTML(`Error loading permissions: ${error.message}`);
             }
@@ -205,7 +199,6 @@ class PermissionManager {
         
         // Check if the container exists
         if (!container) {
-            console.log('documentPermissionsTree not found - using simplified modal structure');
             return;
         }
         
@@ -309,8 +302,8 @@ class PermissionManager {
         const transactionStatus = modal.getAttribute('data-transaction-status') || 'ACTIVE';
         const isCompleted = modal.getAttribute('data-is-completed') === 'true';
                 
-        // Store document data for later reference
-        this.currentDocuments = permissions;
+        // Store investor permissions data for later reference
+        this.currentInvestorPermissions = permissions;
         
         // Process each permission
         const permissionsHtml = permissions.map((perm, index) => {
@@ -498,11 +491,11 @@ class PermissionManager {
             
             if (messageSpan) {
                 // Find the matching permission data
-                const investorIndex = this.currentDocuments.findIndex(doc => 
-                    doc.permissions && doc.permissions.investor_access_id == accessId);
+                const investorIndex = this.currentInvestorPermissions.findIndex(perm => 
+                    perm.investor_access_id == accessId);
                     
                 if (investorIndex !== -1) {
-                    const permData = this.currentDocuments[investorIndex].permissions || {};
+                    const permData = this.currentInvestorPermissions[investorIndex].permissions || {};
                     const inheritedFromType = permData.inherited_from_type || 'transaction';
                     const inheritedFromName = permData.inherited_from_name || 'Transaction Default';
                     
@@ -661,11 +654,10 @@ class PermissionManager {
                 
                 // Process each investor with unsaved changes
                 for (const accessId of changesToProcess) {
-                    // Skip if already processing this permission
-                    if (this.processingPermissions.has(`${documentId}-${accessId}`)) {
-                        console.log(`Already processing permission for document ${documentId}, access ${accessId}`);
-                        continue;
-                    }
+                                    // Skip if already processing this permission
+                if (this.processingPermissions.has(`${documentId}-${accessId}`)) {
+                    continue;
+                }
                     
                     savePromises.push(this.saveIndividualPermission(accessId));
                 }
@@ -692,7 +684,6 @@ class PermissionManager {
                 
                 return true;
             } catch (error) {
-                console.error('Error saving permissions:', error);
                 this.showNotification('Some permissions failed to save. Please try again.', 'error');
                 return false;
             } finally {
@@ -728,7 +719,6 @@ class PermissionManager {
         
         // Check if we're already processing this permission
         if (this.processingPermissions.has(permissionKey)) {
-            console.log(`Already processing permission ${permissionKey}, skipping duplicate call`);
             return null;
         }
         
@@ -749,7 +739,6 @@ class PermissionManager {
                 document_id: permissionData.document_id,
                 permissions: permissionData.permissions
             };
-            
             const response = await fetch(`/transactions/${this.transactionId}/permissions/set/`, {
                 method: 'POST',
                 headers: {
@@ -790,7 +779,6 @@ class PermissionManager {
                 throw new Error(data.error || 'Failed to update permission');
             }
         } catch (error) {
-            console.error('Error saving permission:', error);
             this.showNotification('Failed to save permission: ' + error.message, 'error');
             throw error;
         } finally {
@@ -815,17 +803,67 @@ class PermissionManager {
     }
 
     async editDocumentPermissions(documentId) {
-        const doc = this.currentDocuments.find(d => d.id === documentId);
-        if (!doc) return;
+        if (!this.currentInvestorAccess) {
+            this.showNotification('Please select an investor first.', 'error');
+            return;
+        }
+        
+        // Always fetch fresh investor-specific permissions for this document
+        let doc = null;
+        let investorPermission = null;
+        
+        try {
+            // Fetch the specific document permissions for this investor
+            const response = await fetch(`/transactions/${this.transactionId}/permissions/document/${documentId}/`);
+            const data = await response.json();
+            
+            if (!data.success || !data.investor_permissions) {
+                throw new Error(data.error || 'Failed to load document permissions');
+            }
+            
+            // Find the permission for the current investor
+            investorPermission = data.investor_permissions.find(perm => 
+                perm.investor_access_id == this.currentInvestorAccess.accessId
+            );
+            
+            if (!investorPermission) {
+                throw new Error('Permissions for this investor not found');
+            }
+            
+            // Get basic document info (try from current documents first, then fetch if needed)
+            doc = this.currentDocuments.find(d => d.id === documentId);
+            if (!doc) {
+                // If not in current documents, fetch document tree to get basic info
+                const folderResponse = await fetch(`/transactions/${this.transactionId}/permissions/folder/`);
+                const folderData = await folderResponse.json();
+                
+                if (folderData.success) {
+                    const investorData = folderData.permissions_by_investor[this.currentInvestorAccess.investorCompany];
+                    if (investorData && investorData.documents) {
+                        this.currentDocuments = Object.values(investorData.documents);
+                        doc = this.currentDocuments.find(d => d.id === documentId);
+                    }
+                }
+            }
+            
+            if (!doc) {
+                throw new Error('Document information not found');
+            }
+            
+        } catch (error) {
+            this.showNotification('Error loading document permissions. Please try again.', 'error');
+            return;
+        }
 
-        const permissions = doc.permissions || {};
+        // Use the investor-specific permissions we just fetched
+        const permissions = investorPermission.permissions || {};
         const isInherited = permissions.is_inherited !== false;
         const currentDownload = permissions.can_download || false;
-        const currentVersionRequest = permissions.can_edit || false;
         
         // Get transaction-level defaults for reference
         const transactionDownload = this.currentInvestorAccess.canDownload || false;
-        const transactionVersionRequest = this.currentInvestorAccess.canEdit || false;
+        
+
 
         // Get child count for folders from server
         let childCount = 0;
@@ -837,7 +875,6 @@ class PermissionManager {
                     childCount = data.child_count;
                 }
             } catch (error) {
-                console.warn('Could not fetch child count:', error);
                 // Fallback to local calculation if API fails
                 childCount = this.currentDocuments.filter(d => 
                     d.id !== doc.id && d.hierarchy_path && d.hierarchy_path.includes(doc.id)
@@ -870,7 +907,7 @@ class PermissionManager {
                             <strong>Current Status:</strong> 
                             ${isInherited ? 
                                 `<span class="badge bg-secondary">Inherited</span> from ${permissions.inherited_from_name || 'Transaction'}` : 
-                                `<span class="badge bg-primary">Custom Override</span>`
+                                `<span class="badge bg-warning text-dark">Custom Override</span>`
                             }
                         </div>
                     </div>
@@ -885,16 +922,11 @@ class PermissionManager {
                             <i class="bi ${currentDownload ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger'} me-2"></i>
                             <span>Download: <strong>${currentDownload ? 'Allowed' : 'Denied'}</strong></span>
                         </div>
-                        <div class="current-permission-item d-flex align-items-center mb-3">
-                            <i class="bi ${currentVersionRequest ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger'} me-2"></i>
-                            <span>Version Request: <strong>${currentVersionRequest ? 'Allowed' : 'Denied'}</strong></span>
-                        </div>
                         
                         <div class="transaction-defaults">
                             <h6 class="text-muted mb-2">Transaction Defaults</h6>
                             <small class="text-muted">
-                                Download: ${transactionDownload ? 'Allowed' : 'Denied'}<br>
-                                Version Request: ${transactionVersionRequest ? 'Allowed' : 'Denied'}
+                                Download: ${transactionDownload ? 'Allowed' : 'Denied'}
                             </small>
                         </div>
                     </div>
@@ -907,14 +939,6 @@ class PermissionManager {
                             <label class="form-check-label" for="editDownload">
                                 <strong>Allow Download</strong>
                                 <br><small class="text-muted">Investor can download this ${doc.is_folder ? 'folder and its contents' : 'document'}</small>
-                            </label>
-                        </div>
-                        
-                        <div class="form-check form-switch mb-3">
-                            <input class="form-check-input" type="checkbox" id="editVersionRequest" ${currentVersionRequest ? 'checked' : ''}>
-                            <label class="form-check-label" for="editVersionRequest">
-                                <strong>Allow Version Requests</strong>
-                                <br><small class="text-muted">Investor can request updates to this ${doc.is_folder ? 'folder' : 'document'}</small>
                             </label>
                         </div>
                     </div>
@@ -936,7 +960,7 @@ class PermissionManager {
                     // Set permissions to match transaction defaults (will trigger inheritance)
                     const inheritPermissions = {
                         can_download: transactionDownload,
-                        can_edit: transactionVersionRequest
+                        can_edit: false // Default to false since transactionVersionRequest is not defined
                     };
                     this.updatePermissionsWithLoader(documentId, inheritPermissions);
                 }
@@ -946,11 +970,11 @@ class PermissionManager {
                 class: 'btn-primary',
                 onclick: () => {
                     const newDownload = document.getElementById('editDownload').checked;
-                    const newVersionRequest = document.getElementById('editVersionRequest').checked;
+                    // const newVersionRequest = document.getElementById('editVersionRequest').checked;
                     
                     const newPermissions = {
                         can_download: newDownload,
-                        can_edit: newVersionRequest
+                        can_edit: false // Default to false since version request functionality is commented out
                     };
 
                     this.updatePermissionsWithLoader(documentId, newPermissions);
@@ -959,11 +983,55 @@ class PermissionManager {
         ]);
     }
 
-    viewDocumentDetails(documentId) {
-        const doc = this.currentDocuments.find(d => d.id === documentId);
-        if (!doc) return;
+    async viewDocumentDetails(documentId) {
+        if (!this.currentInvestorAccess) {
+            this.showNotification('Please select an investor first.', 'error');
+            return;
+        }
+        
+        // Fetch investor-specific permissions for accurate details
+        let doc = null;
+        let investorPermission = null;
+        
+        try {
+            // Fetch the specific document permissions for this investor
+            const response = await fetch(`/transactions/${this.transactionId}/permissions/document/${documentId}/`);
+            const data = await response.json();
+            
+            if (data.success && data.investor_permissions) {
+                // Find the permission for the current investor
+                investorPermission = data.investor_permissions.find(perm => 
+                    perm.investor_access_id == this.currentInvestorAccess.accessId
+                );
+            }
+            
+            // Get basic document info
+            doc = this.currentDocuments.find(d => d.id === documentId);
+            if (!doc) {
+                const folderResponse = await fetch(`/transactions/${this.transactionId}/permissions/folder/`);
+                const folderData = await folderResponse.json();
+                
+                if (folderData.success) {
+                    const investorData = folderData.permissions_by_investor[this.currentInvestorAccess.investorCompany];
+                    if (investorData && investorData.documents) {
+                        this.currentDocuments = Object.values(investorData.documents);
+                        doc = this.currentDocuments.find(d => d.id === documentId);
+                    }
+                }
+            }
+            
+        } catch (error) {
+            this.showNotification('Error loading document details. Please try again.', 'error');
+            return;
+        }
+        
+        if (!doc) {
+            this.showNotification('Document not found. Please refresh and try again.', 'error');
+            return;
+        }
 
-        const permissions = doc.permissions || {};
+        // Use investor-specific permissions if available, otherwise fall back to document permissions
+        const permissions = (investorPermission && investorPermission.permissions) || doc.permissions || {};
         const isInherited = permissions.is_inherited !== false;
 
         const detailsContent = `
@@ -1056,7 +1124,6 @@ class PermissionManager {
             if (documentId) {
                 requestData.document_id = documentId;
             }
-
             const response = await fetch(`/transactions/${this.transactionId}/permissions/set/`, {
                 method: 'POST',
                 headers: {
@@ -1109,7 +1176,6 @@ class PermissionManager {
                 throw new Error(data.error || 'Failed to update permissions');
             }
         } catch (error) {
-            console.error('Error updating permissions:', error);
             this.showNotification(`Error: ${error.message}`, 'error');
             throw error; // Re-throw to handle in calling function
         }
@@ -1232,7 +1298,6 @@ class PermissionManager {
                 throw new Error(data.error || 'Failed to update bulk permissions');
             }
         } catch (error) {
-            console.error('Error updating bulk permissions:', error);
             this.showNotification(`Error: ${error.message}`, 'error');
             throw error;
         }
@@ -1494,7 +1559,5 @@ document.addEventListener('DOMContentLoaded', function() {
     if (transactionElement && hasRequiredElements) {
         const transactionId = transactionElement.getAttribute('data-transaction-id');
         window.permissionManager = new PermissionManager(transactionId);
-    } else {
-        console.log('PermissionManager: Required DOM elements not found, skipping initialization');
     }
 }); 
