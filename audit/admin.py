@@ -5,6 +5,7 @@ from .models import LogEntryMaskedEmail
 import sys
 import json
 from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
 # Register the LogEntryMaskedEmail model
 admin.site.register(LogEntryMaskedEmail)
@@ -110,7 +111,10 @@ get_changes_display.short_description = "Changes"
 DefaultLogEntryAdmin.get_changes_display = get_changes_display
 
 def get_object_repr_display(self, obj):
-    return obj.object_repr
+    # If object_repr contains HTML tags, allow it to render
+    if obj.object_repr and ('<' in obj.object_repr and '>' in obj.object_repr):
+        return mark_safe(obj.object_repr)
+    return obj.object_repr or "-"
 get_object_repr_display.short_description = "Message"
 DefaultLogEntryAdmin.get_object_repr_display = get_object_repr_display
 
