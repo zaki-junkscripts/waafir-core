@@ -1194,8 +1194,12 @@ def download_document(request, document_id, version=None):
             filename = f"{document.document_name}"
             content_type = determine_content_type(document)
             if view_as_pdf:
-                content_type = 'application/pdf'
-                if not filename.lower().endswith('.pdf'):
+                if document.document_type == 'application/pdf':
+                    content_type = document.document_type
+                elif document.document_type.startswith('image/'):
+                    content_type = document.document_type
+                else:
+                    content_type = 'application/pdf'
                     filename = f"{filename}.pdf"
                 response = HttpResponse(watermarked_content, content_type=content_type)
                 response['Content-Disposition'] = f'attachment; filename="{filename}"'
