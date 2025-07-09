@@ -38,6 +38,7 @@ from auditlog.models import LogEntry
 from core.utils.ip_utils import get_client_ip
 from ..utils.excel_watermark_utils import process_excel_with_watermark
 import requests
+from core.utils.profile_utils import get_active_business_profile        
                 
 
 logger = logging.getLogger(__name__)
@@ -2077,45 +2078,11 @@ def get_document_details(request, document_id):
     document = get_object_or_404(Document, id=document_id)
     
     try:
-        transaction_links = get_document_transaction_links(document, document_id)
         
         # Get URL parameters
         transaction_id = request.GET.get('from_transaction')
         version_from_url = request.GET.get('version')
-        
-        # Validate URL parameters against transaction links
-        if transaction_id or version_from_url:
-            # If transaction or version parameters are provided, validate them
-            valid_access = False
-            
-            if transaction_id and version_from_url:
-                # Both transaction and version provided - must match exactly
-                for link in transaction_links:
-                    if (link['transaction_id'] == transaction_id and 
-                        str(link['version']) == str(version_from_url)):
-                        valid_access = True
-                        break
-                        
-                if not valid_access:
-                    logger.warning(f"Invalid transaction-version combination: transaction_id={transaction_id}, version={version_from_url} not found in transaction_links")
-                    raise PermissionDenied(f"Invalid access parameters: transaction {transaction_id} with version {version_from_url} not found for this document")
                     
-            elif transaction_id:
-                # Only transaction provided - verify it exists in links
-                valid_transaction_ids = [link['transaction_id'] for link in transaction_links]
-                if transaction_id not in valid_transaction_ids:
-                    logger.warning(f"Invalid transaction_id: {transaction_id} not found in transaction_links")
-                    raise PermissionDenied(f"Invalid transaction access: transaction {transaction_id} not associated with this document")
-                valid_access = True
-                
-            elif version_from_url:
-                # Only version provided - verify it exists in links
-                valid_versions = [str(link['version']) for link in transaction_links]
-                if str(version_from_url) not in valid_versions:
-                    logger.warning(f"Invalid version: {version_from_url} not found in transaction_links")
-                    raise PermissionDenied(f"Invalid version access: version {version_from_url} not available through transactions")
-                valid_access = True
-        
         has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
             document=document,
             access_granted_user=request.user,
@@ -2264,6 +2231,7 @@ def get_document_details(request, document_id):
 
         logger.debug(f"Security settings for document {document_id}: {security_settings}")
 
+        transaction_links = get_document_transaction_links(document, document_id)
         
         # Use the selected document version for the response
         response_data = {
@@ -2534,18 +2502,14 @@ def document_preview(request, document_id):
     try:
         document = get_object_or_404(Document, id=document_id)
         logger.info(f"Previewing document {document_id}: {document.document_name} ({document.document_type})")
-        
-        # DEBUG: Log all request parameters
-        logger.info(f"All request parameters: {request.GET}")
-        logger.info(f"URL Path: {request.path}")
-        
+
         # Check permission to view the document
         has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
             document=document, 
             access_granted_user=request.user,
             can_view=True
         ).exists()
-                
+
         LogEntry.objects.create(
             actor=request.user,
             action=3,  # Access action
@@ -2565,7 +2529,46 @@ def document_preview(request, document_id):
         version_from_url = request.GET.get('version')
         transaction_id = request.GET.get('from_transaction')
         
-        logger.info(f"DEBUG: version_from_url={version_from_url}, transaction_id={transaction_id}")
+        user_business_profile = get_active_business_profile(request)
+        
+        if not user_business_profile:
+            logger.error(f"No business profile found for user {request.user.id}")
+            messages.error(request, 'No business profile found for your account.')
+            return redirect('home')
+        
+        is_investor = user_business_profile.business_profile.is_investor()
+        
+        # Validate access based on user type
+        if is_investor:
+            # Investors MUST have both transaction_id and version parameters
+            if not transaction_id or not version_from_url:
+                logger.warning(f"Investor user {request.user.id} attempted to access document {document_id} without required parameters: transaction_id={transaction_id}, version={version_from_url}")
+                messages.error(request, 'Access denied. Investors must access documents through transactions with specific versions.')
+                return redirect('investor-transaction-dashboard')
+            
+            # Validate that the transaction-version combination is valid for this document
+            transaction_links = get_document_transaction_links(document, document_id)
+            valid_access = False
+            for link in transaction_links:
+                if (link['transaction_id'] == transaction_id and 
+                    str(link['version']) == str(version_from_url)):
+                    valid_access = True
+                    break
+                            
+            if not valid_access:
+                logger.warning(f"Invalid transaction-version combination for investor user {request.user.id}: transaction_id={transaction_id}, version={version_from_url} not found in transaction_links")
+                messages.error(request, f'Invalid access parameters: transaction {transaction_id} with version {version_from_url} not found for this document.')
+                return redirect('home')
+                        
+            logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via transaction {transaction_id}, version {version_from_url}")
+        
+        if transaction_id:
+            transaction = Transaction.objects.get(id=transaction_id)
+            if transaction.owner == request.user:
+                has_transaction_access = True
+                logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via transaction {transaction_id}, version {version_from_url}")
+            else:
+                logger.warning(f"Investor user {request.user.id} does not have access to transaction {transaction_id}")
         
         if version_from_url:
             try:
@@ -2594,8 +2597,6 @@ def document_preview(request, document_id):
         
         # If no version in URL, check request attribute (backward compatibility)
         specific_transaction_document = getattr(request, 'transaction_document', None)
-        
-        logger.info(f"DEBUG: specific_transaction_document present? {specific_transaction_document is not None}")
         
         if specific_transaction_document and not specific_version:
             logger.info(f"Using specific transaction document version from request: {specific_transaction_document.version}")
