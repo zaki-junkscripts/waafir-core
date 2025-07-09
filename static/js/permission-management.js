@@ -11,11 +11,82 @@ class PermissionManager {
         this.currentInvestorPermissions = []; // For investor permissions data
         this.selectedDocuments = new Set();
         this.processingPermissions = new Set(); // Track which permissions are being processed
+        this.requestCache = new Map(); // Cache for API requests to prevent duplicates
+        this.debounceTimers = new Map(); // Debounce timers for API calls
         this.init();
     }
 
     init() {
         this.bindEvents();
+    }
+
+    // Debounce function to prevent rapid successive API calls
+    debounce(func, delay, key) {
+        if (this.debounceTimers.has(key)) {
+            console.log('⏱️ Debouncing request:', key);
+            clearTimeout(this.debounceTimers.get(key));
+        }
+        
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(async () => {
+                try {
+                    console.log('🚀 Executing debounced request:', key);
+                    const result = await func();
+                    resolve(result);
+                } catch (error) {
+                    reject(error);
+                } finally {
+                    this.debounceTimers.delete(key);
+                }
+            }, delay);
+            
+            this.debounceTimers.set(key, timer);
+        });
+    }
+
+    // Generate a unique key for API requests to prevent duplicates
+    generateRequestKey(method, url, body) {
+        const bodyStr = body ? JSON.stringify(body) : '';
+        return `${method}:${url}:${bodyStr}`;
+    }
+
+    // Cached fetch function to prevent duplicate requests
+    async cachedFetch(url, options, cacheKey = null) {
+        const key = cacheKey || this.generateRequestKey(options.method, url, options.body);
+        
+        // Check if we're already processing this exact request
+        if (this.requestCache.has(key)) {
+            console.log('🔄 Duplicate request detected, returning cached promise:', key);
+            return this.requestCache.get(key);
+        }
+        
+        console.log('📡 Making new API request:', key);
+        
+        // Create the fetch promise
+        const fetchPromise = fetch(url, options).then(async response => {
+            const data = await response.json();
+            console.log('✅ API request completed:', key);
+            // Remove from cache after completion
+            this.requestCache.delete(key);
+            return { response, data };
+        }).catch(error => {
+            console.log('❌ API request failed:', key, error);
+            // Remove from cache on error
+            this.requestCache.delete(key);
+            throw error;
+        });
+        
+        // Cache the promise
+        this.requestCache.set(key, fetchPromise);
+        return fetchPromise;
+    }
+
+    // Clear all caches and timers
+    clearCaches() {
+        this.requestCache.clear();
+        this.debounceTimers.forEach(timer => clearTimeout(timer));
+        this.debounceTimers.clear();
+        this.processingPermissions.clear();
     }
 
     setCurrentInvestorAccess(investorAccessData) {
@@ -25,76 +96,86 @@ class PermissionManager {
     bindEvents() {
         // Permission Management Modal
         const managePermissionsModal = document.getElementById('managePermissionsModal');
-        if (managePermissionsModal) {
+        if (managePermissionsModal && !managePermissionsModal.hasAttribute('data-events-bound')) {
             managePermissionsModal.addEventListener('show.bs.modal', (event) => {
                 this.handleManagePermissionsModal(event);
             });
+            managePermissionsModal.setAttribute('data-events-bound', 'true');
         }
 
         // Document Permissions Modal
         const documentPermissionsModal = document.getElementById('documentPermissionsModal');
-        if (documentPermissionsModal) {
+        if (documentPermissionsModal && !documentPermissionsModal.hasAttribute('data-events-bound')) {
             documentPermissionsModal.addEventListener('show.bs.modal', (event) => {
                 this.handleDocumentPermissionsModal(event);
             });
+            documentPermissionsModal.setAttribute('data-events-bound', 'true');
         }
 
         // Transaction Level Permission Updates
         const updateTransactionBtn = document.getElementById('updateTransactionPermissions');
-        if (updateTransactionBtn) {
+        if (updateTransactionBtn && !updateTransactionBtn.hasAttribute('data-events-bound')) {
             updateTransactionBtn.addEventListener('click', () => {
+                console.log('🚀 Executing request: ---->>> here 2121');
                 this.updateTransactionPermissions();
             });
+            updateTransactionBtn.setAttribute('data-events-bound', 'true');
         }
 
         // Bulk Actions
         const bulkPermissionsBtn = document.getElementById('bulkPermissionsBtn');
-        if (bulkPermissionsBtn) {
+        if (bulkPermissionsBtn && !bulkPermissionsBtn.hasAttribute('data-events-bound')) {
             bulkPermissionsBtn.addEventListener('click', () => {
                 this.toggleBulkActionsPanel();
             });
+            bulkPermissionsBtn.setAttribute('data-events-bound', 'true');
         }
 
         const cancelBulkBtn = document.getElementById('cancelBulkActions');
-        if (cancelBulkBtn) {
+        if (cancelBulkBtn && !cancelBulkBtn.hasAttribute('data-events-bound')) {
             cancelBulkBtn.addEventListener('click', () => {
                 this.cancelBulkActions();
             });
+            cancelBulkBtn.setAttribute('data-events-bound', 'true');
         }
 
         const applyBulkBtn = document.getElementById('applyBulkPermissions');
-        if (applyBulkBtn) {
+        if (applyBulkBtn && !applyBulkBtn.hasAttribute('data-events-bound')) {
             applyBulkBtn.addEventListener('click', () => {
                 this.applyBulkPermissions();
             });
+            applyBulkBtn.setAttribute('data-events-bound', 'true');
         }
 
         // Document Search
         const searchInput = document.getElementById('documentSearchInput');
-        if (searchInput) {
+        if (searchInput && !searchInput.hasAttribute('data-events-bound')) {
             searchInput.addEventListener('input', (e) => {
                 this.searchDocuments(e.target.value);
             });
+            searchInput.setAttribute('data-events-bound', 'true');
         }
 
         // Bind expand all functionality
         const expandAllBtn = document.getElementById('expandAllDocuments');
-        if (expandAllBtn) {
+        if (expandAllBtn && !expandAllBtn.hasAttribute('data-events-bound')) {
             expandAllBtn.addEventListener('click', () => {
                 // Expand all collapsed folder items
                 document.querySelectorAll('.document-item[data-is-folder="true"]').forEach(folder => {
                     folder.classList.add('expanded');
                 });
             });
+            expandAllBtn.setAttribute('data-events-bound', 'true');
         }
 
         // Bind transaction level permission updates
         const transactionForm = document.getElementById('transactionPermissionsForm');
-        if (transactionForm) {
+        if (transactionForm && !transactionForm.hasAttribute('data-events-bound')) {
             transactionForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 this.updateTransactionPermissions();
             });
+            transactionForm.setAttribute('data-events-bound', 'true');
         }
     }
 
@@ -147,8 +228,14 @@ class PermissionManager {
         try {
             container.innerHTML = this.getLoadingHTML();
 
-            const response = await fetch(`/transactions/${this.transactionId}/permissions/folder/`);
-            const data = await response.json();
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            };
+            
+            const { response, data } = await this.cachedFetch(`/transactions/${this.transactionId}/permissions/folder/`, options);
 
             if (data.success) {
                 const investorData = data.permissions_by_investor[this.currentInvestorAccess.investorCompany];
@@ -179,8 +266,14 @@ class PermissionManager {
         try {
             container.innerHTML = this.getLoadingHTML();
 
-            const response = await fetch(`/transactions/${this.transactionId}/permissions/document/${documentId}/`);
-            const data = await response.json();
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            };
+            
+            const { response, data } = await this.cachedFetch(`/transactions/${this.transactionId}/permissions/document/${documentId}/`, options);
 
             if (data.success && data.investor_permissions) {
                 this.renderDocumentPermissions(data.investor_permissions);
@@ -191,6 +284,51 @@ class PermissionManager {
             if (container) {
                 container.innerHTML = this.getErrorHTML(`Error loading permissions: ${error.message}`);
             }
+        }
+    }
+
+    async refreshDocumentPermissions(documentId) {
+        try {
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            };
+            
+            const { response, data } = await this.cachedFetch(`/transactions/${this.transactionId}/permissions/document/${documentId}/`, options, `refresh-${documentId}`);
+
+            if (data.success && data.investor_permissions) {
+                this.renderDocumentPermissions(data.investor_permissions);
+            } else {
+                throw new Error(data.error || 'Failed to refresh permissions');
+            }
+        } catch (error) {
+            console.error('Error refreshing document permissions:', error);
+            // Don't show notification for refresh errors to avoid spam
+        }
+    }
+
+    async refreshInvestorList() {
+        try {
+            const options = {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            };
+            
+            const { response, data } = await this.cachedFetch(`/transactions/${this.transactionId}/permissions/investors/`, options, 'refresh-investors');
+
+            if (data.success) {
+                // Trigger a custom event to notify the main page to refresh investor list
+                window.dispatchEvent(new CustomEvent('investorListUpdated', {
+                    detail: { investors: data.investors }
+                }));
+            }
+        } catch (error) {
+            console.error('Error refreshing investor list:', error);
+            // Don't show notification for refresh errors to avoid spam
         }
     }
 
@@ -328,7 +466,7 @@ class PermissionManager {
                 if (inheritedFromType === 'folder') {
                     inheritedText = `This document inherits permissions from folder "${inheritedFromName}"`;
                 } else {
-                    inheritedText = `This document uses the same permissions as the transaction level`;
+                    inheritedText = `This document uses transaction level permissions`;
                 }
             }
             
@@ -384,9 +522,8 @@ class PermissionManager {
                                     </div>
                                     <div class="permission-controls-container">
                                         <div class="mb-2">
-                                            <label class="form-label small text-muted mb-1">Permission Mode</label>
                                             <select class="form-select form-select-sm permission-mode" data-investor-access-id="${accessId}">
-                                                <option value="inherit" ${isInherited ? 'selected' : ''}>🔗 Inherit from Transaction</option>
+                                                <option value="inherit" ${isInherited ? 'selected' : ''}>${inheritedText}</option>
                                                 <option value="custom" ${!isInherited ? 'selected' : ''}>⚙️ Custom Permissions</option>
                                             </select>
                                         </div>
@@ -403,24 +540,6 @@ class PermissionManager {
                                                         <i class="bi bi-download me-1 text-info"></i>Allow Download
                                                     </label>
                                                 </div>
-                                                <div class="form-check form-switch">
-                                                    <input class="form-check-input permission-checkbox" type="checkbox" 
-                                                           id="edit_${accessId}" data-permission="can_edit" 
-                                                           data-investor-access-id="${accessId}"
-                                                           ${permissionData.can_edit ? 'checked' : ''}>
-                                                    <label class="form-check-label small fw-medium" for="edit_${accessId}">
-                                                        <i class="bi bi-arrow-up-circle me-1 text-warning"></i>Allow Version Requests
-                                                    </label>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        
-                                        <div class="inherited-display" style="display: ${isInherited ? 'block' : 'none'};">
-                                            <div class="alert alert-light border py-2 px-3 mb-0">
-                                                <small class="text-muted d-flex align-items-center">
-                                                    <i class="bi bi-info-circle me-2"></i>
-                                                    ${inheritedText}
-                                                </small>
                                             </div>
                                         </div>
                                         
@@ -475,6 +594,11 @@ class PermissionManager {
             button.parentNode.replaceChild(newButton, button);
         });
 
+        document.querySelectorAll('.edit-permission-mode').forEach(icon => {
+            const newIcon = icon.cloneNode(true);
+            icon.parentNode.replaceChild(newIcon, icon);
+        });
+
         // Create a debounce function to prevent rapid successive changes
         const debounce = (func, delay) => {
             let debounceTimer;
@@ -515,14 +639,12 @@ class PermissionManager {
                 const accessId = event.target.getAttribute('data-investor-access-id');
                 const card = event.target.closest('.card');
                 const customPermissionsDiv = card.querySelector('.custom-permissions');
-                const inheritedDisplay = card.querySelector('.inherited-display');
                 
                 if (event.target.value === 'custom') {
                     customPermissionsDiv.style.display = 'block';
                     inheritedDisplay.style.display = 'none';
                 } else {
                     customPermissionsDiv.style.display = 'none';
-                    inheritedDisplay.style.display = 'block';
                 }
                 
                 // Mark as changed but don't save yet
@@ -543,20 +665,83 @@ class PermissionManager {
 
         // Handle reset to default permissions
         document.querySelectorAll('.reset-permissions').forEach(button => {
-            button.addEventListener('click', debounce((event) => {
+            button.addEventListener('click', debounce(async (event) => {
                 const accessId = button.getAttribute('data-investor-access-id');
                 const card = button.closest('.card');
                 const modeSelect = card.querySelector('.permission-mode');
-                
-                // Switch to inherit mode
+                const modal = document.getElementById('documentPermissionsModal');
+                const documentId = modal.getAttribute('data-document-id');
+
+                // Switch to inherit mode in UI
                 modeSelect.value = 'inherit';
-                
                 // Update UI but don't save yet
                 const changeEvent = new Event('change', { bubbles: true });
                 modeSelect.dispatchEvent(changeEvent);
-                
-                // Already marked as changed by the change event handler
+
+                // --- NEW: Actually save the reset (remove custom permission) ---
+                // Prepare API call to set permission to inherit (remove custom)
+                try {
+                    // Show loading state on button
+                    const originalText = button.innerHTML;
+                    button.disabled = true;
+                    button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Resetting...';
+
+                    // Call API to set inherit (no custom permissions)
+                    const requestData = {
+                        investor_access_id: accessId,
+                        document_id: documentId,
+                        permissions: {} // empty means inherit
+                    };
+                    const options = {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': this.getCSRFToken()
+                        },
+                        body: JSON.stringify(requestData)
+                    };
+                    await this.cachedFetch(`/transactions/${this.transactionId}/permissions/set/`, options);
+
+                    // After success, re-fetch and re-render permissions for this document
+                    await this.refreshDocumentPermissions(documentId);
+                } catch (error) {
+                    this.showNotification('Failed to reset to default: ' + error.message, 'error');
+                } finally {
+                    button.disabled = false;
+                    button.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Reset to Default';
+                }
+                // --- END NEW ---
             }, 300));
+        });
+
+        // Handle pencil icon click to enable/disable select dropdown
+        document.querySelectorAll('.edit-permission-mode').forEach(icon => {
+            icon.addEventListener('click', (event) => {
+                const accessId = event.target.getAttribute('data-investor-access-id');
+                const card = event.target.closest('.card');
+                const modeSelect = card.querySelector('.permission-mode');
+                
+                if (modeSelect.disabled) {
+                    // Enable the select and change icon to indicate it's active
+                    modeSelect.disabled = false;
+                    event.target.classList.remove('text-primary');
+                    event.target.classList.add('text-success');
+                    event.target.classList.remove('bi-pencil-square');
+                    event.target.classList.add('bi-check-circle');
+                    event.target.title = 'Click to disable editing';
+                    
+                    // Focus on the select for better UX
+                    modeSelect.focus();
+                } else {
+                    // Disable the select and change icon back to edit mode
+                    modeSelect.disabled = true;
+                    event.target.classList.remove('text-success');
+                    event.target.classList.add('text-primary');
+                    event.target.classList.remove('bi-check-circle');
+                    event.target.classList.add('bi-pencil-square');
+                    event.target.title = 'Click to edit permission mode';
+                }
+            });
         });
 
         // Bind to save button click if it exists
@@ -614,11 +799,9 @@ class PermissionManager {
         
         if (isCustomMode) {
             const canDownload = card.querySelector(`[data-permission="can_download"]`).checked;
-            const canEdit = card.querySelector(`[data-permission="can_edit"]`).checked;
             
             permissions = {
                 can_download: canDownload,
-                can_edit: canEdit
             };
         }
         
@@ -651,7 +834,6 @@ class PermissionManager {
             try {
                 // Make a copy of the unsaved changes to process
                 const changesToProcess = Array.from(window.unsavedPermissionChanges);
-                
                 // Process each investor with unsaved changes
                 for (const accessId of changesToProcess) {
                                     // Skip if already processing this permission
@@ -687,9 +869,12 @@ class PermissionManager {
                 this.showNotification('Some permissions failed to save. Please try again.', 'error');
                 return false;
             } finally {
-                // Reset button state
-                saveBtn.disabled = false;
-                saveBtn.innerHTML = originalText;
+                // Defensive: check if button still exists before resetting
+                const btn = document.getElementById('savePermissionsBtn');
+                if (btn) {
+                    btn.disabled = false
+                    btn.innerHTML = originalText;
+                }
             }
         } else {
             // No save button found, just try to save permissions
@@ -716,7 +901,6 @@ class PermissionManager {
         const isFolder = modal.getAttribute('data-document-is-folder') === 'true';
         
         const permissionKey = `${documentId}-${accessId}`;
-        
         // Check if we're already processing this permission
         if (this.processingPermissions.has(permissionKey)) {
             return null;
@@ -739,27 +923,20 @@ class PermissionManager {
                 document_id: permissionData.document_id,
                 permissions: permissionData.permissions
             };
-            const response = await fetch(`/transactions/${this.transactionId}/permissions/set/`, {
+            
+            const options = {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRFToken': this.getCSRFToken()
                 },
                 body: JSON.stringify(requestData)
-            });
-            
-            const data = await response.json();
+            };
+            const { response, data } = await this.cachedFetch(`/transactions/${this.transactionId}/permissions/set/`, options);
             
             if (data.success) {
-                // Update the badge to reflect current state
-                const badge = card.querySelector('.badge');
-                if (permissionData.is_custom_mode) {
-                    badge.className = 'badge bg-warning text-dark small';
-                    badge.innerHTML = '<i class="bi bi-gear me-1"></i>Custom';
-                } else {
-                    badge.className = 'badge bg-light text-dark border small';
-                    badge.innerHTML = '<i class="bi bi-arrow-down-up me-1"></i>Inherited';
-                }
+                // Refresh the permission data to get the actual state from the backend
+                await this.refreshDocumentPermissions(documentId);
                 
                 // Clear unsaved state
                 card.classList.remove('border-warning');
@@ -773,6 +950,9 @@ class PermissionManager {
                 window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
                     detail: { accessId: accessId, isCustomMode: permissionData.is_custom_mode }
                 }));
+                
+                // Refresh the investor list to update custom permission badges
+                await this.refreshInvestorList();
                 
                 return data;
             } else {
@@ -1083,7 +1263,7 @@ class PermissionManager {
         ]);
     }
 
-    async updateTransactionPermissions() {
+    async updateTransactionPermissions(updatedDocumentIds = null) {
         // Get button and show loading state
         const button = document.getElementById('updateTransactionPermissions');
         const originalText = button.innerHTML;
@@ -1092,12 +1272,42 @@ class PermissionManager {
             // Show loading state
             button.disabled = true;
             button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Updating...';
-            
-            const permissions = {
-                can_download: document.getElementById('transactionCanDownload').checked,
-            };
+                        
+            // Check if we have document-specific changes to update
+            if (updatedDocumentIds && updatedDocumentIds.length > 0) {
+                console.log('Processing document-level permissions for:', updatedDocumentIds);
+                // Update document-level permissions
+                for (const docId of updatedDocumentIds) {
+                    // Get the permissions for this document from the global documentPermissionChanges
+                    if (window.documentPermissionChanges && window.documentPermissionChanges[docId]) {
+                        const permissions = window.documentPermissionChanges[docId];
+                        console.log(`Updating document ${docId} with permissions:`, permissions);
+                        await this.updatePermissions(docId, permissions);
+                    } else {
+                        console.log(`No permissions found for document ${docId} in window.documentPermissionChanges`);
+                    }
+                }
+            } else {
+                // Check if there are document changes even if no IDs were passed
+                const availableDocumentIds = window.documentPermissionChanges ? Object.keys(window.documentPermissionChanges) : [];
+                if (availableDocumentIds.length > 0) {
+                    console.log('No document IDs passed, but found document changes. Processing:', availableDocumentIds);
+                    // Update document-level permissions
+                    for (const docId of availableDocumentIds) {
+                        const permissions = window.documentPermissionChanges[docId];
+                        console.log(`Updating document ${docId} with permissions:`, permissions);
+                        await this.updatePermissions(docId, permissions);
+                    }
+                } else {
+                    console.log('Processing transaction-level permissions only');
+                    // Update transaction-level permissions only
+                    const permissions = {
+                        can_download: document.getElementById('transactionCanDownload').checked,
+                    };
 
-            await this.updatePermissions(null, permissions);
+                    await this.updatePermissions(null, permissions);
+                }
+            }
             
             // Close modal on success
             const modal = bootstrap.Modal.getInstance(document.getElementById('managePermissionsModal'));
@@ -1114,71 +1324,84 @@ class PermissionManager {
         }
     }
 
-    async updatePermissions(documentId, permissions) {
-        try {
-            const requestData = {
-                investor_access_id: this.currentInvestorAccess.accessId,
-                permissions: permissions
-            };
+    async updatePermissions(documentId, permissions, accessIdOverride) {
+        // Create a unique key for this permission update
+        const accessId = accessIdOverride || this.currentInvestorAccess.accessId;
+        const requestKey = `update_permissions_${accessId}_${documentId || 'transaction'}`;
+        
+        return this.debounce(async () => {
+            try {
+                const requestData = {
+                    investor_access_id: accessId,
+                    permissions: permissions
+                };
 
-            if (documentId) {
-                requestData.document_id = documentId;
-            }
-            const response = await fetch(`/transactions/${this.transactionId}/permissions/set/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': this.getCSRFToken()
-                },
-                body: JSON.stringify(requestData)
-            });
-
-            const data = await response.json();
-
-            if (data.success) {
-                // Determine success message based on whether this is a folder
-                let successMessage = 'Permissions updated successfully!';
-                
                 if (documentId) {
-                    const doc = this.currentDocuments.find(d => d.id === documentId);
-                    if (doc && doc.is_folder) {
-                        const childCount = this.currentDocuments.filter(d => 
-                            d.id !== doc.id && d.hierarchy_path && d.hierarchy_path.includes(doc.id)
-                        ).length;
-                        
-                        if (childCount > 0) {
-                            successMessage = `Folder permissions updated and applied to ${childCount} child document${childCount !== 1 ? 's' : ''}!`;
-                        } else {
-                            successMessage = 'Folder permissions updated successfully!';
+                    requestData.document_id = documentId;
+                }
+                console.log('API Payload:', { documentId, permissions, investor_access_id: accessId });
+                const options = {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': this.getCSRFToken()
+                    },
+                    body: JSON.stringify(requestData)
+                };
+                
+                const { response, data } = await this.cachedFetch(`/transactions/${this.transactionId}/permissions/set/`, options);
+
+                if (data.success) {
+                    // Determine success message based on whether this is a folder
+                    let successMessage = 'Permissions updated successfully!';
+                    
+                    if (documentId) {
+                        const doc = this.currentDocuments.find(d => d.id === documentId);
+                        if (doc && doc.is_folder) {
+                            const childCount = this.currentDocuments.filter(d => 
+                                d.id !== doc.id && d.hierarchy_path && d.hierarchy_path.includes(doc.id)
+                            ).length;
+                            
+                            if (childCount > 0) {
+                                successMessage = `Folder permissions updated and applied to ${childCount} child document${childCount !== 1 ? 's' : ''}!`;
+                            } else {
+                                successMessage = 'Folder permissions updated successfully!';
+                            }
                         }
+                        
+                        // Reload document permissions for the modal to show cascaded changes
+                        setTimeout(() => {
+                            this.loadDocumentPermissions();
+                        }, 500);
+                        
+                        // Refresh investor list to update custom permission badges
+                        // This ensures the has_custom_permissions status is updated after document permission changes
+                        setTimeout(() => {
+                            this.updateInvestorPermissionsInList(this.currentInvestorAccess.accessId, permissions);
+                        }, 200);
+                    } else {
+                        // Update transaction level permissions in memory
+                        this.currentInvestorAccess.canDownload = permissions.can_download;
+                        
+                        // Update the investor list in real-time
+                        this.updateInvestorPermissionsInList(this.currentInvestorAccess.accessId, permissions);
                     }
                     
-                    // Reload document permissions for the modal to show cascaded changes
-                    setTimeout(() => {
-                        this.loadDocumentPermissions();
-                    }, 500);
-                } else {
-                    // Update transaction level permissions in memory
-                    this.currentInvestorAccess.canDownload = permissions.can_download;
+                    this.showNotification(successMessage, 'success');
                     
-                    // Update the investor list in real-time
-                    this.updateInvestorPermissionsInList(this.currentInvestorAccess.accessId, permissions);
+                    // Dispatch custom event to notify other components of permission change
+                    document.dispatchEvent(new CustomEvent('permissionUpdated', {
+                        detail: { accessId: this.currentInvestorAccess.accessId, documentId: documentId, permissions: permissions }
+                    }));
+                    
+                } else {
+                    throw new Error(data.error || 'Failed to update permissions');
                 }
-                
-                this.showNotification(successMessage, 'success');
-                
-                // Dispatch custom event to notify other components of permission change
-                document.dispatchEvent(new CustomEvent('permissionUpdated', {
-                    detail: { accessId: this.currentInvestorAccess.accessId, documentId: documentId, permissions: permissions }
-                }));
-                
-            } else {
-                throw new Error(data.error || 'Failed to update permissions');
+            } catch (error) {
+                this.showNotification(`Error: ${error.message}`, 'error');
+                throw error; // Re-throw to handle in calling function
             }
-        } catch (error) {
-            this.showNotification(`Error: ${error.message}`, 'error');
-            throw error; // Re-throw to handle in calling function
-        }
+        }, 300, requestKey); // 300ms debounce delay
     }
     
     updateInvestorPermissionsInList(accessId, permissions) {
@@ -1206,6 +1429,13 @@ class PermissionManager {
                         }
                     }
                     
+                    // Handle custom badge removal when permissions are updated
+                    // If this is a transaction-level permission update, remove custom badge
+                    // since custom permissions would be overridden
+                    const existingBadge = permissionsCell.querySelector('.badge');
+                    if (existingBadge && existingBadge.textContent.includes('Custom')) {
+                        existingBadge.parentElement.remove();
+                    }
                 }
                 
 
@@ -1219,6 +1449,10 @@ class PermissionManager {
                 }, 2000);
             }
         });
+        
+        // Refresh the investor list to update custom permission badges
+        // This ensures the has_custom_permissions status is updated
+        this.refreshInvestorList();
     }
 
     toggleBulkActionsPanel() {
@@ -1272,7 +1506,7 @@ class PermissionManager {
 
     async updateBulkPermissions(documentIds, permissions) {
         try {
-            const response = await fetch(`/transactions/${this.transactionId}/permissions/bulk-set/`, {
+            const options = {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1283,9 +1517,9 @@ class PermissionManager {
                     document_ids: documentIds,
                     permissions: permissions
                 })
-            });
-
-            const data = await response.json();
+            };
+            
+            const { response, data } = await this.cachedFetch(`/transactions/${this.transactionId}/permissions/bulk-set/`, options);
 
             if (data.success) {
                 this.showNotification(`Bulk permissions updated for ${data.processed} documents!`, 'success');
@@ -1558,6 +1792,29 @@ document.addEventListener('DOMContentLoaded', function() {
     
     if (transactionElement && hasRequiredElements) {
         const transactionId = transactionElement.getAttribute('data-transaction-id');
-        window.permissionManager = new PermissionManager(transactionId);
+        
+        // Prevent duplicate initialization
+        if (!window.permissionManager) {
+            window.permissionManager = new PermissionManager(transactionId);
+        }
+        
+        // Clear caches when modals are closed to prevent stale data
+        const managePermissionsModal = document.getElementById('managePermissionsModal');
+        if (managePermissionsModal) {
+            managePermissionsModal.addEventListener('hidden.bs.modal', function() {
+                if (window.permissionManager) {
+                    window.permissionManager.clearCaches();
+                }
+            });
+        }
+        
+        const documentPermissionsModal = document.getElementById('documentPermissionsModal');
+        if (documentPermissionsModal) {
+            documentPermissionsModal.addEventListener('hidden.bs.modal', function() {
+                if (window.permissionManager) {
+                    window.permissionManager.clearCaches();
+                }
+            });
+        }
     }
 }); 

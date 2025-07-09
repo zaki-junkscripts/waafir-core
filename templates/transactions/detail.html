@@ -750,6 +750,9 @@ document.addEventListener('DOMContentLoaded', function() {
     let selectedDocuments = new Set();
     let initialPermissions = {};
     let documentPermissionChanges = {}; // Track document-level permission changes
+    
+    // Make documentPermissionChanges globally accessible for PermissionManager
+    window.documentPermissionChanges = documentPermissionChanges;
 
     // Permission Management Modal
     const managePermissionsModal = document.getElementById('managePermissionsModal');
@@ -783,6 +786,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // Reset document permission changes tracking
             documentPermissionChanges = {};
+            window.documentPermissionChanges = documentPermissionChanges;
 
             // Reset save button state
             updateSaveButtonState();
@@ -817,6 +821,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Reset document permission changes tracking
             documentPermissionChanges = {};
+            window.documentPermissionChanges = documentPermissionChanges;
             
             // Reset tab state
             resetPermissionModalTabs();
@@ -970,6 +975,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Load custom permissions for the current investor
     async function loadCustomPermissions() {
         const container = document.getElementById('customPermissionsContent');
+        console.log('----------------------loadCustomPermissions called from here');
         
         if (!container || !currentInvestorAccess) {
             return;
@@ -991,6 +997,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await response.json();
 
             if (data.success) {
+                console.log('----------------------loadCustomPermissions data.success', data);
                 const investorData = data.permissions_by_investor[currentInvestorAccess.investorCompany];
                 
                 if (investorData && investorData.documents) {
@@ -1001,8 +1008,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (!permissionData) return false;
                         // Check if this document has custom permissions (not inherited from transaction)
                         return permissionData.is_inherited === false || 
-                               (permissionData.inherited_from_type && permissionData.inherited_from_type !== 'transaction');
+                               (permissionData.inherited_from_type && permissionData.inherited_from_type !== 'transaction' && permissionData.inherited_from_type !== 'folder');
                     });
+                    console.log('----------------------loadCustomPermissions customPermissions', customPermissions);
 
                     if (customPermissions.length > 0) {
                         renderCustomPermissionsList(customPermissions);
@@ -1127,7 +1135,6 @@ document.addEventListener('DOMContentLoaded', function() {
                             <li><strong>Custom Override:</strong> Specific permissions set for individual documents</li>
                             <li><strong>Folder Inheritance:</strong> Permissions inherited from parent folders</li>
                             <li><strong>Transaction Default:</strong> Default permissions for the entire transaction</li>
-                            <li>You can edit any permission by clicking the pencil icon</li>
                         </ul>
                     </div>
                 </div>
@@ -1218,29 +1225,37 @@ document.addEventListener('DOMContentLoaded', function() {
                 this.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Saving...';
 
                 try {
-                    // Save transaction-level permissions if changed
-                    const currentCanDownload = document.getElementById('transactionCanDownload')?.checked || false;
-                    if (currentCanDownload !== initialPermissions.canDownload) {
-                        const permissions = {
-                            can_download: currentCanDownload,
-                        };
-                        await updatePermissions(null, permissions); // null for transaction-level permissions
-                        
-                        // Update initial permissions to current state
-                        initialPermissions.canDownload = permissions.can_download;
-                        
-                        // Update currentInvestorAccess object
-                        currentInvestorAccess.canDownload = permissions.can_download;
-                    }
-
-                    // Save document-level permissions if any changed
-                    if (Object.keys(documentPermissionChanges).length > 0) {
-                        for (const [docId, permissions] of Object.entries(documentPermissionChanges)) {
-                            await updatePermissions(docId, permissions);
+                    console.log('🚀 Executing request: ---->>> here 1');
+                    
+                    // Check which tab is currently active
+                    const activeTab = document.querySelector('#permissionTabs .nav-link.active');
+                    const isCustomPermissionsTab = activeTab && activeTab.getAttribute('data-bs-target') === '#custom-permissions';
+                    const updatedDocumentIds = Object.keys(documentPermissionChanges);
+                    
+                    // Debug logs to understand what's happening
+                    console.log('=== SAVE PERMISSIONS DEBUG ===');
+                    console.log('Active tab:', activeTab ? activeTab.getAttribute('data-bs-target') : null);
+                    console.log('isCustomPermissionsTab:', isCustomPermissionsTab);
+                    console.log('documentPermissionChanges:', documentPermissionChanges);
+                    console.log('updatedDocumentIds:', updatedDocumentIds);
+                    console.log('updatedDocumentIds.length:', updatedDocumentIds.length);
+                    console.log('================================');
+                    
+                    // Use PermissionManager if available, otherwise fall back to local function
+                    if (window.permissionManager && window.permissionManager.updateTransactionPermissions) {
+                        // If custom permissions tab is active, pass document IDs with updated permissions
+                        if (isCustomPermissionsTab) {
+                            await window.permissionManager.updateTransactionPermissions(updatedDocumentIds);
+                        } else {
+                            await window.permissionManager.updateTransactionPermissions();
                         }
-                        
-                        // Clear document changes tracking
-                        documentPermissionChanges = {};
+                    } else {
+                        // Fallback to local implementation
+                        if (isCustomPermissionsTab) {
+                            await updateTransactionPermissionsLocal(updatedDocumentIds);
+                        } else {
+                            await updateTransactionPermissionsLocal();
+                        }
                     }
 
                     // Show success message
@@ -1255,16 +1270,195 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Reset save button state
                     updateSaveButtonState();
 
-                        } catch (error) {
-            showNotification(`Error saving permissions: ${error.message}`, 'error');
-            // Restore button state on error
-            this.innerHTML = originalText;
-            updateSaveButtonState();
-        }
+                } catch (error) {
+                    showNotification(`Error saving permissions: ${error.message}`, 'error');
+                    // Restore button state on error
+                    this.innerHTML = originalText;
+                    updateSaveButtonState();
+                }
             });
         }
     });
+
+    // Local fallback function for transaction permissions (only used if PermissionManager is not available)
+    async function updateTransactionPermissionsLocal(updatedDocumentIds = null) {
+        // Save transaction-level permissions if changed
+        const currentCanDownload = document.getElementById('transactionCanDownload')?.checked || false;
+        if (currentCanDownload !== initialPermissions.canDownload) {
+            const permissions = {
+                can_download: currentCanDownload,
+            };
+            
+            // Use PermissionManager's updatePermissions method if available
+            if (window.permissionManager) {
+                await window.permissionManager.updatePermissions(null, permissions);
+            } else {
+                // Fallback to direct API call
+                await updatePermissionsDirect(null, permissions);
+            }
+            
+            // Update initial permissions to current state
+            initialPermissions.canDownload = permissions.can_download;
+            
+            // Update currentInvestorAccess object
+            currentInvestorAccess.canDownload = permissions.can_download;
+        }
+
+        // Save document-level permissions if any changed
+        if (Object.keys(documentPermissionChanges).length > 0) {
+            // If specific document IDs are provided, only update those
+            const documentsToUpdate = updatedDocumentIds ? 
+                updatedDocumentIds.filter(docId => documentPermissionChanges[docId]) :
+                Object.keys(documentPermissionChanges);
+            
+            for (const docId of documentsToUpdate) {
+                const permissions = documentPermissionChanges[docId];
+                // Always call updatePermissions with docId for document-level changes
+                if (window.permissionManager) {
+                    await window.permissionManager.updatePermissions(docId, permissions);
+                } else {
+                    await updatePermissionsDirect(docId, permissions);
+                }
+            }
+            
+            // Clear document changes tracking
+            documentPermissionChanges = {};
+        }
+    }
+
+    // Direct API call function (fallback only)
+    async function updatePermissionsDirect(documentId, permissions) {
+        try {
+            const requestData = {
+                investor_access_id: currentInvestorAccess.accessId,
+                permissions: permissions
+            };
+
+            if (documentId) {
+                requestData.document_id = documentId;
+            }
+
+            const response = await fetch(`/transactions/{{ transaction.id }}/permissions/set/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: JSON.stringify(requestData)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                // Show success message
+                showNotification('Permissions updated successfully!', 'success');
+                
+                // Reload document tree to show updated permissions
+                if (documentId) {
+                    loadDocumentPermissions();
+                } else {
+                    // Update transaction level display
+                    currentInvestorAccess.canDownload = permissions.can_download;
+                    currentInvestorAccess.canEdit = permissions.can_edit;
+                }
+                
+                // Refresh custom permissions tab status
+                await refreshCustomPermissionsTabStatus();
+            } else {
+                throw new Error(data.error || 'Failed to update permissions');
+            }
+        } catch (error) {
+            showNotification(`Error: ${error.message}`, 'error');
+            throw error;
+        }
+    }
+
+    // Update Bulk Permissions (delegates to PermissionManager if available)
+    async function updateBulkPermissions(documentIds, permissions) {
+        try {
+            if (window.permissionManager) {
+                await window.permissionManager.updateBulkPermissions(documentIds, permissions);
+            } else {
+                // Fallback to direct API call
+                const response = await fetch(`/transactions/{{ transaction.id }}/permissions/bulk-set/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                    },
+                    body: JSON.stringify({
+                        investor_access_id: currentInvestorAccess.accessId,
+                        document_ids: documentIds,
+                        permissions: permissions
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showNotification(`Bulk permissions updated for ${data.processed} documents!`, 'success');
+                    
+                    // Clear selections and reload
+                    selectedDocuments.clear();
+                    document.getElementById('bulkActionsPanel').classList.add('d-none');
+                    updateDocumentSelectionUI();
+                    loadDocumentPermissions();
+                    
+                    // Refresh custom permissions tab status
+                    await refreshCustomPermissionsTabStatus();
+                } else {
+                    throw new Error(data.error || 'Failed to update bulk permissions');
+                }
+            }
+        } catch (error) {
+            showNotification(`Error: ${error.message}`, 'error');
+        }
+    }
+
+    // Show Notification
+    function showNotification(message, type = 'info') {
+        // Create a Bootstrap alert
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type === 'error' ? 'danger' : type === 'success' ? 'success' : 'info'} alert-dismissible fade show position-fixed`;
+        alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+
+        document.body.appendChild(alertDiv);
+
+        // Auto remove after 5 seconds
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                alertDiv.remove();
+            }
+        }, 5000);
+    }
+
+    // Document Search
+    document.getElementById('documentSearchInput')?.addEventListener('input', function() {
+        const query = this.value.toLowerCase();
+        const documentItems = document.querySelectorAll('.document-item');
+
+        documentItems.forEach(item => {
+            const name = item.querySelector('strong').textContent.toLowerCase();
+            if (name.includes(query)) {
+                item.style.display = 'block';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    });
     
+    // Listen for permission updates from other components (like PermissionManager)
+    document.addEventListener('permissionUpdated', function(event) {
+        if (currentInvestorAccess && event.detail.accessId == currentInvestorAccess.accessId) {
+            // Refresh the custom permissions tab when permissions are updated for this investor
+            refreshCustomPermissionsTabStatus();
+        }
+    });
+
     // Also listen for direct tab clicks
     document.addEventListener('shown.bs.tab', function(event) {
         const targetTab = event.target.getAttribute('data-bs-target');
@@ -1275,6 +1469,7 @@ document.addEventListener('DOMContentLoaded', function() {
             window.permissionManager.loadDocumentPermissions();
         }
     });
+
     // Bulk Actions
     document.getElementById('bulkPermissionsBtn')?.addEventListener('click', function() {
         const panel = document.getElementById('bulkActionsPanel');
@@ -1460,130 +1655,28 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     };
 
-    // Update Permissions (single document or transaction level)
-    async function updatePermissions(documentId, permissions) {
-        try {
-            const requestData = {
-                investor_access_id: currentInvestorAccess.accessId,
-                permissions: permissions
-            };
-
-            if (documentId) {
-                requestData.document_id = documentId;
-            }
-            
-            const response = await fetch(`/transactions/{{ transaction.id }}/permissions/set/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
-                },
-                body: JSON.stringify(requestData)
-            });
-
-            const data = await response.json();
-
-            if (data.success) {
-                // Show success message
-                showNotification('Permissions updated successfully!', 'success');
-                
-                // Reload document tree to show updated permissions
-                if (documentId) {
-                    loadDocumentPermissions();
-                } else {
-                    // Update transaction level display
-                    currentInvestorAccess.canDownload = permissions.can_download;
-                    currentInvestorAccess.canEdit = permissions.can_edit;
+    // Listen for investor list updates from permission manager
+    document.addEventListener('investorListUpdated', function(event) {
+        const investors = event.detail.investors;
+        console.log('Investor list updated:', investors);
+        
+        // Update the investor list in the UI
+        // This will refresh the custom permission badges
+        if (currentInvestorAccess) {
+            const currentInvestor = investors.find(inv => inv.id == currentInvestorAccess.accessId);
+            if (currentInvestor) {
+                // Update the custom permissions tab status
+                const customPermissionsTab = document.getElementById('custom-permissions-tab');
+                if (customPermissionsTab) {
+                    if (currentInvestor.has_custom_permissions) {
+                        customPermissionsTab.disabled = false;
+                        customPermissionsTab.classList.remove('disabled');
+                    } else {
+                        customPermissionsTab.disabled = true;
+                        customPermissionsTab.classList.add('disabled');
+                    }
                 }
-                
-                // Refresh custom permissions tab status
-                await refreshCustomPermissionsTabStatus();
-            } else {
-                throw new Error(data.error || 'Failed to update permissions');
             }
-        } catch (error) {
-            showNotification(`Error: ${error.message}`, 'error');
-        }
-    }
-
-    // Update Bulk Permissions
-    async function updateBulkPermissions(documentIds, permissions) {
-        try {
-            const response = await fetch(`/transactions/{{ transaction.id }}/permissions/bulk-set/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
-                },
-                body: JSON.stringify({
-                    investor_access_id: currentInvestorAccess.accessId,
-                    document_ids: documentIds,
-                    permissions: permissions
-                })
-            });
-
-            const data = await response.json();
-
-            if (data.success) {
-                showNotification(`Bulk permissions updated for ${data.processed} documents!`, 'success');
-                
-                // Clear selections and reload
-                selectedDocuments.clear();
-                document.getElementById('bulkActionsPanel').classList.add('d-none');
-                updateDocumentSelectionUI();
-                loadDocumentPermissions();
-                
-                // Refresh custom permissions tab status
-                await refreshCustomPermissionsTabStatus();
-            } else {
-                throw new Error(data.error || 'Failed to update bulk permissions');
-            }
-        } catch (error) {
-            showNotification(`Error: ${error.message}`, 'error');
-        }
-    }
-
-    // Show Notification
-    function showNotification(message, type = 'info') {
-        // Create a Bootstrap alert
-        const alertDiv = document.createElement('div');
-        alertDiv.className = `alert alert-${type === 'error' ? 'danger' : type === 'success' ? 'success' : 'info'} alert-dismissible fade show position-fixed`;
-        alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
-        alertDiv.innerHTML = `
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-
-        document.body.appendChild(alertDiv);
-
-        // Auto remove after 5 seconds
-        setTimeout(() => {
-            if (alertDiv.parentNode) {
-                alertDiv.remove();
-            }
-        }, 5000);
-    }
-
-    // Document Search
-    document.getElementById('documentSearchInput')?.addEventListener('input', function() {
-        const query = this.value.toLowerCase();
-        const documentItems = document.querySelectorAll('.document-item');
-
-        documentItems.forEach(item => {
-            const name = item.querySelector('strong').textContent.toLowerCase();
-            if (name.includes(query)) {
-                item.style.display = 'block';
-            } else {
-                item.style.display = 'none';
-            }
-        });
-    });
-    
-    // Listen for permission updates from other components (like PermissionManager)
-    document.addEventListener('permissionUpdated', function(event) {
-        if (currentInvestorAccess && event.detail.accessId == currentInvestorAccess.accessId) {
-            // Refresh the custom permissions tab when permissions are updated for this investor
-            refreshCustomPermissionsTabStatus();
         }
     });
 });

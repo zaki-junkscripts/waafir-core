@@ -7,9 +7,9 @@ from ..base_model import BaseModel
 
 class TransactionInvestorDocumentPermission(BaseModel):
     """
-    Granular permissions for specific documents/folders per investor in transactions.
+    Granular download permissions for specific documents/folders per investor in transactions.
     
-    This model allows setting specific permissions for investors on individual documents
+    This model allows setting specific download permissions for investors on individual documents
     or folders, overriding the default transaction-level permissions from TransactionAccess.
     """
     
@@ -33,44 +33,12 @@ class TransactionInvestorDocumentPermission(BaseModel):
         help_text="The document or folder this permission applies to"
     )
     
-    # Permission overrides (None = inherit from transaction level)
+    # Download permission override (None = inherit from transaction level)
     can_download_override = models.BooleanField(
         null=True, 
         blank=True, 
         default=None,
         help_text="Override download permission for this document. None means inherit from transaction."
-    )
-    can_edit_override = models.BooleanField(
-        null=True, 
-        blank=True, 
-        default=None,
-        help_text="Override version request permission for this document. None means inherit from transaction."
-    )
-    
-    # PERFORMANCE OPTIMIZATION: Add denormalized effective permissions
-    # These are computed and stored to avoid runtime calculation for large datasets
-    effective_can_download = models.BooleanField(
-        default=False,
-        help_text="Computed effective download permission (including inheritance)"
-    )
-    effective_can_edit = models.BooleanField(
-        default=False,
-        help_text="Computed effective version request permission (including inheritance)"
-    )
-    effective_inherited_from_type = models.CharField(
-        max_length=20, 
-        choices=[
-            ('transaction', 'Transaction'),
-            ('folder', 'Folder'),
-            ('custom', 'Custom')
-        ],
-        default='transaction',
-        help_text="Source of the effective permission"
-    )
-    effective_inherited_from_name = models.CharField(
-        max_length=255, 
-        blank=True,
-        help_text="Name of the document/folder/transaction the permission is inherited from"
     )
     
     # Audit fields
@@ -80,12 +48,6 @@ class TransactionInvestorDocumentPermission(BaseModel):
         help_text="User who set these permissions"
     )
     set_at = models.DateTimeField(auto_now=True)
-    
-    # Cache invalidation tracking
-    computed_at = models.DateTimeField(
-        auto_now=True,
-        help_text="When the effective permissions were last computed"
-    )
     
     class Meta:
         db_table = 'core_transaction_investor_document_permission'
@@ -103,11 +65,6 @@ class TransactionInvestorDocumentPermission(BaseModel):
                 fields=['transaction', 'document'], 
                 name='core_tidp_txn_doc_idx'
             ),
-            # For cache invalidation queries
-            models.Index(
-                fields=['computed_at'], 
-                name='core_tidp_computed_idx'
-            ),
             # For finding permissions by document across transactions
             models.Index(
                 fields=['document', 'investor_access'], 
@@ -116,7 +73,7 @@ class TransactionInvestorDocumentPermission(BaseModel):
         ]
 
     def __str__(self):
-        return f"Permission: {self.investor_access.investor.company_name} -> {self.document.document_name} in {self.transaction}"
+        return f"Download Permission: {self.investor_access.investor.company_name} -> {self.document.document_name} in {self.transaction}"
 
     def clean(self):
         """Validate that the document is actually part of this transaction and other constraints"""
@@ -142,60 +99,31 @@ class TransactionInvestorDocumentPermission(BaseModel):
         # Run validation
         self.clean()
         
-        # If no overrides are set, we might want to delete this record instead
-        # But only if it's not being created to track custom inheritance
-        force_save = kwargs.pop('force_save', False)
-        
-        # IMPORTANT: If force_save=True, always save regardless of override values
-        # This is needed for folder permissions that need explicit values for inheritance
-        if not force_save and self.can_download_override is None and self.can_edit_override is None:
-            # No overrides set - check if we should delete instead
+        # If no override is set, delete this record instead
+        if self.can_download_override is None:
             if self.pk:  # Existing record - delete it
                 self.delete()
                 return
-            else:  # New record with no overrides - only save if explicitly forced
+            else:  # New record with no override - don't save
                 return
-        
-        # Compute effective permissions before saving
-        self._compute_effective_permissions()
         
         super().save(*args, **kwargs)
     
-    def _compute_effective_permissions(self):
-        """Compute and store effective permissions based on inheritance chain"""
-        # Start with transaction-level defaults
-        transaction_access = self.investor_access
-        
-        # Apply overrides from this record
-        self.effective_can_download = (
-            self.can_download_override 
-            if self.can_download_override is not None 
-            else transaction_access.can_download
-        )
-        
-        self.effective_can_edit = (
-            self.can_edit_override 
-            if self.can_edit_override is not None 
-            else transaction_access.can_edit
-        )
-        
-        # Determine inheritance source
-        if self.can_download_override is not None or self.can_edit_override is not None:
-            self.effective_inherited_from_type = 'custom'
-            self.effective_inherited_from_name = self.document.document_name
-        else:
-            self.effective_inherited_from_type = 'transaction'
-            self.effective_inherited_from_name = 'Transaction Default'
+    def get_effective_download_permission(self):
+        """Get the effective download permission for this document"""
+        if self.can_download_override is not None:
+            return self.can_download_override
+        return self.investor_access.can_download
     
     @classmethod
-    def get_or_create_for_document(cls, transaction, investor_access, document, **permission_overrides):
+    def get_or_create_for_document(cls, transaction, investor_access, document, can_download=None, set_by=None):
         """
         Get or create a permission record for a specific document.
         Useful for setting permissions programmatically.
         """
         defaults = {
-            'set_by': permission_overrides.pop('set_by', None),
-            **permission_overrides
+            'set_by': set_by,
+            'can_download_override': can_download
         }
         
         permission, created = cls.objects.get_or_create(
@@ -205,24 +133,24 @@ class TransactionInvestorDocumentPermission(BaseModel):
             defaults=defaults
         )
         
-        if not created and permission_overrides:
+        if not created and can_download is not None:
             # Update existing record
-            for field, value in permission_overrides.items():
-                setattr(permission, field, value)
+            permission.can_download_override = can_download
+            permission.set_by = set_by
             permission.save()
         
         return permission, created
     
     @classmethod
-    def bulk_update_effective_permissions(cls, transaction, investor_access, effective_permissions_dict):
+    def bulk_set_download_permissions(cls, transaction, investor_access, document_permissions_dict, set_by=None):
         """
-        Bulk update effective permissions for multiple documents.
-        Used for performance optimization during large operations.
+        Bulk set download permissions for multiple documents.
         
         Args:
             transaction: Transaction instance
             investor_access: TransactionAccess instance
-            effective_permissions_dict: Dict mapping document_id to permission data
+            document_permissions_dict: Dict mapping document_id to can_download boolean
+            set_by: User setting the permissions
         """
         # Get existing permission records
         existing_permissions = cls.objects.filter(
@@ -233,28 +161,29 @@ class TransactionInvestorDocumentPermission(BaseModel):
         # Prepare records for bulk operations
         records_to_create = []
         records_to_update = []
+        records_to_delete = []
         
-        for doc_id, perm_data in effective_permissions_dict.items():
+        for doc_id, can_download in document_permissions_dict.items():
             if doc_id in existing_permissions:
-                # Update existing record
                 perm = existing_permissions[doc_id]
-                perm.effective_can_download = perm_data['can_download']
-                perm.effective_can_edit = perm_data['can_edit']
-                perm.effective_inherited_from_type = perm_data.get('inherited_from_type', 'transaction')
-                perm.effective_inherited_from_name = perm_data.get('inherited_from_name', 'Transaction Default')
-                records_to_update.append(perm)
+                if can_download is None:
+                    # No override needed - mark for deletion
+                    records_to_delete.append(perm.id)
+                else:
+                    # Update existing record
+                    perm.can_download_override = can_download
+                    perm.set_by = set_by
+                    records_to_update.append(perm)
             else:
-                # Create new record
-                records_to_create.append(cls(
-                    transaction=transaction,
-                    investor_access=investor_access,
-                    document_id=doc_id,
-                    effective_can_download=perm_data['can_download'],
-                    effective_can_edit=perm_data['can_edit'],
-                    effective_inherited_from_type=perm_data.get('inherited_from_type', 'transaction'),
-                    effective_inherited_from_name=perm_data.get('inherited_from_name', 'Transaction Default'),
-                    set_by=perm_data.get('set_by')
-                ))
+                # Create new record only if override is needed
+                if can_download is not None:
+                    records_to_create.append(cls(
+                        transaction=transaction,
+                        investor_access=investor_access,
+                        document_id=doc_id,
+                        can_download_override=can_download,
+                        set_by=set_by
+                    ))
         
         # Perform bulk operations
         if records_to_create:
@@ -263,5 +192,8 @@ class TransactionInvestorDocumentPermission(BaseModel):
         if records_to_update:
             cls.objects.bulk_update(
                 records_to_update, 
-                ['effective_can_download', 'effective_can_edit', 'effective_inherited_from_type', 'effective_inherited_from_name', 'computed_at']
-            ) 
+                ['can_download_override', 'set_by', 'set_at']
+            )
+        
+        if records_to_delete:
+            cls.objects.filter(id__in=records_to_delete).delete() 

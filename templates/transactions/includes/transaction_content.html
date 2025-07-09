@@ -1444,6 +1444,35 @@
     </div>
 </div>
 
+<!-- Unsaved Changes Confirmation Modal -->
+<div class="modal fade" id="unsavedChangesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold text-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Unsaved Changes
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <div class="mb-3">
+                    <p class="mb-3">You have unsaved changes. Are you sure you want to discard them?</p>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>Warning:</strong> Any unsaved permission changes will be lost.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light px-4 rounded-3" data-bs-dismiss="modal">Keep Changes</button>
+                <button type="button" class="btn btn-warning px-4 rounded-3" id="discardChangesBtn">
+                    <i class="bi bi-trash me-1"></i>Discard Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
 function navigateFolder(folderId) {
     const modal = document.getElementById('addDocumentsModal');
@@ -2197,7 +2226,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 override_custom: true // Always override custom permissions when updating from transaction level
             };
 
-            console.log('permissions called from here 3');
             const response = await fetch(`/transactions/{{ transaction.id }}/permissions/set/`, {
                 method: 'POST',
                 headers: {
@@ -2343,6 +2371,14 @@ document.addEventListener('DOMContentLoaded', function() {
                             editIcon.className = 'bi bi-x-circle-fill me-1';
                         }
                     }
+                    
+                    // Handle custom badge removal when permissions are updated
+                    // If this is a transaction-level permission update, remove custom badge
+                    // since custom permissions would be overridden
+                    const existingBadge = permissionsCell.querySelector('.badge');
+                    if (existingBadge && existingBadge.textContent.includes('Custom')) {
+                        existingBadge.parentElement.remove();
+                    }
                 }
                 
                 // Update the button data attributes for next time
@@ -2430,19 +2466,17 @@ document.addEventListener('DOMContentLoaded', function() {
         // Handle warning when closing with unsaved changes
         documentPermissionsModal.addEventListener('hide.bs.modal', function(event) {
             if (window.unsavedPermissionChanges.size > 0) {
-                if (!confirm('You have unsaved changes. Are you sure you want to discard them?')) {
-                    event.preventDefault();
-                    return false;
-                }
-                // Clear changes if user confirms
-                window.unsavedPermissionChanges.clear();
+                // Prevent the modal from closing
+                event.preventDefault();
                 
-                // Remove any unsaved indicators
-                document.querySelectorAll('.border-warning').forEach(el => el.classList.remove('border-warning'));
-                document.querySelectorAll('.unsaved-badge').forEach(badge => {
-                    const container = badge.closest('.position-absolute');
-                    if (container) container.remove();
-                });
+                // Show the confirmation modal
+                const unsavedChangesModal = new bootstrap.Modal(document.getElementById('unsavedChangesModal'));
+                unsavedChangesModal.show();
+                
+                // Store the original event for later use
+                window.pendingModalCloseEvent = event;
+                
+                return false;
             }
         });
         
@@ -2501,14 +2535,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 const accessId = this.getAttribute('data-investor-access-id');
                 const card = this.closest('.card');
                 const customPermissionsDiv = card.querySelector('.custom-permissions');
-                const inheritedDisplay = card.querySelector('.inherited-display');
                 
                 if (this.value === 'custom') {
                     customPermissionsDiv.style.display = 'block';
-                    inheritedDisplay.style.display = 'none';
                 } else {
                     customPermissionsDiv.style.display = 'none';
-                    inheritedDisplay.style.display = 'block';
                 }
                 
                 // Mark as changed but don't save yet
@@ -2582,11 +2613,9 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (isCustomMode) {
             const canDownload = card.querySelector(`[data-permission="can_download"]`).checked;
-            const canEdit = card.querySelector(`[data-permission="can_edit"]`).checked;
             
             permissions = {
                 can_download: canDownload,
-                can_edit: canEdit
             };
         }
         
@@ -2632,7 +2661,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 permissions: permissionData.permissions
             };
             
-            console.log('permissions called from here 4');
             const response = await fetch(`/transactions/{{ transaction.id }}/permissions/set/`, {
                 method: 'POST',
                 headers: {
@@ -2828,15 +2856,6 @@ document.addEventListener('DOMContentLoaded', function() {
                                                            ${permissionData.can_download ? 'checked' : ''}>
                                                     <label class="form-check-label small fw-medium" for="download_${accessId}">
                                                         <i class="bi bi-download me-1 text-info"></i>Allow Download
-                                                    </label>
-                                                </div>
-                                                <div class="form-check form-switch">
-                                                    <input class="form-check-input permission-checkbox" type="checkbox" 
-                                                           id="edit_${accessId}" data-permission="can_edit" 
-                                                           data-investor-access-id="${accessId}"
-                                                           ${permissionData.can_edit ? 'checked' : ''}>
-                                                    <label class="form-check-label small fw-medium" for="edit_${accessId}">
-                                                        <i class="bi bi-arrow-up-circle me-1 text-warning"></i>Allow Version Requests
                                                     </label>
                                                 </div>
                                             </div>
@@ -3039,5 +3058,32 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
+
+    // Handle unsaved changes confirmation modal
+    const discardChangesBtn = document.getElementById('discardChangesBtn');
+    if (discardChangesBtn) {
+        discardChangesBtn.addEventListener('click', function() {
+            // Clear changes
+            window.unsavedPermissionChanges.clear();
+            
+            // Remove any unsaved indicators
+            document.querySelectorAll('.border-warning').forEach(el => el.classList.remove('border-warning'));
+            document.querySelectorAll('.unsaved-badge').forEach(badge => {
+                const container = badge.closest('.position-absolute');
+                if (container) container.remove();
+            });
+            
+            // Close the confirmation modal
+            const unsavedChangesModal = bootstrap.Modal.getInstance(document.getElementById('unsavedChangesModal'));
+            unsavedChangesModal.hide();
+            
+            // Close the document permissions modal
+            const documentPermissionsModal = bootstrap.Modal.getInstance(document.getElementById('documentPermissionsModal'));
+            documentPermissionsModal.hide();
+            
+            // Clear the pending event
+            window.pendingModalCloseEvent = null;
+        });
+    }
 });
 </script>

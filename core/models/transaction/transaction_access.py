@@ -28,6 +28,22 @@ class TransactionAccess(BaseModel):
             return f"Access for {self.investor.company_name} on Transaction {self.transaction.id}"
         return f"Pending invitation for {self.email} on Transaction {self.transaction.id}"
 
+    def save(self, *args, **kwargs):
+        """Override save to clear caches when transaction-level permissions change"""
+        # Check if this is an update and if permissions changed
+        if self.pk:
+            try:
+                old_instance = TransactionAccess.objects.get(pk=self.pk)
+                if (old_instance.can_download != self.can_download or 
+                    old_instance.can_edit != self.can_edit):
+                    # Transaction-level permissions changed, clear all caches
+                    logger.info(f"Transaction-level permissions changed for TransactionAccess {self.id}, clearing caches")
+                    self.force_clear_all_caches()
+            except TransactionAccess.DoesNotExist:
+                pass  # New instance
+        
+        super().save(*args, **kwargs)
+
     def get_effective_document_permissions(self, document):
         """
         Get effective permissions for a specific document, considering inheritance hierarchy.
@@ -47,11 +63,11 @@ class TransactionAccess(BaseModel):
         
         logger.debug(f"\n[PERMISSION CALCULATION] Document {document.id} ({document.document_name}) for TransactionAccess {self.id}")
         
-        # View is always True for all investors
+        # View is always True for all investors, edit uses transaction default
         result = {
             'can_view': True,
             'can_download': self.can_download,  # Start with transaction default
-            'can_edit': self.can_edit,          # Start with transaction default
+            'can_edit': self.can_edit,          # Always use transaction default
             'is_inherited': True,
             'inherited_from_type': 'transaction',
             'inherited_from_name': 'Transaction Default'
@@ -74,7 +90,7 @@ class TransactionAccess(BaseModel):
         logger.debug(f"  Document parent: {document.parent.id if document.parent else 'None'}")
         logger.debug(f"  Ancestor IDs: {ancestor_ids}")
         
-        # Get any permission overrides for this hierarchy
+        # Get any download permission overrides for this hierarchy
         from .transaction_investor_document_permission import TransactionInvestorDocumentPermission
         overrides = TransactionInvestorDocumentPermission.objects.filter(
             transaction=self.transaction,
@@ -82,13 +98,12 @@ class TransactionAccess(BaseModel):
             document_id__in=[document.id] + ancestor_ids
         ).select_related('document')
         
-        logger.debug(f"  Found {overrides.count()} permission overrides")
+        logger.debug(f"  Found {overrides.count()} download permission overrides")
         if overrides.exists():
             logger.debug("  Permission override details:")
             for override in overrides:
                 logger.debug(f"    - Document {override.document.id} ({override.document.document_name}):")
                 logger.debug(f"      download_override={override.can_download_override} (None=inherit)")
-                logger.debug(f"      edit_override={override.can_edit_override} (None=inherit)")
         else:
             logger.debug("  No overrides found, using transaction defaults")
         
@@ -118,22 +133,6 @@ class TransactionAccess(BaseModel):
                         result['inherited_from_type'] = 'folder'
                         result['inherited_from_name'] = perm.document.document_name
                         logger.debug(f"    Setting is_inherited=True for folder download override from {perm.document.document_name}")
-                
-                # Apply edit override if it exists  
-                if perm.can_edit_override is not None:
-                    result['can_edit'] = bool(perm.can_edit_override)
-                    logger.debug(f"    Applied edit override: {perm.can_edit_override}")
-                    
-                    if doc_id == document.id:
-                        result['is_inherited'] = False
-                        result['inherited_from_type'] = 'custom'
-                        result['inherited_from_name'] = document.document_name
-                        logger.debug(f"    Setting is_inherited=False for document-specific edit override")
-                    else:
-                        result['is_inherited'] = True
-                        result['inherited_from_type'] = 'folder'
-                        result['inherited_from_name'] = perm.document.document_name
-                        logger.debug(f"    Setting is_inherited=True for folder edit override from {perm.document.document_name}")
                 
                 # Found override, stop looking (closest ancestor wins)
                 break
@@ -229,20 +228,9 @@ class TransactionAccess(BaseModel):
                 if check_key in override_map:
                     perm = override_map[check_key]
                     
-                    # Apply overrides
+                    # Apply download override
                     if perm.can_download_override is not None:
                         result['can_download'] = perm.can_download_override
-                        if check_doc_id == doc.id:
-                            result['inherited_from_type'] = 'custom'
-                            result['inherited_from_name'] = doc.document_name
-                            result['is_inherited'] = False
-                        else:
-                            result['inherited_from_type'] = 'folder'
-                            result['inherited_from_name'] = perm.document.document_name
-                            result['is_inherited'] = True
-                    
-                    if perm.can_edit_override is not None:
-                        result['can_edit'] = perm.can_edit_override
                         if check_doc_id == doc.id:
                             result['inherited_from_type'] = 'custom'
                             result['inherited_from_name'] = doc.document_name
@@ -273,9 +261,12 @@ class TransactionAccess(BaseModel):
         
         logger.info(f"Checking custom document permissions for TransactionAccess ID: {self.id}, Transaction ID: {self.transaction.id}, Investor: {self.investor}")
         
+        # Only count records that actually have download overrides (not None values)
         result = TransactionInvestorDocumentPermission.objects.filter(
             transaction=self.transaction,
             investor_access=self
+        ).filter(
+            can_download_override__isnull=False
         ).exists()
         
         logger.info(f"has_custom_document_permissions result: {result} for TransactionAccess ID: {self.id}")
@@ -284,17 +275,19 @@ class TransactionAccess(BaseModel):
         count = TransactionInvestorDocumentPermission.objects.filter(
             transaction=self.transaction,
             investor_access=self
+        ).filter(
+            can_download_override__isnull=False
         ).count()
         logger.info(f"Total custom document permissions count: {count} for TransactionAccess ID: {self.id}")
         return result
 
     def set_document_permission(self, document, permissions, set_by_user):
         """
-        Set custom permissions for a specific document.
+        Set custom download permissions for a specific document.
         
         Args:
             document: Document instance
-            permissions: Dict with 'can_download' and/or 'can_edit' keys
+            permissions: Dict with 'can_download' key
             set_by_user: User who is setting the permissions
             
         Returns:
@@ -302,15 +295,20 @@ class TransactionAccess(BaseModel):
         """
         from .transaction_investor_document_permission import TransactionInvestorDocumentPermission
         
-        # Check if the new permissions match transaction defaults (meaning we should inherit)
+        # Get the effective inherited permissions for this document (excluding any existing custom override)
+        effective_permissions = self._get_effective_permissions_without_custom_override(document)
+        
+        # Check if the new permissions match the effective inherited permissions (meaning we should inherit)
         should_inherit_download = (
             'can_download' in permissions and 
-            permissions['can_download'] == self.can_download
+            permissions['can_download'] == effective_permissions['can_download']
         )
-        should_inherit_edit = (
-            'can_edit' in permissions and 
-            permissions['can_edit'] == self.can_edit
-        )
+        
+        logger.info(f"🔍 DEBUG: Setting document permission for document {document.id} ({document.document_name})")
+        logger.info(f"🔍 DEBUG: Transaction default can_download: {self.can_download}")
+        logger.info(f"🔍 DEBUG: Effective inherited can_download: {effective_permissions['can_download']}")
+        logger.info(f"🔍 DEBUG: New permission can_download: {permissions.get('can_download', 'not specified')}")
+        logger.info(f"🔍 DEBUG: Should inherit download: {should_inherit_download}")
         
         # Get existing permission record if it exists
         try:
@@ -329,35 +327,95 @@ class TransactionAccess(BaseModel):
             )
             existing_record = False
         
-        # Update permissions - set to None if they should inherit
+        # Update download permission - set to None if it should inherit
         if 'can_download' in permissions:
             if should_inherit_download:
                 perm.can_download_override = None
             else:
                 perm.can_download_override = permissions['can_download']
-                
-        if 'can_edit' in permissions:
-            if should_inherit_edit:
-                perm.can_edit_override = None
-            else:
-                perm.can_edit_override = permissions['can_edit']
         
         perm.set_by = set_by_user
         
         # Save or delete based on whether any overrides remain
-        if perm.can_download_override is None and perm.can_edit_override is None:
+        if perm.can_download_override is None:
             # No overrides needed - delete if exists, otherwise do nothing
             if existing_record:
                 perm.delete()
                 perm = None
+                logger.info(f"Deleted custom permission record for document {document.id} as it matches transaction defaults")
+            else:
+                logger.info(f"No custom permission record needed for document {document.id} as it matches transaction defaults")
         else:
-            # Has overrides - save with force_save to bypass automatic deletion
-            perm.save(force_save=True)
+            # Has overrides - save normally
+            perm.save()
+            logger.info(f"Saved custom permission record for document {document.id}: download={perm.can_download_override}")
         
         # Invalidate related caches
         self._invalidate_permission_caches(document)
         
+        # If we deleted a permission record, force clear all caches to ensure fresh data
+        if perm is None:
+            logger.info(f"Permission record was deleted, forcing cache clear for document {document.id}")
+            self.force_clear_all_caches()
+        
         return perm
+
+    def _get_effective_permissions_without_custom_override(self, document):
+        """
+        Get effective permissions for a document, excluding any existing custom override for this specific document.
+        This is used to determine if a new permission setting should inherit or create a custom override.
+        
+        Args:
+            document: Document instance
+            
+        Returns:
+            dict: Permission data without considering custom override for this document
+        """
+        # Start with transaction defaults
+        result = {
+            'can_view': True,
+            'can_download': self.can_download,
+            'can_edit': self.can_edit,
+        }
+        
+        # Get ancestor IDs for hierarchy traversal (exclude the document itself)
+        ancestor_ids = document.get_ancestor_ids()
+        
+        logger.debug(f"🔍 DEBUG: _get_effective_permissions_without_custom_override for document {document.id}")
+        logger.debug(f"🔍 DEBUG: Ancestor IDs: {ancestor_ids}")
+        
+        # Get any download permission overrides for ancestors only (not the document itself)
+        from .transaction_investor_document_permission import TransactionInvestorDocumentPermission
+        overrides = TransactionInvestorDocumentPermission.objects.filter(
+            transaction=self.transaction,
+            investor_access=self,
+            document_id__in=ancestor_ids
+        ).select_related('document')
+        
+        logger.debug(f"🔍 DEBUG: Found {overrides.count()} ancestor permission overrides")
+        
+        # Create lookup map for fast access
+        override_map = {str(perm.document_id): perm for perm in overrides}
+        
+        # Check overrides from closest ancestor up to root (closest takes precedence)
+        for doc_id in ancestor_ids:
+            doc_key = str(doc_id)
+            if doc_key in override_map:
+                perm = override_map[doc_key]
+                
+                # Apply download override if it exists
+                if perm.can_download_override is not None:
+                    result['can_download'] = bool(perm.can_download_override)
+                
+                # Found override, stop looking (closest ancestor wins)
+                break
+        
+        # Ensure boolean values
+        result['can_download'] = bool(result['can_download'])
+        result['can_edit'] = bool(result['can_edit'])
+        
+        logger.debug(f"🔍 DEBUG: Final effective permissions: {result}")
+        return result
 
     def apply_folder_permissions_to_hierarchy(self, folder, permissions, set_by_user):
         """
@@ -377,13 +435,10 @@ class TransactionAccess(BaseModel):
             logger.warning(f"Attempting to apply folder permissions to non-folder document {folder.id}")
             return
 
-        logger.info(f"--------------->>: apply_folder_permissions_to_hierarchy called")
-        logger.info(f"🔍 DEBUG: Folder ID: {folder.id}, Name: {folder.document_name}")
-        logger.info(f"🔍 DEBUG: Permissions to apply: {permissions}")
+        
         
         # Get all descendants of this folder
         descendant_ids = folder.get_descendant_ids()
-        logger.info(f"--------------->>: DEBUG: Found {len(descendant_ids)} descendants for folder {folder.id}")
 
         # STEP 1: Set folder permission FIRST (this must happen before removing child overrides)
         # Always create an explicit override for the folder, even if it matches transaction defaults
@@ -398,11 +453,9 @@ class TransactionAccess(BaseModel):
             document=folder,
             defaults={'set_by': set_by_user}
         )
-        logger.info(f"🔍 DEBUG: Folder permission record {'created' if created else 'retrieved'}: {folder_perm.id}")
         
         # Store original values for debugging
         original_download = folder_perm.can_download_override
-        original_edit = folder_perm.can_edit_override
         
         # Always set explicit overrides for the folder (this is crucial for inheritance)
         # IMPORTANT: Never set to None for folders - always set explicit values
@@ -415,23 +468,12 @@ class TransactionAccess(BaseModel):
             folder_perm.can_download_override = self.can_download
             logger.info(f"🔍 DEBUG: Set can_download_override to transaction default: {self.can_download}")
             
-        if 'can_edit' in permissions:
-            folder_perm.can_edit_override = permissions['can_edit']
-            logger.info(f"🔍 DEBUG: Set can_edit_override from {original_edit} to {permissions['can_edit']}")
-        else:
-            # If not specified, use current transaction default but make it explicit
-            folder_perm.can_edit_override = self.can_edit
-            logger.info(f"🔍 DEBUG: Set can_edit_override to transaction default: {self.can_edit}")
-            
         folder_perm.set_by = set_by_user
-        logger.info(f"🔍 DEBUG: About to save folder permission record (force_save=True)")
+        logger.info(f"🔍 DEBUG: About to save folder permission record")
         
         try:
-            folder_perm.save(force_save=True)  # Force save even if might be "redundant"
-            logger.info(f"🔍 DEBUG: Successfully saved folder permission record")
-            logger.info(f"🔍 DEBUG: Final values - download: {folder_perm.can_download_override}, edit: {folder_perm.can_edit_override}")
+            folder_perm.save()  # Save normally since we only have download permissions now
         except Exception as e:
-            logger.error(f"🔍 DEBUG: ERROR saving folder permission: {str(e)}")
             raise
 
         # STEP 2: Remove existing overrides for descendants (they'll now inherit from folder)
@@ -476,7 +518,6 @@ class TransactionAccess(BaseModel):
             logger.info(f"🔍 DEBUG: VERIFICATION - Re-queried permission record:")
             logger.info(f"🔍 DEBUG: VERIFICATION - ID: {verification_perm.id}")
             logger.info(f"🔍 DEBUG: VERIFICATION - can_download_override: {verification_perm.can_download_override}")
-            logger.info(f"🔍 DEBUG: VERIFICATION - can_edit_override: {verification_perm.can_edit_override}")
             logger.info(f"🔍 DEBUG: VERIFICATION - set_by: {verification_perm.set_by}")
             logger.info(f"🔍 DEBUG: VERIFICATION - updated_at: {verification_perm.updated_at}")
         except TransactionInvestorDocumentPermission.DoesNotExist:
@@ -485,21 +526,61 @@ class TransactionAccess(BaseModel):
             logger.error(f"🔍 DEBUG: VERIFICATION ERROR: {str(e)}")
 
     def _invalidate_permission_caches(self, document):
-        """Invalidate caches related to a specific document"""
+        """Invalidate caches related to a specific document and potentially affected documents"""
+        # Invalidate cache for the specific document
         cache_keys = [
             f"perm:{self.transaction.id}:{self.id}:{document.id}",
         ]
-        cache.delete_many(cache_keys)
+        
+        # Also invalidate caches for all documents in the same transaction
+        # This is necessary because permission changes can affect the entire hierarchy
+        from .transaction_document import TransactionDocument
+        all_document_ids = TransactionDocument.objects.filter(
+            transaction=self.transaction
+        ).values_list('document_id', flat=True)
+        
+        for doc_id in all_document_ids:
+            cache_keys.append(f"perm:{self.transaction.id}:{self.id}:{doc_id}")
+        
+        # Remove duplicates
+        cache_keys = list(set(cache_keys))
+        
+        if cache_keys:
+            cache.delete_many(cache_keys)
+            logger.debug(f"Invalidated {len(cache_keys)} permission caches for transaction {self.transaction.id}")
         
         # Also invalidate bulk caches that might contain this document
         self._invalidate_bulk_caches()
 
     def _invalidate_bulk_caches(self):
         """Invalidate bulk permission caches for this transaction and investor"""
-        # Note: Django cache doesn't support pattern deletion
-        # In production, you might want to use a more sophisticated cache invalidation strategy
-        # For now, we'll rely on cache expiration
-        pass
+        # Clear specific bulk cache keys that we know about
+        cache_keys_to_clear = [
+            f"bulk_perm:{self.transaction.id}:{self.id}:",
+        ]
+        
+        # Since Django cache doesn't support pattern deletion, we'll clear some known patterns
+        # and rely on cache expiration for others
+        # In production, consider using Redis with pattern support
+        
+        # Clear any cached bulk results by invalidating the transaction-level cache
+        from .transaction_document import TransactionDocument
+        all_document_ids = TransactionDocument.objects.filter(
+            transaction=self.transaction
+        ).values_list('document_id', flat=True)
+        
+        # Create a hash for the bulk cache key
+        if all_document_ids:
+            import hashlib
+            sorted_ids = tuple(sorted(all_document_ids))
+            bulk_hash = hashlib.md5(str(sorted_ids).encode()).hexdigest()
+            cache_keys_to_clear.append(f"bulk_perm:{self.transaction.id}:{self.id}:{bulk_hash}")
+        
+        # Delete the cache keys we can identify
+        for key in cache_keys_to_clear:
+            cache.delete(key)
+        
+        logger.debug(f"Invalidated bulk permission caches for transaction {self.transaction.id}")
 
     def cleanup_redundant_custom_permissions(self):
         """
@@ -510,41 +591,24 @@ class TransactionAccess(BaseModel):
         
         logger.info(f"Cleaning up redundant custom permissions for TransactionAccess ID: {self.id}")
         
-        # Get all custom permissions for this transaction access
+        # Get all custom permissions for this transaction access that have actual overrides
         custom_permissions = TransactionInvestorDocumentPermission.objects.filter(
             transaction=self.transaction,
             investor_access=self
+        ).filter(
+            can_download_override__isnull=False
         ).select_related('document')
-        
+        logger.info(f"🔍------------------DEBUG: Found {custom_permissions.count()} custom permissions to check")
         permissions_to_delete = []
         
         for perm in custom_permissions:
-            should_delete = True
-            
             # Check if download override is redundant
-            if perm.can_download_override is not None:
-                if perm.can_download_override != self.can_download:
-                    should_delete = False  # Still need this override
-                else:
-                    # Override matches default, can be removed
-                    perm.can_download_override = None
-            
-            # Check if edit override is redundant  
-            if perm.can_edit_override is not None:
-                if perm.can_edit_override != self.can_edit:
-                    should_delete = False  # Still need this override
-                else:
-                    # Override matches default, can be removed
-                    perm.can_edit_override = None
-            
-            # If both overrides are now None, delete the record
-            if perm.can_download_override is None and perm.can_edit_override is None:
-                permissions_to_delete.append(perm.id)
-                logger.info(f"Marking permission record {perm.id} for deletion (no overrides needed)")
+            if perm.can_download_override != self.can_download:
+                logger.info(f"----------Permission record {perm.id} still needed - download override {perm.can_download_override} != transaction default {self.can_download}")
             else:
-                # Save updated record with None overrides
-                perm.save()
-                logger.info(f"Updated permission record {perm.id} - removed redundant overrides")
+                # Override matches default, can be removed
+                permissions_to_delete.append(perm.id)
+                logger.info(f"----------Marking permission record {perm.id} for deletion (download override matches transaction default)")
         
         # Delete redundant permission records
         if permissions_to_delete:
@@ -576,3 +640,12 @@ class TransactionAccess(BaseModel):
         
         # Also invalidate bulk cache patterns
         self._invalidate_bulk_caches() 
+
+    def force_clear_all_caches(self):
+        """
+        Force clear all permission caches for this transaction access.
+        Use this when you want to ensure fresh permission data.
+        """
+        logger.info(f"Force clearing all permission caches for TransactionAccess ID: {self.id}")
+        self._invalidate_all_caches()
+        logger.info(f"All permission caches cleared for TransactionAccess ID: {self.id}") 

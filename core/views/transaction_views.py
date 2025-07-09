@@ -1484,6 +1484,9 @@ The Waafir Team
                 # Clean up any custom document permissions that now match the new defaults
                 cleaned_count = access.cleanup_redundant_custom_permissions()
                 
+                # Force clear all permission caches since transaction-level changes affect all documents
+                access.force_clear_all_caches()
+                
                 # Create LogEntry for transaction-level permission changes
                 LogEntry.objects.create(
                     actor=request.user,
@@ -1555,6 +1558,9 @@ The Waafir Team
                                 document_id__in=descendant_ids
                             ).delete()
                         
+                        # Force clear all caches since we removed custom permissions
+                        access.force_clear_all_caches()
+                        
                         perm = None
                     else:
                         try:
@@ -1584,18 +1590,26 @@ The Waafir Team
                             logger.error(f"Error in apply_folder_permissions_to_hierarchy: {str(e)}")
                             raise
                 else:
+                    logger.info(f"Setting permissions for document ---------------> {document.id}: {permissions}")
                     # For regular documents, use the standard document permission logic
                     if not permissions:
                         # Remove any existing custom permissions for this document
                         from core.models.transaction.transaction_investor_document_permission import TransactionInvestorDocumentPermission
-                        TransactionInvestorDocumentPermission.objects.filter(
+                        deleted_count = TransactionInvestorDocumentPermission.objects.filter(
                             transaction=transaction,
                             investor_access=access,
                             document=document
-                        ).delete()
+                        ).delete()[0]
+                        logger.info(f"Removed {deleted_count} custom permission records for document {document.id}")
+                        
+                        # Force clear all caches since we removed custom permissions
+                        access.force_clear_all_caches()
+                        
                         perm = None
                     else:
+                        logger.info(f"--------/Setting custom permissions for document {document.id}: {permissions}")
                         perm = access.set_document_permission(document, permissions, request.user)
+                        logger.info(f"Permission result for document {document.id}: {perm}")
                 
 
                 # Prepare permission display with default values when reverted
@@ -1610,6 +1624,13 @@ The Waafir Team
                     edit_display = f"Reverted to default transaction permission ({access.can_edit})"
                 else:
                     edit_display = str(edit_permission)
+
+                # Log the final state for debugging
+                logger.info(f"Final permission state for document {document.id} ({document.document_name}):")
+                logger.info(f"  - perm object: {perm}")
+                logger.info(f"  - perm.can_download_override: {getattr(perm, 'can_download_override', 'N/A') if perm else 'None'}")
+                logger.info(f"  - perm.can_edit_override: {getattr(perm, 'can_edit_override', 'N/A') if perm else 'None'}")
+                logger.info(f"  - Transaction defaults: download={access.can_download}, edit={access.can_edit}")
 
                 LogEntry.objects.create(
                     actor=request.user,
