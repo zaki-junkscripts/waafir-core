@@ -378,13 +378,14 @@
                                 <th>Version</th>
                                 <th>Uploaded By</th>
                                 <th>Uploaded At</th>
+                                <th>Custom Permissions</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% if not current_folder_docs %}
                             <tr>
-                                <td colspan="{% if is_search %}6{% else %}5{% endif %}">
+                                <td colspan="{% if is_search %}7{% else %}6{% endif %}">
                                     <div class="text-center py-4">
                                         <div class="mb-3">
                                             {% if is_search %}
@@ -415,7 +416,9 @@
                                                     <i class="bi bi-folder" style="font-size: 18px;"></i>
                                                 </div>
                                                 <div>
-                                                    <span class="fw-medium">{{ doc.document.document_name }}</span>
+                                                    <div class="d-flex align-items-center">
+                                                        <span class="fw-medium">{{ doc.document.document_name }}</span>
+                                                    </div>
                                                     {% with folder_count=transaction.documents.all|filter_by_parent:doc.document|length %}
                                                     <small class="text-muted d-block">{{ folder_count }} item{{ folder_count|pluralize }}</small>
                                                     {% endwith %}
@@ -447,6 +450,13 @@
                                     <td>-</td>
                                     <td>{{ doc.uploaded_by.get_full_name }}</td>
                                     <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
+                                    <td>
+                                        {% if doc.has_custom_permissions %}
+                                            <span class="badge bg-success">Yes</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">No</span>
+                                        {% endif %}
+                                    </td>
                                     <td>
                                         <div class="d-flex gap-2">
                                             {% if is_search %}
@@ -529,6 +539,13 @@
                                     </td>
                                     <td>{{ doc.uploaded_by.get_full_name }}</td>
                                     <td>{{ doc.uploaded_at|date:"M d, Y" }}</td>
+                                    <td>
+                                        {% if doc.has_custom_permissions %}
+                                            <span class="badge bg-success">Yes</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">No</span>
+                                        {% endif %}
+                                    </td>
                                     <td>
                                         <div class="d-flex gap-2">
                                             <a href="{% url 'transaction-document-preview' transaction.id doc.document.id %}" 
@@ -657,19 +674,18 @@
                         </button>
                     </li>
                 </ul>
+
                 <div class="tab-content" id="invitationTabsContent">
                     <!-- Accepted Invitations Tab -->
                     <div class="tab-pane fade show active" id="accepted-invitations" role="tabpanel" aria-labelledby="accepted-tab">
-                        {% with accepted_invitations=transaction.access_permissions.all|count_accepted_invitations %}
-                        {% if accepted_invitations > 0 %}
                         <div class="table-responsive">
                             <table class="table align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th>User</th>
-                                        <th>Company</th>
-                                        <th>Email</th>
-                                        <th>Accepted At</th>
+                                        <th>Investor</th>
+                                        <th>Contact</th>
+                                        <th>Access Level</th>
+                                        <th>Status</th>
                                         <th>Permissions</th>
                                         <th>Actions</th>
                                     </tr>
@@ -680,49 +696,42 @@
                                         <tr>
                                             <td>
                                                 <div class="d-flex align-items-center">
-                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                                                        <i class="bi bi-person" style="font-size: 18px;"></i>
+                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
+                                                        <i class="bi bi-person text-primary" style="font-size: 20px;"></i>
                                                     </div>
                                                     <div>
-                                                        <span class="fw-medium">{{ access.investor.owner.get_full_name }}</span>
+                                                        <div class="fw-medium h6 mb-1">{{ access.investor.company_name }}</div>
+                                                        <small class="text-muted">{{ access.investor.owner.get_full_name }}</small>
                                                     </div>
                                                 </div>
                                             </td>
                                             <td>
-                                                {% if access.investor %}
-                                                    <div class="d-flex align-items-center">
-                                                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 32px; height: 32px;">
-                                                            <i class="bi bi-building" style="font-size: 16px;"></i>
-                                                        </div>
-                                                        <div>
-                                                            <span class="fw-medium">{{ access.investor.company_name }}</span>
-                                                        </div>
-                                                    </div>
-                                                {% else %}
-                                                    <span class="text-muted">-</span>
-                                                {% endif %}
+                                                <div class="d-flex flex-column">
+                                                    <small class="text-muted">{{ access.investor.owner.email }}</small>
+                                                    {% if access.investor.phone %}
+                                                    <small class="text-muted">{{ access.investor.phone }}</small>
+                                                    {% endif %}
+                                                </div>
                                             </td>
                                             <td>
-                                                {% if access.investor %}
-                                                    <span class="fw-medium">{{ access.investor.owner.email }}</span>
-                                                {% else %}
-                                                    <span class="text-muted">{{ access.email }}</span>
-                                                {% endif %}
+                                                <span class="badge bg-primary">Investor</span>
                                             </td>
-                                            <td>{{ access.accepted_at|date:"M d, Y" }}</td>
+                                            <td>
+                                                <span class="badge bg-success">Active</span>
+                                            </td>
                                             <td>
                                                 <div class="d-flex flex-column gap-1">
                                                     <div class="permission-item {% if access.can_view %}text-success{% else %}text-muted{% endif %}">
                                                         <i class="bi {% if access.can_view %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
                                                         View transaction details
                                                     </div>
-                                                    <div class="permission-item {% if access.can_download %}text-success{% else %}text-muted{% endif %}">
-                                                        <i class="bi {% if access.can_download %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
-                                                        Download documents
-                                                    </div>
                                                     <div class="permission-item {% if access.can_edit %}text-success{% else %}text-muted{% endif %}">
                                                         <i class="bi {% if access.can_edit %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
                                                         Request new versions
+                                                    </div>
+                                                    <div class="permission-item {% if access.can_download %}text-success{% else %}text-muted{% endif %}">
+                                                        <i class="bi {% if access.can_download %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                        Download documents
                                                     </div>
                                                     {% if access.has_custom_document_permissions %}
                                                     <div class="mt-1">
@@ -732,35 +741,31 @@
                                                 </div>
                                             </td>
                                             <td>
-                                                {% if transaction.status != 'COMPLETED' %}
                                                 <div class="d-flex gap-2">
-                                                    <button type="button" class="btn btn-sm btn-primary rounded-3" 
-                                                            data-bs-toggle="modal" data-bs-target="#managePermissionsModal" 
+                                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#managePermissionsModal"
                                                             data-access-id="{{ access.id }}"
-                                                            data-investor-id="{{ access.investor.id }}"
-                                                            data-investor-name="{{ access.investor.owner.get_full_name }}" 
+                                                            data-investor-name="{{ access.investor.company_name }}"
                                                             data-investor-email="{{ access.investor.owner.email }}"
-                                                            data-investor-company="{{ access.investor.company_name }}"
                                                             data-can-download="{{ access.can_download|yesno:'true,false' }}"
                                                             data-can-edit="{{ access.can_edit|yesno:'true,false' }}"
-                                                            title="Manage document permissions">
-                                                        <i class="bi bi-gear me-1"></i> Permissions
+                                                            title="Manage permissions for {{ access.investor.company_name }}">
+                                                        <i class="bi bi-shield-lock me-1"></i>
+                                                        Permissions
                                                     </button>
-                                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-3" 
-                                                            data-bs-toggle="modal" data-bs-target="#revokeAccessModal" 
+                                                    {% if transaction.status != 'COMPLETED' %}
+                                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#revokeAccessModal"
                                                             data-access-id="{{ access.id }}"
-                                                            data-investor-name="{{ access.investor.owner.get_full_name }}" 
-                                                            data-investor-email="{{ access.investor.owner.email }}"
-                                                            data-investor-company="{{ access.investor.company_name }}">
-                                                        <i class="bi bi-x-circle me-1"></i> Revoke
+                                                            data-investor-name="{{ access.investor.company_name }}"
+                                                            title="Revoke access for {{ access.investor.company_name }}">
+                                                        <i class="bi bi-x-circle me-1"></i>
+                                                        Revoke
                                                     </button>
+                                                    {% endif %}
                                                 </div>
-                                                {% else %}
-                                                <span class="text-muted small">
-                                                    <i class="bi bi-lock-fill me-1"></i>
-                                                    Access locked - Transaction completed
-                                                </span>
-                                                {% endif %}
                                             </td>
                                         </tr>
                                         {% endif %}
@@ -768,40 +773,19 @@
                                 </tbody>
                             </table>
                         </div>
-                        {% else %}
-                        <div class="text-center py-5">
-                            <div class="mb-3">
-                                <i class="bi bi-person-plus text-muted" style="font-size: 48px;"></i>
-                            </div>
-                            <h6 class="fw-semibold">No Active Investors</h6>
-                            <p class="text-muted mb-3">No investors have accepted invitations to this transaction yet. Start by inviting investors to give them access.</p>
-                            {% if transaction.status != 'COMPLETED' %}
-                            <button type="button" class="btn btn-primary rounded-3" 
-                                    data-bs-toggle="modal" data-bs-target="#inviteInvestorModal">
-                                <i class="bi bi-envelope-plus me-2"></i>Invite Investor
-                            </button>
-                            {% else %}
-                            <span class="text-muted small">
-                                <i class="bi bi-lock-fill me-1"></i>
-                                Cannot invite investors - Transaction completed
-                            </span>
-                            {% endif %}
-                        </div>
-                        {% endif %}
-                        {% endwith %}
                     </div>
-                    
+
                     <!-- Pending Invitations Tab -->
                     <div class="tab-pane fade" id="pending-invitations" role="tabpanel" aria-labelledby="pending-tab">
                         <div class="table-responsive">
                             <table class="table align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th>Invited User</th>
-                                        <th>Company</th>
-                                        <th>Email</th>
-                                        <th>Sent At</th>
-                                        <th>Permissions</th>
+                                        <th>Investor</th>
+                                        <th>Contact</th>
+                                        <th>Invited By</th>
+                                        <th>Invited At</th>
+                                        <th>Status</th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>
@@ -811,70 +795,54 @@
                                         <tr>
                                             <td>
                                                 <div class="d-flex align-items-center">
-                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                                                        <i class="bi bi-person" style="font-size: 18px;"></i>
+                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
+                                                        <i class="bi bi-person text-primary" style="font-size: 20px;"></i>
                                                     </div>
                                                     <div>
-                                                        <span class="fw-medium">Invited User</span>
-                                                        <small class="text-muted d-block">Pending Registration</small>
+                                                        <div class="fw-medium h6 mb-1">{{ access.investor.company_name }}</div>
+                                                        <small class="text-muted">{{ access.investor.owner.get_full_name }}</small>
                                                     </div>
                                                 </div>
                                             </td>
                                             <td>
-                                                {% if access.investor %}
-                                                    <span class="fw-medium">{{ access.investor.company_name }}</span>
-                                                {% else %}
-                                                    <span class="text-muted">Pending Registration</span>
-                                                {% endif %}
-                                            </td>
-                                            <td>
-                                                {% if access.investor %}
-                                                    <span class="fw-medium">{{ access.investor.owner.email }}</span>
-                                                {% else %}
-                                                    <span class="text-muted">{{ access.email }}</span>
-                                                {% endif %}
-                                            </td>
-                                            <td>{{ access.created_at|date:"M d, Y" }}</td>
-                                            <td>
-                                                <div class="d-flex flex-column gap-1">
-                                                    <div class="permission-item {% if access.can_view %}text-success{% else %}text-muted{% endif %}">
-                                                        <i class="bi {% if access.can_view %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
-                                                        View transaction details
-                                                    </div>
-                                                    <div class="permission-item {% if access.can_download %}text-success{% else %}text-muted{% endif %}">
-                                                        <i class="bi {% if access.can_download %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
-                                                        Download documents
-                                                    </div>
-                                                    <div class="permission-item {% if access.can_edit %}text-success{% else %}text-muted{% endif %}">
-                                                        <i class="bi {% if access.can_edit %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
-                                                        Request new versions
-                                                    </div>
+                                                <div class="d-flex flex-column">
+                                                    <small class="text-muted">{{ access.investor.owner.email }}</small>
+                                                    {% if access.investor.phone %}
+                                                    <small class="text-muted">{{ access.investor.phone }}</small>
+                                                    {% endif %}
                                                 </div>
                                             </td>
                                             <td>
-                                                {% if transaction.status != 'COMPLETED' %}
+                                                <small class="text-muted">{{ access.invited_by.get_full_name }}</small>
+                                            </td>
+                                            <td>
+                                                <small class="text-muted">{{ access.created_at|date:"M d, Y" }}</small>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-warning text-dark">Pending</span>
+                                            </td>
+                                            <td>
                                                 <div class="d-flex gap-2">
-                                                    <form method="POST" action="{% url 'transaction-resend-invitation' transaction.id access.id %}" class="d-inline">
-                                                        {% csrf_token %}
-                                                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-3" title="Resend invitation">
-                                                            <i class="bi bi-arrow-clockwise"></i>
-                                                        </button>
-                                                    </form>
-                                                    <button type="button" class="btn btn-sm btn-outline-danger rounded-3" 
-                                                            data-bs-toggle="modal" data-bs-target="#cancelInvitationModal" 
+                                                    <button type="button" class="btn btn-sm btn-outline-primary"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#resendInvitationModal"
                                                             data-access-id="{{ access.id }}"
-                                                            data-invited-email="{% if access.investor %}{{ access.investor.owner.email }}{% else %}{{ access.email }}{% endif %}"
-                                                            data-invited-company="{% if access.investor %}{{ access.investor.company_name }}{% else %}Pending Registration{% endif %}"
-                                                            title="Cancel invitation">
-                                                        <i class="bi bi-x-circle"></i>
+                                                            data-investor-name="{{ access.investor.company_name }}"
+                                                            data-investor-email="{{ access.investor.owner.email }}"
+                                                            title="Resend invitation to {{ access.investor.company_name }}">
+                                                        <i class="bi bi-envelope me-1"></i>
+                                                        Resend
+                                                    </button>
+                                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#revokeAccessModal"
+                                                            data-access-id="{{ access.id }}"
+                                                            data-investor-name="{{ access.investor.company_name }}"
+                                                            title="Revoke invitation for {{ access.investor.company_name }}">
+                                                        <i class="bi bi-x-circle me-1"></i>
+                                                        Revoke
                                                     </button>
                                                 </div>
-                                                {% else %}
-                                                <span class="text-muted small">
-                                                    <i class="bi bi-lock-fill me-1"></i>
-                                                    Transaction completed
-                                                </span>
-                                                {% endif %}
                                             </td>
                                         </tr>
                                         {% endif %}
@@ -885,17 +853,135 @@
                     </div>
                 </div>
                 {% else %}
-                <div class="text-center py-4">
+                <div class="text-center py-5">
                     <div class="mb-3">
                         <i class="bi bi-people text-muted" style="font-size: 48px;"></i>
                     </div>
                     <h6 class="fw-semibold">No Investors Yet</h6>
-                    <p class="text-muted mb-0">Use "Invite Investor" to share this transaction with investors.</p>
+                    <p class="text-muted mb-0">Click "Invite Investors" to add investors to this transaction.</p>
                 </div>
                 {% endif %}
             </div>
         </div>
     </div>
+
+    <!-- Custom Permission Badge Update Script -->
+    <script>
+        // Function to update custom permission badges in real-time
+        function updateCustomPermissionBadges(documentId, hasCustomPermissions) {
+            // Find the document row in the table
+            const documentRows = document.querySelectorAll('tbody tr');
+            
+            documentRows.forEach(row => {
+                // Check if this row contains the target document
+                const permissionButton = row.querySelector(`[data-document-id="${documentId}"]`);
+                if (permissionButton) {
+                    // Find the custom permissions column (6th column, or 5th if no location column)
+                    const isSearchMode = document.querySelector('.location-column') !== null;
+                    const customPermissionsCell = row.querySelector(isSearchMode ? 'td:nth-child(6)' : 'td:nth-child(5)');
+                    if (customPermissionsCell) {
+                        const existingBadge = customPermissionsCell.querySelector('.badge');
+                        
+                        if (hasCustomPermissions) {
+                            // Add or update badge
+                            if (!existingBadge || existingBadge.classList.contains('bg-secondary')) {
+                                // Remove existing badge if it's "No"
+                                if (existingBadge) {
+                                    existingBadge.remove();
+                                }
+                                
+                                const badge = document.createElement('span');
+                                badge.className = 'badge bg-success badge-update-animation';
+                                badge.textContent = 'Yes';
+                                customPermissionsCell.appendChild(badge);
+                                
+                                // Add animation
+                                badge.style.transition = 'all 0.3s ease';
+                                badge.style.transform = 'scale(1.1)';
+                                setTimeout(() => {
+                                    badge.style.transform = 'scale(1)';
+                                }, 300);
+                            }
+                        } else {
+                            // Remove badge if it exists and replace with "No"
+                            if (existingBadge && existingBadge.classList.contains('bg-success')) {
+                                existingBadge.style.transition = 'all 0.3s ease';
+                                existingBadge.style.transform = 'scale(0.8)';
+                                existingBadge.style.opacity = '0';
+                                setTimeout(() => {
+                                    if (existingBadge.parentNode) {
+                                        existingBadge.remove();
+                                        // Add "No" badge
+                                        const noBadge = document.createElement('span');
+                                        noBadge.className = 'badge bg-secondary';
+                                        noBadge.textContent = 'No';
+                                        customPermissionsCell.appendChild(noBadge);
+                                    }
+                                }, 300);
+                            } else if (!existingBadge || !existingBadge.classList.contains('bg-secondary')) {
+                                // Add "No" badge if it doesn't exist
+                                if (existingBadge) {
+                                    existingBadge.remove();
+                                }
+                                const noBadge = document.createElement('span');
+                                noBadge.className = 'badge bg-secondary';
+                                noBadge.textContent = 'No';
+                                customPermissionsCell.appendChild(noBadge);
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Listen for permission update events
+        window.addEventListener('documentPermissionUpdated', function(event) {
+            console.log('------------------- listen for permission update events');
+            const { documentId, isCustomMode } = event.detail;
+            if (documentId) {
+                updateCustomPermissionBadges(documentId, isCustomMode);
+            }
+        });
+
+        // Listen for bulk permission updates
+        window.addEventListener('bulkPermissionsUpdated', function(event) {
+            const { documentIds, hasCustomPermissions } = event.detail;
+            documentIds.forEach(documentId => {
+                updateCustomPermissionBadges(documentId, hasCustomPermissions);
+            });
+        });
+
+        // Listen for permissionUpdated events (from updatePermissions method)
+        window.addEventListener('permissionUpdated', function(event) {
+            const { documentId, isCustomMode } = event.detail;
+            if (documentId && isCustomMode !== undefined) {
+                updateCustomPermissionBadges(documentId, isCustomMode);
+            }
+        });
+
+        // Listen for transaction permission updates (affects all documents)
+        window.addEventListener('transactionPermissionsUpdated', function(event) {
+            // Refresh the page to show updated badges for all documents
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+        });
+        
+        // Add CSS for badge animation
+        const style = document.createElement('style');
+        style.textContent = `
+            .badge-update-animation {
+                animation: badgePulse 0.3s ease-in-out;
+            }
+            
+            @keyframes badgePulse {
+                0% { transform: scale(1); }
+                50% { transform: scale(1.2); }
+                100% { transform: scale(1); }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
 </div>
 
 <!-- Add Documents Modal -->
@@ -969,9 +1055,6 @@
                                                 </tr>
                                             </thead>
                                             <tbody id="documentsContainer">
-                                                <!-- Add debug output -->
-                                                <script>console.log("Current folder ID: {{ current_folder.id|default:'none' }}");</script>
-                                                
                                                 <!-- Folders -->
                                                 {% for folder in folders %}
                                                 <tr>
@@ -1442,6 +1525,35 @@
                         <i class="bi bi-envelope-x me-1"></i>Cancel Invitation
                     </button>
                 </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Unsaved Changes Confirmation Modal -->
+<div class="modal fade" id="unsavedChangesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold text-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Unsaved Changes
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <div class="mb-3">
+                    <p class="mb-3">You have unsaved changes. Are you sure you want to discard them?</p>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>Warning:</strong> Any unsaved permission changes will be lost.
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light px-4 rounded-3" data-bs-dismiss="modal">Keep Changes</button>
+                <button type="button" class="btn btn-warning px-4 rounded-3" id="discardChangesBtn">
+                    <i class="bi bi-trash me-1"></i>Discard Changes
+                </button>
             </div>
         </div>
     </div>
@@ -2345,6 +2457,14 @@ document.addEventListener('DOMContentLoaded', function() {
                             editIcon.className = 'bi bi-x-circle-fill me-1';
                         }
                     }
+                    
+                    // Handle custom badge removal when permissions are updated
+                    // If this is a transaction-level permission update, remove custom badge
+                    // since custom permissions would be overridden
+                    const existingBadge = permissionsCell.querySelector('.badge');
+                    if (existingBadge && existingBadge.textContent.includes('Custom')) {
+                        existingBadge.parentElement.remove();
+                    }
                 }
                 
                 // Update the button data attributes for next time
@@ -2413,15 +2533,6 @@ document.addEventListener('DOMContentLoaded', function() {
             const transactionStatus = button.getAttribute('data-transaction-status');
             const isCompleted = transactionStatus === 'COMPLETED';
             
-            console.log('🔍 DEBUG: Document Permissions Modal opened with:', {
-                documentId: documentId,
-                documentName: documentName,
-                isFolder: isFolder,
-                transactionStatus: transactionStatus,
-                isCompleted: isCompleted,
-                buttonElement: button
-            });
-            
             // Update modal header
             document.getElementById('docPermissionsName').textContent = documentName;
             document.getElementById('docPermissionsType').textContent = isFolder ? 'Folder' : 'Document';
@@ -2433,7 +2544,6 @@ document.addEventListener('DOMContentLoaded', function() {
             documentPermissionsModal.setAttribute('data-document-is-folder', isFolder);
             documentPermissionsModal.setAttribute('data-transaction-status', transactionStatus);
             
-            console.log('🔍 DEBUG: Modal data attributes set, about to load permissions');
             
             // Load permissions
             loadDocumentPermissions(documentId);
@@ -2442,19 +2552,17 @@ document.addEventListener('DOMContentLoaded', function() {
         // Handle warning when closing with unsaved changes
         documentPermissionsModal.addEventListener('hide.bs.modal', function(event) {
             if (window.unsavedPermissionChanges.size > 0) {
-                if (!confirm('You have unsaved changes. Are you sure you want to discard them?')) {
-                    event.preventDefault();
-                    return false;
-                }
-                // Clear changes if user confirms
-                window.unsavedPermissionChanges.clear();
+                // Prevent the modal from closing
+                event.preventDefault();
                 
-                // Remove any unsaved indicators
-                document.querySelectorAll('.border-warning').forEach(el => el.classList.remove('border-warning'));
-                document.querySelectorAll('.unsaved-badge').forEach(badge => {
-                    const container = badge.closest('.position-absolute');
-                    if (container) container.remove();
-                });
+                // Show the confirmation modal
+                const unsavedChangesModal = new bootstrap.Modal(document.getElementById('unsavedChangesModal'));
+                unsavedChangesModal.show();
+                
+                // Store the original event for later use
+                window.pendingModalCloseEvent = event;
+                
+                return false;
             }
         });
         
@@ -2513,14 +2621,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 const accessId = this.getAttribute('data-investor-access-id');
                 const card = this.closest('.card');
                 const customPermissionsDiv = card.querySelector('.custom-permissions');
-                const inheritedDisplay = card.querySelector('.inherited-display');
                 
                 if (this.value === 'custom') {
                     customPermissionsDiv.style.display = 'block';
-                    inheritedDisplay.style.display = 'none';
                 } else {
                     customPermissionsDiv.style.display = 'none';
-                    inheritedDisplay.style.display = 'block';
                 }
                 
                 // Mark as changed but don't save yet
@@ -2594,11 +2699,9 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (isCustomMode) {
             const canDownload = card.querySelector(`[data-permission="can_download"]`).checked;
-            const canEdit = card.querySelector(`[data-permission="can_edit"]`).checked;
             
             permissions = {
                 can_download: canDownload,
-                can_edit: canEdit
             };
         }
         
@@ -2636,13 +2739,6 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const card = document.querySelector(`[data-investor-access-id="${accessId}"].card`);
         
-        console.log('🔍 DEBUG: saveIndividualPermission called with:', {
-            accessId: accessId,
-            documentId: documentId,
-            documentName: documentName,
-            isFolder: isFolder,
-            cardFound: !!card
-        });
         
         try {
             const requestData = {
@@ -2650,8 +2746,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 document_id: permissionData.document_id,
                 permissions: permissionData.permissions
             };
-            
-            console.log('🔍 DEBUG: About to send request data:', requestData);
             
             const response = await fetch(`/transactions/{{ transaction.id }}/permissions/set/`, {
                 method: 'POST',
@@ -2664,22 +2758,11 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const data = await response.json();
             
-            console.log('🔍 DEBUG: Response received:', {
-                status: response.status,
-                data: data
-            });
             
             if (data.success) {
-                // Update the badge to reflect current state
-                const badge = card.querySelector('.badge');
-                if (permissionData.is_custom_mode) {
-                    badge.className = 'badge bg-warning text-dark small';
-                    badge.innerHTML = '<i class="bi bi-gear me-1"></i>Custom';
-                } else {
-                    badge.className = 'badge bg-light text-dark border small';
-                    badge.innerHTML = '<i class="bi bi-arrow-down-up me-1"></i>Inherited';
-                }
-                
+                // Refresh the permission data to get the actual state from the backend
+                await refreshDocumentPermissions(documentId);
+
                 // Clear unsaved state
                 card.classList.remove('border-warning');
                 const unsavedBadge = card.querySelector('.unsaved-badge');
@@ -2687,9 +2770,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const container = unsavedBadge.closest('.position-absolute');
                     if (container) container.remove();
                 }
-                
-                console.log('🔍 DEBUG: Success - UI updated');
-                
+                                
                 // Trigger a page update to refresh the investor management section
                 window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
                     detail: { accessId: accessId, isCustomMode: permissionData.is_custom_mode }
@@ -2700,7 +2781,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 throw new Error(data.error || 'Failed to update permission');
             }
         } catch (error) {
-            console.error('🔍 DEBUG: Error saving permission:', error);
             showToast('error', 'Failed to save permission: ' + error.message);
             throw error;
         } finally {
@@ -2712,7 +2792,6 @@ document.addEventListener('DOMContentLoaded', function() {
     async function loadDocumentPermissions(documentId) {
         const container = document.getElementById('documentPermissionsContent');
         
-        console.log('🔍 DEBUG: Loading permissions for document ID:', documentId);
         
         try {
             container.innerHTML = `
@@ -2725,23 +2804,17 @@ document.addEventListener('DOMContentLoaded', function() {
             `;
 
             const url = `/transactions/{{ transaction.id }}/permissions/document/${documentId}/`;
-            console.log('🔍 DEBUG: Fetching from URL:', url);
             
             const response = await fetch(url);
-            console.log('🔍 DEBUG: Response status:', response.status);
             
             const data = await response.json();
-            console.log('🔍 DEBUG: API Response data:', data);
 
             if (data.success && data.investor_permissions) {
-                console.log('🔍 DEBUG: Success! Calling renderDocumentPermissions with:', data.investor_permissions);
                 renderDocumentPermissions(data.investor_permissions);
             } else {
-                console.log('🔍 DEBUG: API call failed or no investor permissions');
                 throw new Error(data.error || 'Failed to load permissions');
             }
         } catch (error) {
-            console.error('🔍 DEBUG: Error loading document permissions:', error);
             container.innerHTML = `
                 <div class="text-center py-4 text-danger">
                     <i class="bi bi-exclamation-triangle fs-4"></i>
@@ -2763,11 +2836,8 @@ document.addEventListener('DOMContentLoaded', function() {
     function renderDocumentPermissions(permissions) {
         const container = document.getElementById('documentPermissionsContent');
         
-        console.log('🔍 DEBUG: Rendering permissions:', permissions);
-        console.log('🔍 DEBUG: Transaction status from modal:', document.getElementById('documentPermissionsModal').getAttribute('data-transaction-status'));
         
         if (!permissions || permissions.length === 0) {
-            console.log('🔍 DEBUG: No permissions found - showing empty state');
             container.innerHTML = `
                 <div class="text-center py-4 text-muted">
                     <i class="bi bi-person-x fs-4"></i>
@@ -2784,7 +2854,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const modal = document.getElementById('documentPermissionsModal');
         const transactionStatus = modal.getAttribute('data-transaction-status');
-        console.log('🔍 DEBUG: Transaction status retrieved:', transactionStatus);
         
         const permissionsHtml = permissions.map((perm, index) => {
             const permissionData = perm.permissions || {};
@@ -2792,25 +2861,10 @@ document.addEventListener('DOMContentLoaded', function() {
             const isInherited = permissionData.is_inherited !== false; // Default to true if undefined
             const isCompleted = transactionStatus === 'COMPLETED';
             
-            console.log(`🔍 DEBUG: Raw permission object ${index + 1}:`, perm);
-            console.log(`🔍 DEBUG: Permission ${index + 1} fields:`, {
-                investor: perm.owner_name,
-                email: perm.email,
-                company: perm.company_name,
-                accessId: accessId,
-                allKeys: Object.keys(perm)
-            });
-            
             // Clean and prepare data for attributes
             const cleanName = (perm.owner_name || '').toLowerCase().replace(/['"]/g, '');
             const cleanEmail = (perm.email || '').toLowerCase().replace(/['"]/g, '');
             const cleanCompany = (perm.company_name || '').toLowerCase().replace(/['"]/g, '');
-            
-            console.log(`🔍 DEBUG: Clean data for card ${index + 1}:`, {
-                cleanName,
-                cleanEmail,
-                cleanCompany
-            });
             
             return `
                 <div class="card mb-3" data-investor-access-id="${accessId}" 
@@ -2832,12 +2886,6 @@ document.addEventListener('DOMContentLoaded', function() {
                                             <i class="bi ${isInherited ? 'bi-arrow-down-up' : 'bi-gear'} me-1"></i>
                                             ${isInherited ? 'Inherited' : 'Custom'}
                                         </span>
-                                    </div>
-                                    <!-- Debug info -->
-                                    <div class="mt-2">
-                                        <small class="text-info">
-                                            <strong>Debug:</strong> Status=${transactionStatus}, Completed=${isCompleted}
-                                        </small>
                                     </div>
                                 </div>
                             </div>
@@ -2889,15 +2937,6 @@ document.addEventListener('DOMContentLoaded', function() {
                                                         <i class="bi bi-download me-1 text-info"></i>Allow Download
                                                     </label>
                                                 </div>
-                                                <div class="form-check form-switch">
-                                                    <input class="form-check-input permission-checkbox" type="checkbox" 
-                                                           id="edit_${accessId}" data-permission="can_edit" 
-                                                           data-investor-access-id="${accessId}"
-                                                           ${permissionData.can_edit ? 'checked' : ''}>
-                                                    <label class="form-check-label small fw-medium" for="edit_${accessId}">
-                                                        <i class="bi bi-arrow-up-circle me-1 text-warning"></i>Allow Version Requests
-                                                    </label>
-                                                </div>
                                             </div>
                                         </div>
                                         
@@ -2930,23 +2969,17 @@ document.addEventListener('DOMContentLoaded', function() {
             `;
         }).join('');
 
-        console.log('🔍 DEBUG: About to set innerHTML with permissions HTML');
-        console.log('🔍 DEBUG: Generated HTML length:', permissionsHtml.length);
-        console.log('🔍 DEBUG: Generated HTML preview:', permissionsHtml.substring(0, 500));
         container.innerHTML = permissionsHtml;
-        console.log('🔍 DEBUG: Container innerHTML set, current content length:', container.innerHTML.length);
         
         // Update search count
         updateInvestorSearchCount();
         
-        console.log('🔍 DEBUG: Calling bindSimplifiedPermissionControls()');
         // Bind events for the simplified controls
         bindSimplifiedPermissionControls();
         
         // Bind search functionality
         bindInvestorSearch();
         
-        console.log('🔍 DEBUG: renderDocumentPermissions completed');
     }
 
     // Update investor search count display
@@ -3075,8 +3108,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Listen for document permission updates to refresh investor management
     window.addEventListener('documentPermissionUpdated', function(event) {
+        console.log('------------------ listener called');
         const { accessId, isCustomMode } = event.detail;
-        
+    
         // Find the investor in the management table and update the custom badge
         const investorRows = document.querySelectorAll('#accepted-invitations tr');
         investorRows.forEach(row => {
@@ -3104,5 +3138,32 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     });
+
+    // Handle unsaved changes confirmation modal
+    const discardChangesBtn = document.getElementById('discardChangesBtn');
+    if (discardChangesBtn) {
+        discardChangesBtn.addEventListener('click', function() {
+            // Clear changes
+            window.unsavedPermissionChanges.clear();
+            
+            // Remove any unsaved indicators
+            document.querySelectorAll('.border-warning').forEach(el => el.classList.remove('border-warning'));
+            document.querySelectorAll('.unsaved-badge').forEach(badge => {
+                const container = badge.closest('.position-absolute');
+                if (container) container.remove();
+            });
+            
+            // Close the confirmation modal
+            const unsavedChangesModal = bootstrap.Modal.getInstance(document.getElementById('unsavedChangesModal'));
+            unsavedChangesModal.hide();
+            
+            // Close the document permissions modal
+            const documentPermissionsModal = bootstrap.Modal.getInstance(document.getElementById('documentPermissionsModal'));
+            documentPermissionsModal.hide();
+            
+            // Clear the pending event
+            window.pendingModalCloseEvent = null;
+        });
+    }
 });
 </script>

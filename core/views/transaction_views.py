@@ -1399,19 +1399,40 @@ The Waafir Team
         try:
             investors_data = []
             for access in transaction.access_permissions.filter(invitation_accepted=True):
-                investors_data.append({
-                    'id': access.id,
-                    'investor_id': access.investor.id,
-                    'company_name': access.investor.company_name,
-                    'owner_name': access.investor.owner.get_full_name(),
-                    'email': access.investor.owner.email,
-                    'has_custom_permissions': access.has_custom_document_permissions(),
-                    'transaction_permissions': {
-                        'can_view': True,  # Always true
-                        'can_download': access.can_download,
-                        'can_edit': access.can_edit
-                    }
-                })
+                try:
+                    # Check if investor exists and has required attributes
+                    if not access.investor:
+                        logger.warning(f"TransactionAccess {access.id} has no investor")
+                        continue
+                    
+                    if not access.investor.owner:
+                        logger.warning(f"Investor {access.investor.id} has no owner")
+                        continue
+                    
+                    # Safely check for custom permissions
+                    has_custom_permissions = False
+                    try:
+                        has_custom_permissions = access.has_custom_document_permissions()
+                    except Exception as perm_error:
+                        logger.warning(f"Error checking custom permissions for access {access.id}: {str(perm_error)}")
+                        has_custom_permissions = False
+                    
+                    investors_data.append({
+                        'id': access.id,
+                        'investor_id': access.investor.id,
+                        'company_name': access.investor.company_name or 'Unknown Company',
+                        'owner_name': access.investor.owner.get_full_name() or 'Unknown User',
+                        'email': access.investor.owner.email or 'No Email',
+                        'has_custom_permissions': has_custom_permissions,
+                        'transaction_permissions': {
+                            'can_view': True,  # Always true
+                            'can_download': access.can_download,
+                            'can_edit': access.can_edit
+                        }
+                    })
+                except Exception as access_error:
+                    logger.warning(f"Error processing access {access.id}: {str(access_error)}")
+                    continue
             
             return Response({
                 'success': True,
@@ -1420,7 +1441,7 @@ The Waafir Team
             })
             
         except Exception as e:
-            logger.exception(f"Error getting investor permissions: {str(e)}")
+            logger.exception(f"Error     getting investor permissions: {str(e)}")
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=True, methods=['post'], url_path='permissions/set')
@@ -1465,6 +1486,9 @@ The Waafir Team
                 # Clean up any custom document permissions that now match the new defaults
                 cleaned_count = access.cleanup_redundant_custom_permissions()
                 
+                # Force clear all permission caches since transaction-level changes affect all documents
+                access.force_clear_all_caches()
+                
                 # Create LogEntry for transaction-level permission changes
                 LogEntry.objects.create(
                     actor=request.user,
@@ -1485,6 +1509,7 @@ The Waafir Team
                 message = 'Transaction-level permissions updated successfully'
                 if cleaned_count > 0:
                     message += f' and {cleaned_count} redundant custom permissions were removed'
+                
                 
                 return Response({
                     'success': True,
@@ -1535,6 +1560,9 @@ The Waafir Team
                                 document_id__in=descendant_ids
                             ).delete()
                         
+                        # Force clear all caches since we removed custom permissions
+                        access.force_clear_all_caches()
+                        
                         perm = None
                     else:
                         try:
@@ -1564,18 +1592,26 @@ The Waafir Team
                             logger.error(f"Error in apply_folder_permissions_to_hierarchy: {str(e)}")
                             raise
                 else:
+                    logger.info(f"Setting permissions for document ---------------> {document.id}: {permissions}")
                     # For regular documents, use the standard document permission logic
                     if not permissions:
                         # Remove any existing custom permissions for this document
                         from core.models.transaction.transaction_investor_document_permission import TransactionInvestorDocumentPermission
-                        TransactionInvestorDocumentPermission.objects.filter(
+                        deleted_count = TransactionInvestorDocumentPermission.objects.filter(
                             transaction=transaction,
                             investor_access=access,
                             document=document
-                        ).delete()
+                        ).delete()[0]
+                        logger.info(f"Removed {deleted_count} custom permission records for document {document.id}")
+                        
+                        # Force clear all caches since we removed custom permissions
+                        access.force_clear_all_caches()
+                        
                         perm = None
                     else:
+                        logger.info(f"--------/Setting custom permissions for document {document.id}: {permissions}")
                         perm = access.set_document_permission(document, permissions, request.user)
+                        logger.info(f"Permission result for document {document.id}: {perm}")
                 
 
                 # Prepare permission display with default values when reverted
@@ -1590,6 +1626,13 @@ The Waafir Team
                     edit_display = f"Reverted to default transaction permission ({access.can_edit})"
                 else:
                     edit_display = str(edit_permission)
+
+                # Log the final state for debugging
+                logger.info(f"Final permission state for document {document.id} ({document.document_name}):")
+                logger.info(f"  - perm object: {perm}")
+                logger.info(f"  - perm.can_download_override: {getattr(perm, 'can_download_override', 'N/A') if perm else 'None'}")
+                logger.info(f"  - perm.can_edit_override: {getattr(perm, 'can_edit_override', 'N/A') if perm else 'None'}")
+                logger.info(f"  - Transaction defaults: download={access.can_download}, edit={access.can_edit}")
 
                 LogEntry.objects.create(
                     actor=request.user,
@@ -1701,8 +1744,8 @@ The Waafir Team
         try:
             transaction = self.get_object()
             
-            # Verify user access
-            if not transaction.can_user_access(request.user):
+            # Verify user access (only transaction owner and admins)
+            if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
                 return Response({'error': 'Access denied'}, status=status.HTTP_403_FORBIDDEN)
             
             # Get the folder document
@@ -1743,35 +1786,78 @@ The Waafir Team
     def get_folder_permissions(self, request, pk=None):
         """
         Get permissions for all files in the transaction, optimized for folder management.
-        Now using the bulk permission manager for better performance.
+        Returns permissions for all investors in the transaction.
         """
         try:
             transaction = self.get_object()
             
-            # Verify user access
-            if not transaction.can_user_access(request.user):
+            # Verify user access (only transaction owner and admins)
+            if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
                 return Response({'error': 'Access denied'}, status=status.HTTP_403_FORBIDDEN)
             
             # Get the folder ID from query params (None = root level)
             folder_id = request.query_params.get('folder_id')
             
-            # Use the optimized bulk permission manager
-            permission_manager = BulkPermissionManager(transaction)
-            folder_perms = permission_manager.get_folder_permissions(folder_id)
+            # Get all transaction documents
+            if folder_id:
+                try:
+                    folder = Document.objects.get(
+                        id=folder_id,
+                        dataroom__business_profile=transaction.startup
+                    )
+                    # Get all documents that have this folder in their hierarchy path
+                    transaction_docs = TransactionDocument.objects.filter(
+                        transaction=transaction,
+                        document__hierarchy_path__contains=str(folder_id)
+                    ).select_related('document')
+                except Document.DoesNotExist:
+                    return Response({'error': 'Folder not found'}, status=status.HTTP_404_NOT_FOUND)
+            else:
+                # Root level - get all transaction documents
+                transaction_docs = TransactionDocument.objects.filter(
+                    transaction=transaction
+                ).select_related('document')
             
             # Organize by investor for the frontend
             permissions_by_investor = {}
-            for doc_id, doc_data in folder_perms.items():
-                perms = doc_data.get('permissions', {})
-                for access_id, access_perms in perms.items():
-                    investor_name = access_perms.get('investor_company', 'Unknown Investor')
+            
+            # Get all accepted investor accesses for this transaction
+            investor_accesses = transaction.access_permissions.filter(invitation_accepted=True)
+            
+            for access in investor_accesses:
+                investor_name = access.investor.company_name
+                
+                if investor_name not in permissions_by_investor:
+                    permissions_by_investor[investor_name] = {
+                        'investor_id': access.investor.id,
+                        'access_id': access.id,
+                        'documents': {}
+                    }
+                
+                # Get permissions for each document for this investor
+                for trans_doc in transaction_docs:
+                    doc = trans_doc.document
+                    doc_id = str(doc.id)
                     
-                    if investor_name not in permissions_by_investor:
-                        permissions_by_investor[investor_name] = {
-                            'documents': {}
+                    # Get effective permissions for this document and investor
+                    effective_perms = access.get_effective_document_permissions(doc)
+                    
+                    permissions_by_investor[investor_name]['documents'][doc_id] = {
+                        'id': str(doc.id),
+                        'name': doc.document_name,
+                        'is_folder': doc.is_folder,
+                        'hierarchy_depth': getattr(doc, 'hierarchy_depth', 0),
+                        'permissions': {
+                            str(access.id): {
+                                'investor_company': investor_name,
+                                'can_download': effective_perms.get('can_download', False),
+                                'can_edit': effective_perms.get('can_edit', False),
+                                'is_inherited': effective_perms.get('is_inherited', True),
+                                'inherited_from_type': effective_perms.get('inherited_from_type', 'transaction'),
+                                'inherited_from_name': effective_perms.get('inherited_from_name', 'Transaction Default')
+                            }
                         }
-                    
-                    permissions_by_investor[investor_name]['documents'][doc_id] = doc_data
+                    }
             
             return Response({
                 'success': True,
@@ -2113,6 +2199,9 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             ).all()
             existing_document_ids = set(doc.document.id for doc in transaction_docs)
 
+            # Get all accepted investor accesses for permission checking
+            investor_accesses = transaction.access_permissions.filter(invitation_accepted=True)
+
             # --- Enhanced Recursive Search Helper with Path Information ---
             def recursive_transaction_docs_with_paths(transaction_docs, parent_folder, query):
                 results = []
@@ -2139,6 +2228,17 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                                     'name': current.document_name
                                 })
                                 current = current.parent
+                            
+                            # Add custom permission information for each document
+                            doc.has_custom_permissions = False
+                            for access in investor_accesses:
+                                try:
+                                    effective_perms = access.get_effective_document_permissions(doc.document)
+                                    if effective_perms and not effective_perms.get('is_inherited', True):
+                                        doc.has_custom_permissions = True
+                                        break
+                                except Exception as e:
+                                    logger.warning(f"Error checking permissions for document {doc.document.id}: {str(e)}")
                             
                             results.append(doc)
                         if doc.document.is_folder:
@@ -2182,6 +2282,19 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     doc for doc in transaction_docs 
                     if doc.document.parent == current_folder
                 ]
+                
+                # Add custom permission information for each document
+                for doc in current_folder_docs:
+                    doc.has_custom_permissions = False
+                    for access in investor_accesses:
+                        try:
+                            effective_perms = access.get_effective_document_permissions(doc.document)
+                            if effective_perms and not effective_perms.get('is_inherited', True):
+                                doc.has_custom_permissions = True
+                                break
+                        except Exception as e:
+                            logger.warning(f"Error checking permissions for document {doc.document.id}: {str(e)}")
+                
                 # Sort documents - folders first, then files alphabetically
                 current_folder_docs.sort(
                     key=lambda x: (
