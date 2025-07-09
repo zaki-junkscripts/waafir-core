@@ -922,7 +922,20 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await response.json();
 
             if (data.success) {
-                const investorData = data.permissions_by_investor[currentInvestorAccess.investorCompany];
+                // Find the investor data by matching access ID if company name is not available
+                let investorData = null;
+                if (currentInvestorAccess.investorCompany) {
+                    investorData = data.permissions_by_investor[currentInvestorAccess.investorCompany];
+                } else {
+                    // Fallback: find by access ID
+                    const accessId = currentInvestorAccess.accessId.toString();
+                    for (const [companyName, investorInfo] of Object.entries(data.permissions_by_investor)) {
+                        if (investorInfo.access_id == accessId) {
+                            investorData = investorInfo;
+                            break;
+                        }
+                    }
+                }
                 
                 if (investorData && investorData.documents) {
                     // Check if any documents have custom permissions
@@ -997,8 +1010,21 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await response.json();
 
             if (data.success) {
-                console.log('----------------------loadCustomPermissions data.success', data);
-                const investorData = data.permissions_by_investor[currentInvestorAccess.investorCompany];
+                // Find the investor data by matching access ID if company name is not available
+                let investorData = null;
+                if (currentInvestorAccess.investorCompany) {
+                    investorData = data.permissions_by_investor[currentInvestorAccess.investorCompany];
+                } else {
+                    // Fallback: find by access ID
+                    const accessId = currentInvestorAccess.accessId.toString();
+                    for (const [companyName, investorInfo] of Object.entries(data.permissions_by_investor)) {
+                        if (investorInfo.access_id == accessId) {
+                            investorData = investorInfo;
+                            console.log('Found investor data by access ID:', companyName);
+                            break;
+                        }
+                    }
+                }
                 
                 if (investorData && investorData.documents) {
                     const customPermissions = Object.values(investorData.documents).filter(doc => {
@@ -1010,7 +1036,6 @@ document.addEventListener('DOMContentLoaded', function() {
                         return permissionData.is_inherited === false || 
                                (permissionData.inherited_from_type && permissionData.inherited_from_type !== 'transaction' && permissionData.inherited_from_type !== 'folder');
                     });
-                    console.log('----------------------loadCustomPermissions customPermissions', customPermissions);
 
                     if (customPermissions.length > 0) {
                         renderCustomPermissionsList(customPermissions);
@@ -1537,7 +1562,21 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await response.json();
 
             if (data.success) {
-                const investorData = data.permissions_by_investor[currentInvestorAccess.investorCompany];
+                // Find the investor data by matching access ID if company name is not available
+                let investorData = null;
+                if (currentInvestorAccess.investorCompany) {
+                    investorData = data.permissions_by_investor[currentInvestorAccess.investorCompany];
+                } else {
+                    // Fallback: find by access ID
+                    const accessId = currentInvestorAccess.accessId.toString();
+                    for (const [companyName, investorInfo] of Object.entries(data.permissions_by_investor)) {
+                        if (investorInfo.access_id == accessId) {
+                            investorData = investorInfo;
+                            break;
+                        }
+                    }
+                }
+                
                 if (investorData && investorData.documents) {
                     currentDocuments = Object.values(investorData.documents);
                     renderDocumentTree(currentDocuments);

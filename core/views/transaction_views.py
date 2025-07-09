@@ -1,55 +1,55 @@
-from rest_framework import viewsets, permissions, status
-from rest_framework.response import Response
-from rest_framework.decorators import action
-from django.shortcuts import get_object_or_404, render, redirect
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.views.generic import ListView, CreateView, UpdateView, TemplateView, DetailView
-from django.urls import reverse_lazy, reverse, resolve
-from django.db.models import Count, Sum, Q
-from django.utils import timezone
-from datetime import timedelta, datetime
-from decimal import Decimal
+from django.contrib.contenttypes.models import ContentType
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from django.db import transaction
+from django.db.models import Q, Count, Sum, F, Value, CharField
+from django.http import JsonResponse, HttpResponse, HttpResponseRedirect
+from django.shortcuts import render, get_object_or_404, redirect
 from django.template.loader import render_to_string
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods
+from django.views.generic import (
+    TemplateView, 
+    ListView, 
+    DetailView, 
+    CreateView, 
+    UpdateView, 
+    DeleteView,
+    View
+)
+from django.views.decorators.cache import never_cache
+from django import forms
+from rest_framework import viewsets, status, permissions
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.renderers import JSONRenderer, TemplateHTMLRenderer
 from django.core.mail import send_mail
+from django.template.loader import render_to_string
+from django.utils.html import strip_tags
 from django.conf import settings
+import logging
+import json
+import os
 import uuid
+from datetime import datetime, timedelta
+from decimal import Decimal
+from audit.models import LogEntry
 from core.models import (
-    Transaction, BusinessProfile, Document, TransactionDocument,
-    TransactionAccess, DocumentVersion, DocumentVersionRequest
+    Transaction, 
+    TransactionAccess, 
+    TransactionDocument, 
+    Document, 
+    BusinessProfile,
+    UserBusinessProfile,
+    TransactionInvestorDocumentPermission
 )
 from core.serializers.transaction_serializer import TransactionSerializer
-from core.permissions import IsStartupOwner, CanModifyTransactionAttributes
-from django.contrib import messages
-from django import forms
-from rest_framework.renderers import JSONRenderer, TemplateHTMLRenderer
-import logging
-from ..utils.theme import get_theme_context
-from ..permissions import can_modify_transaction_attributes, can_manage_transaction_documents
-from django.core.files.storage import default_storage
-from ..utils.s3_utils import upload_dataroom_file_to_s3, generate_presigned_url
-from django.http import Http404, HttpResponse
-from django.core.exceptions import PermissionDenied
-from django.db.models import Q, Count, Sum, F, Value, CharField
-from django.http import Http404, JsonResponse, HttpResponseRedirect
-from django.urls import reverse, resolve
-from django.utils import timezone
-from django.utils.text import slugify
-from django.shortcuts import render, redirect, get_object_or_404
-from django.views.generic import DetailView, CreateView, UpdateView, ListView, TemplateView
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
-from django.db import transaction as db_transaction
-from collections import OrderedDict
-from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.contrib.contenttypes.models import ContentType
-from auditlog.models import LogEntry
-from core.utils.document_utils import can_be_converted_to_pdf
-from core.utils.ip_utils import get_client_ip
-from django.core.cache import cache
-import requests
-from ..utils.excel_watermark_utils import process_excel_with_watermark
+from core.permissions import can_manage_transaction_documents, IsStartupOwner
 from core.utils.bulk_permission_manager import BulkPermissionManager
-from django.contrib.contenttypes.models import ContentType
 
 logger = logging.getLogger(__name__)
 
@@ -1486,8 +1486,6 @@ The Waafir Team
                 # Clean up any custom document permissions that now match the new defaults
                 cleaned_count = access.cleanup_redundant_custom_permissions()
                 
-                # Force clear all permission caches since transaction-level changes affect all documents
-                access.force_clear_all_caches()
                 
                 # Create LogEntry for transaction-level permission changes
                 LogEntry.objects.create(
@@ -1559,24 +1557,12 @@ The Waafir Team
                                 investor_access=access,
                                 document_id__in=descendant_ids
                             ).delete()
-                        
-                        # Force clear all caches since we removed custom permissions
-                        access.force_clear_all_caches()
-                        
+                                                            
                         perm = None
                     else:
                         try:
                             # Apply folder permissions to entire hierarchy
                             access.apply_folder_permissions_to_hierarchy(document, permissions, request.user)
-                            
-                            # Invalidate permission caches for all descendants to ensure immediate effect
-                            descendant_ids = document.get_descendant_ids()
-                            from django.core.cache import cache
-                            cache_keys_to_invalidate = []
-                            for desc_id in descendant_ids:
-                                cache_keys_to_invalidate.append(f"perm:{transaction.id}:{access.id}:{desc_id}")
-                            if cache_keys_to_invalidate:
-                                cache.delete_many(cache_keys_to_invalidate)
                             
                             # Query the result to verify it was saved
                             perm = TransactionInvestorDocumentPermission.objects.filter(
@@ -1603,9 +1589,6 @@ The Waafir Team
                             document=document
                         ).delete()[0]
                         logger.info(f"Removed {deleted_count} custom permission records for document {document.id}")
-                        
-                        # Force clear all caches since we removed custom permissions
-                        access.force_clear_all_caches()
                         
                         perm = None
                     else:
