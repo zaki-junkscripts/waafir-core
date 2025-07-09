@@ -2561,6 +2561,7 @@ def document_preview(request, document_id):
                 return redirect('home')
                         
             logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via transaction {transaction_id}, version {version_from_url}")  
+            
         if version_from_url:
             try:
                 specific_version = int(version_from_url)
