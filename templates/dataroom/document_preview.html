@@ -158,6 +158,7 @@
     $(function() {
         // Get document ID directly from template context instead of parsing URL
         const documentId = "{{ document.id }}";
+        const doc_version_number = "{{ version_number }}";
         
         if (!documentId || documentId === 'null') {
             showNotification('Invalid document ID', 'error');
@@ -294,7 +295,7 @@
                 showNotification('Invalid document ID', 'error');
                 return;
             }
-            downloadDocument(documentId);
+            downloadDocument(documentId, doc_version_number);
         });
 
         // Cleanup watermark protection on page unload
@@ -349,6 +350,12 @@
             
             if (window.SecureViewer) {
                 window.SecureViewer.showExcelWatermark(userInfo);
+            
+                if (state.securitySettings.enable_secure_overlay) {
+                    window.SecureViewer.enableOverlay();
+                } else {
+                    window.SecureViewer.disableOverlay();
+                }
                 window.SecureViewer.disableBlurProtection();
             }
             
@@ -396,7 +403,15 @@
             // Hide Excel watermark overlay for non-Excel files
             if (window.SecureViewer) {
                 window.SecureViewer.hideExcelWatermark();
-                window.SecureViewer.enableBlurProtection();
+                if (state.securitySettings.disable_left_click) {
+                    window.SecureViewer.enableBlurProtection();
+                }
+
+                if (state.securitySettings.enable_secure_overlay) {
+                    window.SecureViewer.enableOverlay();
+                } else {
+                    window.SecureViewer.disableOverlay();
+                }
             }
             
             container.html(`
@@ -409,14 +424,23 @@
                 </style>
                 <img src="${data.watermarked_url}" 
                      style="max-width: 100%; max-height: 100%; object-fit: contain;"
-                     class="h-100 w-100"
-                     oncontextmenu="return false;">
-            `);
+                     class="h-100 w-100">`
+            );
         } else if (data.view_as_pdf) {
             // Hide Excel watermark overlay for non-Excel files
             if (window.SecureViewer) {
+                
                 window.SecureViewer.hideExcelWatermark();
-                window.SecureViewer.enableBlurProtection();
+                
+                if (state.securitySettings.disable_left_click) {
+                    window.SecureViewer.enableBlurProtection();
+                }
+
+                if (state.securitySettings.enable_secure_overlay) {
+                    window.SecureViewer.enableOverlay();
+                } else {
+                    window.SecureViewer.disableOverlay();
+                }
             }
             
             container.html(`
@@ -431,7 +455,6 @@
                     src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}${!state.documentPermissions[documentId]?.canPrint ? '&print=false' : ''}&select=false&copy=false"
                     style="width: 100%; height: 100%; border: none;"
                     data-document-id="${documentId}"
-                    oncontextmenu="return false;"
                     class="secure-pdf-viewer"
                     allowfullscreen>
                 </iframe>

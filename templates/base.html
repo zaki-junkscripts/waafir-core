@@ -53,13 +53,13 @@
 	<div class="wrapper">
         <!-- Global Toast Container -->
         <div style="position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; width: auto;">
-            <div id="notification-toast" class="toast align-items-center border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
-                <div class="d-flex">
-                    <div class="toast-body">
+            <div id="notification-toast" class="toast border-0 shadow-lg position-relative" role="alert" aria-live="assertive" aria-atomic="true">
+                <button type="button" class="btn-close position-absolute top-0 end-0 m-2" data-bs-dismiss="toast" aria-label="Close"></button>
+                <div class="d-flex align-items-center">
+                    <div class="toast-body" style="padding: 0.9rem;">
                         <i class="bi bi-exclamation-circle text-danger me-2"></i>
                         <span id="toast-message"></span>
                     </div>
-                    <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
                 </div>
             </div>
         </div>

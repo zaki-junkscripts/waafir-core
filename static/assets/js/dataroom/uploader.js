@@ -239,7 +239,7 @@ function uploadMultipleFolders(folderNames, allFiles) {
     const totalFolders = folderNames.length;
     let allUploadedCount = 0;
     let allFailedCount = 0;
-    
+    let allFailedFiles = [];
     // Group files by their top-level folder
     const filesByFolder = new Map();
     folderNames.forEach(folderName => {
@@ -267,18 +267,20 @@ function uploadMultipleFolders(folderNames, allFiles) {
     // Function to handle completion of all folders
     function handleAllFoldersComplete() {
         console.log("[DEBUG-DETAILED] All folders processed. Total uploaded:", allUploadedCount, "Total failed:", allFailedCount);
-        
         if (allUploadedCount > 0) {
-            let message = `${allUploadedCount} files uploaded successfully from ${totalFolders} folders`;
+            let message = `${allUploadedCount} files uploaded from ${totalFolders} folders`;
             if (allFailedCount > 0) {
-                showNotification(message + ` (${allFailedCount} files failed)`, 'warning');
+                // Show details of failed files if available
+                if (allFailedFiles && allFailedFiles.length > 0) {
+                    const failedNames = allFailedFiles.map(f => f.name).join('<br>');
+                    showNotification(message + ` <br>${allFailedCount} files failed: <br>${failedNames}`, 'warning');
+                } else {
+                    showNotification(message + ` <br>${allFailedCount} files failed`, 'warning');
+                }
             } else {
                 showNotification(message, 'success');
             }
-        } else {
-            showNotification('Failed to upload files from folders', 'error');
         }
-        
         // Hide progress container after a delay
         setTimeout(() => {
             $('#upload-progress-container').addClass('d-none');
@@ -326,11 +328,14 @@ function uploadMultipleFolders(folderNames, allFiles) {
         `);
         
         // Create folder and upload files, then process next folder
-        createTopLevelFolderWithCallback(folderName, folderFiles, (uploadedCount, failedCount) => {
+        createTopLevelFolderWithCallback(folderName, folderFiles, (uploadedCount, failedCount, failedFiles, errorMessage) => {
             allUploadedCount += uploadedCount;
             allFailedCount += failedCount;
             completedFolders++;
-            
+            allFailedFiles = allFailedFiles.concat(failedFiles);
+            if (errorMessage) {
+                showNotification(errorMessage, "error");
+            }
             // Process next folder
             processNextFolder(index + 1);
         });
@@ -380,7 +385,7 @@ function createTopLevelFolderWithCallback(folderName, files, onComplete) {
     // Handle failed folder creation
     function handleFolderCreationFailure(errorMessage) {
         console.log("[DEBUG-CRITICAL] Folder creation failed for", folderName);
-        onComplete(0, files.length); // 0 uploaded, all failed
+        onComplete(0, files.length, [], errorMessage); // 0 uploaded, all failed
     }
 
     // Create the folder
@@ -588,18 +593,15 @@ function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete
         processData: false,
         contentType: false,
         success: function(response) {
-            console.log("[DEBUG-DETAILED] Batch upload successful for", folderName, ". Response:", JSON.stringify(response));
-            
             if (response.success) {
-                onComplete(response.uploaded_count || 0, response.failed_count || 0);
+                console.log("[DEBUG-DETAILED] Upload successful for158", response);
+                onComplete(response.uploaded_count || 0, response.failed_count || 0, response.failed_files || []);
             } else {
-                console.error("[DEBUG-DETAILED] Upload failed for", folderName);
-                onComplete(0, files.length);
+                onComplete(0, files.length, response.failed_files);
             }
         },
         error: function(xhr, status, errorThrown) {
-            console.error(`[DEBUG-DETAILED] Batch upload failed for ${folderName}. Status: ${status}, Error: ${errorThrown}`);
-            onComplete(0, files.length);
+            onComplete(0, files.length, xhr.responseJSON.failed_files);
         }
     });
 }
@@ -734,13 +736,16 @@ function uploadFilesToFolder(files, folderId, folderName) {
         },
         success: function(response) {
             console.log("[DEBUG-DETAILED] Batch upload successful. Response:", JSON.stringify(response));
-            
+            let message =
+              response.message ||
+              `${response.uploaded_count} files uploaded successfully`;
+              
             if (response.success && response.uploaded_count > 0) {
                 showNotification(`${response.uploaded_count} files uploaded to Folder: ${folderName}`, "success");
                 
                 if (response.failed_count > 0) {
                     console.log("[DEBUG-DETAILED] Some files failed:", response.failed_files);
-                    showNotification(`Note: ${response.failed_count} files failed to upload`, "warning");
+                    showNotification(message, "warning");
                 }
             } else {
                 showNotification("Failed to upload files", "error");
@@ -777,12 +782,11 @@ function uploadFilesToFolder(files, folderId, folderName) {
                 
                 if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
                     console.error(`[DEBUG-DETAILED] Failed files:`, errorResponse.failed_files);
+                    showNotification(errorResponse.message, "error");
                 }
             } catch (e) {
                 console.error(`[DEBUG-DETAILED] Could not parse error response`);
             }
-            
-            showNotification("Upload failed", "error");
             
             // Hide progress container
             $('#upload-progress-container').addClass('d-none');
@@ -1138,7 +1142,6 @@ function initializeUploader() {
                 allFiles.forEach(file => {
                     const fileId = generateUniqueId();
                     selectedFiles.set(fileId, file);
-                    console.log("[DEBUG] Added file globally:", file.name, "ID:", fileId);
                 });
                 
                 // Show modal with files preserved and update preview
@@ -1170,7 +1173,6 @@ function initializeUploader() {
         Array.from(files).forEach(file => {
             const fileId = generateUniqueId();
             selectedFiles.set(fileId, file);
-            console.log("[DEBUG] Added file globally:", file.name, "ID:", fileId);
         });
         
         // Show modal with files preserved and update preview
@@ -1200,14 +1202,12 @@ function initializeUploader() {
                         // Handle single file
                         promises.push(new Promise((resolve) => {
                             entry.file((file) => {
-                                console.log("[DEBUG] Single file:", file.name);
                                 allFiles.push(file);
                                 resolve();
                             });
                         }));
                     } else if (entry.isDirectory) {
                         // Handle directory
-                        console.log("[DEBUG] Directory detected:", entry.name);
                         promises.push(readDirectory(entry, entry.name, allFiles));
                     }
                 }
@@ -1216,20 +1216,12 @@ function initializeUploader() {
         
         // Wait for all files to be processed
         Promise.all(promises).then(() => {
-            console.log("[DEBUG] All dropped items processed. Total files:", allFiles.length);
-            
-            // Log all collected files for debugging
-            console.log("[DEBUG] All collected files:");
-            allFiles.forEach((file, index) => {
-                console.log(`[DEBUG] File ${index}: ${file.name}, webkitRelativePath: ${file.webkitRelativePath || 'none'}`);
-            });
             
             if (allFiles.length > 0) {
                 // Hide loading and process files
                 uploadLoading.addClass('d-none');
                 processFiles(allFiles, 'dragdrop');
             } else {
-                console.log("[DEBUG] No files found in dropped items");
                 uploadLoading.addClass('d-none');
                 uploadOptions.removeClass('d-none');
                 showNotification('No files found in the dropped folder', 'warning');
@@ -1366,7 +1358,7 @@ function initializeUploader() {
                     <div id="global-drag-overlay" class="global-drag-overlay">
                         <div class="global-drag-overlay-message">
                             <i class="bi bi-cloud-upload-fill"></i>
-                            Drop files anywhere to uploads
+                            Drop files anywhere to upload
                         </div>
                     </div>
                 `);

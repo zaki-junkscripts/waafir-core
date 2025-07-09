@@ -191,7 +191,7 @@ def request_document_version(request, pk):
             
         return redirect(redirect_url)
 
-@login_required
+@login_required(login_url='login')
 @require_POST
 @csrf_protect
 def approve_document_version_request(request, request_id):
@@ -248,7 +248,7 @@ def approve_document_version_request(request, request_id):
         messages.error(request, 'An error occurred while processing your request.')
         return redirect('transaction-detail', pk=version_request.transaction.pk)
 
-@login_required
+@login_required(login_url='login')
 @require_POST
 @csrf_protect
 def reject_document_version_request(request, request_id):
@@ -312,7 +312,7 @@ def reject_document_version_request(request, request_id):
         messages.error(request, 'An error occurred while processing your request.')
         return redirect('transaction-detail', pk=version_request.transaction.pk)
 
-@login_required
+@login_required(login_url='login')
 def get_document_version_requests(request):
     """
     List document version requests for the current user.
@@ -369,7 +369,7 @@ def get_document_version_requests(request):
         logger.exception(f"Error getting document version requests: {str(e)}")
         return JsonResponse({'error': 'An error occurred while fetching requests'}, status=500)
 
-@login_required
+@login_required(login_url='login')
 @require_POST
 @csrf_protect
 def upload_new_version_for_request(request, request_id):

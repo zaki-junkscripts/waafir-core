@@ -539,7 +539,7 @@
                                                title="Open in new tab">
                                                 <i class="bi bi-box-arrow-up-right m-auto" style="font-size: 14px;"></i>
                                             </a>
-                                            <a href="{% url 'download_document' doc.document.id %}" class="btn btn-sm btn-outline-success d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;" data-bs-toggle="tooltip" title="Download document">
+                                            <a href="{% url 'download_document' doc.document.id doc.version %}" class="btn btn-sm btn-outline-success d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; border-radius: 4px;" data-bs-toggle="tooltip" title="Download document">
                                                 <i class="bi bi-download m-auto" style="font-size: 14px;"></i>
                                             </a>
                                             <button type="button" class="btn btn-sm btn-outline-primary d-flex align-items-center justify-content-center" 

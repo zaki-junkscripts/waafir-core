@@ -615,7 +615,7 @@ def resend_invitation(request, invitation_id):
     
     return JsonResponse({'message': 'Invitation resent successfully'})
 
-@login_required
+@login_required(login_url='login')
 def profile_view(request):
     """View user profile information"""
     # Get the active business profile from session
@@ -687,7 +687,7 @@ def profile_view(request):
     
     return render(request, 'user_management/profile.html', context)
 
-@login_required
+@login_required(login_url='login')
 def update_profile(request):
     """Page with options to update different parts of the profile"""
     # Get the active business profile from session
@@ -741,7 +741,7 @@ def update_profile(request):
     
     return render(request, 'user_management/update_profile.html', context)
 
-@login_required
+@login_required(login_url='login')
 def update_business_profile(request):
     """Update business profile information (step 1)"""
     # Get the active business profile from session
@@ -828,7 +828,7 @@ def update_business_profile(request):
     
     return render(request, 'user_management/update_business_profile.html', context)
 
-@login_required
+@login_required(login_url='login')
 def update_kyc(request):
     """Update or complete KYC/AML information (step 3)"""
     # Get the active business profile from session

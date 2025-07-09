@@ -799,7 +799,7 @@ def upload_document(request):
                 failed_names_html += f'<br>... and {len(failed_files) - 5} more files'
 
             response_data['message'] = (
-                f'{len(uploaded_files)} files uploaded successfully.<br><br>'
+                f'{len(uploaded_files)} file{"s" if len(uploaded_files) > 1 else ""} uploaded successfully.<br><br>'
                 f'Failed files:<br>{failed_names_html}'
             )
 
@@ -814,7 +814,7 @@ def upload_document(request):
                 failed_names_html += f'<br>... and {len(failed_files) - 10} more files'
 
             response_data['message'] = (
-                f'All {len(failed_files)} files failed to upload:<br>{failed_names_html}'
+                f'All {len(failed_files)} {"file" if len(failed_files) == 1 else "files"} failed to upload:<br>{failed_names_html}'
             )
 
             return JsonResponse(response_data, status=400)
@@ -1190,15 +1190,29 @@ def download_document(request, document_id, version=None):
         })
     else:
         # For direct requests, return the watermarked content
-        filename = f"{document.document_name}"
-        content_type = determine_content_type(document)
-        if content_type == 'application/pdf':
-            if not filename.lower().endswith('.pdf'):
-                filename = f"{filename}.pdf"
-            
-        response = HttpResponse(watermarked_content, content_type=content_type)
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        return response
+        try:
+            filename = f"{document.document_name}"
+            content_type = determine_content_type(document)
+            if view_as_pdf:
+                if document.document_type == 'application/pdf':
+                    content_type = document.document_type
+                elif document.document_type.startswith('image/'):
+                    content_type = document.document_type
+                else:
+                    content_type = 'application/pdf'
+                    filename = f"{filename}.pdf"
+                response = HttpResponse(watermarked_content, content_type=content_type)
+                response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                return response
+            elif document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+                response = HttpResponse(watermarked_content, content_type=content_type)
+                response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                return response
+            else:
+                return redirect(result)
+        except Exception as e:
+            logger.error(f"Error in direct download for document {document.id}: {str(e)}")
+            return JsonResponse({'error': f'Error processing document for download: {str(e)}'}, status=500)
 
 def determine_content_type(document):
     if document.document_type == 'application/pdf':
@@ -2268,7 +2282,7 @@ def get_document_details(request, document_id):
         logger.exception(f"Error processing document {document_id}: {str(e)}")
         return JsonResponse({'error': str(e)}, status=500)
 
-@login_required
+@login_required(login_url='login')
 def view_document(request, document_id):
     """Serve watermarked PDF from cache"""
     try:
@@ -2454,7 +2468,7 @@ def favorites_view(request):
     }
     return render(request, 'dataroom/favorites.html', context)
 
-@login_required
+@login_required(login_url='login')
 def serve_pdf(request, filename):
     file_path = os.path.join(settings.MEDIA_ROOT, 'watermarked', filename)
     if os.path.exists(file_path):
@@ -3528,7 +3542,7 @@ def folder_view(request, folder_id):
         return redirect('home')
 
 @require_POST
-@login_required
+@login_required(login_url='login')
 def bulk_archive(request):
     try:
         data = json.loads(request.body)
@@ -3572,7 +3586,7 @@ def bulk_archive(request):
         return JsonResponse({'success': False, 'error': str(e)})
 
 @require_POST
-@login_required
+@login_required(login_url='login')
 def bulk_toggle_favorite(request):
     try:
         data = json.loads(request.body)

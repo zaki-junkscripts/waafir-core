@@ -1321,8 +1321,8 @@ $(function () {
   };
 
   // Document operations
-  window.downloadDocument = function (documentId) {
-    window.location.href = `/dataroom/document/${documentId}/download/`;
+  window.downloadDocument = function (documentId, version) {
+    window.location.href = `/dataroom/document/${documentId}/download/${version}`;
   };
 
   window.downloadVersion = function (versionId) {
