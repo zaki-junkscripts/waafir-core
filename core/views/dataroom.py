@@ -2560,16 +2560,7 @@ def document_preview(request, document_id):
                 messages.error(request, f'Invalid access parameters: transaction {transaction_id} with version {version_from_url} not found for this document.')
                 return redirect('home')
                         
-            logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via transaction {transaction_id}, version {version_from_url}")
-        
-        if transaction_id:
-            transaction = Transaction.objects.get(id=transaction_id)
-            if transaction.owner == request.user:
-                has_transaction_access = True
-                logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via transaction {transaction_id}, version {version_from_url}")
-            else:
-                logger.warning(f"Investor user {request.user.id} does not have access to transaction {transaction_id}")
-        
+            logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via transaction {transaction_id}, version {version_from_url}")  
         if version_from_url:
             try:
                 specific_version = int(version_from_url)
