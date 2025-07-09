@@ -2077,14 +2077,45 @@ def get_document_details(request, document_id):
     document = get_object_or_404(Document, id=document_id)
     
     try:
-        # DEBUG: Log all request parameters
-        logger.info(f"get_document_details - All request parameters: {request.GET}")
-        logger.info(f"get_document_details - URL Path: {request.path}")
+        transaction_links = get_document_transaction_links(document, document_id)
         
-        # Check if user has access to view:
-        # 1. They own the document, OR
-        # 2. They have explicit document access, OR 
-        # 3. They are a member of the business profile that owns the dataroom
+        # Get URL parameters
+        transaction_id = request.GET.get('from_transaction')
+        version_from_url = request.GET.get('version')
+        
+        # Validate URL parameters against transaction links
+        if transaction_id or version_from_url:
+            # If transaction or version parameters are provided, validate them
+            valid_access = False
+            
+            if transaction_id and version_from_url:
+                # Both transaction and version provided - must match exactly
+                for link in transaction_links:
+                    if (link['transaction_id'] == transaction_id and 
+                        str(link['version']) == str(version_from_url)):
+                        valid_access = True
+                        break
+                        
+                if not valid_access:
+                    logger.warning(f"Invalid transaction-version combination: transaction_id={transaction_id}, version={version_from_url} not found in transaction_links")
+                    raise PermissionDenied(f"Invalid access parameters: transaction {transaction_id} with version {version_from_url} not found for this document")
+                    
+            elif transaction_id:
+                # Only transaction provided - verify it exists in links
+                valid_transaction_ids = [link['transaction_id'] for link in transaction_links]
+                if transaction_id not in valid_transaction_ids:
+                    logger.warning(f"Invalid transaction_id: {transaction_id} not found in transaction_links")
+                    raise PermissionDenied(f"Invalid transaction access: transaction {transaction_id} not associated with this document")
+                valid_access = True
+                
+            elif version_from_url:
+                # Only version provided - verify it exists in links
+                valid_versions = [str(link['version']) for link in transaction_links]
+                if str(version_from_url) not in valid_versions:
+                    logger.warning(f"Invalid version: {version_from_url} not found in transaction_links")
+                    raise PermissionDenied(f"Invalid version access: version {version_from_url} not available through transactions")
+                valid_access = True
+        
         has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
             document=document,
             access_granted_user=request.user,
@@ -2096,8 +2127,6 @@ def get_document_details(request, document_id):
         
         # Check access through transaction
         has_transaction_access = False
-        transaction_id = request.GET.get('from_transaction')
-        version_from_url = request.GET.get('version')
         
         # Check transaction-based access
         if transaction_id:
@@ -2116,6 +2145,7 @@ def get_document_details(request, document_id):
                     logger.info(f"User has access to document through transaction {transaction_id}")
             except Transaction.DoesNotExist:
                 logger.warning(f"Transaction {transaction_id} not found")
+                raise PermissionDenied(f"Transaction {transaction_id} not found")
         
         # Also check from request attribute (for backward compatibility)
         specific_transaction_document = getattr(request, 'transaction_document', None)
@@ -2234,8 +2264,6 @@ def get_document_details(request, document_id):
 
         logger.debug(f"Security settings for document {document_id}: {security_settings}")
 
-        # Get transaction links for this document
-        transaction_links = get_document_transaction_links(document, document_id)
         
         # Use the selected document version for the response
         response_data = {
