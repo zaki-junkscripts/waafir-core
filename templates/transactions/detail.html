@@ -1353,6 +1353,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Show success message
                 showNotification('Permissions updated successfully!', 'success');
                 
+                // Trigger a page update to refresh the investor management section
+                window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
+                    detail: { accessId: currentInvestorAccess.accessId, isCustomMode: permissions.is_custom_mode }
+                }));
+                
+                // Also dispatch event for the specific document
+                if (permissions.document_id) {
+                    window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
+                        detail: { 
+                            documentId: permissions.document_id, 
+                            isCustomMode: permissions.is_custom_mode 
+                        }
+                    }));
+                }
+                
                 // Reload document tree to show updated permissions
                 if (documentId) {
                     loadDocumentPermissions();
@@ -1403,6 +1418,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     document.getElementById('bulkActionsPanel').classList.add('d-none');
                     updateDocumentSelectionUI();
                     loadDocumentPermissions();
+                    
+                    // Dispatch event for bulk permission updates
+                    window.dispatchEvent(new CustomEvent('bulkPermissionsUpdated', {
+                        detail: { 
+                            documentIds: documentIds, 
+                            hasCustomPermissions: true 
+                        }
+                    }));
                     
                     // Refresh custom permissions tab status
                     await refreshCustomPermissionsTabStatus();

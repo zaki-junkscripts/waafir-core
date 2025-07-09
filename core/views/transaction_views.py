@@ -2199,6 +2199,9 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             ).all()
             existing_document_ids = set(doc.document.id for doc in transaction_docs)
 
+            # Get all accepted investor accesses for permission checking
+            investor_accesses = transaction.access_permissions.filter(invitation_accepted=True)
+
             # --- Enhanced Recursive Search Helper with Path Information ---
             def recursive_transaction_docs_with_paths(transaction_docs, parent_folder, query):
                 results = []
@@ -2225,6 +2228,17 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                                     'name': current.document_name
                                 })
                                 current = current.parent
+                            
+                            # Add custom permission information for each document
+                            doc.has_custom_permissions = False
+                            for access in investor_accesses:
+                                try:
+                                    effective_perms = access.get_effective_document_permissions(doc.document)
+                                    if effective_perms and not effective_perms.get('is_inherited', True):
+                                        doc.has_custom_permissions = True
+                                        break
+                                except Exception as e:
+                                    logger.warning(f"Error checking permissions for document {doc.document.id}: {str(e)}")
                             
                             results.append(doc)
                         if doc.document.is_folder:
@@ -2268,6 +2282,19 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     doc for doc in transaction_docs 
                     if doc.document.parent == current_folder
                 ]
+                
+                # Add custom permission information for each document
+                for doc in current_folder_docs:
+                    doc.has_custom_permissions = False
+                    for access in investor_accesses:
+                        try:
+                            effective_perms = access.get_effective_document_permissions(doc.document)
+                            if effective_perms and not effective_perms.get('is_inherited', True):
+                                doc.has_custom_permissions = True
+                                break
+                        except Exception as e:
+                            logger.warning(f"Error checking permissions for document {doc.document.id}: {str(e)}")
+                
                 # Sort documents - folders first, then files alphabetically
                 current_folder_docs.sort(
                     key=lambda x: (

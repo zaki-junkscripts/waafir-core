@@ -642,7 +642,6 @@ class PermissionManager {
                 
                 if (event.target.value === 'custom') {
                     customPermissionsDiv.style.display = 'block';
-                    inheritedDisplay.style.display = 'none';
                 } else {
                     customPermissionsDiv.style.display = 'none';
                 }
@@ -752,6 +751,7 @@ class PermissionManager {
             savePermissionsBtn.parentNode.replaceChild(newSaveBtn, savePermissionsBtn);
             
             newSaveBtn.addEventListener('click', async () => {
+                console.log('-------------------this is here ');
                 const modal = document.getElementById('documentPermissionsModal');
                 const documentId = modal.getAttribute('data-document-id');
                 await this.saveAllDocumentPermissions(documentId);
@@ -819,7 +819,7 @@ class PermissionManager {
             this.showNotification('No changes to save', 'info');
             return; // Nothing to save
         }
-        
+        console.log('------------------- then here ');
         const savePromises = [];
         const modal = document.getElementById('documentPermissionsModal');
         const isFolder = modal.getAttribute('data-document-is-folder') === 'true';
@@ -840,7 +840,7 @@ class PermissionManager {
                 if (this.processingPermissions.has(`${documentId}-${accessId}`)) {
                     continue;
                 }
-                    
+                    console.log('------------------- then here 2');
                     savePromises.push(this.saveIndividualPermission(accessId));
                 }
                 
@@ -896,6 +896,7 @@ class PermissionManager {
     }
 
     async saveIndividualPermission(accessId) {
+        console.log('------------------- then here 3');
         const modal = document.getElementById('documentPermissionsModal');
         const documentId = modal.getAttribute('data-document-id');
         const isFolder = modal.getAttribute('data-document-is-folder') === 'true';
@@ -945,14 +946,25 @@ class PermissionManager {
                     const container = unsavedBadge.closest('.position-absolute');
                     if (container) container.remove();
                 }
-                
                 // Trigger a page update to refresh the investor management section
                 window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
-                    detail: { accessId: accessId, isCustomMode: permissionData.is_custom_mode }
+                    detail: { 
+                        documentId: documentId, 
+                        accessId: accessId, 
+                        isCustomMode: permissionData.is_custom_mode 
+                    }
                 }));
                 
                 // Refresh the investor list to update custom permission badges
                 await this.refreshInvestorList();
+                
+                // Close the modal after successful permission update if checkbox is checked
+                setTimeout(() => {
+                    const modalInstance = bootstrap.Modal.getInstance(modal);
+                    if (modalInstance) {
+                        modalInstance.hide();
+                    }
+                }, 500); // Small delay to show the success notification
                 
                 return data;
             } else {
@@ -1263,64 +1275,54 @@ class PermissionManager {
         ]);
     }
 
-    async updateTransactionPermissions(updatedDocumentIds = null) {
-        // Get button and show loading state
-        const button = document.getElementById('updateTransactionPermissions');
-        const originalText = button.innerHTML;
+    async updateTransactionPermissions(documentIds = null) {
+        const loader = this.showLoader();
         
         try {
-            // Show loading state
-            button.disabled = true;
-            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Updating...';
-                        
-            // Check if we have document-specific changes to update
-            if (updatedDocumentIds && updatedDocumentIds.length > 0) {
-                console.log('Processing document-level permissions for:', updatedDocumentIds);
-                // Update document-level permissions
-                for (const docId of updatedDocumentIds) {
-                    // Get the permissions for this document from the global documentPermissionChanges
-                    if (window.documentPermissionChanges && window.documentPermissionChanges[docId]) {
-                        const permissions = window.documentPermissionChanges[docId];
-                        console.log(`Updating document ${docId} with permissions:`, permissions);
-                        await this.updatePermissions(docId, permissions);
-                    } else {
-                        console.log(`No permissions found for document ${docId} in window.documentPermissionChanges`);
-                    }
-                }
-            } else {
-                // Check if there are document changes even if no IDs were passed
-                const availableDocumentIds = window.documentPermissionChanges ? Object.keys(window.documentPermissionChanges) : [];
-                if (availableDocumentIds.length > 0) {
-                    console.log('No document IDs passed, but found document changes. Processing:', availableDocumentIds);
-                    // Update document-level permissions
-                    for (const docId of availableDocumentIds) {
-                        const permissions = window.documentPermissionChanges[docId];
-                        console.log(`Updating document ${docId} with permissions:`, permissions);
-                        await this.updatePermissions(docId, permissions);
-                    }
-                } else {
-                    console.log('Processing transaction-level permissions only');
-                    // Update transaction-level permissions only
-                    const permissions = {
-                        can_download: document.getElementById('transactionCanDownload').checked,
-                    };
+            const permissions = {
+                can_download: this.currentInvestorAccess.canDownload,
+                can_edit: this.currentInvestorAccess.canEdit
+            };
 
-                    await this.updatePermissions(null, permissions);
-                }
+            const requestData = {
+                investor_access_id: this.currentInvestorAccess.accessId,
+                permissions: permissions
+            };
+
+            if (documentIds) {
+                requestData.document_ids = documentIds;
             }
-            
-            // Close modal on success
-            const modal = bootstrap.Modal.getInstance(document.getElementById('managePermissionsModal'));
-            if (modal) {
-                modal.hide();
+
+            const response = await fetch(`/transactions/${this.transactionId}/permissions/set/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': this.getCSRFToken()
+                },
+                body: JSON.stringify(requestData)
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                this.showNotification('Transaction permissions updated successfully!', 'success');
+                
+                // Dispatch custom event for real-time badge updates
+                window.dispatchEvent(new CustomEvent('transactionPermissionsUpdated', {
+                    detail: { 
+                        permissions: permissions 
+                    }
+                }));
+                
+                // Reload document permissions to reflect changes
+                await this.loadDocumentPermissions();
+            } else {
+                throw new Error(data.error || 'Failed to update transaction permissions');
             }
-            
         } catch (error) {
-            // Error is already handled in updatePermissions
+            this.showNotification(`Error: ${error.message}`, 'error');
         } finally {
-            // Reset button state
-            button.disabled = false;
-            button.innerHTML = originalText;
+            this.hideLoader(loader);
         }
     }
 
@@ -1390,9 +1392,26 @@ class PermissionManager {
                     this.showNotification(successMessage, 'success');
                     
                     // Dispatch custom event to notify other components of permission change
-                    document.dispatchEvent(new CustomEvent('permissionUpdated', {
-                        detail: { accessId: this.currentInvestorAccess.accessId, documentId: documentId, permissions: permissions }
+                    const isCustomMode = documentId ? true : false; // Document-level permissions are custom
+                    window.dispatchEvent(new CustomEvent('permissionUpdated', {
+                        detail: { 
+                            accessId: this.currentInvestorAccess.accessId, 
+                            documentId: documentId, 
+                            permissions: permissions,
+                            isCustomMode: isCustomMode
+                        }
                     }));
+                    
+                    // Also dispatch the documentPermissionUpdated event for transaction document list updates
+                    if (documentId) {
+                        window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
+                            detail: { 
+                                documentId: documentId, 
+                                accessId: this.currentInvestorAccess.accessId, 
+                                isCustomMode: isCustomMode 
+                            }
+                        }));
+                    }
                     
                 } else {
                     throw new Error(data.error || 'Failed to update permissions');
@@ -1505,8 +1524,10 @@ class PermissionManager {
     }
 
     async updateBulkPermissions(documentIds, permissions) {
+        const loader = this.showLoader();
+        
         try {
-            const options = {
+            const response = await fetch(`/transactions/${this.transactionId}/permissions/bulk-set/`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1517,23 +1538,44 @@ class PermissionManager {
                     document_ids: documentIds,
                     permissions: permissions
                 })
-            };
-            
-            const { response, data } = await this.cachedFetch(`/transactions/${this.transactionId}/permissions/bulk-set/`, options);
+            });
+
+            const data = await response.json();
 
             if (data.success) {
                 this.showNotification(`Bulk permissions updated for ${data.processed} documents!`, 'success');
                 
-                this.selectedDocuments.clear();
-                document.getElementById('bulkActionsPanel').classList.add('d-none');
-                this.updateDocumentSelectionUI();
-                this.loadDocumentPermissions();
+                // Dispatch custom event for real-time badge updates
+                const hasCustomPermissions = permissions.can_download !== undefined || permissions.can_edit !== undefined;
+                window.dispatchEvent(new CustomEvent('bulkPermissionsUpdated', {
+                    detail: { 
+                        documentIds: documentIds, 
+                        hasCustomPermissions: hasCustomPermissions 
+                    }
+                }));
+                
+                // Reload document permissions to reflect changes
+                await this.loadDocumentPermissions();
+                
+                // Close the modal after successful bulk permission update if checkbox is checked
+                if (document.querySelector('#closeAfterSave')?.checked) {
+                    setTimeout(() => {
+                        const modal = document.getElementById('documentPermissionsModal');
+                        if (modal) {
+                            const modalInstance = bootstrap.Modal.getInstance(modal);
+                            if (modalInstance) {
+                                modalInstance.hide();
+                            }
+                        }
+                    }, 1000); // Small delay to show the success notification
+                }
             } else {
                 throw new Error(data.error || 'Failed to update bulk permissions');
             }
         } catch (error) {
             this.showNotification(`Error: ${error.message}`, 'error');
-            throw error;
+        } finally {
+            this.hideLoader(loader);
         }
     }
 
@@ -1549,24 +1591,6 @@ class PermissionManager {
                 item.style.display = 'none';
             }
         });
-    }
-
-    showNotification(message, type = 'info') {
-        const alertDiv = document.createElement('div');
-        alertDiv.className = `alert alert-${type === 'error' ? 'danger' : type === 'success' ? 'success' : 'info'} alert-dismissible fade show position-fixed`;
-        alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
-        alertDiv.innerHTML = `
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-
-        document.body.appendChild(alertDiv);
-
-        setTimeout(() => {
-            if (alertDiv.parentNode) {
-                alertDiv.remove();
-            }
-        }, 5000);
     }
 
     getLoadingHTML() {
@@ -1592,6 +1616,46 @@ class PermissionManager {
     getCSRFToken() {
         const token = document.querySelector('[name=csrfmiddlewaretoken]');
         return token ? token.value : '';
+    }
+
+    showLoader() {
+        // Create a loading overlay
+        const loader = document.createElement('div');
+        loader.className = 'position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center';
+        loader.style.cssText = 'background: rgba(0,0,0,0.5); z-index: 9999;';
+        loader.innerHTML = `
+            <div class="spinner-border text-light" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        `;
+        document.body.appendChild(loader);
+        return loader;
+    }
+
+    hideLoader(loader) {
+        if (loader && loader.parentNode) {
+            loader.parentNode.removeChild(loader);
+        }
+    }
+
+    showNotification(message, type = 'info') {
+        // Create notification element
+        const notification = document.createElement('div');
+        notification.className = `alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show position-fixed`;
+        notification.style.cssText = 'top: 20px; right: 20px; z-index: 10000; min-width: 300px;';
+        notification.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.parentNode.removeChild(notification);
+            }
+        }, 5000);
     }
 
     showCustomModal(title, content, buttons = []) {
@@ -1654,33 +1718,58 @@ class PermissionManager {
     }
 
     async updatePermissionsWithLoader(documentId, permissions) {
-        // Find the save button in the custom modal and show loading
-        const saveButton = document.querySelector('.modal:last-of-type .btn-primary');
-        if (saveButton) {
-            const originalText = saveButton.innerHTML;
-            saveButton.disabled = true;
-            saveButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving...';
-            
-            try {
-                await this.updatePermissions(documentId, permissions);
+        const loader = this.showLoader();
+        
+        try {
+            const response = await fetch(`/transactions/${this.transactionId}/permissions/set/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': this.getCSRFToken()
+                },
+                body: JSON.stringify({
+                    investor_access_id: this.currentInvestorAccess.accessId,
+                    document_id: documentId,
+                    permissions: permissions
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                this.showNotification('Permissions updated successfully!', 'success');
                 
-                // Close the custom modal on success
-                const modal = document.querySelector('.modal:last-of-type');
-                if (modal) {
-                    const modalInstance = bootstrap.Modal.getInstance(modal);
-                    if (modalInstance) {
-                        modalInstance.hide();
+                // Dispatch custom event for real-time badge updates
+                const isCustomMode = data.is_custom_mode || false;
+                window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
+                    detail: { 
+                        documentId: documentId, 
+                        isCustomMode: isCustomMode 
                     }
+                }));
+                
+                // Reload document permissions to reflect changes
+                await this.loadDocumentPermissions();
+                
+                // Close the modal after successful permission update if checkbox is checked
+                if (document.querySelector('#closeAfterSave')?.checked) {
+                    setTimeout(() => {
+                        const modal = document.getElementById('documentPermissionsModal');
+                        if (modal) {
+                            const modalInstance = bootstrap.Modal.getInstance(modal);
+                            if (modalInstance) {
+                                modalInstance.hide();
+                            }
+                        }
+                    }, 1000); // Small delay to show the success notification
                 }
-            } catch (error) {
-                // Error is already handled in updatePermissions
-            } finally {
-                saveButton.disabled = false;
-                saveButton.innerHTML = originalText;
+            } else {
+                throw new Error(data.error || 'Failed to update permissions');
             }
-        } else {
-            // Fallback if button not found
-            await this.updatePermissions(documentId, permissions);
+        } catch (error) {
+            this.showNotification(`Error: ${error.message}`, 'error');
+        } finally {
+            this.hideLoader(loader);
         }
     }
 

@@ -481,3 +481,60 @@
     border-color: #ffc107;
     color: #000;
 } 
+
+/* Custom Permission Badge Styles */
+.custom-permission-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    transition: all 0.2s ease;
+}
+
+.custom-permission-badge:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.custom-permission-badge i {
+    font-size: 0.7rem;
+}
+
+/* Document list badge positioning */
+.document-item .custom-permission-badge {
+    margin-left: 0.5rem;
+}
+
+/* Responsive badge sizing */
+@media (max-width: 768px) {
+    .custom-permission-badge {
+        font-size: 0.65rem;
+        padding: 0.2rem 0.4rem;
+    }
+    
+    .custom-permission-badge i {
+        font-size: 0.6rem;
+    }
+}
+
+/* Animation for badge updates */
+@keyframes badgeUpdate {
+    0% {
+        transform: scale(0.8);
+        opacity: 0;
+    }
+    50% {
+        transform: scale(1.1);
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.badge-update-animation {
+    animation: badgeUpdate 0.3s ease-out;
+} 
