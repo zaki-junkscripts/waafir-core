@@ -1,10 +1,9 @@
 """
 Bulk Permission Manager for handling large-scale permission operations efficiently.
-This utility class optimizes database queries and caching for permission management.
+This utility class optimizes database queries for permission management.
 """
 
 import logging
-from django.core.cache import cache
 from django.db import transaction
 from core.models import (
     Document, 
@@ -43,13 +42,6 @@ class BulkPermissionManager:
         Returns:
             dict: Mapping of document_id to permission data
         """
-        # Check cache first
-        cache_key = f"{self.cache_key_prefix}:folder:{folder_id or 'root'}"
-        cached_result = cache.get(cache_key)
-        if cached_result:
-            logger.debug(f"Cache hit for folder permissions: {folder_id}")
-            return cached_result
-        
         # Get all documents in folder and subfolders
         if folder_id:
             try:
@@ -90,9 +82,7 @@ class BulkPermissionManager:
                 'permissions': doc_perms
             }
         
-        # Cache results for 15 minutes
-        cache.set(cache_key, results, 900)
-        logger.debug(f"Cached folder permissions for {len(results)} documents")
+        logger.debug(f"Retrieved folder permissions for {len(results)} documents")
         return results
     
     def set_bulk_permissions(self, document_ids, permissions, set_by_user):
@@ -131,9 +121,6 @@ class BulkPermissionManager:
                     except Exception as e:
                         logger.error(f"Error processing batch {i//self.batch_size + 1}: {str(e)}")
                         total_errors += len(batch)
-                
-                # Invalidate related caches
-                self._invalidate_bulk_caches()
                 
                 return {
                     'success': True,
@@ -300,7 +287,7 @@ class BulkPermissionManager:
                     logger.info(f"Descendants will inherit from folder - NO database records created")
                 
                 # STEP 3: Invalidate caches
-                self._invalidate_bulk_caches()
+                # self._invalidate_bulk_caches() # This line is removed
                 
                 # Return success with counts
                 return {
@@ -324,11 +311,6 @@ class BulkPermissionManager:
         Returns:
             dict: Summary data including custom permission counts
         """
-        cache_key = f"{self.cache_key_prefix}:summary"
-        cached_result = cache.get(cache_key)
-        if cached_result:
-            return cached_result
-        
         # Count documents in transaction
         total_docs = TransactionDocument.objects.filter(
             transaction=self.transaction
@@ -356,62 +338,4 @@ class BulkPermissionManager:
             'investor_email': self.investor_access.investor.owner.email
         }
         
-        # Cache for 10 minutes
-        cache.set(cache_key, result, 600)
-        return result
-    
-    def _invalidate_bulk_caches(self):
-        """
-        Invalidate caches that might be affected by bulk permission changes.
-        """
-        # Clear specific cache patterns
-        cache_patterns = [
-            f"{self.cache_key_prefix}:folder:",
-            f"{self.cache_key_prefix}:summary",
-            f"bulk_perm:{self.transaction.id}:{self.investor_access.id}:"
-        ]
-        
-        # Note: Django's default cache doesn't support pattern deletion
-        # In production, consider using Redis with pattern support
-        # For now, we'll clear specific known keys and rely on expiration
-        
-        cache_keys_to_clear = [
-            f"{self.cache_key_prefix}:summary",
-            f"{self.cache_key_prefix}:folder:root"
-        ]
-        
-        cache.delete_many(cache_keys_to_clear)
-        logger.debug("Invalidated bulk permission caches")
-    
-    def precompute_permissions(self, force_refresh=False):
-        """
-        Precompute and cache permissions for all documents in the transaction.
-        Useful for warming caches before heavy usage.
-        
-        Args:
-            force_refresh: Whether to force refresh even if cache exists
-        """
-        cache_key = f"{self.cache_key_prefix}:precomputed"
-        
-        if not force_refresh and cache.get(cache_key):
-            logger.debug("Permissions already precomputed")
-            return
-        
-        logger.info(f"Precomputing permissions for transaction {self.transaction.id}")
-        
-        # Get all transaction documents
-        transaction_docs = TransactionDocument.objects.filter(
-            transaction=self.transaction
-        ).values_list('document_id', flat=True)
-        
-        document_ids = list(transaction_docs)
-        
-        # Process in batches
-        for i in range(0, len(document_ids), self.batch_size):
-            batch = document_ids[i:i + self.batch_size]
-            # This will compute and cache permissions for the batch
-            self.investor_access.get_bulk_document_permissions(batch)
-        
-        # Mark as precomputed
-        cache.set(cache_key, True, 3600)  # 1 hour
-        logger.info(f"Precomputed permissions for {len(document_ids)} documents") 
+        return result 

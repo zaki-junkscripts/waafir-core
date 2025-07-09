@@ -12,7 +12,6 @@ import logging
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.core.cache import cache
 
 from core.models import (
     Transaction, BusinessProfile, TransactionAccess, 
@@ -384,12 +383,6 @@ def investor_transaction_detail(request, pk):
     document_ids = [td.document.id for td in documents]
     print(f"DEBUG: Processing {len(documents)} documents")
     print(f"DEBUG: Document IDs: {document_ids}")
-    
-    # First, clear ALL related permission caches
-    for doc_id in document_ids:
-        cache_key = f"perm:{transaction.id}:{transaction_access.id}:{doc_id}"
-        cache.delete(cache_key)
-        print(f"CLEARED CACHE for document {doc_id}")
     
     # Verify transaction_access exists and has proper values
     print(f"DEBUG: transaction_access ID: {transaction_access.id}")

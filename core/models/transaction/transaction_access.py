@@ -1,7 +1,6 @@
 from django.db import models
 from django.conf import settings
-from django.core.cache import cache
-from ..base_model import BaseModel
+from core.models.base_model import BaseModel
 from .transaction import Transaction
 import logging
 
@@ -29,16 +28,15 @@ class TransactionAccess(BaseModel):
         return f"Pending invitation for {self.email} on Transaction {self.transaction.id}"
 
     def save(self, *args, **kwargs):
-        """Override save to clear caches when transaction-level permissions change"""
+        """Override save to handle permission changes"""
         # Check if this is an update and if permissions changed
         if self.pk:
             try:
                 old_instance = TransactionAccess.objects.get(pk=self.pk)
                 if (old_instance.can_download != self.can_download or 
                     old_instance.can_edit != self.can_edit):
-                    # Transaction-level permissions changed, clear all caches
-                    logger.info(f"Transaction-level permissions changed for TransactionAccess {self.id}, clearing caches")
-                    self.force_clear_all_caches()
+                    # Transaction-level permissions changed
+                    logger.info(f"Transaction-level permissions changed for TransactionAccess {self.id}")
             except TransactionAccess.DoesNotExist:
                 pass  # New instance
         
@@ -54,13 +52,6 @@ class TransactionAccess(BaseModel):
         Returns:
             dict: Permission data with inheritance information
         """
-        # Check cache first
-        cache_key = f"perm:{self.transaction.id}:{self.id}:{document.id}"
-        cached_result = cache.get(cache_key)
-        if cached_result:
-            logger.debug(f"[CACHED PERMISSION] Using cached permissions for Document {document.id} ({document.document_name})")
-            return cached_result
-        
         logger.debug(f"\n[PERMISSION CALCULATION] Document {document.id} ({document.document_name}) for TransactionAccess {self.id}")
         
         # View is always True for all investors, edit uses transaction default
@@ -148,8 +139,6 @@ class TransactionAccess(BaseModel):
         result['can_download'] = bool(result['can_download'])
         result['can_edit'] = bool(result['can_edit'])
         
-        # Cache result for 15 minutes
-        cache.set(cache_key, result, 900)
         return result
 
     def get_bulk_document_permissions(self, document_ids):
@@ -164,12 +153,6 @@ class TransactionAccess(BaseModel):
         """
         if not document_ids:
             return {}
-        
-        # Check cache for bulk results
-        cache_key = f"bulk_perm:{self.transaction.id}:{self.id}:{hash(tuple(sorted(document_ids)))}"
-        cached_result = cache.get(cache_key)
-        if cached_result:
-            return cached_result
         
         # Get all documents with hierarchy info in one query
         from core.models import Document
@@ -245,8 +228,6 @@ class TransactionAccess(BaseModel):
             
             results[doc_key] = result
         
-        # Cache results for 15 minutes
-        cache.set(cache_key, results, 900)
         return results
 
     def has_custom_document_permissions(self):
@@ -349,14 +330,6 @@ class TransactionAccess(BaseModel):
             # Has overrides - save normally
             perm.save()
             logger.info(f"Saved custom permission record for document {document.id}: download={perm.can_download_override}")
-        
-        # Invalidate related caches
-        self._invalidate_permission_caches(document)
-        
-        # If we deleted a permission record, force clear all caches to ensure fresh data
-        if perm is None:
-            logger.info(f"Permission record was deleted, forcing cache clear for document {document.id}")
-            self.force_clear_all_caches()
         
         return perm
 
@@ -493,19 +466,6 @@ class TransactionAccess(BaseModel):
                 logger.error(f"🔍 DEBUG: ERROR deleting descendant permissions: {str(e)}")
                 raise
 
-        # STEP 3: Invalidate caches for all affected documents
-        logger.info(f"🔍 DEBUG: Step 3 - Invalidating caches")
-        cache_keys = [f"perm:{self.transaction.id}:{self.id}:{folder.id}"]
-        for desc_id in descendant_ids:
-            cache_keys.append(f"perm:{self.transaction.id}:{self.id}:{desc_id}")
-        
-        if cache_keys:
-            cache.delete_many(cache_keys)
-            logger.info(f"🔍 DEBUG: Invalidated {len(cache_keys)} cache keys")
-        
-        # Invalidate bulk cache patterns
-        self._invalidate_bulk_caches()
-        
         logger.info(f"🔍 DEBUG: Folder permission cascading completed successfully for folder {folder.id}")
 
         # STEP 4: Verify the save by re-querying the database
@@ -525,127 +485,30 @@ class TransactionAccess(BaseModel):
         except Exception as e:
             logger.error(f"🔍 DEBUG: VERIFICATION ERROR: {str(e)}")
 
-    def _invalidate_permission_caches(self, document):
-        """Invalidate caches related to a specific document and potentially affected documents"""
-        # Invalidate cache for the specific document
-        cache_keys = [
-            f"perm:{self.transaction.id}:{self.id}:{document.id}",
-        ]
-        
-        # Also invalidate caches for all documents in the same transaction
-        # This is necessary because permission changes can affect the entire hierarchy
-        from .transaction_document import TransactionDocument
-        all_document_ids = TransactionDocument.objects.filter(
-            transaction=self.transaction
-        ).values_list('document_id', flat=True)
-        
-        for doc_id in all_document_ids:
-            cache_keys.append(f"perm:{self.transaction.id}:{self.id}:{doc_id}")
-        
-        # Remove duplicates
-        cache_keys = list(set(cache_keys))
-        
-        if cache_keys:
-            cache.delete_many(cache_keys)
-            logger.debug(f"Invalidated {len(cache_keys)} permission caches for transaction {self.transaction.id}")
-        
-        # Also invalidate bulk caches that might contain this document
-        self._invalidate_bulk_caches()
-
-    def _invalidate_bulk_caches(self):
-        """Invalidate bulk permission caches for this transaction and investor"""
-        # Clear specific bulk cache keys that we know about
-        cache_keys_to_clear = [
-            f"bulk_perm:{self.transaction.id}:{self.id}:",
-        ]
-        
-        # Since Django cache doesn't support pattern deletion, we'll clear some known patterns
-        # and rely on cache expiration for others
-        # In production, consider using Redis with pattern support
-        
-        # Clear any cached bulk results by invalidating the transaction-level cache
-        from .transaction_document import TransactionDocument
-        all_document_ids = TransactionDocument.objects.filter(
-            transaction=self.transaction
-        ).values_list('document_id', flat=True)
-        
-        # Create a hash for the bulk cache key
-        if all_document_ids:
-            import hashlib
-            sorted_ids = tuple(sorted(all_document_ids))
-            bulk_hash = hashlib.md5(str(sorted_ids).encode()).hexdigest()
-            cache_keys_to_clear.append(f"bulk_perm:{self.transaction.id}:{self.id}:{bulk_hash}")
-        
-        # Delete the cache keys we can identify
-        for key in cache_keys_to_clear:
-            cache.delete(key)
-        
-        logger.debug(f"Invalidated bulk permission caches for transaction {self.transaction.id}")
-
     def cleanup_redundant_custom_permissions(self):
         """
-        Clean up custom document permissions that now match transaction defaults.
-        This should be called after updating transaction-level permissions.
+        Clean up redundant custom permissions that match transaction defaults.
+        This helps maintain a clean permission hierarchy.
         """
         from .transaction_investor_document_permission import TransactionInvestorDocumentPermission
         
-        logger.info(f"Cleaning up redundant custom permissions for TransactionAccess ID: {self.id}")
-        
-        # Get all custom permissions for this transaction access that have actual overrides
+        # Get all custom permissions for this investor access
         custom_permissions = TransactionInvestorDocumentPermission.objects.filter(
             transaction=self.transaction,
             investor_access=self
-        ).filter(
-            can_download_override__isnull=False
         ).select_related('document')
-        logger.info(f"🔍------------------DEBUG: Found {custom_permissions.count()} custom permissions to check")
-        permissions_to_delete = []
         
+        redundant_count = 0
         for perm in custom_permissions:
-            # Check if download override is redundant
-            if perm.can_download_override != self.can_download:
-                logger.info(f"----------Permission record {perm.id} still needed - download override {perm.can_download_override} != transaction default {self.can_download}")
-            else:
-                # Override matches default, can be removed
-                permissions_to_delete.append(perm.id)
-                logger.info(f"----------Marking permission record {perm.id} for deletion (download override matches transaction default)")
+            # Check if the custom permission matches transaction defaults
+            if (perm.can_download_override == self.can_download and 
+                perm.can_edit_override == self.can_edit):
+                # This custom permission is redundant, delete it
+                perm.delete()
+                redundant_count += 1
+                logger.debug(f"Removed redundant custom permission for document {perm.document.id}")
         
-        # Delete redundant permission records
-        if permissions_to_delete:
-            deleted_count = TransactionInvestorDocumentPermission.objects.filter(
-                id__in=permissions_to_delete
-            ).delete()[0]
-            logger.info(f"Deleted {deleted_count} redundant permission records")
+        if redundant_count > 0:
+            logger.info(f"Cleaned up {redundant_count} redundant custom permissions for TransactionAccess {self.id}")
         
-        # Invalidate all permission caches for this investor
-        self._invalidate_all_caches()
-        
-        return len(permissions_to_delete)
-
-    def _invalidate_all_caches(self):
-        """Invalidate all permission caches for this transaction access"""
-        # Get all documents in this transaction to invalidate their caches
-        from .transaction_document import TransactionDocument
-        
-        document_ids = TransactionDocument.objects.filter(
-            transaction=self.transaction
-        ).values_list('document_id', flat=True)
-        
-        cache_keys = []
-        for doc_id in document_ids:
-            cache_keys.append(f"perm:{self.transaction.id}:{self.id}:{doc_id}")
-        
-        if cache_keys:
-            cache.delete_many(cache_keys)
-        
-        # Also invalidate bulk cache patterns
-        self._invalidate_bulk_caches() 
-
-    def force_clear_all_caches(self):
-        """
-        Force clear all permission caches for this transaction access.
-        Use this when you want to ensure fresh permission data.
-        """
-        logger.info(f"Force clearing all permission caches for TransactionAccess ID: {self.id}")
-        self._invalidate_all_caches()
-        logger.info(f"All permission caches cleared for TransactionAccess ID: {self.id}") 
+        return redundant_count 

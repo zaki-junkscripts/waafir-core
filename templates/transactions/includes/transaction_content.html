@@ -746,8 +746,10 @@
                                                             data-bs-toggle="modal" 
                                                             data-bs-target="#managePermissionsModal"
                                                             data-access-id="{{ access.id }}"
+                                                            data-investor-id="{{ access.investor.id }}"
                                                             data-investor-name="{{ access.investor.company_name }}"
                                                             data-investor-email="{{ access.investor.owner.email }}"
+                                                            data-investor-company="{{ access.investor.company_name }}"
                                                             data-can-download="{{ access.can_download|yesno:'true,false' }}"
                                                             data-can-edit="{{ access.can_edit|yesno:'true,false' }}"
                                                             title="Manage permissions for {{ access.investor.company_name }}">
@@ -759,7 +761,10 @@
                                                             data-bs-toggle="modal" 
                                                             data-bs-target="#revokeAccessModal"
                                                             data-access-id="{{ access.id }}"
+                                                            data-investor-id="{{ access.investor.id }}"
                                                             data-investor-name="{{ access.investor.company_name }}"
+                                                            data-investor-email="{{ access.investor.owner.email }}"
+                                                            data-investor-company="{{ access.investor.company_name }}"
                                                             title="Revoke access for {{ access.investor.company_name }}">
                                                         <i class="bi bi-x-circle me-1"></i>
                                                         Revoke
@@ -827,8 +832,10 @@
                                                             data-bs-toggle="modal" 
                                                             data-bs-target="#resendInvitationModal"
                                                             data-access-id="{{ access.id }}"
+                                                            data-investor-id="{{ access.investor.id }}"
                                                             data-investor-name="{{ access.investor.company_name }}"
                                                             data-investor-email="{{ access.investor.owner.email }}"
+                                                            data-investor-company="{{ access.investor.company_name }}"
                                                             title="Resend invitation to {{ access.investor.company_name }}">
                                                         <i class="bi bi-envelope me-1"></i>
                                                         Resend
@@ -837,7 +844,10 @@
                                                             data-bs-toggle="modal" 
                                                             data-bs-target="#revokeAccessModal"
                                                             data-access-id="{{ access.id }}"
+                                                            data-investor-id="{{ access.investor.id }}"
                                                             data-investor-name="{{ access.investor.company_name }}"
+                                                            data-investor-email="{{ access.investor.owner.email }}"
+                                                            data-investor-company="{{ access.investor.company_name }}"
                                                             title="Revoke invitation for {{ access.investor.company_name }}">
                                                         <i class="bi bi-x-circle me-1"></i>
                                                         Revoke

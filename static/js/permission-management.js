@@ -896,7 +896,6 @@ class PermissionManager {
     }
 
     async saveIndividualPermission(accessId) {
-        console.log('------------------- then here 3');
         const modal = document.getElementById('documentPermissionsModal');
         const documentId = modal.getAttribute('data-document-id');
         const isFolder = modal.getAttribute('data-document-is-folder') === 'true';
@@ -1278,10 +1277,10 @@ class PermissionManager {
     async updateTransactionPermissions(documentIds = null) {
         const loader = this.showLoader();
         
+        const canInvestorDownload = document.getElementById('transactionCanDownload').checked;
         try {
             const permissions = {
-                can_download: this.currentInvestorAccess.canDownload,
-                can_edit: this.currentInvestorAccess.canEdit
+                can_download: canInvestorDownload,
             };
 
             const requestData = {
@@ -1341,7 +1340,6 @@ class PermissionManager {
                 if (documentId) {
                     requestData.document_id = documentId;
                 }
-                console.log('API Payload:', { documentId, permissions, investor_access_id: accessId });
                 const options = {
                     method: 'POST',
                     headers: {
@@ -1350,7 +1348,6 @@ class PermissionManager {
                     },
                     body: JSON.stringify(requestData)
                 };
-                
                 const { response, data } = await this.cachedFetch(`/transactions/${this.transactionId}/permissions/set/`, options);
 
                 if (data.success) {
