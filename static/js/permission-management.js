@@ -115,8 +115,8 @@ class PermissionManager {
                 const isCustomPermissionsTab = customPermissionsTab && customPermissionsTab.textContent.includes('Custom');
                 if (isCustomPermissionsTab) {
                     //get the document ids and their updated permissions from list of custom permissions
-                    const { documentIds, documentPermissions } = this.getUpdatedCustomPermissionData();
-                    this.updateTransactionPermissions(documentIds, documentPermissions);
+                    const documentPermissionChanges = window.documentPermissionChanges;
+                    this.updateTransactionPermissions(documentPermissionChanges);
                 } else {
                     this.updateTransactionPermissions();
                 }
@@ -675,43 +675,34 @@ class PermissionManager {
 
                 // Switch to inherit mode in UI
                 modeSelect.value = 'inherit';
+
+                // Show temporary text in dropdown (simulate async update)
+                let originalOptionText = '';
+                if (modeSelect.options.length > 0) {
+                    originalOptionText = modeSelect.options[0].text;
+                    modeSelect.options[0].text = 'Setting default permissions...';
+                }
+
+                // Disable the reset button immediately
+                button.disabled = true;
+                button.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Resetting...';
+
+                // Add to unsaved batch
+                if (!window.unsavedPermissionChanges) window.unsavedPermissionChanges = new Set();
+                window.unsavedPermissionChanges.add(accessId);
+                this.highlightUnsavedChanges(accessId);
+
                 // Update UI but don't save yet
                 const changeEvent = new Event('change', { bubbles: true });
                 modeSelect.dispatchEvent(changeEvent);
 
-                // --- NEW: Actually save the reset (remove custom permission) ---
-                // Prepare API call to set permission to inherit (remove custom)
-                try {
-                    // Show loading state on button
-                    const originalText = button.innerHTML;
-                    button.disabled = true;
-                    button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Resetting...';
-
-                    // Call API to set inherit (no custom permissions)
-                    const requestData = {
-                        investor_access_id: accessId,
-                        document_id: documentId,
-                        permissions: {} // empty means inherit
-                    };
-                    const options = {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRFToken': this.getCSRFToken()
-                        },
-                        body: JSON.stringify(requestData)
-                    };
-                    await this.cachedFetch(`/transactions/${this.transactionId}/permissions/set/`, options);
-
-                    // After success, re-fetch and re-render permissions for this document
-                    await this.refreshDocumentPermissions(documentId);
-                } catch (error) {
-                    this.showNotification('Failed to reset to default: ' + error.message, 'error');
-                } finally {
-                    button.disabled = false;
+                // Restore dropdown text after a short delay (simulate async, e.g. 1s)
+                setTimeout(() => {
+                    if (modeSelect.options.length > 0) {
+                        modeSelect.options[0].text = originalOptionText || '🔗 Inherit from Parent';
+                    }
                     button.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Reset to Default';
-                }
-                // --- END NEW ---
+                }, 1000);
             }, 300));
         });
 
@@ -1273,24 +1264,20 @@ class PermissionManager {
         ]);
     }
 
-    async updateTransactionPermissions(documentIds = null, documentPermissions = null) {
+    async updateTransactionPermissions(documentPermissionChanges) {
         const loader = this.showLoader();
-       const canInvestorDownload = document.getElementById('transactionCanDownload').checked;
-        
+        const canInvestorDownload = document.getElementById('transactionCanDownload').checked;
         try {
-            // If we have specific document permissions, update them individually
-            if (documentIds && documentPermissions && documentIds.length > 0) {
-                
-                // Update each document with its specific permissions
-                for (const docId of documentIds) {
-                    const docPermissions = documentPermissions[docId];
+            // If we have document permission changes, update them individually
+            if (documentPermissionChanges && Object.keys(documentPermissionChanges).length > 0) {
+                for (const docId of Object.keys(documentPermissionChanges)) {
+                    const docPermissions = documentPermissionChanges[docId];
                     if (docPermissions) {
                         const requestData = {
                             investor_access_id: this.currentInvestorAccess.accessId,
                             document_id: docId,
-                            permissions: docPermissions.canDownload ? { can_download: true } : {}
+                            permissions: { ...docPermissions }
                         };
-
                         const response = await fetch(`/transactions/${this.transactionId}/permissions/set/`, {
                             method: 'POST',
                             headers: {
@@ -1299,30 +1286,22 @@ class PermissionManager {
                             },
                             body: JSON.stringify(requestData)
                         });
-
                         const data = await response.json();
                         if (!data.success) {
                             throw new Error(`Failed to update permissions for document ${docId}: ${data.error}`);
                         }
                     }
                 }
-                
                 this.showNotification('Custom document permissions updated successfully!', 'success');
             } else {
                 // Update transaction-level permissions
                 const permissions = {
                     can_download: canInvestorDownload,
                 };
-
                 const requestData = {
                     investor_access_id: this.currentInvestorAccess.accessId,
                     permissions: permissions
                 };
-
-                if (documentIds) {
-                    requestData.document_ids = documentIds;
-                }
-
                 const response = await fetch(`/transactions/${this.transactionId}/permissions/set/`, {
                     method: 'POST',
                     headers: {
@@ -1331,26 +1310,21 @@ class PermissionManager {
                     },
                     body: JSON.stringify(requestData)
                 });
-
                 const data = await response.json();
-
                 if (data.success) {
                     this.showNotification('Transaction permissions updated successfully!', 'success');
                 } else {
                     throw new Error(data.error || 'Failed to update transaction permissions');
                 }
             }
-            
             // Dispatch custom event for real-time badge updates
             window.dispatchEvent(new CustomEvent('transactionPermissionsUpdated', {
-                detail: { 
-                    permissions: documentPermissions || { can_download: canInvestorDownload }
+                detail: {
+                    permissions: documentPermissionChanges || { can_download: canInvestorDownload }
                 }
             }));
-            
             // Reload document permissions to reflect changes
             await this.loadDocumentPermissions();
-            
         } catch (error) {
             this.showNotification(`Error: ${error.message}`, 'error');
         } finally {
@@ -1845,91 +1819,6 @@ class PermissionManager {
                 this.handleInvestorSearch(); // Reset all cards to visible
             });
         }
-    }
-
-    // Get document IDs and their updated permissions from custom permissions
-    getUpdatedCustomPermissionData() {
-        const documentIds = [];
-        const documentPermissions = {};
-        
-        // Check for documents with changes tracked in documentPermissionChanges (primary source)
-        if (window.documentPermissionChanges) {
-            const changedDocIds = Object.keys(window.documentPermissionChanges);
-            changedDocIds.forEach(docId => {
-                if (!documentIds.includes(docId)) {
-                    documentIds.push(docId);
-                }
-                // Store the updated permissions for this document
-                documentPermissions[docId] = window.documentPermissionChanges[docId];
-            });
-        }
-        
-        // Also check the customPermissionsContent container for documents with custom permissions
-        const customPermissionsContent = document.getElementById('customPermissionsContent');
-        if (customPermissionsContent) {
-            // Look for document permission toggles in the custom permissions list
-            const customPermissionToggles = customPermissionsContent.querySelectorAll('.document-permission-toggle');
-            customPermissionToggles.forEach(toggle => {
-                const docId = toggle.getAttribute('data-doc-id');
-                const permission = toggle.getAttribute('data-permission');
-                const isChecked = toggle.checked;
-                
-                if (docId && !documentIds.includes(docId)) {
-                    documentIds.push(docId);
-                }
-                
-                // Store the current permission state for this document
-                if (docId) {
-                    if (!documentPermissions[docId]) {
-                        documentPermissions[docId] = {};
-                    }
-                    documentPermissions[docId][permission] = isChecked;
-                }
-            });
-        }
-        
-        // Also check for any documents that have been modified in the current session
-        // by looking at the unsaved changes tracking
-        if (window.unsavedPermissionChanges && window.unsavedPermissionChanges.size > 0) {
-            // Get the current document ID from the modal
-            const modal = document.getElementById('documentPermissionsModal');
-            if (modal) {
-                const currentDocId = modal.getAttribute('data-document-id');
-                if (currentDocId && !documentIds.includes(currentDocId)) {
-                    documentIds.push(currentDocId);
-                }
-            }
-        }
-        
-        // Fallback: Look for documents with custom permissions in the document tree
-        const documentItems = document.querySelectorAll('.document-item');
-        documentItems.forEach(item => {
-            const docId = item.getAttribute('data-doc-id');
-            if (docId) {
-                // Check if this document has custom permissions (not inherited)
-                const permissionBadge = item.querySelector('.permission-badge');
-                if (permissionBadge && permissionBadge.textContent.includes('Custom')) {
-                    if (!documentIds.includes(docId)) {
-                        documentIds.push(docId);
-                    }
-                    
-                    // Try to get current permission state from the document item
-                    if (!documentPermissions[docId]) {
-                        documentPermissions[docId] = {};
-                    }
-                    
-                    // Look for permission indicators in the document item
-                    const downloadIndicator = item.querySelector('.permission-indicator.active');
-                    if (downloadIndicator && downloadIndicator.textContent.includes('Download')) {
-                        documentPermissions[docId].can_download = true;
-                    } else {
-                        documentPermissions[docId].can_download = false;
-                    }
-                }
-            }
-        });
-        
-        return { documentIds, documentPermissions };
     }
 
     // Handle investor search filtering

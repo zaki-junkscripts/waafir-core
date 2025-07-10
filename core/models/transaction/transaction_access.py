@@ -500,9 +500,8 @@ class TransactionAccess(BaseModel):
         
         redundant_count = 0
         for perm in custom_permissions:
-            # Check if the custom permission matches transaction defaults
-            if (perm.can_download_override == self.can_download and 
-                perm.can_edit_override == self.can_edit):
+            # Note: TransactionInvestorDocumentPermission only handles download permissions
+            if perm.can_download_override == self.can_download:
                 # This custom permission is redundant, delete it
                 perm.delete()
                 redundant_count += 1

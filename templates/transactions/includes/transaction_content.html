@@ -946,7 +946,6 @@
 
         // Listen for permission update events
         window.addEventListener('documentPermissionUpdated', function(event) {
-            console.log('------------------- listen for permission update events');
             const { documentId, isCustomMode } = event.detail;
             if (documentId) {
                 updateCustomPermissionBadges(documentId, isCustomMode);
@@ -3118,7 +3117,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Listen for document permission updates to refresh investor management
     window.addEventListener('documentPermissionUpdated', function(event) {
-        console.log('------------------ listener called');
         const { accessId, isCustomMode } = event.detail;
     
         // Find the investor in the management table and update the custom badge

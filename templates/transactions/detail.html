@@ -787,6 +787,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // Reset document permission changes tracking
             documentPermissionChanges = {};
             window.documentPermissionChanges = documentPermissionChanges;
+            originalDocumentPermissions = {};
 
             // Reset save button state
             updateSaveButtonState();
@@ -822,6 +823,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // Reset document permission changes tracking
             documentPermissionChanges = {};
             window.documentPermissionChanges = documentPermissionChanges;
+            originalDocumentPermissions = {};
             
             // Reset tab state
             resetPermissionModalTabs();
@@ -988,7 +990,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Load custom permissions for the current investor
     async function loadCustomPermissions() {
         const container = document.getElementById('customPermissionsContent');
-        console.log('----------------------loadCustomPermissions called from here');
         
         if (!container || !currentInvestorAccess) {
             return;
@@ -1077,9 +1078,29 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    // Store original permissions to track changes
+    let originalDocumentPermissions = {};
+
+    // Get custom permission changes
+    function getCustomPermissionChanges(customPermissions) {
+        const originalPermissions = {};
+        customPermissions.forEach(doc => {
+            const permissions = doc.permissions || {};
+            const accessId = currentInvestorAccess.accessId.toString();
+            const permissionData = permissions[accessId] || {};
+            originalPermissions[doc.id] = {
+                can_download: !!permissionData.can_download
+            };
+        });
+        return originalPermissions;
+    }
+
     // Render the custom permissions list
     function renderCustomPermissionsList(customPermissions) {
         const container = document.getElementById('customPermissionsContent');
+        
+        // Store original permissions for change tracking
+        originalDocumentPermissions = getCustomPermissionChanges(customPermissions);
         
         const permissionsHtml = `
             <div class="mb-4">
@@ -1171,22 +1192,36 @@ document.addEventListener('DOMContentLoaded', function() {
         // Add event listeners for document permission toggles
         container.querySelectorAll('.document-permission-toggle').forEach(toggle => {
             toggle.addEventListener('change', function() {
+
                 const docId = this.getAttribute('data-doc-id');
                 const permission = this.getAttribute('data-permission');
                 const isChecked = this.checked;
-                
                 // Update the label text
                 const label = this.nextElementSibling;
                 if (label) {
                     label.textContent = isChecked ? 'Allowed' : 'Denied';
                 }
                 
-                // Track the change
-                if (!documentPermissionChanges[docId]) {
-                    documentPermissionChanges[docId] = {};
-                }
-                documentPermissionChanges[docId][permission] = isChecked;
+                // Track the change only if it differs from original
+                const originalValue = originalDocumentPermissions[docId] && originalDocumentPermissions[docId][permission];
+                const hasChanged = originalValue !== isChecked;
                 
+                if (hasChanged) {
+                    // Record the change
+                    if (!documentPermissionChanges[docId]) {
+                        documentPermissionChanges[docId] = {};
+                    }
+                    documentPermissionChanges[docId][permission] = isChecked;
+                } else {
+                    // Remove the change record if it's back to original state
+                    if (documentPermissionChanges[docId]) {
+                        delete documentPermissionChanges[docId][permission];
+                        // Remove the document entry if no changes remain
+                        if (Object.keys(documentPermissionChanges[docId]).length === 0) {
+                            delete documentPermissionChanges[docId];
+                        }
+                    }
+                }
                 // Update save button state
                 updateSaveButtonState();
             });
@@ -1233,6 +1268,9 @@ document.addEventListener('DOMContentLoaded', function() {
             if (customTab.hasAttribute('data-listener-added')) {
                 customTab.removeAttribute('data-listener-added');
             }
+            
+            // Reset original permissions tracking
+            originalDocumentPermissions = {};
         }
     }
 
@@ -1250,22 +1288,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 this.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Saving...';
 
                 try {
-                    console.log('🚀 Executing request: ---->>> here 1');
-                    
                     // Check which tab is currently active
                     const activeTab = document.querySelector('#permissionTabs .nav-link.active');
                     const isCustomPermissionsTab = activeTab && activeTab.getAttribute('data-bs-target') === '#custom-permissions';
                     const updatedDocumentIds = Object.keys(documentPermissionChanges);
-                    
-                    // Debug logs to understand what's happening
-                    console.log('=== SAVE PERMISSIONS DEBUG ===');
-                    console.log('Active tab:', activeTab ? activeTab.getAttribute('data-bs-target') : null);
-                    console.log('isCustomPermissionsTab:', isCustomPermissionsTab);
-                    console.log('documentPermissionChanges:', documentPermissionChanges);
-                    console.log('updatedDocumentIds:', updatedDocumentIds);
-                    console.log('updatedDocumentIds.length:', updatedDocumentIds.length);
-                    console.log('================================');
-                    
+                                        
                     // Use PermissionManager if available, otherwise fall back to local function
                     if (window.permissionManager && window.permissionManager.updateTransactionPermissions) {
                         // If custom permissions tab is active, pass document IDs with updated permissions
@@ -1348,6 +1375,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Clear document changes tracking
             documentPermissionChanges = {};
+            originalDocumentPermissions = {};
         }
     }
 
@@ -1704,13 +1732,10 @@ document.addEventListener('DOMContentLoaded', function() {
             
             if (data.success) {
                 const investor = data.investors.find(inv => inv.id == currentInvestorAccess.accessId);
-                console.log('Investor data:', investor);
-                console.log('Has custom permissions:', investor?.has_custom_permissions);
             }
         } catch (error) {
             try {
                 await checkCustomPermissionsWithFallback();
-                console.log('Fallback completed successfully');
             } catch (fallbackError) {
                 // Fallback failed silently
             }
@@ -1720,7 +1745,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Listen for investor list updates from permission manager
     document.addEventListener('investorListUpdated', function(event) {
         const investors = event.detail.investors;
-        console.log('Investor list updated:', investors);
         
         // Update the investor list in the UI
         // This will refresh the custom permission badges
