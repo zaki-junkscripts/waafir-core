@@ -1079,6 +1079,40 @@ def download_document(request, document_id, version=None):
         can_download=True
     ).exists()
     
+    user_business_profile = get_active_business_profile(request)
+    if not user_business_profile:
+        logger.error(f"No business profile found for user {request.user.id}")
+        messages.error(request, 'No business profile found for your account.')
+        
+        return redirect('home')
+        
+    is_investor = user_business_profile.business_profile.is_investor()
+        
+        # Validate access based on user type
+    if is_investor:
+        # Investors MUST have both transaction_id and version parameters
+        if not version:
+            logger.warning(f"Investor user {request.user.id} attempted to access document {document_id} without required parameters: version={version}")
+            messages.error(request, 'Access denied. Investors must access documents through transactions with specific versions.')
+            
+            return redirect('home')
+            
+        # Validate that the transaction-version combination is valid for this document
+        transaction_links = get_document_transaction_links(document, document_id)
+        valid_access = False
+        for link in transaction_links:
+            if (str(link['version']) == str(version)):
+                valid_access = True
+                break
+                            
+            if not valid_access:
+                logger.warning(f"Invalid transaction-version combination for investor user {request.user.id}: version={version} not found in transaction_links")
+                messages.error(request, f'Invalid access parameters: version {version} not found for this document.')
+                return redirect('home')
+                        
+        logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via version {version}")  
+        
+    
     LogEntry.objects.create(
             actor=request.user,
             action=3,  # Access action
