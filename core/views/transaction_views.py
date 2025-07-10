@@ -1,28 +1,16 @@
-from django.contrib.auth.decorators import login_required
+import logging
+import uuid
+import requests
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
 from django.contrib import messages
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.db import transaction
-from django.db.models import Q, Count, Sum, F, Value, CharField
-from django.http import JsonResponse, HttpResponse, HttpResponseRedirect
+from django.db.models import Q, Count
+from django.http import HttpResponse, Http404
 from django.shortcuts import render, get_object_or_404, redirect
 from django.template.loader import render_to_string
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse, resolve
 from django.utils import timezone
-from django.utils.decorators import method_decorator
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
-from django.views.generic import (
-    TemplateView, 
-    ListView, 
-    DetailView, 
-    CreateView, 
-    UpdateView, 
-    DeleteView,
-    View
-)
-from django.views.decorators.cache import never_cache
 from django import forms
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
@@ -30,27 +18,31 @@ from rest_framework.response import Response
 from rest_framework.renderers import JSONRenderer, TemplateHTMLRenderer
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
-from django.utils.html import strip_tags
 from django.conf import settings
-import logging
-import json
-import os
-import uuid
 from datetime import datetime, timedelta
-from decimal import Decimal
 from audit.models import LogEntry
+from core.serializers.transaction_serializer import TransactionSerializer
+from core.permissions import can_manage_transaction_documents, IsStartupOwner
+from core.utils.document_utils import can_be_converted_to_pdf
+from core.utils.ip_utils import get_client_ip
+from core.utils.excel_watermark_utils import process_excel_with_watermark
+from core.utils.s3_utils import upload_dataroom_file_to_s3, generate_presigned_url
+from core.permissions import can_modify_transaction_attributes, can_manage_transaction_documents
+from ..utils.theme import get_theme_context
+
+from django.views.generic import (
+    TemplateView, 
+    DetailView
+)
 from core.models import (
     Transaction, 
     TransactionAccess, 
     TransactionDocument, 
     Document, 
     BusinessProfile,
-    UserBusinessProfile,
-    TransactionInvestorDocumentPermission
+    DocumentVersion, 
+    DocumentVersionRequest
 )
-from core.serializers.transaction_serializer import TransactionSerializer
-from core.permissions import can_manage_transaction_documents, IsStartupOwner
-from core.utils.bulk_permission_manager import BulkPermissionManager
 
 logger = logging.getLogger(__name__)
 
@@ -2742,7 +2734,11 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         
         logger.info(f"----->>> DD Downloading document {document_id} for transaction {pk}")
         try:
-            transaction = self.get_object()
+            try:
+                transaction = self.get_object()
+            except Exception as e:
+                logger.error(f"Error getting transaction: {str(e)}")
+                return redirect('home')
             
             # Check if user has access to the transaction as an investor
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()

@@ -38,6 +38,7 @@ from auditlog.models import LogEntry
 from core.utils.ip_utils import get_client_ip
 from ..utils.excel_watermark_utils import process_excel_with_watermark
 import requests
+from core.utils.profile_utils import get_active_business_profile        
                 
 
 logger = logging.getLogger(__name__)
@@ -2077,14 +2078,11 @@ def get_document_details(request, document_id):
     document = get_object_or_404(Document, id=document_id)
     
     try:
-        # DEBUG: Log all request parameters
-        logger.info(f"get_document_details - All request parameters: {request.GET}")
-        logger.info(f"get_document_details - URL Path: {request.path}")
         
-        # Check if user has access to view:
-        # 1. They own the document, OR
-        # 2. They have explicit document access, OR 
-        # 3. They are a member of the business profile that owns the dataroom
+        # Get URL parameters
+        transaction_id = request.GET.get('from_transaction')
+        version_from_url = request.GET.get('version')
+                    
         has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
             document=document,
             access_granted_user=request.user,
@@ -2096,8 +2094,6 @@ def get_document_details(request, document_id):
         
         # Check access through transaction
         has_transaction_access = False
-        transaction_id = request.GET.get('from_transaction')
-        version_from_url = request.GET.get('version')
         
         # Check transaction-based access
         if transaction_id:
@@ -2116,6 +2112,7 @@ def get_document_details(request, document_id):
                     logger.info(f"User has access to document through transaction {transaction_id}")
             except Transaction.DoesNotExist:
                 logger.warning(f"Transaction {transaction_id} not found")
+                raise PermissionDenied(f"Transaction {transaction_id} not found")
         
         # Also check from request attribute (for backward compatibility)
         specific_transaction_document = getattr(request, 'transaction_document', None)
@@ -2234,7 +2231,6 @@ def get_document_details(request, document_id):
 
         logger.debug(f"Security settings for document {document_id}: {security_settings}")
 
-        # Get transaction links for this document
         transaction_links = get_document_transaction_links(document, document_id)
         
         # Use the selected document version for the response
@@ -2284,94 +2280,34 @@ def get_document_details(request, document_id):
 
 @login_required(login_url='login')
 def view_document(request, document_id):
-    """Serve watermarked PDF from cache"""
+    """Serve watermarked PDF from cache with token validation"""
     try:
-        # First, check if document exists and if it's archived
-        document = get_object_or_404(Document, id=document_id)
-        is_archived = document.archived
+        # Get the token from query parameters
+        token = request.GET.get('token')
+        cache_key = f'watermarked_pdf_{document_id}_{request.user.id}'
+        token_cache_key = f'view_token_{document_id}_{request.user.id}'
         
-        # Log access to archived document
-        if is_archived:
-            logger.info(f"Accessing archived document: {document_id}, user: {request.user.id}")
+        # Validate token
+        cached_token = cache.get(token_cache_key)
         
-        # Check for specific version in URL
-        specific_version = None
-        version_from_url = request.GET.get('version')
-        
-        if version_from_url:
-            try:
-                specific_version = int(version_from_url)
-                logger.info(f"view_document - Using specific version {specific_version} for document {document_id}")
-            except (ValueError, TypeError):
-                logger.warning(f"view_document - Invalid version number: {version_from_url}")
-        
-        # Generate a unique cache key for this document/version combination
-        cache_key = f'watermarked_pdf_{document_id}'
-        if specific_version:
-            cache_key = f'watermarked_pdf_{document_id}_v{specific_version}'
-        
-        # Try to get watermarked content from cache
+        if not token or token != cached_token:
+            logger.error(f"Invalid or missing token for document {document_id}")
+            return HttpResponse('Access denied', status=403)
+
+        # Check if document exists in cache
         watermarked_content = cache.get(cache_key)
-        
         if watermarked_content:
             response = HttpResponse(watermarked_content, content_type='application/pdf')
             response['Content-Disposition'] = 'inline'
+            response['Cache-Control'] = 'no-store, no-cache, must-revalidate, private'
+            response['Pragma'] = 'no-cache'
+            response['Expires'] = '0'
+            cache.delete(token_cache_key)
+            
             return response
         else:
-            # If not in cache but document exists, check permissions and regenerate
-            # Find the appropriate document version
-            document_version = None
-            
-            if specific_version:
-                from core.models.document_version import DocumentVersion
-                document_version = DocumentVersion.objects.filter(
-                    document=document,
-                    version_number=specific_version
-                ).first()
-                
-                if not document_version:
-                    logger.warning(f"view_document - Specific version {specific_version} not found for document {document_id}, falling back to latest")
-                    document_version = document.latest_version
-            else:
-                document_version = document.latest_version
-            
-            if document_version:
-                logger.info(f"view_document - Watermarked content not found in cache for document {document_id}, version {document_version.version_number}, regenerating...")
-                
-                # Check if user has permission to view this document
-                has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
-                    document=document,
-                    access_granted_user=request.user,
-                    can_view=True
-                ).exists()
-                
-                has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
-                
-                if not (has_direct_access or has_business_access):
-                    logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
-                    return HttpResponse('Access denied', status=403)
-                
-                # Generate presigned URL for the specific document version
-                success, download_url = generate_presigned_url(
-                    document_version.document_path,
-                    expiration=3600,
-                    file_name=document.document_name
-                )
-                
-                if not success:
-                    logger.error(f"Failed to generate presigned URL for document {document_id}, version {document_version.version_number}")
-                    return HttpResponse('Error generating document URL', status=500)
-                
-                # Recreate the URL with version parameter if applicable
-                refresh_url = f'/dataroom/document/{document_id}/preview/'
-                if specific_version:
-                    refresh_url += f'?version={specific_version}'
-                
-                # Return redirect to document viewer
-                return HttpResponse(f'Document cache expired. Please <a href="{refresh_url}">refresh</a> to view.', status=404)
-            else:
-                logger.error(f"No version found for document {document_id}")
-                return HttpResponse('Document version not found', status=404)
+            logger.error(f"Access denied for document {document_id}")
+            return HttpResponse('Access denied', status=403)
     except Exception as e:
         logger.error(f"Error serving watermarked document {document_id}: {str(e)}")
         return HttpResponse('Error serving document', status=500)
@@ -2506,18 +2442,14 @@ def document_preview(request, document_id):
     try:
         document = get_object_or_404(Document, id=document_id)
         logger.info(f"Previewing document {document_id}: {document.document_name} ({document.document_type})")
-        
-        # DEBUG: Log all request parameters
-        logger.info(f"All request parameters: {request.GET}")
-        logger.info(f"URL Path: {request.path}")
-        
+
         # Check permission to view the document
         has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
             document=document, 
             access_granted_user=request.user,
             can_view=True
         ).exists()
-                
+
         LogEntry.objects.create(
             actor=request.user,
             action=3,  # Access action
@@ -2537,8 +2469,39 @@ def document_preview(request, document_id):
         version_from_url = request.GET.get('version')
         transaction_id = request.GET.get('from_transaction')
         
-        logger.info(f"DEBUG: version_from_url={version_from_url}, transaction_id={transaction_id}")
+        user_business_profile = get_active_business_profile(request)
         
+        if not user_business_profile:
+            logger.error(f"No business profile found for user {request.user.id}")
+            messages.error(request, 'No business profile found for your account.')
+            return redirect('home')
+        
+        is_investor = user_business_profile.business_profile.is_investor()
+        
+        # Validate access based on user type
+        if is_investor:
+            # Investors MUST have both transaction_id and version parameters
+            if not transaction_id or not version_from_url:
+                logger.warning(f"Investor user {request.user.id} attempted to access document {document_id} without required parameters: transaction_id={transaction_id}, version={version_from_url}")
+                messages.error(request, 'Access denied. Investors must access documents through transactions with specific versions.')
+                return redirect('investor-transaction-dashboard')
+            
+            # Validate that the transaction-version combination is valid for this document
+            transaction_links = get_document_transaction_links(document, document_id)
+            valid_access = False
+            for link in transaction_links:
+                if (link['transaction_id'] == transaction_id and 
+                    str(link['version']) == str(version_from_url)):
+                    valid_access = True
+                    break
+                            
+            if not valid_access:
+                logger.warning(f"Invalid transaction-version combination for investor user {request.user.id}: transaction_id={transaction_id}, version={version_from_url} not found in transaction_links")
+                messages.error(request, f'Invalid access parameters: transaction {transaction_id} with version {version_from_url} not found for this document.')
+                return redirect('home')
+                        
+            logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via transaction {transaction_id}, version {version_from_url}")  
+            
         if version_from_url:
             try:
                 specific_version = int(version_from_url)
@@ -2566,8 +2529,6 @@ def document_preview(request, document_id):
         
         # If no version in URL, check request attribute (backward compatibility)
         specific_transaction_document = getattr(request, 'transaction_document', None)
-        
-        logger.info(f"DEBUG: specific_transaction_document present? {specific_transaction_document is not None}")
         
         if specific_transaction_document and not specific_version:
             logger.info(f"Using specific transaction document version from request: {specific_transaction_document.version}")
@@ -3930,18 +3891,21 @@ def process_document_for_watermarking(document, document_version, request, cache
             if not watermarked_content:
                 raise Exception("No watermarked content to cache")
             
-            # Use provided cache key or generate default one
-            if cache_key is None:
-                cache_key = f'watermarked_pdf_{document.id}'
+            # Generate a unique token
+            token = str(uuid.uuid4())
             
-            cache.set(cache_key, watermarked_content, timeout=3600)
-            logger.debug(f"Successfully stored watermarked content in cache for document {document.id}")
+            token_cache_key = f'view_token_{document.id}_{request.user.id}'    
+            cache_key = f'watermarked_pdf_{document.id}_{request.user.id}'
+            
+            cache.set(token_cache_key, token, timeout=300)
+            cache.set(cache_key, watermarked_content, timeout=600)
+        
         except Exception as e:
             logger.error(f"Failed to store watermarked content in cache for document {document.id}: {str(e)}")
             return None, None, False, f"Failed to cache watermarked content: {str(e)}"
         
         # Create a temporary URL for the watermarked content
-        watermarked_url = f'/dataroom/document/{document.id}/view/'
+        watermarked_url = f'/dataroom/document/{document.id}/view/?token={token}'
         
         return watermarked_content, watermarked_url, True, None
         
