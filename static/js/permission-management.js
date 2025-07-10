@@ -1276,8 +1276,9 @@ class PermissionManager {
                         const requestData = {
                             investor_access_id: this.currentInvestorAccess.accessId,
                             document_id: docId,
-                            permissions: { ...docPermissions }
+                            permissions: docPermissions.can_download === canInvestorDownload ? {} : docPermissions
                         };
+                        
                         const response = await fetch(`/transactions/${this.transactionId}/permissions/set/`, {
                             method: 'POST',
                             headers: {
