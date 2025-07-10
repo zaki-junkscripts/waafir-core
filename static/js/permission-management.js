@@ -675,43 +675,34 @@ class PermissionManager {
 
                 // Switch to inherit mode in UI
                 modeSelect.value = 'inherit';
+
+                // Show temporary text in dropdown (simulate async update)
+                let originalOptionText = '';
+                if (modeSelect.options.length > 0) {
+                    originalOptionText = modeSelect.options[0].text;
+                    modeSelect.options[0].text = 'Setting default permissions...';
+                }
+
+                // Disable the reset button immediately
+                button.disabled = true;
+                button.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Resetting...';
+
+                // Add to unsaved batch
+                if (!window.unsavedPermissionChanges) window.unsavedPermissionChanges = new Set();
+                window.unsavedPermissionChanges.add(accessId);
+                this.highlightUnsavedChanges(accessId);
+
                 // Update UI but don't save yet
                 const changeEvent = new Event('change', { bubbles: true });
                 modeSelect.dispatchEvent(changeEvent);
 
-                // --- NEW: Actually save the reset (remove custom permission) ---
-                // Prepare API call to set permission to inherit (remove custom)
-                try {
-                    // Show loading state on button
-                    const originalText = button.innerHTML;
-                    button.disabled = true;
-                    button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Resetting...';
-
-                    // Call API to set inherit (no custom permissions)
-                    const requestData = {
-                        investor_access_id: accessId,
-                        document_id: documentId,
-                        permissions: {} // empty means inherit
-                    };
-                    const options = {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRFToken': this.getCSRFToken()
-                        },
-                        body: JSON.stringify(requestData)
-                    };
-                    await this.cachedFetch(`/transactions/${this.transactionId}/permissions/set/`, options);
-
-                    // After success, re-fetch and re-render permissions for this document
-                    await this.refreshDocumentPermissions(documentId);
-                } catch (error) {
-                    this.showNotification('Failed to reset to default: ' + error.message, 'error');
-                } finally {
-                    button.disabled = false;
+                // Restore dropdown text after a short delay (simulate async, e.g. 1s)
+                setTimeout(() => {
+                    if (modeSelect.options.length > 0) {
+                        modeSelect.options[0].text = originalOptionText || '🔗 Inherit from Parent';
+                    }
                     button.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Reset to Default';
-                }
-                // --- END NEW ---
+                }, 1000);
             }, 300));
         });
 
