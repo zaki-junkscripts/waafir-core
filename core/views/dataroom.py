@@ -2280,94 +2280,34 @@ def get_document_details(request, document_id):
 
 @login_required(login_url='login')
 def view_document(request, document_id):
-    """Serve watermarked PDF from cache"""
+    """Serve watermarked PDF from cache with token validation"""
     try:
-        # First, check if document exists and if it's archived
-        document = get_object_or_404(Document, id=document_id)
-        is_archived = document.archived
+        # Get the token from query parameters
+        token = request.GET.get('token')
+        cache_key = f'watermarked_pdf_{document_id}_{request.user.id}'
+        token_cache_key = f'view_token_{document_id}_{request.user.id}'
         
-        # Log access to archived document
-        if is_archived:
-            logger.info(f"Accessing archived document: {document_id}, user: {request.user.id}")
+        # Validate token
+        cached_token = cache.get(token_cache_key)
         
-        # Check for specific version in URL
-        specific_version = None
-        version_from_url = request.GET.get('version')
-        
-        if version_from_url:
-            try:
-                specific_version = int(version_from_url)
-                logger.info(f"view_document - Using specific version {specific_version} for document {document_id}")
-            except (ValueError, TypeError):
-                logger.warning(f"view_document - Invalid version number: {version_from_url}")
-        
-        # Generate a unique cache key for this document/version combination
-        cache_key = f'watermarked_pdf_{document_id}'
-        if specific_version:
-            cache_key = f'watermarked_pdf_{document_id}_v{specific_version}'
-        
-        # Try to get watermarked content from cache
+        if not token or token != cached_token:
+            logger.error(f"Invalid or missing token for document {document_id}")
+            return HttpResponse('Access denied', status=403)
+
+        # Check if document exists in cache
         watermarked_content = cache.get(cache_key)
-        
         if watermarked_content:
             response = HttpResponse(watermarked_content, content_type='application/pdf')
             response['Content-Disposition'] = 'inline'
+            response['Cache-Control'] = 'no-store, no-cache, must-revalidate, private'
+            response['Pragma'] = 'no-cache'
+            response['Expires'] = '0'
+            cache.delete(token_cache_key)
+            
             return response
         else:
-            # If not in cache but document exists, check permissions and regenerate
-            # Find the appropriate document version
-            document_version = None
-            
-            if specific_version:
-                from core.models.document_version import DocumentVersion
-                document_version = DocumentVersion.objects.filter(
-                    document=document,
-                    version_number=specific_version
-                ).first()
-                
-                if not document_version:
-                    logger.warning(f"view_document - Specific version {specific_version} not found for document {document_id}, falling back to latest")
-                    document_version = document.latest_version
-            else:
-                document_version = document.latest_version
-            
-            if document_version:
-                logger.info(f"view_document - Watermarked content not found in cache for document {document_id}, version {document_version.version_number}, regenerating...")
-                
-                # Check if user has permission to view this document
-                has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
-                    document=document,
-                    access_granted_user=request.user,
-                    can_view=True
-                ).exists()
-                
-                has_business_access = can_view_dataroom_documents(request.user, document.dataroom.business_profile)
-                
-                if not (has_direct_access or has_business_access):
-                    logger.warning(f"Access denied for user {request.user.id} to document {document_id}")
-                    return HttpResponse('Access denied', status=403)
-                
-                # Generate presigned URL for the specific document version
-                success, download_url = generate_presigned_url(
-                    document_version.document_path,
-                    expiration=3600,
-                    file_name=document.document_name
-                )
-                
-                if not success:
-                    logger.error(f"Failed to generate presigned URL for document {document_id}, version {document_version.version_number}")
-                    return HttpResponse('Error generating document URL', status=500)
-                
-                # Recreate the URL with version parameter if applicable
-                refresh_url = f'/dataroom/document/{document_id}/preview/'
-                if specific_version:
-                    refresh_url += f'?version={specific_version}'
-                
-                # Return redirect to document viewer
-                return HttpResponse(f'Document cache expired. Please <a href="{refresh_url}">refresh</a> to view.', status=404)
-            else:
-                logger.error(f"No version found for document {document_id}")
-                return HttpResponse('Document version not found', status=404)
+            logger.error(f"Access denied for document {document_id}")
+            return HttpResponse('Access denied', status=403)
     except Exception as e:
         logger.error(f"Error serving watermarked document {document_id}: {str(e)}")
         return HttpResponse('Error serving document', status=500)
@@ -3951,18 +3891,21 @@ def process_document_for_watermarking(document, document_version, request, cache
             if not watermarked_content:
                 raise Exception("No watermarked content to cache")
             
-            # Use provided cache key or generate default one
-            if cache_key is None:
-                cache_key = f'watermarked_pdf_{document.id}'
+            # Generate a unique token
+            token = str(uuid.uuid4())
             
-            cache.set(cache_key, watermarked_content, timeout=3600)
-            logger.debug(f"Successfully stored watermarked content in cache for document {document.id}")
+            token_cache_key = f'view_token_{document.id}_{request.user.id}'    
+            cache_key = f'watermarked_pdf_{document.id}_{request.user.id}'
+            
+            cache.set(token_cache_key, token, timeout=300)
+            cache.set(cache_key, watermarked_content, timeout=600)
+        
         except Exception as e:
             logger.error(f"Failed to store watermarked content in cache for document {document.id}: {str(e)}")
             return None, None, False, f"Failed to cache watermarked content: {str(e)}"
         
         # Create a temporary URL for the watermarked content
-        watermarked_url = f'/dataroom/document/{document.id}/view/'
+        watermarked_url = f'/dataroom/document/{document.id}/view/?token={token}'
         
         return watermarked_content, watermarked_url, True, None
         
