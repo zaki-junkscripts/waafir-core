@@ -2341,6 +2341,9 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 'existing_document_ids': []
             })
         
+        # Add this after context is built and transaction is available
+        context['has_accepted_investor'] = transaction.access_permissions.filter(invitation_accepted=True).exists()
+        
         return context
 
     def get_template_names(self):
