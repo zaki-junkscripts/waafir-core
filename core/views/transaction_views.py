@@ -2849,7 +2849,7 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                         file_name=document.document_name,
                         content_disposition='attachment'  # Force download instead of display
                     )
-                    if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+                    if document.document_type == 'application/xlsx':
                         response = requests.get(result)
                     
                         if response.status_code != 200:

@@ -326,7 +326,6 @@
                         right: 0;
                         height: 25px;
                         background-color: white;
-                        z-index: 1000;
                         pointer-events: none;
                     }
                     ${!state.documentPermissions[documentId]?.canPrint ? `
@@ -359,6 +358,8 @@
                 window.SecureViewer.disableBlurProtection();
             }
             
+            documentKey = documentId + "_" + data.version + "_" + "{{ user.id }}";
+            
             // Initialize OnlyOffice viewer
             new DocsAPI.DocEditor("onlyoffice-viewer", {
                 width: "100%",
@@ -369,7 +370,7 @@
                     url: data.excel_url,  // This will now be an absolute URL with a security token
                     fileType: "xlsx",
                     title: data.document_name || "Spreadsheet",
-                    key: documentId + "_" + data.version,
+                    key: documentKey,
                     "permissions": {
                         "edit": false,
                         "download": false,

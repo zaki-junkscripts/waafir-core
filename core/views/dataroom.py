@@ -1070,184 +1070,190 @@ def get_versions(request, document_id):
 @login_required(login_url='login')
 def download_document(request, document_id, version=None):
     """Download a specific version of a document. If version is not specified, downloads the latest version."""
-    document = get_object_or_404(Document, id=document_id)
-    
-    # Check if user has access to download
-    has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
-        document=document,
-        access_granted_user=request.user,
-        can_download=True
-    ).exists()
-    
-    user_business_profile = get_active_business_profile(request)
-    if not user_business_profile:
-        logger.error(f"No business profile found for user {request.user.id}")
-        messages.error(request, 'No business profile found for your account.')
+    try:
+        document = get_object_or_404(Document, id=document_id)
         
-        return redirect('home')
+        # Check if user has access to download
+        has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
+            document=document,
+            access_granted_user=request.user,
+            can_download=True
+        ).exists()
         
-    is_investor = user_business_profile.business_profile.is_investor()
-        
-        # Validate access based on user type
-    if is_investor:
-        # Investors MUST have both transaction_id and version parameters
-        if not version:
-            logger.warning(f"Investor user {request.user.id} attempted to access document {document_id} without required parameters: version={version}")
-            messages.error(request, 'Access denied. Investors must access documents through transactions with specific versions.')
+        user_business_profile = get_active_business_profile(request)
+        if not user_business_profile:
+            logger.error(f"No business profile found for user {request.user.id}")
+            messages.error(request, 'No business profile found for your account.')
             
             return redirect('home')
             
-        # Validate that the transaction-version combination is valid for this document
-        transaction_links = get_document_transaction_links(document, document_id)
-        valid_access = False
-        for link in transaction_links:
-            if (str(link['version']) == str(version)):
-                valid_access = True
-                break
-                            
-            if not valid_access:
-                logger.warning(f"Invalid transaction-version combination for investor user {request.user.id}: version={version} not found in transaction_links")
-                messages.error(request, f'Invalid access parameters: version {version} not found for this document.')
-                return redirect('home')
-                        
-        logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via version {version}")  
-        
-    
-    LogEntry.objects.create(
-            actor=request.user,
-            action=3,  # Access action
-            content_type=ContentType.objects.get_for_model(Document),
-            object_id=None,  # Convert UUID to string
-            object_repr=f"Downloaded document: {document.document_name}",
-            changes={
-                'access_type': 'direct' if has_direct_access else 'business'
-            }
-        )
-    
-    # Check if user has access through a transaction
-    has_transaction_access = False
-    from core.models.transaction.transaction_document import TransactionDocument
-    from core.models.transaction.transaction_access import TransactionAccess
-    
-    # Get all transactions this document is part of
-    transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
-    
-    # Check if user has access to any of these transactions
-    if transactions:
-        # Check if user is the transaction owner
-        from core.models.transaction.transaction import Transaction
-        transaction_owner_access = Transaction.objects.filter(
-            id__in=transactions,
-            owner=request.user
-        ).exists()
-        
-        # Check if user has explicit download permission through TransactionAccess
-        transaction_explicit_access = False
-        # Get the user's business profile for transaction access check
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        
-        if user_business_profile and user_business_profile.business_profile:
-            transaction_explicit_access = TransactionAccess.objects.filter(
-                transaction_id__in=transactions,
-                investor=user_business_profile.business_profile,
-                can_download=True,
-                invitation_accepted=True
-            ).exists()
-        
-        has_transaction_access = transaction_owner_access or transaction_explicit_access
-    
-    if not (has_direct_access or has_transaction_access):
-        raise PermissionDenied("You don't have permission to download this document")
-    
-    # Get the appropriate version
-    if version is not None:
-        document_version = document.versions.filter(version_number=version).first()
-        if not document_version:
-            return JsonResponse({'error': f'Version {version} not found'}, status=404)
-    else:
-        document_version = document.latest_version
-        if not document_version:
-            return JsonResponse({'error': 'No version available'}, status=404)
-    
-    # Generate pre-signed URL for download
-    success, result = generate_presigned_url(
-        document_version.document_path,
-        expiration=3600,  # 1 hour expiration
-        file_name=document.document_name,
-        content_disposition='attachment'  # Force download instead of display
-    )
+        is_investor = user_business_profile.business_profile.is_investor()
             
-    view_as_pdf = can_be_converted_to_pdf(document.document_type)
-    if success:          
-        if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
-            logger.info(f"Excel document {document_id} - generating secure absolute URL")
-            response = requests.get(result)
-        
-            if response.status_code != 200:
-                logger.error(f"Failed to fetch file from S3: {response.status_code}")
-                return HttpResponse('Failed to fetch file from storage', status=500)
-            
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            if not user_business_profile:
-                logger.error(f"No business profile found for user {request.user.id}")
-                return HttpResponse('User business profile not found', status=500)
+            # Validate access based on user type
+        if is_investor:
+            # Investors MUST have both transaction_id and version parameters
+            if not version:
+                logger.warning(f"Investor user {request.user.id} attempted to access document {document_id} without required parameters: version={version}")
+                messages.error(request, 'Access denied. Investors must access documents through transactions with specific versions.')
                 
-            user_info = {
-                'name': f"{document.owner.first_name} {document.owner.last_name}",
-                'email': document.owner.email,
-                'company': user_business_profile.business_profile.company_name if user_business_profile else '',
-                'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
-                'ip': get_client_ip(request)
-            }
-            # Check if this is an Excel file and apply watermarking
-            file_content = response.content
-            watermarked_content = process_excel_with_watermark(file_content, user_info)
-            watermarked_url = None
-            watermark_success = True
-            watermark_error = None
-        elif view_as_pdf:
+                return redirect('home')
+                
+            # Validate that the transaction-version combination is valid for this document
+            transaction_links = get_document_transaction_links(document, document_id)
+            valid_access = False
+            for link in transaction_links:
+                if (str(link['version']) == str(version)):
+                    valid_access = True
+                    break
+                                
+                if not valid_access:
+                    logger.warning(f"Invalid transaction-version combination for investor user {request.user.id}: version={version} not found in transaction_links")
+                    messages.error(request, f'Invalid access parameters: version {version} not found for this document.')
+                    return redirect('home')
+                            
+            logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via version {version}")  
+            
+        
+        LogEntry.objects.create(
+                actor=request.user,
+                action=3,  # Access action
+                content_type=ContentType.objects.get_for_model(Document),
+                object_id=None,  # Convert UUID to string
+                object_repr=f"Downloaded document: {document.document_name}",
+                changes={
+                    'access_type': 'direct' if has_direct_access else 'business'
+                }
+            )
+        
+        # Check if user has access through a transaction
+        has_transaction_access = False
+        from core.models.transaction.transaction_document import TransactionDocument
+        from core.models.transaction.transaction_access import TransactionAccess
+        
+        # Get all transactions this document is part of
+        transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
+        
+        # Check if user has access to any of these transactions
+        if transactions:
+            # Check if user is the transaction owner
+            from core.models.transaction.transaction import Transaction
+            transaction_owner_access = Transaction.objects.filter(
+                id__in=transactions,
+                owner=request.user
+            ).exists()
+            
+            # Check if user has explicit download permission through TransactionAccess
+            transaction_explicit_access = False
+            # Get the user's business profile for transaction access check
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
+            if user_business_profile and user_business_profile.business_profile:
+                transaction_explicit_access = TransactionAccess.objects.filter(
+                    transaction_id__in=transactions,
+                    investor=user_business_profile.business_profile,
+                    can_download=True,
+                    invitation_accepted=True
+                ).exists()
+            
+            has_transaction_access = transaction_owner_access or transaction_explicit_access
+        
+        if not (has_direct_access or has_transaction_access):
+            raise PermissionDenied("You don't have permission to download this document")
+        
+        # Get the appropriate version
+        if version is not None:
+            document_version = document.versions.filter(version_number=version).first()
+            if not document_version:
+                return JsonResponse({'error': f'Version {version} not found'}, status=404)
+        else:
+            document_version = document.latest_version
+            if not document_version:
+                return JsonResponse({'error': 'No version available'}, status=404)
+        
+        # Generate pre-signed URL for download
+        success, result = generate_presigned_url(
+            document_version.document_path,
+            expiration=3600,  # 1 hour expiration
+            file_name=document.document_name,
+            content_disposition='attachment'  # Force download instead of display
+        )
+                
+        view_as_pdf = can_be_converted_to_pdf(document.document_type)
+        if success:          
+            if document.document_type == 'application/xlsx':
+                logger.info(f"Excel document {document_id} - generating secure absolute URL")
+                response = requests.get(result)
+            
+                if response.status_code != 200:
+                    logger.error(f"Failed to fetch file from S3: {response.status_code}")
+                    return HttpResponse('Failed to fetch file from storage', status=500)
+                
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                if not user_business_profile:
+                    logger.error(f"No business profile found for user {request.user.id}")
+                    return HttpResponse('User business profile not found', status=500)
                     
-            watermarked_content, watermarked_url, watermark_success, watermark_error = process_document_for_watermarking(document, document_version, request)        
-            if not watermark_success:
-                logger.error(f"Failed to process document {document_id} for watermarking: {watermark_error}")
-                raise Exception(f"Failed to process document for watermarking: {watermark_error}")
+                user_info = {
+                    'name': f"{document.owner.first_name} {document.owner.last_name}",
+                    'email': document.owner.email,
+                    'company': user_business_profile.business_profile.company_name if user_business_profile else '',
+                    'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
+                    'ip': get_client_ip(request)
+                }
+                # Check if this is an Excel file and apply watermarking
+                file_content = response.content
+                watermarked_content = process_excel_with_watermark(file_content, user_info)
+                watermarked_url = None
+                watermark_success = True
+                watermark_error = None
+            elif view_as_pdf:
+                        
+                watermarked_content, watermarked_url, watermark_success, watermark_error = process_document_for_watermarking(document, document_version, request)        
+                if not watermark_success:
+                    logger.error(f"Failed to process document {document_id} for watermarking: {watermark_error}")
+                    raise Exception(f"Failed to process document for watermarking: {watermark_error}")
 
-    if not success:
-        logger.error(f"Failed to generate download URL for document {document.id}: {result}")
-        return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
-    
-    # Check if this is an AJAX request
-    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        # Return JSON for AJAX requests
-        return JsonResponse({
-            'download_url': watermarked_url,
-            'filename': document.document_name
-        })
-    else:
-        # For direct requests, return the watermarked content
-        try:
-            filename = f"{document.document_name}"
-            content_type = determine_content_type(document)
-            if view_as_pdf:
-                if document.document_type == 'application/pdf':
-                    content_type = document.document_type
-                elif document.document_type.startswith('image/'):
-                    content_type = document.document_type
+        if not success:
+            logger.error(f"Failed to generate download URL for document {document.id}: {result}")
+            return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
+        
+        # Check if this is an AJAX request
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            # Return JSON for AJAX requests
+            return JsonResponse({
+                'download_url': watermarked_url,
+                'filename': document.document_name
+            })
+        else:
+            # For direct requests, return the watermarked content
+            try:
+                filename = f"{document.document_name}"
+                content_type = determine_content_type(document)
+                if view_as_pdf:
+                    if document.document_type == 'application/pdf':
+                        content_type = document.document_type
+                    elif document.document_type.startswith('image/'):
+                        content_type = document.document_type
+                    else:
+                        content_type = 'application/pdf'
+                        filename = f"{filename}.pdf"
+                    response = HttpResponse(watermarked_content, content_type=content_type)
+                    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                    return response
+                elif document.document_type == 'application/xlsx':
+                    response = HttpResponse(watermarked_content, content_type=content_type)
+                    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+                    return response
                 else:
-                    content_type = 'application/pdf'
-                    filename = f"{filename}.pdf"
-                response = HttpResponse(watermarked_content, content_type=content_type)
-                response['Content-Disposition'] = f'attachment; filename="{filename}"'
-                return response
-            elif document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
-                response = HttpResponse(watermarked_content, content_type=content_type)
-                response['Content-Disposition'] = f'attachment; filename="{filename}"'
-                return response
-            else:
-                return redirect(result)
-        except Exception as e:
-            logger.error(f"Error in direct download for document {document.id}: {str(e)}")
-            return JsonResponse({'error': f'Error processing document for download: {str(e)}'}, status=500)
+                    return redirect(result)
+            except Exception as e:
+                logger.error(f"Error in direct download for document {document.id}: {str(e)}")
+                return JsonResponse({'error': f'Error processing document for download: {str(e)}'}, status=500)
+    
+    except Exception as e:
+        logger.exception(f"Unexpected error in download_document for document {document_id}: {str(e)}")
+        messages.error(request, 'An error occurred while downloading the document. Please try again or contact support.')
+        return redirect('home')
 
 def determine_content_type(document):
     if document.document_type == 'application/pdf':
