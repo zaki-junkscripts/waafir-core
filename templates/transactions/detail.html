@@ -127,7 +127,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary" disabled id="inviteButton">Grant Access</button>
+                    <button type="submit" class="btn btn-primary" disabled id="grantAccessButton">Grant Access</button>
                 </div>
             </form>
         </div>
@@ -368,7 +368,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const investorSearch = document.getElementById('investorSearch');
     const investorResults = document.getElementById('investorResults');
     const selectedInvestors = document.getElementById('selectedInvestors');
-    const inviteButton = document.getElementById('inviteButton');
+    const grantAccessButton = document.getElementById('grantAccessButton');
     const selectedInvestorIds = new Set();
 
     // Handle investor search
@@ -446,7 +446,7 @@ document.addEventListener('DOMContentLoaded', function() {
             investorResults.classList.add('d-none');
             
             // Enable invite button if at least one investor is selected
-            inviteButton.disabled = selectedInvestorIds.size === 0;
+            grantAccessButton.disabled = selectedInvestorIds.size === 0;
         }
     });
 
@@ -463,7 +463,7 @@ document.addEventListener('DOMContentLoaded', function() {
             investorElement.remove();
             
             // Disable invite button if no investors selected
-            inviteButton.disabled = selectedInvestorIds.size === 0;
+            grantAccessButton.disabled = selectedInvestorIds.size === 0;
         }
     });
 
@@ -473,10 +473,10 @@ document.addEventListener('DOMContentLoaded', function() {
         e.preventDefault();
         
         // Show loading spinner
-        const inviteButton = document.getElementById('inviteButton');
-        const originalButtonText = inviteButton.innerHTML;
-        inviteButton.disabled = true;
-        inviteButton.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...`;
+        const grantAccessButton = document.getElementById('grantAccessButton');
+        const originalButtonText = grantAccessButton.innerHTML;
+        grantAccessButton.disabled = true;
+        grantAccessButton.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...`;
         
         const formData = {
             investor_ids: Array.from(selectedInvestorIds),
@@ -508,12 +508,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 // Close modal and reset form
                 const modal = bootstrap.Modal.getInstance(document.getElementById('inviteInvestorModal'));
+                const grantAccessButton = document.getElementById('grantAccessButton');
+                if (grantAccessButton) {
+                    grantAccessButton.disabled = true;
+                    grantAccessButton.innerHTML = 'Grant Access';
+                }
                 modal.hide();
                 
                 // Clear selected investors
                 selectedInvestors.innerHTML = '';
                 selectedInvestorIds.clear();
-                inviteButton.disabled = true;
+                grantAccessButton.disabled = true;
             } else {
                 throw new Error(data.error || 'Failed to grant access');
             }
@@ -532,8 +537,8 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             // Enable button again
-            inviteButton.disabled = false;
-            inviteButton.innerHTML = originalButtonText;
+            grantAccessButton.disabled = false;
+            grantAccessButton.innerHTML = originalButtonText;
         });
     });
     
@@ -621,6 +626,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const pendingInvitationsTable = investorManagementCard.querySelector('#pending-invitations table tbody');
         
         if (pendingInvitationsTable) {
+            // Add the new invitations to the table
             invitations.forEach(invitation => {
                 const newRow = document.createElement('tr');
                 newRow.innerHTML = `
@@ -680,11 +686,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 pendingInvitationsTable.appendChild(newRow);
             });
             
-            // Update the pending invitations count
+            // Update the pending invitations count - use a proper counter
             const pendingCount = investorManagementCard.querySelector('#pending-tab .badge');
             if (pendingCount) {
-                const currentCount = parseInt(pendingCount.textContent) || 0;
-                pendingCount.textContent = currentCount + invitations.length;
+                // For new tabs, the count is already set correctly in the template
+                // For existing tabs, increment the current count by the number of new invitations
+                if (!noInvestorsMessage || !noInvestorsMessage.querySelector('h6')?.textContent.includes('No Investors Yet')) {
+                    // This is an existing tab, increment the count
+                    const currentCount = parseInt(pendingCount.textContent) || 0;
+                    const newCount = currentCount + invitations.length;
+                    pendingCount.textContent = newCount;
+                }
+                // For new tabs, the count is already correct from the template
             }
             
             // If we just created the tabs, switch to the pending tab to show the new invitations
