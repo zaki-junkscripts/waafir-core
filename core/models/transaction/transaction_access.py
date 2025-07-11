@@ -511,3 +511,65 @@ class TransactionAccess(BaseModel):
             logger.info(f"Cleaned up {redundant_count} redundant custom permissions for TransactionAccess {self.id}")
         
         return redundant_count 
+
+    def send_invitation_email(self, shared_by):
+        """
+        Send the transaction access invitation email to the investor.
+        Args:
+            shared_by: User instance who is sending/resending the invitation
+        Returns:
+            True if email sent, False otherwise
+        """
+        from django.core.mail import send_mail
+        from django.conf import settings
+        from django.template.loader import render_to_string
+        from datetime import datetime
+        from core.utils.theme import get_theme_context
+        import logging
+        logger = logging.getLogger(__name__)
+
+        if not self.email:
+            logger.error(f"Cannot send invitation email: No email for TransactionAccess {self.id}")
+            return False
+
+        context = {
+            'transaction_name': str(self.transaction),
+            'shared_by': shared_by.get_full_name() or shared_by.email,
+            'company_name': self.transaction.startup.company_name,
+            'can_view': self.can_view,
+            'can_download': self.can_download,
+            'can_edit': self.can_edit,
+            'invitation_token': self.invitation_token,
+            'year': datetime.now().year,
+            **get_theme_context()
+        }
+
+        html_message = render_to_string('emails/transaction_access_notification.html', context)
+        plain_message = f"""
+Access granted to transaction: {self.transaction}
+
+{context['shared_by']} has granted you access to a transaction for {context['company_name']}.
+
+Access Permissions:
+{' - View transaction details' if self.can_view else ''}
+{' - Download transaction documents' if self.can_download else ''}
+{' -  Request new versions' if self.can_edit else ''}
+
+You can access this transaction from your dashboard.
+
+Best regards,
+The Waafir Team
+        """
+        try:
+            send_mail(
+                subject=f'Access granted to transaction: {self.transaction}',
+                message=plain_message,
+                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@waafir.com'),
+                recipient_list=[self.email],
+                html_message=html_message,
+                fail_silently=False
+            )
+            return True
+        except Exception as e:
+            logger.error(f"Failed to send invitation email for TransactionAccess {self.id}: {str(e)}")
+            return False 

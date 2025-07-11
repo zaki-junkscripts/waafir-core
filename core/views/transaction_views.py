@@ -1123,22 +1123,27 @@ The Waafir Team
         try:
             transaction = self.get_object()
             access = transaction.access_permissions.get(id=access_id)
-            
-            # Add email resending logic here
-            # For example:
-            # access.resend_invitation_email()
-            
+
+            # Actually send the invitation email
+            email_sent = access.send_invitation_email(request.user)
+
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.success(request, 'Invitation has been resent successfully.')
+                if email_sent:
+                    messages.success(request, 'Invitation has been resent successfully.')
+                else:
+                    messages.error(request, 'Failed to resend invitation. Please try again.')
                 return redirect('transaction-detail', pk=transaction.pk)
-            
-            return Response({'message': 'Invitation resent successfully'})
-            
+
+            if email_sent:
+                return Response({'message': 'Invitation resent successfully'})
+            else:
+                return Response({'error': 'Failed to resend invitation'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
         except (Transaction.DoesNotExist, TransactionAccess.DoesNotExist):
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'Unable to resend invitation. Please try again.')
                 return redirect('transaction-detail', pk=transaction.pk)
-            
+
             return Response(
                 {'error': 'Transaction or access permission not found'}, 
                 status=status.HTTP_404_NOT_FOUND
