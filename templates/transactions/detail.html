@@ -601,11 +601,11 @@ document.addEventListener('DOMContentLoaded', function() {
                             <table class="table align-middle mb-0">
                                 <thead class="table-light">
                                     <tr>
-                                        <th>Invited User</th>
-                                        <th>Company</th>
-                                        <th>Email</th>
-                                        <th>Sent At</th>
-                                        <th>Permissions</th>
+                                        <th>Investor</th>
+                                        <th>Contact</th>
+                                        <th>Invited By</th>
+                                        <th>Invited At</th>
+                                        <th>Status</th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>
@@ -632,53 +632,55 @@ document.addEventListener('DOMContentLoaded', function() {
                 newRow.innerHTML = `
                     <td>
                         <div class="d-flex align-items-center">
-                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                                <i class="bi bi-person" style="font-size: 18px;"></i>
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
+                                <i class="bi bi-person text-primary" style="font-size: 20px;"></i>
                             </div>
                             <div>
-                                <span class="fw-medium">Invited User</span>
-                                <small class="text-muted d-block">Pending Registration</small>
+                                <div class="fw-medium h6 mb-1">${invitation.company_name || 'Invited User'}</div>
+                                <small class="text-muted">${invitation.owner_name || 'Pending Registration'}</small>
                             </div>
                         </div>
                     </td>
                     <td>
-                        <span class="text-muted">Pending Registration</span>
-                    </td>
-                    <td>
-                        <span class="text-muted">${invitation.email}</span>
-                    </td>
-                    <td>${new Date().toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})}</td>
-                    <td>
-                        <div class="d-flex flex-column gap-1">
-                            <div class="permission-item ${invitation.can_view ? 'text-success' : 'text-muted'}">
-                                <i class="bi ${invitation.can_view ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
-                                View transaction details
-                            </div>
-                            <div class="permission-item ${invitation.can_edit ? 'text-success' : 'text-muted'}">
-                                <i class="bi ${invitation.can_edit ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
-                                Request new versions
-                            </div>
-                            <div class="permission-item ${invitation.can_download ? 'text-success' : 'text-muted'}">
-                                <i class="bi ${invitation.can_download ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i>
-                                Download documents
-                            </div>
+                        <div class="d-flex flex-column">
+                            <small class="text-muted">${invitation.email || ''}</small>
+                            ${invitation.phone ? `<small class="text-muted">${invitation.phone}</small>` : ''}
                         </div>
+                    </td>
+                    <td>
+                        <small class="text-muted">${invitation.invited_by || ''}</small>
+                    </td>
+                    <td>
+                        <small class="text-muted">${invitation.created_at ? invitation.created_at : (new Date().toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}))}</small>
+                    </td>
+                    <td>
+                        <span class="badge bg-warning text-dark">Pending</span>
                     </td>
                     <td>
                         <div class="d-flex gap-2">
-                            <form method="POST" action="/transactions/{{ transaction.id }}/resend-invitation/${invitation.access_id}/" class="d-inline">
-                                <input type="hidden" name="csrfmiddlewaretoken" value="${document.querySelector('[name=csrfmiddlewaretoken]').value}">
-                                <button type="submit" class="btn btn-sm btn-outline-primary rounded-3" title="Resend invitation">
-                                    <i class="bi bi-arrow-clockwise"></i>
-                                </button>
-                            </form>
-                            <button type="button" class="btn btn-sm btn-outline-danger rounded-3" 
-                                    data-bs-toggle="modal" data-bs-target="#cancelInvitationModal" 
+                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#resendInvitationModal"
                                     data-access-id="${invitation.access_id}"
-                                    data-invited-email="${invitation.email}"
-                                    data-invited-company="Pending Registration"
-                                    title="Cancel invitation">
-                                <i class="bi bi-x-circle"></i>
+                                    data-investor-id="${invitation.investor_id || ''}"
+                                    data-investor-name="${invitation.company_name || ''}"
+                                    data-investor-email="${invitation.email || ''}"
+                                    data-investor-company="${invitation.company_name || ''}"
+                                    title="Resend invitation to ${invitation.company_name || ''}">
+                                <i class="bi bi-envelope me-1"></i>
+                                Resend
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#revokeAccessModal"
+                                    data-access-id="${invitation.access_id}"
+                                    data-investor-id="${invitation.investor_id || ''}"
+                                    data-investor-name="${invitation.company_name || ''}"
+                                    data-investor-email="${invitation.email || ''}"
+                                    data-investor-company="${invitation.company_name || ''}"
+                                    title="Revoke invitation for ${invitation.company_name || ''}">
+                                <i class="bi bi-x-circle me-1"></i>
+                                Revoke
                             </button>
                         </div>
                     </td>

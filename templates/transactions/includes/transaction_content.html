@@ -691,90 +691,109 @@
                                     </tr>
                                 </thead>
                                 <tbody>
+                                    {% with has_accepted=False %}
                                     {% for access in transaction.access_permissions.all %}
                                         {% if access.invitation_accepted %}
+                                            {% if not has_accepted %}{% with has_accepted=True %}{% endwith %}{% endif %}
+                                            <tr>
+                                                <td>
+                                                    <div class="d-flex align-items-center">
+                                                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
+                                                            <i class="bi bi-person text-primary" style="font-size: 20px;"></i>
+                                                        </div>
+                                                        <div>
+                                                            <div class="fw-medium h6 mb-1">{{ access.investor.company_name }}</div>
+                                                            <small class="text-muted">{{ access.investor.owner.get_full_name }}</small>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <div class="d-flex flex-column">
+                                                        <small class="text-muted">{{ access.investor.owner.email }}</small>
+                                                        {% if access.investor.phone %}
+                                                        <small class="text-muted">{{ access.investor.phone }}</small>
+                                                        {% endif %}
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-primary">Investor</span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-success">Active</span>
+                                                </td>
+                                                <td>
+                                                    <div class="d-flex flex-column gap-1">
+                                                        <div class="permission-item {% if access.can_view %}text-success{% else %}text-muted{% endif %}">
+                                                            <i class="bi {% if access.can_view %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                            View transaction details
+                                                        </div>
+                                                        <div class="permission-item {% if access.can_edit %}text-success{% else %}text-muted{% endif %}">
+                                                            <i class="bi {% if access.can_edit %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                            Request new versions
+                                                        </div>
+                                                        <div class="permission-item {% if access.can_download %}text-success{% else %}text-muted{% endif %}">
+                                                            <i class="bi {% if access.can_download %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+                                                            Download documents
+                                                        </div>
+                                                        {% if access.has_custom_document_permissions %}
+                                                        <div class="mt-1">
+                                                            <span class="badge bg-warning text-dark small">Custom</span>
+                                                        </div>
+                                                        {% endif %}
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <div class="d-flex gap-2">
+                                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                                                data-bs-toggle="modal" 
+                                                                data-bs-target="#managePermissionsModal"
+                                                                data-access-id="{{ access.id }}"
+                                                                data-investor-id="{{ access.investor.id }}"
+                                                                data-investor-name="{{ access.investor.company_name }}"
+                                                                data-investor-email="{{ access.investor.owner.email }}"
+                                                                data-investor-company="{{ access.investor.company_name }}"
+                                                                data-can-download="{{ access.can_download|yesno:'true,false' }}"
+                                                                data-can-edit="{{ access.can_edit|yesno:'true,false' }}"
+                                                                title="Manage permissions for {{ access.investor.company_name }}">
+                                                            <i class="bi bi-shield-lock me-1"></i>
+                                                            Permissions
+                                                        </button>
+                                                        {% if transaction.status != 'COMPLETED' %}
+                                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                                data-bs-toggle="modal" 
+                                                                data-bs-target="#revokeAccessModal"
+                                                                data-access-id="{{ access.id }}"
+                                                                data-investor-id="{{ access.investor.id }}"
+                                                                data-investor-name="{{ access.investor.company_name }}"
+                                                                data-investor-email="{{ access.investor.owner.email }}"
+                                                                data-investor-company="{{ access.investor.company_name }}"
+                                                                title="Revoke access for {{ access.investor.company_name }}">
+                                                            <i class="bi bi-x-circle me-1"></i>
+                                                            Revoke
+                                                        </button>
+                                                        {% endif %}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        {% endif %}
+                                    {% endfor %}
+                                    {% if not has_accepted %}
                                         <tr>
-                                            <td>
-                                                <div class="d-flex align-items-center">
-                                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 50px; height: 50px;">
-                                                        <i class="bi bi-person text-primary" style="font-size: 20px;"></i>
+                                            <td colspan="6">
+                                                <div class="text-center py-5">
+                                                    <div class="mb-3">
+                                                        <i class="bi bi-person-plus text-muted" style="font-size: 48px;"></i>
                                                     </div>
-                                                    <div>
-                                                        <div class="fw-medium h6 mb-1">{{ access.investor.company_name }}</div>
-                                                        <small class="text-muted">{{ access.investor.owner.get_full_name }}</small>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <div class="d-flex flex-column">
-                                                    <small class="text-muted">{{ access.investor.owner.email }}</small>
-                                                    {% if access.investor.phone %}
-                                                    <small class="text-muted">{{ access.investor.phone }}</small>
-                                                    {% endif %}
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <span class="badge bg-primary">Investor</span>
-                                            </td>
-                                            <td>
-                                                <span class="badge bg-success">Active</span>
-                                            </td>
-                                            <td>
-                                                <div class="d-flex flex-column gap-1">
-                                                    <div class="permission-item {% if access.can_view %}text-success{% else %}text-muted{% endif %}">
-                                                        <i class="bi {% if access.can_view %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
-                                                        View transaction details
-                                                    </div>
-                                                    <div class="permission-item {% if access.can_edit %}text-success{% else %}text-muted{% endif %}">
-                                                        <i class="bi {% if access.can_edit %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
-                                                        Request new versions
-                                                    </div>
-                                                    <div class="permission-item {% if access.can_download %}text-success{% else %}text-muted{% endif %}">
-                                                        <i class="bi {% if access.can_download %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
-                                                        Download documents
-                                                    </div>
-                                                    {% if access.has_custom_document_permissions %}
-                                                    <div class="mt-1">
-                                                        <span class="badge bg-warning text-dark small">Custom</span>
-                                                    </div>
-                                                    {% endif %}
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <div class="d-flex gap-2">
-                                                    <button type="button" class="btn btn-sm btn-outline-primary"
-                                                            data-bs-toggle="modal" 
-                                                            data-bs-target="#managePermissionsModal"
-                                                            data-access-id="{{ access.id }}"
-                                                            data-investor-id="{{ access.investor.id }}"
-                                                            data-investor-name="{{ access.investor.company_name }}"
-                                                            data-investor-email="{{ access.investor.owner.email }}"
-                                                            data-investor-company="{{ access.investor.company_name }}"
-                                                            data-can-download="{{ access.can_download|yesno:'true,false' }}"
-                                                            data-can-edit="{{ access.can_edit|yesno:'true,false' }}"
-                                                            title="Manage permissions for {{ access.investor.company_name }}">
-                                                        <i class="bi bi-shield-lock me-1"></i>
-                                                        Permissions
+                                                    <h6 class="fw-semibold">No Active Investors</h6>
+                                                    <p class="text-muted mb-3">No investors have accepted invitations to this transaction yet. Start by inviting investors to give them access.</p>
+                                                    <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#inviteInvestorModal">
+                                                        <i class="bi bi-envelope-plus me-2"></i>Invite Investor
                                                     </button>
-                                                    {% if transaction.status != 'COMPLETED' %}
-                                                    <button type="button" class="btn btn-sm btn-outline-danger"
-                                                            data-bs-toggle="modal" 
-                                                            data-bs-target="#revokeAccessModal"
-                                                            data-access-id="{{ access.id }}"
-                                                            data-investor-id="{{ access.investor.id }}"
-                                                            data-investor-name="{{ access.investor.company_name }}"
-                                                            data-investor-email="{{ access.investor.owner.email }}"
-                                                            data-investor-company="{{ access.investor.company_name }}"
-                                                            title="Revoke access for {{ access.investor.company_name }}">
-                                                        <i class="bi bi-x-circle me-1"></i>
-                                                        Revoke
-                                                    </button>
-                                                    {% endif %}
                                                 </div>
                                             </td>
                                         </tr>
-                                        {% endif %}
-                                    {% endfor %}
+                                    {% endif %}
+                                    {% endwith %}
                                 </tbody>
                             </table>
                         </div>
