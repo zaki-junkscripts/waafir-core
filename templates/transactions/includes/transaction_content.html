@@ -874,7 +874,33 @@
                                             </td>
                                         </tr>
                                         {% endif %}
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="6">
+                                            <div class="text-center py-5">
+                                                <div class="mb-3">
+                                                    <i class="bi bi-people text-muted" style="font-size: 48px;"></i>
+                                                </div>
+                                                <h6 class="fw-semibold">No Investors Yet</h6>
+                                                <p class="text-muted mb-0">Click "Invite Investors" to add investors to this transaction.</p>
+                                                <button type="button" class="btn btn-primary mt-3" id="inviteButton" data-bs-toggle="modal" data-bs-target="#inviteInvestorModal">Invite Investors</button>
+                                            </div>
+                                        </td>
+                                    </tr>
                                     {% endfor %}
+                                    {% if transaction.access_permissions.all %}
+                                        <tr id="all-accepted-message" style="display: none;">
+                                            <td colspan="6">
+                                                <div class="text-center py-5">
+                                                    <div class="mb-3">
+                                                        <i class="bi bi-check-circle text-success" style="font-size: 48px;"></i>
+                                                    </div>
+                                                    <h6 class="fw-semibold">All Invitations Accepted</h6>
+                                                    <p class="text-muted mb-0">All investors have accepted their invitations.</p>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% endif %}
                                 </tbody>
                             </table>
                         </div>
@@ -1009,6 +1035,71 @@
             }
         `;
         document.head.appendChild(style);
+
+        // Function to check and update pending invitations message
+        function updatePendingInvitationsMessage() {
+            const pendingTable = document.querySelector('#pending-invitations tbody');
+            if (pendingTable) {
+                const pendingRows = pendingTable.querySelectorAll('tr:not(#all-accepted-message)');
+                const allAcceptedMessage = document.getElementById('all-accepted-message');
+                
+                if (pendingRows.length === 0 && allAcceptedMessage) {
+                    // No pending invitations found, show "all accepted" message
+                    allAcceptedMessage.style.display = 'table-row';
+                } else if (allAcceptedMessage) {
+                    // Pending invitations found, hide "all accepted" message
+                    allAcceptedMessage.style.display = 'none';
+                }
+            }
+        }
+
+        // Check for pending invitations and show appropriate message on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            updatePendingInvitationsMessage();
+        });
+
+        // Listen for invitation events
+        window.addEventListener('invitationAdded', function(event) {
+            setTimeout(updatePendingInvitationsMessage, 500); // Small delay to ensure DOM is updated
+        });
+
+        window.addEventListener('invitationRemoved', function(event) {
+            setTimeout(updatePendingInvitationsMessage, 500);
+        });
+
+        // Listen for modal close events (when invitation modals are closed)
+        document.addEventListener('hidden.bs.modal', function(event) {
+            if (event.target.id === 'inviteInvestorModal' || event.target.id === 'revokeAccessModal') {
+                setTimeout(updatePendingInvitationsMessage, 500);
+            }
+        });
+
+        // Listen for form submission events
+        document.addEventListener('submit', function(event) {
+            if (event.target.id === 'inviteInvestorForm') {
+                setTimeout(updatePendingInvitationsMessage, 1000); // Longer delay for form submission
+            }
+        });
+
+        // Use MutationObserver to watch for changes in the pending invitations table
+        document.addEventListener('DOMContentLoaded', function() {
+            const pendingTable = document.querySelector('#pending-invitations tbody');
+            if (pendingTable) {
+                const observer = new MutationObserver(function(mutations) {
+                    mutations.forEach(function(mutation) {
+                        if (mutation.type === 'childList') {
+                            // Table content changed, update the message
+                            setTimeout(updatePendingInvitationsMessage, 100);
+                        }
+                    });
+                });
+                
+                observer.observe(pendingTable, {
+                    childList: true,
+                    subtree: true
+                });
+            }
+        });
     </script>
 </div>
 
