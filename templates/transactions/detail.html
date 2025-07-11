@@ -506,6 +506,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     updateInvitationsList(data.invitations);
                 }
                 
+                // Dispatch event to update pending invitations message
+                window.dispatchEvent(new CustomEvent('invitationAdded', {
+                    detail: { invitations: data.invitations }
+                }));
+                
                 // Close modal and reset form
                 const modal = bootstrap.Modal.getInstance(document.getElementById('inviteInvestorModal'));
                 const grantAccessButton = document.getElementById('grantAccessButton');
@@ -541,6 +546,17 @@ document.addEventListener('DOMContentLoaded', function() {
             grantAccessButton.innerHTML = originalButtonText;
         });
     });
+
+    // Handle revoke access form submission
+    const revokeAccessForm = document.getElementById('revokeAccessForm');
+    if (revokeAccessForm) {
+        revokeAccessForm.addEventListener('submit', function(e) {
+            // Dispatch event before form submission
+            window.dispatchEvent(new CustomEvent('invitationRemoved', {
+                detail: { action: 'revoke' }
+            }));
+        });
+    }
     
     // Function to update invitations list in the UI
     function updateInvitationsList(invitations) {
