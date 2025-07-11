@@ -1332,6 +1332,48 @@
     </div>
 </div>
 
+<!-- Resend Invitation Modal -->
+<div class="modal fade" id="resendInvitationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-semibold text-primary">
+                    <i class="bi bi-envelope me-2"></i>Resend Invitation
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <div class="mb-3">
+                    <p class="mb-3">Are you sure you want to resend the invitation to this investor?</p>
+                    <div class="d-flex align-items-center p-3 bg-light rounded">
+                        <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
+                            <i class="bi bi-person text-primary" style="font-size: 18px;"></i>
+                        </div>
+                        <div>
+                            <span class="fw-medium" id="resendInvestorName"></span>
+                            <small class="text-muted d-block" id="resendInvestorEmail"></small>
+                            <small class="text-muted d-block" id="resendInvestorCompany"></small>
+                        </div>
+                    </div>
+                </div>
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    <strong>Note:</strong> A new invitation email will be sent to the investor's email address.
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light px-4 rounded-3" data-bs-dismiss="modal">Cancel</button>
+                <form method="POST" id="resendInvitationForm" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-primary px-4 rounded-3">
+                        <i class="bi bi-envelope me-1"></i>Resend Invitation
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Version Switcher Modal -->
 <div class="modal fade" id="versionSwitcherModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -2544,6 +2586,27 @@ document.addEventListener('DOMContentLoaded', function() {
             // Set form action URL
             const form = document.getElementById('revokeAccessForm');
             form.action = `{% url 'transaction-revoke-access' transaction.id 0 %}`.replace('0', accessId);
+        });
+    }
+
+    // Handle resend invitation modal
+    const resendInvitationModal = document.getElementById('resendInvitationModal');
+    if (resendInvitationModal) {
+        resendInvitationModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const accessId = button.getAttribute('data-access-id');
+            const investorName = button.getAttribute('data-investor-name');
+            const investorEmail = button.getAttribute('data-investor-email');
+            const investorCompany = button.getAttribute('data-investor-company');
+            
+            // Update modal content
+            document.getElementById('resendInvestorName').textContent = investorName || 'Invited User';
+            document.getElementById('resendInvestorEmail').textContent = investorEmail || '';
+            document.getElementById('resendInvestorCompany').textContent = investorCompany || '';
+            
+            // Set form action URL
+            const form = document.getElementById('resendInvitationForm');
+            form.action = `{% url 'transaction-resend-invitation' transaction.id 0 %}`.replace('0', accessId);
         });
     }
 
