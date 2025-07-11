@@ -322,15 +322,7 @@
                                                                 data-bs-target="#requestVersionModal"
                                                                 data-document-id="{{ doc.document.id }}"
                                                                 data-document-name="{{ doc.document.document_name }}">
-                                                            <i class="bi bi-arrow-repeat"></i>
-                                                            {% if doc_permissions.is_inherited == False or doc_permissions.inherited_from_type != 'transaction' %}
-                                                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success custom-permission-badge" 
-                                                                  data-bs-toggle="tooltip" 
-                                                                  data-bs-placement="top" 
-                                                                  title="Custom permissions applied">
-                                                                <i class="bi bi-asterisk mr-0"></i>
-                                                            </span>
-                                                            {% endif %}
+                                                            <i class="bi bi-arrow-repeat"></i>                                                            
                                                         </button>
                                                         {% endif %}
                                                     {% endwith %}
@@ -457,16 +449,7 @@
                                                                         data-bs-toggle="modal" 
                                                                         data-bs-target="#requestVersionModal"
                                                                         data-document-id="{{ doc.document.id }}"
-                                                                        data-document-name="{{ doc.document.document_name }}">
-                                                                    <i class="bi bi-arrow-repeat"></i>
-                                                                    {% if doc_permissions.is_inherited == False or doc_permissions.inherited_from_type != 'transaction' %}
-                                                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success custom-permission-badge" 
-                                                                          data-bs-toggle="tooltip" 
-                                                                          data-bs-placement="top" 
-                                                                          title="Custom permissions applied">
-                                                                        <i class="bi bi-asterisk mr-0"></i>
-                                                                    </span>
-                                                                    {% endif %}
+                                                                        data-document-name="{{ doc.document.document_name }}">                                                                    <i class="bi bi-arrow-repeat"></i>
                                                                 </button>
                                                                 {% endif %}
                                                             {% endwith %}
