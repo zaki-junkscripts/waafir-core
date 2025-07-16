@@ -89,7 +89,6 @@ def generate_presigned_upload_url(object_key, content_type, expiration=3600):
         tuple: (bool, str) - (Success status, Pre-signed URL or error message)
     """
     try:
-        logger.info(f"Generating presigned upload URL for object_key: {object_key}, content_type: {content_type}")
         s3_client = get_s3_client()
         url = s3_client.generate_presigned_url(
             'put_object',
@@ -103,13 +102,11 @@ def generate_presigned_upload_url(object_key, content_type, expiration=3600):
         
         # Ensure the URL includes the region
         if not settings.AWS_S3_REGION_NAME in url:
-            logger.info(f"Adding region {settings.AWS_S3_REGION_NAME} to presigned URL")
             url = url.replace(
                 f"{settings.AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com",
                 f"{settings.AWS_STORAGE_BUCKET_NAME}.s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com"
             )
         
-        logger.info(f"Generated presigned upload URL: {url}")
         return True, url
     except Exception as e:
         logger.error(f"Error generating pre-signed upload URL: {str(e)}")
@@ -233,7 +230,6 @@ def get_presigned_document_url(url):
         str: Presigned URL for the document
     """
     try:
-        logger.info(f"[get_presigned_document_url] Incoming url: {url}")
         file_extension = os.path.splitext(url)[1].lower()
         content_type = 'application/octet-stream'  # Default
         
@@ -269,7 +265,6 @@ def get_presigned_document_url(url):
                 return url
         else:
             object_key = url
-        logger.info(f"[get_presigned_document_url] Computed object_key: {object_key}")
         s3_client = get_s3_client()
         filename = os.path.basename(object_key)
         url = s3_client.generate_presigned_url(
@@ -282,7 +277,6 @@ def get_presigned_document_url(url):
             },
             ExpiresIn=3600  # 1 hour
         )
-        logger.info(f"[get_presigned_document_url] Generated presigned URL: {url}")
         return url
         
     except Exception as e:

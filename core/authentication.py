@@ -21,7 +21,6 @@ class EmailAuthenticationBackend(ModelBackend):
             
             # Check if the password is correct
             if user.check_password(password):
-                logger.info(f"Authentication successful for email: {username}")
                 return user
             else:
                 logger.warning(f"Authentication failed - incorrect password for email: {username}")

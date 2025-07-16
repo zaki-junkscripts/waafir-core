@@ -7,21 +7,6 @@ let uploadSource = 'direct'; // 'direct' or 'dragdrop'
 let dragCounter = 0; // Track drag enter/leave events
 let isDraggingFiles = false;
 
-// Utility function to get cookie value
-function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== "") {
-        const cookies = document.cookie.split(";");
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === name + "=") {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
-        }
-    }
-    return cookieValue;
-}
 // Helper functions
 function generateUniqueId() {
     return Date.now() + '-' + Math.random().toString(36).substr(2, 9);
@@ -324,9 +309,7 @@ function createTopLevelFolderWithCallback(folderName, files, onComplete) {
     
     if (folderIdMatch && folderIdMatch[1]) {
         parentFolderId = folderIdMatch[1];
-    } else {
-        showNotification("No parent folder ID found - creating at root level", "error");
-    }
+    } 
     
     // Prepare data for folder creation
     const data = {
@@ -336,9 +319,7 @@ function createTopLevelFolderWithCallback(folderName, files, onComplete) {
     // Add parent folder ID if we have one
     if (parentFolderId) {
         data.folder_id = parentFolderId;
-    } else {
-        showNotification("Creating folder at root level", "error");
-    }
+    } 
     
 
     // Handle failed folder creation
@@ -382,9 +363,7 @@ function createTopLevelFolder(folderName, files) {
     
     if (folderIdMatch && folderIdMatch[1]) {
         parentFolderId = folderIdMatch[1];
-    } else {
-       showNotification("No parent folder ID found - creating at root level", "error");
-    }
+    } 
     
     // Show upload progress
     $('#upload-progress-container').removeClass('d-none');
@@ -718,9 +697,7 @@ function uploadFilesDirectly(files) {
     if (folderIdMatch && folderIdMatch[1]) {
         const parentFolderId = folderIdMatch[1];
         formData.append('parent_folder_id', parentFolderId);
-    } else {
-        showNotification("No parent folder ID found, uploading to root", "error");
-    }
+    } 
 
     // Show upload progress container
     $('#upload-progress-container').removeClass('d-none');

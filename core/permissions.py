@@ -131,8 +131,6 @@ def is_startup_owner_or_editor(user, request=None):
         return False
         
     try:
-        logger.info(f"bbb  ============ User: {user}")
-        
         # Get the active business profile ID from session if request is provided
         active_profile_id = None
         if request and hasattr(request, 'session'):

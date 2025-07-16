@@ -19,14 +19,10 @@ def validate_website_domain(value):
     logger = logging.getLogger(__name__)
     
     if not value:
-        logger.debug(f"Empty URL value provided")
         return
-        
-    logger.info(f"Validating website domain: {value}")
-        
+            
     # First check for invalid characters before the protocol
     if not re.match(r'^https?://', value, re.IGNORECASE):
-        logger.warning(f"Invalid URL protocol: {value}")
         raise ValidationError('URL must start with http:// or https://')
         
     # Extract domain from URL (handle port numbers)
@@ -78,8 +74,6 @@ def validate_website_domain(value):
         if part.startswith('-') or part.endswith('-'):
             logger.warning(f"Invalid domain part with hyphen: {part}")
             raise ValidationError('Domain parts cannot start or end with hyphens')
-            
-    logger.info(f"Website domain validation successful: {value}")
 
 
 def validate_founded_date(value):

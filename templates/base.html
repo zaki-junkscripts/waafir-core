@@ -37,12 +37,20 @@
 	<!-- Custom CSS -->
 	<link rel="stylesheet" href="{% static 'assets/css/transactions.css' %}" />
 	<link rel="stylesheet" href="{% static 'assets/css/custom.css' %}" />
-
-	<!-- PDF.js -->
+	
+	<script src="{% static 'assets/js/jquery.min.js' %}"></script>
+	
+	<!-- PDF.js - Load as modules in the correct order -->
 	<script src="{% static 'pdfjs/build/pdf.mjs' %}" type="module"></script>
 	<script src="{% static 'pdfjs/build/pdf.worker.mjs' %}" type="module"></script>
-	<script src="{% static 'assets/js/dataroom/pdfjs-init.js' %}" type="module"></script>
+	<!-- Wait for PDF.js to load before initializing -->
+	<script type="module">
+		import * as pdfjsLib from "{% static 'pdfjs/build/pdf.mjs' %}";
+		window.pdfjsLib = pdfjsLib;
+		pdfjsLib.GlobalWorkerOptions.workerSrc = "{% static 'pdfjs/build/pdf.worker.mjs' %}";
+	</script>
 	<script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
+	<script src="{% static 'assets/js/dataroom/main.js' %}"></script>
 
 	{% block extra_head %}{% endblock %}
 	<title>{% block title %}Waafir{% endblock %}</title>
@@ -81,7 +89,6 @@
 	<!--end switcher-->
 	
 	<!-- Core JavaScript -->
-	<script src="{% static 'assets/js/jquery.min.js' %}"></script>
 	<script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/simplebar/js/simplebar.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/metismenu/js/metisMenu.min.js' %}"></script>
@@ -116,13 +123,7 @@
 	<!--app JS-->
 	<script src="{% static 'assets/js/app.js' %}"></script>
 	<script src="{% static 'assets/js/base-ui.js' %}"></script>
-	
-	<!-- PDF.js -->
-	<script src="{% static 'pdfjs/build/pdf.mjs' %}" type="module"></script>
-	<script src="{% static 'pdfjs/build/pdf.worker.mjs' %}" type="module"></script>
-	<script src="{% static 'assets/js/dataroom/pdfjs-init.js' %}" type="module"></script>
-	<script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
-	
+
     {% block extra_js %}{% endblock %}
     {% include 'partials/footer.html' %}
     {% include "includes/toasts.html" %}

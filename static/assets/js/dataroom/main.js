@@ -1,5 +1,6 @@
 // Utility function to get cookie value
 function getCookie(name) {
+  console.log("getCookie defined in main.js", name);
   let cookieValue = null;
   if (document.cookie && document.cookie !== "") {
     const cookies = document.cookie.split(";");
@@ -13,26 +14,6 @@ function getCookie(name) {
   }
   return cookieValue;
 }
-
-// Utility functions
-  function showNotification(message, type = "error") {
-    const $toast = $("#notification-toast");
-    const $toastMessage = $("#toast-message");
-    const toastInstance = new bootstrap.Toast($toast[0]);
-
-    $toastMessage.text(message);
-
-    $toast.removeClass("bg-danger bg-success bg-warning text-white");
-    if (type === "error") {
-      $toast.addClass("bg-danger text-white");
-    } else if (type === "success") {
-      $toast.addClass("bg-success text-white");
-    } else if (type === "warning") {
-      $toast.addClass("bg-warning");
-    }
-
-    toastInstance.show();
-  }
 
 // Handle favorite toggling
 window.toggleFavorite = function (documentId) {
@@ -1026,7 +1007,7 @@ $(function () {
 
   // Version handling functions - only define if not already defined in shared.js
   if (!window.showVersionHistory) {
-    
+    console.log("showVersionHistory defined in main.js");
     window.showVersionHistory = function (documentId) {
       state.currentDocumentId = documentId;
       
@@ -1109,175 +1090,9 @@ $(function () {
     };
   }
 
-  if (!window.hideVersionHistory) {
-    window.hideVersionHistory = function () {
-      const modal = bootstrap.Modal.getInstance("#version-history-modal");
-      if (modal) {
-        modal.hide();
-        state.currentDocumentId = null;
-      }
-    };
-  }
-
-  let currentFile = null;
-
-  if (!window.showVersionDescriptionModal) {
-    window.showVersionDescriptionModal = function (file) {
-      state.versionFileToUpload = file;
-      updateFileDisplay();
-
-      const modal = new bootstrap.Modal("#version-description-modal");
-      modal.show();
-    };
-  }
-
-  function updateFileDisplay() {
-    const file = state.versionFileToUpload;
-    const $fileInfo = $("#file-info-container");
-    const $noFile = $("#no-file-container");
-    const $uploadBtn = $("#upload-version-btn");
-
-    if (file) {
-      // Show file info, hide no file message
-      $fileInfo.removeClass("d-none");
-      $noFile.addClass("d-none");
-      $uploadBtn.prop("disabled", false);
-
-      // Update file information display
-      $("#selected-file-name").text(file.name);
-      $("#selected-file-type").text(file.type || "Unknown type");
-
-      // Update icon based on file type
-      const $icon = $("#file-type-icon");
-      $icon.removeClass().addClass("bi");
-      if (file.type.startsWith("image/")) {
-        $icon.addClass("bi-file-image text-primary");
-      } else if (file.type === "application/pdf") {
-        $icon.addClass("bi-file-pdf text-danger");
-      } else if (file.type.includes("word")) {
-        $icon.addClass("bi-file-word text-primary");
-      } else if (
-        file.type.includes("excel") ||
-        file.type.includes("spreadsheet")
-      ) {
-        $icon.addClass("bi-file-excel text-success");
-      } else if (
-        file.type.includes("presentation") ||
-        file.type.includes("powerpoint")
-      ) {
-        $icon.addClass("bi-file-ppt text-warning");
-      } else {
-        $icon.addClass("bi-file-earmark text-primary");
-      }
-    } else {
-      // Show no file message, hide file info
-      $fileInfo.addClass("d-none");
-      $noFile.removeClass("d-none");
-      $uploadBtn.prop("disabled", true);
-    }
-
-    // Clear any previous error
-    $("#version-upload-error")
-      .addClass("d-none")
-      .find(".error-message")
-      .text("");
-
-    // Clear previous description
-    $("#version-description").val("");
-  }
-
-  window.changeVersionFile = function () {
-    // Create a temporary file input
-    const input = document.createElement("input");
-    input.type = "file";
-    input.onchange = function () {
-      if (this.files && this.files[0]) {
-        state.versionFileToUpload = this.files[0];
-        updateFileDisplay();
-      }
-    };
-    input.click();
-  };
-
-  window.removeVersionFile = function () {
-    state.versionFileToUpload = null;
-    updateFileDisplay();
-  };
-
-  window.proceedWithVersionUpload = function () {
-    if (!state.versionFileToUpload || !state.currentDocumentId) {
-      showNotification("No file selected for upload");
-      return;
-    }
-
-    const description = $("#version-description").val().trim();
-    const formData = new FormData();
-    formData.append("file", state.versionFileToUpload);
-    formData.append("description", description);
-
-    // Disable upload button while processing
-    $("#upload-version-btn").prop("disabled", true);
-
-    $.ajax({
-      url: `/dataroom/document/${state.currentDocumentId}/upload-version/`,
-      method: "POST",
-      headers: {
-        "X-CSRFToken": getCookie("csrftoken"),
-      },
-      data: formData,
-      processData: false,
-      contentType: false,
-      success: function (data) {
-        if (data.error) {
-          // Show error in the modal
-          $("#version-upload-error")
-            .removeClass("d-none")
-            .find(".error-message")
-            .text(data.error);
-          // Re-enable upload button on error
-          $("#upload-version-btn").prop("disabled", false);
-        } else {
-          showNotification("New version uploaded successfully!", "success");
-          
-          // Update storage information in header
-          updateStorageConfig();
-          
-          const modal = bootstrap.Modal.getInstance(
-            "#version-description-modal"
-          );
-          if (modal) modal.hide();
-          setTimeout(() => location.reload(), 1000);
-        }
-      },
-      error: function (xhr) {
-        const errorMessage =
-          xhr.responseJSON?.error || "Failed to upload new version";
-        // Show error in the modal
-        $("#version-upload-error")
-          .removeClass("d-none")
-          .find(".error-message")
-          .text(errorMessage);
-        // Re-enable upload button on error
-        $("#upload-version-btn").prop("disabled", false);
-      },
-      complete: function () {
-        if (!$("#version-upload-error").hasClass("d-none")) {
-          return; // Don't clear form if there's an error
-        }
-        state.versionFileToUpload = null;
-        $("#version-description").val("");
-        $("#version-upload").val("");
-      },
-    });
-  };
-
   // Document operations
   window.downloadDocument = function (documentId, version) {
     window.location.href = `/dataroom/document/${documentId}/download/${version}`;
-  };
-
-  window.downloadVersion = function (versionId) {
-    window.location.href = `/dataroom/version/${versionId}/download/`;
   };
 
   // Show rename modal

@@ -14,60 +14,6 @@ window.state = {
     versionToUnarchive: null // Track the version being unarchived
 };
 
-/**
- * Get CSRF token from cookies
- * @returns {string} CSRF token value
- */
-function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
-        }
-    }
-    return cookieValue;
-}
-
-/**
- * Show notification toast
- * @param {string} message - Message to display
- * @param {string} type - Type of notification (success or error)
- */
-function showNotification(message, type = 'error') {
-    const toast = $('#notification-toast');
-    const toastBody = toast.find('.toast-body');
-    
-    // Update toast content
-    $('#toast-message').text(message);
-    
-    // Update header styling
-    const toastHeader = toast.find('.toast-header');
-    if (type === 'success') {
-        toastHeader.removeClass('bg-danger text-white').addClass('bg-success text-white');
-        toastHeader.find('strong').text('Success');
-        toastBody.removeClass('bg-danger-subtle').addClass('bg-success-subtle');
-        toastBody.find('i').removeClass('bi-exclamation-circle text-danger')
-            .addClass('bi-check-circle text-success');
-    } else {
-        toastHeader.removeClass('bg-success text-white').addClass('bg-danger text-white');
-        toastHeader.find('strong').text('Error');
-        toastBody.removeClass('bg-success-subtle').addClass('bg-danger-subtle');
-        toastBody.find('i').removeClass('bi-check-circle text-success')
-            .addClass('bi-exclamation-circle text-danger');
-    }
-    
-    // Show the toast with longer duration for errors
-    const bsToast = new bootstrap.Toast(toast, {
-        autohide: type === 'success',
-        delay: type === 'success' ? 3000 : 5000 
-    });
-    bsToast.show();
-}
 
 /**
  * Show unarchive confirmation modal

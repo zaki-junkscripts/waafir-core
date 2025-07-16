@@ -52,11 +52,9 @@ def onboarding_step_one(request):
     
     # Redirect if user has already completed this step
     if request.user.has_business_profile:
-        logger.info(f"User {request.user.email} already has business profile, redirecting to {request.user.current_onboarding_url}")
         return redirect(request.user.current_onboarding_url)
     
     if request.method == 'POST':
-        logger.info("Processing step one form submission")
         company_name = request.POST.get('company_name')
         address = request.POST.get('address')
         website = request.POST.get('website')
@@ -66,15 +64,10 @@ def onboarding_step_one(request):
         founded_date = request.POST.get('founded_date')
         user_type = request.POST.get('user_profile_type')
         
-        logger.info(f"Form data received: company_name={company_name}, address={address}, website={website}, "
-                   f"business_segment={business_segment}, countries_operated={countries_operated}, "
-                   f"team_size={team_size}, founded_date={founded_date}, "
-                   f"user_type={user_type}")
-        
         # Basic validation
         if not all([company_name, address, website, business_segment, countries_operated, 
                    team_size, founded_date, user_type]):
-            logger.warning("Missing required fields")
+            logger.error("Missing required fields")
             messages.error(request, 'All fields are required.')
             return render(request, 'onboarding/step_one.html')
         
@@ -84,9 +77,8 @@ def onboarding_step_one(request):
             BusinessProfile.UserProfileType.STARTUP.value
         }
         
-        logger.info(f"Valid user types: {valid_types}")
         if user_type not in valid_types:
-            logger.warning(f"Invalid user type: {user_type}")
+            logger.error(f"Invalid user type: {user_type}")
             messages.error(request, 'Invalid user type selected.')
             return render(request, 'onboarding/step_one.html')
         
@@ -108,7 +100,6 @@ def onboarding_step_one(request):
                 messages.error(request, 'Founded date cannot be in the future.')
                 return render(request, 'onboarding/step_one.html')
             
-            logger.info("Creating business profile")
             # Create business profile
             business_profile = BusinessProfile.objects.create(
                 owner=request.user,  # Only use owner, not user
@@ -122,24 +113,19 @@ def onboarding_step_one(request):
                 user_profile_type=user_type
             )
 
-            logger.info(f"Business profile created with ID: {business_profile.id}")
-
             # Create UserBusinessProfile for owner
             UserBusinessProfile.objects.create(
                 user=request.user,
                 business_profile=business_profile,
                 role=UserBusinessProfile.UserRole.OWNER
             )
-            logger.info("Created UserBusinessProfile with owner role")
 
             # Create dataroom for the business profile
             dataroom = Dataroom.objects.create(
                 name=f"{company_name}'s Dataroom",
                 business_profile=business_profile
             )
-            logger.info(f"Dataroom created with ID: {dataroom.id}")
             
-            logger.info("Redirecting to step two")
             return redirect('onboarding_step_two')
             
         except (ValueError, TypeError) as e:
@@ -153,7 +139,6 @@ def onboarding_step_one(request):
     
     # Get list of countries with their codes and names
     try:
-        logger.info("Attempting to get countries from pycountry")
         countries = []
         for country in pycountry.countries:
             try:
@@ -165,9 +150,6 @@ def onboarding_step_one(request):
         # Sort by country name
         countries.sort(key=lambda x: x[1])
         
-        # Log the countries list for debugging
-        logger.info(f"Number of countries after processing: {len(countries)}")
-        logger.info(f"First few processed countries: {countries[:5]}")
     except Exception as e:
         logger.error(f"Error getting countries: {str(e)}", exc_info=True)
         countries = []
@@ -190,29 +172,24 @@ def onboarding_step_two(request):
     if request.user.nda_signed:
         # If user is joining a company, redirect back to join process
         if request.session.get('pending_company_join'):
-            logger.info(f"User {request.user.email} has signed NDA, redirecting to join company")
             request.session['pending_company_join'] = False  # Clear the pending flag
             return redirect('join_company')
         # For regular users, continue to KYC/AML
         return redirect('onboarding_step_three')
     
     if request.method == 'POST':
-        logger.info(f"Processing NDA acceptance for user {request.user.email}")
         accept_nda = request.POST.get('accept_nda') == 'true'
         
         if accept_nda:
-            logger.info(f"User {request.user.email} accepted Terms of Use")
             request.user.nda_signed = True
             request.user.save()
             
             # If user is joining a company, redirect back to join process
             if request.session.get('pending_company_join'):
-                logger.info(f"User {request.user.email} accepted Terms of Use, redirecting to join company")
                 request.session['pending_company_join'] = False  # Clear the pending flag
                 return redirect('join_company')
             
             # For regular users, continue to KYC/AML
-            logger.info(f"User {request.user.email} proceeding to step three")
             return redirect('onboarding_step_three')
         else:
             logger.warning(f"User {request.user.email} did not accept Terms of Use")
@@ -482,11 +459,9 @@ def onboarding_step_three(request):
 def company_choice_view(request):
     """View for choosing between joining an existing company or creating a new one"""
     logger = logging.getLogger(__name__)
-    logger.info("Entering company_choice_view")
     
     # If no invitation info in session, redirect to regular onboarding
     invitation_info = request.session.get('invitation_info')
-    logger.info(f"Invitation info from session: {invitation_info}")
     
     if not invitation_info:
         logger.warning("No invitation info found in session")
@@ -495,7 +470,6 @@ def company_choice_view(request):
 
     # Check if the invitation is valid
     try:
-        logger.info(f"Checking invitation with token: {invitation_info.get('token')}")
         access = DocumentAccess.objects.filter(
             invitation_token=invitation_info['token'],
             email=request.user.email,
@@ -527,7 +501,6 @@ def company_choice_view(request):
             'invited_by': access.granted_by.get_full_name() or access.granted_by.email
         })
         request.session['invitation_info'] = invitation_info
-        logger.info(f"Successfully validated invitation for company {business_profile.company_name}")
         
     except Exception as e:
         logger.error(f"Error in company choice view: {str(e)}", exc_info=True)
@@ -536,7 +509,6 @@ def company_choice_view(request):
             del request.session['invitation_info']
         return redirect('onboarding_step_one')
 
-    logger.info("Rendering company choice template")
     return render(request, 'onboarding/company_choice.html', {
         'invitation_info': invitation_info
     })
@@ -556,7 +528,6 @@ def join_company_view(request):
 
     try:
         with transaction.atomic():
-            logger.info(f"Processing invitation with token: {invitation_info.get('token')}")
             
             # Get the access permission
             access = DocumentAccess.objects.filter(
@@ -608,7 +579,6 @@ def join_company_view(request):
             ).exists()
             
             if already_member:
-                logger.info(f"User {request.user.email} is already a member of company {business_profile.company_name}")
                 # Clean up session data
                 if 'invitation_info' in request.session:
                     del request.session['invitation_info']
@@ -620,7 +590,6 @@ def join_company_view(request):
             # Mark NDA as signed for invited users
             request.user.nda_signed = True
             request.user.save()
-            logger.info(f"Marked NDA as signed for invited user {request.user.email}")
 
             # Update all access permissions for this email
             DocumentAccess.objects.filter(
@@ -638,7 +607,6 @@ def join_company_view(request):
                     business_profile=business_profile,
                     role=UserBusinessProfile.UserRole.VIEWER
                 )
-                logger.info(f"Added user {request.user.email} as viewer to business profile {business_profile.id}")
             except Exception as e:
                 logger.warning(f"Failed to create UserBusinessProfile: {str(e)}")
                 # If it fails due to duplicate, just proceed
@@ -648,7 +616,6 @@ def join_company_view(request):
             # Mark onboarding as completed for invited users
             request.user.is_onboarding_completed = True
             request.user.save()
-            logger.info(f"Marked onboarding as completed for invited user {request.user.email}")
 
             # Clean up session data
             if 'invitation_info' in request.session:
@@ -699,7 +666,6 @@ def join_company_with_nda(request):
             ).exists()
             
             if already_member:
-                logger.info(f"User {request.user.email} is already a member of the company")
                 # Clean up session data
                 if 'invitation_info' in request.session:
                     del request.session['invitation_info']
@@ -727,7 +693,6 @@ def join_company_with_nda(request):
         ).exists()
         
         if already_member:
-            logger.info(f"User {request.user.email} is already a member of company {business_profile.company_name}")
             # Clean up session data
             if 'invitation_info' in request.session:
                 del request.session['invitation_info']
@@ -787,9 +752,7 @@ logger = logging.getLogger(__name__)
 def get_presigned_url(request):
     """Generate a presigned URL for direct S3 upload"""
     try:
-        logger.info('Received request for presigned upload URL')
         data = json.loads(request.body)
-        logger.info(f'Request data: {data}')
         file_name = data.get('fileName')
         file_type = data.get('fileType')
         content_type = data.get('contentType')
@@ -812,14 +775,12 @@ def get_presigned_url(request):
         # Create folder structure: profile_type-uuid/onboarding/document_type/filename
         # Convert business_profile.id to string since it's a UUID
         object_key = f"{business_profile.user_profile_type}-{str(business_profile.id)}/onboarding/{unique_filename}"
-        logger.info(f'Generated S3 object key: {object_key}')
         
         success, presigned_url = generate_presigned_upload_url(object_key, content_type)
         if not success:
             logger.error(f'Failed to generate presigned upload URL: {presigned_url}')
             return JsonResponse({'error': presigned_url}, status=400)
         
-        logger.info(f'Generated presigned upload URL: {presigned_url}')
         return JsonResponse({
             'uploadUrl': presigned_url,
             'fileKey': object_key

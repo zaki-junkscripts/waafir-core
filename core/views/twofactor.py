@@ -59,11 +59,6 @@ def send_otp_email(user, otp_code):
             fail_silently=False
         )
 
-        if result == 1:
-            logger.info("✓ Email sent successfully!")
-        else:
-            logger.error(f"✗ Email sending failed. Result: {result}")
-
     except Exception as e:
         logger.error(f"Error sending OTP email: {str(e)}")
         raise

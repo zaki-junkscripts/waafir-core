@@ -5,8 +5,6 @@ from .views import (
     auth,
     onboarding,
     twofactor,
-    password_reset,
-    dataroom,
     user_management,
     user_profile,
     investor_dashboard
@@ -39,12 +37,7 @@ from .views.document_version_request_views import (
     upload_new_version_for_request,
 )
 from . import views
-from django.http import HttpResponse
-from django.views.decorators.csrf import csrf_exempt, csrf_protect
-from django.utils.decorators import method_decorator
-from django.middleware import csrf
-from django.middleware.csrf import get_token
-from .views import dataroom_admin_views
+from django.views.decorators.csrf import csrf_protect
 from django.contrib.auth.decorators import login_required
 
 # API Router

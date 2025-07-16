@@ -34,15 +34,6 @@ class OnboardingMiddleware:
         if request.path.startswith('/admin/') and not (request.user.is_staff or request.user.is_superuser):
             messages.error(request, 'You do not have permission to access the admin area.')
             return redirect('home')
-            
-        # URLs that are part of the onboarding process
-        onboarding_urls = [
-            'onboarding_step_one',
-            'onboarding_step_two',
-            'onboarding_step_three',  # Keep this as an accessible URL but not mandatory
-            'company_choice',
-            'join_company'
-        ]
         
         # Always allow KYC/AML step, even if onboarding is completed
         # This enables users to complete their profile later
@@ -59,16 +50,13 @@ class OnboardingMiddleware:
             
         # If user has an invitation, handle the invitation flow
         if request.session.get('invitation_info'):
-            self.logger.info(f"User has invitation info in session, current URL: {current_url}")
             invitation_urls = ['company_choice', 'join_company', 'two_factor_verification']
             
             # If on company choice page or joining company, allow
             if current_url in invitation_urls:
-                self.logger.info(f"Allowing access to invitation-related page: {current_url}")
                 return self.get_response(request)
                 
             # For any other page, redirect to company choice
-            self.logger.info(f"Redirecting to company choice from: {current_url}")
             return redirect('company_choice')
             
         # Check the current onboarding step from user model
@@ -76,10 +64,8 @@ class OnboardingMiddleware:
         
         # Enforce step progression
         if current_step == 'step_one' and current_url != 'onboarding_step_one':
-            self.logger.info(f"Redirecting to onboarding step one from: {current_url}")
             return redirect('onboarding_step_one')
         elif current_step == 'step_two' and current_url != 'onboarding_step_two':
-            self.logger.info(f"Redirecting to onboarding step two from: {current_url}")
             return redirect('onboarding_step_two')
         
         return self.get_response(request)

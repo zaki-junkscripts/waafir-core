@@ -73,7 +73,6 @@ class CustomUser(AbstractUser):
             self.nda_signed
         )
         if self.is_onboarding_completed != was_completed:
-            logger.info(f"User {self.email} onboarding status changed to: {self.is_onboarding_completed}")
             self.save(update_fields=['is_onboarding_completed', 'updated_at'])
         return self.is_onboarding_completed
 

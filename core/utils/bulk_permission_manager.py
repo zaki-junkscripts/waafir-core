@@ -100,8 +100,6 @@ class BulkPermissionManager:
         if not document_ids or not permissions:
             return {'success': False, 'error': 'No documents or permissions provided'}
         
-        logger.info(f"Setting bulk permissions for {len(document_ids)} documents")
-        
         try:
             with transaction.atomic():
                 # Process in batches to avoid memory issues
@@ -245,9 +243,6 @@ class BulkPermissionManager:
             # Get all descendants
             descendant_ids = folder.get_descendant_ids()
             
-            logger.info(f"Cascading permissions for folder {folder_id} with {len(descendant_ids)} descendants")
-            logger.info(f"Permissions to apply: {permissions}")
-            
             with transaction.atomic():
                 # STEP 1: Create/update folder permission record
                 folder_perm, created = TransactionInvestorDocumentPermission.objects.get_or_create(
@@ -283,11 +278,6 @@ class BulkPermissionManager:
                         document_id__in=descendant_ids
                     ).delete()[0]
                     
-                    logger.info(f"Removed {deleted_count} descendant permission overrides")
-                    logger.info(f"Descendants will inherit from folder - NO database records created")
-                
-                # STEP 3: Invalidate caches
-                # self._invalidate_bulk_caches() # This line is removed
                 
                 # Return success with counts
                 return {

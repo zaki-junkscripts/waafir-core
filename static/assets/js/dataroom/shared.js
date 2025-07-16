@@ -55,6 +55,7 @@ function downloadDocument(documentId) {
 }
 
 function showNotification(message, type = 'error') {
+    console.log("showNotification defined in shared.js", message, type);
     const toast = $('#notification-toast');
     const toastBody = toast.find('.toast-body');
     const icon = toastBody.find('i');
@@ -136,22 +137,6 @@ function toggleFavorite(documentId) {
             showNotification('Failed to update favorite status');
         }
     });
-}
-
-// Helper function to get CSRF token from cookies
-function getCookie(name) {
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
-        }
-    }
-    return cookieValue;
 }
 
 // Initialize tooltips when document is ready
@@ -649,7 +634,7 @@ window.directUploadVersion = function() {
                 };
                 
                 // Show transaction modal
-                showTransactionVersionUpdateModal(response);
+                showVersionHistory(window.state.currentDocumentId);
             } else {
                 showNotification("New version uploaded successfully", "success");
                 showVersionHistory(window.state.currentDocumentId);

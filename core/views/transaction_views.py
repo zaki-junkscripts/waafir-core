@@ -260,7 +260,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         """
         user = self.request.user
         queryset = Transaction.objects.filter(startup__owner=user).order_by('-created_at')
-        logger.info(f"Found {queryset.count()} transactions for user {user.email}")
         return queryset.select_related('startup')  # Add select_related to optimize query
     
     def get_renderer_context(self):
@@ -447,8 +446,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             dataroom__business_profile=transaction.startup
         )
         
-        logger.info(f"Found {items.count()} items matching the selected IDs")
-        
         # Process items
         added_count = 0
         processed_paths = set()  # Keep track of processed document paths
@@ -461,8 +458,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             # If document has no parent or parent already processed, return
             if not document.parent or document.parent.id in processed_ids:
                 return
-                
-            logger.info(f"Adding parent folder: {document.parent.document_name} (ID: {document.parent.id})")
             
             # First add grandparent folders recursively
             add_parent_folders(document.parent)
@@ -486,13 +481,10 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 )
                 added_count += 1
                 processed_ids.add(document.parent.id)
-                logger.info(f"Added parent folder: {document.parent.document_name}")
 
         def add_folder_recursively(folder):
             """Helper function to recursively add a folder and all its contents"""
             nonlocal added_count
-            
-            logger.info(f"Processing folder: {folder.document_name} (ID: {folder.id})")
             
             # Add the folder itself if not already added
             if not TransactionDocument.objects.filter(
@@ -513,15 +505,12 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 )
                 added_count += 1
                 processed_ids.add(folder.id)
-                logger.info(f"Added folder: {folder.document_name}")
             
             # Get all child items (both folders and files)
             children = Document.objects.filter(
                 dataroom=transaction.startup.dataroom,
                 parent=folder
             )
-            
-            logger.info(f"Found {children.count()} children in folder {folder.document_name}")
             
             # Process each child
             for child in children:
@@ -549,23 +538,19 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                         added_count += 1
                         processed_paths.add(child.document_path)
                         processed_ids.add(child.id)
-                        logger.info(f"Added document: {child.document_name}")
         
         # First we need to ensure all parent folders are added for each selected document
         for item in items:
             if not item.is_folder:
                 # For regular documents, add all parent folders first
-                logger.info(f"Checking parent folders for document: {item.document_name}")
                 add_parent_folders(item)
         
         # Now process each selected item
         for item in items:
             if item.is_folder:
-                logger.info(f"Processing selected folder: {item.document_name}")
                 add_folder_recursively(item)
             else:
                 # Regular document
-                logger.info(f"Processing selected document: {item.document_name}")
                 if not TransactionDocument.objects.filter(
                     transaction=transaction,
                     document=item
@@ -585,9 +570,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     added_count += 1
                     processed_paths.add(item.document_path)
                     processed_ids.add(item.id)
-                    logger.info(f"Added document: {item.document_name}")
         
-        logger.info(f"Total items added: {added_count}")
         
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             if added_count > 0:
@@ -1365,8 +1348,6 @@ The Waafir Team
                     return redirect('transaction-detail', pk=transaction.pk)
                 return Response({'error': f'Failed to update to version {new_version_number}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
             
-            logger.info(f"Switched document {document.document_name} in transaction {transaction.id} from version {old_version} to version {new_version_number}")
-            
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.success(request, f'Successfully switched {document.document_name} from version {old_version} to version {new_version_number}.')
                 return redirect('transaction-detail', pk=transaction.pk)
@@ -1576,7 +1557,6 @@ The Waafir Team
                             logger.error(f"Error in apply_folder_permissions_to_hierarchy: {str(e)}")
                             raise
                 else:
-                    logger.info(f"Setting permissions for document ---------------> {document.id}: {permissions}")
                     # For regular documents, use the standard document permission logic
                     if not permissions:
                         # Remove any existing custom permissions for this document
@@ -1586,13 +1566,10 @@ The Waafir Team
                             investor_access=access,
                             document=document
                         ).delete()[0]
-                        logger.info(f"Removed {deleted_count} custom permission records for document {document.id}")
                         
                         perm = None
                     else:
-                        logger.info(f"--------/Setting custom permissions for document {document.id}: {permissions}")
                         perm = access.set_document_permission(document, permissions, request.user)
-                        logger.info(f"Permission result for document {document.id}: {perm}")
                 
 
                 # Prepare permission display with default values when reverted
@@ -1607,13 +1584,6 @@ The Waafir Team
                     edit_display = f"Reverted to default transaction permission ({access.can_edit})"
                 else:
                     edit_display = str(edit_permission)
-
-                # Log the final state for debugging
-                logger.info(f"Final permission state for document {document.id} ({document.document_name}):")
-                logger.info(f"  - perm object: {perm}")
-                logger.info(f"  - perm.can_download_override: {getattr(perm, 'can_download_override', 'N/A') if perm else 'None'}")
-                logger.info(f"  - perm.can_edit_override: {getattr(perm, 'can_edit_override', 'N/A') if perm else 'None'}")
-                logger.info(f"  - Transaction defaults: download={access.can_download}, edit={access.can_edit}")
 
                 LogEntry.objects.create(
                     actor=request.user,
@@ -2741,7 +2711,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         import logging
         logger = logging.getLogger(__name__)
         
-        logger.info(f"----->>> DD Downloading document {document_id} for transaction {pk}")
         try:
             try:
                 transaction = self.get_object()
@@ -2760,7 +2729,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 investor=user_business_profile.business_profile,
                 invitation_accepted=True
             ).first()
-            logger.info(f"----->>> DD Transaction access: {transaction_access}")
             if not transaction_access:
                 messages.error(request, 'You do not have access to this transaction.')
                 return redirect('investor-transaction-detail', pk=transaction.pk)
@@ -2916,7 +2884,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         from django.urls import reverse
         
         logger = logging.getLogger(__name__)
-        logger.info(f"InvestorTransactionViewSet.add_commitment called with pk={pk}")
         
         try:
             transaction = self.get_object()
@@ -3030,7 +2997,6 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         """Request a new version of a document in a transaction"""
         import logging
         logger = logging.getLogger(__name__)
-        logger.info(f"InvestorTransactionViewSet.request_document_version called with pk={pk}")
         
         try:
             transaction = self.get_object()
