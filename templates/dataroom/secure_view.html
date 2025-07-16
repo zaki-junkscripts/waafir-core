@@ -134,8 +134,6 @@
     // Load the PDF
     const loadingTask = pdfjsLib.getDocument(url);
     loadingTask.promise.then(function(pdf) {
-      // PDF loaded
-      console.log('PDF loaded, number of pages:', pdf.numPages);
 
       // Render each page
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
@@ -161,7 +159,7 @@
         });
       }
     }).catch(function(error) {
-      console.error('Error loading PDF:', error);
+      showNotification('Error loading PDF:', error);
     });
 
     // Update window blur/focus handlers

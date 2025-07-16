@@ -173,12 +173,6 @@
         const specificVersion = urlParams.get('version');
         const fromTransaction = urlParams.get('from_transaction');
         
-        // Log parameters for debugging
-        console.log("URL parameters:", {
-            specificVersion,
-            fromTransaction
-        });
-
         // Get the request URL with query parameters for specific version if available
         let detailsUrl = `/dataroom/document/${documentId}/details/`;
         if (specificVersion) {
@@ -187,7 +181,6 @@
                 detailsUrl += `&from_transaction=${fromTransaction}`;
             }
         }
-        console.log("Requesting document details from:", detailsUrl);
 
         // Load document details with URL parameters
         $.get(detailsUrl)
@@ -196,14 +189,6 @@
                     showNotification('Invalid document data received', 'error');
                     return;
                 }
-
-                console.log("Document details received:", {
-                    name: data.name,
-                    version: data.version,
-                    latest_version: data.latest_version,
-                    specific_version: data.specific_version
-                });
-
                 // Store and log security settings
                 state.securitySettings = data.security_settings || {};
 

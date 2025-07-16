@@ -1844,9 +1844,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 investorCompany: button.getAttribute('data-investor-company'),
                 canDownload: button.getAttribute('data-can-download') === 'true',
                 canEdit: button.getAttribute('data-can-edit') === 'true'
-            };
-
-            console.log('Current investor access set:', currentInvestorAccess);
+            };  
         });
     }
     
@@ -2185,7 +2183,6 @@ document.addEventListener('DOMContentLoaded', function() {
             fileInput.files = dataTransfer.files;
             
             updateFileCount();
-            console.log('Updated files:', fileInput.files);
         }
         
         // Update file count display and upload button state
@@ -2571,7 +2568,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Skip if already processing this permission
                 const permissionKey = `${documentId}-${accessId}`;
                 if (window.processingPermissions.has(permissionKey)) {
-                    console.log(`Skipping already processing permission: ${permissionKey}`);
                     continue;
                 }
                 
@@ -2923,7 +2919,6 @@ document.addEventListener('DOMContentLoaded', function() {
         
         // Check if we're already processing this permission
         if (window.processingPermissions.has(permissionKey)) {
-            console.log(`Already processing permission ${permissionKey}, skipping duplicate call`);
             return null;
         }
         

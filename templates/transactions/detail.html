@@ -1052,7 +1052,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     for (const [companyName, investorInfo] of Object.entries(data.permissions_by_investor)) {
                         if (investorInfo.access_id == accessId) {
                             investorData = investorInfo;
-                            console.log('Found investor data by access ID:', companyName);
                             break;
                         }
                     }
@@ -1753,7 +1752,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Global function for manual testing (can be called from browser console)
     window.testCustomPermissions = async function() {
         if (!currentInvestorAccess) {
-            console.log('No currentInvestorAccess found. Open the manage permissions modal first.');
             return;
         }
         

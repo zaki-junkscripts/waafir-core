@@ -261,27 +261,16 @@
 <script>
     // Debug and test search functionality
     document.addEventListener('DOMContentLoaded', function() {
-        console.log('DOMContentLoaded: Testing search functionality...');
-        
-        // Check if search elements exist
         const searchInput = document.getElementById('searchTransactions');
         const table = document.getElementById('transactionsTable');
         
-        console.log('Search input found:', !!searchInput);
-        console.log('Table found:', !!table);
-        
-                 if (searchInput && table) {
-             console.log('Adding manual search listener...');
-             
-             // Manual search implementation as fallback
-             searchInput.addEventListener('input', function(e) {
-                 console.log('Search input detected:', e.target.value);
+            if (searchInput && table) {
+                // Manual search implementation as fallback
+                searchInput.addEventListener('input', function(e) {
                  
                  const tbody = table.querySelector('tbody');
                  const rows = tbody.querySelectorAll('tr:not(.search-no-results)');
                  const term = e.target.value.toLowerCase().trim();
-                 
-                 console.log('Filtering', rows.length, 'rows with term:', term);
                  
                  // Remove existing "no results" message
                  const existingNoResults = tbody.querySelector('.search-no-results');
@@ -310,8 +299,6 @@
                          row.style.display = 'none';
                      }
                  });
-                 
-                 console.log('Visible rows after search:', visibleCount);
                  
                  // Show "no results found" message if no rows are visible and search term is not empty
                  if (visibleCount === 0 && term !== '') {

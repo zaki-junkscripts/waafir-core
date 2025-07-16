@@ -263,14 +263,6 @@ function confirmUnarchive() {
     }
 }
 
-// For PDF.js viewer iframe to window communication
-window.addEventListener('message', function(e) {
-    // Handle messages from PDF.js viewer iframe if needed
-    if (e.data && e.data.type === 'pdf_loaded') {
-        console.log('PDF loaded successfully in viewer');
-    }
-});
-
 /**
  * Fetch and display document version history
  * @param {string} documentId - The ID of the document to fetch versions for
@@ -761,5 +753,4 @@ $(document).ready(function() {
         });
     }
 
-    console.log("Archived files page initialized successfully");
 }); 

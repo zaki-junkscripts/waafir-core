@@ -408,7 +408,6 @@
     // Initialize state with current user ID
     window.state = window.state || {};
     window.state.currentUserId = "{{ request.user.id }}";
-    console.log("Initializing currentUserId:", window.state.currentUserId);
 </script>
 {% endblock %}
 

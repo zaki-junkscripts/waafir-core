@@ -380,7 +380,6 @@ $(function () {
         }
       },
       error: function (e) {
-        console.log("Error creating folder:", e);
         showNotification(e.responseJSON.message ?? "Failed to create folder. Please try again.");
       },
       complete: function () {
@@ -414,8 +413,6 @@ $(function () {
             const maxFileSizeMB = (UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024)).toFixed(1);
             const usedStorageMB = (UPLOAD_CONFIG.USED_STORAGE / (1024 * 1024)).toFixed(1);
             const storageLimitMB = (UPLOAD_CONFIG.STORAGE_LIMIT / (1024 * 1024)).toFixed(1);
-            
-            console.log(`Updated storage config - Max file size: ${maxFileSizeMB}MB, Used: ${usedStorageMB}MB, Limit: ${storageLimitMB}MB`);
             
             // Update storage display if elements exist
             const storageUsageDisplay = $('.storage-usage-display');
@@ -458,7 +455,6 @@ $(function () {
             UPLOAD_CONFIG.MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
             UPLOAD_CONFIG.STORAGE_LIMIT = 1024 * 1024 * 1024; // 1GB
             UPLOAD_CONFIG.USED_STORAGE = 0;
-            console.log('Using default storage configuration');
         });
   }
 
@@ -471,13 +467,11 @@ $(function () {
     
     // Listen for storage update events from uploader.js
     $(document).on('storageUpdated', function() {
-      console.log('[DEBUG] Storage update event received, refreshing storage display');
       updateStorageConfig();
     });
     
     // Also listen for uploadComplete events for backward compatibility
     $(document).on('uploadComplete', function() {
-      console.log('[DEBUG] Upload complete event received, refreshing storage display');
       updateStorageConfig();
     });
   });
@@ -489,11 +483,8 @@ $(function () {
   // Process files for upload
   function processFiles(files) {
     if (!files || !files.length) {
-      console.log("[DEBUG] No files to process");
       return;
     }
-
-    console.log("[DEBUG] Processing", files.length, "files");
 
     // Show upload loading indicator
     $("#upload-loading").removeClass("d-none");
@@ -519,7 +510,6 @@ $(function () {
 
   // Update file preview
   function updateFilePreview() {
-    console.log("[DEBUG] Updating file preview");
     const $fileList = $(".selected-files-list");
     $fileList.empty();
 
@@ -597,17 +587,14 @@ $(function () {
   });
 
   function processUploadQueue() {
-    console.log("[DEBUG] processUploadQueue called. Queue size:", uploadQueue.length);
     // Process all files in the queue
     while (uploadQueue.length > 0) {
       const file = uploadQueue.shift();
-      console.log("[DEBUG] Processing file from queue:", file.name);
       uploadFile(file);
     }
   }
 
   function uploadFile(file) {
-    console.log("[DEBUG] uploadFile called for file:", file.name);
     // Create progress element
     const progressId = "upload-" + Date.now();
     $("#upload-progress-list").append(`
@@ -627,41 +614,25 @@ $(function () {
     formData.append("file", file);
     const currentPathValue = getCurrentPath();
     formData.append("current_path", currentPathValue);
-    console.log("[DEBUG] Current path for upload:", currentPathValue);
     
     // Get the parent folder ID from the URL if we're in a folder
     const url = new URL(window.location.href);
     const pathname = url.pathname;
-    console.log("[DEBUG] Current URL pathname:", pathname);
     
     // Check if we're in a folder view
     if (pathname.includes('/dataroom/folders/')) {
       // Extract the folder ID from the URL
       const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
-      console.log("[DEBUG] Folder ID match result:", folderIdMatch);
       
       if (folderIdMatch && folderIdMatch[1]) {
         const folderId = folderIdMatch[1];
         formData.append("parent_folder_id", folderId);
-        console.log("[DEBUG] Parent folder ID extracted and added to form data:", folderId);
-      } else {
-        console.log("[DEBUG] Could not extract folder ID from URL");
       }
-    } else {
-      console.log("[DEBUG] Not in a folder view URL");
-    }
-
-    // Log all form data for debugging
-    console.log("[DEBUG] Form data for upload:");
-    for (const pair of formData.entries()) {
-      console.log(`[DEBUG] - ${pair[0]}: ${pair[1]}`);
     }
 
     activeUploads++;
-    console.log("[DEBUG] Active uploads increased to:", activeUploads);
 
     // Start upload with progress tracking
-    console.log("[DEBUG] Starting AJAX upload request");
     $.ajax({
       url: "/dataroom/document/upload/",
       method: "POST",
@@ -683,13 +654,10 @@ $(function () {
         return xhr;
       },
       success: function (data) {
-        console.log("[DEBUG] Upload success response:", data);
         if (data.error) {
-          console.error("[DEBUG] Upload error:", data.error);
           $(`#${progressId}`).addClass("text-danger");
           showNotification(data.error);
         } else {
-          console.log("[DEBUG] Upload completed successfully");
           $(`#${progressId} .progress-bar`).addClass("bg-success");
           
           // Show notifications for each uploaded file
@@ -715,26 +683,20 @@ $(function () {
           
           // Check if the document has transactions that need to be updated
           if (data.has_transactions && data.transactions) {
-            console.log("[DEBUG] Document has transactions, showing update modal");
             // Show the transaction update modal
             showTransactionUpdateModal(data);
           } else {
-            console.log("[DEBUG] Reloading document list");
             // Reload document list without refreshing page
             loadDocuments();
           }
         }
       },
       error: function (xhr) {
-        console.error("[DEBUG] Upload failed:", xhr.status, xhr.statusText);
-        console.error("[DEBUG] Error response:", xhr.responseText);
         $(`#${progressId}`).addClass("text-danger");
         showNotification(xhr.responseJSON?.error || "Failed to upload file");
       },
       complete: function () {
-        console.log("[DEBUG] Upload request completed");
         activeUploads--;
-        console.log("[DEBUG] Active uploads decreased to:", activeUploads);
         setTimeout(() => {
           $(`#${progressId}`).fadeOut(300, function () {
             $(this).remove();
@@ -751,7 +713,6 @@ $(function () {
 
         // Check if we should hide the progress container
         if (uploadQueue.length === 0 && activeUploads === 0) {
-          console.log("[DEBUG] No more uploads in queue or active");
           setTimeout(() => {
             // Only hide if there are no more items
             if ($("#upload-progress-list").children(".upload-item").length === 0) {
@@ -761,7 +722,6 @@ $(function () {
             }
           }, 2500);
         } else {
-          console.log("[DEBUG] Processing next file in queue");
           // Process next file in queue
           processUploadQueue();
         }
@@ -780,12 +740,10 @@ $(function () {
     if (folderIdMatch && folderIdMatch[1]) {
       // If we're in a folder view, load documents from that folder
       const folderId = folderIdMatch[1];
-      requestUrl = `/dataroom/folders/${folderId}/`;
-      console.log("[DEBUG] Reloading documents from folder ID:", folderId);
+      requestUrl = `/dataroom/folders/${folderId}/`;  
     } else {
       // Otherwise load from the current path (root or path-based)
       requestUrl = `/dataroom/?path=${encodeURIComponent(getCurrentPath())}`;
-      console.log("[DEBUG] Reloading documents from path:", getCurrentPath());
     }
     
     // Use a regular page load approach but prevent full page reload
@@ -825,7 +783,6 @@ $(function () {
             });
           }
           
-          console.log("Document list refreshed successfully");
         } else {
           console.error("Could not find document table in the response");
           showNotification("Failed to refresh document list");
@@ -840,7 +797,6 @@ $(function () {
   
  function loadDocumentPreview(data, documentId) {
    const container = $('.document-preview-container');
-   console.log("in main js")
    if (data.watermarked_url) {
      if (data.document_type.startsWith('image/')) {
        container.html(`
@@ -1072,7 +1028,6 @@ $(function () {
   if (!window.showVersionHistory) {
     
     window.showVersionHistory = function (documentId) {
-      console.log("Using fallback showVersionHistory from main.js");
       state.currentDocumentId = documentId;
       
       // Reset and show loading state
@@ -1086,14 +1041,12 @@ $(function () {
       
       $.get(`/dataroom/document/${documentId}/versions/`)
         .done(function (data) {
-          console.log("Version history data received:", data);
           // Hide loading state
           $("#version-loading").addClass("d-none");
           
           const $versionList = $("#version-list");
           
-          if (!data.versions || data.versions.length === 0) {
-            console.log("No versions found");
+          if (!data.versions || data.versions.length === 0) { 
             $("#version-empty").removeClass("d-none");
             $versionList.addClass("d-none");
             return;
@@ -1158,7 +1111,6 @@ $(function () {
 
   if (!window.hideVersionHistory) {
     window.hideVersionHistory = function () {
-      console.log("Using fallback hideVersionHistory from main.js");
       const modal = bootstrap.Modal.getInstance("#version-history-modal");
       if (modal) {
         modal.hide();
@@ -1171,7 +1123,6 @@ $(function () {
 
   if (!window.showVersionDescriptionModal) {
     window.showVersionDescriptionModal = function (file) {
-      console.log("Using fallback showVersionDescriptionModal from main.js");
       state.versionFileToUpload = file;
       updateFileDisplay();
 
@@ -1655,12 +1606,10 @@ $(function () {
 
   // File Upload Functions
   window.handleFileUpload = function () {
-    console.log("[DEBUG] handleFileUpload triggered");
     // Use the FileUploader from uploader.js instead of direct implementation
     if (window.FileUploader && typeof window.FileUploader.showUploadModal === 'function') {
       window.FileUploader.showUploadModal();
     } else {
-      console.error("[DEBUG] FileUploader not available");
       // Fallback to basic file input
       $("#file-upload-input").trigger("click");
     }
@@ -1668,7 +1617,6 @@ $(function () {
 
   // Folder Upload Functions
   window.handleFolderUpload = function () {
-    console.log("[DEBUG] handleFolderUpload triggered");
     // Use the FileUploader from uploader.js if available
     if (window.FileUploader && typeof window.FileUploader.showUploadModal === 'function') {
       window.FileUploader.showUploadModal();
@@ -1677,7 +1625,6 @@ $(function () {
         $(".upload-folder-trigger").trigger("click");
       }, 100);
     } else {
-      console.error("[DEBUG] FileUploader not available");
       // Fallback to basic folder input
       $("#folder-upload-input").trigger("click");
     }
@@ -1685,37 +1632,25 @@ $(function () {
 
   // Initialize file upload
   function initializeFileUpload() {
-    console.log("[DEBUG] Starting file upload initialization");
     
     // Initialize the FileUploader from uploader.js if available
     if (window.FileUploader && typeof window.FileUploader.init === 'function') {
       window.FileUploader.init();
-      console.log("[DEBUG] FileUploader initialized from uploader.js");
       return; // Exit early as we're using the external uploader
     }
     
-    // Fallback implementation if FileUploader is not available
-    console.log("[DEBUG] Using fallback file upload implementation");
-    
     const $fileInput = $("#file-upload-input");
-    const $uploadTrigger = $(".upload-trigger");
     const $dropzone = $("#dropzone");
     
-    // Log element existence
-    console.log("[DEBUG] File input exists:", $fileInput.length > 0);
-    console.log("[DEBUG] Dropzone exists:", $dropzone.length > 0);
     
     // Remove any existing handlers first
-    console.log("[DEBUG] Removing existing event handlers");
     $fileInput.off("change");
     $(document).off("click", ".upload-trigger");
     
     // Set up click handlers using event delegation
-    console.log("[DEBUG] Setting up click handlers");
     $(document).on("click", ".upload-trigger", function(e) {
       e.preventDefault();
       e.stopPropagation();
-      console.log("[DEBUG] Upload trigger clicked");
       handleFileUpload();
     });
 
@@ -1723,7 +1658,6 @@ $(function () {
     if (!window.FileUploader) {
       // Initialize dropzone
       if ($dropzone.length) {
-        console.log("[DEBUG] Setting up dropzone handlers");
         
         // Prevent default drag behaviors
         ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
@@ -1736,7 +1670,6 @@ $(function () {
         // Handle drag enter/leave
         ['dragenter', 'dragover'].forEach(eventName => {
           $dropzone[0].addEventListener(eventName, function() {
-            console.log("[DEBUG] Drag enter/over");
             $dropzone.addClass('drag-active');
             $dropzone.find('.dropzone-message').addClass('opacity-75');
           }, false);
@@ -1744,7 +1677,6 @@ $(function () {
 
         ['dragleave', 'drop'].forEach(eventName => {
           $dropzone[0].addEventListener(eventName, function() {
-            console.log("[DEBUG] Drag leave/drop");
             $dropzone.removeClass('drag-active');
             $dropzone.find('.dropzone-message').removeClass('opacity-75');
           }, false);
@@ -1752,10 +1684,8 @@ $(function () {
 
         // Handle drop
         $dropzone[0].addEventListener('drop', function(e) {
-          console.log("[DEBUG] Files dropped");
           const files = e.dataTransfer.files;
           if (files && files.length > 0) {
-            console.log("[DEBUG] Processing dropped files:", files.length);
             processFiles(files);
           }
         }, false);
@@ -1763,31 +1693,24 @@ $(function () {
 
       // Set up file input change handler
       $fileInput.on("change", function (event) {
-        console.log("[DEBUG] File input change event triggered");
         const files = event.target.files;
-        console.log("[DEBUG] Files selected:", files ? files.length : 0);
         
         if (files && files.length > 0) {
-          console.log("[DEBUG] Processing files for upload");
           processFiles(files);
           // Clear the input to allow uploading the same file again
           $(this).val("");
-          console.log("[DEBUG] File input cleared");
         }
       });
     }
     
-    console.log("[DEBUG] File upload initialization complete");
   }
 
   // Initialize when document is ready
   $(document).ready(function() {
-    console.log("[DEBUG] Document ready, initializing file upload");
     initializeFileUpload();
     
     // Also initialize when any modal is shown
     $('.modal').on('shown.bs.modal', function() {
-      console.log("[DEBUG] Modal shown, reinitializing file upload");
       initializeFileUpload();
     });
   });

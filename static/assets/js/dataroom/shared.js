@@ -23,29 +23,13 @@ var DEBUG_LAST_ACTION = "";
 var UPLOAD_ATTEMPTS = 0;
 var UPLOAD_ERRORS = [];
 
-function debug_log(message, obj) {
-    console.log(`%c[DEBUG] ${message}`, "color: blue; font-weight: bold;", obj || "");
-    DEBUG_LAST_ACTION = message;
-}
-
 function storeFileGlobally(file) {
     if (!file) {
-        debug_log("Attempted to store null file!");
         return false;
     }
     
     DEBUG_FILE_STORAGE = file;
     DEBUG_FILE_NAME = file.name;
-    debug_log(`Stored file globally: ${file.name}`, file);
-    
-    // Double-check after storage
-    setTimeout(() => {
-        if (DEBUG_FILE_STORAGE) {
-            debug_log(`File still in global storage: ${DEBUG_FILE_NAME}`);
-        } else {
-            debug_log("WARNING: File disappeared from global storage!");
-        }
-    }, 100);
     
     return true;
 }
@@ -329,7 +313,6 @@ window.showShareModal = function(documentId, documentName) {
 
 // Version history functionality
 window.showVersionHistory = function(documentId) {
-    console.log("Opening version history modal for document:", documentId);
     
     // Save the current file reference if it exists
     const previousFileReference = currentFileToUpload;
@@ -346,10 +329,8 @@ window.showVersionHistory = function(documentId) {
     modal.show();
     
     // Get document details first to check permissions and set name
-    console.log("Fetching document details...");
     $.get(`/dataroom/document/${documentId}/details/`)
         .done(function(details) {
-            console.log("Document details received:", details);
             // Set document details in state
             window.state.currentDocumentName = details.name;
             
@@ -374,7 +355,6 @@ window.showVersionHistory = function(documentId) {
             
             // Restore file reference if it was saved
             if (previousFileReference) {
-                console.log("Restoring file reference in showVersionHistory:", previousFileReference.name);
                 currentFileToUpload = previousFileReference;
                 window.state.versionFileToUpload = previousFileReference;
             }
@@ -383,7 +363,6 @@ window.showVersionHistory = function(documentId) {
             loadVersionHistory(documentId);
         })
         .fail(function(xhr) {
-            console.error("Failed to load document details:", xhr);
             $("#version-loading").addClass("d-none");
             $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading document details</p>');
             const errorMessage = xhr.responseJSON?.error || "Failed to load document details";
@@ -392,23 +371,12 @@ window.showVersionHistory = function(documentId) {
 };
 
 function loadVersionHistory(documentId) {
-    console.log("Loading version history for document:", documentId);
     $.get(`/dataroom/document/${documentId}/versions/`)
         .done(function(data) {
-            console.log("Version history data received:", data);
             
             // Add detailed logging to debug version data structure
             if (data.versions && data.versions.length > 0) {
                 const firstVersion = data.versions[0];
-                console.log("First version data structure:", {
-                    id: firstVersion.id,
-                    version_number: firstVersion.version_number,
-                    uploaded_by: firstVersion.uploaded_by,
-                    uploaded_by_name: firstVersion.uploaded_by_name,
-                    upload_timestamp: firstVersion.upload_timestamp,
-                    hasUploadedByName: !!firstVersion.uploaded_by_name,
-                    hasUploadedBy: !!firstVersion.uploaded_by
-                });
             }
             
             // Hide loading state
@@ -417,7 +385,6 @@ function loadVersionHistory(documentId) {
             const $versionList = $("#version-list");
             
             if (!data.versions || data.versions.length === 0) {
-                console.log("No versions found");
                 $("#version-empty").removeClass("d-none");
                 $versionList.addClass("d-none");
                 return;
@@ -499,7 +466,6 @@ function loadVersionHistory(documentId) {
             $versionList.removeClass("d-none");
         })
         .fail(function(xhr) {
-            console.error("Failed to load version history:", xhr);
             $("#version-loading").addClass("d-none");
             $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading version history</p>');
             const errorMessage = xhr.responseJSON?.error || "Failed to load version history";
@@ -518,16 +484,13 @@ window.hideVersionHistory = function() {
 
 // Modified version upload functionality
 window.showVersionDescriptionModal = function(file) {
-    debug_log("showVersionDescriptionModal called", file);
     
     if (!file) {
-        debug_log("No file provided to modal!");
         alert("Error: No file selected. Please try again.");
         return;
     }
     
     UPLOAD_ATTEMPTS++;
-    debug_log(`Upload attempt #${UPLOAD_ATTEMPTS}`);
     
     // Store in all possible places
     storeFileGlobally(file);
@@ -536,7 +499,6 @@ window.showVersionDescriptionModal = function(file) {
     
     // Check if document ID exists
     if (!window.state.currentDocumentId) {
-        debug_log("NO DOCUMENT ID FOUND");
         alert("Error: Document ID not found. Please try again.");
         return;
     }
@@ -555,13 +517,11 @@ window.showVersionDescriptionModal = function(file) {
 
 function updateFileDisplay() {
     const file = window.state.versionFileToUpload;
-    console.log("updateFileDisplay with file:", file);
     const $fileInfo = $("#file-info-container");
     const $noFile = $("#no-file-container");
     const $uploadBtn = $("#upload-version-btn");
 
     if (file) {
-        console.log("File found, updating display for:", file.name);
         $fileInfo.removeClass("d-none");
         $noFile.addClass("d-none");
         $uploadBtn.prop("disabled", false);
@@ -586,7 +546,6 @@ function updateFileDisplay() {
             $icon.addClass("bi-file-earmark text-primary");
         }
     } else {
-        console.log("No file found, showing empty state");
         $fileInfo.addClass("d-none");
         $noFile.removeClass("d-none");
         $uploadBtn.prop("disabled", true);
@@ -603,7 +562,6 @@ window.changeVersionFile = function() {
         if (this.files && this.files[0]) {
             window.state.versionFileToUpload = this.files[0];
             currentFileToUpload = this.files[0]; // Also store in reliable global variable
-            console.log("File changed to:", currentFileToUpload.name);
             updateFileDisplay();
         }
     };
@@ -613,26 +571,16 @@ window.changeVersionFile = function() {
 window.removeVersionFile = function() {
     window.state.versionFileToUpload = null;
     currentFileToUpload = null; // Also clear from reliable global variable
-    console.log("File removed from all storage locations");
     updateFileDisplay();
 };
 
 // Directly handle file upload with simplified approach
 window.directUploadVersion = function() {
-    debug_log("directUploadVersion called");
     
     // Get file from all possible sources
     let uploadFile = DEBUG_FILE_STORAGE || window.state.versionFileToUpload || currentFileToUpload;
     
-    // Log file presence
-    debug_log("File check:", {
-        "DEBUG_FILE_STORAGE": DEBUG_FILE_STORAGE ? DEBUG_FILE_STORAGE.name : "missing",
-        "window.state.versionFileToUpload": window.state.versionFileToUpload ? window.state.versionFileToUpload.name : "missing",
-        "currentFileToUpload": currentFileToUpload ? currentFileToUpload.name : "missing"
-    });
-    
     if (!uploadFile) {
-        debug_log("NO FILE FOUND FOR UPLOAD!");
         UPLOAD_ERRORS.push("No file found for upload");
         
         // Show diagnostic information
@@ -647,12 +595,9 @@ window.directUploadVersion = function() {
     }
     
     if (!window.state.currentDocumentId) {
-        debug_log("NO DOCUMENT ID!");
         alert("Error: Document ID missing. Please try again.");
         return;
     }
-    
-    debug_log(`Proceeding with upload of file: ${uploadFile.name}`);
     
     // Disable button and show loading
     $("#upload-version-btn").prop("disabled", true)
@@ -667,7 +612,6 @@ window.directUploadVersion = function() {
     formData.append("description", description);
     
     // Log the actual form data
-    debug_log("Form data created with file", uploadFile);
     
     // Send AJAX request
     $.ajax({
@@ -680,7 +624,6 @@ window.directUploadVersion = function() {
         processData: false,
         contentType: false,
         success: function(response) {
-            debug_log("Upload succeeded!", response);
             
             // First, ensure the modal is properly closed - force close with jQuery
             $("#version-description-modal").modal("hide");
@@ -689,16 +632,14 @@ window.directUploadVersion = function() {
             try {
                 const modal = bootstrap.Modal.getInstance(document.getElementById("version-description-modal"));
                 if (modal) {
-                    debug_log("Closing version description modal using Bootstrap instance");
                     modal.hide();
                 }
             } catch(e) {
-                debug_log("Error closing modal with Bootstrap:", e);
+                showNotification("Error closing modal with Bootstrap:", e);
             }
             
             // Handle transactions if needed
             if (response.has_transactions && response.transactions && response.transactions.length > 0) {
-                debug_log("Document has transactions", response.transactions);
                 
                 // Store transaction info
                 window.state.documentVersionInfo = {
@@ -710,13 +651,11 @@ window.directUploadVersion = function() {
                 // Show transaction modal
                 showTransactionVersionUpdateModal(response);
             } else {
-                debug_log("No transactions for document");
                 showNotification("New version uploaded successfully", "success");
                 showVersionHistory(window.state.currentDocumentId);
             }
         },
         error: function(xhr) {
-            debug_log("Upload failed!", xhr);
             
             $("#upload-version-btn").prop("disabled", false).html('Upload Version');
             
@@ -730,13 +669,11 @@ window.directUploadVersion = function() {
             UPLOAD_ERRORS.push(errorMsg);
         },
         complete: function() {
-            debug_log("Upload request complete");
             $("#upload-version-btn").prop("disabled", false).html('Upload Version');
             
             // Double check that the modal is closed
             setTimeout(function() {
                 if ($("#version-description-modal").hasClass("show")) {
-                    debug_log("Modal still showing after completion - forcing close");
                     $("#version-description-modal").modal("hide");
                     $(".modal-backdrop").remove();
                 }

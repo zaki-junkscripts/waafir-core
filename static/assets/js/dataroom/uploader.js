@@ -95,7 +95,6 @@ function checkFileSizeLimits() {
 
 // File preview update function
 function updateFilePreview() {
-    console.log("[DEBUG] Updating file preview, files count:", selectedFiles.size);
     const filesList = $('.selected-files-list');
     const filePreview = $('#file-preview');
     const uploadOptions = $('#upload-options');
@@ -142,20 +141,14 @@ function updateFilePreview() {
 // File upload function
 function uploadFiles(files) {
     if (!files.length) {
-        console.log("[DEBUG-DETAILED] No files to upload");
         return;
     }
 
-    console.log("[DEBUG-DETAILED] Starting upload process with files count:", files.length);
-    console.log("[DEBUG-DETAILED] First file name:", files[0].name);
     
     // Validate file sizes before upload and track skipped files
     const allFiles = Array.from(files);
     const validFiles = allFiles.filter(file => validateFileSize(file));
     const skippedFiles = allFiles.filter(file => !validateFileSize(file));
-    
-    console.log("[DEBUG-DETAILED] Valid files count:", validFiles.length);
-    console.log("[DEBUG-DETAILED] Skipped files count:", skippedFiles.length);
     
     if (validFiles.length === 0) {
         showNotification('All files exceed the maximum size limit', 'error');
@@ -163,16 +156,13 @@ function uploadFiles(files) {
     }
     
     if (skippedFiles.length > 0) {
-        console.log("[DEBUG-DETAILED] Skipped files due to size limit:", skippedFiles.length);
         const fileText = skippedFiles.length === 1 ? "file" : "files";
         showNotification(`${skippedFiles.length} ${fileText} skipped due to size limit`, 'warning');
     }
 
-    console.log("[DEBUG-DETAILED] Starting upload of", validFiles.length, "files");
     
     // Check if this is a folder upload
     const isFolderUpload = validFiles.some(file => file.webkitRelativePath && file.webkitRelativePath.includes('/'));
-    console.log("[DEBUG-DETAILED] Is folder upload:", isFolderUpload);
     
     if (isFolderUpload) {
         // Analyze all relative paths to identify top-level folders
@@ -185,20 +175,9 @@ function uploadFiles(files) {
             }
         });
         
-        console.log("[DEBUG-DETAILED] Detected top-level folders:", Array.from(topLevelFolders));
-        
-        // Print all the paths for debugging
-        console.log("[DEBUG-DETAILED] All relative paths in upload:");
-        validFiles.forEach((file, index) => {
-            if (file.webkitRelativePath) {
-                console.log(`[DEBUG-DETAILED] File ${index}: ${file.webkitRelativePath}`);
-            }
-        });
-        
         if (topLevelFolders.size === 1) {
             // Single folder upload - use existing logic
             const folderName = Array.from(topLevelFolders)[0];
-            console.log("[DEBUG-DETAILED] Single folder upload for folder:", folderName);
             
             // If files were skipped, show a more specific notification for folder uploads
             if (skippedFiles.length > 0) {
@@ -209,9 +188,6 @@ function uploadFiles(files) {
             
             createTopLevelFolder(folderName, validFiles);
         } else if (topLevelFolders.size > 1) {
-            // Multiple folders upload - process each folder separately
-            console.log("[DEBUG-DETAILED] Multiple folders detected:", Array.from(topLevelFolders));
-            
             // If files were skipped, show a general notification
             if (skippedFiles.length > 0) {
                 const fileText = skippedFiles.length === 1 ? "file" : "files";
@@ -221,19 +197,16 @@ function uploadFiles(files) {
             uploadMultipleFolders(Array.from(topLevelFolders), validFiles);
         } else {
             // No folders detected, treat as regular files
-            console.log("[DEBUG-DETAILED] No folder structure detected, treating as regular files");
             uploadFilesDirectly(validFiles);
         }
     } else {
         // Regular file upload
-        console.log("[DEBUG-DETAILED] Proceeding with regular file upload");
         uploadFilesDirectly(validFiles);
     }
 }
 
 // Handle uploading multiple folders at once
 function uploadMultipleFolders(folderNames, allFiles) {
-    console.log("[DEBUG-DETAILED] Processing multiple folders:", folderNames);
     
     let completedFolders = 0;
     const totalFolders = folderNames.length;
@@ -255,18 +228,12 @@ function uploadMultipleFolders(folderNames, allFiles) {
         }
     });
     
-    console.log("[DEBUG-DETAILED] Files grouped by folder:");
-    filesByFolder.forEach((files, folderName) => {
-        console.log(`[DEBUG-DETAILED] Folder "${folderName}": ${files.length} files`);
-    });
-    
     // Show initial progress
     $('#upload-progress-container').removeClass('d-none');
     $('#upload-progress-list').empty();
     
     // Function to handle completion of all folders
     function handleAllFoldersComplete() {
-        console.log("[DEBUG-DETAILED] All folders processed. Total uploaded:", allUploadedCount, "Total failed:", allFailedCount);
         if (allUploadedCount > 0) {
             let message = `${allUploadedCount} files uploaded from ${totalFolders} folders`;
             if (allFailedCount > 0) {
@@ -304,8 +271,6 @@ function uploadMultipleFolders(folderNames, allFiles) {
         
         const folderName = folderNames[index];
         const folderFiles = filesByFolder.get(folderName);
-        
-        console.log(`[DEBUG-DETAILED] Processing folder ${index + 1}/${totalFolders}: ${folderName} with ${folderFiles.length} files`);
         
         // Add progress indicator for this folder
         const filesList = folderFiles.map(file => `<li class="small text-muted">${file.webkitRelativePath || file.name}</li>`).join('');
@@ -347,14 +312,11 @@ function uploadMultipleFolders(folderNames, allFiles) {
 
 // Create the top-level folder with callback support (for multiple folder uploads)
 function createTopLevelFolderWithCallback(folderName, files, onComplete) {
-    console.log("[DEBUG-DETAILED] Creating top-level folder with callback:", folderName);
-    console.log("[DEBUG-DETAILED] Files count:", files.length);
     
     let parentFolderId = null;
     
     // Get the current URL to detect the current folder
     const pathname = window.location.pathname;
-    console.log("[DEBUG-DETAILED] Current pathname:", pathname);
     
     // Extract folder ID from URL pattern: /dataroom/folders/{id}/
     const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
@@ -362,9 +324,8 @@ function createTopLevelFolderWithCallback(folderName, files, onComplete) {
     
     if (folderIdMatch && folderIdMatch[1]) {
         parentFolderId = folderIdMatch[1];
-        console.log("[DEBUG-DETAILED] Found parent folder ID in URL:", parentFolderId);
     } else {
-        console.log("[DEBUG-DETAILED] No parent folder ID found - creating at root level");
+        showNotification("No parent folder ID found - creating at root level", "error");
     }
     
     // Prepare data for folder creation
@@ -375,16 +336,13 @@ function createTopLevelFolderWithCallback(folderName, files, onComplete) {
     // Add parent folder ID if we have one
     if (parentFolderId) {
         data.folder_id = parentFolderId;
-        console.log("[DEBUG-DETAILED] Using parent folder ID:", parentFolderId);
     } else {
-        console.log("[DEBUG-DETAILED] Creating folder at root level");
+        showNotification("Creating folder at root level", "error");
     }
     
-    console.log("[DEBUG-CRITICAL] Making folder creation request with data:", data);
 
     // Handle failed folder creation
     function handleFolderCreationFailure(errorMessage) {
-        console.log("[DEBUG-CRITICAL] Folder creation failed for", folderName);
         onComplete(0, files.length, [], errorMessage); // 0 uploaded, all failed
     }
 
@@ -397,19 +355,14 @@ function createTopLevelFolderWithCallback(folderName, files, onComplete) {
         },
         data: data,
         success: function(response) {
-            console.log("[DEBUG-DETAILED] Folder creation response for", folderName, ":", JSON.stringify(response));
             
             if (response.status === 'success' && response.folder?.id) {
-                console.log("[DEBUG-DETAILED] Folder created successfully, ID:", response.folder.id);
                 uploadFilesToFolderWithCallback(files, response.folder.id, folderName, onComplete);
             } else {
-                console.error("[DEBUG-DETAILED] Unexpected response format:", response);
                 handleFolderCreationFailure("Failed to create folder: " + (response.message || "Unknown error"));
             }
         },
         error: function(xhr) {
-            console.error("[DEBUG-DETAILED] Folder creation failed for", folderName, ". Status:", xhr.status);
-            console.error("[DEBUG-DETAILED] Response text:", xhr.responseText);
             handleFolderCreationFailure("Failed to create folder: " + (xhr.responseJSON?.message || xhr.statusText || "Unknown error"));
         }
     });
@@ -417,14 +370,11 @@ function createTopLevelFolderWithCallback(folderName, files, onComplete) {
 
 // Create the top-level folder and then upload files (original function)
 function createTopLevelFolder(folderName, files) {
-    console.log("[DEBUG-DETAILED] Creating top-level folder:", folderName);
-    console.log("[DEBUG-DETAILED] Files count:", files.length);
     
     let parentFolderId = null;
     
     // Get the current URL to detect the current folder
     const pathname = window.location.pathname;
-    console.log("[DEBUG-DETAILED] Current pathname:", pathname);
     
     // Extract folder ID from URL pattern: /dataroom/folders/{id}/
     const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
@@ -432,9 +382,8 @@ function createTopLevelFolder(folderName, files) {
     
     if (folderIdMatch && folderIdMatch[1]) {
         parentFolderId = folderIdMatch[1];
-        console.log("[DEBUG-DETAILED] Found parent folder ID in URL:", parentFolderId);
     } else {
-        console.log("[DEBUG-DETAILED] No parent folder ID found - creating at root level");
+       showNotification("No parent folder ID found - creating at root level", "error");
     }
     
     // Show upload progress
@@ -460,24 +409,18 @@ function createTopLevelFolder(folderName, files) {
     // Add parent folder ID if we have one
     if (parentFolderId) {
         data.folder_id = parentFolderId;
-        console.log("[DEBUG-DETAILED] Using parent folder ID:", parentFolderId);
     } else {
-        console.log("[DEBUG-DETAILED] Creating folder at root level");
+        showNotification("Creating folder at root level", "error");
     }
     
-    console.log("[DEBUG-CRITICAL] Making folder creation request with data:", data);
 
     // Handle failed folder creation - abort the entire operation
     function handleFolderCreationFailure(errorMessage) {
-        console.log("[DEBUG-CRITICAL] Folder creation failed, aborting upload operation");
         showNotification(errorMessage || "Folder creation failed. Upload operation cancelled.", "error");
         
         // Hide progress indicators
         $('#upload-progress-container').addClass('d-none');
         $('#upload-progress-list').empty();
-        
-        // Do NOT upload files without the folder - this prevents orphaned files
-        console.log("[DEBUG-CRITICAL] Upload operation aborted to prevent orphaned files");
     }
 
     // Create the folder
@@ -489,20 +432,15 @@ function createTopLevelFolder(folderName, files) {
         },
         data: data,
         success: function(response) {
-            console.log("[DEBUG-DETAILED] Folder creation response:", JSON.stringify(response));
             
             if (response.status === 'success' && response.folder?.id) {
-                console.log("[DEBUG-DETAILED] Folder created successfully, ID:", response.folder.id);
                 uploadFilesToFolder(files, response.folder.id, folderName);
             } else {
-                console.error("[DEBUG-DETAILED] Unexpected response format:", response);
                 const errorMessage = "Failed to create folder: " + (response.message || "Unknown error");
                 handleFolderCreationFailure(errorMessage);
             }
         },
         error: function(xhr) {
-            console.error("[DEBUG-DETAILED] Folder creation failed. Status:", xhr.status);
-            console.error("[DEBUG-DETAILED] Response text:", xhr.responseText);
             const errorMessage = "Failed to create folder: " + (xhr.responseJSON?.message || xhr.statusText || "Unknown error");
             handleFolderCreationFailure(errorMessage);
         }
@@ -511,9 +449,6 @@ function createTopLevelFolder(folderName, files) {
 
 // Upload files to a specific folder with callback support (for multiple folder uploads)
 function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete) {
-    console.log("[DEBUG-DETAILED] Uploading files to folder ID with callback:", folderId);
-    console.log("[DEBUG-DETAILED] Folder name:", folderName);
-    
     // Group files by their folder structure and create a batch upload
     const filesByFolder = new Map();
     const relativePaths = [];
@@ -546,9 +481,6 @@ function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete
         }
     });
     
-    console.log("[DEBUG-DETAILED] Files grouped by folder structure:", filesByFolder);
-    console.log("[DEBUG-DETAILED] All relative paths:", relativePaths);
-    
     // Create a single FormData with all files and their structure information
     const formData = new FormData();
     
@@ -574,13 +506,10 @@ function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete
     if (originalFolderIdMatch && originalFolderIdMatch[1]) {
         const originalParentId = originalFolderIdMatch[1];
         formData.append('original_parent_id', originalParentId);
-        console.log(`[DEBUG-DETAILED] Adding original parent folder ID: ${originalParentId}`);
     }
 
     // Add current URL to help server understand context
     formData.append('current_url', window.location.pathname);
-    
-    console.log(`[DEBUG-DETAILED] Sending batch upload request for ${files.length} files`);
     
     // Send the batch upload request
     $.ajax({
@@ -594,7 +523,6 @@ function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete
         contentType: false,
         success: function(response) {
             if (response.success) {
-                console.log("[DEBUG-DETAILED] Upload successful for158", response);
                 onComplete(response.uploaded_count || 0, response.failed_count || 0, response.failed_files || []);
             } else {
                 onComplete(0, files.length, response.failed_files);
@@ -608,9 +536,6 @@ function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete
 
 // Upload files to a specific folder (original function)
 function uploadFilesToFolder(files, folderId, folderName) {
-    console.log("[DEBUG-DETAILED] Uploading files to folder ID:", folderId);
-    console.log("[DEBUG-DETAILED] Original folder name:", folderName);
-    
     // Update progress display
     $('#upload-progress-list').empty();
     
@@ -664,9 +589,6 @@ function uploadFilesToFolder(files, folderId, folderName) {
         }
     });
     
-    console.log("[DEBUG-DETAILED] Files grouped by folder structure:", filesByFolder);
-    console.log("[DEBUG-DETAILED] All relative paths:", relativePaths);
-    
     // Create a single FormData with all files and their structure information
     const formData = new FormData();
     
@@ -692,23 +614,10 @@ function uploadFilesToFolder(files, folderId, folderName) {
     if (originalFolderIdMatch && originalFolderIdMatch[1]) {
         const originalParentId = originalFolderIdMatch[1];
         formData.append('original_parent_id', originalParentId);
-        console.log(`[DEBUG-DETAILED] Adding original parent folder ID: ${originalParentId}`);
     }
 
     // Add current URL to help server understand context
     formData.append('current_url', window.location.pathname);
-    
-    console.log(`[DEBUG-DETAILED] Sending batch upload request for ${files.length} files`);
-    
-    // Log form data content (excluding files for brevity)
-    console.log('[DEBUG-DETAILED] FormData entries (excluding files):');
-    for (const pair of formData.entries()) {
-        if (pair[1] instanceof File) {
-            console.log(`[DEBUG-DETAILED] Form field: ${pair[0]}, value: [File] ${pair[1].name}`);
-        } else {
-            console.log(`[DEBUG-DETAILED] Form field: ${pair[0]}, value: ${pair[1]}`);
-        }
-    }
     
     // Send the batch upload request
     $.ajax({
@@ -735,7 +644,6 @@ function uploadFilesToFolder(files, folderId, folderName) {
             return xhr;
         },
         success: function(response) {
-            console.log("[DEBUG-DETAILED] Batch upload successful. Response:", JSON.stringify(response));
             let message =
               response.message ||
               `${response.uploaded_count} files uploaded successfully`;
@@ -744,14 +652,10 @@ function uploadFilesToFolder(files, folderId, folderName) {
                 showNotification(`${response.uploaded_count} files uploaded to Folder: ${folderName}`, "success");
                 
                 if (response.failed_count > 0) {
-                    console.log("[DEBUG-DETAILED] Some files failed:", response.failed_files);
                     showNotification(message, "warning");
                 }
             } else {
                 showNotification("Failed to upload files", "error");
-                if (response.failed_files) {
-                    console.error("[DEBUG-DETAILED] Failed files:", response.failed_files);
-                }
             }
             
             // Hide progress container after a delay
@@ -763,7 +667,6 @@ function uploadFilesToFolder(files, folderId, folderName) {
             // Update storage information in header
             if (typeof window.updateStorageConfig === 'function') {
                 window.updateStorageConfig();
-                console.log("[DEBUG-DETAILED] Storage configuration updated after batch upload");
             }
             
             // Trigger storage update event
@@ -773,19 +676,14 @@ function uploadFilesToFolder(files, folderId, folderName) {
             refreshDocumentList();
         },
         error: function(xhr, status, errorThrown) {
-            console.error(`[DEBUG-DETAILED] Batch upload failed. Status: ${status}, Error: ${errorThrown}`);
-            console.error(`[DEBUG-DETAILED] Error response:`, xhr.responseText);
-            
             try {
                 const errorResponse = JSON.parse(xhr.responseText);
-                console.error(`[DEBUG-DETAILED] Parsed error:`, JSON.stringify(errorResponse));
                 
                 if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
-                    console.error(`[DEBUG-DETAILED] Failed files:`, errorResponse.failed_files);
                     showNotification(errorResponse.message, "error");
                 }
             } catch (e) {
-                console.error(`[DEBUG-DETAILED] Could not parse error response`);
+                showNotification("Could not parse error response", "error");
             }
             
             // Hide progress container
@@ -797,15 +695,11 @@ function uploadFilesToFolder(files, folderId, folderName) {
 
 // Function for direct file upload (non-folder uploads)
 function uploadFilesDirectly(files) {
-    console.log("[DEBUG-DETAILED] Direct file upload (non-folder)");
-    console.log("[DEBUG-DETAILED] Number of files:", files.length);
-    
     // Create FormData
     const formData = new FormData();
     
     // Append each file - use 'file' as the field name to match the API expectation
     files.forEach(file => {
-        console.log("[DEBUG-DETAILED] Adding file to form:", file.name);
         formData.append('file', file);
         
         // For folder uploads, preserve the relative path
@@ -816,7 +710,6 @@ function uploadFilesDirectly(files) {
 
     // Get current folder ID from URL - using consistent approach
     const pathname = window.location.pathname;
-    console.log("[DEBUG-DETAILED] Current pathname for direct upload:", pathname);
     
     // Use consistent regex pattern for folder ID detection
     const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
@@ -825,9 +718,8 @@ function uploadFilesDirectly(files) {
     if (folderIdMatch && folderIdMatch[1]) {
         const parentFolderId = folderIdMatch[1];
         formData.append('parent_folder_id', parentFolderId);
-        console.log("[DEBUG-DETAILED] Added parent folder ID to direct upload:", parentFolderId);
     } else {
-        console.log("[DEBUG-DETAILED] No parent folder ID found, uploading to root");
+        showNotification("No parent folder ID found, uploading to root", "error");
     }
 
     // Show upload progress container
@@ -851,12 +743,6 @@ function uploadFilesDirectly(files) {
             </div>
         `);
     });
-
-    // Log complete form data for debugging
-    console.log("[DEBUG-DETAILED] FormData entries for direct upload:");
-    for (const pair of formData.entries()) {
-        console.log(`[DEBUG-DETAILED] Form field: ${pair[0]}, value: ${pair[1]}`);
-    }
 
     // Send the upload request
     $.ajax({
@@ -882,7 +768,6 @@ function uploadFilesDirectly(files) {
             return xhr;
         },
         success: function(response) {
-            console.log("[DEBUG-DETAILED] Upload response:", JSON.stringify(response));
             
             // Handle the new response format with uploaded_files and failed_files
             if (response.success && response.uploaded_count > 0) {
@@ -891,7 +776,6 @@ function uploadFilesDirectly(files) {
                 // If there were failed files, show a warning instead of success
                 if (response.failed_count > 0) {
                     showNotification(message, 'warning');
-                    console.log("[DEBUG-DETAILED] Some files failed:", response.failed_files);
                 } else {
                     showNotification(message, 'success');
                 }
@@ -903,7 +787,6 @@ function uploadFilesDirectly(files) {
                 // Update storage information in header
                 if (typeof window.updateStorageConfig === 'function') {
                     window.updateStorageConfig();
-                    console.log("[DEBUG-DETAILED] Storage configuration updated after direct upload");
                 }
                 
                 // Trigger storage update events
@@ -911,16 +794,12 @@ function uploadFilesDirectly(files) {
                 $(document).trigger('storageUpdated');
                 
                 // Reload documents without page refresh
-                console.log("[DEBUG-DETAILED] Attempting to update document listing");
                 
                 if (typeof window.loadDocuments === 'function') {
-                    console.log("[DEBUG-DETAILED] Calling global loadDocuments function");
                     window.loadDocuments();
                 } else if (typeof loadDocuments === 'function') {
-                    console.log("[DEBUG-DETAILED] Calling local loadDocuments function");
                     loadDocuments();
                 } else {
-                    console.log("[DEBUG-DETAILED] loadDocuments function not found, using fallback refresh method");
                     refreshDocumentList();
                 }
             } else {
@@ -928,7 +807,6 @@ function uploadFilesDirectly(files) {
                 let errorMessage = response.message || 'Upload failed';
                 if (response.failed_files && response.failed_files.length > 0) {
                     // Show details of failed files
-                    console.error("[DEBUG-DETAILED] Failed files:", response.failed_files);
                     const failedNames = response.failed_files.map(f => f.name).join(', ');
                     errorMessage += `: ${failedNames}`;
                 }
@@ -938,14 +816,10 @@ function uploadFilesDirectly(files) {
             }
         },
         error: function(xhr, status, error) {
-            console.error('[DEBUG-DETAILED] Upload error:', error);
-            console.error('[DEBUG-DETAILED] Server response:', xhr.responseText);
-            
             let errorMessage = 'Upload failed';
             
             try {
                 const errorResponse = JSON.parse(xhr.responseText);
-                console.error('[DEBUG-DETAILED] Parsed error response:', JSON.stringify(errorResponse));
                 
                 // Handle the new error response format
                 if (errorResponse.message) {
@@ -956,11 +830,11 @@ function uploadFilesDirectly(files) {
                 
                 // If there are failed_files in the error response, show details
                 if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
-                    console.error('[DEBUG-DETAILED] Failed files in error:', errorResponse.failed_files);
+                    showNotification("Failed files in error:", errorResponse.failed_files);
                 }
-                
+
             } catch (e) {
-                console.error('[DEBUG-DETAILED] Could not parse error response');
+                showNotification("Could not parse error response", "error");
                 // Fallback to the original error message
                 if (xhr.responseJSON?.error) {
                     errorMessage = xhr.responseJSON.error;
@@ -978,7 +852,6 @@ function uploadFilesDirectly(files) {
 
 // Function to refresh document list when loadDocuments isn't available
 function refreshDocumentList() {
-    console.log("[DEBUG] Using fallback method to refresh document list");
     
     // Get the current folder ID from URL
     const pathname = window.location.pathname;
@@ -990,11 +863,9 @@ function refreshDocumentList() {
         // We're in a specific folder
         const folderId = folderIdMatch[1];
         requestUrl = `/dataroom/folders/${folderId}/`;
-        console.log("[DEBUG] Refreshing documents from folder ID:", folderId);
     } else {
         // We're at dataroom root
         requestUrl = `/dataroom/`;
-        console.log("[DEBUG] Refreshing documents from dataroom root");
     }
     
     // Fetch the updated document list
@@ -1002,7 +873,6 @@ function refreshDocumentList() {
         url: requestUrl,
         method: "GET",
         success: function(html) {
-            console.log("[DEBUG] Document list HTML received, updating table");
             
             // Parse the HTML response
             const parser = new DOMParser();
@@ -1025,9 +895,6 @@ function refreshDocumentList() {
                     window.reinitializeFileListEventHandlers();
                 }
                 
-                console.log("[DEBUG] Document list refreshed successfully");
-            } else {
-                console.error("[DEBUG] Could not find document table in the response");
             }
         },
         error: function(xhr, status, error) {
@@ -1038,7 +905,6 @@ function refreshDocumentList() {
 
 // Initialize file uploader
 function initializeUploader() {
-    console.log("[DEBUG] Initializing uploader...");
     
     const dropzone = $('#dropzone');
     const uploadModal = $('#upload-modal');
@@ -1061,10 +927,8 @@ function initializeUploader() {
 
     // Process files function - handles both direct selection and drag-drop
     function processFiles(files, source) {
-        console.log("[DEBUG] Processing files:", files.length, "Source:", source);
-        
+            
         if (!files || files.length === 0) {
-            console.log("[DEBUG] No files to process");
             return;
         }
         
@@ -1082,7 +946,6 @@ function initializeUploader() {
             // Generate a unique ID for this file
             const fileId = generateUniqueId();
             selectedFiles.set(fileId, file);
-            console.log("[DEBUG] Added file:", file.name, "ID:", fileId);
         });
         
         // Update UI
@@ -1100,7 +963,6 @@ function initializeUploader() {
 
     // Handle dropped items globally (show modal after processing)
     function handleDroppedItemsGlobally(items) {
-        console.log("[DEBUG] Handling dropped items globally:", items.length);
         
         const allFiles = [];
         const promises = [];
@@ -1116,14 +978,12 @@ function initializeUploader() {
                         // Handle single file
                         promises.push(new Promise((resolve) => {
                             entry.file((file) => {
-                                console.log("[DEBUG] Single file globally:", file.name);
                                 allFiles.push(file);
                                 resolve();
                             });
                         }));
                     } else if (entry.isDirectory) {
                         // Handle directory
-                        console.log("[DEBUG] Directory detected globally:", entry.name);
                         promises.push(readDirectory(entry, entry.name, allFiles));
                     }
                 }
@@ -1132,7 +992,6 @@ function initializeUploader() {
         
         // Wait for all files to be processed
         Promise.all(promises).then(() => {
-            console.log("[DEBUG] All dropped items processed globally. Total files:", allFiles.length);
             
             if (allFiles.length > 0) {
                 // Clear any existing files first
@@ -1148,7 +1007,6 @@ function initializeUploader() {
                 FileUploader.showUploadModal(true);
                 updateFilePreview();
             } else {
-                console.log("[DEBUG] No files found in globally dropped items");
                 showNotification('No files found in the dropped folder', 'warning');
             }
         }).catch((error) => {
@@ -1159,10 +1017,8 @@ function initializeUploader() {
     
     // Process files globally (show modal after processing)
     function processFilesGlobally(files) {
-        console.log("[DEBUG] Processing files globally:", files.length);
         
         if (!files || files.length === 0) {
-            console.log("[DEBUG] No files to process globally");
             return;
         }
         
@@ -1182,7 +1038,6 @@ function initializeUploader() {
 
     // Handle dropped items (files and folders) using DataTransferItem API
     function handleDroppedItems(items) {
-        console.log("[DEBUG] Handling dropped items:", items.length);
         
         const allFiles = [];
         const promises = [];
@@ -1227,7 +1082,6 @@ function initializeUploader() {
                 showNotification('No files found in the dropped folder', 'warning');
             }
         }).catch((error) => {
-            console.error("[DEBUG] Error processing dropped items:", error);
             uploadLoading.addClass('d-none');
             uploadOptions.removeClass('d-none');
             showNotification('Error processing dropped items', 'error');
@@ -1296,15 +1150,13 @@ function initializeUploader() {
     }
 
     // Handle direct file selection
-    fileInput.off('change').on('change', function() {
-        console.log("[DEBUG] File input changed:", this.files.length, "files");
+    fileInput.off('change').on('change', function() {   
         if (this.files && this.files.length > 0) {
             processFiles(this.files, 'direct');
         }
     });
 
     folderInput.off('change').on('change', function() {
-        console.log("[DEBUG] Folder input changed:", this.files.length, "files");
         if (this.files && this.files.length > 0) {
             processFiles(this.files, 'direct');
         }
@@ -1324,14 +1176,12 @@ function initializeUploader() {
     // Handle remove file button clicks
     $(document).off('click', '.remove-file').on('click', '.remove-file', function() {
         const fileId = $(this).data('file-id');
-        console.log("[DEBUG] Removing file ID:", fileId);
         selectedFiles.delete(fileId);
         updateFilePreview();
     });
 
     // Clear all files
     $('#clear-all').off('click').on('click', function() {
-        console.log("[DEBUG] Clearing all files");
         selectedFiles.clear();
         updateFilePreview();
         fileInput.val('');
@@ -1392,16 +1242,13 @@ function initializeUploader() {
         
         // Check if files were dropped
         if (e.dataTransfer && (e.dataTransfer.files.length > 0 || e.dataTransfer.items.length > 0)) {
-            console.log("[DEBUG] Files dropped globally on the page");
             
             // Process the dropped files first, then show modal
             if (e.dataTransfer.items) {
-                console.log("[DEBUG] Processing", e.dataTransfer.items.length, "dropped items globally");
                 handleDroppedItemsGlobally(e.dataTransfer.items);
             } else {
                 const droppedFiles = e.dataTransfer.files;
                 if (droppedFiles && droppedFiles.length > 0) {
-                    console.log("[DEBUG] Processing", droppedFiles.length, "dropped files globally (fallback)");
                     processFilesGlobally(droppedFiles);
                 }
             }
@@ -1438,8 +1285,6 @@ function initializeUploader() {
             dropzone.removeClass('drag-active');
             dropzoneMessage.removeClass('opacity-75');
             
-            console.log("[DEBUG] Files dropped on dropzone");
-            
             // Use DataTransferItem API for better folder support
             if (e.dataTransfer.items) {
                 handleDroppedItems(e.dataTransfer.items);
@@ -1447,7 +1292,6 @@ function initializeUploader() {
                 // Fallback for older browsers
                 const droppedFiles = e.dataTransfer.files;
                 if (droppedFiles && droppedFiles.length > 0) {
-                    console.log("[DEBUG] Processing", droppedFiles.length, "dropped files (dropzone fallback)");
                     processFiles(droppedFiles, 'dragdrop');
                 }
             }
@@ -1456,7 +1300,6 @@ function initializeUploader() {
 
     // Reset modal when closed
     uploadModal.off('hidden.bs.modal').on('hidden.bs.modal', function() {
-        console.log("[DEBUG] Modal hidden, resetting state");
         selectedFiles.clear();
         fileInput.val('');
         folderInput.val('');
@@ -1473,30 +1316,8 @@ function initializeUploader() {
 
     // Handle upload button click
     $('#start-upload').off('click').on('click', function() {
-        console.log("[DEBUG] Start upload clicked, files:", selectedFiles.size);
         if (selectedFiles.size > 0) {
             const filesToUpload = Array.from(selectedFiles.values());
-            
-            // Check if this is a folder upload
-            const isFolderUpload = filesToUpload.some(file => file.webkitRelativePath && file.webkitRelativePath.includes('/'));
-            
-            if (isFolderUpload) {
-                console.log("[DEBUG] Detected folder upload");
-                
-                // Get the current URL to extract folder ID if any
-                const pathname = window.location.pathname;
-                const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
-                const folderIdMatch = pathname.match(folderIdRegex);
-                
-                // Log detailed information for debugging
-                if (folderIdMatch && folderIdMatch[1]) {
-                    console.log("[DEBUG] Current location is within folder ID:", folderIdMatch[1]);
-                } else {
-                    console.log("[DEBUG] Current location is not within a specific folder");
-                }
-            }
-            
-            // Close modal first
             const modal = bootstrap.Modal.getInstance(uploadModal[0]);
             if (modal) {
                 modal.hide();
@@ -1510,7 +1331,6 @@ function initializeUploader() {
         }
     });
 
-    console.log("[DEBUG] Uploader initialized successfully");
 }
 
 // Export FileUploader object
@@ -1520,12 +1340,9 @@ window.FileUploader = {
         if (!window.uploaderInitialized) {
             initializeUploader();
             window.uploaderInitialized = true;
-            console.log("[DEBUG] FileUploader initialized");
         }
     },
     showUploadModal: function(preserveFiles = false) {
-        console.log("[DEBUG] Showing upload modal, preserveFiles:", preserveFiles);
-        
         // Reset state (but preserve files if requested)
         if (!preserveFiles) {
             selectedFiles.clear();

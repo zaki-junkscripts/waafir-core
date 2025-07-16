@@ -377,7 +377,6 @@
             // Step 1: Basic format check
             const protocolAndDomainRegex = /^https?:\/\/[^\/\s]+/i;
             if (!protocolAndDomainRegex.test(url.trim())) {
-                console.log('Invalid URL: Missing or incomplete domain', url);
                 return false;
             }
 
@@ -394,13 +393,11 @@
                     domain.endsWith('-') ||
                     /[^a-zA-Z0-9.-]/.test(domain)
                 ) {
-                    console.log('Invalid URL: Malformed domain', url);
                     return false;
                 }
 
                 const parts = domain.split('.');
                 if (parts.length < 2) {
-                    console.log('Invalid URL: Domain must have at least one dot', url);
                     return false;
                 }
 
@@ -413,22 +410,18 @@
                     /^([a-z])\1{2,}$/i.test(tld) ||              // All same letter, e.g. www, aaa
                     /^([a-z]{2,})\1{1,}$/i.test(tld)             // Repeated segments, e.g. ababab
                 ) {
-                    console.log('Invalid URL: Suspicious or malformed TLD', url);
                     return false;
                 }
 
                 // Reject domain if all segments are identical (e.g., www.www)
                 const uniqueParts = new Set(parts);
                 if (uniqueParts.size === 1) {
-                    console.log('Invalid URL: All domain segments are identical', url);
                     return false;
                 }
 
-                console.log('Valid URL:', url);
                 return true;
 
             } catch (e) {
-                console.log('Invalid URL: Exception thrown', e.message);
                 return false;
             }
         }
@@ -487,7 +480,6 @@
                 }
             });
             
-            // console.log('Form valid:', isValid);
             submitBtn.disabled = !isValid;
         }
         

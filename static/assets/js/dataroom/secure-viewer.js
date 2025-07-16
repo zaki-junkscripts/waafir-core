@@ -110,7 +110,6 @@
                 // Start watermark protection
                 startWatermarkProtection();
                 
-                console.log('Excel watermark overlay displayed with image protection');
             }
         } catch (error) {
             console.error('Error showing Excel watermark:', error);
@@ -362,7 +361,7 @@
                     }, true);
                 } catch (err) {
                     // Cross-origin restrictions may prevent access
-                    console.log('Could not add handlers to iframe content');
+                    console.error('Could not add handlers to iframe content');
                 }
             }
         }, true);
@@ -384,12 +383,10 @@
     
     function enableBlurProtection() {
         window.addEventListener('blur', showOverlay);
-        console.log('Blur protection enabled');
     }
 
     function disableBlurProtection() {
         window.removeEventListener('blur', showOverlay);
-        console.log('Blur protection disabled');
     }
 
     function disableOverlay() {

@@ -49,12 +49,6 @@ window.TransactionDocuments = {
                 return false;
             }
             
-            // Debug logging to show which document IDs are being submitted
-            console.log("Submitting the following document IDs:");
-            $('.document-checkbox:checked').each(function() {
-                console.log("ID:", $(this).val(), "Is folder:", $(this).attr('id').startsWith('folder-'));
-            });
-            
             return true;
         });
     },
@@ -90,10 +84,7 @@ window.TransactionDocuments = {
 
     navigateFolder(folderId) {
         this.showLoadingState();
-        
-        // Debug output of current folder navigation
-        console.log("Navigating to folder ID:", folderId);
-        
+            
         const transactionId = window.location.pathname.split('/')[2];
         const url = `/transactions/${transactionId}/?modal=add_documents${folderId ? `&folder=${folderId}` : ''}`;
         
@@ -106,9 +97,6 @@ window.TransactionDocuments = {
             })
             .then(html => {
                 this.updateModalContent(html);
-                
-                // Debug output to verify folder content loaded
-                console.log("Folder content loaded, document count:", $('.document-checkbox').length);
             })
             .catch(error => {
                 this.handleError(error);
@@ -164,7 +152,6 @@ window.TransactionDocuments = {
 // Transaction Search Management
 const TransactionSearch = {
     init() {
-        console.log('TransactionSearch.init() called');
         this.bindSearchInput();
         this.bindTableSorting();
     },
@@ -173,17 +160,12 @@ const TransactionSearch = {
         const searchInput = document.getElementById('searchTransactions');
         const table = document.getElementById('transactionsTable');
         
-        console.log('TransactionSearch - searchInput found:', !!searchInput);
-        console.log('TransactionSearch - table found:', !!table);
-        
         if (!searchInput || !table) {
             console.warn('TransactionSearch: Required elements not found');
             return;
         }
 
-        console.log('TransactionSearch: Binding search input event');
         searchInput.addEventListener('input', (e) => {
-            console.log('TransactionSearch: Search input event fired with value:', e.target.value);
             this.filterTransactions(e.target.value, table);
         });
     },
@@ -427,28 +409,23 @@ const TransactionForm = {
 
 // Initialize all transaction functionality
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('Initializing transaction functionality...');
     
     // Initialize with error handling
     try {
         if (window.TransactionDocuments) {
             window.TransactionDocuments.init();
-            console.log('TransactionDocuments initialized');
         }
         
         if (typeof TransactionStatus !== 'undefined') {
             TransactionStatus.init();
-            console.log('TransactionStatus initialized');
         }
         
         if (typeof TransactionForm !== 'undefined') {
             TransactionForm.init();
-            console.log('TransactionForm initialized');
         }
         
         if (typeof TransactionSearch !== 'undefined') {
             TransactionSearch.init();
-            console.log('TransactionSearch initialized');
         }
     } catch (error) {
         console.error('Error initializing transaction functionality:', error);

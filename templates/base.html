@@ -143,8 +143,6 @@
                 
                 // If icon isn't rendering correctly, reload the icon font
                 if (iconWidth === 0) {
-                    console.log("Applying Bootstrap Icons fix");
-                    
                     // Force reload the icon font with cache busting
                     var link = document.createElement('link');
                     link.rel = 'stylesheet';
@@ -155,10 +153,5 @@
             }, 300);
         });
     </script>
-    
-    <!-- API Debug Helper (remove in production) -->
-    {% if debug %}
-    <script src="{% static 'js/api-debug.js' %}"></script>
-    {% endif %}
 </body>
 </html>
