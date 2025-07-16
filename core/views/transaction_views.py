@@ -2295,7 +2295,8 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 # Get all documents and folders in current directory
                 base_query = Document.objects.filter(
                     dataroom=transaction.startup.dataroom,
-                    parent=current_folder
+                    parent=current_folder,
+                    archived=False
                 )
                 
                 # Get folders first
