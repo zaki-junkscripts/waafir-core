@@ -377,7 +377,7 @@ $(function () {
 
   // Fetch storage info and update config
   function updateStorageConfig() {
-    $.get('/dataroom/storage/info/')
+    $.get('/dataroom/storage-info/')
         .done(function(data) {
             if (!data || typeof data !== 'object') {
                 console.error('Invalid storage data received');
