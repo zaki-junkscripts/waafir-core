@@ -1,6 +1,5 @@
 // Utility function to get cookie value
 function getCookie(name) {
-  console.log("getCookie defined in main.js", name);
   let cookieValue = null;
   if (document.cookie && document.cookie !== "") {
     const cookies = document.cookie.split(";");
@@ -1007,7 +1006,7 @@ $(function () {
 
   // Version handling functions - only define if not already defined in shared.js
   if (!window.showVersionHistory) {
-    console.log("showVersionHistory defined in main.js");
+
     window.showVersionHistory = function (documentId) {
       state.currentDocumentId = documentId;
       

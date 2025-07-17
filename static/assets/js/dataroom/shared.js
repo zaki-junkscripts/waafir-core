@@ -55,7 +55,6 @@ function downloadDocument(documentId) {
 }
 
 function showNotification(message, type = 'error') {
-    console.log("showNotification defined in shared.js", message, type);
     const toast = $('#notification-toast');
     const toastBody = toast.find('.toast-body');
     const icon = toastBody.find('i');

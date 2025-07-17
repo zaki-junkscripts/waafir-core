@@ -1248,7 +1248,7 @@ def download_version(request, version_id):
     view_as_pdf = can_be_converted_to_pdf(document.document_type)
     
     # Handle Excel files with watermarking
-    if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+    if document.document_type == 'application/xlsx':
         try:
             # Download file content from S3
             response = requests.get(result)
