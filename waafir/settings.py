@@ -316,19 +316,13 @@ def get_or_generate_fernet_key():
 
 ENCRYPTION_KEY = get_or_generate_fernet_key()
 
-# Cache configuration for rate limiting
-try:
-    CACHES = {
-        'default': {
-            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-            'LOCATION': env('REDIS_URL', default='redis://redis:6379/1'),
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': '/tmp/django_cache',
+        'TIMEOUT': 3600,  # 1 hour default expiry
+        'OPTIONS': {
+            'MAX_ENTRIES': 1000,  # Limit cache entries
         }
     }
-except Exception:
-    # Fallback to local memory cache if Redis is not available
-    CACHES = {
-        'default': {
-            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-            'LOCATION': 'unique-snowflake',
-        }
-    }
+}

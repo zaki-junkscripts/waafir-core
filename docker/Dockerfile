@@ -35,18 +35,18 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
 # Copy project
 COPY . .
 
+# Make entrypoint.sh executable
+RUN chmod +x ./docker/entrypoint.sh
+
 # Create non-root user
 RUN adduser --disabled-password --gecos '' --uid 1000 appuser
 
 # Create necessary directories and set permissions
-RUN mkdir -p /app/logs /app/media /app/staticfiles \
-    && chown -R appuser:appuser /app
+RUN mkdir -p /app/logs /app/media /app/staticfiles /tmp/django_cache \
+    && chown -R appuser:appuser /app /tmp/django_cache
 
 # Switch to non-root user
 USER appuser
-
-# Collect static files
-RUN python manage.py collectstatic --noinput
 
 # Expose port
 EXPOSE 8000
@@ -55,5 +55,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8000/ || exit 1
 
-# Run the application
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "waafir.wsgi:application"] 
+# Use entrypoint script
+ENTRYPOINT ["./docker/entrypoint.sh"]
