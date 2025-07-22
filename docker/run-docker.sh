@@ -13,4 +13,5 @@ docker run -d \
   -v logs:/app/logs \
   --env-file .env \
   --name waafir-app \
+  --restart always \
   waafir-app

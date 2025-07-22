@@ -14,4 +14,5 @@ docker run -d \
   --env-file .env \
   --add-host=host.docker.internal:host-gateway \
   --name waafir-app \
+  --restart always \
   waafir-app
