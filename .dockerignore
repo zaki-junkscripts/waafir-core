@@ -7,7 +7,6 @@
 Dockerfile*
 docker-compose*.yml
 .dockerignore
-docker/
 
 # Python
 __pycache__/
