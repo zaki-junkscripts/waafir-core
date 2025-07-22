@@ -20,6 +20,7 @@ RUN apt-get update \
         libffi-dev \
         libssl-dev \
         curl \
+        unzip \
         libreoffice \
         libreoffice-writer \
         libreoffice-calc \
@@ -34,6 +35,12 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
 
 # Copy project
 COPY . .
+
+# Extract PDF.js build files if they don't exist
+RUN if [ ! -d "/app/static/pdfjs/build" ]; then \
+    cd /app/static/pdfjs && \
+    unzip -o pdfjs-4.0.379-dist.zip "build/*"; \
+    fi
 
 # Make entrypoint.sh executable
 RUN chmod +x ./docker/entrypoint.sh
