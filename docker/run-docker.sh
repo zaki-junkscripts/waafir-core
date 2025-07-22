@@ -11,6 +11,6 @@ docker run -d \
   -p 8000:8000 \
   -v media:/app/media \
   -v logs:/app/logs \
-  --env-file ./waafir/.env \
-  --name waafir-container \
+  --env-file .env \
+  --name waafir-app \
   waafir-app

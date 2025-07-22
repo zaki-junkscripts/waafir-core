@@ -11,7 +11,7 @@ docker run -d \
   -p 8000:8000 \
   -v media:/app/media \
   -v logs:/app/logs \
-  --env-file ./waafir/.env \
+  --env-file .env \
   --add-host=host.docker.internal:host-gateway \
-  --name waafir-container \
+  --name waafir-app \
   waafir-app
