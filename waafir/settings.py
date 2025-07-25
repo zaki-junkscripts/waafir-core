@@ -300,21 +300,8 @@ LOGGING = {
 LOGS_DIR = BASE_DIR / 'logs'
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
-
-# Generate a new key if not exists - ensure it's a valid Fernet key
-def get_or_generate_fernet_key():
-    key = env.str('ENCRYPTION_KEY', None)
-    if not key:
-        return Fernet.generate_key().decode()
-    try:
-        # Validate the key
-        Fernet(key.encode())
-        return key
-    except Exception:
-        # If invalid, generate a new one
-        return Fernet.generate_key().decode()
-
-ENCRYPTION_KEY = get_or_generate_fernet_key()
+ENCRYPTION_KEY = env.str('ENCRYPTION_KEY')
+Fernet(ENCRYPTION_KEY.encode())
 
 CACHES = {
     'default': {
