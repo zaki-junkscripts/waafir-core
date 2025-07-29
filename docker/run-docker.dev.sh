@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.."
 
 # Build the Docker image using Dockerfile in docker folder
-docker build --no-cache -f docker/Dockerfile -t waafir-app .
+docker build -f docker/Dockerfile -t waafir-app .
 
 # Run the container
 docker run -d \
