@@ -115,7 +115,7 @@ class UserBusinessProfileInline(admin.TabularInline):
 
 class BusinessProfileAdmin(admin.ModelAdmin):
     form = BusinessProfileForm
-    list_display = ('company_name', 'business_segment', 'user_profile_type', 'team_size', 'created_at')
+    list_display = ('company_name', 'business_segment', 'user_profile_type', 'team_size', 'created_at', 'upload_files_button')
     search_fields = ('company_name', 'countries_operated')
     list_filter = (BusinessSegmentFilter, UserProfileTypeFilter)
     readonly_fields = ('created_at', 'updated_at')
@@ -139,6 +139,21 @@ class BusinessProfileAdmin(admin.ModelAdmin):
     
     # Enable autocomplete for the owner field
     autocomplete_fields = ['owner']
+    
+    def upload_files_button(self, obj):
+        """Link to manage performance data: upload + view status"""
+        if obj.user_profile_type == BusinessProfile.UserProfileType.STARTUP:
+            url = reverse('admin_performance_data', args=[obj.id])
+            return format_html(
+                '''
+                <a href="{}" class="p-upload-button" title="Upload files and view status">
+                    Upload Files
+                </a>
+                ''',
+                url
+            )
+        return "-"
+    upload_files_button.short_description = format_html('<a>Performance Data</a>')
 
     def get_deleted_objects(self, objs, request):
         """
