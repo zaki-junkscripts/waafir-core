@@ -1,0 +1,12 @@
+New Contact Message
+
+Full Name: {{ full_name|default:'-' }}
+Company: {{ company_name|default:'-' }}
+Email: {{ email }}
+Mobile: {{ mobile_number|default:'-' }}
+
+Message:
+{{ query }}
+
+Sent at: {{ submitted_at }}
+(c) {{ year }}
