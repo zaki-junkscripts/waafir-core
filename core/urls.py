@@ -19,6 +19,7 @@ from .views.password_reset import (
     CustomPasswordResetView, CustomPasswordResetDoneView,
     CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
 )
+from .views.contact import ContactFormView
 from .views.document_share import (
     ShareDocumentView, SharedWithMeView,
     AcceptInvitationView, RejectInvitationView
@@ -393,6 +394,7 @@ urlpatterns = [
     
     # API router
     path('api/', include(router.urls)),
+    path('api/contact/', ContactFormView.as_view(), name='api_contact_form'),
     
     # Dataroom URLs
     path('dataroom/', include([
