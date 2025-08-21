@@ -25,7 +25,7 @@ from core.views.password_reset import (
     CustomPasswordResetView, CustomPasswordResetDoneView,
     CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
 )
-from core.admin_views import admin_dashboard  # Import our custom dashboard view
+from core.admin_views import admin_dashboard, performance_data_upload_view  # Import our custom dashboard view
 from django.views.defaults import page_not_found, server_error
 from core.views.error_views import custom_404_view
 
@@ -55,6 +55,9 @@ urlpatterns = [
     # Custom admin dashboard - must come before admin.site.urls
     path("admin/dashboard/", admin_dashboard, name="admin_dashboard"),
     
+    # Admin historical upload - must come before admin.site.urls
+    path("admin/performance-data/<uuid:business_profile_id>/", performance_data_upload_view, name="admin_performance_data"),
+    
     # Default admin URLs
     path("admin/", admin.site.urls),
     
@@ -64,6 +67,11 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+else:
+    # Serve static files in production (Docker environment)
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 # Catch-all pattern for handling invalid URLs - only handle URLs not handled by other patterns

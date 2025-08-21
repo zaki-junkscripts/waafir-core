@@ -118,24 +118,20 @@ def login_view(request):
                 if not existing_user.is_active:
                     error_msg = 'Your account has been deactivated. Please contact support.'
                     messages.error(request, error_msg)
-                    logger.info(f"Added deactivated account message: {error_msg}")
                 else:
                     error_msg = 'Invalid email or password. Please check your credentials and try again.'
                     messages.error(request, error_msg)
-                    logger.info(f"Added invalid credentials message: {error_msg}")
             except CustomUser.DoesNotExist:
                 logger.warning(f"Login failed - user does not exist: {email}")
                 error_msg = 'Invalid email or password. Please check your credentials and try again.'
                 messages.error(request, error_msg)
-                logger.info(f"Added user not found message: {error_msg}")
             except Exception as e:
                 logger.error(f"Error checking user existence during login: {str(e)}")
                 error_msg = 'Invalid email or password. Please check your credentials and try again.'
                 messages.error(request, error_msg)
-                logger.info(f"Added general error message: {error_msg}")
             
             # Ensure we have an error message set for the template
-            logger.info(f"Setting login_failed=True and rendering template with error message")
+            pass
     
     return render(request, 'auth/login.html', {
         'login_failed': login_failed,

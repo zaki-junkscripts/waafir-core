@@ -554,10 +554,6 @@ def investor_accept_invitation(request, pk):
     import logging
     
     logger = logging.getLogger(__name__)
-    logger.info(f"investor_accept_invitation called with pk={pk}")
-    logger.info(f"Request method: {request.method}")
-    logger.info(f"User: {request.user.email}")
-    logger.info(f"Path: {request.path}")
     
     try:
         # Convert pk to int if it's a string (just to be safe)
@@ -566,13 +562,11 @@ def investor_accept_invitation(request, pk):
         
         # Get the transaction
         transaction = get_object_or_404(Transaction, pk=pk)
-        logger.info(f"Found transaction: {transaction.id} - {transaction.startup.company_name}")
         
         # If this is a GET request, show the accept invitation form
         if request.method == 'GET':
             from django.middleware.csrf import get_token
             csrf_token = get_token(request)
-            logger.info(f"Rendering accept_invitation.html template for transaction {pk}")
             return render(request, 'transactions/investor/accept_invitation.html', {
                 'transaction': transaction,
                 'csrf_token': csrf_token,
@@ -599,7 +593,6 @@ def investor_accept_invitation(request, pk):
             return redirect('investor-transaction-dashboard')
         
         # Update access record
-        logger.info(f"Accepting invitation for user {request.user.email} and transaction {pk}")
         access.investor = user_business_profile.business_profile
         access.invitation_accepted = True
         access.save()

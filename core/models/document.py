@@ -258,12 +258,9 @@ class Document(BaseModel):
                 count = transaction_links.count()
                 transaction_ids = list(transaction_links.values_list('transaction_id', flat=True))
                 
-                logger.info(f"Removing archived document {self.id} from {count} transactions: {transaction_ids}")
-                
                 try:
                     # Delete all transaction links
                     transaction_links.delete()
-                    logger.info(f"Successfully removed document {self.id} from {count} transactions")
                 except Exception as e:
                     logger.error(f"Error deleting transaction links for document {self.id}: {str(e)}")
                     raise

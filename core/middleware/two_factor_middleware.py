@@ -36,7 +36,6 @@ class TwoFactorMiddleware:
         if request.path.startswith('/admin/'):
             if request.user.is_staff or request.user.is_superuser:
                 if request.user.two_factor_enabled and not request.session.get('2fa_verified'):
-                    logger.info(f"Redirecting admin user {request.user.email} to 2FA verification")
                     return redirect('admin_2fa')
             else:
                 # Non-staff users shouldn't access admin
@@ -80,7 +79,6 @@ class TwoFactorMiddleware:
                                 # Save active transaction ID in session
                                 request.session['active_transaction_id'] = str(transaction_id)
                                 request.session.save()
-                                logger.info(f"Set active_transaction_id to {transaction_id} for user {user.email}")
                             else:
                                 logger.warning(f"User {user.email} attempted to access transaction {transaction_id} without permission")
                     except Transaction.DoesNotExist:
@@ -94,11 +92,10 @@ class TwoFactorMiddleware:
                 if (request.path.startswith('/dataroom/document/') and 
                     request.session.get('active_transaction_id')):
                     # Keep the active_transaction_id when viewing documents from transactions
-                    logger.info(f"Preserving active_transaction_id {request.session.get('active_transaction_id')} for document view")
+                    pass
                 else:
                     # Clear active_transaction_id when truly navigating away from transaction routes
                     if request.session.get('active_transaction_id'):
-                        logger.info(f"Clearing active_transaction_id for user {user.email} - navigating away from transaction routes")
                         request.session.pop('active_transaction_id', None)
                         request.session.save()
             
@@ -119,7 +116,6 @@ class TwoFactorMiddleware:
             
             # If 2FA is enabled and not verified, redirect to 2FA page
             if user.two_factor_enabled and not request.session.get('2fa_verified'):
-                logger.info(f"Redirecting user {user.email} to 2FA verification")
                 # Clear any existing OTP session data for security
                 request.session.pop('2fa_verified', None)
                 return redirect('/2fa/')  # Using direct path instead of URL name

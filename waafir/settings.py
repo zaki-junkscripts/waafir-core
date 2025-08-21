@@ -86,6 +86,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -198,7 +199,7 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static'
 ]
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 # Media files configuration
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
@@ -231,6 +232,8 @@ EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
 EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='noreply@waafir.com')
+# Contact form recipient (falls back to DEFAULT_FROM_EMAIL)
+CONTACT_FORM_RECIPIENT = env('CONTACT_FORM_RECIPIENT', default=DEFAULT_FROM_EMAIL)
 
 # Frontend URL for email links
 FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:8000')
@@ -299,26 +302,16 @@ LOGGING = {
 LOGS_DIR = BASE_DIR / 'logs'
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
+ENCRYPTION_KEY = env.str('ENCRYPTION_KEY')
+Fernet(ENCRYPTION_KEY.encode())
 
-# Generate a new key if not exists - ensure it's a valid Fernet key
-def get_or_generate_fernet_key():
-    key = env.str('ENCRYPTION_KEY', None)
-    if not key:
-        return Fernet.generate_key().decode()
-    try:
-        # Validate the key
-        Fernet(key.encode())
-        return key
-    except Exception:
-        # If invalid, generate a new one
-        return Fernet.generate_key().decode()
-
-ENCRYPTION_KEY = get_or_generate_fernet_key()
-
-# Cache configuration for rate limiting
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'unique-snowflake',
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': '/tmp/django_cache',
+        'TIMEOUT': 3600,  # 1 hour default expiry
+        'OPTIONS': {
+            'MAX_ENTRIES': 1000,  # Limit cache entries
+        }
     }
 }

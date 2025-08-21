@@ -47,11 +47,6 @@ class CustomPasswordResetForm(PasswordResetForm):
                 html_message=html_message,
                 fail_silently=False
             )
-            
-            if result == 1:
-                logger.info("✓ Password reset email sent successfully!")
-            else:
-                logger.error(f"✗ Password reset email sending failed. Result: {result}")
                 
         except Exception as e:
             logger.error(f"Error sending password reset email: {str(e)}")

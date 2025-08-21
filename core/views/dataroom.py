@@ -68,7 +68,6 @@ def get_document_transaction_links(document, document_id):
             except Exception as e:
                 logger.error(f"Error processing transaction link for document {document_id}: {str(e)}")
     
-    logger.info(f"Found {len(transaction_links)} transaction links for document {document_id}")
     return transaction_links
 
 def ensure_dataroom_exists(business_profile):
@@ -76,7 +75,6 @@ def ensure_dataroom_exists(business_profile):
     try:
         return business_profile.dataroom
     except Dataroom.DoesNotExist:
-        logger.info(f"Creating dataroom for business profile {business_profile.id}")
         return Dataroom.objects.create(
             name=f"{business_profile.company_name}'s Dataroom",
             business_profile=business_profile
@@ -125,7 +123,6 @@ def dataroom_view(request):
                         
                         if folder:
                             # Redirect to the new URL format
-                            logger.info(f"Redirecting from old path format {path_param} to new folder ID format {folder.id}")
                             return redirect('folder_view', folder_id=folder.id)
                     except Exception as e:
                         logger.error(f"Error finding dataroom or folder for path {path_param}: {str(e)}")
@@ -437,20 +434,12 @@ def upload_document(request):
         parent_folder_id = request.POST.get('parent_folder_id') or top_level_folder_id
         current_path = request.POST.get('current_path', '/')
         
-        # Log initial values for debugging
-        logger.info(f"[UPLOAD] Processing {len(files)} files with preserve_structure={preserve_structure}")
-        logger.info(f"[UPLOAD] parent_folder_id={parent_folder_id}, top_level_folder_id={top_level_folder_id}")
-        logger.info(f"[UPLOAD] relative_paths count={len(relative_paths)}")
-        if relative_paths:
-            logger.info(f"[UPLOAD] First few relative paths: {relative_paths[:5]}")
-        
         # Find parent folder
         parent_folder = None
         document_path = current_path
         
         if parent_folder_id:
             # If parent_folder_id is provided, find the folder by ID
-            logger.info(f"[UPLOAD] Finding parent folder by ID: {parent_folder_id}")
             try:
                 parent_folder = Document.objects.get(id=parent_folder_id, is_folder=True)
                 # Calculate the full path based on the folder's path
@@ -460,13 +449,11 @@ def upload_document(request):
                 if not document_path.endswith('/'):
                     document_path += '/'
                     
-                logger.info(f"[UPLOAD] Found parent folder by ID: {parent_folder.id}, name: {parent_folder.document_name}, calculated path: {document_path}")
             except Document.DoesNotExist:
                 logger.warning(f"[UPLOAD] Parent folder with ID {parent_folder_id} not found")
                 return JsonResponse({'error': 'Parent folder not found'}, status=404)
         elif current_path != '/':
             # If no parent_folder_id but we have a non-root current_path, find the folder by path
-            logger.info(f"[UPLOAD] No parent_folder_id provided, trying to find folder by path: {current_path}")
             try:
                 parent_folder = Document.objects.filter(
                     dataroom=dataroom,
@@ -477,13 +464,12 @@ def upload_document(request):
                 
                 if parent_folder:
                     document_path = current_path
-                    logger.info(f"[UPLOAD] Found parent folder by path: id={parent_folder.id}, name={parent_folder.document_name}, path={current_path}")
                 else:
                     logger.warning(f"[UPLOAD] No folder found at path: {current_path}, defaulting to root folder")
             except Exception as e:
                 logger.warning(f"[UPLOAD] Error finding parent folder by path {current_path}: {str(e)}")
         else:
-            logger.info(f"[UPLOAD] Using root folder as no parent_folder_id or non-root path provided")
+            logger.warning(f"[UPLOAD] Using root folder as no parent_folder_id or non-root path provided")
 
         # Helper function to create nested folder structure
         def create_nested_folders(relative_path, top_folder):
@@ -498,10 +484,6 @@ def upload_document(request):
             path_parts = relative_path.split('/')[1:-1]  # Skip root folder name and filename
             current_folder = top_folder
             current_path = top_folder.document_path.rstrip('/')
-            
-            logger.info(f"[FOLDER_CREATION] Creating nested structure for path: {relative_path}")
-            logger.info(f"[FOLDER_CREATION] Path parts to create: {path_parts}")
-            logger.info(f"[FOLDER_CREATION] Starting from folder: {top_folder.document_name} (ID: {top_folder.id})")
             
             for folder_name in path_parts:
                 if not folder_name:  # Skip empty parts
@@ -520,12 +502,8 @@ def upload_document(request):
                 ).first()
                 
                 if existing_folder:
-                    logger.info(f"[FOLDER_CREATION] Using existing folder: {folder_name} (ID: {existing_folder.id})")
                     current_folder = existing_folder
                 else:
-                    # Create new folder
-                    logger.info(f"[FOLDER_CREATION] Creating new folder: {folder_name} at path: {expected_path}")
-                    
                     # Calculate hierarchy values
                     parent_depth = current_folder.hierarchy_depth if current_folder else 0
                     new_depth = parent_depth + 1
@@ -545,13 +523,11 @@ def upload_document(request):
                         hierarchy_depth=new_depth,
                         hierarchy_path=new_hierarchy_path
                     )
-                    logger.info(f"[FOLDER_CREATION] Created folder: {folder_name} (ID: {new_folder.id}) at depth {new_depth}")
                     current_folder = new_folder
                 
                 # Update current path for next iteration
                 current_path = current_folder.document_path.rstrip('/')
             
-            logger.info(f"[FOLDER_CREATION] Final folder for file: {current_folder.document_name} (ID: {current_folder.id})")
             return current_folder
 
         # Process each file
@@ -559,19 +535,15 @@ def upload_document(request):
         failed_files = []
         
         for file_index, file in enumerate(files):
-            logger.info(f"[UPLOAD] Processing file {file_index + 1}/{len(files)}: {file.name}")
-            
             try:
                 # Check if file size exceeds the dataroom's max_file_size
                 try:
                     if file.size > dataroom.max_file_size:
                         error_msg = f'File {file.name} exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
-                        logger.warning(f"[UPLOAD] {error_msg}")
                         failed_files.append({'name': file.name, 'error': error_msg})
                         continue
                 except (AttributeError, TypeError) as e:
                     error_msg = f'Invalid file size for {file.name}'
-                    logger.warning(f"[UPLOAD] {error_msg}")
                     failed_files.append({'name': file.name, 'error': error_msg})
                     continue
                 
@@ -581,14 +553,12 @@ def upload_document(request):
                 
                 if preserve_structure and relative_paths and file_index < len(relative_paths):
                     file_relative_path = relative_paths[file_index]
-                    logger.info(f"[UPLOAD] Processing file with relative path: {file_relative_path}")
                     
                     # Create nested folder structure if needed
                     if file_relative_path and '/' in file_relative_path:
                         target_folder = create_nested_folders(file_relative_path, parent_folder)
-                        logger.info(f"[UPLOAD] Target folder for {file.name}: {target_folder.document_name} (ID: {target_folder.id})")
                     else:
-                        logger.info(f"[UPLOAD] No nested structure needed for {file.name}")
+                        logger.warning(f"[UPLOAD] No nested structure needed for {file.name}")
                 
                 # Calculate target document path
                 if target_folder:
@@ -598,8 +568,7 @@ def upload_document(request):
                 else:
                     target_document_path = '/'
                 
-                logger.info(f"[UPLOAD] Target document path for {file.name}: {target_document_path}")
-                
+
                 # Check if the upload would exceed the dataroom storage limit
                 file_size = file.size
                 current_storage = dataroom.used_storage
@@ -635,9 +604,6 @@ def upload_document(request):
                 
                 # Log information about current upload for debugging
                 target_name = target_folder.document_name if target_folder else "Root"
-                logger.info(f"[UPLOAD] CONFIRMATION: File {file.name} will be uploaded to folder '{target_name}' with path '{target_document_path}'")
-                if existing_document:
-                    logger.info(f"[UPLOAD] Found existing document with ID {existing_document.id} in the target folder")
                 
                 # Upload file to S3 with the correct path
                 success, result = upload_dataroom_file_to_s3(
@@ -652,8 +618,6 @@ def upload_document(request):
                     logger.error(f"[UPLOAD] Failed to upload file {file.name} to S3: {result}")
                     failed_files.append({'name': file.name, 'error': f'Failed to upload file: {result}'})
                     continue
-                else:
-                    logger.info(f"[UPLOAD] Successfully uploaded {file.name} to S3: {result}")
                 
                 # If an existing document is found in the target folder, create a new version
                 if existing_document:
@@ -698,8 +662,6 @@ def upload_document(request):
                         existing_document.archived = False
                     existing_document.updated_at = timezone.now()
                     existing_document.save()
-                    
-                    logger.info(f"[UPLOAD] Created new version {next_version_number} for existing document {existing_document.id}")
                     
                     uploaded_files.append({
                         'id': str(existing_document.id),
@@ -753,8 +715,6 @@ def upload_document(request):
                     document.latest_version = initial_version
                     document.save()
                     
-                    logger.info(f"[UPLOAD] Created new document with ID {document.id} in folder {target_name}")
-                    
                     uploaded_files.append({
                         'id': str(document.id),
                         'name': document.document_name,
@@ -786,13 +746,10 @@ def upload_document(request):
         # Build detailed message with failed file names, one per line
         if len(uploaded_files) > 0 and len(failed_files) == 0:
             # All files uploaded successfully
-            logger.info(f"[UPLOAD] All {len(uploaded_files)} files uploaded successfully")
             response_data['message'] = f'All {len(uploaded_files)} files uploaded successfully'
 
         elif len(uploaded_files) > 0 and len(failed_files) > 0:
             # Some files uploaded, some failed
-            logger.info(f"[UPLOAD] {len(uploaded_files)} files uploaded, {len(failed_files)} failed")
-
             failed_names = [file['name'].strip() for file in failed_files]
             failed_names_html = '<br>'.join(failed_names[:5])  # For frontend
 
@@ -806,8 +763,6 @@ def upload_document(request):
 
         else:
             # All files failed
-            logger.info(f"[UPLOAD] All {len(failed_files)} files failed to upload")
-
             failed_names = [file['name'].strip() for file in failed_files]
             failed_names_html = '<br>'.join(failed_names[:10])
 
@@ -936,9 +891,7 @@ def upload_new_version(request, document_id):
     # If document was archived, unarchive it when a new version is uploaded
     if document.archived:
         document.archived = False
-        # Don't unarchive older versions
-        logger.info(f"Document {document.id} was unarchived with a new version, older versions remain archived")
-    
+        
     document.save()
     
     # Check if document is linked to any transactions
@@ -950,8 +903,6 @@ def upload_new_version(request, document_id):
     if transaction_documents.exists() and not request.POST.get('update_transactions'):
         # Use the get_document_transaction_links function to get transaction links
         transactions = get_document_transaction_links(document, str(document.id))
-        
-        logger.info(f"Document {document.id} is linked to {len(transactions)} transactions: {transactions}")
         
         return JsonResponse({
             'document_id': str(document.id),
@@ -966,26 +917,22 @@ def upload_new_version(request, document_id):
     # If update_transactions parameter is provided, handle transaction updates
     if request.POST.get('update_transactions'):
         update_type = request.POST.get('update_type', 'none')
-        logger.info(f"Processing transaction updates for document {document.id} with update_type: {update_type}")
-        
+
         if update_type == 'all':
             # Update version in all linked transactions
             try:
                 updated_count = transaction_documents.update(version=version.version_number)
-                logger.info(f"Updated version to {version.version_number} for all {updated_count} transaction documents")
             except Exception as e:
                 logger.error(f"Error updating all transaction documents: {str(e)}")
         elif update_type == 'selected':
             # Update only selected transactions
             selected_transaction_ids = request.POST.getlist('selected_transactions[]')
-            logger.info(f"Selected transactions to update: {selected_transaction_ids}")
             
             if selected_transaction_ids:
                 try:
                     updated_count = transaction_documents.filter(
                         transaction_id__in=selected_transaction_ids
                     ).update(version=version.version_number)
-                    logger.info(f"Updated version to {version.version_number} for {updated_count} selected transaction documents")
                 except Exception as e:
                     logger.error(f"Error updating selected transaction documents: {str(e)}")
             else:
@@ -1001,7 +948,6 @@ def upload_new_version(request, document_id):
         # Auto-update all transaction documents to the latest version
         try:
             updated_count = transaction_documents.update(version=version.version_number)
-            logger.info(f"Auto-updated version number to {version.version_number} for {updated_count} transaction documents linked to document {document.id}")
         except Exception as e:
             logger.error(f"Error auto-updating transaction documents: {str(e)}")
     
@@ -1110,9 +1056,6 @@ def download_document(request, document_id, version=None):
                     logger.warning(f"Invalid transaction-version combination for investor user {request.user.id}: version={version} not found in transaction_links")
                     messages.error(request, f'Invalid access parameters: version {version} not found for this document.')
                     return redirect('home')
-                            
-            logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via version {version}")  
-            
         
         LogEntry.objects.create(
                 actor=request.user,
@@ -1181,7 +1124,6 @@ def download_document(request, document_id, version=None):
         view_as_pdf = can_be_converted_to_pdf(document.document_type)
         if success:          
             if document.document_type == 'application/xlsx':
-                logger.info(f"Excel document {document_id} - generating secure absolute URL")
                 response = requests.get(result)
             
                 if response.status_code != 200:
@@ -1306,10 +1248,8 @@ def download_version(request, version_id):
     view_as_pdf = can_be_converted_to_pdf(document.document_type)
     
     # Handle Excel files with watermarking
-    if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
+    if document.document_type == 'application/xlsx':
         try:
-            logger.info(f"Excel document version {version_id} - applying watermark")
-            
             # Download file content from S3
             response = requests.get(result)
             if response.status_code != 200:
@@ -2149,7 +2089,6 @@ def get_document_details(request, document_id):
                         can_view=True
                     ).exists()):
                     has_transaction_access = True
-                    logger.info(f"User has access to document through transaction {transaction_id}")
             except Transaction.DoesNotExist:
                 logger.warning(f"Transaction {transaction_id} not found")
                 raise PermissionDenied(f"Transaction {transaction_id} not found")
@@ -2158,8 +2097,6 @@ def get_document_details(request, document_id):
         specific_transaction_document = getattr(request, 'transaction_document', None)
         if specific_transaction_document:
             has_transaction_access = True
-            logger.info("User has access through transaction_document attribute")
-        
         # If no specific transaction found, check all transactions containing this document
         if not has_transaction_access:
             from core.models import TransactionDocument, Transaction
@@ -2196,8 +2133,6 @@ def get_document_details(request, document_id):
         # Check for specific version in URL
         specific_version = None
         
-        logger.info(f"get_document_details - Checking for specific version: {version_from_url}, transaction: {transaction_id}")
-        
         # Determine which version to use
         document_version = None
         
@@ -2212,12 +2147,10 @@ def get_document_details(request, document_id):
                 ).first()
                 
                 if document_version:
-                    logger.info(f"get_document_details - Found specific version {specific_version} for document {document_id}")
+                    pass
                 else:
-                    logger.warning(f"get_document_details - Specific version {specific_version} not found for document {document_id}, using latest")
                     document_version = document.latest_version
             except (ValueError, TypeError):
-                logger.warning(f"get_document_details - Invalid version number: {version_from_url}")
                 document_version = document.latest_version
         else:
             # No specific version, use latest
@@ -2226,10 +2159,6 @@ def get_document_details(request, document_id):
         if not document_version:
             logger.warning(f"get_document_details - No document version found for document {document_id}")
             document_version = document.latest_version  # Fallback to latest as last resort
-        
-        # Debug logging for archived documents
-        if document.archived:
-            logger.info(f"Accessing archived document: {document_id}, user: {request.user.id}")
         
         # Get S3 pre-signed URL for preview/download
         excel_url = None
@@ -2246,7 +2175,6 @@ def get_document_details(request, document_id):
             if success:          
                 # For Excel files, use our secure endpoint with absolute URL
                 if document.document_type == 'application/xlsx' or document.document_type == 'application/xls':
-                    logger.info(f"Excel document {document_id} - generating secure absolute URL")
                     # Generate absolute URL with token for OnlyOffice (preview purpose)
                     excel_url = generate_secure_document_url(document.id)
                 # Handle PDF, DOCX, TXT, and images with watermarking
@@ -2309,8 +2237,6 @@ def get_document_details(request, document_id):
             'has_transactions': len(transaction_links) > 0,
             'view_as_pdf': view_as_pdf
         }
-
-        logger.info(f"Sending document details for {document_id} with version {response_data['version']}, specific_version={specific_version}")
 
         return JsonResponse(response_data)
         
@@ -2481,7 +2407,6 @@ def document_preview(request, document_id):
     """Preview a document"""
     try:
         document = get_object_or_404(Document, id=document_id)
-        logger.info(f"Previewing document {document_id}: {document.document_name} ({document.document_type})")
 
         # Check permission to view the document
         has_direct_access = document.owner == request.user or DocumentAccess.objects.filter(
@@ -2540,13 +2465,9 @@ def document_preview(request, document_id):
                 messages.error(request, f'Invalid access parameters: transaction {transaction_id} with version {version_from_url} not found for this document.')
                 return redirect('home')
                         
-            logger.info(f"Investor user {request.user.id} has valid access to document {document_id} via transaction {transaction_id}, version {version_from_url}")  
-            
         if version_from_url:
             try:
                 specific_version = int(version_from_url)
-                logger.info(f"Found specific version in URL: {specific_version}")
-                
                 # Check if user has access to the transaction that has this document version
                 if transaction_id:
                     try:
@@ -2560,7 +2481,6 @@ def document_preview(request, document_id):
                                 can_view=True
                             ).exists()):
                             has_transaction_access = True
-                            logger.info(f"User has access to transaction {transaction_id} with document version {specific_version}")
                     except Transaction.DoesNotExist:
                         logger.warning(f"Transaction {transaction_id} not found")
             except ValueError:
@@ -2571,7 +2491,6 @@ def document_preview(request, document_id):
         specific_transaction_document = getattr(request, 'transaction_document', None)
         
         if specific_transaction_document and not specific_version:
-            logger.info(f"Using specific transaction document version from request: {specific_transaction_document.version}")
             specific_version = specific_transaction_document.version
             # We've already verified transaction access in the transaction_document_preview view
             has_transaction_access = True
@@ -2580,7 +2499,6 @@ def document_preview(request, document_id):
         if not specific_version:
             # Get all transactions this document is part of
             transactions = TransactionDocument.objects.filter(document=document).values_list('transaction_id', flat=True)
-            logger.info(f"Document is part of {len(transactions)} transactions: {list(transactions)}")
             
             # Check if user has access to any of these transactions
             if transactions.exists():
@@ -2589,7 +2507,6 @@ def document_preview(request, document_id):
                     id__in=transactions,
                     owner=request.user
                 ).exists()
-                logger.info(f"Is user a transaction owner? {transaction_owner_access}")
                 
                 # Then check if user has transaction access through business profile
                 transaction_profile_access = False
@@ -2603,18 +2520,14 @@ def document_preview(request, document_id):
                         investor=user_business_profile.business_profile,
                         can_view=True
                     ).exists()
-                    logger.info(f"Does user have transaction access through business profile? {transaction_profile_access}")
                 
                 has_transaction_access = transaction_owner_access or transaction_profile_access
-                logger.info(f"Overall, does user have transaction access? {has_transaction_access}")
         
         # Get business profile from dataroom
         business_profile = document.dataroom.business_profile if document.dataroom else None
-        logger.info(f"Document belongs to business profile: {business_profile.id if business_profile else None}")
         
         # Check if user has role-based access to the dataroom
         has_role_permission = can_view_dataroom_documents(request.user, business_profile) if business_profile else False
-        logger.info(f"Does user have role-based dataroom access? {has_role_permission}")
         
         # Check overall access
         if not (document.owner == request.user or has_direct_access or has_transaction_access or has_role_permission):
@@ -2625,8 +2538,6 @@ def document_preview(request, document_id):
         # Get document version to display
         document_version = None
         
-        logger.info(f"DEBUG: specific_version before version lookup = {specific_version}")
-        
         # If we have a specific version (from URL or transaction_document)
         if specific_version:
             # Find the corresponding document version with the same version number
@@ -2634,35 +2545,27 @@ def document_preview(request, document_id):
             try:
                 # List all available versions for debugging
                 all_versions = DocumentVersion.objects.filter(document=document).order_by('version_number')
-                logger.info(f"DEBUG: Available versions: {[v.version_number for v in all_versions]}")
                 
                 document_version = DocumentVersion.objects.get(
                     document=document,
                     version_number=specific_version
                 )
-                logger.info(f"Found specific document version {document_version.id} matching version {specific_version}")
             except DocumentVersion.DoesNotExist:
                 logger.error(f"Could not find document version matching version {specific_version}")
                 # Fall back to latest version
-                document_version = document.latest_version
-                logger.info(f"Falling back to latest version {document_version.id if document_version else None}")
+                document_version = document.latest_version  
         else:
             # Get the latest unarchived version if it exists, otherwise use the latest version
             latest_unarchived_version = document.versions.filter(archived=False).order_by('-version_number').first()
             document_version = latest_unarchived_version or document.latest_version
-            logger.info(f"Using latest available version: {document_version.id if document_version else None}")
         
         if not document_version:
             logger.error(f"No version available for document {document_id}")
             messages.error(request, 'No version available for this document.')
             return redirect('home')
         
-        # Log final version being used
-        logger.info(f"DEBUG: FINAL VERSION BEING DISPLAYED: {document_version.version_number}")
-        
         # If document is archived, add a note in the context
         is_using_unarchived = document.archived and document_version and not document_version.archived
-        logger.info(f"Is using unarchived version? {is_using_unarchived}")
         
         context = {
             'document': document,
@@ -2678,7 +2581,6 @@ def document_preview(request, document_id):
             'client_ip': get_client_ip(request)  # Add real client IP to context
         }
         
-        logger.info(f"Rendering document_preview.html with context keys: {list(context.keys())}")
         return render(request, 'dataroom/document_preview.html', context)
     
     except Document.DoesNotExist:
@@ -2730,7 +2632,6 @@ def archived_files_view(request):
     try:
         # Get active business profile
         active_profile_id = request.session.get('active_business_profile_id')
-        logger.info(f"Archived files view - Active profile ID: {active_profile_id}")
         
         if not active_profile_id:
             logger.warning("Archived files view - No active business profile selected")
@@ -2741,13 +2642,11 @@ def archived_files_view(request):
             id=active_profile_id,
             user=request.user
         )
-        logger.info(f"Archived files view - Found user business profile: {user_business_profile.id}")
         
         business_profile = user_business_profile.business_profile
         
         # Get the dataroom for this business profile
         dataroom = get_object_or_404(Dataroom, business_profile=business_profile)
-        logger.info(f"Archived files view - Found dataroom: {dataroom.id}")
         
         # Check if user has permission to view the dataroom
         if not can_view_dataroom_documents(request.user, business_profile):
@@ -2791,8 +2690,6 @@ def archived_files_view(request):
                 archived_items = archived_items.filter(parent__isnull=True)
             
             archived_items = archived_items.order_by('-updated_at')
-        
-        logger.info(f"Archived files view - Found {archived_items.count()} archived items")
         
         # Generate breadcrumbs for navigation (only for folder view)
         breadcrumbs = []
@@ -2865,8 +2762,6 @@ def unarchive_item(request, document_id):
             # Restore to root
             new_parent = None
             restore_location = "root folder"
-            if not original_parent_exists and document_item.parent:
-                logger.info(f"Original parent folder {document_item.parent.id} is archived or deleted, restoring {document_id} to root")
         elif new_parent_id:
             # Restore to specified folder
             try:
@@ -2913,7 +2808,6 @@ def unarchive_item(request, document_id):
                     version.archived = False
                     version.save()
         
-        logger.info(f"Document {document_id} successfully unarchived to {restore_location} by user {request.user.id}")
         return JsonResponse({
             'success': True,
             'restore_location': restore_location,
@@ -2961,12 +2855,6 @@ def unarchive_version(request, version_id):
             document.archived = False
             document.save()
             
-            # Log the successful unarchive
-            logger.info(f"Document {document.id} unarchived via version {version_id} by user {request.user.id}")
-        else:
-            # Log the version unarchive
-            logger.info(f"Version {version_id} of document {document.id} unarchived by user {request.user.id}")
-        
         return JsonResponse({
             'success': True,
             'id': str(version_id),
@@ -3028,7 +2916,6 @@ def update_transactions(request):
         if update_type == 'all':
             # Update all transaction documents with latest version
             updated_count = transaction_documents.update(version=latest_version.version_number)
-            logger.info(f"Updated version to {latest_version.version_number} for all {updated_count} transaction documents")
             return JsonResponse({
                 'success': True, 
                 'message': f'Updated version for {updated_count} transaction documents'
@@ -3044,7 +2931,6 @@ def update_transactions(request):
                 transaction_id__in=selected_transaction_ids
             ).update(version=latest_version.version_number)
             
-            logger.info(f"Updated version to {latest_version.version_number} for {updated_count} selected transaction documents")
             return JsonResponse({
                 'success': True, 
                 'message': f'Updated version for {updated_count} transaction documents'
@@ -3117,15 +3003,11 @@ def create_folder(request):
                     is_folder=True,
                     archived=False
                 )
-                logger.info(f"Found parent folder: {parent_folder.document_name} (ID: {parent_folder.id})")
             except Document.DoesNotExist:
                 return JsonResponse({
                     'status': 'error',
                     'message': f'Parent folder not found with ID: {folder_id}'
                 }, status=404)
-        else:
-            logger.info("Creating folder at root level")
-        
         # Check if folder already exists in this location
         existing_folder = Document.objects.filter(
             dataroom=dataroom,
@@ -3166,8 +3048,6 @@ def create_folder(request):
             hierarchy_depth=folder_depth,
             hierarchy_path=folder_hierarchy_path
         )
-        
-        logger.info(f"Created folder: {folder_name} at path: {document_path} (ID: {folder.id})")
         
         # Return success response
         return JsonResponse({
@@ -3279,9 +3159,6 @@ def get_file_securely(request, document_id):
         
         file_content = response.content
         
-        # Log successful access
-        logger.info(f"Document {document_id} securely served to OnlyOffice server from IP {client_ip}")
-        
         # Return the raw file data (watermarked if Excel, original otherwise)
         return HttpResponse(
             file_content,
@@ -3380,7 +3257,6 @@ def folder_view(request, folder_id):
             
             # Set the current_path for compatibility with existing code
             current_path = parent_folder.document_path
-            logger.info(f"Accessing folder by ID: {folder_id}, path: {current_path}")
         except Exception as e:
             logger.error(f"Error retrieving folder with ID {folder_id}: {str(e)}")
             messages.error(request, 'Error accessing folder')
@@ -3787,8 +3663,6 @@ def process_document_for_watermarking(document, document_version, request, cache
         tuple: (watermarked_content, watermarked_url, success, error_message)
     """
     try:
-        logger.info(f"Processing document {document.id} for watermarking, type: {document.document_type}, size: {document.size} bytes")
-        
         # Generate presigned URL for the document version
         success, download_url = generate_presigned_url(
             document_version.document_path,
@@ -3806,7 +3680,6 @@ def process_document_for_watermarking(document, document_version, request, cache
             response = requests.get(download_url)
             response.raise_for_status()
             content_size = len(response.content)
-            logger.debug(f"Successfully downloaded content for document {document.id} (size: {content_size} bytes)")
             
             if content_size == 0:
                 raise Exception("Downloaded content is empty")
@@ -3817,7 +3690,6 @@ def process_document_for_watermarking(document, document_version, request, cache
         
         # Process based on document type
         if document.document_type.startswith('image/'):
-            logger.debug(f"Processing image watermark for document {document.id}")
             # Handle images
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile:
@@ -3831,11 +3703,9 @@ def process_document_for_watermarking(document, document_version, request, cache
                 'access_time': timezone.now().strftime('%Y-%m-%d %H:%M:%S'),
                 'ip': get_client_ip(request)
             }
-            logger.debug(f"Applying image watermark with user info: {user_info}")
             
             try:
                 watermarked_content = watermark_image(response.content, user_info)
-                logger.debug(f"Successfully watermarked image for document {document.id}")
             except Exception as e:
                 logger.error(f"Failed to watermark image for document {document.id}: {str(e)}")
                 return None, None, False, f"Failed to watermark image: {str(e)}"
@@ -3850,21 +3720,16 @@ def process_document_for_watermarking(document, document_version, request, cache
                 temp_original = tempfile.NamedTemporaryFile(delete=False, suffix=file_ext)
                 temp_watermarked = tempfile.NamedTemporaryFile(delete=False, suffix='.pdf')
                 
-                logger.debug(f"Created temporary files for document {document.id}: original={temp_original.name}, watermarked={temp_watermarked.name}")
-                
                 # Save original file
                 temp_original.write(response.content)
                 temp_original.close()
-                logger.debug(f"Saved original content to temporary file for document {document.id}")
                 
                 # Convert to PDF if not already PDF
                 if document.document_type != 'application/pdf':
-                    logger.debug(f"Converting document {document.id} to PDF using LibreOffice")
                     try:
                         pdf_path = convert_to_pdf(temp_original.name)
                         if not os.path.exists(pdf_path):
                             raise Exception(f"PDF conversion failed - output file not found at {pdf_path}")
-                        logger.debug(f"Successfully converted document {document.id} to PDF at {pdf_path}")
                     except Exception as e:
                         logger.error(f"Failed to convert document {document.id} to PDF: {str(e)}")
                         return None, None, False, f"PDF conversion failed: {str(e)}"
@@ -3885,7 +3750,6 @@ def process_document_for_watermarking(document, document_version, request, cache
                     'ip': get_client_ip(request)
                 }
                 
-                logger.debug(f"Adding watermark to PDF for document {document.id} with user info: {user_info}")
                 try:
                     watermarked_path = add_watermark_to_pdf(
                         pdf_path,
@@ -3895,7 +3759,6 @@ def process_document_for_watermarking(document, document_version, request, cache
                     )
                     if not os.path.exists(watermarked_path):
                         raise Exception(f"Watermarked PDF not found at {watermarked_path}")
-                    logger.debug(f"Successfully added watermark to PDF for document {document.id}")
                 except Exception as e:
                     logger.error(f"Failed to add watermark to PDF for document {document.id}: {str(e)}")
                     return None, None, False, f"Failed to add watermark: {str(e)}"
@@ -3906,7 +3769,6 @@ def process_document_for_watermarking(document, document_version, request, cache
                         watermarked_content = f.read()
                         if len(watermarked_content) == 0:
                             raise Exception("Watermarked content is empty")
-                        logger.debug(f"Successfully read watermarked content for document {document.id} (size: {len(watermarked_content)} bytes)")
                 except Exception as e:
                     logger.error(f"Failed to read watermarked content for document {document.id}: {str(e)}")
                     return None, None, False, f"Failed to read watermarked content: {str(e)}"
@@ -3921,8 +3783,7 @@ def process_document_for_watermarking(document, document_version, request, cache
                     if document.document_type != 'application/pdf' and 'pdf_path' in locals() and os.path.exists(pdf_path):
                         os.unlink(pdf_path)
                     if os.path.exists(temp_watermarked.name):
-                        os.unlink(temp_watermarked.name)
-                    logger.debug(f"Cleaned up temporary files for document {document.id}")
+                        os.unlink(temp_watermarked.name)        
                 except Exception as e:
                     logger.error(f"Error cleaning up temporary files for document {document.id}: {str(e)}")
         

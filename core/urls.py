@@ -5,8 +5,6 @@ from .views import (
     auth,
     onboarding,
     twofactor,
-    password_reset,
-    dataroom,
     user_management,
     user_profile,
     investor_dashboard
@@ -21,6 +19,7 @@ from .views.password_reset import (
     CustomPasswordResetView, CustomPasswordResetDoneView,
     CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
 )
+from .views.contact import ContactFormView
 from .views.document_share import (
     ShareDocumentView, SharedWithMeView,
     AcceptInvitationView, RejectInvitationView
@@ -39,12 +38,7 @@ from .views.document_version_request_views import (
     upload_new_version_for_request,
 )
 from . import views
-from django.http import HttpResponse
-from django.views.decorators.csrf import csrf_exempt, csrf_protect
-from django.utils.decorators import method_decorator
-from django.middleware import csrf
-from django.middleware.csrf import get_token
-from .views import dataroom_admin_views
+from django.views.decorators.csrf import csrf_protect
 from django.contrib.auth.decorators import login_required
 
 # API Router
@@ -400,6 +394,7 @@ urlpatterns = [
     
     # API router
     path('api/', include(router.urls)),
+    path('api/contact/', ContactFormView.as_view(), name='api_contact_form'),
     
     # Dataroom URLs
     path('dataroom/', include([
@@ -530,6 +525,6 @@ urlpatterns = [
     path('transactions/activate/<int:pk>/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
     path('transactions/deactivate/<int:pk>/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
     path('transactions/<int:pk>/document-version-requests/', TransactionViewSet.as_view({'get': 'document_version_requests'}), name='document_version_requests'),
-    path('dataroom/storage/info/', views.get_storage_info, name='dataroom_storage_info'),
+    path('dataroom/storage-info/', views.get_storage_info, name='dataroom_storage_info'),
 
 ]

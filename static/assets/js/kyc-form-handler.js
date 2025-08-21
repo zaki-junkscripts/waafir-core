@@ -9,13 +9,11 @@ const ALLOWED_FILE_TYPES = {
 
 class KYCFormHandler {
     constructor() {
-        console.log('Initializing KYCFormHandler');
         this.form = document.querySelector('.kyc-form');
         if (!this.form) {
-            console.error('KYC form not found');
             return;
         }
-        console.log('Found KYC form:', this.form);
+        
         this.fileUploads = new Map();
         this.shareholderUploads = [];
         this.initializeEventListeners();
@@ -31,26 +29,22 @@ class KYCFormHandler {
     }
 
     initializeEventListeners() {
-        console.log('Initializing event listeners');
         // Form submission
         this.form.addEventListener('submit', this.handleFormSubmit.bind(this));
         
         // File input changes
         document.querySelectorAll('input[type="file"]').forEach(input => {
-            console.log('Adding file change listener to:', input.name);
             input.addEventListener('change', this.handleFileChange.bind(this));
         });
         
         // Shareholder form
         const addShareholderBtn = document.getElementById('add-shareholder');
         if (addShareholderBtn) {
-            console.log('Found add shareholder button');
             addShareholderBtn.addEventListener('click', this.addShareholderEntry.bind(this));
         }
         
         // Input changes for data persistence
         this.form.addEventListener('input', this.updateStoredFormData.bind(this));
-        console.log('Event listeners initialized');
     }
 
     async handleFileChange(event) {
@@ -60,8 +54,6 @@ class KYCFormHandler {
         if (!file) return;
 
         try {
-            console.log('File change event:', input.name, file.name);
-            
             // Validate file
             this.validateFile(file, input.name);
             
@@ -80,12 +72,6 @@ class KYCFormHandler {
                 const shareholderEntry = input.closest('.shareholder-entry');
                 if (shareholderEntry) {
                     const index = Array.from(shareholderEntry.parentNode.children).indexOf(shareholderEntry);
-                    console.log('Processing shareholder document upload:', {
-                        index,
-                        inputName: input.name,
-                        fileKey
-                    });
-                    
                     // Initialize shareholder data if not exists
                     if (!this.shareholderUploads[index]) {
                         this.shareholderUploads[index] = {
@@ -97,19 +83,15 @@ class KYCFormHandler {
                     // Store the file reference
                     if (input.name === 'shareholder_pictures[]') {
                         this.shareholderUploads[index].picture = fileKey;
-                        console.log('Stored shareholder picture:', index, fileKey);
                     } else {
                         this.shareholderUploads[index].address_proof = fileKey;
-                        console.log('Stored shareholder address proof:', index, fileKey);
                     }
                     
-                    console.log('Updated shareholder uploads:', this.shareholderUploads);
                 } else {
                     console.error('Could not find shareholder entry container for file upload');
                 }
             } else {
                 this.fileUploads.set(input.name, fileKey);
-                console.log('Stored file reference:', input.name, fileKey);
             }
             
             // Update UI to show success
@@ -294,7 +276,6 @@ class KYCFormHandler {
     }
 
     async handleFormSubmit(event) {
-        console.log('Form submission started');
         event.preventDefault();
 
         // Show loading state
@@ -308,20 +289,16 @@ class KYCFormHandler {
 
         try {
             // Validate form
-            console.log('Validating form');
             if (!this.form.checkValidity()) {
                 const invalidFields = Array.from(this.form.querySelectorAll(':invalid'))
                     .map(field => field.name);
-                console.error('Invalid fields:', invalidFields);
                 throw new Error('Please fill all required fields');
             }
 
             // Check if files were uploaded
-            console.log('Checking file uploads:', this.fileUploads);
             const requiredFiles = ['registration_certificate', 'group_structure_file', 'shareholder_file'];
             const missingFiles = requiredFiles.filter(file => !this.fileUploads.has(file));
             if (missingFiles.length > 0) {
-                console.error('Missing required files:', missingFiles);
                 throw new Error(`Please upload all required files: ${missingFiles.join(', ')}`);
             }
 
@@ -336,12 +313,10 @@ class KYCFormHandler {
             // Add file references from S3
             this.fileUploads.forEach((fileKey, inputName) => {
                 formData.append(inputName, fileKey);
-                console.log('Added file reference:', inputName, fileKey);
             });
 
             // Get all shareholder entries
             const shareholderEntries = document.querySelectorAll('.shareholder-entry');
-            console.log('Found shareholder entries:', shareholderEntries.length);
             
             // Clear any existing shareholder fields to prevent duplicates
             formData.delete('shareholder_names[]');
@@ -357,8 +332,6 @@ class KYCFormHandler {
                 const phone = entry.querySelector('[name="shareholder_phones[]"]').value;
                 const email = entry.querySelector('[name="shareholder_emails[]"]').value;
                 
-                console.log('Processing shareholder:', index, name, phone, email);
-                console.log('Shareholder uploads for index:', index, this.shareholderUploads[index]);
                 
                 if (name && phone && email) {
                     // Check if documents are uploaded
@@ -385,25 +358,12 @@ class KYCFormHandler {
                     formData.append('shareholder_pictures[]', uploads.picture);
                     formData.append('shareholder_address_proofs[]', uploads.address_proof);
                     
-                    console.log('Added shareholder data:', {
-                        name,
-                        email,
-                        phone,
-                        picture: uploads.picture,
-                        address_proof: uploads.address_proof
-                    });
                 }
             });
             
             // Check for shareholder errors
             if (shareholderErrors.length > 0) {
                 throw new Error(shareholderErrors.join('\n'));
-            }
-
-            // Log form data for debugging
-            console.log('Form data before submission:');
-            for (let [key, value] of formData.entries()) {
-                console.log(key, ':', value);
             }
 
             // Submit the form
@@ -417,7 +377,6 @@ class KYCFormHandler {
 
             if (!response.ok) {
                 const responseText = await response.text();
-                console.error('Form submission failed:', responseText);
                 throw new Error('Form submission failed. Please check all required fields and try again.');
             }
 
@@ -439,7 +398,6 @@ class KYCFormHandler {
             }, 2000);
 
         } catch (error) {
-            console.error('Form submission error:', error);
             // Reset loading state
             buttonContent.classList.remove('d-none');
             loadingSpinner.classList.add('d-none');

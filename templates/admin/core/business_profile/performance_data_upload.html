@@ -1,0 +1,116 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}Performance Data - {{ business_profile.company_name }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+    <div class="module">
+        <h2>Performance Data - {{ business_profile.company_name }}</h2>
+        <p>Upload historical data here to process and analyze your organization's performance metrics.</p>
+        <div class="csv-upload-options">
+            {% csrf_token %}
+            
+            <div class="upload-section">
+                <div class="upload-option" data-type="borrowers">
+                    <h3>Borrowers</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="borrowers">
+                        {% csrf_token %}
+                        <div class="input-row">
+                            <input type="file" name="file" accept=".csv" required>
+                            <button type="submit" class="btn btn-primary">Upload CSV</button>
+                        </div>
+                        <div class="error-message hidden"></div>
+                        <div class="success-message hidden"></div>
+                    </form>
+                </div>
+
+                <div class="upload-option" data-type="collateral-valuation">
+                    <h3>Collateral Valuation</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="collateral-valuation">
+                        {% csrf_token %}
+                        <div class="input-row">
+                            <input type="file" name="file" accept=".csv" required>
+                            <button type="submit" class="btn btn-primary">Upload CSV</button>
+                        </div>
+                        <div class="error-message hidden"></div>
+                        <div class="success-message hidden"></div>
+                    </form>
+                </div>
+
+                <div class="upload-option" data-type="collateral">
+                    <h3>Collateral</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="collateral">
+                        {% csrf_token %}
+                        <div class="input-row">
+                            <input type="file" name="file" accept=".csv" required>
+                            <button type="submit" class="btn btn-primary">Upload CSV</button>
+                        </div>
+                        <div class="error-message hidden"></div>
+                        <div class="success-message hidden"></div>
+                    </form>
+                </div>
+
+                <div class="upload-option" data-type="loan">
+                    <h3>Loan</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="loan">
+                        {% csrf_token %}
+                        <div class="input-row">
+                            <input type="file" name="file" accept=".csv" required>
+                            <button type="submit" class="btn btn-primary">Upload CSV</button>
+                        </div>
+                        <div class="error-message hidden"></div>
+                        <div class="success-message hidden"></div>
+                    </form>
+                </div>
+
+                <div class="upload-option" data-type="payment">
+                    <h3>Payment</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="payment">
+                        {% csrf_token %}
+                        <div class="input-row">
+                            <input type="file" name="file" accept=".csv" required>
+                            <button type="submit" class="btn btn-primary">Upload CSV</button>
+                        </div>
+                        <div class="error-message hidden"></div>
+                        <div class="success-message hidden"></div>
+                    </form>
+                </div>
+
+                <div class="upload-option" data-type="scheduled-repayment">
+                    <h3>Scheduled Repayment</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="scheduled-repayment">
+                        {% csrf_token %}
+                        <div class="input-row">
+                            <input type="file" name="file" accept=".csv" required>
+                            <button type="submit" class="btn btn-primary">Upload CSV</button>
+                        </div>
+                        <div class="error-message hidden"></div>
+                        <div class="success-message hidden"></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="upload-status-block">
+            <!-- Upload Status Section -->
+            <div class="upload-status-section hidden" id="upload-status-section">
+                <h3>Upload Status</h3>
+                <ul class="status-list" id="status-list">
+                    <!-- Status items will be added here dynamically -->
+                </ul>
+            </div>
+            
+            <!-- Process Data Button -->
+            <div class="process-data-section hidden" id="process-data-section">
+                <button type="button" class="btn btn-primary process-data-btn" id="process-data-btn" disabled>
+                    Process Data
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

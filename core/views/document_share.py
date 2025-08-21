@@ -21,7 +21,6 @@ def ensure_dataroom_exists(business_profile):
     try:
         return business_profile.dataroom
     except Dataroom.DoesNotExist:
-        logger.info(f"Creating dataroom for business profile {business_profile.id}")
         return Dataroom.objects.create(
             name=f"{business_profile.company_name}'s Dataroom",
             business_profile=business_profile

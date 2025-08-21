@@ -2,6 +2,8 @@ from django.db import models
 from django.conf import settings
 from core.models.base_model import BaseModel
 from .transaction import Transaction
+from .transaction_investor_document_permission import TransactionInvestorDocumentPermission
+        
 import logging
 
 logger = logging.getLogger(__name__)
@@ -35,8 +37,7 @@ class TransactionAccess(BaseModel):
                 old_instance = TransactionAccess.objects.get(pk=self.pk)
                 if (old_instance.can_download != self.can_download or 
                     old_instance.can_edit != self.can_edit):
-                    # Transaction-level permissions changed
-                    logger.info(f"Transaction-level permissions changed for TransactionAccess {self.id}")
+                    pass
             except TransactionAccess.DoesNotExist:
                 pass  # New instance
         
@@ -238,10 +239,6 @@ class TransactionAccess(BaseModel):
         Returns:
             bool: True if investor has custom permissions
         """
-        from .transaction_investor_document_permission import TransactionInvestorDocumentPermission
-        
-        logger.info(f"Checking custom document permissions for TransactionAccess ID: {self.id}, Transaction ID: {self.transaction.id}, Investor: {self.investor}")
-        
         # Only count records that actually have download overrides (not None values)
         result = TransactionInvestorDocumentPermission.objects.filter(
             transaction=self.transaction,
@@ -250,16 +247,6 @@ class TransactionAccess(BaseModel):
             can_download_override__isnull=False
         ).exists()
         
-        logger.info(f"has_custom_document_permissions result: {result} for TransactionAccess ID: {self.id}")
-        
-        # Log count for additional context
-        count = TransactionInvestorDocumentPermission.objects.filter(
-            transaction=self.transaction,
-            investor_access=self
-        ).filter(
-            can_download_override__isnull=False
-        ).count()
-        logger.info(f"Total custom document permissions count: {count} for TransactionAccess ID: {self.id}")
         return result
 
     def set_document_permission(self, document, permissions, set_by_user):
@@ -284,12 +271,6 @@ class TransactionAccess(BaseModel):
             'can_download' in permissions and 
             permissions['can_download'] == effective_permissions['can_download']
         )
-        
-        logger.info(f"🔍 DEBUG: Setting document permission for document {document.id} ({document.document_name})")
-        logger.info(f"🔍 DEBUG: Transaction default can_download: {self.can_download}")
-        logger.info(f"🔍 DEBUG: Effective inherited can_download: {effective_permissions['can_download']}")
-        logger.info(f"🔍 DEBUG: New permission can_download: {permissions.get('can_download', 'not specified')}")
-        logger.info(f"🔍 DEBUG: Should inherit download: {should_inherit_download}")
         
         # Get existing permission record if it exists
         try:
@@ -323,13 +304,9 @@ class TransactionAccess(BaseModel):
             if existing_record:
                 perm.delete()
                 perm = None
-                logger.info(f"Deleted custom permission record for document {document.id} as it matches transaction defaults")
-            else:
-                logger.info(f"No custom permission record needed for document {document.id} as it matches transaction defaults")
         else:
             # Has overrides - save normally
             perm.save()
-            logger.info(f"Saved custom permission record for document {document.id}: download={perm.can_download_override}")
         
         return perm
 
@@ -354,9 +331,6 @@ class TransactionAccess(BaseModel):
         # Get ancestor IDs for hierarchy traversal (exclude the document itself)
         ancestor_ids = document.get_ancestor_ids()
         
-        logger.debug(f"🔍 DEBUG: _get_effective_permissions_without_custom_override for document {document.id}")
-        logger.debug(f"🔍 DEBUG: Ancestor IDs: {ancestor_ids}")
-        
         # Get any download permission overrides for ancestors only (not the document itself)
         from .transaction_investor_document_permission import TransactionInvestorDocumentPermission
         overrides = TransactionInvestorDocumentPermission.objects.filter(
@@ -364,8 +338,6 @@ class TransactionAccess(BaseModel):
             investor_access=self,
             document_id__in=ancestor_ids
         ).select_related('document')
-        
-        logger.debug(f"🔍 DEBUG: Found {overrides.count()} ancestor permission overrides")
         
         # Create lookup map for fast access
         override_map = {str(perm.document_id): perm for perm in overrides}
@@ -387,7 +359,6 @@ class TransactionAccess(BaseModel):
         result['can_download'] = bool(result['can_download'])
         result['can_edit'] = bool(result['can_edit'])
         
-        logger.debug(f"🔍 DEBUG: Final effective permissions: {result}")
         return result
 
     def apply_folder_permissions_to_hierarchy(self, folder, permissions, set_by_user):
@@ -419,7 +390,6 @@ class TransactionAccess(BaseModel):
         from .transaction_investor_document_permission import TransactionInvestorDocumentPermission
         
         # Get or create folder permission record
-        logger.info(f"🔍 DEBUG: Step 1 - Creating/updating folder permission record")
         folder_perm, created = TransactionInvestorDocumentPermission.objects.get_or_create(
             transaction=self.transaction,
             investor_access=self,
@@ -435,55 +405,17 @@ class TransactionAccess(BaseModel):
         # even if they match transaction defaults, so descendants can inherit from folder
         if 'can_download' in permissions:
             folder_perm.can_download_override = permissions['can_download']
-            logger.info(f"🔍 DEBUG: Set can_download_override from {original_download} to {permissions['can_download']}")
         else:
             # If not specified, use current transaction default but make it explicit
             folder_perm.can_download_override = self.can_download
-            logger.info(f"🔍 DEBUG: Set can_download_override to transaction default: {self.can_download}")
             
         folder_perm.set_by = set_by_user
-        logger.info(f"🔍 DEBUG: About to save folder permission record")
         
         try:
             folder_perm.save()  # Save normally since we only have download permissions now
         except Exception as e:
             raise
 
-        # STEP 2: Remove existing overrides for descendants (they'll now inherit from folder)
-        # IMPORTANT: This is intentional - we don't create records for descendants
-        # They should inherit permissions through get_effective_document_permissions()
-        logger.info(f"🔍 DEBUG: Step 2 - Removing descendant permission overrides")
-        if descendant_ids:
-            try:
-                deleted_count = TransactionInvestorDocumentPermission.objects.filter(
-                    transaction=self.transaction,
-                    investor_access=self,
-                    document_id__in=descendant_ids
-                ).delete()[0]
-                logger.info(f"🔍 DEBUG: Removed {deleted_count} descendant permission overrides")
-                logger.info(f"🔍 DEBUG: Descendants will inherit permissions from folder {folder.id} - NO database records created")
-            except Exception as e:
-                logger.error(f"🔍 DEBUG: ERROR deleting descendant permissions: {str(e)}")
-                raise
-
-        logger.info(f"🔍 DEBUG: Folder permission cascading completed successfully for folder {folder.id}")
-
-        # STEP 4: Verify the save by re-querying the database
-        try:
-            verification_perm = TransactionInvestorDocumentPermission.objects.get(
-                transaction=self.transaction,
-                investor_access=self,
-                document=folder
-            )
-            logger.info(f"🔍 DEBUG: VERIFICATION - Re-queried permission record:")
-            logger.info(f"🔍 DEBUG: VERIFICATION - ID: {verification_perm.id}")
-            logger.info(f"🔍 DEBUG: VERIFICATION - can_download_override: {verification_perm.can_download_override}")
-            logger.info(f"🔍 DEBUG: VERIFICATION - set_by: {verification_perm.set_by}")
-            logger.info(f"🔍 DEBUG: VERIFICATION - updated_at: {verification_perm.updated_at}")
-        except TransactionInvestorDocumentPermission.DoesNotExist:
-            logger.error(f"🔍 DEBUG: VERIFICATION FAILED - Permission record not found after save!")
-        except Exception as e:
-            logger.error(f"🔍 DEBUG: VERIFICATION ERROR: {str(e)}")
 
     def cleanup_redundant_custom_permissions(self):
         """
@@ -506,9 +438,6 @@ class TransactionAccess(BaseModel):
                 perm.delete()
                 redundant_count += 1
                 logger.debug(f"Removed redundant custom permission for document {perm.document.id}")
-        
-        if redundant_count > 0:
-            logger.info(f"Cleaned up {redundant_count} redundant custom permissions for TransactionAccess {self.id}")
         
         return redundant_count 
 

@@ -59,11 +59,6 @@ def send_otp_email(user, otp_code):
             fail_silently=False
         )
 
-        if result == 1:
-            logger.info("✓ Email sent successfully!")
-        else:
-            logger.error(f"✗ Email sending failed. Result: {result}")
-
     except Exception as e:
         logger.error(f"Error sending OTP email: {str(e)}")
         raise
@@ -72,11 +67,9 @@ def two_factor_verification(request):
     # Check if request is coming from admin route
     is_admin_route = request.path.startswith('/admin/')
     redirect_url = 'admin:index' if is_admin_route else 'home'
-    logger.info(f"2FA View - User: {request}, Authenticated: {request.user.is_authenticated}")
     
     # If user is not authenticated, redirect to login
     if not request.user.is_authenticated:
-        logger.info("2FA View - User not authenticated, redirecting to login")
         return redirect('login')
 
     # Check if the 2FA page has expired
@@ -87,7 +80,6 @@ def two_factor_verification(request):
         timeout = getattr(settings, 'TWO_FACTOR_TIMEOUT', 10 * 60)  # Default 10 minutes
         if elapsed_time > timeout:
             # Clear session and redirect to login
-            logger.info("2FA View - 2FA page expired, redirecting to login")
             request.session.flush()
             logout(request)
             messages.error(request, 'Two-factor authentication session expired. Please login again.')
@@ -98,14 +90,12 @@ def two_factor_verification(request):
 
     # If 2FA is not enabled for this user, mark as verified and redirect
     if not request.user.two_factor_enabled:
-        logger.info("2FA View - 2FA not enabled for user, marking as verified")
         request.session['2fa_verified'] = True
         request.session.save()
         return redirect(redirect_url)
     
     # If user is already verified, redirect to home
     if request.session.get('2fa_verified', False):
-        logger.info("2FA View - User already verified, redirecting to home")
         return redirect(redirect_url)
 
     # Early business profile check - ensure we have an active profile set
@@ -116,7 +106,6 @@ def two_factor_verification(request):
         ).select_related('business_profile').first()
         
         if user_business_profile:
-            logger.info(f"2FA View - Pre-emptively setting active business profile: {user_business_profile.id} for user {request.user.email}")
             request.session['active_business_profile_id'] = str(user_business_profile.id)
             request.session.save()
     except Exception as e:
@@ -149,7 +138,6 @@ def two_factor_verification(request):
             otp = OTPCode.objects.filter(user=request.user, is_used=False).first()
             
             if otp and otp.verify_code(code):
-                logger.info("2FA View - Valid OTP provided, marking as verified")
                 otp.is_used = True
                 otp.save()
                 request.session['2fa_verified'] = True
@@ -165,7 +153,6 @@ def two_factor_verification(request):
                     ).select_related('business_profile').first()
                     
                     if user_business_profile:
-                        logger.info(f"2FA View - Setting active business profile: {user_business_profile.id} for user {request.user.email}")
                         request.session['active_business_profile_id'] = str(user_business_profile.id)
                 except Exception as e:
                     logger.error(f"2FA View - Error setting active business profile: {str(e)}")
@@ -173,7 +160,6 @@ def two_factor_verification(request):
                 request.session.save()
                 return redirect(redirect_url)
             else:
-                logger.warning("2FA View - Invalid OTP provided")
                 # Add this message to our context directly rather than using Django messages
                 current_messages.append({
                     'message': 'Invalid or expired code. Please try again.',
@@ -210,22 +196,16 @@ def two_factor_verification(request):
         return redirect('login')
 
 def resend_otp(request):
-    logger.info(f"Resend OTP View - User: {request.path}, Authenticated: {request.user.is_authenticated}")
     redirect_url = '/admin/2fa' if request.path.startswith('/admin/') else 'two_factor_verification'
-    logger.info(f"Resend OTP View - Redirect URL: {redirect_url}")
     if not request.user.is_authenticated:
-        logger.info("Resend OTP View - User not authenticated, redirecting to login")
         return redirect('login')
     
     if not request.user.two_factor_enabled:
-        logger.info("Resend OTP View - 2FA not enabled, redirecting to home")
         return redirect('home')
     
     try:
-        logger.info("Resend OTP View - Generating new OTP")
         otp = OTPCode.generate_otp(request.user)
         send_otp_email(request.user, otp)
-        logger.info(f"Resend OTP View - OTP: {otp.plain_code}")
         
         # Use custom session storage for 2FA related messages
         if not request.session.get('2fa_messages'):

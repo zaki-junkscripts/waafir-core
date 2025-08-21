@@ -32,14 +32,12 @@ class OrganizationMiddleware:
                     current_organization_id = str(transaction.startup.id)
                     # Set organization based on transaction's startup
                     _thread_locals.current_organization_id = str(transaction.startup.id)
-                    print(f"Set organization from transaction {active_transaction_id}: {transaction.startup.id}")
                 except Transaction.DoesNotExist:
                     # If transaction doesn't exist, clear the session
                     request.session.pop('active_transaction_id', None)
                     request.session.save()
-                    print(f"Transaction {active_transaction_id} not found, cleared from session")
                 except Exception as e:
-                    print(f"Error getting transaction {active_transaction_id}: {str(e)}")
+                    pass
             else:
                 # Fall back to active business profile
                 active_profile_id = request.session.get('active_business_profile_id')

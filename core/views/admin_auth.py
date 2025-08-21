@@ -85,9 +85,7 @@ def admin_2fa(request):
         current_time = timezone.now().timestamp()
         elapsed_time = current_time - float(two_fa_start_time)
         timeout = getattr(settings, 'TWO_FACTOR_TIMEOUT', 10 * 60)  # Default 10 minutes
-        if elapsed_time > timeout:
-            # Clear session and redirect to login
-            logger.info("Admin 2FA View - 2FA page expired, redirecting to login")
+        if elapsed_time > timeout: 
             request.session.flush()
             logout(request)
             messages.error(request, _('Two-factor authentication session expired. Please login again.'))
