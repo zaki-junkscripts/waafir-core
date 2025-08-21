@@ -35,7 +35,8 @@ SECRET_KEY = "django-insecure-h&c*4f!2qhv6g83yk#qwu=y3h#@^7yjo1*hs#_b@6#j5f4=y#%
 DEBUG = True
 
 # Get ALLOWED_HOSTS from environment variable
-ALLOWED_HOSTS = env.list('ALLOWED_HOSTS')
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 # CSRF Settings
 CSRF_COOKIE_SECURE = True  # Only send cookie over HTTPS
