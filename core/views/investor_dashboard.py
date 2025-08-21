@@ -17,6 +17,25 @@ from core.models import (
     Transaction, BusinessProfile, TransactionAccess, 
     UserBusinessProfile, TransactionDocument, Document
 )
+from core.utils.demographic_charts import (
+    get_demographic_data, 
+    get_geographic_data,
+    get_pricing_trends_data,
+    create_demographic_analysis_chart, 
+    create_demographic_bar_charts,
+    create_geographic_distribution_chart,
+    create_pricing_trends_chart,
+    get_latest_s3_folder,
+    get_loan_status_evolution_data,
+    create_loan_status_evolution_chart,
+    create_loan_status_percentage_chart,
+    get_vintage_curves_data,
+    create_vintage_curves_chart,
+    get_vintage_performance_data,
+    create_vintage_performance_chart,
+    get_pricing_comparison_data,
+    create_pricing_comparison_chart
+)
 
 logger = logging.getLogger(__name__)
 
@@ -133,58 +152,19 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         context = super().get_context_data(**kwargs)
         startup = self.object
         
-        # For demonstration purposes, generate sample data
-        # In a real implementation, this would come from actual database records
-        
-        # 1. Disbursements By Month (histogram data)
-        months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-        disbursement_data = {
-            'labels': months,
-            'datasets': [{
-                'label': 'Disbursements (USD)',
-                'data': [random.randint(10000, 100000) for _ in range(12)],
-                'backgroundColor': 'rgba(54, 162, 235, 0.5)',
-                'borderColor': 'rgb(54, 162, 235)',
-                'borderWidth': 1
-            }]
-        }
-        
-        # 2. Average Interest Per Cohort (line graph)
-        cohorts = ["2019", "2020", "2021", "2022", "2023"]
-        interest_data = {
-            'labels': cohorts,
-            'datasets': [{
-                'label': 'Average Interest Rate (%)',
-                'data': [5.2, 4.8, 5.0, 5.5, 6.2],
-                'fill': False,
-                'borderColor': 'rgb(75, 192, 192)',
-                'tension': 0.1
-            }]
-        }
-        
-        # 3. Average Term Per Cohort (line graph)
-        term_data = {
-            'labels': cohorts,
-            'datasets': [{
-                'label': 'Average Term (Months)',
-                'data': [36, 38, 40, 42, 44],
-                'fill': False,
-                'borderColor': 'rgb(153, 102, 255)',
-                'tension': 0.1
-            }]
-        }
-        
-        # 4. Loss Per Cohort (line graph)
-        loss_data = {
-            'labels': cohorts,
-            'datasets': [{
-                'label': 'Loss Rate (%)',
-                'data': [2.1, 1.8, 1.5, 1.2, 0.9],
-                'fill': False,
-                'borderColor': 'rgb(255, 99, 132)',
-                'tension': 0.1
-            }]
-        }
+        # Disable dummy charts: provide empty datasets and flags for the template to show "No Data"
+        empty_data = json.dumps({
+            'labels': [],
+            'datasets': []
+        })
+        disbursement_data = json.loads(empty_data)
+        interest_data = json.loads(empty_data)
+        term_data = json.loads(empty_data)
+        loss_data = json.loads(empty_data)
+        has_disbursement_data = False
+        has_interest_data = False
+        has_term_data = False
+        has_loss_data = False
         
         # Get all transactions with this startup that the investor has access to
         user = self.request.user
@@ -197,6 +177,135 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
             access_permissions__invitation_accepted=True
         ).distinct()
         
+        # Get demographic data and create charts
+        demographic_pie_chart = None
+        demographic_bar_chart = None
+        geographic_chart = None
+        pricing_trends_chart = None
+        loan_status_chart = None
+        loan_status_pct_chart = None
+        pricing_source = None
+        pricing_rows = 0
+        demographic_error = None
+        geographic_error = None
+        pricing_error = None
+        
+        try:
+            # Fetch demographic data from S3
+            demographic_df = get_demographic_data(startup_id=str(startup.id))
+            
+            if not demographic_df.empty:
+                # Create both types of demographic charts
+                demographic_pie_chart = create_demographic_analysis_chart(demographic_df)
+                demographic_bar_chart = create_demographic_bar_charts(demographic_df)
+                logger.info(f"Successfully created demographic charts for startup {startup.id}")
+            else:
+                logger.warning(f"No demographic data found for startup {startup.id}")
+                demographic_error = "No demographic data available"
+                
+        except Exception as e:
+            logger.error(f"Error creating demographic charts: {e}")
+            demographic_error = f"Error loading demographic data: {str(e)}"
+        
+        # Get geographic data and create charts
+        try:
+            # Fetch geographic data from S3
+            geographic_df = get_geographic_data(startup_id=str(startup.id))
+            
+            if not geographic_df.empty:
+                # Create geographic distribution chart
+                geographic_chart = create_geographic_distribution_chart(geographic_df)
+                logger.info(f"Successfully created geographic chart for startup {startup.id}")
+            else:
+                logger.warning(f"No geographic data found for startup {startup.id}")
+                geographic_error = "No geographic data available"
+                
+        except Exception as e:
+            logger.error(f"Error creating geographic charts: {e}")
+            geographic_error = f"Error loading geographic data: {str(e)}"
+        
+        # Get pricing trends data and create charts
+        try:
+            # Fetch pricing trends data from S3
+            pricing_df = get_pricing_trends_data(startup_id=str(startup.id))
+            
+            if not pricing_df.empty:
+                # Create pricing trends chart
+                pricing_trends_chart = create_pricing_trends_chart(pricing_df)
+                pricing_rows = len(pricing_df)
+            else:
+                logger.warning(f"No pricing trends data found for startup {startup.id}")
+                pricing_error = "No pricing trends data available"
+                
+        except Exception as e:
+            logger.error(f"Error creating pricing trends charts: {e}")
+            pricing_error = f"Error loading pricing trends data: {str(e)}"
+        
+        # Get loan status evolution data and create charts
+        loan_status_error = None
+        try:
+            loan_status_df = get_loan_status_evolution_data(startup_id=str(startup.id))
+            print('------------------', loan_status_df.head())
+            if not loan_status_df.empty:
+                loan_status_chart = create_loan_status_evolution_chart(loan_status_df)
+                loan_status_pct_chart = create_loan_status_percentage_chart(loan_status_df)
+            else:
+                loan_status_error = "No loan status evolution data available"
+        except Exception as e:
+            logger.error(f"Error creating loan status charts: {e}")
+            loan_status_error = f"Error loading loan status data: {str(e)}"
+        
+        # Get vintage curves data and create charts
+        vintage_curves_error = None
+        vintage_curves_chart = None
+        vintage_source = None
+        vintage_rows = 0
+        try:
+            vintage_df = get_vintage_curves_data(startup_id=str(startup.id))
+            if not vintage_df.empty:
+                vintage_curves_chart = create_vintage_curves_chart(vintage_df)
+                vintage_rows = len(vintage_df)
+                vintage_source = "vintage_curves.csv"
+            else:
+                vintage_curves_error = "No vintage curves data available"
+        except Exception as e:
+            logger.error(f"Error creating vintage curves charts: {e}")
+            vintage_curves_error = f"Error loading vintage curves data: {str(e)}"
+        
+        # Get vintage performance data and create charts
+        vintage_performance_error = None
+        vintage_performance_chart = None
+        vintage_performance_source = None
+        vintage_performance_rows = 0
+        try:
+            vintage_perf_df = get_vintage_performance_data(startup_id=str(startup.id))
+            if not vintage_perf_df.empty:
+                vintage_performance_chart = create_vintage_performance_chart(vintage_perf_df)
+                vintage_performance_rows = len(vintage_perf_df)
+                vintage_performance_source = "vintage_performance.csv"
+            else:
+                vintage_performance_error = "No vintage performance data available"
+        except Exception as e:
+            logger.error(f"Error creating vintage performance charts: {e}")
+            vintage_performance_error = f"Error loading vintage performance data: {str(e)}"
+        
+        # Get pricing comparison data and create charts
+        pricing_comparison_error = None
+        pricing_comparison_chart = None
+        pricing_comparison_source = None
+        pricing_comparison_rows = 0
+        try:
+            pricing_comp_df = get_pricing_comparison_data(startup_id=str(startup.id))
+            if not pricing_comp_df.empty:
+                pricing_comparison_chart = create_pricing_comparison_chart(pricing_comp_df)
+                pricing_comparison_rows = len(pricing_comp_df)
+                pricing_comparison_source = "pricing_comparison.csv"
+            else:
+                pricing_comparison_error = "No pricing comparison data available"
+        except Exception as e:
+            logger.error(f"Error creating pricing comparison charts: {e}")
+            pricing_comparison_error = f"Error loading pricing comparison data: {str(e)}"
+        
         # Safeguard JSON serialization
         try:
             context.update({
@@ -206,7 +315,34 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
                 'interest_data': json.dumps(interest_data),
                 'term_data': json.dumps(term_data),
                 'loss_data': json.dumps(loss_data),
-                'transactions': transactions
+                'has_disbursement_data': has_disbursement_data,
+                'has_interest_data': has_interest_data,
+                'has_term_data': has_term_data,
+                'has_loss_data': has_loss_data,
+                'transactions': transactions,
+                'demographic_pie_chart': demographic_pie_chart,
+                'demographic_bar_chart': demographic_bar_chart,
+                'demographic_error': demographic_error,
+                'geographic_chart': geographic_chart,
+                'geographic_error': geographic_error,
+                'pricing_trends_chart': pricing_trends_chart,
+                'pricing_error': pricing_error,
+                'pricing_rows': pricing_rows,
+                'loan_status_chart': loan_status_chart,
+                'loan_status_pct_chart': loan_status_pct_chart,
+                'loan_status_error': loan_status_error,
+                'vintage_curves_chart': vintage_curves_chart,
+                'vintage_curves_error': vintage_curves_error,
+                'vintage_source': vintage_source,
+                'vintage_rows': vintage_rows,
+                'vintage_performance_chart': vintage_performance_chart,
+                'vintage_performance_error': vintage_performance_error,
+                'vintage_performance_source': vintage_performance_source,
+                'vintage_performance_rows': vintage_performance_rows,
+                'pricing_comparison_chart': pricing_comparison_chart,
+                'pricing_comparison_error': pricing_comparison_error,
+                'pricing_comparison_source': pricing_comparison_source,
+                'pricing_comparison_rows': pricing_comparison_rows
             })
         except Exception as e:
             print(f"Error serializing chart data: {e}")
@@ -228,7 +364,14 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
                 'term_data': empty_data,
                 'loss_data': empty_data,
                 'transactions': transactions,
-                'chart_error': str(e)
+                'chart_error': str(e),
+                'demographic_pie_chart': None,
+                'demographic_bar_chart': None,
+                'demographic_error': f"Error loading charts: {str(e)}",
+                'geographic_chart': None,
+                'geographic_error': f"Error loading charts: {str(e)}",
+                'pricing_trends_chart': None,
+                'pricing_error': f"Error loading charts: {str(e)}"
             })
         
         return context 
