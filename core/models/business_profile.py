@@ -2,6 +2,8 @@ from django.db import models
 import uuid
 from .base_model import BaseModel
 from django.core.exceptions import ValidationError
+from django.conf import settings
+from cryptography.fernet import Fernet
 from datetime import datetime
 import re
 
@@ -122,6 +124,9 @@ class BusinessProfile(BaseModel):
         default=UserProfileType.STARTUP.value
     )
 
+    # Encrypted lender API key returned by external lender service
+    lender_api_key_encrypted = models.TextField(null=True, blank=True)
+
     def is_investor(self):
         """Check if business profile is an investor type"""
         return self.user_profile_type == self.UserProfileType.INVESTOR.value
@@ -132,3 +137,22 @@ class BusinessProfile(BaseModel):
 
     def __str__(self):
         return self.company_name
+
+    # Secure storage helpers for lender API key
+    def set_lender_api_key(self, api_key: str) -> None:
+        if not api_key:
+            self.lender_api_key_encrypted = None
+            return
+        cipher_suite = Fernet(settings.ENCRYPTION_KEY.encode())
+        encrypted_bytes = cipher_suite.encrypt(api_key.encode())
+        self.lender_api_key_encrypted = encrypted_bytes.decode('utf-8')
+
+    def get_lender_api_key(self):
+        if not self.lender_api_key_encrypted:
+            return None
+        try:
+            cipher_suite = Fernet(settings.ENCRYPTION_KEY.encode())
+            decrypted = cipher_suite.decrypt(self.lender_api_key_encrypted.encode('utf-8')).decode('utf-8')
+            return decrypted
+        except Exception:
+            return None

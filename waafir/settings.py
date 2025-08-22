@@ -306,6 +306,10 @@ LOGS_DIR.mkdir(parents=True, exist_ok=True)
 ENCRYPTION_KEY = env.str('ENCRYPTION_KEY')
 Fernet(ENCRYPTION_KEY.encode())
 
+# External Lender Service configuration
+WAAFIR_API_URL = env('WAAFIR_API_URL', default='http://localhost:8001')
+WAAFIR_MASTER_API_KEY = env('WAAFIR_MASTER_API_KEY', default='')
+
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
