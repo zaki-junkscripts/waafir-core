@@ -13,6 +13,8 @@ from django.conf import settings
 import logging
 from .chart_cache import cache_chart_data, get_cache_key, get_cached_chart, set_cached_chart
 
+
+S3_BUCKET_NAME = getattr(settings, 'AWS_PARQUET_STORAGE_BUCKET_NAME', 'None')
 logger = logging.getLogger(__name__)
 
 
@@ -437,7 +439,7 @@ def get_geographic_data(startup_id=None):
     """
     try:
         # S3 configuration
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         base_prefix = 'athena-results/'
         
         # Get the latest available folder
@@ -510,7 +512,7 @@ def get_pricing_trends_data(startup_id=None):
     """
     try:
         # S3 configuration
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         base_prefix = 'athena-results/'
         
         # Get the latest available folder
@@ -552,7 +554,7 @@ def get_loan_status_evolution_data(startup_id=None):
     Returns a DataFrame with columns like the provided query output.
     """
     try:
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         base_prefix = 'athena-results/'
         latest_folder = get_latest_s3_folder(bucket_name, base_prefix)
         if not latest_folder:
@@ -793,7 +795,7 @@ def get_demographic_data(startup_id=None):
     """
     try:
         # S3 configuration
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         base_prefix = 'athena-results/'
         
         # Get the latest available folder
@@ -1309,7 +1311,7 @@ def get_vintage_curves_data(startup_id=None):
         pd.DataFrame: Vintage curves data
     """
     try:
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         
         # Get the latest folder
         latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
@@ -1465,7 +1467,7 @@ def get_vintage_performance_data(startup_id=None):
         pd.DataFrame: Vintage performance data
     """
     try:
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         
         # Get the latest folder
         latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
@@ -1693,7 +1695,7 @@ def get_pricing_comparison_data(startup_id=None):
         pd.DataFrame: Pricing comparison data
     """
     try:
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         
         # Get the latest folder
         latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
@@ -1933,7 +1935,7 @@ def get_risk_comparison_data(startup_id=None):
         pd.DataFrame: Risk comparison data
     """
     try:
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         
         # Get the latest folder
         latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
@@ -2489,7 +2491,7 @@ def get_risk_comparison_data(startup_id=None):
         pd.DataFrame: Risk comparison data
     """
     try:
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         
         # Get the latest folder
         latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
@@ -3038,7 +3040,7 @@ def get_secured_vs_unsecured_data(startup_id=None):
         pd.DataFrame: Secured vs unsecured loans data
     """
     try:
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         
         # Get the latest folder
         latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
@@ -3280,7 +3282,7 @@ def get_collateral_analysis_data(startup_id=None):
         pd.DataFrame: Collateral analysis data
     """
     try:
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         
         # Get the latest folder
         latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
@@ -3509,7 +3511,7 @@ def get_ltv_analysis_data(startup_id=None):
         pd.DataFrame: LTV analysis data
     """
     try:
-        bucket_name = 'dev-waafir-parquet-storage'
+        bucket_name = S3_BUCKET_NAME
         
         # Get the latest folder
         latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
