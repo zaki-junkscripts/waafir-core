@@ -16,6 +16,7 @@ from core.models import CompanyInvitation
 from django.utils import timezone
 import boto3
 from django.conf import settings
+import requests
 import json
 import uuid
 import os
@@ -126,6 +127,37 @@ def onboarding_step_one(request):
                 business_profile=business_profile
             )
             
+            # If this is a startup, create lender and store API key (non-blocking)
+            if business_profile.is_startup() and getattr(settings, 'WAAFIR_MASTER_API_KEY', ''):
+                try:
+                    payload = {
+                        "startup_id": str(business_profile.id),
+                        "lender_name": business_profile.company_name,
+                        "country": countries_operated.split(',')[0].strip() if countries_operated else "",
+                        "status": "Active"
+                    }
+
+                    headers = {
+                        "accept": "application/json",
+                        "Content-Type": "application/json",
+                        "X-Master-API-Key": settings.WAAFIR_MASTER_API_KEY,
+                    }
+
+                    url = f"{getattr(settings, 'WAAFIR_API_URL', 'http://localhost:8001')}/lenders"
+                    resp = requests.post(url, json=payload, headers=headers, timeout=10)
+                    if resp.status_code in (200, 201):
+                        body = resp.json()
+                        api_key = body.get("data", {}).get("api_key")
+                        if api_key:
+                            business_profile.set_lender_api_key(api_key)
+                            business_profile.save(update_fields=["lender_api_key_encrypted", "updated_at"]) 
+                        else:
+                            logger.warning("Lender API response missing api_key field")
+                    else:
+                        logger.error(f"Lender API error: status={resp.status_code}, body={resp.text}")
+                except Exception as e:
+                    logger.error(f"Failed to create lender/store key: {str(e)}", exc_info=True)
+
             return redirect('onboarding_step_two')
             
         except (ValueError, TypeError) as e:
