@@ -39,7 +39,11 @@ from core.utils.demographic_charts import (
     create_risk_comparison_chart,
     create_default_rate_analysis,
     get_secured_vs_unsecured_data,
-    create_secured_vs_unsecured_chart
+    create_secured_vs_unsecured_chart,
+    get_collateral_analysis_data,
+    create_collateral_effectiveness_chart,
+    get_ltv_analysis_data,
+    create_ltv_analysis_chart
 )
 
 logger = logging.getLogger(__name__)
@@ -189,8 +193,8 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
             
             if not demographic_df.empty:
                 # Create both types of demographic charts
-                demographic_pie_chart = create_demographic_analysis_chart(demographic_df)
-                demographic_bar_chart = create_demographic_bar_charts(demographic_df)
+                demographic_pie_chart = create_demographic_analysis_chart(demographic_df, startup_id=str(startup.id))
+                demographic_bar_chart = create_demographic_bar_charts(demographic_df, startup_id=str(startup.id))
                 logger.info(f"Successfully created demographic charts for startup {startup.id}")
             else:
                 logger.warning(f"No demographic data found for startup {startup.id}")
@@ -207,7 +211,7 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
             
             if not geographic_df.empty:
                 # Create geographic distribution chart
-                geographic_chart = create_geographic_distribution_chart(geographic_df)
+                geographic_chart = create_geographic_distribution_chart(geographic_df, startup_id=str(startup.id))
                 logger.info(f"Successfully created geographic chart for startup {startup.id}")
             else:
                 logger.warning(f"No geographic data found for startup {startup.id}")
@@ -224,7 +228,7 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
             
             if not pricing_df.empty:
                 # Create pricing trends chart
-                pricing_trends_chart = create_pricing_trends_chart(pricing_df)
+                pricing_trends_chart = create_pricing_trends_chart(pricing_df, startup_id=str(startup.id))
                 pricing_rows = len(pricing_df)
             else:
                 logger.warning(f"No pricing trends data found for startup {startup.id}")
@@ -240,8 +244,8 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
             loan_status_df = get_loan_status_evolution_data(startup_id=str(startup.id))
             print('------------------', loan_status_df.head())
             if not loan_status_df.empty:
-                loan_status_chart = create_loan_status_evolution_chart(loan_status_df)
-                loan_status_pct_chart = create_loan_status_percentage_chart(loan_status_df)
+                loan_status_chart = create_loan_status_evolution_chart(loan_status_df, startup_id=str(startup.id))
+                loan_status_pct_chart = create_loan_status_percentage_chart(loan_status_df, startup_id=str(startup.id))
             else:
                 loan_status_error = "No loan status evolution data available"
         except Exception as e:
@@ -256,7 +260,7 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         try:
             vintage_df = get_vintage_curves_data(startup_id=str(startup.id))
             if not vintage_df.empty:
-                vintage_curves_chart = create_vintage_curves_chart(vintage_df)
+                vintage_curves_chart = create_vintage_curves_chart(vintage_df, startup_id=str(startup.id))
                 vintage_rows = len(vintage_df)
                 vintage_source = "vintage_curves.csv"
             else:
@@ -273,7 +277,7 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         try:
             vintage_perf_df = get_vintage_performance_data(startup_id=str(startup.id))
             if not vintage_perf_df.empty:
-                vintage_performance_chart = create_vintage_performance_chart(vintage_perf_df)
+                vintage_performance_chart = create_vintage_performance_chart(vintage_perf_df, startup_id=str(startup.id))
                 vintage_performance_rows = len(vintage_perf_df)
                 vintage_performance_source = "vintage_performance.csv"
             else:
@@ -290,7 +294,7 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         try:
             pricing_comp_df = get_pricing_comparison_data(startup_id=str(startup.id))
             if not pricing_comp_df.empty:
-                pricing_comparison_chart = create_pricing_comparison_chart(pricing_comp_df)
+                pricing_comparison_chart = create_pricing_comparison_chart(pricing_comp_df, startup_id=str(startup.id))
                 pricing_comparison_rows = len(pricing_comp_df)
                 pricing_comparison_source = "pricing_comparison.csv"
             else:
@@ -340,7 +344,7 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         try:
             secured_unsecured_df = get_secured_vs_unsecured_data(startup_id=str(startup.id))
             if not secured_unsecured_df.empty:
-                secured_vs_unsecured_chart = create_secured_vs_unsecured_chart(secured_unsecured_df)
+                secured_vs_unsecured_chart = create_secured_vs_unsecured_chart(secured_unsecured_df, startup_id=str(startup.id))
                 secured_vs_unsecured_rows = len(secured_unsecured_df)
                 secured_vs_unsecured_source = "secured_vs_unsecured.csv"
             else:
@@ -348,6 +352,40 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         except Exception as e:
             logger.error(f"Error creating secured vs unsecured charts: {e}")
             secured_vs_unsecured_error = f"Error loading secured vs unsecured data: {str(e)}"
+        
+        # Get collateral analysis data and create charts
+        collateral_error = None
+        collateral_chart = None
+        collateral_source = None
+        collateral_rows = 0
+        try:
+            collateral_df = get_collateral_analysis_data(startup_id=str(startup.id))
+            if not collateral_df.empty:
+                collateral_chart = create_collateral_effectiveness_chart(collateral_df, startup_id=str(startup.id))
+                collateral_rows = len(collateral_df)
+                collateral_source = "collateral_analysis.csv"
+            else:
+                collateral_error = "No collateral analysis data available"
+        except Exception as e:
+            logger.error(f"Error creating collateral analysis charts: {e}")
+            collateral_error = f"Error loading collateral analysis data: {str(e)}"
+        
+        # Get LTV analysis data and create charts
+        ltv_error = None
+        ltv_chart = None
+        ltv_source = None
+        ltv_rows = 0
+        try:
+            ltv_df = get_ltv_analysis_data(startup_id=str(startup.id))
+            if not ltv_df.empty:
+                ltv_chart = create_ltv_analysis_chart(ltv_df, startup_id=str(startup.id))
+                ltv_rows = len(ltv_df)
+                ltv_source = "ltv_analysis.csv"
+            else:
+                ltv_error = "No LTV analysis data available"
+        except Exception as e:
+            logger.error(f"Error creating LTV analysis charts: {e}")
+            ltv_error = f"Error loading LTV analysis data: {str(e)}"
         
         # Safeguard JSON serialization
         try:
@@ -390,7 +428,15 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
                 'secured_vs_unsecured_chart': secured_vs_unsecured_chart,
                 'secured_vs_unsecured_error': secured_vs_unsecured_error,
                 'secured_vs_unsecured_source': secured_vs_unsecured_source,
-                'secured_vs_unsecured_rows': secured_vs_unsecured_rows
+                'secured_vs_unsecured_rows': secured_vs_unsecured_rows,
+                'collateral_chart': collateral_chart,
+                'collateral_error': collateral_error,
+                'collateral_source': collateral_source,
+                'collateral_rows': collateral_rows,
+                'ltv_chart': ltv_chart,
+                'ltv_error': ltv_error,
+                'ltv_source': ltv_source,
+                'ltv_rows': ltv_rows
             })
         except Exception as e:
             print(f"Error serializing chart data: {e}")

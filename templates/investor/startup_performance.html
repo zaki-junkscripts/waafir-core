@@ -32,6 +32,7 @@
         width: 100%;
         height: auto;
         overflow-x: auto;
+        margin-bottom: 0.5rem;
     }
     .nav-tabs .nav-link {
         color: #495057;
@@ -46,6 +47,25 @@
         width: 100% !important;
         height: 800px !important;
     }
+    
+    /* Optimize card spacing */
+    .card-body {
+        padding: 1rem;
+    }
+    
+    .card-header {
+        padding: 0.75rem 1rem;
+    }
+    
+    /* Reduce spacing between chart elements */
+    .alert {
+        margin-bottom: 0.75rem;
+    }
+    
+    /* Optimize tab spacing */
+    .nav-tabs {
+        margin-bottom: 0.75rem;
+    }
 </style>
 <!-- Plotly.js for demographic charts -->
 <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
@@ -54,7 +74,7 @@
 {% block content %}
 <div class="container-fluid">
     <!-- Page header -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col">
             <div class="d-flex justify-content-between">
                 <div>
@@ -71,7 +91,7 @@
     </div>
 
     <!-- Company Overview -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
@@ -109,12 +129,11 @@
 
 
     <!-- Demographic Analysis Charts -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title">Borrower Demographics Analysis</h5>
-                    <p class="text-muted mb-0">Detailed demographic breakdown of borrowers for this startup</p>
                 </div>
                 <div class="card-body">
                     {% if demographic_error %}
@@ -141,7 +160,7 @@
                             </li>
                         </ul>
                         
-                        <div class="tab-content mt-3" id="demographicTabContent">
+                        <div class="tab-content mt-2" id="demographicTabContent">
                             <!-- Pie Charts Tab -->
                             <div class="tab-pane fade show active" id="pie-charts" role="tabpanel" aria-labelledby="pie-tab">
                                 {% if demographic_pie_chart %}
@@ -178,7 +197,7 @@
                                     <div class="demographic-chart-container">
                                         {{ geographic_chart|safe }}
                                     </div>
-                                    <div class="mt-3">
+                                    <div class="mt-2">
                                         <p class="text-muted">
                                             <i class="mdi mdi-information"></i>
                                             <strong>Geographic insights:</strong> This visualization shows the distribution of borrowers across different countries and urban vs rural areas, helping understand market penetration and geographic risk concentration.
@@ -198,16 +217,11 @@
     </div>
 
     <!-- Pricing Trends Analysis -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title">Pricing & Loan Trends Analysis</h5>
-                    {% if pricing_source %}
-                    <p class="text-muted mb-0">Source: S3 <code>{{ pricing_source }}</code> · Rows: {{ pricing_rows }}</p>
-                    {% else %}
-                    <p class="text-muted mb-0">Latest pricing data from S3</p>
-                    {% endif %}
                 </div>
                 <div class="card-body">
                     {% if pricing_error %}
@@ -229,18 +243,17 @@
     </div>
 
     <!-- Loan Status Evolution -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title">Loan Status Evolution</h5>
-                    <p class="text-muted mb-0">Monthly stacked view of loan statuses by count and percentage</p>
                 </div>
                 <div class="card-body">
                     {% if loan_status_error %}
                         <div class="alert alert-warning">{{ loan_status_error }}</div>
                     {% else %}
-                        <div class="demographic-chart-container mb-4">
+                        <div class="demographic-chart-container mb-3">
                             {{ loan_status_chart|safe }}
                         </div>
                         <div class="demographic-chart-container">
@@ -253,16 +266,11 @@
     </div>
 
     <!-- Vintage Curves Analysis -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title">Vintage Curves Analysis</h5>
-                    {% if vintage_source %}
-                    <p class="text-muted mb-0">Source: S3 <code>{{ vintage_source }}</code> · Rows: {{ vintage_rows }}</p>
-                    {% else %}
-                    <p class="text-muted mb-0">Cumulative default rates by loan vintage over time</p>
-                    {% endif %}
                 </div>
                 <div class="card-body">
                     {% if vintage_curves_error %}
@@ -270,10 +278,10 @@
                             <strong>Warning:</strong> {{ vintage_curves_error }}
                         </div>
                     {% elif vintage_curves_chart %}
-                        <div class="demographic-chart-container mb-4">
+                        <div class="demographic-chart-container mb-3">
                             {{ vintage_curves_chart|safe }}
                         </div>
-                        <div class="mt-3 mb-4">
+                        <div class="mt-2 mb-3">
                             <p class="text-muted">
                                 <i class="mdi mdi-information"></i>
                                 <strong>Analysis insights:</strong> This chart shows how different loan vintages (quarters) perform over time in terms of cumulative default rates. Each line represents loans originated in a specific quarter, tracking their default rate as they age.
@@ -289,7 +297,7 @@
                             <div class="demographic-chart-container">
                                 {{ vintage_performance_chart|safe }}
                             </div>
-                            <div class="mt-3">
+                            <div class="mt-2">
                                 <p class="text-muted">
                                     <i class="mdi mdi-information"></i>
                                     <strong>Performance insights:</strong> This comprehensive analysis shows default rates, paid-off rates, total loan volumes, and product performance by vintage quarter, providing a complete view of portfolio health and trends.
@@ -311,16 +319,11 @@
     </div>
 
     <!-- Pricing Comparison Analysis -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title">Pricing Comparison Analysis</h5>
-                    {% if pricing_comparison_source %}
-                    <p class="text-muted mb-0">Source: S3 <code>{{ pricing_comparison_source }}</code> · Rows: {{ pricing_comparison_rows }}</p>
-                    {% else %}
-                    <p class="text-muted mb-0">Interest rate analysis across different customer segments and product types</p>
-                    {% endif %}
                 </div>
                 <div class="card-body">
                     {% if pricing_comparison_error %}
@@ -331,7 +334,7 @@
                         <div class="demographic-chart-container">
                             {{ pricing_comparison_chart|safe }}
                         </div>
-                        <div class="mt-3">
+                        <div class="mt-2">
                             <p class="text-muted">
                                 <i class="mdi mdi-information"></i>
                                 <strong>Pricing insights:</strong> This analysis shows how interest rates vary across different customer segments, product types, and loan grades, helping identify pricing patterns and opportunities for optimization.
@@ -348,16 +351,11 @@
     </div>
 
     <!-- Risk Comparison Analysis -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title">Risk Comparison Analysis</h5>
-                    {% if risk_comparison_source %}
-                    <p class="text-muted mb-0">Source: S3 <code>{{ risk_comparison_source }}</code> · Rows: {{ risk_comparison_rows }}</p>
-                    {% else %}
-                    <p class="text-muted mb-0">Portfolio risk analysis across different segments and loan grades</p>
-                    {% endif %}
                 </div>
                 <div class="card-body">
                     {% if risk_comparison_error %}
@@ -368,7 +366,7 @@
                         <div class="demographic-chart-container">
                             {{ risk_comparison_chart|safe }}
                         </div>
-                        <div class="mt-3">
+                        <div class="mt-2">
                             <p class="text-muted">
                                 <i class="mdi mdi-information"></i>
                                 <strong>Risk insights:</strong> This analysis shows portfolio performance across different segments, highlighting active rates at 30+, 60+, and 90+ days to identify risk patterns and portfolio health.
@@ -385,16 +383,11 @@
     </div>
 
     <!-- Default Rate Analysis -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title">Default Rate Analysis</h5>
-                    {% if default_rate_source %}
-                    <p class="text-muted mb-0">Source: S3 <code>{{ default_rate_source }}</code> · Rows: {{ default_rate_rows }}</p>
-                    {% else %}
-                    <p class="text-muted mb-0">Default rate analysis across customer segments and demographics</p>
-                    {% endif %}
                 </div>
                 <div class="card-body">
                     {% if default_rate_error %}
@@ -405,7 +398,7 @@
                         <div class="demographic-chart-container">
                             {{ default_rate_chart|safe }}
                         </div>
-                        <div class="mt-3">
+                        <div class="text-muted">
                             <p class="text-muted">
                                 <i class="mdi mdi-information"></i>
                                 <strong>Default insights:</strong> This analysis shows default rates across different customer segments, helping identify high-risk groups and inform credit policy decisions.
@@ -422,16 +415,11 @@
     </div>
 
     <!-- Secured vs Unsecured Loans Analysis -->
-    <div class="row mb-4">
+    <div class="row mb-3">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title">Secured vs Unsecured Loans Analysis</h5>
-                    {% if secured_vs_unsecured_source %}
-                    <p class="text-muted mb-0">Source: S3 <code>{{ secured_vs_unsecured_source }}</code> · Rows: {{ secured_vs_unsecured_rows }}</p>
-                    {% else %}
-                    <p class="text-muted mb-0">Performance comparison between secured and unsecured loan portfolios</p>
-                    {% endif %}
                 </div>
                 <div class="card-body">
                     {% if secured_vs_unsecured_error %}
@@ -442,7 +430,7 @@
                         <div class="demographic-chart-container">
                             {{ secured_vs_unsecured_chart|safe }}
                         </div>
-                        <div class="mt-3">
+                        <div class="mt-2">
                             <p class="text-muted">
                                 <i class="mdi mdi-information"></i>
                                 <strong>Security insights:</strong> This analysis compares the performance of secured vs unsecured loans, helping understand risk-return trade-offs and portfolio optimization opportunities.
@@ -458,8 +446,71 @@
         </div>
     </div>
 
+    <!-- Collateral Effectiveness Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Collateral Effectiveness Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if collateral_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ collateral_error }}
+                        </div>
+                    {% elif collateral_chart %}
+                        <div class="demographic-chart-container">
+                            {{ collateral_chart|safe }}
+                        </div>
+                        <div class="mt-2">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Collateral insights:</strong> This analysis examines how different collateral types affect default rates, LTV ratios, interest rates, and loan volumes, helping optimize collateral requirements and risk assessment.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No collateral analysis data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LTV Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">LTV Ratio Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if ltv_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ ltv_error }}
+                        </div>
+                    {% elif ltv_chart %}
+                        <div class="demographic-chart-container">
+                            {{ ltv_chart|safe }}
+                        </div>
+                        <div class="mt-2">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>LTV insights:</strong> This analysis shows how different loan-to-value ratio buckets correlate with default rates and loan volumes, helping assess risk exposure and optimize lending strategies.
+                            </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No LTV analysis data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Transactions with this startup -->
-    <div class="row">
+    <div class="row mt-2">
         <div class="col-12">
             <div class="card">
                 <div class="card-header">

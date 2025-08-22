@@ -11,6 +11,7 @@ import json
 import boto3
 from django.conf import settings
 import logging
+from .chart_cache import cache_chart_data, get_cache_key, get_cached_chart, set_cached_chart
 
 logger = logging.getLogger(__name__)
 
@@ -49,12 +50,14 @@ def get_csv_from_s3(bucket_name, file_key):
         return pd.DataFrame()
 
 
-def create_demographic_analysis_chart(df):
+@cache_chart_data
+def create_demographic_analysis_chart(df, startup_id=None):
     """
     Create demographic analysis visualization using pie charts
     
     Args:
         df: DataFrame from the CSV file
+        startup_id (str, optional): Startup ID for caching
         
     Returns:
         str: HTML string containing the Plotly chart
@@ -183,12 +186,14 @@ def create_demographic_analysis_chart(df):
         return f"<div class='alert alert-danger'>Error creating chart: {str(e)}</div>"
 
 
-def create_demographic_bar_charts(df):
+@cache_chart_data
+def create_demographic_bar_charts(df, startup_id=None):
     """
     Create demographic analysis with bar charts for better comparison
     
     Args:
         df: DataFrame from the CSV file
+        startup_id (str, optional): Startup ID for caching
         
     Returns:
         str: HTML string containing the Plotly chart
@@ -573,7 +578,8 @@ def get_loan_status_evolution_data(startup_id=None):
         logger.error(f"Error getting loan status evolution data: {e}")
         return pd.DataFrame()
 
-def create_loan_status_evolution_chart(df: pd.DataFrame):
+@cache_chart_data
+def create_loan_status_evolution_chart(df: pd.DataFrame, startup_id=None):
     """
     Creates a scatter plot of loan count evolution over months.
     Y-axis: loan_count (number of loans)
@@ -670,7 +676,8 @@ def create_loan_status_evolution_chart(df: pd.DataFrame):
         return '<div class="alert alert-warning">Error generating chart</div>'
 
 
-def create_loan_status_percentage_chart(df: pd.DataFrame):
+@cache_chart_data
+def create_loan_status_percentage_chart(df: pd.DataFrame, startup_id=None):
     """
     Creates a scatter plot of loan percentage evolution over months.
     Y-axis: percentage of loans
@@ -1027,12 +1034,14 @@ def get_demographic_data(startup_id=None):
 #         return f"<div class='alert alert-danger'>Error creating chart: {str(e)}</div>"
 
 
-def create_geographic_distribution_chart(df):
+@cache_chart_data
+def create_geographic_distribution_chart(df, startup_id=None):
     """
     Create geographic distribution visualization
     
     Args:
         df: DataFrame from the borrower_location_analytics.csv file
+        startup_id (str, optional): Startup ID for caching
         
     Returns:
         str: HTML string containing the Plotly chart
@@ -1110,12 +1119,14 @@ def create_geographic_distribution_chart(df):
         return f"<div class='alert alert-danger'>Error creating geographic chart: {str(e)}</div>"
 
 
-def create_pricing_trends_chart(df):
+@cache_chart_data
+def create_pricing_trends_chart(df, startup_id=None):
     """
     Create pricing trends visualization
     
     Args:
         df: DataFrame from the pricing_trends.csv file
+        startup_id (str, optional): Startup ID for caching
         
     Returns:
         str: HTML string containing the Plotly chart
@@ -1335,12 +1346,14 @@ def get_vintage_curves_data(startup_id=None):
         return pd.DataFrame()
 
 
-def create_vintage_curves_chart(df):
+@cache_chart_data
+def create_vintage_curves_chart(df, startup_id=None):
     """
     Create vintage curves showing cumulative default rates over time
     
     Args:
         df: DataFrame from the vintage_curves.csv file
+        startup_id (str, optional): Startup ID for caching
         
     Returns:
         str: HTML string containing the Plotly chart
@@ -1489,12 +1502,14 @@ def get_vintage_performance_data(startup_id=None):
         return pd.DataFrame()
 
 
-def create_vintage_performance_chart(df):
+@cache_chart_data
+def create_vintage_performance_chart(df, startup_id=None):
     """
     Create vintage performance analysis chart
     
     Args:
         df: DataFrame from the vintage_performance.csv file
+        startup_id (str, optional): Startup ID for caching
         
     Returns:
         str: HTML string containing the Plotly chart
@@ -1715,12 +1730,14 @@ def get_pricing_comparison_data(startup_id=None):
         return pd.DataFrame()
 
 
-def create_pricing_comparison_chart(df):
+@cache_chart_data
+def create_pricing_comparison_chart(df, startup_id=None):
     """
     Create pricing comparison across different segments
     
     Args:
         df: DataFrame from the pricing_comparison.csv file
+        startup_id (str, optional): Startup ID for caching
         
     Returns:
         str: HTML string containing the Plotly chart
@@ -3060,12 +3077,14 @@ def get_secured_vs_unsecured_data(startup_id=None):
         return pd.DataFrame()
 
 
-def create_secured_vs_unsecured_chart(df):
+@cache_chart_data
+def create_secured_vs_unsecured_chart(df, startup_id=None):
     """
     Create secured vs unsecured loans comparison
     
     Args:
-        df: DataFrame from the secured_vs_unsecured.csv file
+        df: DataFrame from the secured_vars_unsecured.csv file
+        startup_id (str, optional): Startup ID for caching
         
     Returns:
         str: HTML string containing the Plotly chart
@@ -3248,3 +3267,411 @@ def create_secured_vs_unsecured_chart(df):
     except Exception as e:
         logger.error(f"Error creating secured vs unsecured chart: {e}")
         return f"<div class='alert alert-danger'>Error creating secured vs unsecured chart: {str(e)}</div>"
+
+
+def get_collateral_analysis_data(startup_id=None):
+    """
+    Fetch collateral analysis data from S3
+    
+    Args:
+        startup_id: Optional startup ID filter
+        
+    Returns:
+        pd.DataFrame: Collateral analysis data
+    """
+    try:
+        bucket_name = 'dev-waafir-parquet-storage'
+        
+        # Get the latest folder
+        latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
+        if not latest_folder:
+            logger.warning("No S3 folders found for collateral analysis data")
+            return pd.DataFrame()
+        
+        # Look for collateral_analysis.csv file
+        base_prefix = 'athena-results/'
+        file_key = f"{base_prefix}{latest_folder}/collateral_analysis.csv"
+        logger.info(f"Loading collateral analysis data from: {file_key}")
+        
+        # Fetch the CSV from S3
+        df = get_csv_from_s3(bucket_name, file_key)
+        
+        if df.empty:
+            logger.warning(f"No collateral analysis data found in {file_key}")
+            return pd.DataFrame()
+        
+        logger.info(f"Loaded {len(df)} rows with columns: {df.columns.tolist()}")
+        
+        # Validate expected columns
+        expected_columns = ['collateral_type', 'product_type', 'loan_grade', 'loan_status', 
+                          'loan_count', 'avg_loan_amount', 'avg_collateral_value', 'avg_ltv_ratio', 
+                          'avg_interest_rate', 'default_count', 'default_rate', 'paid_off_count', 
+                          'paid_off_rate', 'avg_write_off_amount', 'total_write_off_amount']
+        
+        missing_columns = [col for col in expected_columns if col not in df.columns]
+        if missing_columns:
+            logger.warning(f"Missing expected columns in collateral analysis data: {missing_columns}")
+        
+        return df
+        
+    except Exception as e:
+        logger.error(f"Error getting collateral analysis data: {e}")
+        return pd.DataFrame()
+
+
+@cache_chart_data
+def create_collateral_effectiveness_chart(df, startup_id=None):
+    """
+    Create collateral effectiveness analysis
+    
+    Args:
+        df: DataFrame from the collateral_analysis.csv file
+        startup_id (str, optional): Startup ID for caching
+        
+    Returns:
+        str: HTML string containing the Plotly chart
+    """
+    import plotly.offline as pyo
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+    
+    try:
+        # Check if DataFrame is empty
+        if df.empty:
+            return "<div class='alert alert-warning'>No collateral analysis data available.</div>"
+        
+        print("DEBUG - Collateral Analysis Data:")
+        print(f"Data shape: {df.shape}")
+        print(f"Columns: {df.columns.tolist()}")
+        print("Raw data sample:")
+        print(df.head(10).to_string())
+        
+        # Clean and prepare data
+        df_clean = df.copy()
+        
+        # Convert numeric columns to proper types
+        numeric_cols = ['loan_count', 'avg_loan_amount', 'avg_collateral_value', 'avg_ltv_ratio',
+                       'avg_interest_rate', 'default_count', 'default_rate', 'paid_off_count', 
+                       'paid_off_rate', 'avg_write_off_amount', 'total_write_off_amount']
+        
+        for col in numeric_cols:
+            if col in df_clean.columns:
+                df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+        
+        # Aggregate by collateral type
+        collateral_agg = df_clean.groupby('collateral_type').agg({
+            'loan_count': 'sum',
+            'avg_loan_amount': 'mean',
+            'avg_collateral_value': 'mean',
+            'avg_ltv_ratio': 'mean',
+            'avg_interest_rate': 'mean',
+            'default_count': 'sum'
+        }).reset_index()
+        
+        collateral_agg['default_rate'] = (collateral_agg['default_count'] / collateral_agg['loan_count'] * 100).round(2)
+        
+        print("Collateral aggregation data:")
+        print(collateral_agg.to_string())
+        
+        # Create subplots
+        fig = make_subplots(
+            rows=2, cols=2,
+            subplot_titles=('Default Rate by Collateral Type', 
+                          'Average LTV Ratio by Collateral Type',
+                          'Interest Rate by Collateral Type',
+                          'Loan Volume by Collateral Type'),
+            specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                   [{"secondary_y": False}, {"secondary_y": False}]]
+        )
+        
+        # Plot 1: Default Rate by Collateral Type
+        if all(col in collateral_agg.columns for col in ['collateral_type', 'default_rate']):
+            x_values = collateral_agg['collateral_type'].tolist()
+            y_values = collateral_agg['default_rate'].tolist()
+            
+            print(f"Default Rate - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate',
+                    marker_color='red',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=True,
+                    hovertemplate='Collateral: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=1, col=1
+            )
+        
+        # Plot 2: Average LTV Ratio
+        if all(col in collateral_agg.columns for col in ['collateral_type', 'avg_ltv_ratio']):
+            x_values = collateral_agg['collateral_type'].tolist()
+            y_values = collateral_agg['avg_ltv_ratio'].tolist()
+            
+            print(f"LTV Ratio - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='LTV Ratio',
+                    marker_color='blue',
+                    text=[f'{val:.2f}' for val in y_values],
+                    textposition='auto',
+                    showlegend=True,
+                    hovertemplate='Collateral: %{x}<br>LTV Ratio: %{y:.2f}<extra></extra>'
+                ),
+                row=1, col=2
+            )
+        
+        # Plot 3: Interest Rate by Collateral Type
+        if all(col in collateral_agg.columns for col in ['collateral_type', 'avg_interest_rate']):
+            x_values = collateral_agg['collateral_type'].tolist()
+            y_values = collateral_agg['avg_interest_rate'].tolist()
+            
+            print(f"Interest Rate - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Interest Rate',
+                    marker_color='green',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=True,
+                    hovertemplate='Collateral: %{x}<br>Interest Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=2, col=1
+            )
+        
+        # Plot 4: Loan Volume by Collateral Type
+        if all(col in collateral_agg.columns for col in ['collateral_type', 'loan_count']):
+            x_values = collateral_agg['collateral_type'].tolist()
+            y_values = collateral_agg['loan_count'].tolist()
+            
+            print(f"Loan Count - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Loan Count',
+                    marker_color='orange',
+                    text=[f'{val:,}' for val in y_values],
+                    textposition='auto',
+                    showlegend=True,
+                    hovertemplate='Collateral: %{x}<br>Loan Count: %{y:,}<extra></extra>'
+                ),
+                row=2, col=2
+            )
+        
+        # Update layout
+        fig.update_layout(
+            title_text="Collateral Effectiveness Analysis",
+            title_x=0.5,
+            height=800,
+            showlegend=True,
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+            template='plotly_white'
+        )
+        
+        # Update y-axis labels
+        fig.update_yaxes(title_text="Default Rate (%)", row=1, col=1)
+        fig.update_yaxes(title_text="LTV Ratio", row=1, col=2)
+        fig.update_yaxes(title_text="Interest Rate (%)", row=2, col=1)
+        fig.update_yaxes(title_text="Number of Loans", row=2, col=2)
+        
+        # Format y-axis for better readability
+        fig.update_yaxes(tickformat='.1f', row=1, col=1)
+        fig.update_yaxes(tickformat='.2f', row=1, col=2)
+        fig.update_yaxes(tickformat='.1f', row=2, col=1)
+        fig.update_yaxes(tickformat=',.0f', row=2, col=2)
+        
+        # Convert to HTML
+        return pyo.plot(fig, output_type='div', include_plotlyjs=False)
+        
+    except Exception as e:
+        logger.error(f"Error creating collateral effectiveness chart: {e}")
+        return f"<div class='alert alert-danger'>Error creating collateral effectiveness chart: {str(e)}</div>"
+
+
+def get_ltv_analysis_data(startup_id=None):
+    """
+    Fetch LTV analysis data from S3
+    
+    Args:
+        startup_id: Optional startup ID filter
+        
+    Returns:
+        pd.DataFrame: LTV analysis data
+    """
+    try:
+        bucket_name = 'dev-waafir-parquet-storage'
+        
+        # Get the latest folder
+        latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
+        if not latest_folder:
+            logger.warning("No S3 folders found for LTV analysis data")
+            return pd.DataFrame()
+        
+        # Look for ltv_analysis.csv file
+        base_prefix = 'athena-results/'
+        file_key = f"{base_prefix}{latest_folder}/ltv_analysis.csv"
+        logger.info(f"Loading LTV analysis data from: {file_key}")
+        
+        # Fetch the CSV from S3
+        df = get_csv_from_s3(bucket_name, file_key)
+        
+        if df.empty:
+            logger.warning(f"No LTV analysis data found in {file_key}")
+            return pd.DataFrame()
+        
+        logger.info(f"Loaded {len(df)} rows with columns: {df.columns.tolist()}")
+        
+        # Validate expected columns
+        expected_columns = ['ltv_bucket', 'collateral_type', 'product_type', 'loan_count', 
+                          'avg_loan_amount', 'avg_interest_rate', 'avg_ltv_ratio', 
+                          'default_count', 'default_rate']
+        
+        missing_columns = [col for col in expected_columns if col not in df.columns]
+        if missing_columns:
+            logger.warning(f"Missing expected columns in LTV analysis data: {missing_columns}")
+        
+        return df
+        
+    except Exception as e:
+        logger.error(f"Error getting LTV analysis data: {e}")
+        return pd.DataFrame()
+
+
+@cache_chart_data
+def create_ltv_analysis_chart(df, startup_id=None):
+    """
+    Create LTV ratio analysis
+    
+    Args:
+        df: DataFrame from the ltv_analysis.csv file
+        startup_id (str, optional): Startup ID for caching
+        
+    Returns:
+        str: HTML string containing the Plotly chart
+    """
+    import plotly.offline as pyo
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+    
+    try:
+        # Check if DataFrame is empty
+        if df.empty:
+            return "<div class='alert alert-warning'>No LTV analysis data available.</div>"
+        
+        print("DEBUG - LTV Analysis Data:")
+        print(f"Data shape: {df.shape}")
+        print(f"Columns: {df.columns.tolist()}")
+        print("Raw data sample:")
+        print(df.head(10).to_string())
+        
+        # Clean and prepare data
+        df_clean = df.copy()
+        
+        # Convert numeric columns to proper types
+        numeric_cols = ['loan_count', 'avg_loan_amount', 'avg_ltv_ratio', 'avg_interest_rate',
+                       'default_count', 'default_rate']
+        
+        for col in numeric_cols:
+            if col in df_clean.columns:
+                df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+        
+        # Aggregate by LTV bucket
+        ltv_agg = df_clean.groupby('ltv_bucket').agg({
+            'loan_count': 'sum',
+            'avg_ltv_ratio': 'mean',
+            'default_count': 'sum',
+            'avg_interest_rate': 'mean'
+        }).reset_index()
+        
+        ltv_agg['default_rate'] = (ltv_agg['default_count'] / ltv_agg['loan_count'] * 100).round(2)
+        
+        print("LTV aggregation data:")
+        print(ltv_agg.to_string())
+        
+        # Define order for LTV buckets
+        ltv_order = ['Very Low (<50%)', 'Low (50-70%)', 'Medium (70-90%)', 'High (90-110%)', 'Very High (>110%)', 'Unknown']
+        ltv_agg['order'] = ltv_agg['ltv_bucket'].map({bucket: i for i, bucket in enumerate(ltv_order)})
+        ltv_agg = ltv_agg.sort_values('order')
+        
+        # Remove the order column for plotting
+        ltv_agg_plot = ltv_agg.drop('order', axis=1)
+        
+        # Create dual-axis chart
+        fig = make_subplots(specs=[[{"secondary_y": True}]])
+        
+        # Add default rate bars
+        if all(col in ltv_agg_plot.columns for col in ['ltv_bucket', 'default_rate']):
+            x_values = ltv_agg_plot['ltv_bucket'].tolist()
+            y_values = ltv_agg_plot['default_rate'].tolist()
+            
+            print(f"Default Rate - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate (%)',
+                    marker_color='red',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    yaxis='y',
+                    hovertemplate='LTV Bucket: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                secondary_y=False
+            )
+        
+        # Add loan count line
+        if all(col in ltv_agg_plot.columns for col in ['ltv_bucket', 'loan_count']):
+            x_values = ltv_agg_plot['ltv_bucket'].tolist()
+            y_values = ltv_agg_plot['loan_count'].tolist()
+            
+            print(f"Loan Count - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Scatter(
+                    x=x_values,
+                    y=y_values,
+                    mode='lines+markers',
+                    name='Loan Count',
+                    line=dict(color='blue', width=3),
+                    marker=dict(size=8),
+                    yaxis='y2',
+                    hovertemplate='LTV Bucket: %{x}<br>Loan Count: %{y:,}<extra></extra>'
+                ),
+                secondary_y=True
+            )
+        
+        # Update layout
+        fig.update_layout(
+            title_text="Default Rate by LTV Ratio Buckets",
+            title_x=0.5,
+            height=600,
+            showlegend=True,
+            template='plotly_white'
+        )
+        
+        # Update y-axes
+        fig.update_yaxes(title_text="Default Rate (%)", secondary_y=False)
+        fig.update_yaxes(title_text="Number of Loans", secondary_y=True)
+        fig.update_xaxes(title_text="LTV Ratio Bucket")
+        
+        # Format y-axis for better readability
+        fig.update_yaxes(tickformat='.1f', secondary_y=False)
+        fig.update_yaxes(tickformat=',.0f', secondary_y=True)
+        
+        # Convert to HTML
+        return pyo.plot(fig, output_type='div', include_plotlyjs=False)
+        
+    except Exception as e:
+        logger.error(f"Error creating LTV analysis chart: {e}")
+        return f"<div class='alert alert-danger'>Error creating LTV analysis chart: {str(e)}</div>"
