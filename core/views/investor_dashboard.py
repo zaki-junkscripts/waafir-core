@@ -34,7 +34,12 @@ from core.utils.demographic_charts import (
     get_vintage_performance_data,
     create_vintage_performance_chart,
     get_pricing_comparison_data,
-    create_pricing_comparison_chart
+    create_pricing_comparison_chart,
+    get_risk_comparison_data,
+    create_risk_comparison_chart,
+    create_default_rate_analysis,
+    get_secured_vs_unsecured_data,
+    create_secured_vs_unsecured_chart
 )
 
 logger = logging.getLogger(__name__)
@@ -152,19 +157,7 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         context = super().get_context_data(**kwargs)
         startup = self.object
         
-        # Disable dummy charts: provide empty datasets and flags for the template to show "No Data"
-        empty_data = json.dumps({
-            'labels': [],
-            'datasets': []
-        })
-        disbursement_data = json.loads(empty_data)
-        interest_data = json.loads(empty_data)
-        term_data = json.loads(empty_data)
-        loss_data = json.loads(empty_data)
-        has_disbursement_data = False
-        has_interest_data = False
-        has_term_data = False
-        has_loss_data = False
+
         
         # Get all transactions with this startup that the investor has access to
         user = self.request.user
@@ -306,19 +299,62 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
             logger.error(f"Error creating pricing comparison charts: {e}")
             pricing_comparison_error = f"Error loading pricing comparison data: {str(e)}"
         
+        # Get risk comparison data and create charts
+        risk_comparison_error = None
+        risk_comparison_chart = None
+        default_rate_chart = None
+        risk_comparison_source = None
+        risk_comparison_rows = 0
+        try:
+            risk_comp_df = get_risk_comparison_data(startup_id=str(startup.id))
+            if not risk_comp_df.empty:
+                risk_comparison_chart = create_risk_comparison_chart(risk_comp_df)
+                default_rate_chart = create_default_rate_analysis(risk_comp_df)
+                risk_comparison_rows = len(risk_comp_df)
+                risk_comparison_source = "risk_comparison.csv"
+            else:
+                risk_comparison_error = "No risk comparison data available"
+        except Exception as e:
+            logger.error(f"Error creating risk comparison charts: {e}")
+            risk_comparison_error = f"Error loading risk comparison data: {str(e)}"
+        
+        # Get default rate analysis data and create charts
+        default_rate_error = None
+        default_rate_source = None
+        default_rate_rows = 0
+        try:
+            if not risk_comp_df.empty:
+                default_rate_rows = len(risk_comp_df)
+                default_rate_source = "risk_comparison.csv"
+            else:
+                default_rate_error = "No risk comparison data available for default rate analysis"
+        except Exception as e:
+            logger.error(f"Error creating default rate analysis charts: {e}")
+            default_rate_error = f"Error loading default rate analysis data: {str(e)}"
+        
+        # Get secured vs unsecured data and create charts
+        secured_vs_unsecured_error = None
+        secured_vs_unsecured_chart = None
+        secured_vs_unsecured_source = None
+        secured_vs_unsecured_rows = 0
+        try:
+            secured_unsecured_df = get_secured_vs_unsecured_data(startup_id=str(startup.id))
+            if not secured_unsecured_df.empty:
+                secured_vs_unsecured_chart = create_secured_vs_unsecured_chart(secured_unsecured_df)
+                secured_vs_unsecured_rows = len(secured_unsecured_df)
+                secured_vs_unsecured_source = "secured_vs_unsecured.csv"
+            else:
+                secured_vs_unsecured_error = "No secured vs unsecured data available"
+        except Exception as e:
+            logger.error(f"Error creating secured vs unsecured charts: {e}")
+            secured_vs_unsecured_error = f"Error loading secured vs unsecured data: {str(e)}"
+        
         # Safeguard JSON serialization
         try:
             context.update({
                 'page_title': f'{startup.company_name} Performance',
                 'menu_active': 'investor_startups',
-                'disbursement_data': json.dumps(disbursement_data),
-                'interest_data': json.dumps(interest_data),
-                'term_data': json.dumps(term_data),
-                'loss_data': json.dumps(loss_data),
-                'has_disbursement_data': has_disbursement_data,
-                'has_interest_data': has_interest_data,
-                'has_term_data': has_term_data,
-                'has_loss_data': has_loss_data,
+
                 'transactions': transactions,
                 'demographic_pie_chart': demographic_pie_chart,
                 'demographic_bar_chart': demographic_bar_chart,
@@ -342,27 +378,27 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
                 'pricing_comparison_chart': pricing_comparison_chart,
                 'pricing_comparison_error': pricing_comparison_error,
                 'pricing_comparison_source': pricing_comparison_source,
-                'pricing_comparison_rows': pricing_comparison_rows
+                'pricing_comparison_rows': pricing_comparison_rows,
+                'risk_comparison_chart': risk_comparison_chart,
+                'risk_comparison_error': risk_comparison_error,
+                'risk_comparison_source': risk_comparison_source,
+                'risk_comparison_rows': risk_comparison_rows,
+                'default_rate_chart': default_rate_chart,
+                'default_rate_error': default_rate_error,
+                'default_rate_source': default_rate_source,
+                'default_rate_rows': default_rate_rows,
+                'secured_vs_unsecured_chart': secured_vs_unsecured_chart,
+                'secured_vs_unsecured_error': secured_vs_unsecured_error,
+                'secured_vs_unsecured_source': secured_vs_unsecured_source,
+                'secured_vs_unsecured_rows': secured_vs_unsecured_rows
             })
         except Exception as e:
             print(f"Error serializing chart data: {e}")
-            # Provide fallback empty data that won't cause JSON parse errors
-            empty_data = json.dumps({
-                'labels': [],
-                'datasets': [{
-                    'label': 'No Data Available',
-                    'data': [],
-                    'backgroundColor': 'rgba(200, 200, 200, 0.5)',
-                    'borderColor': 'rgb(200, 200, 200)',
-                }]
-            })
+
             context.update({
                 'page_title': f'{startup.company_name} Performance',
                 'menu_active': 'investor_startups',
-                'disbursement_data': empty_data,
-                'interest_data': empty_data,
-                'term_data': empty_data,
-                'loss_data': empty_data,
+
                 'transactions': transactions,
                 'chart_error': str(e),
                 'demographic_pie_chart': None,

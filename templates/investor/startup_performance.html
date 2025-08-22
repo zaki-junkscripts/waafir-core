@@ -106,82 +106,7 @@
         </div>
     </div>
 
-    <!-- Performance Metrics -->
-    <div class="row mb-4">
-        {% if chart_error %}
-        <div class="col-12 mb-4">
-            <div class="alert alert-warning">
-                <strong>Warning:</strong> There was an issue loading chart data. Please try again later or contact support.
-                <br>
-                <small class="text-muted">Error details: {{ chart_error }}</small>
-            </div>
-        </div>
-        {% endif %}
-        <div class="col-12 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h5 class="card-title">Disbursements By Month</h5>
-                </div>
-                <div class="card-body">
-                    {% if has_disbursement_data %}
-                    <div class="chart-container">
-                        <canvas id="disbursementChart"></canvas>
-                    </div>
-                    {% else %}
-                    <div class="chart-placeholder alert alert-info">No Data</div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h5 class="card-title">Average Interest Per Cohort</h5>
-                </div>
-                <div class="card-body">
-                    {% if has_interest_data %}
-                    <div class="chart-container">
-                        <canvas id="interestChart"></canvas>
-                    </div>
-                    {% else %}
-                    <div class="chart-placeholder alert alert-info">No Data</div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h5 class="card-title">Average Term Per Cohort</h5>
-                </div>
-                <div class="card-body">
-                    {% if has_term_data %}
-                    <div class="chart-container">
-                        <canvas id="termChart"></canvas>
-                    </div>
-                    {% else %}
-                    <div class="chart-placeholder alert alert-info">No Data</div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-xl-6 mb-4">
-            <div class="card h-100">
-                <div class="card-header">
-                    <h5 class="card-title">Loss Per Cohort</h5>
-                </div>
-                <div class="card-body">
-                    {% if has_loss_data %}
-                    <div class="chart-container">
-                        <canvas id="lossChart"></canvas>
-                    </div>
-                    {% else %}
-                    <div class="chart-placeholder alert alert-info">No Data</div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
+
 
     <!-- Demographic Analysis Charts -->
     <div class="row mb-4">
@@ -422,6 +347,117 @@
         </div>
     </div>
 
+    <!-- Risk Comparison Analysis -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Risk Comparison Analysis</h5>
+                    {% if risk_comparison_source %}
+                    <p class="text-muted mb-0">Source: S3 <code>{{ risk_comparison_source }}</code> · Rows: {{ risk_comparison_rows }}</p>
+                    {% else %}
+                    <p class="text-muted mb-0">Portfolio risk analysis across different segments and loan grades</p>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if risk_comparison_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ risk_comparison_error }}
+                        </div>
+                    {% elif risk_comparison_chart %}
+                        <div class="demographic-chart-container">
+                            {{ risk_comparison_chart|safe }}
+                        </div>
+                        <div class="mt-3">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Risk insights:</strong> This analysis shows portfolio performance across different segments, highlighting active rates at 30+, 60+, and 90+ days to identify risk patterns and portfolio health.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No risk comparison data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Default Rate Analysis -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Default Rate Analysis</h5>
+                    {% if default_rate_source %}
+                    <p class="text-muted mb-0">Source: S3 <code>{{ default_rate_source }}</code> · Rows: {{ default_rate_rows }}</p>
+                    {% else %}
+                    <p class="text-muted mb-0">Default rate analysis across customer segments and demographics</p>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if default_rate_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ default_rate_error }}
+                        </div>
+                    {% elif default_rate_chart %}
+                        <div class="demographic-chart-container">
+                            {{ default_rate_chart|safe }}
+                        </div>
+                        <div class="mt-3">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Default insights:</strong> This analysis shows default rates across different customer segments, helping identify high-risk groups and inform credit policy decisions.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No default rate analysis data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Secured vs Unsecured Loans Analysis -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Secured vs Unsecured Loans Analysis</h5>
+                    {% if secured_vs_unsecured_source %}
+                    <p class="text-muted mb-0">Source: S3 <code>{{ secured_vs_unsecured_source }}</code> · Rows: {{ secured_vs_unsecured_rows }}</p>
+                    {% else %}
+                    <p class="text-muted mb-0">Performance comparison between secured and unsecured loan portfolios</p>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if secured_vs_unsecured_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ secured_vs_unsecured_error }}
+                        </div>
+                    {% elif secured_vs_unsecured_chart %}
+                        <div class="demographic-chart-container">
+                            {{ secured_vs_unsecured_chart|safe }}
+                        </div>
+                        <div class="mt-3">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Security insights:</strong> This analysis compares the performance of secured vs unsecured loans, helping understand risk-return trade-offs and portfolio optimization opportunities.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No secured vs unsecured loans data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Transactions with this startup -->
     <div class="row">
         <div class="col-12">
@@ -477,119 +513,4 @@
 </div>
 {% endblock %}
 
-{% block extra_js %}
-<!-- Chart.js for data visualization -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
-<script>
-    // Add a small delay to ensure Chart.js is fully loaded
-    setTimeout(function() {
-        
-        try {
-            // Check if Chart is defined
-            if (typeof Chart === 'undefined') {
-                throw new Error('Chart.js library not loaded properly');
-            }
-            
-            // Parse chart data
-            const disbursementData = JSON.parse('{{ disbursement_data|escapejs }}');
-            const interestData = JSON.parse('{{ interest_data|escapejs }}');
-            const termData = JSON.parse('{{ term_data|escapejs }}');
-            const lossData = JSON.parse('{{ loss_data|escapejs }}');
-            
-            if ({{ has_disbursement_data|yesno:'true,false' }}) {
-                const disbursementChart = new Chart(
-                    document.getElementById('disbursementChart').getContext('2d'),
-                    {
-                        type: 'bar',
-                        data: disbursementData,
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            scales: {
-                                y: {
-                                    beginAtZero: true,
-                                    ticks: {
-                                        callback: function(value) {
-                                            return '$' + value.toLocaleString();
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                );
-            }
-            
-            // Interest Chart (Line Chart)
-            if ({{ has_interest_data|yesno:'true,false' }}) {
-                const interestChart = new Chart(
-                    document.getElementById('interestChart').getContext('2d'),
-                    {
-                        type: 'line',
-                        data: interestData,
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            scales: {
-                                y: {
-                                    ticks: {
-                                        callback: function(value) {
-                                            return value + '%';
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                );
-            }
-            
-            // Term Chart (Line Chart)
-            if ({{ has_term_data|yesno:'true,false' }}) {
-                const termChart = new Chart(
-                    document.getElementById('termChart').getContext('2d'),
-                    {
-                        type: 'line',
-                        data: termData,
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false
-                        }
-                    }
-                );
-            }
-            
-            // Loss Chart (Line Chart)
-            if ({{ has_loss_data|yesno:'true,false' }}) {
-                const lossChart = new Chart(
-                    document.getElementById('lossChart').getContext('2d'),
-                    {
-                        type: 'line',
-                        data: lossData,
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            scales: {
-                                y: {
-                                    ticks: {
-                                        callback: function(value) {
-                                            return value + '%';
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                );
-            }
-            
-        } catch (error) {
-            // Display error message
-            const errorDiv = document.createElement('div');
-            errorDiv.className = 'alert alert-danger mt-3';
-            errorDiv.textContent = 'Error initializing charts: ' + error.message;
-            document.querySelector('.container-fluid').prepend(errorDiv);
-        }
-    }, 300); // Short delay to ensure Chart.js is loaded
-</script>
-{% endblock %} 
+ 

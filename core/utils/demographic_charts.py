@@ -1903,3 +1903,1348 @@ def create_pricing_comparison_chart(df):
     except Exception as e:
         logger.error(f"Error creating pricing comparison chart: {e}")
         return f"<div class='alert alert-danger'>Error creating pricing comparison chart: {str(e)}</div>"
+
+
+def get_risk_comparison_data(startup_id=None):
+    """
+    Fetch risk comparison data from S3
+    
+    Args:
+        startup_id: Optional startup ID filter
+        
+    Returns:
+        pd.DataFrame: Risk comparison data
+    """
+    try:
+        bucket_name = 'dev-waafir-parquet-storage'
+        
+        # Get the latest folder
+        latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
+        if not latest_folder:
+            logger.warning("No S3 folders found for risk comparison data")
+            return pd.DataFrame()
+        
+        # Look for risk_comparison.csv file
+        base_prefix = 'athena-results/'
+        file_key = f"{base_prefix}{latest_folder}/risk_comparison.csv"
+        logger.info(f"Loading risk comparison data from: {file_key}")
+        
+        # Fetch the CSV from S3
+        df = get_csv_from_s3(bucket_name, file_key)
+        
+        if df.empty:
+            logger.warning(f"No risk comparison data found in {file_key}")
+            return pd.DataFrame()
+        
+        logger.info(f"Loaded {len(df)} rows with columns: {df.columns.tolist()}")
+        
+        # Validate expected columns
+        expected_columns = ['product_type', 'loan_grade', 'borrower_type', 'gender', 'age_group', 
+                          'income_bracket', 'location_country', 'total_loans', 'defaulted_loans',
+                          'active_over_30_days', 'active_over_60_days', 'active_over_90_days',
+                          'avg_loan_amount', 'avg_interest_rate', 'default_rate',
+                          'active_over_30_rate', 'active_over_60_rate', 'active_over_90_rate']
+        
+        missing_columns = [col for col in expected_columns if col not in df.columns]
+        if missing_columns:
+            logger.warning(f"Missing expected columns in risk comparison data: {missing_columns}")
+        
+        return df
+        
+    except Exception as e:
+        logger.error(f"Error getting risk comparison data: {e}")
+        return pd.DataFrame()
+
+
+def create_risk_comparison_chart(df):
+    """
+    Create risk comparison across different segments using available data
+    
+    Args:
+        df: DataFrame from the risk_comparison.csv file
+        
+    Returns:
+        str: HTML string containing the Plotly chart
+    """
+    import plotly.offline as pyo
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+    
+    try:
+        # Check if DataFrame is empty
+        if df.empty:
+            return "<div class='alert alert-warning'>No risk comparison data available.</div>"
+        
+        print("DEBUG - Risk Comparison Data:")
+        print(f"Data shape: {df.shape}")
+        print(f"Columns: {df.columns.tolist()}")
+        print("Raw data sample:")
+        print(df.head(10).to_string())
+        
+        # Clean and prepare data
+        df_clean = df.copy()
+        
+        # Convert numeric columns to proper types
+        numeric_cols = ['total_loans', 'defaulted_loans', 'active_over_30_days', 'active_over_60_days', 
+                       'active_over_90_days', 'avg_loan_amount', 'avg_interest_rate', 'default_rate',
+                       'active_over_30_rate', 'active_over_60_rate', 'active_over_90_rate']
+        
+        for col in numeric_cols:
+            if col in df_clean.columns:
+                df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+        
+        # Create subplots
+        fig = make_subplots(
+            rows=2, cols=2,
+            subplot_titles=('Active Rate by Product Type', 
+                          'Active Rate by Loan Grade',
+                          'Active Rate by Borrower Type',
+                          'Active Rate by Geography'),
+            specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                   [{"secondary_y": False}, {"secondary_y": False}]]
+        )
+        
+        # Plot 1: Active Rate by Product Type
+        if all(col in df_clean.columns for col in ['product_type', 'total_loans', 'active_over_30_days', 'active_over_60_days', 'active_over_90_days']):
+            product_risk = df_clean.groupby('product_type').agg({
+                'total_loans': 'sum',
+                'active_over_30_days': 'sum',
+                'active_over_60_days': 'sum',
+                'active_over_90_days': 'sum'
+            }).reset_index()
+            
+            product_risk['active_30_rate'] = (product_risk['active_over_30_days'] / product_risk['total_loans'] * 100).round(2)
+            product_risk['active_60_rate'] = (product_risk['active_over_60_days'] / product_risk['total_loans'] * 100).round(2)
+            product_risk['active_90_rate'] = (product_risk['active_over_90_days'] / product_risk['total_loans'] * 100).round(2)
+            
+            print("Product risk data:")
+            print(product_risk.to_string())
+            
+            # Convert to lists for proper serialization
+            x_values = product_risk['product_type'].tolist()
+            y_30 = product_risk['active_30_rate'].tolist()
+            y_60 = product_risk['active_60_rate'].tolist()
+            y_90 = product_risk['active_90_rate'].tolist()
+            
+            print(f"Product Type - X: {x_values}, Y30: {y_30}, Y60: {y_60}, Y90: {y_90}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_30,
+                    name='30+ Days Active',
+                    marker_color='lightgreen',
+                    showlegend=True
+                ),
+                row=1, col=1
+            )
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_60,
+                    name='60+ Days Active',
+                    marker_color='orange',
+                    showlegend=True
+                ),
+                row=1, col=1
+            )
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_90,
+                    name='90+ Days Active',
+                    marker_color='red',
+                    showlegend=True
+                ),
+                row=1, col=1
+            )
+        
+        # Plot 2: Active Rate by Loan Grade
+        if all(col in df_clean.columns for col in ['loan_grade', 'total_loans', 'active_over_30_days', 'active_over_60_days', 'active_over_90_days']):
+            grade_risk = df_clean.groupby('loan_grade').agg({
+                'total_loans': 'sum',
+                'active_over_30_days': 'sum',
+                'active_over_60_days': 'sum',
+                'active_over_90_days': 'sum'
+            }).reset_index()
+            
+            grade_risk['active_30_rate'] = (grade_risk['active_over_30_days'] / grade_risk['total_loans'] * 100).round(2)
+            grade_risk['active_60_rate'] = (grade_risk['active_over_60_days'] / grade_risk['total_loans'] * 100).round(2)
+            grade_risk['active_90_rate'] = (grade_risk['active_over_90_days'] / grade_risk['total_loans'] * 100).round(2)
+            
+            print("Grade risk data:")
+            print(grade_risk.to_string())
+            
+            x_values = grade_risk['loan_grade'].tolist()
+            y_30 = grade_risk['active_30_rate'].tolist()
+            y_60 = grade_risk['active_60_rate'].tolist()
+            y_90 = grade_risk['active_90_rate'].tolist()
+            
+            print(f"Loan Grade - X: {x_values}, Y30: {y_30}, Y60: {y_60}, Y90: {y_90}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_30,
+                    name='30+ Days Active by Grade',
+                    marker_color='lightgreen',
+                    showlegend=False
+                ),
+                row=1, col=2
+            )
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_60,
+                    name='60+ Days Active by Grade',
+                    marker_color='orange',
+                    showlegend=False
+                ),
+                row=1, col=2
+            )
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_90,
+                    name='90+ Days Active by Grade',
+                    marker_color='red',
+                    showlegend=False
+                ),
+                row=1, col=2
+            )
+        
+        # Plot 3: Active Rate by Borrower Type
+        if all(col in df_clean.columns for col in ['borrower_type', 'total_loans', 'active_over_30_days', 'active_over_60_days', 'active_over_90_days']):
+            borrower_risk = df_clean.groupby('borrower_type').agg({
+                'total_loans': 'sum',
+                'active_over_30_days': 'sum',
+                'active_over_60_days': 'sum',
+                'active_over_90_days': 'sum'
+            }).reset_index()
+            
+            borrower_risk['active_30_rate'] = (borrower_risk['active_over_30_days'] / borrower_risk['total_loans'] * 100).round(2)
+            borrower_risk['active_60_rate'] = (borrower_risk['active_over_60_days'] / borrower_risk['total_loans'] * 100).round(2)
+            borrower_risk['active_90_rate'] = (borrower_risk['active_over_90_days'] / borrower_risk['total_loans'] * 100).round(2)
+            
+            print("Borrower risk data:")
+            print(borrower_risk.to_string())
+            
+            x_values = borrower_risk['borrower_type'].tolist()
+            y_30 = borrower_risk['active_30_rate'].tolist()
+            y_60 = borrower_risk['active_60_rate'].tolist()
+            y_90 = borrower_risk['active_90_rate'].tolist()
+            
+            print(f"Borrower Type - X: {x_values}, Y30: {y_30}, Y60: {y_60}, Y90: {y_90}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_30,
+                    name='30+ Days Active by Borrower',
+                    marker_color='lightgreen',
+                    showlegend=False
+                ),
+                row=2, col=1
+            )
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_60,
+                    name='60+ Days Active by Borrower',
+                    marker_color='orange',
+                    showlegend=False
+                ),
+                row=2, col=1
+            )
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_90,
+                    name='90+ Days Active by Borrower',
+                    marker_color='red',
+                    showlegend=False
+                ),
+                row=2, col=1
+            )
+        
+        # Plot 4: Active Rate by Geography
+        if all(col in df_clean.columns for col in ['location_country', 'total_loans', 'active_over_30_days', 'active_over_60_days', 'active_over_90_days']):
+            geo_risk = df_clean.groupby('location_country').agg({
+                'total_loans': 'sum',
+                'active_over_30_days': 'sum',
+                'active_over_60_days': 'sum',
+                'active_over_90_days': 'sum'
+            }).reset_index()
+            
+            geo_risk['active_30_rate'] = (geo_risk['active_over_30_days'] / geo_risk['total_loans'] * 100).round(2)
+            geo_risk['active_60_rate'] = (geo_risk['active_over_60_days'] / geo_risk['total_loans'] * 100).round(2)
+            geo_risk['active_90_rate'] = (geo_risk['active_over_90_days'] / geo_risk['total_loans'] * 100).round(2)
+            
+            print("Geography risk data:")
+            print(geo_risk.to_string())
+            
+            x_values = geo_risk['location_country'].tolist()
+            y_30 = geo_risk['active_30_rate'].tolist()
+            y_60 = geo_risk['active_60_rate'].tolist()
+            y_90 = geo_risk['active_90_rate'].tolist()
+            
+            print(f"Geography - X: {x_values}, Y30: {y_30}, Y60: {y_60}, Y90: {y_90}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_30,
+                    name='30+ Days Active by Country',
+                    marker_color='lightgreen',
+                    showlegend=False
+                ),
+                row=2, col=2
+            )
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_60,
+                    name='60+ Days Active by Country',
+                    marker_color='orange',
+                    showlegend=False
+                ),
+                row=2, col=2
+            )
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_90,
+                    name='90+ Days Active by Country',
+                    marker_color='red',
+                    showlegend=False
+                ),
+                row=2, col=2
+            )
+        
+        # Update layout
+        fig.update_layout(
+            title_text="Risk Comparison Across Segments",
+            title_x=0.5,
+            height=800,
+            showlegend=True,
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+            barmode='group',
+            template='plotly_white'
+        )
+        
+        # Update y-axis labels
+        fig.update_yaxes(title_text="Active Rate (%)", row=1, col=1)
+        fig.update_yaxes(title_text="Active Rate (%)", row=1, col=2)
+        fig.update_yaxes(title_text="Active Rate (%)", row=2, col=1)
+        fig.update_yaxes(title_text="Active Rate (%)", row=2, col=2)
+        
+        # Format y-axis for better readability
+        for row in [1, 2]:
+            for col in [1, 2]:
+                fig.update_yaxes(tickformat='.1f', row=row, col=col)
+        
+        # Convert to HTML
+        return pyo.plot(fig, output_type='div', include_plotlyjs=False)
+        
+    except Exception as e:
+        logger.error(f"Error creating risk comparison chart: {e}")
+        return f"<div class='alert alert-danger'>Error creating risk comparison chart: {str(e)}</div>"
+
+
+def create_default_rate_analysis(df):
+    """
+    Create default rate analysis across segments
+    
+    Args:
+        df: DataFrame from the risk_comparison.csv file
+        
+    Returns:
+        str: HTML string containing the Plotly chart
+    """
+    import plotly.offline as pyo
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+    
+    try:
+        # Check if DataFrame is empty
+        if df.empty:
+            return "<div class='alert alert-warning'>No risk comparison data available.</div>"
+        
+        print("DEBUG - Default Rate Analysis Data:")
+        print(f"Data shape: {df.shape}")
+        
+        # Clean and prepare data
+        df_clean = df.copy()
+        
+        # Convert numeric columns to proper types
+        numeric_cols = ['total_loans', 'defaulted_loans', 'default_rate']
+        for col in numeric_cols:
+            if col in df_clean.columns:
+                df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+        
+        # Create subplots
+        fig = make_subplots(
+            rows=2, cols=2,
+            subplot_titles=('Default Rate by Product Type', 
+                          'Default Rate by Age Group',
+                          'Default Rate by Income Bracket',
+                          'Default Rate by Gender'),
+            specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                   [{"secondary_y": False}, {"secondary_y": False}]]
+        )
+        
+        # Plot 1: Default Rate by Product Type
+        if all(col in df_clean.columns for col in ['product_type', 'total_loans', 'defaulted_loans']):
+            product_default = df_clean.groupby('product_type').agg({
+                'total_loans': 'sum',
+                'defaulted_loans': 'sum'
+            }).reset_index()
+            product_default['default_rate'] = (product_default['defaulted_loans'] / product_default['total_loans'] * 100).round(2)
+            product_default = product_default.sort_values('default_rate', ascending=True)
+            
+            print("Product default data:")
+            print(product_default.to_string())
+            
+            x_values = product_default['product_type'].tolist()
+            y_values = product_default['default_rate'].tolist()
+            
+            print(f"Product Type - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate by Product',
+                    marker_color='red',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Product: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=1, col=1
+            )
+        
+        # Plot 2: Default Rate by Age Group
+        if all(col in df_clean.columns for col in ['age_group', 'total_loans', 'defaulted_loans']):
+            age_default = df_clean.groupby('age_group').agg({
+                'total_loans': 'sum',
+                'defaulted_loans': 'sum'
+            }).reset_index()
+            age_default['default_rate'] = (age_default['defaulted_loans'] / age_default['total_loans'] * 100).round(2)
+            
+            # Define order for age groups
+            age_order = ['Under 25', '25-34', '35-44', '45-54', '55+', 'Unknown']
+            age_default['order'] = age_default['age_group'].map({age: i for i, age in enumerate(age_order)})
+            age_default = age_default.sort_values('order')
+            
+            print("Age default data:")
+            print(age_default.to_string())
+            
+            x_values = age_default['age_group'].tolist()
+            y_values = age_default['default_rate'].tolist()
+            
+            print(f"Age Group - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate by Age',
+                    marker_color='orange',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Age Group: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=1, col=2
+            )
+        
+        # Plot 3: Default Rate by Income Bracket
+        if all(col in df_clean.columns for col in ['income_bracket', 'total_loans', 'defaulted_loans']):
+            income_default = df_clean.groupby('income_bracket').agg({
+                'total_loans': 'sum',
+                'defaulted_loans': 'sum'
+            }).reset_index()
+            income_default['default_rate'] = (income_default['defaulted_loans'] / income_default['total_loans'] * 100).round(2)
+            
+            # Define order for income brackets
+            income_order = ['Low (<30k)', 'Medium (30k-60k)', 'High (60k-100k)', 'Very High (>100k)', 'Unknown']
+            income_default['order'] = income_default['income_bracket'].map({income: i for i, income in enumerate(income_order)})
+            income_default = income_default.sort_values('order')
+            
+            print("Income default data:")
+            print(income_default.to_string())
+            
+            x_values = income_default['income_bracket'].tolist()
+            y_values = income_default['default_rate'].tolist()
+            
+            print(f"Income Bracket - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate by Income',
+                    marker_color='blue',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Income Bracket: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=2, col=1
+            )
+        
+        # Plot 4: Default Rate by Gender
+        if all(col in df_clean.columns for col in ['gender', 'total_loans', 'defaulted_loans']):
+            gender_default = df_clean.groupby('gender').agg({
+                'total_loans': 'sum',
+                'defaulted_loans': 'sum'
+            }).reset_index()
+            gender_default['default_rate'] = (gender_default['defaulted_loans'] / gender_default['total_loans'] * 100).round(2)
+            gender_default = gender_default.sort_values('default_rate', ascending=True)
+            
+            print("Gender default data:")
+            print(gender_default.to_string())
+            
+            x_values = gender_default['gender'].tolist()
+            y_values = gender_default['default_rate'].tolist()
+            
+            print(f"Gender - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate by Gender',
+                    marker_color='green',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Gender: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=2, col=2
+            )
+        
+        # Update layout
+        fig.update_layout(
+            title_text="Default Rate Analysis Across Segments",
+            title_x=0.5,
+            height=800,
+            showlegend=False,
+            template='plotly_white'
+        )
+        
+        # Update y-axis labels
+        fig.update_yaxes(title_text="Default Rate (%)", row=1, col=1)
+        fig.update_yaxes(title_text="Default Rate (%)", row=1, col=2)
+        fig.update_yaxes(title_text="Default Rate (%)", row=2, col=1)
+        fig.update_yaxes(title_text="Default Rate (%)", row=2, col=2)
+        
+        # Format y-axis for better readability
+        for row in [1, 2]:
+            for col in [1, 2]:
+                fig.update_yaxes(tickformat='.1f', row=row, col=col)
+        
+        # Convert to HTML
+        return pyo.plot(fig, output_type='div', include_plotlyjs=False)
+        
+    except Exception as e:
+        logger.error(f"Error creating default rate analysis chart: {e}")
+        return f"<div class='alert alert-danger'>Error creating default rate analysis chart: {str(e)}</div>"
+
+
+def get_risk_comparison_data(startup_id=None):
+    """
+    Fetch risk comparison data from S3
+    
+    Args:
+        startup_id: Optional startup ID filter
+        
+    Returns:
+        pd.DataFrame: Risk comparison data
+    """
+    try:
+        bucket_name = 'dev-waafir-parquet-storage'
+        
+        # Get the latest folder
+        latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
+        if not latest_folder:
+            logger.warning("No S3 folders found for risk comparison data")
+            return pd.DataFrame()
+        
+        # Look for risk_comparison.csv file
+        base_prefix = 'athena-results/'
+        file_key = f"{base_prefix}{latest_folder}/risk_comparison.csv"
+        logger.info(f"Loading risk comparison data from: {file_key}")
+        
+        # Fetch the CSV from S3
+        df = get_csv_from_s3(bucket_name, file_key)
+        
+        if df.empty:
+            logger.warning(f"No risk comparison data found in {file_key}")
+            return pd.DataFrame()
+        
+        logger.info(f"Loaded {len(df)} rows with columns: {df.columns.tolist()}")
+        
+        # Validate expected columns
+        expected_columns = ['product_type', 'loan_grade', 'borrower_type', 'gender', 'age_group', 
+                          'income_bracket', 'location_country', 'total_loans', 'defaulted_loans',
+                          'active_over_30_days', 'active_over_60_days', 'active_over_90_days',
+                          'default_rate', 'active_over_30_rate', 'active_over_60_rate', 'active_over_90_rate']
+        
+        missing_columns = [col for col in expected_columns if col not in df.columns]
+        if missing_columns:
+            logger.warning(f"Missing expected columns in risk comparison data: {missing_columns}")
+        
+        return df
+        
+    except Exception as e:
+        logger.error(f"Error getting risk comparison data: {e}")
+        return pd.DataFrame()
+
+
+def create_risk_comparison_chart(df):
+    """
+    Create risk comparison across different segments using available data
+    
+    Args:
+        df: DataFrame from the risk_comparison.csv file
+        
+    Returns:
+        str: HTML string containing the Plotly chart
+    """
+    import plotly.offline as pyo
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+    
+    try:
+        # Check if DataFrame is empty
+        if df.empty:
+            return "<div class='alert alert-warning'>No risk comparison data available.</div>"
+        
+        print("DEBUG - Risk Comparison Data:")
+        print(f"Data shape: {df.shape}")
+        print(f"Columns: {df.columns.tolist()}")
+        print("Raw data sample:")
+        print(df.head(10).to_string())
+        
+        # Clean and prepare data
+        df_clean = df.copy()
+        
+        # Convert numeric columns to proper types
+        numeric_cols = ['total_loans', 'defaulted_loans', 'active_over_30_days', 'active_over_60_days', 
+                       'active_over_90_days', 'default_rate', 'active_over_30_rate', 'active_over_60_rate', 
+                       'active_over_90_rate', 'avg_loan_amount', 'avg_interest_rate']
+        for col in numeric_cols:
+            if col in df_clean.columns:
+                df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+        
+        # Create subplots
+        fig = make_subplots(
+            rows=2, cols=2,
+            subplot_titles=('Portfolio Health by Product Type', 
+                          'Portfolio Health by Loan Grade',
+                          'Portfolio Health by Age Group',
+                          'Portfolio Health by Income Bracket'),
+            specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                   [{"secondary_y": False}, {"secondary_y": False}]]
+        )
+        
+        # Plot 1: Portfolio Health by Product Type
+        if all(col in df_clean.columns for col in ['product_type', 'total_loans', 'active_over_30_rate', 'active_over_60_rate', 'active_over_90_rate']):
+            product_health = df_clean.groupby('product_type').agg({
+                'total_loans': 'sum',
+                'active_over_30_rate': 'mean',
+                'active_over_60_rate': 'mean',
+                'active_over_90_rate': 'mean'
+            }).reset_index()
+            
+            print("Product health data:")
+            print(product_health.to_string())
+            
+            # Convert to lists for proper serialization
+            x_values = product_health['product_type'].tolist()
+            
+            # Add traces for each rate
+            if 'active_over_30_rate' in product_health.columns:
+                y_values = product_health['active_over_30_rate'].tolist()
+                print(f"30+ Days Active - X: {x_values}, Y: {y_values}")
+                
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='30+ Days Active',
+                        marker_color='lightgreen',
+                        showlegend=True,
+                        hovertemplate='Product: %{x}<br>30+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=1, col=1
+                )
+            
+            if 'active_over_60_rate' in product_health.columns:
+                y_values = product_health['active_over_60_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='60+ Days Active',
+                        marker_color='orange',
+                        showlegend=True,
+                        hovertemplate='Product: %{x}<br>60+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=1, col=1
+                )
+            
+            if 'active_over_90_rate' in product_health.columns:
+                y_values = product_health['active_over_90_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='90+ Days Active',
+                        marker_color='red',
+                        showlegend=True,
+                        hovertemplate='Product: %{x}<br>90+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=1, col=1
+                )
+        
+        # Plot 2: Portfolio Health by Loan Grade
+        if all(col in df_clean.columns for col in ['loan_grade', 'total_loans', 'active_over_30_rate', 'active_over_60_rate', 'active_over_90_rate']):
+            grade_health = df_clean.groupby('loan_grade').agg({
+                'total_loans': 'sum',
+                'active_over_30_rate': 'mean',
+                'active_over_60_rate': 'mean',
+                'active_over_90_rate': 'mean'
+            }).reset_index()
+            
+            print("Loan grade health data:")
+            print(grade_health.to_string())
+            
+            x_values = grade_health['loan_grade'].tolist()
+            
+            if 'active_over_30_rate' in grade_health.columns:
+                y_values = grade_health['active_over_30_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='30+ Days Active by Grade',
+                        marker_color='lightgreen',
+                        showlegend=False,
+                        hovertemplate='Grade: %{x}<br>30+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=1, col=2
+                )
+            
+            if 'active_over_60_rate' in grade_health.columns:
+                y_values = grade_health['active_over_60_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='60+ Days Active by Grade',
+                        marker_color='orange',
+                        showlegend=False,
+                        hovertemplate='Grade: %{x}<br>60+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=1, col=2
+                )
+            
+            if 'active_over_90_rate' in grade_health.columns:
+                y_values = grade_health['active_over_90_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='90+ Days Active by Grade',
+                        marker_color='red',
+                        showlegend=False,
+                        hovertemplate='Grade: %{x}<br>90+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=1, col=2
+                )
+        
+        # Plot 3: Portfolio Health by Age Group
+        if all(col in df_clean.columns for col in ['age_group', 'total_loans', 'active_over_30_rate', 'active_over_60_rate', 'active_over_90_rate']):
+            age_health = df_clean.groupby('age_group').agg({
+                'total_loans': 'sum',
+                'active_over_30_rate': 'mean',
+                'active_over_60_rate': 'mean',
+                'active_over_90_rate': 'mean'
+            }).reset_index()
+            
+            print("Age group health data:")
+            print(age_health.to_string())
+            
+            x_values = age_health['age_group'].tolist()
+            
+            if 'active_over_30_rate' in age_health.columns:
+                y_values = age_health['active_over_30_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='30+ Days Active by Age',
+                        marker_color='lightgreen',
+                        showlegend=False,
+                        hovertemplate='Age Group: %{x}<br>30+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=2, col=1
+                )
+            
+            if 'active_over_60_rate' in age_health.columns:
+                y_values = age_health['active_over_60_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='60+ Days Active by Age',
+                        marker_color='orange',
+                        showlegend=False,
+                        hovertemplate='Age Group: %{x}<br>60+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=2, col=1
+                )
+            
+            if 'active_over_90_rate' in age_health.columns:
+                y_values = age_health['active_over_90_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='90+ Days Active by Age',
+                        marker_color='red',
+                        showlegend=False,
+                        hovertemplate='Age Group: %{x}<br>90+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=2, col=1
+                )
+        
+        # Plot 4: Portfolio Health by Income Bracket
+        if all(col in df_clean.columns for col in ['income_bracket', 'total_loans', 'active_over_30_rate', 'active_over_60_rate', 'active_over_90_rate']):
+            income_health = df_clean.groupby('income_bracket').agg({
+                'total_loans': 'sum',
+                'active_over_30_rate': 'mean',
+                'active_over_60_rate': 'mean',
+                'active_over_90_rate': 'mean'
+            }).reset_index()
+            
+            print("Income bracket health data:")
+            print(income_health.to_string())
+            
+            x_values = income_health['income_bracket'].tolist()
+            
+            if 'active_over_30_rate' in income_health.columns:
+                y_values = income_health['active_over_30_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='30+ Days Active by Income',
+                        marker_color='lightgreen',
+                        showlegend=False,
+                        hovertemplate='Income: %{x}<br>30+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=2, col=2
+                )
+            
+            if 'active_over_60_rate' in income_health.columns:
+                y_values = income_health['active_over_60_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='60+ Days Active by Income',
+                        marker_color='orange',
+                        showlegend=False,
+                        hovertemplate='Income: %{x}<br>60+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=2, col=2
+                )
+            
+            if 'active_over_90_rate' in income_health.columns:
+                y_values = income_health['active_over_90_rate'].tolist()
+                fig.add_trace(
+                    go.Bar(
+                        x=x_values,
+                        y=y_values,
+                        name='90+ Days Active by Income',
+                        marker_color='red',
+                        showlegend=False,
+                        hovertemplate='Income: %{x}<br>90+ Days Active: %{y:.1f}%<extra></extra>'
+                    ),
+                    row=2, col=2
+                )
+        
+        # Update layout
+        fig.update_layout(
+            title_text="Portfolio Health & Risk Analysis Across Segments",
+            title_x=0.5,
+            height=800,
+            showlegend=True,
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+            barmode='group',
+            template='plotly_white'
+        )
+        
+        # Update y-axis labels
+        fig.update_yaxes(title_text="Active Rate (%)", row=1, col=1)
+        fig.update_yaxes(title_text="Active Rate (%)", row=1, col=2)
+        fig.update_yaxes(title_text="Active Rate (%)", row=2, col=1)
+        fig.update_yaxes(title_text="Active Rate (%)", row=2, col=2)
+        
+        # Format y-axis for better readability
+        for row in [1, 2]:
+            for col in [1, 2]:
+                fig.update_yaxes(tickformat='.1f', row=row, col=col)
+        
+        # Convert to HTML
+        return pyo.plot(fig, output_type='div', include_plotlyjs=False)
+        
+    except Exception as e:
+        logger.error(f"Error creating risk comparison chart: {e}")
+        return f"<div class='alert alert-danger'>Error creating risk comparison chart: {str(e)}</div>"
+
+
+def create_default_rate_analysis(df):
+    """
+    Create default rate analysis across segments
+    
+    Args:
+        df: DataFrame from the risk_comparison.csv file
+        
+    Returns:
+        str: HTML string containing the Plotly chart
+    """
+    import plotly.offline as pyo
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+    
+    try:
+        # Check if DataFrame is empty
+        if df.empty:
+            return "<div class='alert alert-warning'>No risk comparison data available.</div>"
+        
+        print("DEBUG - Default Rate Analysis Data:")
+        print(f"Data shape: {df.shape}")
+        
+        # Clean and prepare data
+        df_clean = df.copy()
+        
+        # Convert numeric columns to proper types
+        numeric_cols = ['total_loans', 'defaulted_loans', 'default_rate']
+        for col in numeric_cols:
+            if col in df_clean.columns:
+                df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+        
+        # Create subplots
+        fig = make_subplots(
+            rows=2, cols=2,
+            subplot_titles=('Default Rate by Product Type', 
+                          'Default Rate by Age Group',
+                          'Default Rate by Income Bracket',
+                          'Default Rate by Gender'),
+            specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                   [{"secondary_y": False}, {"secondary_y": False}]]
+        )
+        
+        # Plot 1: Default Rate by Product Type
+        if all(col in df_clean.columns for col in ['product_type', 'total_loans', 'defaulted_loans']):
+            product_default = df_clean.groupby('product_type').agg({
+                'total_loans': 'sum',
+                'defaulted_loans': 'sum'
+            }).reset_index()
+            product_default['default_rate'] = (product_default['defaulted_loans'] / product_default['total_loans'] * 100).round(2)
+            product_default = product_default.sort_values('default_rate', ascending=True)
+            
+            print("Product default data:")
+            print(product_default.to_string())
+            
+            x_values = product_default['product_type'].tolist()
+            y_values = product_default['default_rate'].tolist()
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate by Product',
+                    marker_color='red',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Product: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=1, col=1
+            )
+        
+        # Plot 2: Default Rate by Age Group
+        if all(col in df_clean.columns for col in ['age_group', 'total_loans', 'defaulted_loans']):
+            age_default = df_clean.groupby('age_group').agg({
+                'total_loans': 'sum',
+                'defaulted_loans': 'sum'
+            }).reset_index()
+            age_default['default_rate'] = (age_default['defaulted_loans'] / age_default['total_loans'] * 100).round(2)
+            
+            # Define order for age groups
+            age_order = ['Under 25', '25-34', '35-44', '45-54', '55+', 'Unknown']
+            age_default['order'] = age_default['age_group'].map({age: i for i, age in enumerate(age_order)})
+            age_default = age_default.sort_values('order')
+            
+            print("Age group default data:")
+            print(age_default.to_string())
+            
+            x_values = age_default['age_group'].tolist()
+            y_values = age_default['default_rate'].tolist()
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate by Age',
+                    marker_color='orange',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Age Group: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=1, col=2
+            )
+        
+        # Plot 3: Default Rate by Income Bracket
+        if all(col in df_clean.columns for col in ['income_bracket', 'total_loans', 'defaulted_loans']):
+            income_default = df_clean.groupby('income_bracket').agg({
+                'total_loans': 'sum',
+                'defaulted_loans': 'sum'
+            }).reset_index()
+            income_default['default_rate'] = (income_default['defaulted_loans'] / income_default['total_loans'] * 100).round(2)
+            
+            # Define order for income brackets
+            income_order = ['Low (<30k)', 'Medium (30k-60k)', 'High (60k-100k)', 'Very High (>100k)', 'Unknown']
+            income_default['order'] = income_default['income_bracket'].map({income: i for i, income in enumerate(income_order)})
+            income_default = income_default.sort_values('order')
+            
+            print("Income bracket default data:")
+            print(income_default.to_string())
+            
+            x_values = income_default['income_bracket'].tolist()
+            y_values = income_default['default_rate'].tolist()
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate by Income',
+                    marker_color='blue',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Income Bracket: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=2, col=1
+            )
+        
+        # Plot 4: Default Rate by Gender
+        if all(col in df_clean.columns for col in ['gender', 'total_loans', 'defaulted_loans']):
+            gender_default = df_clean.groupby('gender').agg({
+                'total_loans': 'sum',
+                'defaulted_loans': 'sum'
+            }).reset_index()
+            gender_default['default_rate'] = (gender_default['defaulted_loans'] / gender_default['total_loans'] * 100).round(2)
+            gender_default = gender_default.sort_values('default_rate', ascending=True)
+            
+            print("Gender default data:")
+            print(gender_default.to_string())
+            
+            x_values = gender_default['gender'].tolist()
+            y_values = gender_default['default_rate'].tolist()
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate by Gender',
+                    marker_color='green',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Gender: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=2, col=2
+            )
+        
+        # Update layout
+        fig.update_layout(
+            title_text="Default Rate Analysis Across Segments",
+            title_x=0.5,
+            height=800,
+            showlegend=False,
+            template='plotly_white'
+        )
+        
+        # Update y-axis labels
+        fig.update_yaxes(title_text="Default Rate (%)", row=1, col=1)
+        fig.update_yaxes(title_text="Default Rate (%)", row=1, col=2)
+        fig.update_yaxes(title_text="Default Rate (%)", row=2, col=1)
+        fig.update_yaxes(title_text="Default Rate (%)", row=2, col=2)
+        
+        # Format y-axis for better readability
+        for row in [1, 2]:
+            for col in [1, 2]:
+                fig.update_yaxes(tickformat='.2f', row=row, col=col)
+        
+        # Convert to HTML
+        return pyo.plot(fig, output_type='div', include_plotlyjs=False)
+        
+    except Exception as e:
+        logger.error(f"Error creating default rate analysis chart: {e}")
+        return f"<div class='alert alert-danger'>Error creating default rate analysis chart: {str(e)}</div>"
+
+
+def get_secured_vs_unsecured_data(startup_id=None):
+    """
+    Fetch secured vs unsecured loans data from S3
+    
+    Args:
+        startup_id: Optional startup ID filter
+        
+    Returns:
+        pd.DataFrame: Secured vs unsecured loans data
+    """
+    try:
+        bucket_name = 'dev-waafir-parquet-storage'
+        
+        # Get the latest folder
+        latest_folder = get_latest_s3_folder(bucket_name, 'athena-results/')
+        if not latest_folder:
+            logger.warning("No S3 folders found for secured vs unsecured data")
+            return pd.DataFrame()
+        
+        # Look for secured_vs_unsecured.csv file
+        base_prefix = 'athena-results/'
+        file_key = f"{base_prefix}{latest_folder}/secured_vs_unsecured.csv"
+        logger.info(f"Loading secured vs unsecured data from: {file_key}")
+        
+        # Fetch the CSV from S3
+        df = get_csv_from_s3(bucket_name, file_key)
+        
+        if df.empty:
+            logger.warning(f"No secured vs unsecured data found in {file_key}")
+            return pd.DataFrame()
+        
+        logger.info(f"Loaded {len(df)} rows with columns: {df.columns.tolist()}")
+        
+        # Validate expected columns
+        expected_columns = ['security_status', 'product_type', 'loan_grade', 'loan_count', 
+                          'avg_loan_amount', 'avg_interest_rate', 'avg_ltv_ratio',
+                          'default_count', 'default_rate', 'paid_off_count', 'paid_off_rate',
+                          'avg_write_off_amount', 'total_write_off_amount']
+        
+        missing_columns = [col for col in expected_columns if col not in df.columns]
+        if missing_columns:
+            logger.warning(f"Missing expected columns in secured vs unsecured data: {missing_columns}")
+        
+        return df
+        
+    except Exception as e:
+        logger.error(f"Error getting secured vs unsecured data: {e}")
+        return pd.DataFrame()
+
+
+def create_secured_vs_unsecured_chart(df):
+    """
+    Create secured vs unsecured loans comparison
+    
+    Args:
+        df: DataFrame from the secured_vs_unsecured.csv file
+        
+    Returns:
+        str: HTML string containing the Plotly chart
+    """
+    import plotly.offline as pyo
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+    
+    try:
+        # Check if DataFrame is empty
+        if df.empty:
+            return "<div class='alert alert-warning'>No secured vs unsecured data available.</div>"
+        
+        print("DEBUG - Secured vs Unsecured Data:")
+        print(f"Data shape: {df.shape}")
+        print(f"Columns: {df.columns.tolist()}")
+        print("Raw data sample:")
+        print(df.head(10).to_string())
+        
+        # Clean and prepare data
+        df_clean = df.copy()
+        
+        # Convert numeric columns to proper types
+        numeric_cols = ['loan_count', 'avg_loan_amount', 'avg_interest_rate', 'avg_ltv_ratio',
+                       'default_count', 'default_rate', 'paid_off_count', 'paid_off_rate',
+                       'avg_write_off_amount', 'total_write_off_amount']
+        
+        for col in numeric_cols:
+            if col in df_clean.columns:
+                df_clean[col] = pd.to_numeric(df_clean[col], errors='coerce')
+        
+        # Aggregate by security status
+        security_agg = df_clean.groupby('security_status').agg({
+            'loan_count': 'sum',
+            'avg_loan_amount': 'mean',
+            'avg_interest_rate': 'mean',
+            'default_count': 'sum',
+            'paid_off_count': 'sum',
+            'avg_write_off_amount': 'mean'
+        }).reset_index()
+        
+        security_agg['default_rate'] = (security_agg['default_count'] / security_agg['loan_count'] * 100).round(2)
+        security_agg['paid_off_rate'] = (security_agg['paid_off_count'] / security_agg['loan_count'] * 100).round(2)
+        
+        print("Security aggregation data:")
+        print(security_agg.to_string())
+        
+        # Create subplots
+        fig = make_subplots(
+            rows=2, cols=2,
+            subplot_titles=('Default Rate: Secured vs Unsecured', 
+                          'Interest Rate: Secured vs Unsecured',
+                          'Average Loan Amount: Secured vs Unsecured',
+                          'Performance Comparison'),
+            specs=[[{"secondary_y": False}, {"secondary_y": False}],
+                   [{"secondary_y": False}, {"secondary_y": False}]]
+        )
+        
+        # Plot 1: Default Rate Comparison
+        if all(col in security_agg.columns for col in ['security_status', 'default_rate']):
+            x_values = security_agg['security_status'].tolist()
+            y_values = security_agg['default_rate'].tolist()
+            
+            print(f"Default Rate - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Default Rate',
+                    marker_color=['red', 'lightcoral'] if len(x_values) == 2 else 'red',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Security: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=1, col=1
+            )
+        
+        # Plot 2: Interest Rate Comparison
+        if all(col in security_agg.columns for col in ['security_status', 'avg_interest_rate']):
+            x_values = security_agg['security_status'].tolist()
+            y_values = security_agg['avg_interest_rate'].tolist()
+            
+            print(f"Interest Rate - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Interest Rate',
+                    marker_color=['blue', 'lightblue'] if len(x_values) == 2 else 'blue',
+                    text=[f'{val:.2f}%' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Security: %{x}<br>Interest Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=1, col=2
+            )
+        
+        # Plot 3: Average Loan Amount Comparison
+        if all(col in security_agg.columns for col in ['security_status', 'avg_loan_amount']):
+            x_values = security_agg['security_status'].tolist()
+            y_values = security_agg['avg_loan_amount'].tolist()
+            
+            print(f"Average Loan Amount - X: {x_values}, Y: {y_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=y_values,
+                    name='Avg Loan Amount',
+                    marker_color=['green', 'lightgreen'] if len(x_values) == 2 else 'green',
+                    text=[f'{val:,.0f}' for val in y_values],
+                    textposition='auto',
+                    showlegend=False,
+                    hovertemplate='Security: %{x}<br>Avg Loan Amount: %{y:,.0f}<extra></extra>'
+                ),
+                row=2, col=1
+            )
+        
+        # Plot 4: Performance Comparison (Stacked Bar)
+        if all(col in security_agg.columns for col in ['security_status', 'paid_off_rate', 'default_rate']):
+            x_values = security_agg['security_status'].tolist()
+            paid_off_values = security_agg['paid_off_rate'].tolist()
+            default_values = security_agg['default_rate'].tolist()
+            
+            print(f"Performance - X: {x_values}, Paid Off: {paid_off_values}, Default: {default_values}")
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=paid_off_values,
+                    name='Paid Off Rate',
+                    marker_color='green',
+                    showlegend=True,
+                    hovertemplate='Security: %{x}<br>Paid Off Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=2, col=2
+            )
+            
+            fig.add_trace(
+                go.Bar(
+                    x=x_values,
+                    y=default_values,
+                    name='Default Rate',
+                    marker_color='red',
+                    showlegend=True,
+                    hovertemplate='Security: %{x}<br>Default Rate: %{y:.2f}%<extra></extra>'
+                ),
+                row=2, col=2
+            )
+        
+        # Update layout
+        fig.update_layout(
+            title_text="Secured vs Unsecured Loans Comparison",
+            title_x=0.5,
+            height=800,
+            showlegend=True,
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+            barmode='group',
+            template='plotly_white'
+        )
+        
+        # Update y-axis labels
+        fig.update_yaxes(title_text="Default Rate (%)", row=1, col=1)
+        fig.update_yaxes(title_text="Interest Rate (%)", row=1, col=2)
+        fig.update_yaxes(title_text="Average Loan Amount", row=2, col=1)
+        fig.update_yaxes(title_text="Rate (%)", row=2, col=2)
+        
+        # Format y-axis for better readability
+        fig.update_yaxes(tickformat='.1f', row=1, col=1)
+        fig.update_yaxes(tickformat='.1f', row=1, col=2)
+        fig.update_yaxes(tickformat=',.0f', row=2, col=1)
+        fig.update_yaxes(tickformat='.1f', row=2, col=2)
+        
+        # Convert to HTML
+        return pyo.plot(fig, output_type='div', include_plotlyjs=False)
+        
+    except Exception as e:
+        logger.error(f"Error creating secured vs unsecured chart: {e}")
+        return f"<div class='alert alert-danger'>Error creating secured vs unsecured chart: {str(e)}</div>"
