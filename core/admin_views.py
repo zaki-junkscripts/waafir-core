@@ -10,6 +10,7 @@ import time
 import random
 import requests
 from django.http import JsonResponse
+from django.conf import settings
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
@@ -90,107 +91,84 @@ def performance_data_upload_view(request, business_profile_id):
 
 def handle_csv_api_upload(request, business_profile_id):
     """
-    Handle CSV upload via API call with mocked responses
+    Handle CSV upload via real API call and return queued status
     """
     try:
-        # Get form data
         data_type = request.POST.get('data_type', '')
         file = request.FILES.get('file')
-        
+
         if not file:
-            return JsonResponse({
-                'success': False,
-                'error': 'No file provided'
-            })
-        
-        # Validate file type
+            return JsonResponse({'success': False, 'error': 'No file provided'})
+
         if not file.name.lower().endswith('.csv'):
-            return JsonResponse({
-                'success': False,
-                'error': 'Only CSV files are allowed'
-            })
-        
-        # Validate data type
-        valid_data_types = ['borrowers', 'collateral-valuation', 'collateral', 'loan', 'payment', 'scheduled-repayment']
-        if data_type not in valid_data_types:
-            return JsonResponse({
-                'success': False,
-                'error': f'Invalid data type: {data_type}'
-            })
-        
-        # Mock API call with random success/failure
-        success_rate = 0.8  # 80% success rate for testing
-        is_success = random.random() < success_rate
-        
-        # Simulate processing time
-        time.sleep(random.uniform(0.5, 2.0))
-        
-        if is_success:
-            # Mock successful response
+            return JsonResponse({'success': False, 'error': 'Only CSV files are allowed'})
+
+        # Map admin UI slugs to API path segments
+        api_slug_map = {
+            'borrowers': 'borrowers',
+            'collateral-valuation': 'collateral-valuation',
+            'collateral': 'collateral',
+            'loan': 'loan',
+            'payment': 'payment',
+            'scheduled-repayment': 'scheduled-repayment',
+        }
+
+        if data_type not in api_slug_map:
+            return JsonResponse({'success': False, 'error': f'Invalid data type: {data_type}'})
+
+        # Fetch keys
+        business_profile = get_object_or_404(BusinessProfile, id=business_profile_id)
+        lender_api_key = business_profile.get_lender_api_key()
+        master_key = getattr(settings, 'WAAFIR_MASTER_API_KEY', '')
+        base_url = getattr(settings, 'WAAFIR_API_URL', 'https://staging-api.waafir.io')
+
+        if not master_key:
+            return JsonResponse({'success': False, 'error': 'Master API key not configured'})
+        if not lender_api_key:
+            return JsonResponse({'success': False, 'error': 'Lender API key not available for this profile'})
+
+        endpoint = f"{base_url.rstrip('/')}/csv-uploads/{api_slug_map[data_type]}"
+
+        files = {
+            'file': (file.name, file.read(), 'text/csv')
+        }
+        headers = {
+            'accept': 'application/json',
+            'X-API-Key': lender_api_key,
+            'X-Master-API-Key': master_key,
+        }
+
+        # Send request
+        resp = requests.post(endpoint, headers=headers, files=files, timeout=300)
+
+        if resp.status_code >= 200 and resp.status_code < 300:
+            try:
+                payload = resp.json()
+            except ValueError:
+                payload = None
+
+            # Return queued status to front-end
             return JsonResponse({
                 'success': True,
-                'message': f'{data_type.replace("-", " ").title()} CSV uploaded successfully',
+                'message': 'Queued for processing',
                 'data_type': data_type,
                 'filename': file.name,
-                'file_size': file.size
+                'api_response': payload,
             })
         else:
-            # Mock error response
-            error_messages = [
-                f'Invalid CSV format in {file.name}',
-                f'Missing required columns in {data_type} data',
-                'API server temporarily unavailable',
-                f'Duplicate entries found in {file.name}',
-                'File size too large for processing'
-            ]
+            # Try extract error from response
+            try:
+                err = resp.json()
+            except ValueError:
+                err = {'detail': resp.text}
             return JsonResponse({
                 'success': False,
-                'error': random.choice(error_messages),
+                'error': f"API error {resp.status_code}: {err if isinstance(err, str) else err.get('detail') or err}",
                 'data_type': data_type,
                 'filename': file.name
             })
-            
-    except Exception as e:
-        return JsonResponse({
-            'success': False,
-            'error': f'Server error: {str(e)}'
-        })
 
-
-# For future implementation with real API calls
-def call_csv_upload_api(file, data_type, startup_id, lender_id=''):
-    """
-    Call the actual CSV upload API endpoint
-    """
-    api_endpoints = {
-        'borrowers': 'http://localhost:8000/csv-uploads/borrowers',
-        'collateral-valuation': 'http://localhost:8000/csv-uploads/collateral-valuation',
-        'collateral': 'http://localhost:8000/csv-uploads/collateral',
-        'loan': 'http://localhost:8000/csv-uploads/loan',
-        'payment': 'http://localhost:8000/csv-uploads/payment',
-        'scheduled-repayment': 'http://localhost:8000/csv-uploads/scheduled-repayment'
-    }
-    
-    endpoint = api_endpoints.get(data_type)
-    if not endpoint:
-        return {'success': False, 'error': f'Unknown data type: {data_type}'}
-    
-    try:
-        files = {'file': (file.name, file, 'text/csv')}
-        data = {
-            'lender_id': lender_id,
-            'startup_id': startup_id
-        }
-        headers = {
-            'X-API-Key': 'waafir-api-key-123'
-        }
-        
-        response = requests.post(endpoint, files=files, data=data, headers=headers, timeout=30)
-        
-        if response.status_code == 200:
-            return {'success': True, 'data': response.json()}
-        else:
-            return {'success': False, 'error': f'API error: {response.status_code}'}
-            
     except requests.RequestException as e:
-        return {'success': False, 'error': f'Network error: {str(e)}'}
+        return JsonResponse({'success': False, 'error': f'Network error: {str(e)}'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': f'Server error: {str(e)}'})

@@ -33,17 +33,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
 function initializeCSVUpload() {
   const uploadStatusSection = document.getElementById('upload-status-section');
-  const statusList = document.getElementById('status-list');
-  const processDataSection = document.getElementById('process-data-section');
-  const processDataBtn = document.getElementById('process-data-btn');
+  const statusTableBody = document.getElementById('status-tbody');
   const uploadStatuses = new Map(); // Track upload statuses
   
-  if (!uploadStatusSection || !statusList) {
+  if (!uploadStatusSection || !statusTableBody) {
     return; // Not on the performance data upload page
   }
-  
-  // Define all required data types
-  const requiredDataTypes = ['borrowers', 'collateral-valuation', 'collateral', 'loan', 'payment', 'scheduled-repayment'];
   
   // Handle CSV form submissions
   const csvForms = document.querySelectorAll('.csv-form');
@@ -112,8 +107,8 @@ function initializeCSVUpload() {
     uploadOption.classList.add('uploading');
     uploadOption.classList.remove('error', 'uploaded');
     
-    // Add to status list
-    addStatusItem(dataType, file.name, 'uploading');
+    // Add to status table
+    addOrReplaceStatusRow(dataType, file.name, 'Uploading...', '—');
     
     // Prepare form data
     const formData = new FormData();
@@ -147,14 +142,11 @@ function initializeCSVUpload() {
     // Hide the entire upload option container on success
     uploadOption.style.display = 'none';
     
-    // Update status list
-    updateStatusItem(dataType, data.filename, 'success', data.message);
+    // Update status table: Upload successful, status queued for processing
+    addOrReplaceStatusRow(dataType, data.filename, 'Successful', 'Queued for processing');
     
     // Mark as uploaded in our tracking
     uploadStatuses.set(dataType, 'uploaded');
-    
-    // Check if all uploads are complete
-    checkAllUploadsComplete();
   }
   
   function handleUploadError(form, uploadOption, dataType, errorMessage) {
@@ -172,70 +164,34 @@ function initializeCSVUpload() {
     // Show error message
     showError(errorMsg, errorMessage);
     
-    // Update status list
-    updateStatusItem(dataType, '', 'error', errorMessage);
+    // Update status table with error
+    addOrReplaceStatusRow(dataType, '', 'Failed', errorMessage);
     
     // Note: We don't clear the file input on error, as requested
   }
   
-  function checkAllUploadsComplete() {
-    // Check if all required data types have been successfully uploaded
-    const allComplete = requiredDataTypes.every(dataType => 
-      uploadStatuses.get(dataType) === 'uploaded'
-    );
-    
-    if (allComplete) {
-      // Show and enable the Process Data button
-      processDataSection.classList.remove('hidden');
-      processDataBtn.disabled = false;
-      processDataBtn.textContent = 'Process Data';
-    }
-  }
-  
-  function addStatusItem(dataType, filename, status) {
+  function addOrReplaceStatusRow(dataType, filename, uploadResult, statusText) {
     // Show status section
     uploadStatusSection.classList.remove('hidden');
-    
-    // Create status item
-    const statusItem = document.createElement('li');
-    statusItem.className = `status-item ${status}`;
-    statusItem.setAttribute('data-type', dataType);
-    
+
     const displayName = dataType.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
-    const statusText = status === 'uploading' ? 'Uploading...' : status;
-    
-    statusItem.innerHTML = `
-      <div>
-        <strong>${displayName}</strong>
-        ${filename ? `<br><small>${filename}</small>` : ''}
-      </div>
-      <span class="status-badge ${status}">${statusText}</span>
-    `;
-    
-    // Remove existing item for this data type if it exists
-    const existingItem = statusList.querySelector(`[data-type="${dataType}"]`);
-    if (existingItem) {
-      existingItem.remove();
-    }
-    
-    statusList.appendChild(statusItem);
-  }
-  
-  function updateStatusItem(dataType, filename, status, message) {
-    const statusItem = statusList.querySelector(`[data-type="${dataType}"]`);
-    if (statusItem) {
-      const displayName = dataType.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase());
-      const statusText = status === 'success' ? 'Success' : 'Error';
-      
-      statusItem.className = `status-item ${status}`;
-      statusItem.innerHTML = `
-        <div>
-          <strong>${displayName}</strong>
-          ${filename ? `<br><small>${filename}</small>` : ''}
-          ${message ? `<br><small style="font-style: italic;">${message}</small>` : ''}
-        </div>
-        <span class="status-badge ${status}">${statusText}</span>
+    const rowAttr = `[data-type="${dataType}"]`;
+    let row = statusTableBody.querySelector(rowAttr);
+
+    if (!row) {
+      row = document.createElement('tr');
+      row.setAttribute('data-type', dataType);
+      row.innerHTML = `
+        <td class="col-type">${displayName}</td>
+        <td class="col-file">${filename || ''}</td>
+        <td class="col-result">${uploadResult}</td>
+        <td class="col-status">${statusText}</td>
       `;
+      statusTableBody.appendChild(row);
+    } else {
+      row.querySelector('.col-file').textContent = filename || '';
+      row.querySelector('.col-result').textContent = uploadResult;
+      row.querySelector('.col-status').textContent = statusText;
     }
   }
   
