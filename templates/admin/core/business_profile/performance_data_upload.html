@@ -99,16 +99,17 @@
             <!-- Upload Status Section -->
             <div class="upload-status-section hidden" id="upload-status-section">
                 <h3>Upload Status</h3>
-                <ul class="status-list" id="status-list">
-                    <!-- Status items will be added here dynamically -->
-                </ul>
-            </div>
-            
-            <!-- Process Data Button -->
-            <div class="process-data-section hidden" id="process-data-section">
-                <button type="button" class="btn btn-primary process-data-btn" id="process-data-btn" disabled>
-                    Process Data
-                </button>
+                <table class="table table-striped" id="status-table">
+                    <thead>
+                        <tr>
+                            <th>Data Type</th>
+                            <th>File Name</th>
+                            <th>Upload Result</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="status-tbody"></tbody>
+                </table>
             </div>
         </div>
     </div>
