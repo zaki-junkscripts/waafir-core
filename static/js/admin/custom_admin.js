@@ -200,4 +200,54 @@ function initializeCSVUpload() {
     errorElement.classList.remove('hidden');
   }
   
+  // Helpers for status loading
+  function extractFileName(s3Path) {
+    if (!s3Path || typeof s3Path !== 'string') return '';
+    const parts = s3Path.split('/');
+    return parts[parts.length - 1] || '';
+  }
+  
+  function loadExistingStatuses() {
+    const url = window.location.pathname + 'status/?mock=1';
+    fetch(url, {
+      method: 'GET',
+      headers: { 'accept': 'application/json' },
+      credentials: 'same-origin'
+    })
+    .then(resp => {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return resp.json();
+    })
+    .then(items => {
+      if (!Array.isArray(items) || items.length === 0) return;
+      items.forEach(item => {
+        const dataType = item && item.csv_type ? item.csv_type : '-';
+        const fileName = extractFileName(item && item.s3_path);
+        const statusText = item && item.status ? item.status : '-';
+        addOrReplaceStatusRow(dataType, fileName, "Success", statusText);
+        hideUploadWidget(dataType);
+      });
+    })
+    .catch(err => {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 4;
+      td.textContent = 'Failed to load status: ' + err.message;
+      tr.appendChild(td);
+      statusTableBody.appendChild(tr);
+      uploadStatusSection.classList.remove('hidden');
+    });
+  }
+
+  // Initial load
+  loadExistingStatuses();
+
+  function hideUploadWidget(dataType) {
+    if (!dataType || dataType === '-') return;
+    const selector = '.upload-option[data-type="' + dataType + '"]';
+    const option = document.querySelector(selector);
+    if (option) {
+      option.style.display = 'none';
+    }
+  }
 }
