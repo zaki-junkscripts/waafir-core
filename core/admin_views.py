@@ -10,6 +10,8 @@ import time
 import random
 import requests
 from django.http import JsonResponse
+import uuid
+from datetime import datetime, timezone
 from django.conf import settings
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
@@ -106,11 +108,11 @@ def handle_csv_api_upload(request, business_profile_id):
         # Map admin UI slugs to API path segments
         api_slug_map = {
             'borrowers': 'borrowers',
-            'collateral-valuation': 'collateral-valuation',
-            'collateral': 'collateral',
-            'loan': 'loan',
-            'payment': 'payment',
-            'scheduled-repayment': 'scheduled-repayment',
+            'collateral-valuations': 'collateral-valuations',
+            'collaterals': 'collaterals',
+            'loans': 'loans',
+            'payments': 'payments',
+            'scheduled-repayments': 'scheduled-repayments',
         }
 
         if data_type not in api_slug_map:
@@ -172,3 +174,98 @@ def handle_csv_api_upload(request, business_profile_id):
         return JsonResponse({'success': False, 'error': f'Network error: {str(e)}'})
     except Exception as e:
         return JsonResponse({'success': False, 'error': f'Server error: {str(e)}'})
+
+@login_required
+@user_passes_test(is_superuser)
+@require_http_methods(["GET"])
+def performance_data_status(request, business_profile_id):
+    """
+    Proxy endpoint to fetch CSV upload statuses from Waafir API using server-side credentials.
+    """
+    try:
+        # Mock mode for development or quick UI verification
+        if request.GET.get('mock') == '1':
+            now_iso = datetime.now(timezone.utc).isoformat()
+            data = [
+                {
+                    "id": str(uuid.uuid4()),
+                    "lender_id": "LENDER_MOCK_001",
+                    "csv_type": "borrowers",
+                    "s3_path": "s3://dev-waafir-dataroom/startup-demo/historical_data/borrowers.csv",
+                    "status": "pending",
+                    "failure_reason": None,
+                    "records_loaded": 0,
+                    "created_at": now_iso,
+                    "updated_at": now_iso,
+                },
+                {
+                    "id": str(uuid.uuid4()),
+                    "lender_id": "LENDER_MOCK_001",
+                    "csv_type": "loans",
+                    "s3_path": "s3://dev-waafir-dataroom/startup-demo/historical_data/loans.csv",
+                    "status": "processed",
+                    "failure_reason": None,
+                    "records_loaded": 128,
+                    "created_at": now_iso,
+                    "updated_at": now_iso,
+                },
+                {
+                    "id": str(uuid.uuid4()),
+                    "lender_id": "LENDER_MOCK_001",
+                    "csv_type": "collaterals",
+                    "s3_path": "s3://dev-waafir-dataroom/startup-demo/historical_data/collaterals.csv",
+                    "status": "processed",
+                    "failure_reason": None,
+                    "records_loaded": 128,
+                    "created_at": now_iso,
+                    "updated_at": now_iso,
+                },
+                {
+                    "id": str(uuid.uuid4()),
+                    "lender_id": "LENDER_MOCK_001",
+                    "csv_type": "payments",
+                    "s3_path": "s3://dev-waafir-dataroom/startup-demo/historical_data/payments.csv",
+                    "status": "processed",
+                    "failure_reason": None,
+                    "records_loaded": 128,
+                    "created_at": now_iso,
+                    "updated_at": now_iso,
+                },
+            ]
+            return JsonResponse(data, safe=False)
+
+        business_profile = get_object_or_404(BusinessProfile, id=business_profile_id)
+        lender_api_key = business_profile.get_lender_api_key()
+        master_key = getattr(settings, 'WAAFIR_MASTER_API_KEY', '')
+        base_url = getattr(settings, 'WAAFIR_API_URL', 'https://staging-api.waafir.io')
+
+        if not master_key:
+            return JsonResponse({'detail': 'Master API key not configured'}, status=500)
+        if not lender_api_key:
+            return JsonResponse({'detail': 'Lender API key not available for this profile'}, status=400)
+
+        endpoint = f"{base_url.rstrip('/')}/csv-uploads/status/"
+        headers = {
+            'accept': 'application/json',
+            'X-API-Key': lender_api_key,
+            'X-Master-API-Key': master_key,
+        }
+
+        resp = requests.get(endpoint, headers=headers, timeout=60)
+        if resp.status_code >= 200 and resp.status_code < 300:
+            try:
+                data = resp.json()
+            except ValueError:
+                data = []
+            return JsonResponse(data, safe=False)
+
+        try:
+            err = resp.json()
+        except ValueError:
+            err = {'detail': resp.text}
+        return JsonResponse({'detail': err.get('detail') or err}, status=resp.status_code)
+
+    except requests.RequestException as e:
+        return JsonResponse({'detail': f'Network error: {str(e)}'}, status=502)
+    except Exception as e:
+        return JsonResponse({'detail': f'Server error: {str(e)}'}, status=500)

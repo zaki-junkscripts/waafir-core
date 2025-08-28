@@ -29,9 +29,9 @@
                     </form>
                 </div>
 
-                <div class="upload-option" data-type="collateral-valuation">
-                    <h3>Collateral Valuation</h3>
-                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="collateral-valuation">
+                <div class="upload-option" data-type="loans">
+                    <h3>Loans</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="loans">
                         {% csrf_token %}
                         <div class="input-row">
                             <input type="file" name="file" accept=".csv" required>
@@ -42,9 +42,9 @@
                     </form>
                 </div>
 
-                <div class="upload-option" data-type="collateral">
-                    <h3>Collateral</h3>
-                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="collateral">
+                <div class="upload-option" data-type="collaterals">
+                    <h3>Collaterals</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="collaterals">
                         {% csrf_token %}
                         <div class="input-row">
                             <input type="file" name="file" accept=".csv" required>
@@ -55,9 +55,9 @@
                     </form>
                 </div>
 
-                <div class="upload-option" data-type="loan">
-                    <h3>Loan</h3>
-                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="loan">
+                <div class="upload-option" data-type="collateral-valuations">
+                    <h3>Collateral Valuations</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="collateral-valuations">
                         {% csrf_token %}
                         <div class="input-row">
                             <input type="file" name="file" accept=".csv" required>
@@ -68,9 +68,9 @@
                     </form>
                 </div>
 
-                <div class="upload-option" data-type="payment">
-                    <h3>Payment</h3>
-                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="payment">
+                <div class="upload-option" data-type="scheduled-repayments">
+                    <h3>Scheduled Repayments</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="scheduled-repayments">
                         {% csrf_token %}
                         <div class="input-row">
                             <input type="file" name="file" accept=".csv" required>
@@ -81,9 +81,9 @@
                     </form>
                 </div>
 
-                <div class="upload-option" data-type="scheduled-repayment">
-                    <h3>Scheduled Repayment</h3>
-                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="scheduled-repayment">
+                <div class="upload-option" data-type="payments">
+                    <h3>Payments</h3>
+                    <form method="POST" enctype="multipart/form-data" class="csv-form" data-type="payments">
                         {% csrf_token %}
                         <div class="input-row">
                             <input type="file" name="file" accept=".csv" required>
@@ -98,14 +98,14 @@
         <div class="upload-status-block">
             <!-- Upload Status Section -->
             <div class="upload-status-section hidden" id="upload-status-section">
-                <h3>Upload Status</h3>
+                <h3>CSV Upload History</h3>
                 <table class="table table-striped" id="status-table">
                     <thead>
                         <tr>
                             <th>Data Type</th>
                             <th>File Name</th>
-                            <th>Upload Result</th>
-                            <th>Status</th>
+                            <th>Upload Status</th>
+                            <th>Processing Status</th>
                         </tr>
                     </thead>
                     <tbody id="status-tbody"></tbody>
