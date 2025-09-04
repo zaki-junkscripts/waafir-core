@@ -147,7 +147,7 @@ def onboarding_step_one(request):
                     resp = requests.post(url, json=payload, headers=headers, timeout=10)
                     if resp.status_code in (200, 201):
                         body = resp.json()
-                        api_key = body.get("data", {}).get("api_key")
+                        api_key = body.get("data", {}).get("lender_api_key")
                         if api_key:
                             business_profile.set_lender_api_key(api_key)
                             business_profile.save(update_fields=["lender_api_key_encrypted", "updated_at"]) 

@@ -108,11 +108,11 @@ def handle_csv_api_upload(request, business_profile_id):
         # Map admin UI slugs to API path segments
         api_slug_map = {
             'borrowers': 'borrowers',
-            'collateral-valuations': 'collateral-valuations',
-            'collaterals': 'collaterals',
-            'loans': 'loans',
-            'payments': 'payments',
-            'scheduled-repayments': 'scheduled-repayments',
+            'collateral-valuations': 'collateral-valuation',
+            'collaterals': 'collateral',
+            'loans': 'loan',
+            'payments': 'payment',
+            'scheduled-repayments': 'scheduled-repayment',
         }
 
         if data_type not in api_slug_map:
@@ -183,57 +183,7 @@ def performance_data_status(request, business_profile_id):
     Proxy endpoint to fetch CSV upload statuses from Waafir API using server-side credentials.
     """
     try:
-        # Mock mode for development or quick UI verification
-        if request.GET.get('mock') == '1':
-            now_iso = datetime.now(timezone.utc).isoformat()
-            data = [
-                {
-                    "id": str(uuid.uuid4()),
-                    "lender_id": "LENDER_MOCK_001",
-                    "csv_type": "borrowers",
-                    "s3_path": "s3://dev-waafir-dataroom/startup-demo/historical_data/borrowers.csv",
-                    "status": "pending",
-                    "failure_reason": None,
-                    "records_loaded": 0,
-                    "created_at": now_iso,
-                    "updated_at": now_iso,
-                },
-                {
-                    "id": str(uuid.uuid4()),
-                    "lender_id": "LENDER_MOCK_001",
-                    "csv_type": "loans",
-                    "s3_path": "s3://dev-waafir-dataroom/startup-demo/historical_data/loans.csv",
-                    "status": "processed",
-                    "failure_reason": None,
-                    "records_loaded": 128,
-                    "created_at": now_iso,
-                    "updated_at": now_iso,
-                },
-                {
-                    "id": str(uuid.uuid4()),
-                    "lender_id": "LENDER_MOCK_001",
-                    "csv_type": "collaterals",
-                    "s3_path": "s3://dev-waafir-dataroom/startup-demo/historical_data/collaterals.csv",
-                    "status": "processed",
-                    "failure_reason": None,
-                    "records_loaded": 128,
-                    "created_at": now_iso,
-                    "updated_at": now_iso,
-                },
-                {
-                    "id": str(uuid.uuid4()),
-                    "lender_id": "LENDER_MOCK_001",
-                    "csv_type": "payments",
-                    "s3_path": "s3://dev-waafir-dataroom/startup-demo/historical_data/payments.csv",
-                    "status": "processed",
-                    "failure_reason": None,
-                    "records_loaded": 128,
-                    "created_at": now_iso,
-                    "updated_at": now_iso,
-                },
-            ]
-            return JsonResponse(data, safe=False)
-
+        
         business_profile = get_object_or_404(BusinessProfile, id=business_profile_id)
         lender_api_key = business_profile.get_lender_api_key()
         master_key = getattr(settings, 'WAAFIR_MASTER_API_KEY', '')

@@ -35,6 +35,7 @@ function initializeCSVUpload() {
   const uploadStatusSection = document.getElementById('upload-status-section');
   const statusTableBody = document.getElementById('status-tbody');
   const uploadStatuses = new Map(); // Track upload statuses
+  const fullscreenLoader = document.getElementById('fullscreen-loader');
   
   if (!uploadStatusSection || !statusTableBody) {
     return; // Not on the performance data upload page
@@ -208,7 +209,10 @@ function initializeCSVUpload() {
   }
   
   function loadExistingStatuses() {
-    const url = window.location.pathname + 'status/?mock=1';
+    const url = window.location.pathname + 'status/';
+    if (fullscreenLoader) {
+      fullscreenLoader.classList.remove('hidden');
+    }
     fetch(url, {
       method: 'GET',
       headers: { 'accept': 'application/json' },
@@ -218,15 +222,40 @@ function initializeCSVUpload() {
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       return resp.json();
     })
-    .then(items => {
-      if (!Array.isArray(items) || items.length === 0) return;
-      items.forEach(item => {
-        const dataType = item && item.csv_type ? item.csv_type : '-';
-        const fileName = extractFileName(item && item.s3_path);
-        const statusText = item && item.status ? item.status : '-';
-        addOrReplaceStatusRow(dataType, fileName, "Success", statusText);
-        hideUploadWidget(dataType);
-      });
+    .then(payload => {
+      // New API shape: { lender_id, count, uploads: [ ... ] }
+      if (payload && Array.isArray(payload.uploads)) {
+        const latestByType = new Map();
+        payload.uploads.forEach(item => {
+          if (!item) return;
+          const type = item.csv_type || '-';
+          const timestamp = new Date(item.updated_at || item.created_at || 0).getTime();
+          const prev = latestByType.get(type);
+          if (!prev || timestamp > prev._ts) {
+            latestByType.set(type, { ...item, _ts: timestamp });
+          }
+        });
+
+        latestByType.forEach((item, type) => {
+          const fileName = extractFileName(item.file_name) || item.original_filename || '';
+          const statusText = item.status || '-';
+          addOrReplaceStatusRow(type, fileName, "Success", statusText);
+          hideUploadWidget(type);
+        });
+        return;
+      }
+
+      // Legacy shape: [ { csv_type, s3_path, status, ... }, ... ]
+      if (Array.isArray(payload) && payload.length > 0) {
+        payload.forEach(item => {
+          const dataType = item && item.csv_type ? item.csv_type : '-';
+          const fileName = extractFileName(item && (item.s3_path || item.file_name)) || item.original_filename || '';
+          const statusText = item && item.status ? item.status : '-';
+          addOrReplaceStatusRow(dataType, fileName, "Success", statusText);
+          hideUploadWidget(dataType);
+        });
+        return;
+      }
     })
     .catch(err => {
       const tr = document.createElement('tr');
@@ -235,6 +264,12 @@ function initializeCSVUpload() {
       td.textContent = 'Failed to load status: ' + err.message;
       tr.appendChild(td);
       statusTableBody.appendChild(tr);
+      uploadStatusSection.classList.remove('hidden');
+    })
+    .finally(() => {
+      if (fullscreenLoader) {
+        fullscreenLoader.classList.add('hidden');
+      }
       uploadStatusSection.classList.remove('hidden');
     });
   }
