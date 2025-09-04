@@ -5,10 +5,21 @@
 
 {% block extrahead %}
 {{ block.super }}
+<style>
+  #fullscreen-loader { position: fixed; inset: 0; background: rgba(255,255,255,0.6); z-index: 2000; display: flex; align-items: center; justify-content: center; }
+  #fullscreen-loader.hidden { display: none; }
+  #fullscreen-loader .loader-content { display: flex; align-items: center; gap: 10px; font-weight: 500; color: #333; }
+</style>
 {% endblock %}
 
 {% block content %}
 <div id="content-main">
+    <div id="fullscreen-loader" class="hidden" aria-live="polite" aria-busy="true">
+        <div class="loader-content">
+            <div class="spinner-border" role="status" aria-hidden="true"></div>
+            <span>Loading status...</span>
+        </div>
+    </div>
     <div class="module">
         <h2>Performance Data - {{ business_profile.company_name }}</h2>
         <p>Upload historical data here to process and analyze your organization's performance metrics.</p>
