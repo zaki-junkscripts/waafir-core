@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .button {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        .status {
+            font-weight: bold;
+        }
+        .status-approved {
+            color: #28a745;
+        }
+        .status-rejected {
+            color: #dc3545;
+        }
+        .status-pending {
+            color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>Document Version Request Update</h2>
+        </div>
+        
+        <p>Hello,</p>
+        
+        <p>Your document version request for <strong>{{ document.document_name }}</strong> has been updated.</p>
+        
+        <h3>Request Status: <span class="status status-{{ status|lower }}">{{ status }}</span></h3>
+        
+        {% if status == 'REJECTED' %}
+        <p><strong>Rejection Reason:</strong> {{ request.rejection_reason }}</p>
+        {% endif %}
+        
+        <p>You can view the details of this request by clicking the button below:</p>
+        
+        <a href="{{ request_url }}" class="button">View Request</a>
+        
+        <p>Best regards,<br>The Waafir Team</p>
+    </div>
+</body>
+</html> 

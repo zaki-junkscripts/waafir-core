@@ -1,0 +1,58 @@
+<!-- Actions Bar -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex align-items-center">
+                    <div class="d-flex gap-2">
+                        {% if can_modify_documents %}
+                        <button type="button" 
+                                onclick="showCreateFolderModal()" 
+                                class="btn btn-primary d-flex align-items-center px-4 py-2" 
+                                style="height: 40px;"
+                                data-bs-toggle="tooltip" 
+                                title="Create a new folder">
+                            <i class="bi bi-folder-plus me-2" style="font-size: 18px;"></i>
+                            <span class="fw-medium">New Folder</span>
+                        </button>
+                        <button type="button" 
+                                class="btn btn-success d-flex align-items-center px-4 py-2 upload-trigger" 
+                                style="height: 40px;"
+                                data-bs-toggle="tooltip" 
+                                title="Upload files to this folder">
+                            <i class="bi bi-cloud-upload me-2" style="font-size: 18px;"></i>
+                            <span class="fw-medium">Upload Files</span>
+                        </button>
+                        <button type="button" 
+                                class="btn btn-success d-flex align-items-center px-4 py-2 upload-folder-trigger" 
+                                style="height: 40px;"
+                                data-bs-toggle="tooltip" 
+                                title="Upload a folder with all its contents">
+                            <i class="bi bi-folder-plus me-2" style="font-size: 18px;"></i>
+                            <span class="fw-medium">Upload Folder</span>
+                        </button>
+                        {% endif %}
+                        <a href="{% url 'favorites_view' %}" 
+                           class="btn btn-light d-flex align-items-center px-4 py-2" 
+                           style="height: 40px;"
+                           data-bs-toggle="tooltip" 
+                           title="View your favorite documents">
+                            <i class="bi bi-star-fill text-warning me-2" style="font-size: 18px;"></i>
+                            <span class="fw-medium">Favorites</span>
+                        </a>
+                        <a href="{% url 'archived_files' %}" 
+                           class="btn btn-light d-flex align-items-center px-4 py-2" 
+                           style="height: 40px;"
+                           data-bs-toggle="tooltip" 
+                           title="View archived files">
+                            <i class="bi bi-archive text-secondary me-2" style="font-size: 18px;"></i>
+                            <span class="fw-medium">Archives</span>
+                        </a>
+                        <input type="file" id="file-upload-input" data-file-input class="d-none" multiple accept="*/*">
+                        <input type="file" id="folder-upload-input" data-folder-input class="d-none" webkitdirectory directory multiple>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div> 

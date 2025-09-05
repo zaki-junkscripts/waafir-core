@@ -1,0 +1,510 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ document_name }} - Document Preview{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/css/dataroom.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white border-0 py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="mb-0 document-name">{{ document_name }}</h5>
+                            <p class="text-muted mb-0 small"><span class="version-number"></span></p>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-primary download-btn d-none">
+                                <i class="bi bi-download"></i> Download
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="secure-overlay" style="display: none;">
+                        Press Esc or click anywhere to return to document
+                    </div>
+                    <!-- Excel Watermark Overlay -->
+                    <div id="excel-watermark-overlay" style="display: none;">
+                        <div class="watermark-content">
+                            <div class="watermark-text"></div>
+                        </div>
+                    </div>
+                    <div class="document-preview-container bg-light" style="height: 85vh; min-height: 600px;">
+                        <!-- Document preview will be loaded here -->
+                    </div>
+                </div>
+                <div class="card-footer bg-white border-0">
+                    <div class="text-muted small">
+                        Last modified: <span class="last-modified"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Enhanced overlay styling */
+    @font-face {
+        font-family: 'DejaVuSansBold';
+        src: url('/static/fonts/DejaVuSans-Bold.ttf') format('truetype');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+    }
+
+    #secure-overlay {
+        position: fixed;
+        top: 0; 
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.85);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        cursor: pointer;
+        color: #ffffff;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        font-size: 24px;
+        font-weight: 300;
+        letter-spacing: 0.5px;
+        text-align: center;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        padding: 20px;
+        line-height: 1.5;
+        transition: background 0.3s ease;
+    }
+    #secure-overlay:hover {
+        background: rgba(0, 0, 0, 0.9);
+    }
+    
+    /* Excel Watermark Overlay Styles */
+    #excel-watermark-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 1000;
+        overflow: hidden;
+    }
+    
+    #excel-watermark-overlay .watermark-content {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        user-select: none;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        pointer-events: none;
+    }
+    
+    /* Responsive font sizing for Excel watermark */
+    @media (max-width: 768px) {
+        #excel-watermark-overlay .watermark-content {
+            font-size: 16px;
+        }
+    }
+    
+    @media (min-width: 1200px) {
+        #excel-watermark-overlay .watermark-content {
+            font-size: 32px;
+        }
+    }
+    
+    /* Prevent text selection */
+    .document-preview-container {
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+    }
+    /* Allow scrolling but prevent selection */
+    .document-preview-container iframe {
+        pointer-events: auto !important;
+        -webkit-user-select: none;
+        -moz-user-select: none;
+        -ms-user-select: none;
+        user-select: none;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+<script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
+<script type="text/javascript" src="{{ onlyoffice_api_url }}"></script>
+<script>
+    // Initialize state object
+    const state = {
+        documentPermissions: {},
+        beforePrintHandler: null,
+        printMessageHandler: null,
+        securitySettings: {} // Add security settings to state
+    };
+
+    $(function() {
+        // Get document ID directly from template context instead of parsing URL
+        const documentId = "{{ document.id }}";
+        const doc_version_number = "{{ version_number }}";
+        
+        if (!documentId || documentId === 'null') {
+            showNotification('Invalid document ID', 'error');
+            setTimeout(() => {
+                window.location.href = '/dataroom/';  // Redirect to dataroom after 2 seconds
+            }, 2000);
+            return;
+        }
+
+        // Parse URL parameters to check for specific version
+        const urlParams = new URLSearchParams(window.location.search);
+        const specificVersion = urlParams.get('version');
+        const fromTransaction = urlParams.get('from_transaction');
+        
+        // Get the request URL with query parameters for specific version if available
+        let detailsUrl = `/dataroom/document/${documentId}/details/`;
+        if (specificVersion) {
+            detailsUrl += `?version=${specificVersion}`;
+            if (fromTransaction) {
+                detailsUrl += `&from_transaction=${fromTransaction}`;
+            }
+        }
+
+        // Load document details with URL parameters
+        $.get(detailsUrl)
+            .done(function(data) {
+                if (!data || !data.name) {
+                    showNotification('Invalid document data received', 'error');
+                    return;
+                }
+                // Store and log security settings
+                state.securitySettings = data.security_settings || {};
+
+                // Apply security settings
+                if (state.securitySettings.disable_right_click) {
+                    $(document).on('contextmenu', function(e) {
+                        e.preventDefault();
+                        return false;
+                    });
+                }
+
+                if (state.securitySettings.disable_left_click) {
+                    $('.document-preview-container').on('click', function(e) {
+                        e.preventDefault();
+                        return false;
+                    });
+                }
+
+                if (state.securitySettings.enable_secure_overlay) {
+                    // Handle window/tab switching
+                    document.addEventListener('visibilitychange', function() {
+                        if (document.hidden) {
+                            $('#secure-overlay').css('display', 'flex');
+                        }
+                    });
+
+                    // Handle overlay dismissal
+                    $(document).on('keydown', function(e) {
+                        // Only handle Escape key if we're inside or interacting with the document viewer
+                        if ($(e.target).closest('.document-preview-container').length || 
+                            $(e.target).closest('#secure-overlay').length) {
+                            if (e.key === 'Escape' && !document.hidden) {
+                                $('#secure-overlay').hide();
+                            }
+                        }
+                    });
+
+                    $('#secure-overlay').on('click', function() {
+                        if (!document.hidden) {
+                            $(this).hide();
+                        }
+                    });
+                }
+
+                $('.document-name').text(data.name);
+                
+                // Show version with indication if it's a specific (non-latest) version
+                let versionText = `Version ${data.version}`;
+                if (data.specific_version && data.latest_version && data.version !== data.latest_version) {
+                    versionText += ` (Latest: v${data.latest_version})`;
+                }
+                $('.version-number').text(versionText);
+                
+                $('.last-modified').text(data.last_modified ? new Date(data.last_modified).toLocaleString() : 'N/A');
+                
+                // Show/hide buttons based on permissions
+                if (data.can_download) {
+                    $('.download-btn').removeClass('d-none');
+                }
+
+                // Store print permission in state
+                state.documentPermissions[documentId] = {
+                    canPrint: data.can_print || false
+                };
+                
+                // Add print prevention if needed
+                if (!state.documentPermissions[documentId].canPrint) {
+                    setupPrintPrevention(documentId);
+                }
+                
+                // Load document preview
+                loadPreview(data, documentId);
+            })
+            .fail(function(jqXHR) {
+                const errorMessage = jqXHR.status === 404 ? 'Document not found' : 
+                                   jqXHR.status === 403 ? 'Access denied' : 
+                                   'Failed to load document details';
+                showNotification(errorMessage, 'error');
+                
+                // Redirect to dataroom after error
+                setTimeout(() => {
+                    window.location.href = '/dataroom/';
+                }, 2000);
+            });
+
+        // Handle download button click
+        $('.download-btn').click(function() {
+            if (!documentId || documentId === 'null') {
+                showNotification('Invalid document ID', 'error');
+                return;
+            }
+            downloadDocument(documentId, doc_version_number);
+        });
+
+        // Cleanup watermark protection on page unload
+        $(window).on('beforeunload unload', function() {
+            if (window.SecureViewer) {
+                window.SecureViewer.stopWatermarkProtection();
+            }
+        });
+    });
+
+    // Function to load preview
+    function loadPreview(data, documentId) {
+        const container = $('.document-preview-container');
+        
+        // Check if it's an Excel file
+        if (data.document_type && (data.document_type === 'application/xlsx' || data.document_type === 'application/xls')) {
+            // Create a container for OnlyOffice viewer
+            container.html(`
+                <style>
+                    .document-preview-container {
+                        height: 73vh !important;
+                        position: relative;
+                    }
+                    .logo-cover {
+                        position: absolute;
+                        top: 0;
+                        left: 0;
+                        right: 0;
+                        height: 25px;
+                        background-color: white;
+                        pointer-events: none;
+                    }
+                    ${!state.documentPermissions[documentId]?.canPrint ? `
+                        @media print {
+                            .document-preview-container { display: none !important; }
+                        }
+                    ` : ''}
+                </style>
+                <div id="onlyoffice-viewer"></div>
+                <div class="logo-cover"></div>
+            `);
+
+            // Show Excel watermark overlay with user information
+            const userInfo = {
+                name: "{{ user.get_full_name|default:user.email }}",
+                email: "{{ user.email }}",
+                company: "{% if user.user_business_profiles.first %}{{ user.user_business_profiles.first.business_profile.company_name }}{% endif %}",
+                access_time: new Date().toLocaleString(),
+                ip_placeholder: "IP: " + "{{ client_ip }}",    
+            };
+            
+            if (window.SecureViewer) {
+                window.SecureViewer.showExcelWatermark(userInfo);
+            
+                if (state.securitySettings.enable_secure_overlay) {
+                    window.SecureViewer.enableOverlay();
+                } else {
+                    window.SecureViewer.disableOverlay();
+                }
+                window.SecureViewer.disableBlurProtection();
+            }
+            
+            documentKey = documentId + "_" + data.version + "_" + "{{ user.id }}";
+            
+            // Initialize OnlyOffice viewer
+            new DocsAPI.DocEditor("onlyoffice-viewer", {
+                width: "100%",
+                height: "100%",
+                documentType: "cell",
+                type: "embedded",
+                document: {
+                    url: data.excel_url,  // This will now be an absolute URL with a security token
+                    fileType: "xlsx",
+                    title: data.document_name || "Spreadsheet",
+                    key: documentKey,
+                    "permissions": {
+                        "edit": false,
+                        "download": false,
+                        "review": false,
+                        "print": false,
+                        "comment": false
+                    }
+                },
+                editorConfig: {
+                    mode: 'view',
+                    lang: 'en',
+                    "customization": {
+                        "compactToolbar": true,
+                        "hideRightMenu": true,
+                        "hideRulers": true,
+                        "forceSave": false,
+                        "chat": false,
+                        "comments": false,
+                        "zoom": 100,
+                        "leftMenu": false,
+                        "rightMenu": false,
+                        "toolbar": false,
+                        "header": false,
+                        "statusBar": false,
+                        "autosave": false,
+                    
+                    },
+                },
+            });
+        } else if (data.document_type && data.document_type.startsWith('image/')) {
+            // Hide Excel watermark overlay for non-Excel files
+            if (window.SecureViewer) {
+                window.SecureViewer.hideExcelWatermark();
+                if (state.securitySettings.disable_left_click) {
+                    window.SecureViewer.enableBlurProtection();
+                }
+
+                if (state.securitySettings.enable_secure_overlay) {
+                    window.SecureViewer.enableOverlay();
+                } else {
+                    window.SecureViewer.disableOverlay();
+                }
+            }
+            
+            container.html(`
+                <style>
+                    ${!state.documentPermissions[documentId]?.canPrint ? `
+                        @media print {
+                            .document-preview-container { display: none !important; }
+                        }
+                    ` : ''}
+                </style>
+                <img src="${data.watermarked_url}" 
+                     style="max-width: 100%; max-height: 100%; object-fit: contain;"
+                     class="h-100 w-100">`
+            );
+        } else if (data.view_as_pdf) {
+            // Hide Excel watermark overlay for non-Excel files
+            if (window.SecureViewer) {
+                
+                window.SecureViewer.hideExcelWatermark();
+                
+                if (state.securitySettings.disable_left_click) {
+                    window.SecureViewer.enableBlurProtection();
+                }
+
+                if (state.securitySettings.enable_secure_overlay) {
+                    window.SecureViewer.enableOverlay();
+                } else {
+                    window.SecureViewer.disableOverlay();
+                }
+            }
+            
+            container.html(`
+                <style>
+                    ${!state.documentPermissions[documentId]?.canPrint ? `
+                        @media print {
+                            .document-preview-container { display: none !important; }
+                        }
+                    ` : ''}
+                </style>
+                <iframe 
+                    src="/static/pdfjs/web/viewer.html?file=${encodeURIComponent(data.watermarked_url)}${!state.documentPermissions[documentId]?.canPrint ? '&print=false' : ''}&select=false&copy=false"
+                    style="width: 100%; height: 100%; border: none;"
+                    data-document-id="${documentId}"
+                    class="secure-pdf-viewer"
+                    allowfullscreen>
+                </iframe>
+            `);
+        } else {
+            // Hide Excel watermark overlay for non-Excel files
+            if (window.SecureViewer) {
+                window.SecureViewer.hideExcelWatermark();
+            }
+            
+            container.html(`
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center text-muted">
+                        <i class="bi bi-file-earmark-x display-1 mb-3"></i>
+                        <h5>Preview not available</h5>
+                        <p class="mb-0">This file type cannot be previewed</p>
+                    </div>
+                </div>
+            `);
+        }
+    }
+
+    // Function to handle print attempts
+    function setupPrintPrevention(documentId) {
+        // Prevent keyboard shortcuts
+        $(document).on('keydown.print.' + documentId, function(e) {
+            // Only prevent printing if we're inside or interacting with the document viewer
+            if ($(e.target).closest('.document-preview-container').length) {
+                if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+                    e.preventDefault();
+                    showNotification('You do not have permission to print this document', 'error');
+                }
+            }
+        });
+
+        // Prevent right-click menu
+        $(document).on('contextmenu.print.' + documentId, function(e) {
+            if ($(e.target).closest('.document-preview-container').length) {
+                e.preventDefault();
+            }
+        });
+
+        // Prevent print function
+        window.addEventListener('beforeprint', state.beforePrintHandler = function(e) {
+            e.preventDefault();
+            showNotification('You do not have permission to print this document', 'error');
+        });
+    }
+
+
+
+    // Function to download document
+    function downloadDocument(documentId) {
+        try {
+            if (!documentId) {
+                showNotification('Invalid document ID', 'error');
+                return;
+            }
+            
+            window.location.href = `/dataroom/document/${documentId}/download/`;
+        } catch (error) {
+            console.error('Download error:', error);
+            showNotification('Failed to initiate download', 'error');
+        }
+    }
+</script>
+{% endblock %} 

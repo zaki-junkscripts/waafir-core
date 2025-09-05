@@ -1,0 +1,259 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ business_profile.company_name }} - Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-content">
+    <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-3">
+        <div class="breadcrumb-title pe-3">Dashboard</div>
+        <div class="ps-3">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0 p-0">
+                    <li class="breadcrumb-item"><a href="{% url 'home' %}"><i class="bx bx-home-alt"></i></a></li>
+                    <li class="breadcrumb-item active" aria-current="page">{{ business_profile.company_name }}</li>
+                </ol>
+            </nav>
+        </div>
+        <div class="ms-auto">
+            <div class="btn-group">
+                <a href="{% url 'home' %}" class="btn btn-primary {% if user.user_business_profiles.count == 1 %}disabled text-muted{% endif %}">
+                    <i class="bx bx-building-house me-1"></i>Switch Organization
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-top border-0 border-4 border-primary">
+        <div class="card-body">
+            <div class="d-flex align-items-center">
+                <div>
+                    <h5 class="card-title">{{ business_profile.company_name }}</h5>
+                    <p class="mb-0 text-secondary">
+                        {% if business_profile.user_profile_type == 'startup' %}
+                        Startup Profile
+                        {% else %}
+                        Investor Profile
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="ms-auto">
+                    <span class="badge bg-primary">{{ user_business_profile.get_role_display }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Completion Card -->
+    {% if not request.user.has_completed_kyc and user_business_profile.role == 'owner' %}
+    <div class="card border-top border-0 border-4 border-warning mt-4">
+        <div class="card-body">
+            <div class="d-flex align-items-center mb-3">
+                <div>
+                    <h5 class="card-title text-warning">Complete Your Profile</h5>
+                    <p class="mb-0 text-secondary">Your profile is {{ profile_completion_percentage }}% complete</p>
+                </div>
+                <div class="ms-auto">
+                    <a href="{% url 'update_kyc' %}" class="btn btn-warning">Complete Now</a>
+                </div>
+            </div>
+            <div class="progress" style="height: 8px;">
+                <div class="progress-bar bg-warning" role="progressbar" style="width: {{ profile_completion_percentage }}%"
+                    aria-valuenow="{{ profile_completion_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <div class="mt-3 small text-muted">
+                Complete your KYC/AML information to unlock full platform functionality.
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="row mt-4">
+        <div class="col-md-6 col-xl-4">
+            <div class="card radius-10">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div>
+                            <p class="mb-0 text-secondary">Documents</p>
+                            <h4 class="my-1">{{ document_count }}</h4>
+                        </div>
+                        <div class="widget-icon-large bg-light-success text-success ms-auto">
+                            <i class="bx bx-file"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6 col-xl-4">
+            <div class="card radius-10">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div>
+                            <p class="mb-0 text-secondary">Users</p>
+                            <h4 class="my-1">{{ total_users }}</h4>
+                        </div>
+                        <div class="widget-icon-large bg-light-warning text-warning ms-auto">
+                            <i class="bx bx-group"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-4">
+            <div class="card radius-10">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div>
+                            <p class="mb-0 text-secondary">Signed NDAs</p>
+                            <h4 class="my-1">{{ nda_count }}</h4>
+                        </div>
+                        <div class="widget-icon-large bg-light-danger text-danger ms-auto">
+                            <i class="bx bx-shield-quarter"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="card mt-4">
+        <div class="card-body p-0">
+            <div class="d-flex align-items-center p-3">
+                <div>
+                    <h5 class="mb-0">Users</h5>
+                </div>
+                <div class="ms-auto">
+                    {% if user_business_profile.role == 'editor' or business_profile.owner == user %}
+                    <a href="{% url 'user_list' %}" class="btn btn-primary">
+                        <i class="bx bx-user-plus me-1"></i>Manage Users
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% include 'user_management/partials/user_search.html' %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 users-table">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="border-0 ps-4" style="width: 30%;">Name</th>
+                            <th class="border-0" style="width: 35%;">Email</th>
+                            <th class="border-0" style="width: 15%;">NDA Status</th>
+                            <th class="border-0" style="width: 10%;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if active_users %}
+                            {% for user_profile in active_users %}
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="d-flex align-items-center">
+                                        {% if user_profile.user.profile_picture %}
+                                            <img src="{{ user_profile.user.profile_picture.url }}" 
+                                                 alt="{{ user_profile.user.get_full_name }}" 
+                                                 class="rounded-circle user-img">
+                                        {% else %}
+                                            <div class="rounded-circle bg-primary d-flex align-items-center justify-content-center text-white user-img" >
+                                                {{ user_profile.user.get_initials }}
+                                            </div>
+                                        {% endif %}
+                                        <div class="ms-3">
+                                            <span class="fw-medium text-dark searchable">{{ user_profile.user.get_full_name|default:user_profile.user.email }}</span>
+                                            <div class="small text-muted">{{ user_profile.get_role_display }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="text-muted searchable">{{ user_profile.user.email }}</span>
+                                </td>
+                                <td>
+                                    {% if user_profile.user.nda_signed %}
+                                        <span class="badge bg-success">
+                                            <i class="bx bx-check-circle me-1"></i>
+                                            Signed
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-warning">
+                                            <i class="bx bx-time me-1"></i>
+                                            Pending
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user_profile.user.is_active %}
+                                        <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">Inactive</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-5">
+                                    <div class="text-muted">
+                                        <i class="bx bx-group display-4 mb-3"></i>
+                                        <p class="mb-0">No Users Found</p>
+                                        <small class="text-muted">Add team members to collaborate</small>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if active_users.has_other_pages %}
+            <nav aria-label="Page navigation">
+                <ul class="pagination justify-content-center mt-3">
+                    {% if active_users.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link text-primary" href="?page={{ active_users.previous_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}" aria-label="Previous">
+                            <span aria-hidden="true">&laquo;</span>
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled">
+                        <a class="page-link" href="#" aria-label="Previous">
+                            <span aria-hidden="true">&laquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                    
+                    {% for i in active_users.paginator.page_range %}
+                    {% if active_users.number == i %}
+                    <li class="page-item active"><a class="page-link bg-primary border-primary" href="#">{{ i }}</a></li>
+                    {% else %}
+                    <li class="page-item"><a class="page-link text-primary" href="?page={{ i }}{% if search_query %}&q={{ search_query }}{% endif %}">{{ i }}</a></li>
+                    {% endif %}
+                    {% endfor %}
+                    
+                    {% if active_users.has_next %}
+                    <li class="page-item">
+                        <a class="page-link text-primary" href="?page={{ active_users.next_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}" aria-label="Next">
+                            <span aria-hidden="true">&raquo;</span>
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled">
+                        <a class="page-link" href="#" aria-label="Next">
+                            <span aria-hidden="true">&raquo;</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            <div class="d-flex justify-content-between align-items-center p-3">
+                <div class="small text-secondary">
+                    Showing {{ active_users.start_index }}-{{ active_users.end_index }} of {{ total_users }} members
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}{% endblock %} 

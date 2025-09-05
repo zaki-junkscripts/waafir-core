@@ -1,0 +1,39 @@
+<!-- Archive Confirmation Modal -->
+<div class="modal fade" id="delete-confirmation-modal" tabindex="-1" aria-labelledby="deleteConfirmationModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteConfirmationModalLabel">Archive Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">Are you sure you want to archive this item? Archived items can be accessed in the Archive section.</p>
+                
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    <span id="delete-warning-message">Archiving a folder will archive all files and subfolders inside it.</span>
+                </div>
+                
+                <div id="transaction-links-warning" class="alert alert-danger d-none">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <strong>Warning:</strong> This document is linked to the following transactions:
+                    <ul id="transaction-list" class="mt-2">
+                        <!-- Transaction items will be added here dynamically -->
+                    </ul>
+                    <p class="mt-2 mb-0">Archiving this document may affect access from linked transactions. Click Archive again to confirm.</p>
+                </div>
+                
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Only Owners, Admins, and Editors can archive files and folders.
+                </div>
+                
+                <input type="hidden" id="delete-item-id">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-warning" onclick="confirmDelete()">Archive</button>
+            </div>
+        </div>
+    </div>
+</div> 

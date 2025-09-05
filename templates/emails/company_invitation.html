@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invitation to Join Organization</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: {{ theme.colors.background }};">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" width="100%" style="max-width: 600px; margin: auto; background-color: {{ theme.colors.white }};">
+        <!-- Header -->
+        <tr>
+            <td style="padding: 40px 30px; background-color: {{ theme.colors.primary }}; text-align: center;">
+                <h1 style="color: {{ theme.colors.white }}; margin: 0; font-size: 24px;">Waafir</h1>
+            </td>
+        </tr>
+        
+        <!-- Main Content -->
+        <tr>
+            <td style="padding: 40px 30px;">
+                <h2 style="color: {{ theme.colors.primary }}; margin-bottom: 20px; font-size: 20px;">Invitation to Join Organization</h2>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">Hello,</p>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">
+                    <strong>{{ invited_by }}</strong> has invited you to join <strong>{{ company_name }}</strong> as a <strong>{{ role }}</strong>.
+                </p>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">
+                    To accept this invitation, please click the button below to create an account or log in if you already have one.
+                </p>
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{{ invite_url }}" style="display: inline-block; padding: 12px 24px; background-color: {{ theme.colors.primary }}; color: {{ theme.colors.white }}; text-decoration: none; border-radius: 8px; font-weight: bold;">Accept Invitation</a>
+                </div>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 14px; line-height: 1.5; margin-bottom: 20px;">
+                    This invitation will expire in 7 days.
+                </p>
+            </td>
+        </tr>
+        
+        <!-- Footer -->
+        <tr>
+            <td style="padding: 30px; background-color: {{ theme.colors.gray_lighter }}; text-align: center; border-top: 1px solid {{ theme.colors.border }};">
+                <p style="color: {{ theme.colors.gray_light }}; font-size: 14px; margin: 0;">
+                    This is an automated message, please do not reply to this email.
+                </p>
+                <p style="color: {{ theme.colors.gray_light }}; font-size: 14px; margin: 10px 0 0;">
+                    If you believe you received this invitation in error, you can safely ignore this email.
+                </p>
+            </td>
+        </tr>
+    </table>
+</body>
+</html> 

@@ -1,0 +1,316 @@
+/* Custom scrollbar styles */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #999;
+}
+
+/* Card and table styles */
+.card {
+    border-radius: 0.5rem;
+}
+
+.table th {
+    font-weight: 600;
+    border-top: none;
+}
+
+.file-list-table td {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+}
+
+.badge {
+    font-weight: 500;
+}
+
+/* Button styles */
+.btn-light {
+    background-color: #f8f9fa;
+    border-color: #e9ecef;
+}
+
+.btn-light:hover {
+    background-color: #e9ecef;
+    border-color: #dee2e6;
+}
+
+/* Badge colors */
+.badge.bg-primary {
+    background-color: var(--bs-primary) !important;
+}
+
+.badge.bg-info {
+    background-color: var(--bs-info) !important;
+}
+
+.badge.bg-success {
+    background-color: var(--bs-success) !important;
+}
+
+.badge.bg-warning {
+    background-color: var(--bs-warning) !important;
+}
+
+.notification-toast {
+    z-index: 1050;
+}
+
+.upload-progress-container {
+    z-index: 1040;
+    width: 350px;
+}
+
+.document-preview img {
+    object-fit: contain;
+}
+
+.document-preview-container {
+    height: 100%;
+    width: 100%;
+}
+
+/* Toast positioning */
+.position-fixed.bottom-0.end-0.p-3 {
+    z-index: 1050;
+}
+
+/* Upload progress container */
+#upload-progress-container {
+    z-index: 1040;
+    width: 350px;
+}
+
+/* Upload progress list */
+#upload-progress-list {
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+/* Upload Modal Specific Styles */
+.modal-content {
+    border: none;
+    border-radius: 12px;
+}
+
+.selected-files-list {
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-radius: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 4px;
+}
+
+.selected-file-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    margin-bottom: 2px;
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+}
+
+.selected-file-item:last-child {
+    margin-bottom: 0;
+}
+
+.selected-file-item:hover {
+    background-color: #e9ecef;
+    border-color: #dee2e6;
+}
+
+.selected-file-item .file-icon {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 10px;
+    border-radius: 4px;
+    background: #fff;
+    border: 1px solid #dee2e6;
+}
+
+.selected-file-item .file-icon i {
+    font-size: 14px;
+    color: #dc3545;
+}
+
+.selected-file-item .file-info {
+    flex: 1;
+    min-width: 0;
+    margin-right: 12px;
+}
+
+.selected-file-item .file-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: #212529;
+    margin: 0 0 2px 0;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+
+.selected-file-item .file-size {
+    font-size: 11px;
+    color: #6c757d;
+    margin: 0;
+    line-height: 1;
+}
+
+.selected-file-item .remove-file {
+    opacity: 0.6;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #dc3545;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+    background: transparent;
+    border: none;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.selected-file-item:hover .remove-file {
+    opacity: 1;
+}
+
+.selected-file-item .remove-file:hover {
+    background-color: #fee2e2;
+    opacity: 1;
+}
+
+/* Clear all button - Fix the styling */
+.clear-all-btn {
+    color: #dc3545 !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    text-decoration: none !important;
+    padding: 4px 8px !important;
+    border-radius: 4px !important;
+    background: transparent !important;
+    border: none !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.clear-all-btn:hover {
+    background-color: #fee2e2 !important;
+    text-decoration: underline !important;
+    color: #dc3545 !important;
+}
+
+/* Upload button styles */
+.upload-btn {
+    background: #fff;
+    border: 1px solid #dee2e6;
+    color: #495057;
+    transition: all 0.2s ease;
+    border-radius: 8px;
+}
+
+.upload-btn:hover {
+    background: #f8f9fa;
+    border-color: #0d6efd;
+    color: #0d6efd;
+    transform: translateY(-1px);
+}
+
+/* Dropzone styles */
+.dropzone {
+    border: 2px dashed #dee2e6;
+    border-radius: 8px;
+    background: #f8f9fa;
+    padding: 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-bottom: 16px;
+}
+
+.dropzone:hover,
+.dropzone.drag-active {
+    border-color: #0d6efd;
+    background: #f1f8ff;
+}
+
+.dropzone .upload-icon {
+    font-size: 48px;
+    color: #6c757d;
+    margin-bottom: 16px;
+    display: block;
+}
+
+.dropzone:hover .upload-icon,
+.dropzone.drag-active .upload-icon {
+    color: #0d6efd;
+}
+
+/* Upload progress styles */
+.upload-progress-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 300px;
+    max-width: calc(100% - 40px);
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    z-index: 1050;
+}
+
+.upload-item {
+    padding: 12px;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.upload-item:last-child {
+    border-bottom: none;
+}
+
+.progress {
+    height: 4px;
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+/* Custom scrollbar for file list */
+.selected-files-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.selected-files-list::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+.selected-files-list::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 3px;
+}
+
+.selected-files-list::-webkit-scrollbar-thumb:hover {
+    background: #999;
+} 

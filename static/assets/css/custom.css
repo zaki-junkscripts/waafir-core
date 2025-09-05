@@ -1,0 +1,106 @@
+/* Override metismenu arrow direction */
+.metismenu .has-arrow:after {
+    transform: rotate(-135deg) translateY(-50%);
+    right: 15px;
+}
+
+.metismenu .has-arrow[aria-expanded=true]:after,
+.metismenu .mm-active>.has-arrow:after {
+    transform: rotate(-225deg) translateY(-50%);
+}
+
+/* RTL support */
+[dir=rtl] .metismenu .has-arrow:after {
+    right: auto;
+    left: 15px;
+    transform: rotate(45deg) translateY(-50%);
+}
+
+[dir=rtl] .metismenu .has-arrow[aria-expanded=true]:after,
+[dir=rtl] .metismenu .mm-active>.has-arrow:after {
+    transform: rotate(-45deg) translateY(-50%);
+}
+
+/* Transaction Status Badges */
+.status-badge {
+    font-size: 0.75rem;
+    font-weight: 500;
+    position: relative;
+}
+
+.status-active {
+    background-color: rgba(25, 135, 84, 0.1);
+    color: #198754;
+    border: 1px solid rgba(25, 135, 84, 0.2);
+}
+
+.status-archived {
+    background-color: rgba(255, 193, 7, 0.1);
+    color: #ffc107;
+    border: 1px solid rgba(255, 193, 7, 0.2);
+}
+
+.status-closed {
+    background-color: rgba(108, 117, 125, 0.1);
+    color: #6c757d;
+    border: 1px solid rgba(108, 117, 125, 0.2);
+}
+
+.status-completed {
+    background: linear-gradient(135deg, rgba(13, 202, 240, 0.15) 0%, rgba(13, 202, 240, 0.05) 100%);
+    color: #0dcaf0;
+    border: 1px solid rgba(13, 202, 240, 0.3);
+    font-weight: 600;
+    box-shadow: 0 2px 4px rgba(13, 202, 240, 0.1);
+}
+
+.status-completed::before {
+    content: "✓";
+    margin-right: 4px;
+    font-weight: bold;
+}
+
+/* Bootstrap badge overrides for completed status */
+.badge.bg-completed {
+    background: linear-gradient(135deg, #0dcaf0 0%, #0bb3e0 100%) !important;
+    color: #fff !important;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(13, 202, 240, 0.3);
+    border: none;
+}
+
+.badge.bg-completed::before {
+    content: "✓ ";
+    font-weight: bold;
+}
+
+.badge.status-completed {
+    background: linear-gradient(135deg, rgba(13, 202, 240, 0.15) 0%, rgba(13, 202, 240, 0.05) 100%) !important;
+    color: #0dcaf0 !important;
+    border: 1px solid rgba(13, 202, 240, 0.3);
+    font-weight: 600;
+    box-shadow: 0 2px 4px rgba(13, 202, 240, 0.1);
+}
+
+/* Ensure completed status is visible on dark backgrounds */
+.text-white .badge.bg-completed,
+.bg-gradient-primary-to-secondary .badge.bg-completed {
+    background: linear-gradient(135deg, #0dcaf0 0%, #0bb3e0 100%) !important;
+    color: #fff !important;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    font-weight: 600;
+}
+
+/* Hover effects for completed status */
+.status-completed:hover,
+.badge.bg-completed:hover {
+    transform: translateY(-1px);
+    transition: all 0.2s ease;
+}
+
+/* Timeline point for completed status */
+.timeline-point-completed {
+    background: linear-gradient(135deg, #0dcaf0 0%, #0bb3e0 100%);
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(13, 202, 240, 0.3);
+} 

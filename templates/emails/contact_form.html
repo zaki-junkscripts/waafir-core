@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Message Received via Waafir.io – Contact Us</title>
+    <style>
+        @media only screen and (max-width: 600px) {
+            .container {
+                width: 100% !important;
+                margin: 10px !important;
+            }
+            .content {
+                padding: 15px !important;
+            }
+            .field-label {
+                width: 120px !important;
+                font-size: 13px !important;
+            }
+        }
+    </style>
+</head>
+<body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f8fafc; color: #334155; margin: 0; padding: 20px; line-height: 1.6;">
+    <div class="container" style="max-width: 650px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
+        
+        <!-- Header -->
+        <div style="background: #00502e; color: #ffffff; padding: 24px 28px; position: relative;">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <h1 style="margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.025em;">New Contact Message</h1>
+                    <p style="margin: 4px 0 0 0; font-size: 14px; opacity: 0.9;">Message received from Waafir.io contact us form</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Content -->
+        <div class="content" style="padding: 32px 28px;">
+            <!-- Introduction -->
+            <div style="margin-bottom: 24px; padding: 16px; background: #f1f5f9; border-left: 4px solid {{ theme.colors.primary }}; border-radius: 0 8px 8px 0;">
+                <p style="margin: 0; color: #475569; font-size: 14px;">
+                    <strong>Action Required:</strong> You have received a new contact inquiry that may require your attention.
+                </p>
+            </div>
+
+            <!-- Contact Details -->
+            <div style="margin-bottom: 28px;">
+                <h3 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 600; color: #1e293b; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">Contact Information</h3>
+                
+                <table style="width: 100%; border-collapse: separate; border-spacing: 0;">
+                    <tr>
+                        <td class="field-label" style="padding: 12px 0; width: 140px; color: #64748b; font-weight: 500; font-size: 14px; vertical-align: top;">
+                            <div style="display: flex; align-items: center;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                                Full Name
+                            </div>
+                        </td>
+                        <td style="padding: 12px 0; color: #1e293b; font-weight: 500;">{{ full_name|default:'Not provided' }}</td>
+                    </tr>
+                    <tr style="border-top: 1px solid #f1f5f9;">
+                        <td class="field-label" style="padding: 12px 0; width: 140px; color: #64748b; font-weight: 500; font-size: 14px; vertical-align: top;">
+                            <div style="display: flex; align-items: center;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+                                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                                </svg>
+                                Company
+                            </div>
+                        </td>
+                        <td style="padding: 12px 0; color: #1e293b; font-weight: 500;">{{ company_name|default:'Not provided' }}</td>
+                    </tr>
+                    <tr style="border-top: 1px solid #f1f5f9;">
+                        <td class="field-label" style="padding: 12px 0; width: 140px; color: #64748b; font-weight: 500; font-size: 14px; vertical-align: top;">
+                            <div style="display: flex; align-items: center;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+                                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                                    <polyline points="22,6 12,13 2,6"></polyline>
+                                </svg>
+                                Email Address
+                            </div>
+                        </td>
+                        <td style="padding: 12px 0; color: #1e293b; font-weight: 500;">
+                            <a href="mailto:{{ email }}" style="color: {{ theme.colors.primary }}; text-decoration: none;">{{ email }}</a>
+                        </td>
+                    </tr>
+                    <tr style="border-top: 1px solid #f1f5f9;">
+                        <td class="field-label" style="padding: 12px 0; width: 140px; color: #64748b; font-weight: 500; font-size: 14px; vertical-align: top;">
+                            <div style="display: flex; align-items: center;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 6px;">
+                                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                                </svg>
+                                Mobile Number
+                            </div>
+                        </td>
+                        <td style="padding: 12px 0; color: #1e293b; font-weight: 500;">
+                            {{ mobile_number|default:'Not provided' }}
+                        </td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- Message Section -->
+            <div style="margin-bottom: 24px;">
+                <h3 style="margin: 0 0 16px 0; font-size: 18px; font-weight: 600; color: #1e293b; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; display: flex; align-items: center;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14,2 14,8 20,8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                        <polyline points="10,9 9,9 8,9"></polyline>
+                    </svg>
+                    Message Content
+                </h3>
+                <div style="background: {{ theme.colors.background }}; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; position: relative; overflow: hidden;">
+                    <div style="position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: {{ theme.colors.primary }};"></div>
+                    <div style="white-space: pre-line; line-height: 1.7; color: #374151; font-size: 15px; margin-left: 8px;">{{ query }}</div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div style="margin-top: 28px;">
+                <a href="mailto:{{ email }}?subject=Re: Your inquiry to Waafir.io" style="display: inline-block; background: #00502e; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; font-size: 14px; margin-right: 12px; transition: background-color 0.2s;">Reply to Contact</a>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="padding: 20px 28px; background: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center;">
+            <div style="color: #94a3b8; font-size: 13px; margin-bottom: 8px;">
+                This message was sent from your Waafir.io contact form
+            </div>
+            <div style="color: #cbd5e1; font-size: 12px;">
+                © {{ year }} Waafir.io. All rights reserved.
+            </div>
+        </div>
+    </div>
+
+    <!-- Additional spacing for email clients -->
+    <div style="height: 20px;"></div>
+</body>
+</html>

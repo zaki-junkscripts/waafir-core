@@ -12,6 +12,14 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 
 from pathlib import Path
 import os
+import environ
+from cryptography.fernet import Fernet
+
+# Import Jazzmin settings
+from .jazzmin_settings import JAZZMIN_SETTINGS, JAZZMIN_UI_TWEAKS
+
+env = environ.Env()
+environ.Env.read_env()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -26,7 +34,34 @@ SECRET_KEY = "django-insecure-h&c*4f!2qhv6g83yk#qwu=y3h#@^7yjo1*hs#_b@6#j5f4=y#%
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+# Get ALLOWED_HOSTS from environment variable
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+# CSRF Settings
+CSRF_COOKIE_SECURE = True  # Only send cookie over HTTPS
+CSRF_COOKIE_HTTPONLY = False  # Allow JavaScript to access the cookie
+CSRF_COOKIE_SAMESITE = 'Lax'  # Prevents CSRF in modern browsers
+CSRF_COOKIE_AGE = 6 * 60 * 60  # 6 hours in seconds, matching session age
+CSRF_USE_SESSIONS = False  # Store CSRF token in cookie instead of session
+CSRF_FAILURE_VIEW = 'django.views.csrf.csrf_failure'
+
+# Session Settings
+SESSION_COOKIE_AGE = 6 * 60 * 60  # 6 hours in seconds
+SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
+
+# Use session-based message storage
+MESSAGE_STORAGE = 'django.contrib.messages.storage.session.SessionStorage'
+
+# Two-Factor Authentication Settings
+TWO_FACTOR_TIMEOUT = 10 * 60  # 10 minutes in seconds
+
+# Rate Limiting Settings
+LOGIN_MAX_ATTEMPTS = 5  # Maximum number of login attempts
+LOGIN_TIMEOUT = 10 * 60  # Timeout in seconds (10 minutes)
 
 # Add a location for the templates folder
 TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
@@ -35,6 +70,7 @@ TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 # Application definition
 
 INSTALLED_APPS = [
+    "jazzmin",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -42,16 +78,27 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "core",
+    "storages",
+    "rest_framework",
+    "auditlog",
+    "audit",
+    "django.contrib.humanize",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.TwoFactorMiddleware",
+    "core.middleware.OnboardingMiddleware",
+    "core.middleware.AdminRestrictionMiddleware",
+    "core.middleware.organization_context.OrganizationMiddleware",
+    "auditlog.middleware.AuditlogMiddleware",
 ]
 
 ROOT_URLCONF = "waafir.urls"
@@ -59,7 +106,7 @@ ROOT_URLCONF = "waafir.urls"
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [TEMPLATES_DIR],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -67,6 +114,9 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.context_processors.common_variables',
+                'core.context_processors.common_context',
+                'core.context_processors.check_user_permissions',
             ],
         },
     },
@@ -79,12 +129,23 @@ WSGI_APPLICATION = "waafir.wsgi.application"
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': env('DB_NAME'),
+        'USER': env('DB_USER'),
+        'PASSWORD': env('DB_PASSWORD'),
+        'HOST': env('DB_HOST'),
+        'PORT': env('DB_PORT'),
     }
 }
 
+AUTH_USER_MODEL = "core.CustomUser"
+
+# Authentication backends
+AUTHENTICATION_BACKENDS = [
+    'core.authentication.EmailAuthenticationBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
 
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
@@ -92,15 +153,28 @@ DATABASES = {
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "OPTIONS": {
+            "user_attributes": ["username", "email", "first_name", "last_name"],
+            "max_similarity": 0.7,
+        }
     },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {
+            "min_length": 8,
+        }
     },
     {
         "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
         "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
+    {
+        "NAME": "core.utils.password_validation.StrictPasswordValidator",
+        "OPTIONS": {
+            "min_length": 8,
+        }
     },
 ]
 
@@ -126,10 +200,126 @@ STATICFILES_DIRS = [
     BASE_DIR / 'static'
 ]
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# Media files configuration
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
+# AWS S3 Configuration for file uploads
+AWS_ACCESS_KEY_ID = env('AWS_ACCESS_KEY_ID')
+AWS_SECRET_ACCESS_KEY = env('AWS_SECRET_ACCESS_KEY')
+AWS_STORAGE_BUCKET_NAME = env('AWS_STORAGE_BUCKET_NAME')
+AWS_S3_REGION_NAME = env('AWS_S3_REGION_NAME', default='us-east-1')
+AWS_S3_FILE_OVERWRITE = False
+AWS_DEFAULT_ACL = None
+AWS_S3_VERIFY = True
+
+# AWS S3 Configuration for parquet storage (analytics data)
+AWS_PARQUET_STORAGE_BUCKET_NAME = env('AWS_PARQUET_STORAGE_BUCKET_NAME')
+
+# Use S3 for file uploads but keep static files local
+DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# URL Configuration
+APPEND_SLASH = True  # Ensures URLs are normalized to include trailing slashes
+
+# Email settings
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = env('EMAIL_HOST', default='smtp.gmail.com')
+EMAIL_PORT = env.int('EMAIL_PORT', default=587)
+EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=True)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='noreply@waafir.com')
+# Contact form recipient (falls back to DEFAULT_FROM_EMAIL)
+CONTACT_FORM_RECIPIENT = env('CONTACT_FORM_RECIPIENT', default=DEFAULT_FROM_EMAIL)
+
+# Frontend URL for email links
+FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:8000')
+
+# OnlyOffice configuration
+ONLYOFFICE_SERVER_URL = env('ONLYOFFICE_SERVER_URL')
+ONLYOFFICE_API_URL = f"{ONLYOFFICE_SERVER_URL}/web-apps/apps/api/documents/api.js"
+ONLYOFFICE_PUBLIC_URL = env('ONLYOFFICE_PUBLIC_URL')
+
+# OnlyOffice security configuration
+ONLYOFFICE_ALLOWED_IPS = env.list('ONLYOFFICE_ALLOWED_IPS')
+
+# Document sharing settings
+DOCUMENT_SHARE_EXPIRY_DAYS = env.int('DOCUMENT_SHARE_EXPIRY_DAYS', default=7)  # Default 7 days for share links
+
+# Logging configuration
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+        'file': {
+            'level': 'DEBUG',
+            'class': 'logging.FileHandler',
+            'filename': BASE_DIR / 'logs/django.log',
+            'formatter': 'verbose',
+        }
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': True,
+        },
+        'core': {
+            'handlers': ['console', 'file'],
+            'level': 'DEBUG',
+            'propagate': True,
+        },
+        # Reduce boto3/botocore noise
+        'boto3': {
+            'handlers': ['console', 'file'],
+            'level': 'WARNING',
+        },
+        'botocore': {
+            'handlers': ['console', 'file'],
+            'level': 'WARNING',
+        },
+        's3transfer': {
+            'handlers': ['console', 'file'],
+            'level': 'WARNING',
+        },
+    }
+}
+
+# Ensure the logs directory exists
+LOGS_DIR = BASE_DIR / 'logs'
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
+
+ENCRYPTION_KEY = env.str('ENCRYPTION_KEY')
+Fernet(ENCRYPTION_KEY.encode())
+
+# External Lender Service configuration
+WAAFIR_API_URL = env('WAAFIR_API_URL', default='http://localhost:8001')
+WAAFIR_MASTER_API_KEY = env('WAAFIR_MASTER_API_KEY', default='')
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': '/tmp/django_cache',
+        'TIMEOUT': 3600,  # 1 hour default expiry
+        'OPTIONS': {
+            'MAX_ENTRIES': 1000,  # Limit cache entries
+        }
+    }
+}

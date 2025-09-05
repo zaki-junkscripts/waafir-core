@@ -1,0 +1,24 @@
+<!-- Search Bar -->
+<div class="position-relative" style="max-width: 400px; width: 100%;">
+    <div class="input-group">
+        <span class="input-group-text border-0 bg-light ps-3">
+            <i class="bi bi-search text-muted"></i>
+        </span>
+        <input type="text" 
+               id="search-input"
+               placeholder="Search files and folders..." 
+               class="form-control form-control-lg border-0 bg-light ps-2">
+        <button class="btn btn-primary px-4 d-none" id="clear-search">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
+    <div id="search-results" class="position-absolute start-0 end-0 top-100 mt-1 d-none">
+        <div class="card border-0 shadow">
+            <div class="card-body p-0">
+                <div id="results-list" class="list-group list-group-flush">
+                    <!-- Search results will be populated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div> 

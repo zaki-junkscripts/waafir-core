@@ -1,0 +1,90 @@
+<!-- Upload Modal -->
+<div class="modal fade" id="upload-modal" tabindex="-1" aria-labelledby="upload-modal-label" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-semibold" id="upload-modal-label">
+                    <i class="bi bi-cloud-upload text-primary me-2"></i>
+                    <span id="upload-modal-title">Upload Files</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" id="modal-close-btn"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Upload options - Only shown in initial state -->
+                <div id="upload-options" class="d-flex gap-3 mb-4">
+                    <button type="button" class="btn upload-btn flex-grow-1 py-3 upload-trigger" style="border-radius: 8px;">
+                        <i class="bi bi-file-earmark-arrow-up fs-4 d-block mb-2"></i>
+                        <span style="font-size: 14px; font-weight: 500;">Select Files</span>
+                    </button>
+                    <button type="button" class="btn upload-btn flex-grow-1 py-3 upload-folder-trigger" style="border-radius: 8px;">
+                        <i class="bi bi-folder-plus fs-4 d-block mb-2"></i>
+                        <span style="font-size: 14px; font-weight: 500;">Select Folder</span>
+                    </button>
+                </div>
+
+                <!-- Dropzone -->
+                <div id="dropzone" class="dropzone">
+                    <div class="dropzone-note">
+                        <div class="note-header">
+                            <i class="bi bi-info-circle-fill text-primary me-2"></i>
+                            <span class="fw-semibold text-primary">Pro Tip</span>
+                        </div>
+                        <div class="note-content">
+                            <div class="d-flex align-items-start">
+                                <div>
+                                    <p class="mb-1 fw-medium">Drop files or folders anywhere on the screen to upload</p>
+                                    <p class="text-muted small mb-0">You can also use the buttons above to select files</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- File preview section for selected files -->
+                <div id="file-preview" class="mt-4 d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="mb-0 fw-semibold">Selected Files</h6>
+                        <button type="button" class="btn btn-link clear-all-btn p-0" id="clear-all">
+                            Clear All
+                        </button>
+                    </div>
+                    <div class="selected-files-list max-height-300 overflow-auto">
+                        <!-- Files will be listed here -->
+                    </div>
+                    <div id="size-error-message" class="alert alert-danger mt-3 d-none">
+                        Some files exceed the maximum allowed size limit.
+                    </div>
+                    <div class="d-flex justify-content-between mt-4">
+                        <button type="button" class="btn btn-outline-secondary cancel-upload-btn" data-bs-dismiss="modal">
+                            Cancel
+                        </button>
+                        <button type="button" class="btn btn-primary" id="start-upload" style="min-width: 140px; height: 40px; font-weight: 500;">
+                            <i class="bi bi-cloud-upload me-2"></i>
+                            Upload Files
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Loading Indicator -->
+                <div id="upload-loading" class="upload-loading d-none">
+                    <div class="spinner-border text-primary mb-3" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 mb-0">Processing files...</p>
+                </div>
+
+                <!-- Upload Progress Container -->
+                <div id="upload-progress-container" class="d-none mt-4">
+                    <h6 class="mb-3 fw-semibold">Upload Progress</h6>
+                    <div id="upload-progress-list">
+                        <!-- Progress items will be added here -->
+                    </div>
+                </div>
+
+                <!-- Hidden file inputs -->
+                <input type="file" id="file-upload-input" class="d-none" multiple>
+                <input type="file" id="folder-upload-input" class="d-none" webkitdirectory directory multiple>
+            </div>
+        </div>
+    </div>
+</div>

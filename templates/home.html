@@ -1,8 +1,127 @@
 <!-- templates/home.html -->
 {% extends 'base.html' %}
-{% block title %}Home Page{% endblock %}
+{% load static %}
+
+{% block title %}Your Organizations{% endblock %}
 
 {% block content %}
-    <h1>Welcome to the Home Page!</h1>
-    <p>This is the main content of the home page.</p>
+<div class="page-content">
+    <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-3">
+        <div class="breadcrumb-title pe-3">My Organizations</div>
+        <div class="ps-3">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0 p-0">
+                    <li class="breadcrumb-item"><a href="{% url 'home' %}"><i class="bx bx-home-alt"></i></a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Organizations</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Pending invitations section -->
+    {% if pending_invitations %}
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5 class="mb-3">Pending Invitations</h5>
+            <div class="alert alert-info">
+                <p>You have pending invitations to join organizations. Please review and accept them below.</p>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead>
+                        <tr>
+                            <th>Organization</th>
+                            <th>Invited By</th>
+                            <th>Date</th>
+                            <th>Role</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for invitation in pending_invitations %}
+                        <tr>
+                            <td>{{ invitation.business_profile.company_name }}</td>
+                            <td>{{ invitation.invited_by.get_full_name }}</td>
+                            <td>{{ invitation.created_at|date:"M d, Y" }}</td>
+                            <td>
+                                <span class="badge bg-primary">{{ invitation.role_display }}</span>
+                            </td>
+                            <td>
+                                <form method="post" action="{% url 'accept_invitation' invitation.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-success">
+                                        <i class="bx bx-check"></i> Accept
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'reject_invitation' invitation.id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-danger">
+                                        <i class="bx bx-x"></i> Reject
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Organizations grid -->
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 row-cols-xl-3">
+        {% for user_business_profile in user_business_profiles %}
+        <div class="col">
+            <div class="card radius-10">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div>
+                            <h5 class="mb-0">{{ user_business_profile.business_profile.company_name }}</h5>
+                            <p class="mb-0 text-secondary">{{ user_business_profile.business_profile.get_user_profile_type_display }}</p>
+                        </div>
+                        <div class="dropdown ms-auto">
+                            <div class="dropdown-toggle dropdown-toggle-nocaret cursor-pointer" data-bs-toggle="dropdown">
+                                <i class="bx bx-dots-horizontal-rounded font-22"></i>
+                            </div>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{% url 'set_active_profile' user_business_profile.id %}?next=/dashboard/">Make Default</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="d-flex align-items-center">
+                            <div class="widget-icon-2 bg-light-success text-success">
+                                {% if user_business_profile.business_profile.user_profile_type == 'startup' %}
+                                <i class="bx bx-buildings"></i>
+                                {% else %}
+                                <i class="bx bx-money"></i>
+                                {% endif %}
+                            </div>
+                            <div class="ms-2">
+                                <p class="mb-0">Your Role</p>
+                                <h6 class="mb-0">{{ user_business_profile.get_role_display }}</h6>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-3 mt-3">
+                        <a href="{% url 'business_dashboard' user_business_profile.id %}" target="_blank" class="btn btn-primary flex-grow-1">
+                            <i class="bx bx-log-in-circle me-1"></i> Open
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body text-center py-5">
+                    <h5>You are not currently affiliated with or part of any organizations.</h5>
+                    <p class="text-muted mb-4">Contact your administrator</p>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
 {% endblock %}

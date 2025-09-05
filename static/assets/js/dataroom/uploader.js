@@ -1,0 +1,1370 @@
+// File uploader state
+let selectedFiles = new Map();
+const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB (configurable)
+let uploadSource = 'direct'; // 'direct' or 'dragdrop'
+
+// Global drag state
+let dragCounter = 0; // Track drag enter/leave events
+let isDraggingFiles = false;
+
+// Helper functions
+function generateUniqueId() {
+    return Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+}
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+function getFileIcon(file) {
+    const extension = file.name.split('.').pop().toLowerCase();
+    const iconMap = {
+        pdf: 'bi-file-earmark-pdf-fill',
+        doc: 'bi-file-earmark-word-fill',
+        docx: 'bi-file-earmark-word-fill',
+        xls: 'bi-file-earmark-excel-fill',
+        xlsx: 'bi-file-earmark-excel-fill',
+        ppt: 'bi-file-earmark-ppt-fill',
+        pptx: 'bi-file-earmark-ppt-fill',
+        png: 'bi-file-earmark-image-fill',
+        jpg: 'bi-file-earmark-image-fill',
+        jpeg: 'bi-file-earmark-image-fill',
+        gif: 'bi-file-earmark-image-fill',
+        svg: 'bi-file-earmark-image-fill',
+        zip: 'bi-file-earmark-zip-fill',
+        rar: 'bi-file-earmark-zip-fill',
+        txt: 'bi-file-earmark-text-fill',
+        csv: 'bi-file-earmark-spreadsheet-fill',
+        mp3: 'bi-file-earmark-music-fill',
+        mp4: 'bi-file-earmark-play-fill',
+        avi: 'bi-file-earmark-play-fill'
+    };
+    return iconMap[extension] || 'bi-file-earmark-fill';
+}
+
+// Validate file size
+function validateFileSize(file) {
+    return file.size <= MAX_FILE_SIZE;
+}
+
+// Display error for files exceeding size limit
+function checkFileSizeLimits() {
+    let hasErrors = false;
+    
+    if (selectedFiles.size === 0) {
+        $('#size-error-message').addClass('d-none');
+        $('#start-upload').prop('disabled', true);
+        return false;
+    }
+    
+    selectedFiles.forEach(file => {
+        if (file.size > MAX_FILE_SIZE) {
+            hasErrors = true;
+        }
+    });
+    
+    if (hasErrors) {
+        $('#size-error-message').removeClass('d-none');
+        $('#start-upload').prop('disabled', true);
+    } else {
+        $('#size-error-message').addClass('d-none');
+        $('#start-upload').prop('disabled', false);
+    }
+    
+    return !hasErrors;
+}
+
+// File preview update function
+function updateFilePreview() {
+    const filesList = $('.selected-files-list');
+    const filePreview = $('#file-preview');
+    const uploadOptions = $('#upload-options');
+    const uploadModalTitle = $('#upload-modal-title');
+    
+    filesList.empty();
+
+    if (selectedFiles.size > 0) {
+        selectedFiles.forEach((file, id) => {
+            const isValidSize = validateFileSize(file);
+            const sizeClass = isValidSize ? 'text-muted' : 'text-danger';
+            const sizeWarning = isValidSize ? '' : ' (exceeds limit)';
+            
+            filesList.append(`
+                <div class="selected-file-item p-2 border rounded mb-2 ${!isValidSize ? 'border-danger' : ''}">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center flex-grow-1 me-3">
+                            <i class="bi ${getFileIcon(file)} me-2 ${!isValidSize ? 'text-danger' : ''}"></i>
+                            <div class="text-truncate">
+                                <div class="text-truncate">${file.webkitRelativePath || file.name}</div>
+                                <small class="${sizeClass}">${formatFileSize(file.size)}${sizeWarning}</small>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-light btn-sm remove-file" data-file-id="${id}">
+                            <i class="bi bi-x"></i>
+                        </button>
+                    </div>
+                </div>
+            `);
+        });
+        
+        filePreview.removeClass('d-none');
+        uploadOptions.addClass('d-none');
+        checkFileSizeLimits();
+        uploadModalTitle.text('Review Files');
+    } else {
+        filePreview.addClass('d-none');
+        uploadOptions.removeClass('d-none');
+        $('#start-upload').prop('disabled', true);
+        uploadModalTitle.text('Upload Files');
+    }
+}
+
+// File upload function
+function uploadFiles(files) {
+    if (!files.length) {
+        return;
+    }
+
+    
+    // Validate file sizes before upload and track skipped files
+    const allFiles = Array.from(files);
+    const validFiles = allFiles.filter(file => validateFileSize(file));
+    const skippedFiles = allFiles.filter(file => !validateFileSize(file));
+    
+    if (validFiles.length === 0) {
+        showNotification('All files exceed the maximum size limit', 'error');
+        return;
+    }
+    
+    if (skippedFiles.length > 0) {
+        const fileText = skippedFiles.length === 1 ? "file" : "files";
+        showNotification(`${skippedFiles.length} ${fileText} skipped due to size limit`, 'warning');
+    }
+
+    
+    // Check if this is a folder upload
+    const isFolderUpload = validFiles.some(file => file.webkitRelativePath && file.webkitRelativePath.includes('/'));
+    
+    if (isFolderUpload) {
+        // Analyze all relative paths to identify top-level folders
+        const topLevelFolders = new Set();
+        
+        validFiles.forEach(file => {
+            if (file.webkitRelativePath && file.webkitRelativePath.includes('/')) {
+                const topLevelFolder = file.webkitRelativePath.split('/')[0];
+                topLevelFolders.add(topLevelFolder);
+            }
+        });
+        
+        if (topLevelFolders.size === 1) {
+            // Single folder upload - use existing logic
+            const folderName = Array.from(topLevelFolders)[0];
+            
+            // If files were skipped, show a more specific notification for folder uploads
+            if (skippedFiles.length > 0) {
+                const fileText = skippedFiles.length === 1 ? "file" : "files";
+                const folderText = `in folder "${folderName}"`;
+                showNotification(`${skippedFiles.length} ${fileText} skipped due to size limit ${folderText}`, 'warning');
+            }
+            
+            createTopLevelFolder(folderName, validFiles);
+        } else if (topLevelFolders.size > 1) {
+            // If files were skipped, show a general notification
+            if (skippedFiles.length > 0) {
+                const fileText = skippedFiles.length === 1 ? "file" : "files";
+                showNotification(`${skippedFiles.length} ${fileText} skipped due to size limit`, 'warning');
+            }
+            
+            uploadMultipleFolders(Array.from(topLevelFolders), validFiles);
+        } else {
+            // No folders detected, treat as regular files
+            uploadFilesDirectly(validFiles);
+        }
+    } else {
+        // Regular file upload
+        uploadFilesDirectly(validFiles);
+    }
+}
+
+// Handle uploading multiple folders at once
+function uploadMultipleFolders(folderNames, allFiles) {
+    
+    let completedFolders = 0;
+    const totalFolders = folderNames.length;
+    let allUploadedCount = 0;
+    let allFailedCount = 0;
+    let allFailedFiles = [];
+    // Group files by their top-level folder
+    const filesByFolder = new Map();
+    folderNames.forEach(folderName => {
+        filesByFolder.set(folderName, []);
+    });
+    
+    allFiles.forEach(file => {
+        if (file.webkitRelativePath && file.webkitRelativePath.includes('/')) {
+            const topLevelFolder = file.webkitRelativePath.split('/')[0];
+            if (filesByFolder.has(topLevelFolder)) {
+                filesByFolder.get(topLevelFolder).push(file);
+            }
+        }
+    });
+    
+    // Show initial progress
+    $('#upload-progress-container').removeClass('d-none');
+    $('#upload-progress-list').empty();
+    
+    // Function to handle completion of all folders
+    function handleAllFoldersComplete() {
+        if (allUploadedCount > 0) {
+            let message = `${allUploadedCount} files uploaded from ${totalFolders} folders`;
+            if (allFailedCount > 0) {
+                // Show details of failed files if available
+                if (allFailedFiles && allFailedFiles.length > 0) {
+                    const failedNames = allFailedFiles.map(f => f.name).join('<br>');
+                    showNotification(message + ` <br>${allFailedCount} files failed: <br>${failedNames}`, 'warning');
+                } else {
+                    showNotification(message + ` <br>${allFailedCount} files failed`, 'warning');
+                }
+            } else {
+                showNotification(message, 'success');
+            }
+        }
+        // Hide progress container after a delay
+        setTimeout(() => {
+            $('#upload-progress-container').addClass('d-none');
+            $('#upload-progress-list').empty();
+        }, 1000);
+        
+        // Update storage and refresh document list
+        if (typeof window.updateStorageConfig === 'function') {
+            window.updateStorageConfig();
+        }
+        $(document).trigger('storageUpdated');
+        refreshDocumentList();
+    }
+    
+    // Process each folder sequentially to avoid overwhelming the server
+    function processNextFolder(index) {
+        if (index >= folderNames.length) {
+            handleAllFoldersComplete();
+            return;
+        }
+        
+        const folderName = folderNames[index];
+        const folderFiles = filesByFolder.get(folderName);
+        
+        // Add progress indicator for this folder
+        const filesList = folderFiles.map(file => `<li class="small text-muted">${file.webkitRelativePath || file.name}</li>`).join('');
+        $('#upload-progress-list').append(`
+            <div class="upload-progress-item mb-3" id="folder-${index}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <small class="text-truncate">Creating folder: ${folderName}</small>
+                    <small class="progress-percentage">...</small>
+                </div>
+                <div class="progress" style="height: 4px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+                </div>
+                <div class="mt-1">
+                    <small class="text-muted">Files (${folderFiles.length}):</small>
+                    <ul class="mb-0 ps-3">
+                        ${filesList}
+                    </ul>
+                </div>
+            </div>
+        `);
+        
+        // Create folder and upload files, then process next folder
+        createTopLevelFolderWithCallback(folderName, folderFiles, (uploadedCount, failedCount, failedFiles, errorMessage) => {
+            allUploadedCount += uploadedCount;
+            allFailedCount += failedCount;
+            completedFolders++;
+            allFailedFiles = allFailedFiles.concat(failedFiles);
+            if (errorMessage) {
+                showNotification(errorMessage, "error");
+            }
+            // Process next folder
+            processNextFolder(index + 1);
+        });
+    }
+    
+    // Start processing folders
+    processNextFolder(0);
+}
+
+// Create the top-level folder with callback support (for multiple folder uploads)
+function createTopLevelFolderWithCallback(folderName, files, onComplete) {
+    
+    let parentFolderId = null;
+    
+    // Get the current URL to detect the current folder
+    const pathname = window.location.pathname;
+    
+    // Extract folder ID from URL pattern: /dataroom/folders/{id}/
+    const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
+    const folderIdMatch = pathname.match(folderIdRegex);
+    
+    if (folderIdMatch && folderIdMatch[1]) {
+        parentFolderId = folderIdMatch[1];
+    } 
+    
+    // Prepare data for folder creation
+    const data = {
+        folder_name: folderName
+    };
+    
+    // Add parent folder ID if we have one
+    if (parentFolderId) {
+        data.folder_id = parentFolderId;
+    } 
+    
+
+    // Handle failed folder creation
+    function handleFolderCreationFailure(errorMessage) {
+        onComplete(0, files.length, [], errorMessage); // 0 uploaded, all failed
+    }
+
+    // Create the folder
+    $.ajax({
+        url: "/dataroom/folder/create/",
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+        },
+        data: data,
+        success: function(response) {
+            
+            if (response.status === 'success' && response.folder?.id) {
+                uploadFilesToFolderWithCallback(files, response.folder.id, folderName, onComplete);
+            } else {
+                handleFolderCreationFailure("Failed to create folder: " + (response.message || "Unknown error"));
+            }
+        },
+        error: function(xhr) {
+            handleFolderCreationFailure("Failed to create folder: " + (xhr.responseJSON?.message || xhr.statusText || "Unknown error"));
+        }
+    });
+}
+
+// Create the top-level folder and then upload files (original function)
+function createTopLevelFolder(folderName, files) {
+    
+    let parentFolderId = null;
+    
+    // Get the current URL to detect the current folder
+    const pathname = window.location.pathname;
+    
+    // Extract folder ID from URL pattern: /dataroom/folders/{id}/
+    const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
+    const folderIdMatch = pathname.match(folderIdRegex);
+    
+    if (folderIdMatch && folderIdMatch[1]) {
+        parentFolderId = folderIdMatch[1];
+    } 
+    
+    // Show upload progress
+    $('#upload-progress-container').removeClass('d-none');
+    $('#upload-progress-list').empty();
+    $('#upload-progress-list').append(`
+        <div class="upload-progress-item mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <small class="text-truncate">Creating folder: ${folderName}</small>
+                <small class="progress-percentage">...</small>
+            </div>
+            <div class="progress" style="height: 4px;">
+                <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+            </div>
+        </div>
+    `);
+    
+    // Prepare data for folder creation - simple approach
+    const data = {
+        folder_name: folderName
+    };
+    
+    // Add parent folder ID if we have one
+    if (parentFolderId) {
+        data.folder_id = parentFolderId;
+    } else {
+        showNotification("Creating folder at root level", "error");
+    }
+    
+
+    // Handle failed folder creation - abort the entire operation
+    function handleFolderCreationFailure(errorMessage) {
+        showNotification(errorMessage || "Folder creation failed. Upload operation cancelled.", "error");
+        
+        // Hide progress indicators
+        $('#upload-progress-container').addClass('d-none');
+        $('#upload-progress-list').empty();
+    }
+
+    // Create the folder
+    $.ajax({
+        url: "/dataroom/folder/create/",
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+        },
+        data: data,
+        success: function(response) {
+            
+            if (response.status === 'success' && response.folder?.id) {
+                uploadFilesToFolder(files, response.folder.id, folderName);
+            } else {
+                const errorMessage = "Failed to create folder: " + (response.message || "Unknown error");
+                handleFolderCreationFailure(errorMessage);
+            }
+        },
+        error: function(xhr) {
+            const errorMessage = "Failed to create folder: " + (xhr.responseJSON?.message || xhr.statusText || "Unknown error");
+            handleFolderCreationFailure(errorMessage);
+        }
+    });
+}
+
+// Upload files to a specific folder with callback support (for multiple folder uploads)
+function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete) {
+    // Group files by their folder structure and create a batch upload
+    const filesByFolder = new Map();
+    const relativePaths = [];
+    
+    files.forEach(file => {
+        if (file.webkitRelativePath) {
+            const relativePath = file.webkitRelativePath;
+            relativePaths.push(relativePath);
+            
+            // Parse the folder structure
+            const pathParts = relativePath.split('/');
+            const folderPath = pathParts.slice(1, -1).join('/'); // Exclude root folder and filename
+            
+            if (!filesByFolder.has(folderPath)) {
+                filesByFolder.set(folderPath, []);
+            }
+            filesByFolder.get(folderPath).push({
+                file: file,
+                relativePath: relativePath
+            });
+        } else {
+            // For files without relative path
+            if (!filesByFolder.has('')) {
+                filesByFolder.set('', []);
+            }
+            filesByFolder.get('').push({
+                file: file,
+                relativePath: file.name
+            });
+        }
+    });
+    
+    // Create a single FormData with all files and their structure information
+    const formData = new FormData();
+    
+    // Add all files
+    files.forEach(file => {
+        formData.append('file', file);
+    });
+    
+    // Add all relative paths
+    relativePaths.forEach(path => {
+        formData.append('relative_paths', path);
+    });
+    
+    // Add folder structure information
+    formData.append('top_level_folder_id', folderId);
+    formData.append('top_level_folder_name', folderName);
+    formData.append('is_folder_upload', 'true');
+    formData.append('preserve_structure', 'true');
+    
+    // Get the original parent folder ID where we started from
+    const originalPathname = window.location.pathname;
+    const originalFolderIdMatch = originalPathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\/?/);
+    if (originalFolderIdMatch && originalFolderIdMatch[1]) {
+        const originalParentId = originalFolderIdMatch[1];
+        formData.append('original_parent_id', originalParentId);
+    }
+
+    // Add current URL to help server understand context
+    formData.append('current_url', window.location.pathname);
+    
+    // Send the batch upload request
+    $.ajax({
+        url: '/dataroom/document/upload/',
+        type: 'POST',
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+        },
+        data: formData,
+        processData: false,
+        contentType: false,
+        success: function(response) {
+            if (response.success) {
+                onComplete(response.uploaded_count || 0, response.failed_count || 0, response.failed_files || []);
+            } else {
+                onComplete(0, files.length, response.failed_files);
+            }
+        },
+        error: function(xhr, status, errorThrown) {
+            onComplete(0, files.length, xhr.responseJSON.failed_files);
+        }
+    });
+}
+
+// Upload files to a specific folder (original function)
+function uploadFilesToFolder(files, folderId, folderName) {
+    // Update progress display
+    $('#upload-progress-list').empty();
+    
+    // Create progress items for each file
+    files.forEach(file => {
+        const progressId = 'progress-' + Math.random().toString(36).substr(2, 9);
+        const displayPath = file.webkitRelativePath || file.name;
+        
+        $('#upload-progress-list').append(`
+            <div class="upload-progress-item mb-3" id="${progressId}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <small class="text-truncate">${displayPath}</small>
+                    <small class="progress-percentage">0%</small>
+                </div>
+                <div class="progress" style="height: 4px;">
+                    <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                </div>
+            </div>
+        `);
+    });
+    
+    // Group files by their folder structure and create a batch upload
+    const filesByFolder = new Map();
+    const relativePaths = [];
+    
+    files.forEach(file => {
+        if (file.webkitRelativePath) {
+            const relativePath = file.webkitRelativePath;
+            relativePaths.push(relativePath);
+            
+            // Parse the folder structure
+            const pathParts = relativePath.split('/');
+            const folderPath = pathParts.slice(1, -1).join('/'); // Exclude root folder and filename
+            
+            if (!filesByFolder.has(folderPath)) {
+                filesByFolder.set(folderPath, []);
+            }
+            filesByFolder.get(folderPath).push({
+                file: file,
+                relativePath: relativePath
+            });
+        } else {
+            // For files without relative path
+            if (!filesByFolder.has('')) {
+                filesByFolder.set('', []);
+            }
+            filesByFolder.get('').push({
+                file: file,
+                relativePath: file.name
+            });
+        }
+    });
+    
+    // Create a single FormData with all files and their structure information
+    const formData = new FormData();
+    
+    // Add all files
+    files.forEach(file => {
+        formData.append('file', file);
+    });
+    
+    // Add all relative paths
+    relativePaths.forEach(path => {
+        formData.append('relative_paths', path);
+    });
+    
+    // Add folder structure information
+    formData.append('top_level_folder_id', folderId);
+    formData.append('top_level_folder_name', folderName);
+    formData.append('is_folder_upload', 'true');
+    formData.append('preserve_structure', 'true');
+    
+    // Get the original parent folder ID where we started from
+    const originalPathname = window.location.pathname;
+    const originalFolderIdMatch = originalPathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\/?/);
+    if (originalFolderIdMatch && originalFolderIdMatch[1]) {
+        const originalParentId = originalFolderIdMatch[1];
+        formData.append('original_parent_id', originalParentId);
+    }
+
+    // Add current URL to help server understand context
+    formData.append('current_url', window.location.pathname);
+    
+    // Send the batch upload request
+    $.ajax({
+        url: '/dataroom/document/upload/',
+        type: 'POST',
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+        },
+        data: formData,
+        processData: false,
+        contentType: false,
+        xhr: function() {
+            const xhr = new window.XMLHttpRequest();
+            xhr.upload.addEventListener('progress', function(e) {
+                if (e.lengthComputable) {
+                    const percent = Math.round((e.loaded / e.total) * 100);
+                    // Update progress bar for all files
+                    $('.upload-progress-item').each(function() {
+                        $(this).find('.progress-bar').css('width', percent + '%');
+                        $(this).find('.progress-percentage').text(percent + '%');
+                    });
+                }
+            }, false);
+            return xhr;
+        },
+        success: function(response) {
+            let message =
+              response.message ||
+              `${response.uploaded_count} files uploaded successfully`;
+              
+            if (response.success && response.uploaded_count > 0) {
+                showNotification(`${response.uploaded_count} files uploaded to Folder: ${folderName}`, "success");
+                
+                if (response.failed_count > 0) {
+                    showNotification(message, "warning");
+                }
+            } else {
+                showNotification("Failed to upload files", "error");
+            }
+            
+            // Hide progress container after a delay
+            setTimeout(() => {
+                $('#upload-progress-container').addClass('d-none');
+                $('#upload-progress-list').empty();
+            }, 1000);
+            
+            // Update storage information in header
+            if (typeof window.updateStorageConfig === 'function') {
+                window.updateStorageConfig();
+            }
+            
+            // Trigger storage update event
+            $(document).trigger('storageUpdated');
+            
+            // Refresh document list
+            refreshDocumentList();
+        },
+        error: function(xhr, status, errorThrown) {
+            try {
+                const errorResponse = JSON.parse(xhr.responseText);
+                
+                if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
+                    showNotification(errorResponse.message, "error");
+                }
+            } catch (e) {
+                showNotification("Could not parse error response", "error");
+            }
+            
+            // Hide progress container
+            $('#upload-progress-container').addClass('d-none');
+            $('#upload-progress-list').empty();
+        }
+    });
+}
+
+// Function for direct file upload (non-folder uploads)
+function uploadFilesDirectly(files) {
+    // Create FormData
+    const formData = new FormData();
+    
+    // Append each file - use 'file' as the field name to match the API expectation
+    files.forEach(file => {
+        formData.append('file', file);
+        
+        // For folder uploads, preserve the relative path
+        if (file.webkitRelativePath) {
+            formData.append('relative_paths', file.webkitRelativePath);
+        }
+    });
+
+    // Get current folder ID from URL - using consistent approach
+    const pathname = window.location.pathname;
+    
+    // Use consistent regex pattern for folder ID detection
+    const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
+    const folderIdMatch = pathname.match(folderIdRegex);
+    
+    if (folderIdMatch && folderIdMatch[1]) {
+        const parentFolderId = folderIdMatch[1];
+        formData.append('parent_folder_id', parentFolderId);
+    } 
+
+    // Show upload progress container
+    $('#upload-progress-container').removeClass('d-none');
+    $('#upload-progress-list').empty();
+
+    // Create progress items
+    files.forEach(file => {
+        const progressId = 'progress-' + Math.random().toString(36).substr(2, 9);
+        const displayPath = file.webkitRelativePath || file.name;
+        
+        $('#upload-progress-list').append(`
+            <div class="upload-progress-item mb-3" id="${progressId}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <small class="text-truncate">${displayPath}</small>
+                    <small class="progress-percentage">0%</small>
+                </div>
+                <div class="progress" style="height: 4px;">
+                    <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                </div>
+            </div>
+        `);
+    });
+
+    // Send the upload request
+    $.ajax({
+        url: '/dataroom/document/upload/',
+        type: 'POST',
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+        },
+        data: formData,
+        processData: false,
+        contentType: false,
+        xhr: function() {
+            const xhr = new window.XMLHttpRequest();
+            xhr.upload.addEventListener('progress', function(e) {
+                if (e.lengthComputable) {
+                    const percent = Math.round((e.loaded / e.total) * 100);
+                    $('.upload-progress-item').each(function() {
+                        $(this).find('.progress-bar').css('width', percent + '%');
+                        $(this).find('.progress-percentage').text(percent + '%');
+                    });
+                }
+            }, false);
+            return xhr;
+        },
+        success: function(response) {
+            
+            // Handle the new response format with uploaded_files and failed_files
+            if (response.success && response.uploaded_count > 0) {
+                let message = response.message || `${response.uploaded_count} files uploaded successfully`;
+                
+                // If there were failed files, show a warning instead of success
+                if (response.failed_count > 0) {
+                    showNotification(message, 'warning');
+                } else {
+                    showNotification(message, 'success');
+                }
+                
+                // Hide progress indicators
+                $('#upload-progress-container').addClass('d-none');
+                $('#upload-progress-list').empty();
+                
+                // Update storage information in header
+                if (typeof window.updateStorageConfig === 'function') {
+                    window.updateStorageConfig();
+                }
+                
+                // Trigger storage update events
+                $(document).trigger('uploadComplete');
+                $(document).trigger('storageUpdated');
+                
+                // Reload documents without page refresh
+                
+                if (typeof window.loadDocuments === 'function') {
+                    window.loadDocuments();
+                } else if (typeof loadDocuments === 'function') {
+                    loadDocuments();
+                } else {
+                    refreshDocumentList();
+                }
+            } else {
+                // All files failed or no files uploaded
+                let errorMessage = response.message || 'Upload failed';
+                if (response.failed_files && response.failed_files.length > 0) {
+                    // Show details of failed files
+                    const failedNames = response.failed_files.map(f => f.name).join(', ');
+                    errorMessage += `: ${failedNames}`;
+                }
+                showNotification(errorMessage, 'error');
+                $('#upload-progress-container').addClass('d-none');
+                $('#upload-progress-list').empty();
+            }
+        },
+        error: function(xhr, status, error) {
+            let errorMessage = 'Upload failed';
+            
+            try {
+                const errorResponse = JSON.parse(xhr.responseText);
+                
+                // Handle the new error response format
+                if (errorResponse.message) {
+                    errorMessage = errorResponse.message;
+                } else if (errorResponse.error) {
+                    errorMessage = errorResponse.error;
+                }
+                
+                // If there are failed_files in the error response, show details
+                if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
+                    showNotification("Failed files in error:", errorResponse.failed_files);
+                }
+
+            } catch (e) {
+                showNotification("Could not parse error response", "error");
+                // Fallback to the original error message
+                if (xhr.responseJSON?.error) {
+                    errorMessage = xhr.responseJSON.error;
+                }
+            }
+            
+            showNotification(errorMessage, 'error');
+            $('#upload-progress-container').addClass('d-none');
+            $('#upload-progress-list').empty();
+        }
+    });
+}
+
+
+
+// Function to refresh document list when loadDocuments isn't available
+function refreshDocumentList() {
+    
+    // Get the current folder ID from URL
+    const pathname = window.location.pathname;
+    let requestUrl;
+    
+    // Check if we're in a folder view
+    const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
+    if (folderIdMatch && folderIdMatch[1]) {
+        // We're in a specific folder
+        const folderId = folderIdMatch[1];
+        requestUrl = `/dataroom/folders/${folderId}/`;
+    } else {
+        // We're at dataroom root
+        requestUrl = `/dataroom/`;
+    }
+    
+    // Fetch the updated document list
+    $.ajax({
+        url: requestUrl,
+        method: "GET",
+        success: function(html) {
+            
+            // Parse the HTML response
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            
+            // Extract the document table contents
+            const newTbody = $(doc).find('tbody').html();
+            
+            if (newTbody) {
+                // Replace the current table with the new one
+                $('tbody').html(newTbody);
+                
+                // Reinitialize tooltips and any other required components
+                if (typeof $ !== 'undefined' && typeof $.fn.tooltip !== 'undefined') {
+                    $('[data-bs-toggle="tooltip"]').tooltip();
+                }
+                
+                // Call file-list.js reinitialization if available
+                if (typeof window.reinitializeFileListEventHandlers === 'function') {
+                    window.reinitializeFileListEventHandlers();
+                }
+                
+            }
+        },
+        error: function(xhr, status, error) {
+            console.error("[DEBUG] Failed to refresh document list:", error);
+        }
+    });
+}
+
+// Initialize file uploader
+function initializeUploader() {
+    
+    const dropzone = $('#dropzone');
+    const uploadModal = $('#upload-modal');
+    const filePreview = $('#file-preview');
+    const uploadOptions = $('#upload-options');
+    const dropzoneMessage = $('.dropzone-message');
+    const uploadLoading = $('#upload-loading');
+    const fileInput = $('#file-upload-input');
+    const folderInput = $('#folder-upload-input');
+
+    // Clear all initial state
+    selectedFiles.clear();
+    fileInput.val('');
+    folderInput.val('');
+    
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    // Process files function - handles both direct selection and drag-drop
+    function processFiles(files, source) {
+            
+        if (!files || files.length === 0) {
+            return;
+        }
+        
+        // Show loading while processing
+        uploadLoading.removeClass('d-none');
+        uploadOptions.addClass('d-none');
+        
+        // If direct selection, clear previous files
+        if (source === 'direct') {
+            selectedFiles.clear();
+        }
+        
+        // Add each file with unique ID
+        Array.from(files).forEach(file => {
+            // Generate a unique ID for this file
+            const fileId = generateUniqueId();
+            selectedFiles.set(fileId, file);
+        });
+        
+        // Update UI
+        updateFilePreview();
+        uploadLoading.addClass('d-none');
+        
+        // Set modal title
+        $('#upload-modal-title').text(source === 'direct' ? 'Review Files' : 'Confirm Upload');
+        
+        // Show file preview
+        if (selectedFiles.size > 0) {
+            filePreview.removeClass('d-none');
+        }
+    }
+
+    // Handle dropped items globally (show modal after processing)
+    function handleDroppedItemsGlobally(items) {
+        
+        const allFiles = [];
+        const promises = [];
+        
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            
+            if (item.kind === 'file') {
+                const entry = item.webkitGetAsEntry();
+                
+                if (entry) {
+                    if (entry.isFile) {
+                        // Handle single file
+                        promises.push(new Promise((resolve) => {
+                            entry.file((file) => {
+                                allFiles.push(file);
+                                resolve();
+                            });
+                        }));
+                    } else if (entry.isDirectory) {
+                        // Handle directory
+                        promises.push(readDirectory(entry, entry.name, allFiles));
+                    }
+                }
+            }
+        }
+        
+        // Wait for all files to be processed
+        Promise.all(promises).then(() => {
+            
+            if (allFiles.length > 0) {
+                // Clear any existing files first
+                selectedFiles.clear();
+                
+                // Add each file with unique ID
+                allFiles.forEach(file => {
+                    const fileId = generateUniqueId();
+                    selectedFiles.set(fileId, file);
+                });
+                
+                // Show modal with files preserved and update preview
+                FileUploader.showUploadModal(true);
+                updateFilePreview();
+            } else {
+                showNotification('No files found in the dropped folder', 'warning');
+            }
+        }).catch((error) => {
+            console.error("[DEBUG] Error processing globally dropped items:", error);
+            showNotification('Error processing dropped items', 'error');
+        });
+    }
+    
+    // Process files globally (show modal after processing)
+    function processFilesGlobally(files) {
+        
+        if (!files || files.length === 0) {
+            return;
+        }
+        
+        // Clear any existing files first
+        selectedFiles.clear();
+        
+        // Add each file with unique ID
+        Array.from(files).forEach(file => {
+            const fileId = generateUniqueId();
+            selectedFiles.set(fileId, file);
+        });
+        
+        // Show modal with files preserved and update preview
+        FileUploader.showUploadModal(true);
+        updateFilePreview();
+    }
+
+    // Handle dropped items (files and folders) using DataTransferItem API
+    function handleDroppedItems(items) {
+        
+        const allFiles = [];
+        const promises = [];
+        
+        // Show loading indicator
+        uploadLoading.removeClass('d-none');
+        uploadOptions.addClass('d-none');
+        
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            
+            if (item.kind === 'file') {
+                const entry = item.webkitGetAsEntry();
+                
+                if (entry) {
+                    if (entry.isFile) {
+                        // Handle single file
+                        promises.push(new Promise((resolve) => {
+                            entry.file((file) => {
+                                allFiles.push(file);
+                                resolve();
+                            });
+                        }));
+                    } else if (entry.isDirectory) {
+                        // Handle directory
+                        promises.push(readDirectory(entry, entry.name, allFiles));
+                    }
+                }
+            }
+        }
+        
+        // Wait for all files to be processed
+        Promise.all(promises).then(() => {
+            
+            if (allFiles.length > 0) {
+                // Hide loading and process files
+                uploadLoading.addClass('d-none');
+                processFiles(allFiles, 'dragdrop');
+            } else {
+                uploadLoading.addClass('d-none');
+                uploadOptions.removeClass('d-none');
+                showNotification('No files found in the dropped folder', 'warning');
+            }
+        }).catch((error) => {
+            uploadLoading.addClass('d-none');
+            uploadOptions.removeClass('d-none');
+            showNotification('Error processing dropped items', 'error');
+        });
+    }
+
+    // Recursively read directory contents
+    function readDirectory(directoryEntry, basePath, allFiles) {
+        return new Promise((resolve, reject) => {
+            const reader = directoryEntry.createReader();
+            
+            function readEntries() {
+                reader.readEntries((entries) => {
+                    if (entries.length === 0) {
+                        // No more entries
+                        resolve();
+                        return;
+                    }
+                    
+                    const promises = [];
+                    
+                    entries.forEach((entry, index) => {
+                        
+                        if (entry.isFile) {
+                            // Handle file
+                            promises.push(new Promise((fileResolve) => {
+                                entry.file((file) => {
+                                    // Construct proper relative path using the base path and entry's full path
+                                    const fullPath = entry.fullPath.substring(1); // Remove leading slash
+                                            
+                                    // The relative path should be the full path from the dropped root
+                                    const relativePath = fullPath;
+                                    
+                                    // Create a new File object with the correct webkitRelativePath
+                                    const fileWithPath = new File([file], file.name, {
+                                        type: file.type,
+                                        lastModified: file.lastModified
+                                    });
+                                    
+                                    // Manually set the webkitRelativePath property
+                                    Object.defineProperty(fileWithPath, 'webkitRelativePath', {
+                                        value: relativePath,
+                                        writable: false,
+                                        configurable: false
+                                    });
+                                    
+                                    allFiles.push(fileWithPath);
+                                    fileResolve();
+                                });
+                            }));
+                        } else if (entry.isDirectory) {
+                            // Handle subdirectory
+                            promises.push(readDirectory(entry, basePath, allFiles));
+                        }
+                    });
+                    
+                    Promise.all(promises).then(() => {
+                        // Continue reading more entries (directories can have many entries)
+                        readEntries();
+                    }).catch(reject);
+                }, reject);
+            }
+            
+            readEntries();
+        });
+    }
+
+    // Handle direct file selection
+    fileInput.off('change').on('change', function() {   
+        if (this.files && this.files.length > 0) {
+            processFiles(this.files, 'direct');
+        }
+    });
+
+    folderInput.off('change').on('change', function() {
+        if (this.files && this.files.length > 0) {
+            processFiles(this.files, 'direct');
+        }
+    });
+
+    // Setup button click handlers
+    $('.upload-trigger').off('click').on('click', function(e) {
+        e.preventDefault();
+        fileInput.val('').trigger('click');
+    });
+
+    $('.upload-folder-trigger').off('click').on('click', function(e) {
+        e.preventDefault();
+        folderInput.val('').trigger('click');
+    });
+
+    // Handle remove file button clicks
+    $(document).off('click', '.remove-file').on('click', '.remove-file', function() {
+        const fileId = $(this).data('file-id');
+        selectedFiles.delete(fileId);
+        updateFilePreview();
+    });
+
+    // Clear all files
+    $('#clear-all').off('click').on('click', function() {
+        selectedFiles.clear();
+        updateFilePreview();
+        fileInput.val('');
+        folderInput.val('');
+    });
+
+    // Global drag and drop setup - allow dropping anywhere on the page
+    // Prevent default behavior for all drag events on the entire document
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        document.addEventListener(eventName, preventDefaults, false);
+    });
+
+    // Global drag enter - detect when files are being dragged over the page
+    document.addEventListener('dragenter', function(e) {
+        dragCounter++;
+        
+        // Check if we're dragging files (not just text or other elements)
+        if (e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.includes('Files')) {
+            isDraggingFiles = true;
+            
+            // Add global drag overlay/indication
+            if (!$('#global-drag-overlay').length) {
+                $('body').append(`
+                    <div id="global-drag-overlay" class="global-drag-overlay">
+                        <div class="global-drag-overlay-message">
+                            <i class="bi bi-cloud-upload-fill"></i>
+                            Drop files anywhere to upload
+                        </div>
+                    </div>
+                `);
+            }
+        }
+    }, false);
+
+    // Global drag over
+    document.addEventListener('dragover', function(e) {
+        if (isDraggingFiles) {
+            e.dataTransfer.dropEffect = 'copy';
+        }
+    }, false);
+
+    // Global drag leave
+    document.addEventListener('dragleave', function(e) {
+        dragCounter--;
+        
+        // Only remove overlay when we've left the entire document
+        if (dragCounter === 0) {
+            isDraggingFiles = false;
+            $('#global-drag-overlay').remove();
+        }
+    }, false);
+
+    // Global drop handler - works anywhere on the page
+    document.addEventListener('drop', function(e) {
+        dragCounter = 0;
+        isDraggingFiles = false;
+        $('#global-drag-overlay').remove();
+        
+        // Check if files were dropped
+        if (e.dataTransfer && (e.dataTransfer.files.length > 0 || e.dataTransfer.items.length > 0)) {
+            
+            // Process the dropped files first, then show modal
+            if (e.dataTransfer.items) {
+                handleDroppedItemsGlobally(e.dataTransfer.items);
+            } else {
+                const droppedFiles = e.dataTransfer.files;
+                if (droppedFiles && droppedFiles.length > 0) {
+                    processFilesGlobally(droppedFiles);
+                }
+            }
+        }
+    }, false);
+
+    // Specific dropzone handling (for when modal is already open)
+    // Highlight dropzone on drag when modal is visible
+    dropzone[0].addEventListener('dragenter', function(e) {
+        if ($('#upload-modal').hasClass('show')) {
+            dropzone.addClass('drag-active');
+            dropzoneMessage.addClass('opacity-75');
+        }
+    }, false);
+    
+    dropzone[0].addEventListener('dragover', function(e) {
+        if ($('#upload-modal').hasClass('show')) {
+            dropzone.addClass('drag-active');
+            dropzoneMessage.addClass('opacity-75');
+        }
+    }, false);
+    
+    // Remove dropzone highlight
+    dropzone[0].addEventListener('dragleave', function(e) {
+        if ($('#upload-modal').hasClass('show')) {
+            dropzone.removeClass('drag-active');
+            dropzoneMessage.removeClass('opacity-75');
+        }
+    }, false);
+    
+    // Handle file drop on dropzone (when modal is open)
+    dropzone[0].addEventListener('drop', function(e) {
+        if ($('#upload-modal').hasClass('show')) {
+            dropzone.removeClass('drag-active');
+            dropzoneMessage.removeClass('opacity-75');
+            
+            // Use DataTransferItem API for better folder support
+            if (e.dataTransfer.items) {
+                handleDroppedItems(e.dataTransfer.items);
+            } else {
+                // Fallback for older browsers
+                const droppedFiles = e.dataTransfer.files;
+                if (droppedFiles && droppedFiles.length > 0) {
+                    processFiles(droppedFiles, 'dragdrop');
+                }
+            }
+        }
+    }, false);
+
+    // Reset modal when closed
+    uploadModal.off('hidden.bs.modal').on('hidden.bs.modal', function() {
+        selectedFiles.clear();
+        fileInput.val('');
+        folderInput.val('');
+        filePreview.addClass('d-none');
+        uploadOptions.removeClass('d-none');
+        uploadLoading.addClass('d-none');
+        $('#upload-modal-title').text('Upload Files');
+        
+        // Clean up any lingering global drag overlay
+        $('#global-drag-overlay').remove();
+        dragCounter = 0;
+        isDraggingFiles = false;
+    });
+
+    // Handle upload button click
+    $('#start-upload').off('click').on('click', function() {
+        if (selectedFiles.size > 0) {
+            const filesToUpload = Array.from(selectedFiles.values());
+            const modal = bootstrap.Modal.getInstance(uploadModal[0]);
+            if (modal) {
+                modal.hide();
+                // Start upload after modal is hidden
+                setTimeout(() => {
+                    uploadFiles(filesToUpload);
+                }, 300);
+            } else {
+                uploadFiles(filesToUpload);
+            }
+        }
+    });
+
+}
+
+// Export FileUploader object
+window.FileUploader = {
+    init: function() {
+        // Initialize only once
+        if (!window.uploaderInitialized) {
+            initializeUploader();
+            window.uploaderInitialized = true;
+        }
+    },
+    showUploadModal: function(preserveFiles = false) {
+        // Reset state (but preserve files if requested)
+        if (!preserveFiles) {
+            selectedFiles.clear();
+        }
+        
+        $('#file-upload-input, #folder-upload-input').val('');
+        
+        /*Show appropriate sections based on whether we have files*/
+        if (selectedFiles.size > 0) {
+            $('#upload-options').addClass('d-none');
+            $('#file-preview').removeClass('d-none');
+            $('#upload-modal-title').text('Review Files');
+        } else {
+            $('#upload-options').removeClass('d-none');
+            $('#file-preview').addClass('d-none');
+            $('#upload-modal-title').text('Upload Files');
+        }
+        
+        $('#upload-loading').addClass('d-none');
+        
+        // Show modal
+        const modal = new bootstrap.Modal('#upload-modal');
+        modal.show();
+    }
+};
+
+// Initialize when document is ready
+$(document).ready(function() {
+    FileUploader.init();
+    
+    // Fix for accessibility
+    $('#upload-modal').on('hide.bs.modal', function() {
+        if (document.activeElement) {
+            document.activeElement.blur();
+        }
+    });
+    
+    // Make sure cancel button works
+    $('.cancel-upload-btn').on('click', function() {
+        $(this).blur();
+        const modal = bootstrap.Modal.getInstance($('#upload-modal')[0]);
+        if (modal) {
+            setTimeout(() => {
+                modal.hide();
+            }, 50);
+        }
+    });
+}); 

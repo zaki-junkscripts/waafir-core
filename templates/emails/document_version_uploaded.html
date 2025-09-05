@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Document Version Uploaded</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: {{ theme.colors.gray_text }};
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background-color: {{ theme.colors.gray_lighter }};
+            padding: 20px;
+            text-align: center;
+            border-radius: 5px 5px 0 0;
+        }
+        .content {
+            padding: 20px;
+            background-color: {{ theme.colors.white }};
+            border-left: 1px solid {{ theme.colors.border }};
+            border-right: 1px solid {{ theme.colors.border }};
+        }
+        .footer {
+            background-color: {{ theme.colors.gray_lighter }};
+            padding: 20px;
+            text-align: center;
+            font-size: 14px;
+            color: {{ theme.colors.gray_light }};
+            border-radius: 0 0 5px 5px;
+        }
+        .button {
+            display: inline-block;
+            background-color: {{ theme.colors.primary }};
+            color: {{ theme.colors.white }} !important;
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            margin: 20px 0;
+        }
+        h1 {
+            color: {{ theme.colors.primary }};
+            margin-top: 0;
+        }
+        .info-box {
+            background-color: {{ theme.colors.gray_lighter }};
+            border-left: 4px solid {{ theme.colors.primary }};
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .info-table th, .info-table td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid {{ theme.colors.border }};
+        }
+        .info-table th {
+            background-color: {{ theme.colors.gray_lighter }};
+            font-weight: bold;
+            width: 40%;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header" style="padding: 40px 30px; background-color: {{ theme.colors.primary }}; text-align: center;">
+            <h1 style="color: {{ theme.colors.white }}; margin: 0; font-size: 24px;">Waafir</h1>
+        </div>
+        <div class="content">
+            <h2 style="color: {{ theme.colors.primary }}; margin-bottom: 20px; font-size: 20px;">New Document Version Available</h2>
+            <p>Hello {{ request.requested_by.get_full_name }},</p>
+            
+            <p>A new version of the document you requested has been uploaded to the transaction dataroom.</p>
+            
+            <div class="info-box">
+                <h3>Document Details</h3>
+                <table class="info-table">
+                    <tr>
+                        <th>Document Name:</th>
+                        <td>{{ document.document_name }}</td>
+                    </tr>
+                    <tr>
+                        <th>New Version:</th>
+                        <td>{{ version.version_number }}</td>
+                    </tr>
+                    <tr>
+                        <th>Uploaded By:</th>
+                        <td>{{ version.uploaded_by.get_full_name }}</td>
+                    </tr>
+                    <tr>
+                        <th>Upload Date:</th>
+                        <td>{{ version.upload_timestamp|date:"F j, Y" }}</td>
+                    </tr>
+                    {% if version.change_description %}
+                    <tr>
+                        <th>Change Description:</th>
+                        <td>{{ version.change_description }}</td>
+                    </tr>
+                    {% endif %}
+                </table>
+            </div>
+            
+            <p>You can access this new version directly from the transaction page.</p>
+            
+            <center>
+                <a href="{{ url }}" class="button">View Transaction</a>
+            </center>
+            
+            <p>Thank you for using our platform.</p>
+            
+            <p>Best regards,<br>
+            The Waafir Team</p>
+        </div>
+        <div class="footer">
+            <p>This is an automated message. Please do not reply to this email.</p>
+            <p>&copy; {{ now.year }} Waafir. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+</html> 

@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}My Transactions | Waafir{% endblock %}
+
+{% block content %}
+<div class="container-xl">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0">My Transactions</h1>
+            <p class="text-muted">View all transactions shared with you</p>
+        </div>
+        <div>
+            <a href="{% url 'investor-transaction-dashboard' %}" class="btn btn-outline-primary">
+                <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Transactions List -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            {% if transactions %}
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Company</th>
+                            <th>Transaction Type</th>
+                            <th>Target Size</th>
+                            <th>Closing Date</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in transactions %}
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
+                                        <i class="bi bi-building" style="font-size: 18px;"></i>
+                                    </div>
+                                    <div>
+                                        <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="fw-medium text-decoration-none">
+                                            {{ transaction.startup.company_name }}
+                                        </a>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                {% if transaction.transaction_type == 'OTHER' %}
+                                    {{ transaction.custom_transaction_type }}
+                                {% else %}
+                                    {{ transaction.get_transaction_type_display }}
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="fw-medium">{{ transaction.currency }} {{ transaction.target_size }}</span>
+                            </td>
+                            <td>{{ transaction.target_closing_date|date:"M d, Y" }}</td>
+                            <td>
+                                <span class="badge {% if transaction.status == 'ACTIVE' %}bg-primary{% elif transaction.status == 'CLOSED' %}bg-success{% else %}bg-secondary{% endif %} rounded-pill px-3 py-2">
+                                    {{ transaction.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="btn btn-sm btn-primary">
+                                    <i class="bi bi-eye me-1"></i> View
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <img src="{% static 'assets/images/illustrations/empty-folder.svg' %}" alt="No transactions" style="max-width: 200px;">
+                <h5 class="mt-4">No Transactions Available</h5>
+                <p class="text-muted">You haven't been invited to any transactions yet.</p>
+                <a href="{% url 'investor-transaction-dashboard' %}" class="btn btn-primary mt-2">
+                    <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %} 

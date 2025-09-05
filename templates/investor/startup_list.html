@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} | Waafir{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page header -->
+    <div class="row mb-4">
+        <div class="col">
+            <h2 class="page-title">Startup Portfolio</h2>
+            <p class="text-muted">View all startups that have invited you to their transactions</p>
+        </div>
+    </div>
+
+    <!-- Startups List -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">My Startups</h5>
+                </div>
+                <div class="card-body">
+                    {% if startups %}
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Company Name</th>
+                                        <th>Business Stage</th>
+                                        <th>Founded</th>
+                                        <th>Team Size</th>
+                                        <th>Countries</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for startup in startups %}
+                                    <tr>
+                                        <td><strong>{{ startup.company_name }}</strong></td>
+                                        <td>{{ startup.get_business_segment_display }}</td>
+                                        <td>{{ startup.founded_date|date:"M d, Y" }}</td>
+                                        <td>{{ startup.team_size }}</td>
+                                        <td>{{ startup.countries_operated }}</td>
+                                        <td>
+                                            <a href="{% url 'investor-startup-performance' pk=startup.id %}" class="btn btn-sm btn-primary">
+                                                <i class="mdi mdi-chart-bar"></i> View Performance
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center p-5">
+                            <img src="{% static 'assets/images/illustrations/empty-state.svg' %}" alt="No startups" class="img-fluid" style="max-height: 200px;">
+                            <h4 class="mt-4">No Startups Found</h4>
+                            <p class="text-muted">
+                                You haven't been invited to any transactions yet. Once startups invite you to their transactions, 
+                                they will appear here.
+                            </p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

@@ -1,0 +1,23 @@
+New Investment Commitment
+
+Dear {{ transaction.owner.first_name }},
+
+You have received a new investment commitment for your transaction.
+
+Commitment Details:
+* Transaction: {{ transaction.startup.company_name }}
+* Investor: {{ investor.company_name }}
+* Amount: {{ currency }} {{ amount }}
+* Commitment Date: {{ commitment_date|date:"F d, Y" }}
+{% if notes %}* Notes: {{ notes }}{% endif %}
+
+You can review this commitment in your transaction dashboard.
+
+View Transaction: {{ url }}
+
+Thank you,
+The Waafir Team
+
+---
+This is an automated message, please do not reply directly to this email.
+© {% now "Y" %} Waafir. All rights reserved. 

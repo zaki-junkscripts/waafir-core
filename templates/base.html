@@ -7,13 +7,19 @@
 	<!-- Required meta tags -->
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
+	{% csrf_token %}
 	<!--favicon-->
 	<link rel="icon" href="{% static 'assets/images/favicon-32x32.png' %}" type="image/png" />
+	
+	<!-- Bootstrap Icons and critical CSS fixes -->
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+	
 	<!--plugins-->
-	<link href="{% static 'assets/plugins/simplebar/css/simplebar.css' %}" rel="stylesheet" />
 	<link href="{% static 'assets/plugins/simplebar/css/simplebar.css' %}" rel="stylesheet" />
 	<link href="{% static 'assets/plugins/perfect-scrollbar/css/perfect-scrollbar.css' %}" rel="stylesheet" />
 	<link href="{% static 'assets/plugins/metismenu/css/metisMenu.min.css' %}" rel="stylesheet" />
+	<!-- Lobibox Notifications -->
+	<link href="{% static 'assets/plugins/notifications/css/lobibox.min.css' %}" rel="stylesheet" />
 	<!-- loader-->
 	<link href="{% static 'assets/css/pace.min.css' %}" rel="stylesheet" />
 	<script src="{% static 'assets/js/pace.min.js' %}"></script>
@@ -22,18 +28,53 @@
 	<link href="{% static 'assets/css/bootstrap-extended.css' %}" rel="stylesheet">
 	<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
 	<link href="{% static 'assets/css/app.css' %}" rel="stylesheet">
-	<link href="{% static 'assets/css/icons.css' %}" rel="stylesheet">
+	<link href="{% static 'assets/css/icons.css' %}?v=1.0.1" rel="stylesheet">
 	<!-- Theme Style CSS -->
 	<link rel="stylesheet" href="{% static 'assets/css/dark-theme.css' %}" />
 	<link rel="stylesheet" href="{% static 'assets/css/semi-dark.css' %}" />
 	<link rel="stylesheet" href="{% static 'assets/css/header-colors.css' %}" />
-	<title>{% block title %}My Django Project{% endblock %}</title>
+
+	<!-- Custom CSS -->
+	<link rel="stylesheet" href="{% static 'assets/css/transactions.css' %}" />
+	<link rel="stylesheet" href="{% static 'assets/css/custom.css' %}" />
+	
+	<script src="{% static 'assets/js/jquery.min.js' %}"></script>
+	
+	<!-- PDF.js - Load as modules in the correct order -->
+	<script src="{% static 'pdfjs/build/pdf.mjs' %}" type="module"></script>
+	<script src="{% static 'pdfjs/build/pdf.worker.mjs' %}" type="module"></script>
+	<!-- Wait for PDF.js to load before initializing -->
+	<script type="module">
+		import * as pdfjsLib from "{% static 'pdfjs/build/pdf.mjs' %}";
+		window.pdfjsLib = pdfjsLib;
+		pdfjsLib.GlobalWorkerOptions.workerSrc = "{% static 'pdfjs/build/pdf.worker.mjs' %}";
+	</script>
+	<script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
+	<script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+
+	{% block extra_head %}{% endblock %}
+	<title>{% block title %}Waafir{% endblock %}</title>
 </head>
 
 <body>
 	<!--wrapper-->
 	<div class="wrapper">
-        {% include 'partials/header.html' %}
+        <!-- Global Toast Container -->
+        <div style="position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; width: auto;">
+            <div id="notification-toast" class="toast border-0 shadow-lg position-relative" role="alert" aria-live="assertive" aria-atomic="true">
+                <button type="button" class="btn-close position-absolute top-0 end-0 m-2" data-bs-dismiss="toast" aria-label="Close"></button>
+                <div class="d-flex align-items-center">
+                    <div class="toast-body" style="padding: 0.9rem;">
+                        <i class="bi bi-exclamation-circle text-danger me-2"></i>
+                        <span id="toast-message"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <header>
+            {% include 'partials/header.html' %}
+        </header>
         {% include 'partials/left-menu.html' %}
         <div class="page-wrapper">
             <div class="page-content">
@@ -46,16 +87,72 @@
        
     </div>    
 	<!--end switcher-->
-	<!-- Bootstrap JS -->
+	
+	<!-- Core JavaScript -->
 	<script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
-	<!--plugins-->
-	<script src="{% static 'assets/js/jquery.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/simplebar/js/simplebar.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/metismenu/js/metisMenu.min.js' %}"></script>
 	<script src="{% static 'assets/plugins/perfect-scrollbar/js/perfect-scrollbar.js' %}"></script>
+	<!-- Lobibox Notifications -->
+	<script src="{% static 'assets/plugins/notifications/js/lobibox.min.js' %}"></script>
+	<script src="{% static 'assets/plugins/notifications/js/notifications.min.js' %}"></script>
+	
+	<!-- Initialize MetisMenu -->
+	<script>
+		$(document).ready(function() {
+			// Initialize MetisMenu
+			$("#menu").metisMenu({
+				toggle: true,
+				triggerElement: '.has-arrow',
+				parentTrigger: 'li',
+				subMenu: 'ul'
+			});
+			
+			// Set active menu items based on current URL
+			var currentUrl = window.location.pathname;
+			$("#menu li a").each(function() {
+				if ($(this).attr('href') === currentUrl) {
+					$(this).addClass('mm-active');
+					$(this).closest('li').addClass('mm-active');
+					$(this).closest('ul').addClass('mm-show');
+				}
+			});
+		});
+	</script>
+	
 	<!--app JS-->
 	<script src="{% static 'assets/js/app.js' %}"></script>
-    {% include 'partials/footer.html' %}
+	<script src="{% static 'assets/js/base-ui.js' %}"></script>
 
+    {% block extra_js %}{% endblock %}
+    {% include 'partials/footer.html' %}
+    {% include "includes/toasts.html" %}
+
+    <!-- Icon Fallback Script (Simplified) -->
+    <script>
+        // Check and fix Bootstrap Icons if they fail to load properly
+        document.addEventListener('DOMContentLoaded', function() {
+            // Check if icons are rendering by testing a sample icon
+            setTimeout(function() {
+                var testIcon = document.createElement('i');
+                testIcon.className = 'bi bi-folder-fill';
+                testIcon.style.cssText = 'position:absolute;visibility:hidden;';
+                document.body.appendChild(testIcon);
+                
+                var iconWidth = testIcon.offsetWidth;
+                document.body.removeChild(testIcon);
+                
+                // If icon isn't rendering correctly, reload the icon font
+                if (iconWidth === 0) {
+                    // Force reload the icon font with cache busting
+                    var link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = 'https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css?v=' + 
+                                new Date().getTime();
+                    document.head.appendChild(link);
+                }
+            }, 300);
+        });
+    </script>
 </body>
 </html>

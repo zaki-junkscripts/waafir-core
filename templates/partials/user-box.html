@@ -1,0 +1,64 @@
+{% load static %}
+<div class="user-box dropdown">
+    <a class="d-flex align-items-center nav-link dropdown-toggle dropdown-toggle-nocaret" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <img src="{{ request.user.get_profile_picture_url }}" class="user-img" alt="user avatar">
+        <div class="user-info ps-3">
+            <p class="user-name mb-0">{{ request.user.get_full_name }}</p>
+            <p class="designattion mb-0">{{ request.user.email }}</p>
+        </div>
+    </a>
+    <ul class="dropdown-menu dropdown-menu-end">
+        {% if active_business_profile and active_business_profile.role == 'owner' %}
+        <li><a class="dropdown-item" href="{% url 'profile_view' %}"><i class="bx bx-building"></i><span>Business Profile</span></a>
+        </li>
+        <li><a class="dropdown-item" href="{% url 'update_profile' %}"><i class="bx bx-cog"></i><span>Settings</span></a>
+        </li>
+        {% endif %}
+        <li><a class="dropdown-item" href="{% url 'user_profile_view' %}"><i class="bx bx-user"></i><span>My Profile</span></a>
+        </li>
+        <li>
+            <div class="dropdown-divider mb-0"></div>
+        </li>
+        <li>
+            <form id="logout-form" method="post" action="{% url 'logout' %}" class="d-none">
+                {% csrf_token %}
+            </form>
+            <a class="dropdown-item" href="javascript:;" onclick="handleLogout(event)"><i class='bx bx-log-out-circle'></i><span>Logout</span></a>
+        </li>
+    </ul>
+</div>
+
+<script>
+function handleLogout(event) {
+    event.preventDefault();
+    
+    // Get the form
+    const form = document.getElementById('logout-form');
+    
+    // Get the current CSRF token
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    // Submit the form
+    fetch(form.action, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrfToken,
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (response.ok) {
+            window.location.href = '{% url "login" %}';
+        } else {
+            // If there's an error, refresh the page to get a new CSRF token
+            window.location.reload();
+        }
+    })
+    .catch(error => {
+        console.error('Logout error:', error);
+        // On error, refresh the page to get a new CSRF token
+        window.location.reload();
+    });
+}
+</script> 

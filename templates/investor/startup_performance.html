@@ -1,0 +1,567 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} | Waafir{% endblock %}
+
+{% block extra_head %}
+<style>
+    .chart-container {
+        position: relative;
+        height: 250px;
+        width: 100%;
+    }
+    .chart-placeholder {
+        display: flex;
+        height: 100%;
+        justify-content: center;
+        align-items: center;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+    }
+    .chart-loading {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        color: #6c757d;
+    }
+    .chart-loading i {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+    }
+    .demographic-chart-container {
+        width: 100%;
+        height: auto;
+        overflow-x: auto;
+        margin-bottom: 0.5rem;
+    }
+    .nav-tabs .nav-link {
+        color: #495057;
+        border: 1px solid transparent;
+    }
+    .nav-tabs .nav-link.active {
+        color: #007bff;
+        background-color: #fff;
+        border-color: #dee2e6 #dee2e6 #fff;
+    }
+    .plotly-graph-div {
+        width: 100% !important;
+        height: 800px !important;
+    }
+    
+    /* Optimize card spacing */
+    .card-body {
+        padding: 1rem;
+    }
+    
+    .card-header {
+        padding: 0.75rem 1rem;
+    }
+    
+    /* Reduce spacing between chart elements */
+    .alert {
+        margin-bottom: 0.75rem;
+    }
+    
+    /* Optimize tab spacing */
+    .nav-tabs {
+        margin-bottom: 0.75rem;
+    }
+</style>
+<!-- Plotly.js for demographic charts -->
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page header -->
+    <div class="row mb-3">
+        <div class="col">
+            <div class="d-flex justify-content-between">
+                <div>
+                    <h2 class="page-title">{{ startup.company_name }} Performance</h2>
+                    <p class="text-muted">Detailed performance metrics and analytics</p>
+                </div>
+                <div>
+                    <a href="{% url 'investor-startups' %}" class="btn btn-outline-primary">
+                        <i class="mdi mdi-arrow-left"></i> Back to Startups
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Company Overview -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Company Overview</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <div style="width: 100px; height: 100px; background-color: #f5f5f5; border-radius: 50%; display: flex; justify-content: center; align-items: center; margin: 0 auto;">
+                                    <span style="font-size: 2.5rem; color: #6c757d;">{{ startup.company_name|first }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-9">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p><strong>Company Name:</strong> {{ startup.company_name }}</p>
+                                    <p><strong>Business Stage:</strong> {{ startup.get_business_segment_display }}</p>
+                                    <p><strong>Founded:</strong> {{ startup.founded_date|date:"M d, Y" }}</p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p><strong>Team Size:</strong> {{ startup.team_size }}</p>
+                                    <p><strong>Countries Operated:</strong> {{ startup.countries_operated }}</p>
+                                    <p><strong>Website:</strong> <a href="{{ startup.website }}" target="_blank">{{ startup.website }}</a></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- Demographic Analysis Charts -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Borrower Demographics Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if demographic_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ demographic_error }}
+                        </div>
+                    {% else %}
+                        <!-- Demographic Charts Tabs -->
+                        <ul class="nav nav-tabs" id="demographicTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="pie-tab" data-bs-toggle="tab" data-bs-target="#pie-charts" type="button" role="tab" aria-controls="pie-charts" aria-selected="true">
+                                    <i class="mdi mdi-chart-pie"></i> Distribution Analysis
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="bar-tab" data-bs-toggle="tab" data-bs-target="#bar-charts" type="button" role="tab" aria-controls="bar-charts" aria-selected="false">
+                                    <i class="mdi mdi-chart-bar"></i> Statistical Overview
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="geo-tab" data-bs-toggle="tab" data-bs-target="#geo-charts" type="button" role="tab" aria-controls="geo-charts" aria-selected="false">
+                                    <i class="mdi mdi-map-marker"></i> Geographic Distribution
+                                </button>
+                            </li>
+                        </ul>
+                        
+                        <div class="tab-content mt-2" id="demographicTabContent">
+                            <!-- Pie Charts Tab -->
+                            <div class="tab-pane fade show active" id="pie-charts" role="tabpanel" aria-labelledby="pie-tab">
+                                {% if demographic_pie_chart %}
+                                    <div class="demographic-chart-container">
+                                        {{ demographic_pie_chart|safe }}
+                                    </div>
+                                {% else %}
+                                    <div class="alert alert-info">
+                                        No demographic distribution data available for this startup.
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <!-- Bar Charts Tab -->
+                            <div class="tab-pane fade" id="bar-charts" role="tabpanel" aria-labelledby="bar-tab">
+                                {% if demographic_bar_chart %}
+                                    <div class="demographic-chart-container">
+                                        {{ demographic_bar_chart|safe }}
+                                    </div>
+                                {% else %}
+                                    <div class="alert alert-info">
+                                        No demographic statistical data available for this startup.
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <!-- Geographic Charts Tab -->
+                            <div class="tab-pane fade" id="geo-charts" role="tabpanel" aria-labelledby="geo-tab">
+                                {% if geographic_error %}
+                                    <div class="alert alert-warning">
+                                        <strong>Warning:</strong> {{ geographic_error }}
+                                    </div>
+                                {% elif geographic_chart %}
+                                    <div class="demographic-chart-container">
+                                        {{ geographic_chart|safe }}
+                                    </div>
+                                    <div class="mt-2">
+                                        <p class="text-muted">
+                                            <i class="mdi mdi-information"></i>
+                                            <strong>Geographic insights:</strong> This visualization shows the distribution of borrowers across different countries and urban vs rural areas, helping understand market penetration and geographic risk concentration.
+                                        </p>
+                                    </div>
+                                {% else %}
+                                    <div class="alert alert-info">
+                                        No geographic distribution data available for this startup.
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pricing Trends Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Pricing & Loan Trends Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if pricing_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ pricing_error }}
+                        </div>
+                    {% elif pricing_trends_chart %}
+                        <div class="demographic-chart-container">
+                            {{ pricing_trends_chart|safe }}
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No pricing trends data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loan Status Evolution -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Loan Status Evolution</h5>
+                </div>
+                <div class="card-body">
+                    {% if loan_status_error %}
+                        <div class="alert alert-warning">{{ loan_status_error }}</div>
+                    {% else %}
+                        <div class="demographic-chart-container mb-3">
+                            {{ loan_status_chart|safe }}
+                        </div>
+                        <div class="demographic-chart-container">
+                            {{ loan_status_pct_chart|safe }}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vintage Curves Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Vintage Curves Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if vintage_curves_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ vintage_curves_error }}
+                        </div>
+                    {% elif vintage_curves_chart %}
+                        <div class="demographic-chart-container mb-3">
+                            {{ vintage_curves_chart|safe }}
+                        </div>
+                        <div class="mt-2 mb-3">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Analysis insights:</strong> This chart shows how different loan vintages (quarters) perform over time in terms of cumulative default rates. Each line represents loans originated in a specific quarter, tracking their default rate as they age.
+                            </p>
+                        </div>
+                        
+                        <!-- Vintage Performance Analysis -->
+                        {% if vintage_performance_error %}
+                            <div class="alert alert-warning">
+                                <strong>Warning:</strong> {{ vintage_performance_error }}
+                            </div>
+                        {% elif vintage_performance_chart %}
+                            <div class="demographic-chart-container">
+                                {{ vintage_performance_chart|safe }}
+                            </div>
+                            <div class="mt-2">
+                                <p class="text-muted">
+                                    <i class="mdi mdi-information"></i>
+                                    <strong>Performance insights:</strong> This comprehensive analysis shows default rates, paid-off rates, total loan volumes, and product performance by vintage quarter, providing a complete view of portfolio health and trends.
+                                </p>
+                            </div>
+                        {% else %}
+                            <div class="alert alert-info">
+                                No vintage performance data available for this startup.
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="alert alert-info">
+                            No vintage curves data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pricing Comparison Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Pricing Comparison Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if pricing_comparison_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ pricing_comparison_error }}
+                        </div>
+                    {% elif pricing_comparison_chart %}
+                        <div class="demographic-chart-container">
+                            {{ pricing_comparison_chart|safe }}
+                        </div>
+                        <div class="mt-2">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Pricing insights:</strong> This analysis shows how interest rates vary across different customer segments, product types, and loan grades, helping identify pricing patterns and opportunities for optimization.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No pricing comparison data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Risk Comparison Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Risk Comparison Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if risk_comparison_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ risk_comparison_error }}
+                        </div>
+                    {% elif risk_comparison_chart %}
+                        <div class="demographic-chart-container">
+                            {{ risk_comparison_chart|safe }}
+                        </div>
+                        <div class="mt-2">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Risk insights:</strong> This analysis shows portfolio performance across different segments, highlighting active rates at 30+, 60+, and 90+ days to identify risk patterns and portfolio health.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No risk comparison data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Default Rate Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Default Rate Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if default_rate_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ default_rate_error }}
+                        </div>
+                    {% elif default_rate_chart %}
+                        <div class="demographic-chart-container">
+                            {{ default_rate_chart|safe }}
+                        </div>
+                        <div class="text-muted">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Default insights:</strong> This analysis shows default rates across different customer segments, helping identify high-risk groups and inform credit policy decisions.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No default rate analysis data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Secured vs Unsecured Loans Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Secured vs Unsecured Loans Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if secured_vs_unsecured_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ secured_vs_unsecured_error }}
+                        </div>
+                    {% elif secured_vs_unsecured_chart %}
+                        <div class="demographic-chart-container">
+                            {{ secured_vs_unsecured_chart|safe }}
+                        </div>
+                        <div class="mt-2">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Security insights:</strong> This analysis compares the performance of secured vs unsecured loans, helping understand risk-return trade-offs and portfolio optimization opportunities.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No secured vs unsecured loans data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Collateral Effectiveness Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Collateral Effectiveness Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if collateral_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ collateral_error }}
+                        </div>
+                    {% elif collateral_chart %}
+                        <div class="demographic-chart-container">
+                            {{ collateral_chart|safe }}
+                        </div>
+                        <div class="mt-2">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>Collateral insights:</strong> This analysis examines how different collateral types affect default rates, LTV ratios, interest rates, and loan volumes, helping optimize collateral requirements and risk assessment.
+                            </p>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No collateral analysis data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LTV Analysis -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">LTV Ratio Analysis</h5>
+                </div>
+                <div class="card-body">
+                    {% if ltv_error %}
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> {{ ltv_error }}
+                        </div>
+                    {% elif ltv_chart %}
+                        <div class="demographic-chart-container">
+                            {{ ltv_chart|safe }}
+                        </div>
+                        <div class="mt-2">
+                            <p class="text-muted">
+                                <i class="mdi mdi-information"></i>
+                                <strong>LTV insights:</strong> This analysis shows how different loan-to-value ratio buckets correlate with default rates and loan volumes, helping assess risk exposure and optimize lending strategies.
+                            </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No LTV analysis data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transactions with this startup -->
+    <div class="row mt-2">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">Transactions</h5>
+                </div>
+                <div class="card-body">
+                    {% if transactions %}
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Type</th>
+                                        <th>Target Size</th>
+                                        <th>Currency</th>
+                                        <th>Target Closing Date</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for transaction in transactions %}
+                                    <tr>
+                                        <td>{{ transaction.get_transaction_type_display }}</td>
+                                        <td>{{ transaction.target_size }}</td>
+                                        <td>{{ transaction.currency }}</td>
+                                        <td>{{ transaction.target_closing_date|date:"M d, Y" }}</td>
+                                        <td>
+                                            <span class="badge bg-{% if transaction.status == 'ACTIVE' %}success{% elif transaction.status == 'ARCHIVED' %}warning{% else %}secondary{% endif %}">
+                                                {{ transaction.get_status_display }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="btn btn-sm btn-primary">
+                                                <i class="mdi mdi-eye"></i> View Details
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info">
+                            No active transactions found with this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+ 

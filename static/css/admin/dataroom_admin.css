@@ -1,0 +1,4 @@
+/* Hide fieldset with hidden class */
+fieldset.hidden {
+    display: none;
+} 

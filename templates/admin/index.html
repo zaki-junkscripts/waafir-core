@@ -1,0 +1,8 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block content %}
+{{ block.super }}
+
+{% include "admin/widgets/storage_dashboard.html" %}
+{% endblock %}

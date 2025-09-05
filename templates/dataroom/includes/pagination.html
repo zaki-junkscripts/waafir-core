@@ -1,0 +1,69 @@
+{% load static %}
+
+{% if is_paginated %}
+<div class="pagination-container">
+    <nav class="pagination" role="navigation" aria-label="pagination">
+        <ul class="pagination-list">
+            {% if page_obj.has_previous %}
+                <li>
+                    <a href="?page=1{% if request.GET.path %}&path={{ request.GET.path }}{% endif %}" 
+                       class="pagination-link pagination-nav" aria-label="First page"
+                       data-bs-toggle="tooltip" title="First page">
+                        <i class="bi bi-chevron-double-left"></i>
+                    </a>
+                </li>
+                <li>
+                    <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.path %}&path={{ request.GET.path }}{% endif %}" 
+                       class="pagination-link pagination-nav" aria-label="Previous page"
+                       data-bs-toggle="tooltip" title="Previous page">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                </li>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                    <li>
+                        <span class="pagination-link is-current" aria-current="page">{{ num }}</span>
+                    </li>
+                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <li>
+                        <a href="?page={{ num }}{% if request.GET.path %}&path={{ request.GET.path }}{% endif %}" 
+                           class="pagination-link">{{ num }}</a>
+                    </li>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+                <li>
+                    <a href="?page={{ page_obj.next_page_number }}{% if request.GET.path %}&path={{ request.GET.path }}{% endif %}" 
+                       class="pagination-link pagination-nav" aria-label="Next page"
+                       data-bs-toggle="tooltip" title="Next page">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+                <li>
+                    <a href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.path %}&path={{ request.GET.path }}{% endif %}" 
+                       class="pagination-link pagination-nav" aria-label="Last page"
+                       data-bs-toggle="tooltip" title="Last page">
+                        <i class="bi bi-chevron-double-right"></i>
+                    </a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+    <div class="pagination-info">
+        {% with start=page_obj.start_index end=page_obj.end_index total=page_obj.paginator.count %}
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-primary">{{ total }} {% if total == 1 %}item{% else %}items{% endif %}</span>
+                <span class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                <span class="text-muted">•</span>
+                <span class="text-muted">Showing {{ start }} to {{ end }}</span>
+            </div>
+        {% endwith %}
+    </div>
+</div>
+
+<link rel="stylesheet" href="{% static 'assets/css/pagination.css' %}">
+<script src="{% static 'assets/js/pagination.js' %}"></script>
+{% endif %} 

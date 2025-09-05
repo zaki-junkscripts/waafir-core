@@ -1,0 +1,465 @@
+{% extends 'onboarding/base_onboarding.html' %}
+{% load static %}
+{% load document_filters %}
+{% load custom_filters %}
+
+{% block title %}KYC/AML Information - Waafir{% endblock %}
+
+{% block content %}
+<div class="onboarding-content">
+    <h4 class="mb-4">KYC/AML Information</h4>
+    
+    {% if is_update %}
+    <div class="alert alert-info mb-4">
+        <h5 class="alert-heading">Updating Your KYC/AML Information</h5>
+        <p>You're updating your existing KYC/AML information. Please review and make any necessary changes.</p>
+    </div>
+    {% else %}
+    <div class="alert alert-info mb-4">
+        <h5 class="alert-heading">Optional but Important</h5>
+        <p>While this step is optional to get started with Waafir, completing your KYC/AML information will unlock full platform functionality. Without this information, some features may be limited.</p>
+        <p>You can always come back and complete this later from your profile.</p>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Skip for Now</a>
+    </div>
+    {% endif %}
+
+    {% if errors %}
+    <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+        <h5 class="alert-heading">Please correct the following errors:</h5>
+        <ul class="mb-0">
+            {% for field, error in errors.items %}
+            <li>{{ error }}</li>
+            {% endfor %}
+        </ul>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endif %}
+
+    <form method="POST" enctype="multipart/form-data" class="kyc-form">
+        {% csrf_token %}
+        
+        <!-- Hidden fields for existing file URLs -->
+        {% if form_data.existing_registration_certificate %}
+        <input type="hidden" id="registration_certificate_url" value="{{ form_data.existing_registration_certificate }}">
+        {% endif %}
+        {% if form_data.existing_group_structure_file %}
+        <input type="hidden" id="group_structure_file_url" value="{{ form_data.existing_group_structure_file }}">
+        {% endif %}
+        {% if form_data.existing_shareholder_file %}
+        <input type="hidden" id="shareholder_file_url" value="{{ form_data.existing_shareholder_file }}">
+        {% endif %}
+        
+        <!-- Business Registration Information -->
+        <div class="section mb-4">
+            <h5 class="mb-3">Business Registration Information</h5>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Registration Country*</label>
+                    <input type="text" class="form-control {% if errors.registration_country_id %}is-invalid{% endif %}" 
+                           name="registration_country_id" value="{{ form_data.registration_country_id }}" required>
+                    {% if errors.registration_country_id %}
+                    <div class="invalid-feedback">{{ errors.registration_country_id }}</div>
+                    {% endif %}
+                </div>
+                
+                <div class="col-md-6">
+                    <label class="form-label">Registration Number*</label>
+                    <input type="text" class="form-control {% if errors.registration_number %}is-invalid{% endif %}" 
+                           name="registration_number" value="{{ form_data.registration_number }}" required>
+                    {% if errors.registration_number %}
+                    <div class="invalid-feedback">{{ errors.registration_number }}</div>
+                    {% endif %}
+                </div>
+                
+                <div class="col-12">
+                    <label class="form-label">Registered Address*</label>
+                    <textarea class="form-control {% if errors.registration_address %}is-invalid{% endif %}" 
+                              name="registration_address" rows="3" required>{{ form_data.registration_address }}</textarea>
+                    {% if errors.registration_address %}
+                    <div class="invalid-feedback">{{ errors.registration_address }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Registration Certificate / Certificate of Incorporation*</label>
+                    <div class="file-upload-wrapper">
+                        {% if form_data.registration_certificate_preview_url %}
+                        <div class="mb-3 p-3 border rounded bg-light">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="document-preview mb-2">
+                                        {% if form_data.registration_certificate_preview_url|lower|endswith:'.pdf' %}
+                                            <embed src="{{ form_data.registration_certificate_preview_url }}" type="application/pdf" style="width: 100%; height: 200px;">
+                                        {% else %}
+                                            <img src="{{ form_data.registration_certificate_preview_url }}" class="img-fluid img-thumbnail" alt="Registration Certificate Preview">
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-8">
+                                    <h6>Current Registration Certificate</h6>
+                                    <div class="d-flex">
+                                        <a href="{{ form_data.registration_certificate_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                            <i class="fas fa-download"></i> Download
+                                        </a>
+                                        <a href="{{ form_data.registration_certificate_preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                        <!-- <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                            <i class="fas fa-exchange-alt"></i> Replace
+                                        </button> -->
+                                    </div>
+                                    <!-- <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p> -->
+                                </div>
+                            </div>
+                            <div class="file-upload-container mt-3" style="display: none;">
+                                <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
+                                       name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png">
+                                {% if errors.registration_certificate %}
+                                <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="file-upload-container">
+                            <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
+                                   name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png" required>
+                            <div class="file-preview"></div>
+                            <div class="form-text">Please upload your company's registration certificate (PDF or Image format, max 30MB)</div>
+                            {% if errors.registration_certificate %}
+                            <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Required Documents -->
+        <div class="section mb-4">
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label">Group Structure Document (PDF/Image)*</label>
+                    <div class="file-upload-container">
+                        {% if form_data.group_structure_file_preview_url %}
+                        <div class="mb-3 p-3 border rounded bg-light">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="document-preview mb-2">
+                                        {% if form_data.group_structure_file_preview_url|lower|endswith:'.pdf' %}
+                                            <embed src="{{ form_data.group_structure_file_preview_url }}" type="application/pdf" style="width: 100%; height: 200px;">
+                                        {% else %}
+                                            <img src="{{ form_data.group_structure_file_preview_url }}" class="img-fluid img-thumbnail" alt="Group Structure Document Preview">
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-8">
+                                    <h6>Current Group Structure Document</h6>
+                                    <div class="d-flex">
+                                        <a href="{{ form_data.group_structure_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                            <i class="fas fa-download"></i> Download
+                                        </a>
+                                        <a href="{{ form_data.group_structure_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                        <!-- <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                            <i class="fas fa-exchange-alt"></i> Replace
+                                        </button> -->
+                                    </div>
+                                    <!-- <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p> -->
+                                </div>
+                            </div>
+                            <div class="file-upload-container mt-3" style="display: none;">
+                                <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
+                                       name="group_structure_file" accept=".pdf,.jpg,.jpeg,.png">
+                            </div>
+                        </div>
+                        {% else %}
+                        <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
+                               name="group_structure_file" accept=".pdf,.jpg,.jpeg,.png" required>
+                        <div class="file-preview"></div>
+                        <div class="form-text">Please upload your company's group structure document (PDF or Image format, max 30MB)</div>
+                        {% if errors.group_structure_file %}
+                        <div class="invalid-feedback">{{ errors.group_structure_file }}</div>
+                        {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="col-12">
+                    <label class="form-label">Shareholder List*</label>
+                    <div class="file-upload-container">
+                        {% if form_data.shareholder_file_preview_url %}
+                        <div class="mb-3 p-3 border rounded bg-light">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="document-preview mb-2">
+                                        {% if form_data.shareholder_file_preview_url|lower|endswith:'.pdf' %}
+                                            <embed src="{{ form_data.shareholder_file_preview_url }}" type="application/pdf" style="width: 100%; height: 200px;">
+                                        {% else %}
+                                            <img src="{{ form_data.shareholder_file_preview_url }}" class="img-fluid img-thumbnail" alt="Shareholder List Preview">
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="col-md-8">
+                                    <h6>Current Shareholder List</h6>
+                                    <div class="d-flex">
+                                        <a href="{{ form_data.shareholder_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                            <i class="fas fa-download"></i> Download
+                                        </a>
+                                        <a href="{{ form_data.shareholder_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                            <i class="fas fa-eye"></i> View
+                                        </a>
+                                        <!-- <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                            <i class="fas fa-exchange-alt"></i> Replace
+                                        </button> -->
+                                    </div>
+                                    <!-- <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p> -->
+                                </div>
+                            </div>
+                            <div class="file-upload-container mt-3" style="display: none;">
+                                <input type="file" class="form-control {% if errors.shareholder_file %}is-invalid{% endif %}" 
+                                       name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                            </div>
+                        </div>
+                        {% else %}
+                        <input type="file" class="form-control {% if errors.shareholder_file %}is-invalid{% endif %}" 
+                               name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx" required>
+                        <div class="file-preview"></div>
+                        <div class="form-text">Upload your company's shareholder list (PDF, DOC, or XLS format, max 30MB)</div>
+                        {% if errors.shareholder_file %}
+                        <div class="invalid-feedback">{{ errors.shareholder_file }}</div>
+                        {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Shareholders Information -->
+        <div class="section mb-4">
+            <h5 class="mb-3">Shareholders Information (>10% ownership)</h5>
+            {% if errors.shareholders %}
+            <div class="alert alert-danger">{{ errors.shareholders }}</div>
+            {% endif %}
+            <div class="alert alert-info">
+                Please add details for all shareholders who own more than 10% of the company.
+            </div>
+            
+            <div id="shareholders-container">
+                <!-- Dynamic shareholder forms will be added here -->
+                {% if existing_shareholders %}
+                    {% for shareholder in existing_shareholders %}
+                    <div class="shareholder-entry border rounded p-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="mb-0">Shareholder Details</h6>
+                            <button type="button" class="btn btn-outline-danger btn-sm remove-shareholder">
+                                <i class="fas fa-times"></i> Remove
+                            </button>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Shareholder Name*</label>
+                                <input type="text" class="form-control" name="shareholder_names[]" value="{{ shareholder.shareholder_name }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Phone Number*</label>
+                                <input type="tel" class="form-control" name="shareholder_phones[]" value="{{ shareholder.shareholder_phone }}" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Email Address*</label>
+                                <input type="email" class="form-control" name="shareholder_emails[]" value="{{ shareholder.shareholder_email }}" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Photo ID (Passport/ID Card/Driver's License)*</label>
+                                {% if shareholder.shareholder_picture %}
+                                <div class="mb-3 p-3 border rounded bg-light">
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <div class="document-preview mb-2">
+                                                <img src="{{ shareholder.shareholder_picture|presigned_url }}" class="img-fluid img-thumbnail" alt="{{ shareholder.shareholder_name }} ID">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <h6>Current Photo ID</h6>
+                                            <div class="d-flex">
+                                                <a href="{{ shareholder.shareholder_picture|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                                    <i class="fas fa-download"></i> Download
+                                                </a>
+                                                <a href="{{ shareholder.shareholder_picture|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                                    <i class="fas fa-eye"></i> View
+                                                </a>
+                                                <!-- <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                                    <i class="fas fa-exchange-alt"></i> Replace
+                                                </button> -->
+                                            </div>
+                                            <!-- <p class="mt-2 small text-muted mb-0">Upload a new image to replace the existing one</p> -->
+                                        </div>
+                                    </div>
+                                    <div class="file-upload-container mt-3" style="display: none;">
+                                        <input type="file" class="form-control" name="shareholder_pictures[]" accept="image/*">
+                                    </div>
+                                </div>
+                                {% else %}
+                                <input type="file" class="form-control" name="shareholder_pictures[]" accept="image/*" required>
+                                <div class="form-text">Upload an official identification document (passport, national ID card, or driver's license)</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Address Verification Document*</label>
+                                {% if shareholder.shareholder_address_proof %}
+                                <div class="mb-3 p-3 border rounded bg-light">
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <div class="document-preview mb-2">
+                                                <img src="{{ shareholder.shareholder_address_proof|presigned_url }}" class="img-fluid img-thumbnail" alt="Address Proof Preview">
+                                            </div>
+                                        </div>
+                                        <div class="col-md-8">
+                                            <h6>Current Address Verification</h6>
+                                            <div class="d-flex">
+                                                <a href="{{ shareholder.shareholder_address_proof|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
+                                                    <i class="fas fa-download"></i> Download
+                                                </a>
+                                                <a href="{{ shareholder.shareholder_address_proof|presigned_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
+                                                    <i class="fas fa-eye"></i> View
+                                                </a>
+                                                <!-- <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
+                                                    <i class="fas fa-exchange-alt"></i> Replace
+                                                </button> -->
+                                            </div>
+                                            <!-- <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p> -->
+                                        </div>
+                                    </div>
+                                    <div class="file-upload-container mt-3" style="display: none;">
+                                        <input type="file" class="form-control" name="shareholder_address_proofs[]" accept=".pdf,.jpg,.jpeg,.png">
+                                    </div>
+                                </div>
+                                {% else %}
+                                <input type="file" class="form-control" name="shareholder_address_proofs[]" accept=".pdf,.jpg,.jpeg,.png" required>
+                                <div class="form-text">Upload a document that verifies the shareholder's address (utility bill, bank statement, etc.)</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% elif form_data.shareholder_names %}
+                    <!-- Existing shareholder entries that were previously entered in the form -->
+                {% endif %}
+            </div>
+            
+            <div class="d-inline-block" data-bs-toggle="tooltip" data-bs-placement="top" 
+                data-bs-title="Please fill all required fields in the current shareholder form before adding another">
+                <button type="button" class="btn btn-outline-primary mt-3" id="add-shareholder">
+                    <i class="fas fa-plus"></i> Add Shareholder
+                </button>
+            </div>
+        </div>
+        
+        <!-- Invoice Contact Information -->
+        <div class="section mb-4">
+            <h5 class="mb-3">Invoice Contact Information</h5>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Contact Name*</label>
+                    <input type="text" class="form-control {% if errors.invoice_contact_name %}is-invalid{% endif %}" 
+                           name="invoice_contact_name" value="{{ form_data.invoice_contact_name }}" required>
+                    {% if errors.invoice_contact_name %}
+                    <div class="invalid-feedback">{{ errors.invoice_contact_name }}</div>
+                    {% endif %}
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label">Contact Email*</label>
+                    <input type="email" class="form-control {% if errors.invoice_contact_email %}is-invalid{% endif %}" 
+                           name="invoice_contact_email" value="{{ form_data.invoice_contact_email }}" required>
+                    {% if errors.invoice_contact_email %}
+                    <div class="invalid-feedback">{{ errors.invoice_contact_email }}</div>
+                    {% endif %}
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label">Contact Phone*</label>
+                    <input type="tel" class="form-control {% if errors.invoice_contact_phone %}is-invalid{% endif %}" 
+                           name="invoice_contact_phone" value="{{ form_data.invoice_contact_phone }}" required>
+                    {% if errors.invoice_contact_phone %}
+                    <div class="invalid-feedback">{{ errors.invoice_contact_phone }}</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Compliance Declaration -->
+        <div class="section mb-4">
+            <div class="form-check">
+                <input class="form-check-input {% if errors.compliance_declaration %}is-invalid{% endif %}" 
+                       type="checkbox" id="compliance_declaration" name="compliance_declaration" required>
+                <label class="form-check-label" for="compliance_declaration">
+                    <strong>I declare that all the information provided is accurate and complete. I understand that providing false information may result in legal consequences.</strong>
+                </label>
+                {% if errors.compliance_declaration %}
+                <div class="invalid-feedback">{{ errors.compliance_declaration }}</div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="mt-4">
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Skip for Now</a>
+            <button type="submit" class="btn btn-primary float-end">
+                <span class="button-content">{% if is_update %}Update Information{% else %}Complete KYC/AML{% endif %}</span>
+                <span class="loading-spinner d-none">
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    <span class="ms-1">Processing...</span>
+                </span>
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Shareholder Template (hidden) -->
+<template id="shareholder-template">
+    <div class="shareholder-entry border rounded p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="mb-0">Shareholder Details</h6>
+            <button type="button" class="btn btn-outline-danger btn-sm remove-shareholder">
+                <i class="fas fa-times"></i> Remove
+            </button>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Shareholder Name*</label>
+                <input type="text" class="form-control" name="shareholder_names[]" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Phone Number*</label>
+                <input type="tel" class="form-control" name="shareholder_phones[]" required>
+            </div>
+            <div class="col-md-12">
+                <label class="form-label">Email Address*</label>
+                <input type="email" class="form-control" name="shareholder_emails[]" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Photo ID (Passport/ID Card/Driver's License)*</label>
+                <div class="file-upload-container">
+                    <input type="file" class="form-control" name="shareholder_pictures[]" accept="image/*" required>
+                    <div class="file-preview"></div>
+                    <div class="form-text">Upload an official identification document (max 30MB)</div>
+                </div>
+            </div>
+            <div class="col-12">
+                <label class="form-label">Address Verification Document*</label>
+                <div class="file-upload-container">
+                    <input type="file" class="form-control" name="shareholder_address_proofs[]" accept=".pdf,.jpg,.jpeg,.png" required>
+                    <div class="file-preview"></div>
+                    <div class="form-text">Upload a document that verifies the shareholder's address (max 30MB)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+{% block extra_js %}
+<script src="{% static 'assets/js/kyc-form-handler.js' %}"></script>
+<script src="{% static 'assets/js/document_preview.js' %}"></script>
+{% endblock %}
+{% endblock %} 

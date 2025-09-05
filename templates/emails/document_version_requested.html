@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Version Request</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: {{ theme.colors.background }};">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" width="100%" style="max-width: 600px; margin: auto; background-color: {{ theme.colors.white }};">
+        <!-- Header -->
+        <tr>
+            <td style="padding: 40px 30px; background-color: {{ theme.colors.primary }}; text-align: center;">
+                <h1 style="color: {{ theme.colors.white }}; margin: 0; font-size: 24px;">Waafir</h1>
+            </td>
+        </tr>
+        
+        <!-- Main Content -->
+        <tr>
+            <td style="padding: 40px 30px;">
+                <h2 style="color: {{ theme.colors.primary }}; margin-bottom: 20px; font-size: 20px;">Document Version Request</h2>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">
+                    Dear {{ transaction.owner.first_name }},
+                </p>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 30px;">
+                    An investor has requested a new version of a document in your transaction.
+                </p>
+                
+                <!-- Request Details Box -->
+                <div style="background-color: {{ theme.colors.gray_lighter }}; border-radius: 8px; padding: 25px; margin: 30px 0;">
+                    <h3 style="color: {{ theme.colors.primary }}; margin-top: 0; margin-bottom: 15px; font-size: 18px;">Request Details:</h3>
+                    <p style="color: {{ theme.colors.gray_text }}; font-size: 14px; line-height: 1.6; margin: 8px 0;">
+                        <strong style="color: {{ theme.colors.gray_light }};">Transaction:</strong> {{ transaction.startup.company_name }}
+                    </p>
+                    <p style="color: {{ theme.colors.gray_text }}; font-size: 14px; line-height: 1.6; margin: 8px 0;">
+                        <strong style="color: {{ theme.colors.gray_light }};">Document:</strong> {{ document.document_name }}
+                    </p>
+                    <p style="color: {{ theme.colors.gray_text }}; font-size: 14px; line-height: 1.6; margin: 8px 0;">
+                        <strong style="color: {{ theme.colors.gray_light }};">Document URL:</strong> <a href="{{ document_url }}" target="_blank" style="color: {{ theme.colors.primary }}; text-decoration: none;">{{ document_url }}</a>
+                    </p>
+                    <p style="color: {{ theme.colors.gray_text }}; font-size: 14px; line-height: 1.6; margin: 8px 0;">
+                        <strong style="color: {{ theme.colors.gray_light }};">Requested By:</strong> {{ requester.get_full_name }} ({{ requester_company }})
+                    </p>
+                    <p style="color: {{ theme.colors.gray_text }}; font-size: 14px; line-height: 1.6; margin: 8px 0;">
+                        <strong style="color: {{ theme.colors.gray_light }};">Reason:</strong> {{ reason }}
+                    </p>
+                    {% if notes %}
+                    <p style="color: {{ theme.colors.gray_text }}; font-size: 14px; line-height: 1.6; margin: 8px 0;">
+                        <strong style="color: {{ theme.colors.gray_light }};">Additional Notes:</strong> {{ notes }}
+                    </p>
+                    {% endif %}
+                </div>
+                
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 25px;">
+                    You can upload a new version of this document through the transaction page.
+                </p>
+                
+                <!-- Action Button -->
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="{{ url }}" style="display: inline-block; padding: 12px 24px; background-color: {{ theme.colors.primary }}; color: {{ theme.colors.white }}; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: 500;">
+                        View Transaction
+                    </a>
+                </div>
+                
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-top: 30px;">
+                    Thank you,<br>
+                    <strong style="color: {{ theme.colors.gray_light }};">The Waafir Team</strong>
+                </p>
+            </td>
+        </tr>
+        
+        <!-- Footer -->
+        <tr>
+            <td style="padding: 30px; background-color: {{ theme.colors.gray_lighter }}; text-align: center; border-top: 1px solid {{ theme.colors.border }};">
+                <p style="color: {{ theme.colors.gray_light }}; font-size: 14px; margin: 0;">
+                    This is an automated message, please do not reply directly to this email.
+                </p>
+                <p style="color: {{ theme.colors.gray_light }}; font-size: 14px; margin: 10px 0 0;">
+                    &copy; {% now "Y" %} Waafir. All rights reserved.
+                </p>
+            </td>
+        </tr>
+    </table>
+</body>
+</html> 

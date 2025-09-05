@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Favorites - Dataroom{% endblock %}
+
+{% block content %}
+<!-- Add CSRF Token input -->
+{% csrf_token %}
+
+<div class="container-fluid py-4">
+    <!-- Page Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <h4 class="mb-0 fw-semibold">
+                        <i class="bi bi-star-fill text-warning me-2"></i>
+                        Favorite Documents
+                    </h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Back to Dataroom Link -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <a href="{% url 'dataroom' %}" class="btn btn-light">
+                <i class="bi bi-arrow-left me-2"></i>
+                Back to Dataroom
+            </a>
+        </div>
+    </div>
+
+    <!-- File List -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-0">
+                    {% include 'dataroom/partials/file_search.html' %}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 file-list-table">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th class="border-0 ps-4" style="width: 32%;">
+                                        <a href="#" class="text-dark text-decoration-none" onclick="sortTable('name', event)">
+                                            Name <i class="bi bi-arrow-down-up"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0" style="width: 13%;">Type</th>
+                                    <th class="border-0" style="width: 13%;">
+                                        <a href="#" class="text-dark text-decoration-none" onclick="sortTable('size', event)">
+                                            Size <i class="bi bi-arrow-down-up"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0" style="width: 12%;">
+                                        <a href="#" class="text-dark text-decoration-none" onclick="sortTable('version', event)">
+                                            Version <i class="bi bi-arrow-down-up"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0" style="width: 15%;">
+                                        <a href="#" class="text-dark text-decoration-none" onclick="sortTable('modified', event)">
+                                            Modified <i class="bi bi-arrow-down-up"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0 text-end pe-4" style="width: 15%;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for doc in documents %}
+                                <tr {% if not doc.is_folder %}ondblclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
+                                    <td class="ps-4">
+                                        <div class="d-flex align-items-center">
+                                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px;">
+                                                <i class="bi {{ doc.icon_class }}" style="font-size: 18px;"></i>
+                                            </div>
+                                            <div class="ms-3">
+                                                <span class="fw-medium text-dark">{{ doc.document_name }}</span>
+                                                <div class="small text-muted">{{ doc.document_type }}</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge rounded-pill bg-light text-dark border">
+                                            {{ doc.document_type|slice:":" }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="text-muted">{{ doc.size|filesizeformat }}</span>
+                                    </td>
+                                    <td>
+                                        {% if doc.current_version %}
+                                        <span class="badge bg-primary">v{{ doc.current_version }}</span>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="text-muted" title="{{ doc.updated_at|date:'Y-m-d H:i:s' }}">
+                                            {{ doc.updated_at|timesince }} ago
+                                        </span>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <div class="btn-group">
+                                            <button onclick="showVersionHistory('{{ doc.id }}')" 
+                                                    class="btn btn-light d-flex align-items-center justify-content-center" 
+                                                    style="width: 32px; height: 32px;"
+                                                    data-bs-toggle="tooltip" 
+                                                    title="View version history">
+                                                <i class="bi bi-clock-history" style="font-size: 14px;"></i>
+                                            </button>
+                                            <button onclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')"
+                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                    style="width: 32px; height: 32px;"
+                                                    data-bs-toggle="tooltip"
+                                                    title="Open in new page">
+                                                <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
+                                            </button>
+                                            <button onclick="toggleFavorite('{{ doc.id }}')" 
+                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
+                                                    style="width: 32px; height: 32px;"
+                                                    data-document-id="{{ doc.id }}"
+                                                    data-bs-toggle="tooltip" 
+                                                    title="Remove from favorites">
+                                                <i class="bi bi-star-fill text-warning" style="font-size: 14px;"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center py-5">
+                                        <div class="text-muted">
+                                            <i class="bi bi-star display-4 d-block mb-3"></i>
+                                            <p class="mb-0">No favorite documents yet</p>
+                                            <small class="text-muted">Mark documents as favorites to see them here</small>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Include Modals -->
+{% include 'dataroom/modals/document_review.html' %}
+{% include 'dataroom/modals/version_history.html' %}
+
+{% if documents %}
+    {% include 'dataroom/includes/pagination.html' %}
+{% else %}
+    <p>No favorite documents found.</p>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<!-- Load our dataroom script -->
+<script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+
+<!-- Load table sorting functionality -->
+<script src="{% static 'assets/js/dataroom/table-sort.js' %}"></script>
+
+<script>
+// Add handler to reload the page if all favorites are removed
+$(document).ready(function() {
+    // Only modify behavior on the favorites page
+    if (window.location.pathname.includes('/favorites/')) {
+        // Add a listener to count table rows after a favorite is toggled
+        $(document).on('click', '.favorite-btn', function() {
+            const btn = $(this);
+            const documentId = btn.data('document-id');
+            const row = btn.closest('tr');
+            
+            // Add a small delay to let the original toggleFavorite function execute
+            setTimeout(function() {
+                // Now check if we need to refresh the page
+                if ($('tbody tr').length <= 1) {
+                    window.location.reload();
+                }
+            }, 400); // Slight delay to let the fadeOut animation start
+        });
+    }
+});
+</script>
+{% endblock %}
+
+{% block extra_js_bottom %}
+<style>
+/* Custom scrollbar styles */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #999;
+}
+</style>
+{% endblock %} 

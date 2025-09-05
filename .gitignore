@@ -48,6 +48,7 @@ htmlcov/
 .tox/
 .coverage
 .coverage.*
+.cursorrules
 .cache
 nosetests.xml
 coverage.xml
@@ -72,3 +73,10 @@ celerybeat.pid
 # Environment variables
 .env
 .venv
+
+kyc_aml
+shareholder
+staticfiles/
+
+# Docker
+onlyoffice/

@@ -1,0 +1,101 @@
+{% extends 'base_auth.html' %}
+{% load static %}
+
+{% block title %}Two-Factor Authentication{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-body">
+        <div class="text-start mb-3">
+            <form id="cancel-2fa-form" method="post" action="{% url 'logout' %}" class="d-inline">
+                {% csrf_token %}
+            </form>
+            <a href="javascript:;" onclick="document.getElementById('cancel-2fa-form').submit();" class="text-primary">
+                <i class="bx bx-arrow-back me-1"></i>Back to Login
+            </a>
+        </div>
+        <div class="border p-4 rounded">
+            <div class="text-center">
+                <h3 class="">Two-Factor Authentication</h3>
+                <p>Please enter the verification code sent to your email</p>
+                <p>Email: {{ request.user.email }}</p>
+            </div>
+            
+            {% if 2fa_messages %}
+            <div class="messages">
+                {% for message in 2fa_messages %}
+                    {% if message.type == '2fa' %}
+                    <div class="alert alert-{{ message.tags }}">
+                        {{ message.message }}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            {% endif %}
+            
+            <div class="form-body">
+                <form class="row g-3" method="post">
+                    {% csrf_token %}
+                    <div class="col-12">
+                        <label for="code" class="form-label">Verification Code</label>
+                        <input type="text" class="form-control" id="code" name="code" placeholder="Enter 6-digit code" maxlength="6" required>
+                    </div>
+                    <div class="col-12">
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">
+                                <span class="button-content">Verify</span>
+                                <span class="loading-spinner d-none">
+                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                    <span class="ms-1">Verifying...</span>
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+                <div class="col-12 text-center mt-4">
+                    <p class="mb-0">Didn't receive the code? <a href="{% url 'resend_otp' %}" >Resend code</a></p>
+                </div>
+                <div class="col-12 mt-3">
+                    <div class="alert alert-info small">
+                        <i class="bx bx-info-circle me-1"></i> After verification, you'll be able to access your business profiles and continue with your session.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+$(document).ready(function() {
+    // Hide any business profile error messages with the data-hide-message attribute
+    $("[data-hide-message]").hide();
+    
+    // Add a mutation observer to catch any dynamically added error messages
+    var observer = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+            if (mutation.addedNodes.length) {
+                $("[data-hide-message]").hide();
+            }
+        });
+    });
+    
+    // Start observing the document with the configured parameters
+    observer.observe(document.body, { childList: true, subtree: true });
+});
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Handle form submission loading state
+    document.querySelector('form').addEventListener('submit', function() {
+        const submitButton = this.querySelector('button[type="submit"]');
+        const buttonContent = submitButton.querySelector('.button-content');
+        const loadingSpinner = submitButton.querySelector('.loading-spinner');
+        
+        buttonContent.classList.add('d-none');
+        loadingSpinner.classList.remove('d-none');
+        submitButton.disabled = true;
+    });
+</script>
+{% endblock %} 

@@ -1,6 +1,10 @@
 $(function() {
 	"use strict";
-	new PerfectScrollbar(".header-message-list"), new PerfectScrollbar(".header-notifications-list"), $(".mobile-search-icon").on("click", function() {
+	// Check if the element exists before initializing PerfectScrollbar
+	if ($(".header-notifications-list").length > 0) {
+		new PerfectScrollbar(".header-notifications-list");
+	}
+	$(".mobile-search-icon").on("click", function() {
 		$(".search-bar").addClass("full-search-bar")
 	}), $(".search-close").on("click", function() {
 		$(".search-bar").removeClass("full-search-bar")
@@ -113,12 +117,4 @@ $(function() {
     function theme8() {
       $('html').attr('class', 'color-sidebar sidebarcolor8');
     }
-
-
-
-
-
-
-
-
 });

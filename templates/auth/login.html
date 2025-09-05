@@ -1,0 +1,127 @@
+{% extends 'auth/base_auth.html' %}
+{% load static %}
+
+{% block title %}Login - Waafir{% endblock %}
+
+{% block content %}
+<div class="section-authentication-signin d-flex align-items-center justify-content-center my-5 my-lg-4">
+    <div class="container">
+        <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3">
+            <div class="col mx-auto">
+                <div class="card mb-0">
+                    <div class="card-body">
+                        <div class="p-4">
+                            <div class="mb-4 text-center">
+                                <img src="{% static 'assets/images/waafir-logo.png' %}" class="logo-icon" alt="logo icon">
+                            </div>
+                            <div class="text-center mb-4">
+                                <h5 class="mb-0">Welcome Back</h5>
+                                <p class="mb-0">Please sign in to your account</p>
+                            </div>
+                            <div class="form-body">
+                                {% if messages %}
+                                <div class="messages mb-3">
+                                    {% for message in messages %}
+                                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+                                        {{ message }}
+                                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                                {% if is_locked %}
+                                <div class="alert alert-warning mb-3">
+                                    <h6 class="mb-2">Account Temporarily Locked</h6>
+                                    <p class="mb-0">For security reasons, login has been disabled for {{ remaining_time }} minutes.</p>
+                                    <p class="mb-0">Please try again later or contact support if you need immediate assistance.</p>
+                                </div>
+                                {% endif %}
+                                <form class="row g-3" method="post">
+                                    {% csrf_token %}
+                                    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+                                    <div class="col-12">
+                                        <label for="id_email" class="form-label">Email</label>
+                                        <input type="email" name="email" class="form-control{% if login_failed %} is-invalid{% endif %}" id="id_email" placeholder="Enter your email" value="{{ email }}" required>
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="id_password" class="form-label">Password</label>
+                                        <div class="input-group">
+                                            <input type="password" name="password" class="form-control{% if login_failed %} is-invalid{% endif %}" id="id_password" placeholder="Enter Password" required>
+                                            <span class="input-group-text"><i class="bx bx-hide"></i></span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" id="remember_me" name="remember_me">
+                                            <label class="form-check-label" for="remember_me">Remember Me</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 text-end">
+                                        <a href="{% url 'password_reset' %}">Forgot Password?</a>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="d-grid">
+                                            <button type="submit" class="btn btn-primary">Sign in</button>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 text-center">
+                                        <p class="mb-0">Don't have an account yet? <a href="{% url 'register' %}">Sign up here</a></p>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Clear any persistent notification remnants on login page load
+document.addEventListener('DOMContentLoaded', function() {
+    // Remove any lingering Lobibox notifications but preserve Django messages
+    if (typeof Lobibox !== 'undefined' && Lobibox.notify && Lobibox.notify.closeAll) {
+        Lobibox.notify.closeAll();
+    }
+    
+    // Remove any lingering notification elements from the DOM, but NOT Django messages
+    const notificationSelectors = [
+        '.lobibox-notify',
+        '.toast:not(.messages .alert)',
+        '.notification:not(.messages .alert)',
+        '[class*="lobibox"]'
+    ];
+    
+    notificationSelectors.forEach(selector => {
+        const elements = document.querySelectorAll(selector);
+        elements.forEach(element => {
+            if (element && element.classList.contains('fade') && !element.closest('.messages')) {
+                element.remove();
+            }
+        });
+    });
+    
+    // Auto-dismiss alerts after a longer delay, but only non-error messages
+    const alerts = document.querySelectorAll('.alert-dismissible:not(.alert-danger)');
+    alerts.forEach(alert => {
+        setTimeout(() => {
+            const closeBtn = alert.querySelector('.btn-close');
+            if (closeBtn) {
+                closeBtn.click();
+            }
+        }, 15000); // 15 seconds for non-error messages
+    });
+
+    // Show error messages prominently
+    const errorAlerts = document.querySelectorAll('.alert-danger');
+    errorAlerts.forEach(alert => {
+        alert.style.display = 'block';
+        alert.style.opacity = '1';
+        // Don't auto-dismiss error messages
+    });
+});
+</script>
+{% endblock %}

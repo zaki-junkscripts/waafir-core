@@ -1,0 +1,235 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ dataroom.name }} - Dataroom{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'assets/css/dataroom.css' %}">
+{% endblock %}
+
+{% block content %}
+<!-- Add CSRF Token input -->
+{% csrf_token %}
+
+<div class="container-fluid py-2">
+    <!-- Toast Notification Component -->
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1080">
+        <div id="notification-toast" class="toast shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header d-flex justify-content-between align-items-center">
+                <strong class="me-auto">Notification</strong>
+                <small class="text-muted toast-time"></small>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body d-flex align-items-start" id="toast-message">
+                <!-- Toast message will be dynamically set -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Upload Progress Container -->
+    <div id="upload-progress-container" class="upload-progress-container d-none">
+        <div class="card border-0">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center py-2">
+                <h6 class="mb-0">
+                    <i class="bi bi-cloud-upload me-2"></i>
+                    Uploading Files
+                </h6>
+                <button type="button" class="btn-close" onclick="$('#upload-progress-container').addClass('d-none')"></button>
+            </div>
+            <div class="card-body p-3">
+                <div id="upload-progress-list">
+                    <!-- Upload progress items will be added here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Page Header with Actions -->
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h4 class="mb-0 fw-semibold">Dataroom</h4>
+                        </div>
+                        <div class="d-flex align-items-center gap-3">
+                            <!-- Storage usage -->
+                            <div style="min-width: 200px;">
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <small class="text-muted">Storage</small>
+                                    <small class="text-secondary storage-usage-display">{{ dataroom.used_storage_gb }} / {{ dataroom.storage_limit_gb }}</small>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    {% with percentage=dataroom.storage_percentage|floatformat:1 %}
+                                        {% if percentage < 70 %}
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                        {% elif percentage < 90 %}
+                                        <div class="progress-bar bg-warning" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                        {% else %}
+                                        <div class="progress-bar bg-danger" role="progressbar" style="width: {{ percentage }}%;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                        {% endif %}
+                                    {% endwith %}
+                                </div>
+                            </div>
+                            <!-- Action buttons -->
+                            <div class="d-flex gap-2">
+                                {% if can_modify_documents %}
+                                <button type="button" 
+                                        onclick="showCreateFolderModal()" 
+                                        class="btn btn-primary d-flex align-items-center px-4 py-2" 
+                                        style="height: 40px;"
+                                        data-bs-toggle="tooltip" 
+                                        title="Create a new folder">
+                                    <i class="bi bi-folder-plus me-2" style="font-size: 18px;"></i>
+                                    <span class="fw-medium">New Folder</span>
+                                </button>
+                                <button type="button" 
+                                        onclick="FileUploader.showUploadModal()"
+                                        class="btn btn-success d-flex align-items-center px-4 py-2" 
+                                        style="height: 40px;"
+                                        data-bs-toggle="tooltip" 
+                                        title="Upload files or folders">
+                                    <i class="bi bi-cloud-upload me-2" style="font-size: 18px;"></i>
+                                    <span class="fw-medium">Upload</span>
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Documents and Search -->
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body py-2">
+                    {% include 'dataroom/partials/file_search.html' %}
+                    {% if recent_documents %}
+                    <div class="mt-2">
+                        <h6 class="fw-semibold mb-2">
+                            <i class="bi bi-clock-history me-2"></i>
+                            Recent Documents
+                        </h6>
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for doc in recent_documents %}
+                            <a href="#" 
+                               onclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')"
+                               class="text-decoration-none">
+                                <div class="d-flex align-items-center p-2 rounded-3 bg-light" style="min-width: 200px;">
+                                    <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-2" 
+                                         style="width: 32px; height: 32px;">
+                                        <i class="bi {{ doc.icon_class }}" style="font-size: 16px;"></i>
+                                    </div>
+                                    <div class="text-truncate">
+                                        <div class="text-dark text-truncate" style="max-width: 150px;">{{ doc.document_name }}</div>
+                                        <small class="text-muted">{{ doc.updated_at|timesince }} ago</small>
+                                    </div>
+                                </div>
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- File List -->
+    <div class="row mb-2">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body py-1">
+                    <!-- Breadcrumb Navigation -->
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-0">
+                            {% for name, path in breadcrumbs %}
+                            <li class="breadcrumb-item {% if forloop.last %}active fw-semibold{% endif %}">
+                                {% if not forloop.last %}
+                                    {% if forloop.first %}
+                                    <a href="/dataroom/" class="text-decoration-none">Root</a>
+                                    {% else %}
+                                    <a href="{{ path }}" class="text-decoration-none">{{ name }}</a>
+                                    {% endif %}
+                                {% else %}
+                                    {{ name }}
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ol>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% include 'dataroom/partials/file_list.html' %}
+
+    {% if documents %}
+        {% include 'dataroom/includes/pagination.html' %}
+    {% endif %}
+</div>
+
+<!-- Include Modals -->
+{% include 'dataroom/modals/file_uploader.html' %}
+{% include 'dataroom/modals/create_folder.html' %}
+{% include 'dataroom/modals/version_description.html' %}
+{% include 'dataroom/modals/version_history.html' %}
+{% include 'dataroom/modals/delete_confirmation.html' %}
+{% include 'dataroom/modals/rename.html' %}
+{% include 'dataroom/modals/document_review.html' %}
+{% include 'dataroom/modals/share_document.html' %}
+{% include 'dataroom/modals/bulk_archive_confirmation.html' %}
+{% include 'dataroom/modals/bulk_favorite_confirmation.html' %}
+{% endblock %}
+
+{% block extra_js %}
+<!-- Load our dataroom scripts -->
+<script src="{% static 'assets/js/dataroom/main.js' %}?v={% now 'U' %}"></script>
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+<script src="{% static 'assets/js/dataroom/uploader.js' %}?v={% now 'U' %}"></script>
+<script>
+    // Initialize state with current user ID
+    window.state = {
+        currentUserId: "{{ request.user.id }}",
+        documentPermissions: {},
+        currentDocumentId: null,
+        currentDocumentName: null
+    };
+
+    // Function to update storage information
+    function updateStorageInfo() {
+        $.get(`/dataroom/storage-info/`)
+            .done(function(data) {
+                $('.storage-usage-display').text(`${data.used_storage} / ${data.storage_limit}`);
+                const percentage = data.storage_percentage;
+                const progressBar = $('.progress-bar');
+                progressBar.css('width', `${percentage}%`);
+                progressBar.attr('aria-valuenow', percentage);
+                
+                progressBar.removeClass('bg-success bg-warning bg-danger');
+                if (percentage < 70) {
+                    progressBar.addClass('bg-success');
+                } else if (percentage < 90) {
+                    progressBar.addClass('bg-warning');
+                } else {
+                    progressBar.addClass('bg-danger');
+                }
+            })
+            .fail(function() {
+                console.error('Failed to update storage information');
+            });
+    }
+
+    // Call updateStorageInfo after successful file upload
+    $(document).on('uploadComplete', function() {
+        updateStorageInfo();
+    });
+</script>
+{% endblock %}
+
+{% block extra_js_bottom %}
+{% endblock %} 

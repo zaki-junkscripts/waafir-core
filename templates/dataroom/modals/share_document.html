@@ -1,0 +1,58 @@
+<!-- Share Document Modal -->
+<div class="modal fade" id="share-document-modal" tabindex="-1" aria-labelledby="share-document-modal-label" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="share-document-modal-label">
+                    <i class="bi bi-share me-2"></i>
+                    Share Document
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="share-form">
+                    <input type="hidden" id="share-document-id">
+                    <p class="text-muted mb-3 small document-name"></p>
+                    
+                    <div class="mb-4">
+                        <label for="share-email" class="form-label">Share with (Email)</label>
+                        <input type="email" class="form-control" id="share-email" required placeholder="Enter email address">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Permissions</label>
+                        <div class="d-flex flex-wrap gap-3">
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="can-edit">
+                                <label class="form-check-label" for="can-edit">Can Edit</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="can-share">
+                                <label class="form-check-label" for="can-share">Can Share</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="can-download">
+                                <label class="form-check-label" for="can-download">Can Download</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input" id="can-print">
+                                <label class="form-check-label" for="can-print">Can Print</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="share-error" class="alert alert-danger d-none">
+                        <i class="bi bi-exclamation-circle me-2"></i>
+                        <span class="error-message"></span>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" form="share-form" class="btn btn-primary btn-sm">
+                    <i class="bi bi-share me-2"></i>Share
+                </button>
+            </div>
+        </div>
+    </div>
+</div> 

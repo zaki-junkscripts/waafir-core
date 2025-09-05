@@ -1,0 +1,15 @@
+{% extends 'onboarding/base_onboarding.html' %}
+{% load static %}
+
+{% block title %}Platform Terms of Use - Waafir{% endblock %}
+
+{% block content %}
+<div class="onboarding-content">
+    <h4 class="mb-4">Platform Terms of Use</h4>
+    <div class="nda-content mb-4">
+        {% with show_cancel=False %}
+            {% include 'partials/nda_content.html' %}
+        {% endwith %}
+    </div>
+</div>
+{% endblock %} 
