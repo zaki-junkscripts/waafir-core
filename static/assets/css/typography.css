@@ -93,10 +93,10 @@
 .font-secondary { font-family: var(--font-family-secondary); }
 
 /* Font Weight Utilities */
-.font-weight-regular { font-weight: 400; }
-.font-weight-medium { font-weight: 500; }
-.font-weight-semibold { font-weight: 600; }
-.font-weight-bold { font-weight: 700; }
+.font-weight-regular { font-weight: 400; --override-font-weight: 400; }
+.font-weight-medium { font-weight: 500; --override-font-weight: 500; }
+.font-weight-semibold { font-weight: 600; --override-font-weight: 600; }
+.font-weight-bold { font-weight: 700; --override-font-weight: 700; }
 
 /* Display Typography Classes */
 .display-l {
@@ -104,7 +104,7 @@
   font-size: var(--display-l-font-size);
   line-height: var(--display-l-line-height);
   letter-spacing: var(--display-l-letter-spacing);
-  font-weight: var(--display-l-font-weight);
+  font-weight: var(--override-font-weight, var(--display-l-font-weight));
 }
 
 .display-m {
@@ -112,7 +112,7 @@
   font-size: var(--display-m-font-size);
   line-height: var(--display-m-line-height);
   letter-spacing: var(--display-m-letter-spacing);
-  font-weight: var(--display-m-font-weight);
+  font-weight: var(--override-font-weight, var(--display-m-font-weight));
 }
 
 /* Headline Typography Classes */
@@ -121,7 +121,7 @@
   font-size: var(--headline-xl-font-size);
   line-height: var(--headline-xl-line-height);
   letter-spacing: var(--headline-xl-letter-spacing);
-  font-weight: var(--headline-xl-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-xl-font-weight));
 }
 
 .headline-l {
@@ -129,7 +129,7 @@
   font-size: var(--headline-l-font-size);
   line-height: var(--headline-l-line-height);
   letter-spacing: var(--headline-l-letter-spacing);
-  font-weight: var(--headline-l-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-l-font-weight));
 }
 
 .headline-m {
@@ -137,7 +137,7 @@
   font-size: var(--headline-m-font-size);
   line-height: var(--headline-m-line-height);
   letter-spacing: var(--headline-m-letter-spacing);
-  font-weight: var(--headline-m-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-m-font-weight));
 }
 
 .headline-s {
@@ -145,7 +145,7 @@
   font-size: var(--headline-s-font-size);
   line-height: var(--headline-s-line-height);
   letter-spacing: var(--headline-s-letter-spacing);
-  font-weight: var(--headline-s-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-s-font-weight));
 }
 
 .headline-xs {
@@ -153,7 +153,7 @@
   font-size: var(--headline-xs-font-size);
   line-height: var(--headline-xs-line-height);
   letter-spacing: var(--headline-xs-letter-spacing);
-  font-weight: var(--headline-xs-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-xs-font-weight));
 }
 
 .headline-xxs {
@@ -161,7 +161,7 @@
   font-size: var(--headline-xxs-font-size);
   line-height: var(--headline-xxs-line-height);
   letter-spacing: var(--headline-xxs-letter-spacing);
-  font-weight: var(--headline-xxs-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-xxs-font-weight));
 }
 
 /* Body Text Typography Classes */
@@ -170,7 +170,7 @@
   font-size: var(--text-xl-font-size);
   line-height: var(--text-xl-line-height);
   letter-spacing: var(--text-xl-letter-spacing);
-  font-weight: var(--text-xl-font-weight);
+  font-weight: var(--override-font-weight, var(--text-xl-font-weight));
 }
 
 .text-l {
@@ -178,7 +178,7 @@
   font-size: var(--text-l-font-size);
   line-height: var(--text-l-line-height);
   letter-spacing: var(--text-l-letter-spacing);
-  font-weight: var(--text-l-font-weight);
+  font-weight: var(--override-font-weight, var(--text-l-font-weight));
 }
 
 .text-m {
@@ -186,7 +186,7 @@
   font-size: var(--text-m-font-size);
   line-height: var(--text-m-line-height);
   letter-spacing: var(--text-m-letter-spacing);
-  font-weight: var(--text-m-font-weight);
+  font-weight: var(--override-font-weight, var(--text-m-font-weight));
 }
 
 .text-s {
@@ -194,7 +194,7 @@
   font-size: var(--text-s-font-size);
   line-height: var(--text-s-line-height);
   letter-spacing: var(--text-s-letter-spacing);
-  font-weight: var(--text-s-font-weight);
+  font-weight: var(--override-font-weight, var(--text-s-font-weight));
 }
 
 .text-xs {
@@ -202,7 +202,7 @@
   font-size: var(--text-xs-font-size);
   line-height: var(--text-xs-line-height);
   letter-spacing: var(--text-xs-letter-spacing);
-  font-weight: var(--text-xs-font-weight);
+  font-weight: var(--override-font-weight, var(--text-xs-font-weight));
 }
 
 /* Semantic HTML Element Typography */
@@ -211,7 +211,7 @@ h1, .h1 {
   font-size: var(--headline-xl-font-size);
   line-height: var(--headline-xl-line-height);
   letter-spacing: var(--headline-xl-letter-spacing);
-  font-weight: var(--headline-xl-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-xl-font-weight));
 }
 
 h2, .h2 {
@@ -219,7 +219,7 @@ h2, .h2 {
   font-size: var(--headline-l-font-size);
   line-height: var(--headline-l-line-height);
   letter-spacing: var(--headline-l-letter-spacing);
-  font-weight: var(--headline-l-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-l-font-weight));
 }
 
 h3, .h3 {
@@ -227,7 +227,7 @@ h3, .h3 {
   font-size: var(--headline-m-font-size);
   line-height: var(--headline-m-line-height);
   letter-spacing: var(--headline-m-letter-spacing);
-  font-weight: var(--headline-m-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-m-font-weight));
 }
 
 h4, .h4 {
@@ -235,7 +235,7 @@ h4, .h4 {
   font-size: var(--headline-s-font-size);
   line-height: var(--headline-s-line-height);
   letter-spacing: var(--headline-s-letter-spacing);
-  font-weight: var(--headline-s-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-s-font-weight));
 }
 
 h5, .h5 {
@@ -243,7 +243,7 @@ h5, .h5 {
   font-size: var(--headline-xs-font-size);
   line-height: var(--headline-xs-line-height);
   letter-spacing: var(--headline-xs-letter-spacing);
-  font-weight: var(--headline-xs-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-xs-font-weight));
 }
 
 h6, .h6 {
@@ -251,7 +251,7 @@ h6, .h6 {
   font-size: var(--headline-xxs-font-size);
   line-height: var(--headline-xxs-line-height);
   letter-spacing: var(--headline-xxs-letter-spacing);
-  font-weight: var(--headline-xxs-font-weight);
+  font-weight: var(--override-font-weight, var(--headline-xxs-font-weight));
 }
 
 /* Default body text styling */
@@ -260,5 +260,5 @@ body {
   font-size: var(--text-m-font-size);
   line-height: var(--text-m-line-height);
   letter-spacing: var(--text-m-letter-spacing);
-  font-weight: var(--text-m-font-weight);
+  font-weight: var(--override-font-weight, var(--text-m-font-weight));
 }

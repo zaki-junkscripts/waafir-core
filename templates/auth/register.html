@@ -4,7 +4,7 @@
 {% block title %}Register - Waafir{% endblock %}
 
 {% block content %}
-<div class="section-authentication-signin d-flex align-items-center justify-content-center my-5 my-lg-4">
+{% comment %} <div class="section-authentication-signin d-flex align-items-center justify-content-center my-5 my-lg-4">
     <div class="container">
         <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3">
             <div class="col mx-auto">
@@ -15,7 +15,7 @@
                                 <img src="{% static 'assets/images/waafir-logo.png' %}" class="logo-icon" alt="logo icon">
                             </div>
                             <div class="text-center mb-4">
-                                <h5 class="mb-0">Create Account</h5>
+                                <h5 class="mb-0">Create Accounts</h5>
                                 {% if company_info %}
                                 <p class="mb-0">Join {{ company_info.company_name }} on Waafir</p>
                                 {% else %}
@@ -91,7 +91,7 @@
             </div>
         </div>
     </div>
-</div>
+</div> {% endcomment %}
 {% endblock %}
 
 {% block extra_js %}
