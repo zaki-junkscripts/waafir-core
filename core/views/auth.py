@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
 from ..models import CustomUser, DocumentAccess, UserBusinessProfile
 from ..utils.error_handlers import handle_exception, add_validation_errors_to_messages
+from ..utils.validators import validate_email_address
 from ..utils.messages import ErrorMessages, SuccessMessages
 from ..middleware.rate_limit import login_rate_limit
 from ..utils.ip_utils import get_client_ip
@@ -149,7 +150,8 @@ def register_view(request):
             'first_name': '',
             'last_name': '',
             'email': ''
-        }
+        },
+        'field_errors': {}
     }
     
     # If there's an invitation token, get company info
@@ -182,23 +184,44 @@ def register_view(request):
                 'last_name': last_name,
                 'email': email
             })
+            context['field_errors'] = {}
 
-            # Validation checks
-            if not all([first_name, last_name, email, password1, password2]):
-                raise ValidationError(ErrorMessages.ALL_FIELDS_REQUIRED)
+            # Validation checks (populate per-field helper text)
+            required_fields = {
+                'first_name': first_name,
+                'last_name': last_name,
+                'email': email,
+                'password1': password1,
+                'password2': password2,
+            }
+            for field_name, field_value in required_fields.items():
+                if not field_value:
+                    context['field_errors'][field_name] = 'This field is required.'
+            if context['field_errors']:
+                return render(request, 'auth/register.html', context)
+
+            # Email format validation
+            try:
+                validate_email_address(email)
+            except ValidationError as e:
+                context['field_errors']['email'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+                return render(request, 'auth/register.html', context)
 
             if password1 != password2:
-                raise ValidationError(ErrorMessages.PASSWORDS_MISMATCH)
+                context['field_errors']['password1'] = 'Passwords do not match.'
+                context['field_errors']['password2'] = 'Passwords do not match.'
+                return render(request, 'auth/register.html', context)
 
             if CustomUser.objects.filter(email=email).exists():
-                raise ValidationError(ErrorMessages.EMAIL_EXISTS)
+                context['field_errors']['email'] = ErrorMessages.EMAIL_EXISTS
+                return render(request, 'auth/register.html', context)
                 
             # Validate password against all validators
             try:
                 validate_password(password1)
             except ValidationError as e:
-                # Use our custom validation error handler
-                add_validation_errors_to_messages(request, e)
+                # Show password validation errors under password helper text
+                context['field_errors']['password1'] = ' '.join(e.messages)
                 return render(request, 'auth/register.html', context)
 
             # Create user with email as username

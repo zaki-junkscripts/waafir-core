@@ -14,13 +14,7 @@
         <form class="row g-3" method="post">
             {% csrf_token %}
 
-            {% if messages %}
-            <div class="alert alert-danger">
-                {% for message in messages %}
-                    <p>{{ message }}</p>
-                {% endfor %}
-            </div>
-            {% endif %}
+            {# Field-level errors are shown via helper text in inputs #}
 
             {% if company_info %}
             <div class="col-12">
@@ -34,31 +28,38 @@
             </div>
             {% endif %}
 
-            {% include 'components/form/text-input.html' with col_classes='col-sm-6' label='First Name' id='id_first_name' name='first_name' type='text' required=True value=form_data.first_name placeholder='Enter your first name' icon_left_class='bx bx-user' %}
-            {% include 'components/form/text-input.html' with col_classes='col-sm-6' label='Last Name' id='id_last_name' name='last_name' type='text' required=True value=form_data.last_name placeholder='Enter your last name' icon_left_class='bx bx-user' %}
-            {% include 'components/form/email-input.html' with col_classes='col-12' label='Email' id='id_email' name='email' required=True value=form_data.email placeholder='Enter your email address' %}
+            {% include 'components/form/text-input.html' with col_classes='col-sm-6' label='First Name' id='id_first_name' name='first_name' type='text' required=True value=form_data.first_name placeholder='Enter your first name' icon_left_class='bx bx-user' help_text=field_errors.first_name %}
+            {% include 'components/form/text-input.html' with col_classes='col-sm-6' label='Last Name' id='id_last_name' name='last_name' type='text' required=True value=form_data.last_name placeholder='Enter your last name' icon_left_class='bx bx-user' help_text=field_errors.last_name %}
+            {% include 'components/form/email-input.html' with col_classes='col-12' label='Email' id='id_email' name='email' required=True value=form_data.email placeholder='Enter your email address' help_text=field_errors.email %}
 
-            {% include 'components/form/password-input.html' with label='Password' id='id_password1' name='password1' required=True placeholder='Enter your password' icon_left_class='bx bx-lock-alt' %}
-            {% include 'components/form/password-input.html' with label='Confirm Password' id='id_password2' name='password2' required=True placeholder='Confirm your password' icon_left_class='bx bx-lock-alt' %}
+            {% include 'components/form/password-input.html' with label='Password' id='id_password1' name='password1' required=True placeholder='Enter your password' icon_left_class='bx bx-lock-alt' help_text=field_errors.password1 %}
+            {% include 'components/form/password-input.html' with label='Confirm Password' id='id_password2' name='password2' required=True placeholder='Confirm your password' icon_left_class='bx bx-lock-alt' help_text=field_errors.password2 %}
 
-            <div class="col-12">
+            <div class="col-12 mb-3">
                 <small class="text-xs font-weight-regular d-block" style="color: var(--text-800);">The password must be at least 8 characters long, contain both upper and lower case characters and at least 1 number.</small>
             </div>
 
+            <div id="cta-disabled">
+                {% include 'components/form/disabled-form-button.html' with label='Get Started' %}
+            </div>
+
+            <div id="cta-enabled" class="d-none">
+                {% include 'components/form/primary-form-button.html' with label='Get Started' %}
+            </div>
+
             <div class="col-12">
-                <div class="d-grid">
-                    <button type="submit" class="btn btn-primary">
-                        <span class="button-content">Get Started</span>
-                        <span class="loading-spinner d-none">
-                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                            <span class="ms-1">Processing...</span>
-                        </span>
-                    </button>
+                <div class="d-flex align-items-center my-2">
+                    <div class="flex-grow-1 reg-divider-left"></div>
+                    <span class="mx-2 text-xs" style="color: var(--text-950);">Or continue with</span>
+                    <div class="flex-grow-1 reg-divider-right"></div>
                 </div>
             </div>
 
+            {% include 'components/form/social-google-button.html' %}
+            
             <div class="col-12 text-center">
-                <p class="mb-0">Already have an account? <a href="{% url 'login' %}">Sign In</a></p>
+                <p class="mb-5 text-s" style="color: var(--text-950);">Already have an account? <a href="{% url 'login' %}"">Sign In</a></p>
+                <p class="mb-0 text-s" style="color: var(--text-950);">By continuing, you agree to our <a href="#">Terms of Use</a> and <a href="#">Privacy Policy</a></p>
             </div>
         </form>
     </div>
@@ -85,15 +86,37 @@
         });
     });
 
-    // Handle form submission loading state
-    document.querySelector('form').addEventListener('submit', function() {
-        const submitButton = this.querySelector('button[type="submit"]');
-        const buttonContent = submitButton.querySelector('.button-content');
-        const loadingSpinner = submitButton.querySelector('.loading-spinner');
-        
-        buttonContent.classList.add('d-none');
-        loadingSpinner.classList.remove('d-none');
-        submitButton.disabled = true;
-    });
+    // Toggle CTA buttons based on form validity
+    (function() {
+        const form = document.querySelector('form');
+        const disabledWrap = document.getElementById('cta-disabled');
+        const enabledWrap = document.getElementById('cta-enabled');
+
+        function updateButtons() {
+            // HTML5 validity check (respects required and patterns)
+            const formIsValid = form.checkValidity();
+            if (formIsValid) {
+                disabledWrap.classList.add('d-none');
+                enabledWrap.classList.remove('d-none');
+            } else {
+                enabledWrap.classList.add('d-none');
+                disabledWrap.classList.remove('d-none');
+            }
+        }
+
+        form.addEventListener('input', updateButtons, true);
+        updateButtons();
+
+        // Handle form submission loading state for enabled button
+        form.addEventListener('submit', function() {
+            const submitButton = this.querySelector('#cta-enabled button[type="submit"]');
+            if (!submitButton) return;
+            const buttonContent = submitButton.querySelector('.button-content');
+            const loadingSpinner = submitButton.querySelector('.loading-spinner');
+            buttonContent.classList.add('d-none');
+            loadingSpinner.classList.remove('d-none');
+            submitButton.disabled = true;
+        });
+    })();
 </script>
 {% endblock %} 

@@ -1,0 +1,24 @@
+{% comment %}
+Reusable disabled form button component
+Props:
+- col_classes: Bootstrap column classes for wrapper (default: col-12)
+- id: Optional element id
+- label: Optional text to display inside the button
+- extra_class: Extra classes for the button element
+{% endcomment %}
+
+<div class="{{ col_classes|default:'col-12' }}">
+    <button type="button"
+            {% if id %}id="{{ id }}"{% endif %}
+            class="disabled--form-button d-block w-100 border-0 disabled-form-button {{ extra_class }}"
+            disabled>
+        {% if label %}
+        <span class="text-xl" style="color: var(--text-light-25);">{{ label }}</span>
+        {% else %}
+        <span class="opacity-0">&nbsp;</span>
+        {% endif %}
+    </button>
+    
+</div>
+
+

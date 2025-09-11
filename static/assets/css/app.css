@@ -30,12 +30,12 @@ body {
 }
 
 a {
-	color: var(--accent);
+	color: var(--primary-850);
 	text-decoration: none !important;
 }
 
 a:hover {
-	color: var(--accent-dark);
+	color: var(--primary-900);
 }
 
 .wrapper {
