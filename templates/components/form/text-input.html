@@ -16,13 +16,13 @@ Props:
     <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
     <input type="{{ type|default:'text' }}"
            name="{{ name }}"
-           class="form-control {{ input_class }} text-s font-weight-regular input-border input-border-padding"
+           class="form-control {{ input_class }} text-s font-weight-regular input-border-padding {% if help_text %}input-border-error{% else %}input-border{% endif %}"
            id="{{ id }}"
            {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
            {% if value %}value="{{ value }}"{% endif %}
            {% if required %}required{% endif %}>
     {% if help_text %}
-    <div class="form-text">{{ help_text }}</div>
+    <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>
     {% endif %}
 </div>
 
