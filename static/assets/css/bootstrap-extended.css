@@ -503,3 +503,12 @@ a:hover {
 .global-drag-overlay-message i {
     margin-right: 8px;
 }
+
+.input-border {
+  border: 1.5px solid var(--text-light-975);
+  border-radius: 12px;
+}
+
+.input-border-padding {
+  padding: 12px
+}
