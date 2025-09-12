@@ -1,0 +1,51 @@
+{% comment %}
+Reusable toggle switch component
+Props:
+- id: input id (required)
+- name: input name (required)
+- checked: truthy to render as checked
+- label: optional text next to the switch
+- label_class: optional classes for text (default: text-xs)
+Notes:
+- Uses CSS variables from theme.css for colors
+{% endcomment %}
+
+<style>
+/* Scoped styles for the Waafir toggle */
+.waafir-toggle { display: inline-flex; align-items: center; }
+.waafir-toggle-input { position: absolute; opacity: 0; width: 0; height: 0; }
+.waafir-toggle-track {
+    position: relative;
+    width: 38px; /* slightly smaller */
+    height: 20px;
+    background: var(--text-light-900);
+    border-radius: 999px;
+    transition: background-color .2s ease;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.04);
+}
+.waafir-toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+    transition: transform .2s ease;
+}
+.waafir-toggle-input:checked + .waafir-toggle-track { background: var(--primary-850); }
+.waafir-toggle-input:checked + .waafir-toggle-track::after { transform: translateX(18px); }
+.waafir-toggle-input:focus-visible + .waafir-toggle-track { outline: 2px solid var(--color-border-light); outline-offset: 2px; }
+</style>
+
+<div class="waafir-toggle">
+    <input type="checkbox" id="{{ id }}" name="{{ name }}" class="waafir-toggle-input" {% if checked %}checked{% endif %}>
+    <label for="{{ id }}" class="waafir-toggle-track"></label>
+    {% if label %}
+    <span class="ms-2 {{ label_class|default:'text-xs' }}" style="color: var(--text-950);">{{ label }}</span>
+    {% endif %}
+</div>
+
+

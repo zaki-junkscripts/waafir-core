@@ -1,101 +1,358 @@
-{% extends 'base_auth.html' %}
+{% extends 'auth/base_auth.html' %}
 {% load static %}
 
 {% block title %}Two-Factor Authentication{% endblock %}
 
 {% block content %}
-<div class="card">
-    <div class="card-body">
-        <div class="text-start mb-3">
-            <form id="cancel-2fa-form" method="post" action="{% url 'logout' %}" class="d-inline">
-                {% csrf_token %}
-            </form>
-            <a href="javascript:;" onclick="document.getElementById('cancel-2fa-form').submit();" class="text-primary">
-                <i class="bx bx-arrow-back me-1"></i>Back to Login
-            </a>
-        </div>
-        <div class="border p-4 rounded">
-            <div class="text-center">
-                <h3 class="">Two-Factor Authentication</h3>
-                <p>Please enter the verification code sent to your email</p>
-                <p>Email: {{ request.user.email }}</p>
-            </div>
+<div class="w-100">
+    <div id="2fa-content" class="mb-4">
+        <h2 class="headline-m font-weight-bold mb-1" style="color: var(--text-950);">Enter Verification Code</h2>
+        <p class="text-l font-weight-regular mb-2" style="color: var(--text-500);">
+            Enter the 6-digit verification code we just sent to<br>
+            <strong>{{ request.user.email }}</strong>
+        </p>
+    </div>
+
+    <!-- Loading spinner container (hidden by default) -->
+    <div id="2fa-loader" class="d-none">
+        {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center py-5' %}
+    </div>
+
+    <div id="2fa-form-container" class="form-body">
+        <form id="2fa-form" method="post">
+            {% csrf_token %}
             
-            {% if 2fa_messages %}
-            <div class="messages">
-                {% for message in 2fa_messages %}
-                    {% if message.type == '2fa' %}
-                    <div class="alert alert-{{ message.tags }}">
-                        {{ message.message }}
+            <!-- Code Input Section -->
+            <div class="mb-2">
+                <label class="form-label text-s font-weight-regular mb-3" style="color: var(--text-950);">Code <span style="color: var(--error-500);">*</span></label>
+                <div class="verification-code-inputs d-flex justify-content-center">
+                    <input type="text" class="form-control digit-input" maxlength="1" data-index="0" autocomplete="off">
+                    <input type="text" class="form-control digit-input" maxlength="1" data-index="1" autocomplete="off">
+                    <input type="text" class="form-control digit-input" maxlength="1" data-index="2" autocomplete="off">
+                    <input type="text" class="form-control digit-input" maxlength="1" data-index="3" autocomplete="off">
+                    <input type="text" class="form-control digit-input" maxlength="1" data-index="4" autocomplete="off">
+                    <input type="text" class="form-control digit-input" maxlength="1" data-index="5" autocomplete="off">
+                </div>
+                <!-- Hidden input to store the complete code -->
+                <input type="hidden" name="code" id="verification-code">
+
+                {% if 2fa_messages %}
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                    <div id="inline-2fa-error" class="text-xs" style="color: var(--error-500);">
+                        {% for message in 2fa_messages %}
+                            {% if message.type == '2fa' and 'danger' in message.tags %}
+                                {{ message.message }}
+                            {% endif %}
+                        {% endfor %}
                     </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Resend OTP Timer and Back to Login -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <a href="javascript:void(0);" onclick="submitBackToLogin()" class="text-xs" style="color: var(--secondary-600); text-decoration: none;">
+                        Back to Login
+                    </a>
+                </div>
+                <div>
+                    <p class="text-xs mb-0" style="color: var(--text-800);">
+                        <span id="resend-timer">Resend OTP in <span style="color: var(--primary-850);">00:30</span></span>
+                        <a href="{% url 'resend_otp' %}" id="resend-link" class="d-none" style="color: var(--primary-850);">Resend OTP</a>
+                    </p>
+                </div>
+            </div>
+            {% if 2fa_messages %}
+            <div class="messages mb-3">
+                {% for message in 2fa_messages %}
+                    {% if message.type == '2fa' and 'danger' not in message.tags %}
+                        {% include 'components/alert-banner.html' with message=message.message variant=message.tags %}
                     {% endif %}
                 {% endfor %}
             </div>
             {% endif %}
-            
-            <div class="form-body">
-                <form class="row g-3" method="post">
-                    {% csrf_token %}
-                    <div class="col-12">
-                        <label for="code" class="form-label">Verification Code</label>
-                        <input type="text" class="form-control" id="code" name="code" placeholder="Enter 6-digit code" maxlength="6" required>
-                    </div>
-                    <div class="col-12">
-                        <div class="d-grid">
-                            <button type="submit" class="btn btn-primary">
-                                <span class="button-content">Verify</span>
-                                <span class="loading-spinner d-none">
-                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                                    <span class="ms-1">Verifying...</span>
-                                </span>
-                            </button>
-                        </div>
-                    </div>
-                </form>
-                <div class="col-12 text-center mt-4">
-                    <p class="mb-0">Didn't receive the code? <a href="{% url 'resend_otp' %}" >Resend code</a></p>
+                <!-- Submit CTA: disabled until all 6 digits are filled -->
+            <div class="mb-4 pt-4">
+                <div id="cta-disabled-2fa">
+                    {% include 'components/form/disabled-form-button.html' with label='Verify' %}
                 </div>
-                <div class="col-12 mt-3">
-                    <div class="alert alert-info small">
-                        <i class="bx bx-info-circle me-1"></i> After verification, you'll be able to access your business profiles and continue with your session.
-                    </div>
+                <div id="cta-enabled-2fa" class="d-none">
+                    {% include 'components/form/primary-form-button.html' with label='Verify' id='verify-btn' %}
                 </div>
             </div>
-        </div>
+        </form>
     </div>
 </div>
 
-<script>
-$(document).ready(function() {
-    // Hide any business profile error messages with the data-hide-message attribute
-    $("[data-hide-message]").hide();
+<!-- Custom CSS for the digit inputs -->
+<style>
+.verification-code-inputs {
+    gap: 24px;
+    max-width: 400px;
+    margin: 0 auto;
+}
+
+.digit-input {
+    width: 64px;
+    height: 64px;
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 600;
+    border: 2px solid var(--text-light-400);
+    border-radius: 24px;
+    background-color: var(--text-light-25);
+    color: var(--text-950);
+    transition: all 0.2s ease;
+    flex: none;
+}
+
+.digit-input:focus {
+    border-color: var(--primary-500);
+    box-shadow: 0 0 0 3px rgba(48, 183, 149, 0.1);
+    outline: none;
+    background-color: var(--white-100);
+}
+
+.digit-input.filled {
+    border-color: var(--primary-500);
+    background-color: var(--primary-25);
+    color: var(--primary-800);
+}
+
+.digit-input.error {
+    border-color: var(--error-500);
+    background-color: var(--error-25);
+}
+
+@media (max-width: 576px) {
+    .digit-input {
+        width: 64px;
+        height: 64px;
+        font-size: 1.3rem;
+    }
     
-    // Add a mutation observer to catch any dynamically added error messages
-    var observer = new MutationObserver(function(mutations) {
-        mutations.forEach(function(mutation) {
-            if (mutation.addedNodes.length) {
-                $("[data-hide-message]").hide();
+    .verification-code-inputs {
+        gap: 16px;
+        max-width: 320px;
+    }
+}
+</style>
+
+<script>
+// Function to handle back to login (simple redirect so it cannot interfere with form events)
+function submitBackToLogin() {
+    // Clear any session data and redirect to login
+    fetch('{% url "logout" %}', {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: 'next=' + encodeURIComponent('{% url "login" %}')
+    }).then(() => {
+        window.location.href = '{% url "login" %}';
+    }).catch(() => {
+        // If logout fails, just redirect to login anyway
+        window.location.href = '{% url "login" %}';
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Hide any business profile error messages with the data-hide-message attribute
+    document.querySelectorAll("[data-hide-message]").forEach(el => el.style.display = 'none');
+    
+    // Digit input functionality
+    const digitInputs = document.querySelectorAll('.digit-input');
+    const hiddenCodeInput = document.getElementById('verification-code');
+    const form = document.getElementById('2fa-form');
+    
+    // Timer functionality
+    let timeLeft = 3; // 60 seconds
+    const timerElement = document.getElementById('resend-timer');
+    const resendLink = document.getElementById('resend-link');
+    
+    function updateTimer() {
+        if (timeLeft > 0) {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            timerElement.innerHTML = `Resend OTP in <span style="color: var(--primary-850);">${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}</span>`;
+            timeLeft--;
+        } else {
+            timerElement.classList.add('d-none');
+            resendLink.classList.remove('d-none');
+        }
+    }
+    
+    // Start timer
+    updateTimer();
+    const timerInterval = setInterval(updateTimer, 1000);
+    
+    // Clear timer and show loader when resend link is clicked
+    resendLink.addEventListener('click', function(e) {
+        e.preventDefault();
+        clearInterval(timerInterval);
+        const formContainer = document.getElementById('2fa-form-container');
+        const contentDiv = document.getElementById('2fa-content');
+        const loader = document.getElementById('2fa-loader');
+        if (formContainer && loader) {
+            formContainer.classList.add('d-none');
+            contentDiv.classList.add('d-none');
+            loader.classList.remove('d-none');
+        }
+        window.location.href = this.getAttribute('href');
+    });
+    
+    // Digit input event handlers
+    digitInputs.forEach((input, index) => {
+        input.addEventListener('input', function(e) {
+            const value = e.target.value;
+            
+            // Only allow numbers
+            if (!/^\d*$/.test(value)) {
+                e.target.value = '';
+                return;
             }
+            
+            // Update visual state
+            if (value) {
+                e.target.classList.add('filled');
+                e.target.classList.remove('error');
+                
+                // Move to next input
+                if (index < digitInputs.length - 1) {
+                    digitInputs[index + 1].focus();
+                }
+            } else {
+                e.target.classList.remove('filled');
+            }
+            
+            // Update hidden input with complete code
+            updateHiddenInput();
+        });
+        
+        input.addEventListener('keydown', function(e) {
+            // Handle backspace
+            if (e.key === 'Backspace' && !e.target.value && index > 0) {
+                digitInputs[index - 1].focus();
+                digitInputs[index - 1].value = '';
+                digitInputs[index - 1].classList.remove('filled');
+                updateHiddenInput();
+            }
+            
+            // Handle paste
+            if (e.key === 'v' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                navigator.clipboard.readText().then(text => {
+                    const digits = text.replace(/\D/g, '').slice(0, 6);
+                    fillDigits(digits);
+                });
+            }
+        });
+        
+        input.addEventListener('paste', function(e) {
+            e.preventDefault();
+            const paste = (e.clipboardData || window.clipboardData).getData('text');
+            const digits = paste.replace(/\D/g, '').slice(0, 6);
+            fillDigits(digits);
         });
     });
     
-    // Start observing the document with the configured parameters
-    observer.observe(document.body, { childList: true, subtree: true });
+    function fillDigits(digits) {
+        digitInputs.forEach((input, index) => {
+            if (digits[index]) {
+                input.value = digits[index];
+                input.classList.add('filled');
+                input.classList.remove('error');
+            } else {
+                input.value = '';
+                input.classList.remove('filled');
+            }
+        });
+        updateHiddenInput();
+        
+        // Focus next empty input or last input
+        const nextEmpty = Array.from(digitInputs).find(input => !input.value);
+        if (nextEmpty) {
+            nextEmpty.focus();
+        } else {
+            digitInputs[digitInputs.length - 1].focus();
+        }
+    }
+    
+    function updateHiddenInput() {
+        const code = Array.from(digitInputs).map(input => input.value).join('');
+        hiddenCodeInput.value = code;
+    }
+    
+    // Toggle CTA enabled/disabled based on 6 digits
+    const ctaDisabled = document.getElementById('cta-disabled-2fa');
+    const ctaEnabled = document.getElementById('cta-enabled-2fa');
+
+    function updateCTA() {
+        updateHiddenInput();
+        const code = hiddenCodeInput.value;
+        if (/^\d{6}$/.test(code)) {
+            ctaDisabled.classList.add('d-none');
+            ctaEnabled.classList.remove('d-none');
+        } else {
+            ctaEnabled.classList.add('d-none');
+            ctaDisabled.classList.remove('d-none');
+        }
+    }
+
+    // Recompute on every input
+    digitInputs.forEach(input => {
+        input.addEventListener('input', updateCTA);
+        input.addEventListener('keydown', updateCTA);
+        input.addEventListener('paste', () => setTimeout(updateCTA, 0));
+    });
+    updateCTA();
+
+    // Handle form submission with loading state
+    form.addEventListener('submit', function(e) {
+        console.log('submit');
+        // Ensure the hidden input has the concatenated value
+        updateHiddenInput();
+
+        // Validate that all digits are filled
+        const code = hiddenCodeInput.value;
+        console.log(code, 'code');
+        if (code.length !== 6) {
+            e.preventDefault();
+            
+            // Highlight empty inputs
+            digitInputs.forEach(input => {
+                if (!input.value) {
+                    input.classList.add('error');
+                }
+            });
+            
+            // Focus first empty input
+            const firstEmpty = Array.from(digitInputs).find(input => !input.value);
+            if (firstEmpty) {
+                firstEmpty.focus();
+            }
+            return;
+        }
+
+        // Passed validation → hide form and show loader
+        const formContainer = document.getElementById('2fa-form-container');
+        const contentDiv = document.getElementById('2fa-content');
+        const loader = document.getElementById('2fa-loader');
+        if (formContainer && loader) {
+            formContainer.classList.add('d-none');
+            contentDiv.classList.add('d-none');
+            loader.classList.remove('d-none');
+        }
+    });
+    
+    // Focus first input on page load
+    digitInputs[0].focus();
 });
 </script>
 {% endblock %}
 
 {% block extra_js %}
-<script>
-    // Handle form submission loading state
-    document.querySelector('form').addEventListener('submit', function() {
-        const submitButton = this.querySelector('button[type="submit"]');
-        const buttonContent = submitButton.querySelector('.button-content');
-        const loadingSpinner = submitButton.querySelector('.loading-spinner');
-        
-        buttonContent.classList.add('d-none');
-        loadingSpinner.classList.remove('d-none');
-        submitButton.disabled = true;
-    });
-</script>
+<!-- Additional JavaScript can be added here if needed -->
 {% endblock %} 
