@@ -1,24 +1,40 @@
-{% extends "base_auth.html" %}
 {% load static %}
-
-{% block title %}Page Not Found | Waafir{% endblock %}
-
-{% block content %}
-<div class="card shadow-none bg-transparent">
-    <div class="card-body">
-        <div class="p-4">
-            <div class="text-center">
-                <img src="{% static 'assets/images/errors-images/404-error.png' %}" class="img-fluid" alt="404 error" style="max-width: 300px;">
-                <h1 class="display-1 mt-4 text-primary">404</h1>
-                <h2 class="fs-1">Page Not Found</h2>
-                <p class="mb-4">The page you're looking for doesn't exist or has been moved.</p>
-                <div class="mt-4">
-                    <a href="{% url 'home' %}" class="btn btn-primary btn-lg px-5 radius-30">
-                        <i class="bi bi-house-door me-2"></i>Back to Home
-                    </a>
-                </div>
-            </div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{% static 'assets/images/favicon.png' %}" type="image/png" />
+  <link href="{% static 'assets/css/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'assets/css/bootstrap-extended.css' %}" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="{% static 'assets/css/app.css' %}" rel="stylesheet">
+  <link href="{% static 'assets/css/icons.css' %}" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'assets/css/typography.css' %}" />
+  <link rel="stylesheet" href="{% static 'assets/css/theme.css' %}" />
+  <title>Page Not Found | Waafir</title>
+</head>
+<body>
+  <div class="container-fluid bg-login min-vh-100 d-flex align-items-center justify-content-center py-5">
+    <div class="w-100 px-5">
+      <div class="row g-4 g-lg-5 align-items-center px-5">
+        <div class="col-12 col-lg-6">
+          <div class="mb-2 text-l font-weight-bold text-primary-850">404 error</div>
+          <h1 class="mb-3 display-m font-weight-bold" style="color: var(--text-950);">Page not found</h1>
+          <p class="mb-4 headline-xs font-weight-regular" style="color: var(--text-500);">Sorry, the page you are looking for doesn’t exist or has moved. Double‑check the URL or start again.</p>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary radius-12 text-xl font-weight-regular p-2" onclick="history.back()">Go back</button>
+            <a href="{% url 'home' %}" class="btn btn-primary radius-12 text-xl font-weight-regular p-2" style="background-color: var(--primary-850);">Take me home</a>
+          </div>
         </div>
+        <div class="col-12 col-lg-6 text-center">
+          <img src="{% static 'assets/images/errors-images/404-error.png' %}" class="img-fluid" alt="404 illustration" style="max-width: 520px;">
+        </div>
+      </div>
     </div>
-</div>
-{% endblock %} 
+  </div>
+
+  <script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'assets/js/jquery.min.js' %}"></script>
+</body>
+</html>
