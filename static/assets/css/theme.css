@@ -339,6 +339,15 @@
 
 /* Utility Classes for Common Color Applications */
 .text-primary { color: var(--color-primary); }
+.text-primary-850 { color: var(--primary-850); }
+.text-primary-900 { color: var(--primary-900); }
+.text-secondary-500 { color: var(--text-500); }
+.text-secondary-600 { color: var(--text-600); }
+.text-secondary-700 { color: var(--text-700); }
+.text-secondary-800 { color: var(--text-800); }
+.text-secondary-850 { color: var(--text-850); }
+.text-secondary-900 { color: var(--text-900); }
+.text-secondary-950 { color: var(--text-950); }
 .text-secondary { color: var(--color-secondary); }
 .text-success { color: var(--color-success); }
 .text-error { color: var(--color-error); }

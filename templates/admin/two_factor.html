@@ -15,9 +15,6 @@
   <link rel="stylesheet" href="{% static 'assets/css/theme.css' %}" />
   <title>Two-Factor Authentication - Waafir Admin</title>
   <style>
-    .forgot-bg {
-      background: url('{% static 'assets/images/login-images/forms-bg.png' %}') center/cover no-repeat fixed, var(--text-light-100);
-    }
     .verification-code-inputs {
       gap: 24px;
       max-width: 400px;
@@ -65,7 +62,7 @@
   </style>
 </head>
 <body>
-  <div class="container-fluid forgot-bg min-vh-100 d-flex align-items-center justify-content-center py-5">
+  <div class="container-fluid bg-login min-vh-100 d-flex align-items-center justify-content-center py-5">
     <div class="w-100 px-3 px-md-4" style="max-width: 560px;">
       <div class="mb-3" id="admin-2fa-logo">
         <img src="{% static 'assets/images/waafir-logo.png' %}" alt="Waafir" height="28" />
