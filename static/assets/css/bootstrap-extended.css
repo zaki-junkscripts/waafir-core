@@ -558,3 +558,7 @@ a:hover {
   cursor: pointer;
   border: 1px solid var(--text-950);
 }
+
+.w-60 {
+  width: 60% !important;
+}

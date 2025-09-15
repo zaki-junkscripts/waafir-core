@@ -149,31 +149,17 @@
 </style>
 {% endblock %}
 
-{% block content %}
-<div class="onboarding-content">
-    <h4 class="mb-4">Company Information</h4>
+{% block onboarding_content %}
+<div class="onboarding-content px-5">
+    <h4 class="mb-2 headline-m font-weight-bold" style="color: var(--text-950);">Company Information</h4>
+    <p class="mb-4 text-s" style="color: var(--text-500);">Please provide your company details so we can tailor your experience and ensure compliance.</p>
+    <hr class="my-3" style="opacity:.1">
     <form method="POST" enctype="multipart/form-data" id="company-form" novalidate>
         {% csrf_token %}
         <div class="row g-3">
-            <div class="col-12">
-                <label class="form-label">Company Name*</label>
-                <input type="text" class="form-control" name="company_name" placeholder="Enter your company name" required>
-            </div>
-            
-            <div class="col-12">
-                <label class="form-label">Company Address*</label>
-                <textarea class="form-control" name="address" rows="3" placeholder="Enter your company address" required></textarea>
-            </div>
-            
-            <div class="col-12">
-                <label class="form-label">Company Website*</label>
-                <input type="url" class="form-control" name="website" id="website-input" 
-                       placeholder="https://www.example.com"
-                       pattern="https?://[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z]{2,})+(:[0-9]+)?(/.*)?"
-                       title="Please enter a valid URL with proper domain structure (e.g., https://www.example.com)."
-                       required>
-                <div class="invalid-feedback">Please enter a valid website URL with proper domain structure</div>
-            </div>
+            {% include 'components/form/text-input.html' with col_classes='col-md-6' label='Company Name' id='company_name' name='company_name' placeholder='Enter your company name' required=True %}
+            {% include 'components/form/url-input.html' with col_classes='col-md-6' label='Company Website' id='website-input' name='website' placeholder='Enter your company website' required=True icon='bx bx-globe' %}
+            {% include 'components/form/text-input.html' with col_classes='col-12' label='Company Address' id='address' name='address' placeholder='Enter your company address' required=True icon='bx bx-map' %}
 
             <div class="col-12">
                 <label class="form-label">Profile Type*</label>
@@ -185,7 +171,7 @@
             </div>
             
             <div class="col-md-6">
-                <label class="form-label">Business Stage*</label>
+                <label class="form-label text-s font-weight-regular" style="color: var(--text-950);">Business Stage <span class="text-danger">*</span></label>
                 <select class="form-select" name="business_segment" required>
                     <option value="" selected>Select your business stage</option>
                     <option value="seed">Seed</option>
@@ -196,12 +182,11 @@
             </div>
             
             <div class="col-md-6">
-                <label class="form-label">Team Size*</label>
-                <input type="number" class="form-control" name="team_size" min="1" placeholder="Enter team size" required>
+                {% include 'components/form/text-input.html' with label='Team Size' id='team_size' name='team_size' type='number' placeholder='Enter team size' required=True %}
             </div>
             
             <div class="col-12">
-                <label class="form-label">Country of Operation*</label>
+                <label class="form-label text-s font-weight-regular" style="color: var(--text-950);">Country of Operation <span class="text-danger">*</span></label>
                 <select class="form-select" name="countries_operated" required>
                     <option value="" selected>Select your country of operation</option>
                     {% if countries %}
@@ -218,15 +203,20 @@
             </div>
             
             <div class="col-md-6">
-                <label class="form-label">Founded Date*</label>
-                <input type="text" class="form-control" name="founded_date" id="founded_date" required readonly placeholder="Select founding month/year">
+                <label class="form-label text-s font-weight-regular" style="color: var(--text-950);">Founded Date <span class="text-danger">*</span></label>
+                <div class="position-relative">
+                    <input type="text" class="form-control input-border input-border-padding pe-5" name="founded_date" id="founded_date" required readonly placeholder="Select founding month/year">
+                    <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
+                        <i class="bx bx-calendar fs-5"></i>
+                    </span>
+                </div>
                 <div class="invalid-feedback">Founded date cannot be in the future.</div>
             </div>
             
             <div class="col-12 mt-4">
-                <button type="submit" class="btn btn-primary float-end" id="submit-btn">
+                <button type="submit" class="btn btn-primary w-100" id="submit-btn">
                     <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true" id="btn-spinner"></span>
-                    <span id="btn-text">Continue to Platform NDA</span>
+                    <span id="btn-text">Confirm to Platform NDA</span>
                 </button>
             </div>
         </div>

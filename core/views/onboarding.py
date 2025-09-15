@@ -70,7 +70,7 @@ def onboarding_step_one(request):
                    team_size, founded_date, user_type]):
             logger.error("Missing required fields")
             messages.error(request, 'All fields are required.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
         
         # Validate user type
         valid_types = {
@@ -81,7 +81,7 @@ def onboarding_step_one(request):
         if user_type not in valid_types:
             logger.error(f"Invalid user type: {user_type}")
             messages.error(request, 'Invalid user type selected.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
         
         try:
             # Convert string date to datetime object
@@ -99,8 +99,9 @@ def onboarding_step_one(request):
             if founded_date > today:
                 logger.warning(f"Future founded date selected: {founded_date}")
                 messages.error(request, 'Founded date cannot be in the future.')
-                return render(request, 'onboarding/step_one.html')
+                return render(request, 'onboarding/step_one.html', {'current_step': 1})
             
+            # return redirect('onboarding_step_two')
             # Create business profile
             business_profile = BusinessProfile.objects.create(
                 owner=request.user,  # Only use owner, not user
@@ -163,11 +164,11 @@ def onboarding_step_one(request):
         except (ValueError, TypeError) as e:
             logger.error(f"Error creating business profile - ValueError/TypeError: {str(e)}")
             messages.error(request, 'Invalid data provided. Please check your inputs.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
         except Exception as e:
             logger.error(f"Unexpected error creating business profile: {str(e)}", exc_info=True)
             messages.error(request, 'An unexpected error occurred. Please try again.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
     
     # Get list of countries with their codes and names
     try:
@@ -192,7 +193,8 @@ def onboarding_step_one(request):
             'startup': BusinessProfile.UserProfileType.STARTUP.value
         },
         'countries': countries,
-        'debug': True  # Enable debug mode
+        'debug': True,  # Enable debug mode
+        'current_step': 1
     }
     return render(request, 'onboarding/step_one.html', context)
 
@@ -236,7 +238,7 @@ def onboarding_step_two(request):
     elif request.session.get('invitation_info'):
         company_name = request.session['invitation_info'].get('company_name')
     
-    return render(request, 'onboarding/step_two.html', {'company_name': company_name})
+    return render(request, 'onboarding/step_two.html', {'company_name': company_name, 'current_step': 2})
 
 @login_required(login_url='login')
 def onboarding_step_three(request):
@@ -486,6 +488,7 @@ def onboarding_step_three(request):
             # Add error message for form validation failures
             messages.error(request, 'Please correct the errors below and try again.')
     
+    context['current_step'] = 3
     return render(request, 'onboarding/step_three.html', context)
 
 def company_choice_view(request):
@@ -542,7 +545,8 @@ def company_choice_view(request):
         return redirect('onboarding_step_one')
 
     return render(request, 'onboarding/company_choice.html', {
-        'invitation_info': invitation_info
+        'invitation_info': invitation_info,
+        'current_step': 1
     })
 
 def join_company_view(request):
