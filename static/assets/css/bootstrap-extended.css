@@ -279,13 +279,13 @@ a:hover {
 }
 
 .dropdown-item:focus, .dropdown-item:hover {
-	color: #1e2125;
-	background-color: #f8f9fa
+	color: var(--text-950);
+	background-color: var(--acid-green-25)
 }
 .dropdown-item.active, .dropdown-item:active {
-	color: #fff;
+	color: var(--text-950);
 	text-decoration: none;
-	background-color: var(--primary)
+	background-color: var(--primary-25)
 }
 .dropdown-item.disabled, .dropdown-item:disabled {
 	color: #6c757d;
@@ -518,6 +518,11 @@ a:hover {
   padding: 12px
 }
 
+.select-input-border-padding {
+  padding: 10px
+}
+
+
 .form-control:focus {
   border: 1.5px solid var(--text-light-975);
   outline: 0;
@@ -562,3 +567,14 @@ a:hover {
 .w-60 {
   width: 60% !important;
 }
+
+.select-scroll { scrollbar-width: auto;}
+.select-scroll::-webkit-scrollbar { width: 8px; }
+.select-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.select-scroll::-webkit-scrollbar-button:start:decrement,
+.select-scroll::-webkit-scrollbar-button:end:increment,
+.select-scroll::-webkit-scrollbar-button:single-button,
+.select-scroll::-webkit-scrollbar-button:vertical:increment,
+.select-scroll::-webkit-scrollbar-button:vertical:decrement { display: none; width: 0; height: 0; }
+.select-scroll::-webkit-scrollbar-track { border-radius: 12px; }
+.select-scroll::-webkit-scrollbar-thumb { background-color: var(--primary-850); border-radius: 12px; }

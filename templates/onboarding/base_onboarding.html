@@ -15,6 +15,13 @@
   @media (max-width: 576px) { .onb-stepper .label { display:none; } }
   </style>
 
+<!-- Loading Screen -->
+<div id="onboarding-loader" class="d-none">
+    {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center py-5' %}
+</div>
+
+<!-- Main Onboarding Content -->
+<div id="onboarding-content">
 <div class="onb-stepper mb-4 d-flex align-items-center px-5">
   <!-- Step 1 -->
   <div class="d-flex align-items-center flex-grow-1">
@@ -42,4 +49,5 @@
 </div>
 
 {% block onboarding_content %}{% endblock %}
+</div>
 {% endblock %}
