@@ -4,10 +4,13 @@ document.addEventListener('DOMContentLoaded', function() {
     const sidebar = document.getElementById('sidebar');
     const mainContent = document.querySelector('.main-content');
     
-    // Create sidebar overlay for mobile
-    const sidebarOverlay = document.createElement('div');
-    sidebarOverlay.className = 'sidebar-overlay';
-    document.body.appendChild(sidebarOverlay);
+    // Create sidebar overlay for mobile (only if it doesn't exist)
+    let sidebarOverlay = document.querySelector('.sidebar-overlay');
+    if (!sidebarOverlay) {
+        sidebarOverlay = document.createElement('div');
+        sidebarOverlay.className = 'sidebar-overlay';
+        document.body.appendChild(sidebarOverlay);
+    }
     
     // Sidebar toggle functionality
     if (sidebarToggle) {
@@ -46,7 +49,10 @@ document.addEventListener('DOMContentLoaded', function() {
     // Handle window resize
     window.addEventListener('resize', function() {
         if (window.innerWidth > 1024) {
-            openSidebar();
+            // Desktop mode - ensure sidebar is open and body overflow is not restricted
+            sidebar.classList.add('open');
+            sidebarOverlay.classList.remove('active');
+            document.body.style.overflow = '';
             // Restore collapsed state when switching to desktop
             const isCollapsed = localStorage.getItem('sidebarCollapsed') === 'true';
             if (isCollapsed) {
@@ -65,7 +71,10 @@ document.addEventListener('DOMContentLoaded', function() {
     if (window.innerWidth <= 1024) {
         closeSidebar();
     } else {
-        openSidebar();
+        // On desktop, ensure sidebar is open but don't apply mobile overlay logic
+        sidebar.classList.add('open');
+        // Ensure body overflow is not restricted on desktop
+        document.body.style.overflow = '';
         // Restore collapsed state from localStorage on desktop
         const isCollapsed = localStorage.getItem('sidebarCollapsed') === 'true';
         if (isCollapsed) {
@@ -93,13 +102,17 @@ document.addEventListener('DOMContentLoaded', function() {
     
     function openSidebar() {
         sidebar.classList.add('open');
-        sidebarOverlay.classList.add('active');
-        document.body.style.overflow = 'hidden';
+        // Only apply overlay and body overflow on mobile
+        if (window.innerWidth <= 1024) {
+            sidebarOverlay.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
     }
     
     function closeSidebar() {
         sidebar.classList.remove('open');
         sidebarOverlay.classList.remove('active');
+        // Always restore body overflow when closing sidebar
         document.body.style.overflow = '';
     }
     
@@ -269,7 +282,10 @@ document.addEventListener('DOMContentLoaded', function() {
         resizeTimeout = setTimeout(function() {
             // Debounced resize handling
             if (window.innerWidth > 1024) {
-                openSidebar();
+                // Desktop mode - ensure sidebar is open and body overflow is not restricted
+                sidebar.classList.add('open');
+                sidebarOverlay.classList.remove('active');
+                document.body.style.overflow = '';
             } else {
                 closeSidebar();
             }
