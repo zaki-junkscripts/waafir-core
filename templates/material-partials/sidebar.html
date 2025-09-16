@@ -1,0 +1,103 @@
+{% load static %}
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+    <div class="sidebar-header-wrapper">
+    <div class="sidebar-header">
+        <div class="logo">
+            <img src="{% static 'assets/images/new-icons/waafir-logo-light.svg' %}" alt="WAAFIR" width="192" height="32" class="logo-svg logo-full">
+            <img src="{% static 'assets/images/new-icons/waafir-logo-small.svg' %}" alt="WAAFIR" width="40" height="32" class="logo-svg logo-small">
+        </div>
+    </div>
+    
+    <!-- Navigation Menu -->
+    <nav class="sidebar-nav">
+        <ul class="nav-list">
+            {% if active_business_profile %}
+            <!-- Dashboard -->
+            <li class="nav-item active">
+                <a href="{% url 'dashboard' %}" class="nav-link" data-tooltip="Dashboard">
+                    <img src="{% static 'assets/images/new-icons/home.svg' %}" alt="Dashboard" class="nav-icon">
+                    <span class="nav-text">Dashboard</span>
+                </a>
+            </li>
+            
+            <!-- Transactions - Only for non-investors -->
+            {% if not active_business_profile.business_profile.is_investor %}
+            <li class="nav-item">
+                <a href="{% url 'transaction-dashboard' %}" class="nav-link" data-tooltip="Transactions">
+                    <img src="{% static 'assets/images/new-icons/wallet-arrow-right.svg' %}" alt="Transactions" class="nav-icon">
+                    <span class="nav-text">Transactions</span>
+                </a>
+            </li>
+            {% endif %}
+            
+            <!-- Investor Transactions - Only for investors -->
+            {% if active_business_profile.business_profile.is_investor %}
+            <li class="nav-item">
+                <a href="{% url 'investor-transaction-dashboard' %}" class="nav-link" data-tooltip="Investor Transactions">
+                    <img src="{% static 'assets/images/new-icons/wallet-arrow-right.svg' %}" alt="Investor Transactions" class="nav-icon">
+                    <span class="nav-text">Transactions</span>
+                </a>
+            </li>
+            
+            <!-- Startup Performance - Only for investors -->
+            <li class="nav-item">
+                <a href="{% url 'investor-startups' %}" class="nav-link" data-tooltip="Analytics">
+                    <img src="{% static 'assets/images/new-icons/chart-pie.svg' %}" alt="Analytics" class="nav-icon">
+                    <span class="nav-text">Analytics</span>
+                </a>
+            </li>
+            {% endif %}
+            
+            <!-- Data Room - Only for non-investors -->
+            {% if not active_business_profile.business_profile.is_investor %}
+            <li class="nav-item">
+                <a href="{% url 'dataroom' %}" class="nav-link" data-tooltip="Data Room">
+                    <img src="{% static 'assets/images/new-icons/file-sharing.svg' %}" alt="Data Room" class="nav-icon">
+                    <span class="nav-text">Data Room</span>
+                </a>
+            </li>
+            {% endif %}
+            
+            <!-- User Management - Only for editors and owners -->
+            {% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+            <li class="nav-item">
+                <a href="{% url 'user_list' %}" class="nav-link" data-tooltip="User Management">
+                    <img src="{% static 'assets/images/new-icons/users.svg' %}" alt="User Management" class="nav-icon">
+                    <span class="nav-text">User Management</span>
+                </a>
+            </li>
+            {% endif %}
+            
+            <!-- Audit Logs - Only for owners -->
+            {% if active_business_profile.role == 'owner' %}
+            <li class="nav-item">
+                <a href="{% url 'audit_logs_dashboard' %}" class="nav-link" data-tooltip="Audit Logs">
+                    <img src="{% static 'assets/images/new-icons/clock-circle.svg' %}" alt="Audit Logs" class="nav-icon">
+                    <span class="nav-text">Audit Logs</span>
+                </a>
+            </li>
+            {% endif %}
+            {% endif %}
+        </ul>
+    </nav>
+</div>
+    
+    <!-- Bottom Navigation -->
+    <div class="sidebar-bottom">
+        <ul class="nav-list">
+            <li class="nav-item">
+                <a href="#" class="nav-link" data-tooltip="Settings">
+                    <img src="{% static 'assets/images/new-icons/setting.svg' %}" alt="Settings" class="nav-icon">
+                    <span class="nav-text">Settings</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{% url 'logout' %}" class="nav-link" data-tooltip="Sign Out">
+                    <img src="{% static 'assets/images/new-icons/logout.svg' %}" alt="Sign Out" class="nav-icon">
+                    <span class="nav-text">Sign Out</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+</aside>

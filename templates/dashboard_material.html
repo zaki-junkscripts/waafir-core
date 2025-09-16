@@ -1,0 +1,589 @@
+{% extends 'base_material.html' %}
+{% load static %}
+
+{% block title %}Dashboard - WAAFIR{% endblock %}
+
+{% block content %}
+<div class="dashboard-page-content">
+    <!-- Welcome Section -->
+    <div class="welcome-section">
+        <h1>Welcome, Alexa Smith</h1>
+        <p>Here's an overview of your dataroom, where you can track storage usage, review executed NDAs, and manage
+            users.</p>
+    </div>
+
+    <!-- Profile Completion Card -->
+    <div class="profile-completion-card">
+        <div class="card-header">
+            <div class="card-header-left">
+                <h3>Complete Your Profile</h3>
+                <div class="progress-info">
+                    <span class="progress-text">Currently your profile is 66% complete. Please do remaining to get it
+                        100%.</span>
+                </div>
+            </div>
+            <div class="card-header-right">
+                <button class="profile-completion-btn">Complete KYC</button>
+            </div>
+        </div>
+        <div class="progress-section">
+            <div class="progress-bar-container">
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: 66%"></div>
+                </div>
+                <div class="progress-fill-text">66%</div>
+            </div>
+            <div class="progress-note">
+                <span>Complete your KYC/AML information to unlock full platform functionality.</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <!-- Storage Size Card -->
+        <div class="stat-card">
+            <div class="stat-header">
+                <div class="stat-icon storage">
+                    <span class="material-icons">folder</span>
+                </div>
+                <div class="stat-title">Storage Size</div>
+            </div>
+            <div class="stat-value">1.0GB</div>
+            <div class="stat-chart">
+                <canvas id="storageChart" width="200" height="80"></canvas>
+            </div>
+            <div class="stat-update">Update: Aug 05, 2025</div>
+        </div>
+
+        <!-- Users Card -->
+        <div class="stat-card">
+            <div class="stat-header">
+                <div class="stat-icon users">
+                    <span class="material-icons">group</span>
+                </div>
+                <div class="stat-title">Users</div>
+            </div>
+            <div class="stat-value">0000</div>
+            <div class="stat-chart">
+                <canvas id="usersChart" width="200" height="80"></canvas>
+            </div>
+            <div class="stat-update">Update: Aug 05, 2025</div>
+        </div>
+
+        <!-- Signed NDAs Card -->
+        <div class="stat-card">
+            <div class="stat-header">
+                <div class="stat-icon ndas">
+                    <span class="material-icons">description</span>
+                </div>
+                <div class="stat-title">Signed NDAs</div>
+            </div>
+            <div class="stat-value">0000</div>
+            <div class="stat-chart">
+                <canvas id="ndasChart" width="200" height="80"></canvas>
+            </div>
+            <div class="stat-update">Update: Aug 05, 2025</div>
+        </div>
+    </div>
+
+    <!-- Users Management Section -->
+    <div class="users-section">
+        <div class="section-header">
+            <div class="section-title">
+                <span class="material-icons">group</span>
+                <h3>Users</h3>
+            </div>
+            <div class="section-controls">
+                <select class="status-filter">
+                    <option value="all">Status: All</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+                <div class="search-box">
+                    <span class="material-icons">search</span>
+                    <input type="text" placeholder="Search users" class="search-input">
+                </div>
+                <button class="btn-primary">Manage Users</button>
+            </div>
+        </div>
+
+        <div class="users-content">
+            <div class="empty-state">
+                <div class="empty-icon">
+                    <div class="circles">
+                        <div class="circle circle-1"></div>
+                        <div class="circle circle-2"></div>
+                        <div class="circle circle-3"></div>
+                    </div>
+                </div>
+                <h4>No User Found</h4>
+                <p>You didn't listed any user yet.</p>
+                <button class="btn-primary invite-btn">
+                    <span class="material-icons">add</span>
+                    Invite User
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+    /* Dashboard Specific Styles */
+    .profile-completion-card {
+        display: flex;
+        padding: 16px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+        align-self: stretch;
+        border-radius: 12px;
+        border: 1px solid var(--secondary-800);
+        background: var(--secondary-25);
+    }
+
+    .card-header {
+        display: flex;
+        gap: 5px;
+        width: 100%;
+        justify-content: space-between;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--text-light-975);
+    }
+
+    .card-header-left {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .card-header-right {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .card-header h3 {
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-xs-font-size);
+        font-style: normal;
+        font-weight: 600;
+        line-height: var(--headline-xs-line-height);
+        --override-font-weight: 600;
+    }
+
+    .profile-completion-btn {
+        width: 152px;
+        height: 54px;
+        flex-shrink: 0;
+        border-radius: 12px;
+        background: var(--secondary-600);
+        border: none;
+        cursor: pointer;
+        color: var(--text-Light-25, #FDFDFE);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-l-line-height);
+        --override-font-weight: 400;
+    }
+
+    .profile-completion-btn:hover {
+        background: var(--secondary-700);
+    }
+
+    .progress-section {
+        width: 100%;
+    }
+
+    .progress-text {
+        color: var(--text-500, #444C51);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-l-line-height);
+        --override-font-weight: 400;
+    }
+
+    .progress-bar-container {
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--text-light-975);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px
+    }
+
+    .progress-bar {
+        width: 97%;
+        height: 8px;
+        background-color: var(--secondary-100);
+        border-radius: 4px;
+    }
+
+    .progress-fill-text {
+        color: var(--text-950);;
+        /* Test L/Medium */
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-style: normal;
+        font-weight: 500;
+        line-height: var(--text-l-line-height);
+        --override-font-weight: 500;
+    }
+
+    .progress-fill {
+        height: 100%;
+        border-radius: 128px;
+        background: var(--secondary-600);
+        transition: width 0.3s ease;
+    }
+
+    .progress-note {
+        padding-top: 16px;
+        color: var(--text-500);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-xs-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-xs-line-height);
+        --override-font-weight: 400;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 24px;
+        margin-bottom: 24px;
+    }
+
+    .stat-card {
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    }
+
+    .stat-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .stat-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+    }
+
+    .stat-icon.storage {
+        background: linear-gradient(135deg, #4caf50, #45a049);
+    }
+
+    .stat-icon.users {
+        background: linear-gradient(135deg, #2196f3, #1976d2);
+    }
+
+    .stat-icon.ndas {
+        background: linear-gradient(135deg, #ff9800, #f57c00);
+    }
+
+    .stat-title {
+        font-size: 16px;
+        font-weight: 500;
+        color: #333;
+    }
+
+    .stat-value {
+        font-size: 32px;
+        font-weight: 700;
+        color: #333;
+        margin-bottom: 16px;
+    }
+
+    .stat-chart {
+        height: 80px;
+        margin-bottom: 12px;
+    }
+
+    .stat-update {
+        font-size: 12px;
+        color: #999;
+    }
+
+    .users-section {
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+
+    .section-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .section-title h3 {
+        font-size: 20px;
+        font-weight: 600;
+        color: #333;
+        margin: 0;
+    }
+
+    .section-controls {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .status-filter {
+        padding: 8px 12px;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        background: white;
+        font-size: 14px;
+        color: #333;
+    }
+
+    .search-box {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .search-box .material-icons {
+        position: absolute;
+        left: 12px;
+        color: #666;
+        font-size: 18px;
+    }
+
+    .search-box .search-input {
+        padding: 8px 12px 8px 40px;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        width: 200px;
+        font-size: 14px;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+    }
+
+    .empty-icon {
+        margin-bottom: 24px;
+    }
+
+    .circles {
+        position: relative;
+        width: 120px;
+        height: 120px;
+        margin: 0 auto;
+    }
+
+    .circle {
+        position: absolute;
+        border-radius: 50%;
+        background: #e0e0e0;
+    }
+
+    .circle-1 {
+        width: 80px;
+        height: 80px;
+        top: 20px;
+        left: 20px;
+        opacity: 0.3;
+    }
+
+    .circle-2 {
+        width: 60px;
+        height: 60px;
+        top: 10px;
+        left: 10px;
+        opacity: 0.5;
+    }
+
+    .circle-3 {
+        width: 40px;
+        height: 40px;
+        top: 0;
+        left: 0;
+        opacity: 0.7;
+    }
+
+    .empty-state h4 {
+        font-size: 20px;
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 8px;
+    }
+
+    .empty-state p {
+        font-size: 14px;
+        color: #666;
+        margin-bottom: 24px;
+    }
+
+    .invite-btn {
+        background: #4caf50;
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 6px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .invite-btn:hover {
+        background: #45a049;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+    }
+
+    /* Responsive Design */
+    @media (max-width: 768px) {
+        .stats-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .section-header {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .section-controls {
+            justify-content: space-between;
+        }
+
+        .search-box .search-input {
+            width: 150px;
+        }
+
+        .card-header {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 16px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .section-controls {
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .search-box .search-input {
+            width: 100%;
+        }
+
+        .stat-card {
+            padding: 16px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Simple chart implementation for demo
+    document.addEventListener('DOMContentLoaded', function () {
+        // Storage Chart
+        const storageCanvas = document.getElementById('storageChart');
+        if (storageCanvas) {
+            const ctx = storageCanvas.getContext('2d');
+            drawSimpleLineChart(ctx, [0, 0.2, 0.4, 0.6, 0.8, 1.0], '#4caf50');
+        }
+
+        // Users Chart
+        const usersCanvas = document.getElementById('usersChart');
+        if (usersCanvas) {
+            const ctx = usersCanvas.getContext('2d');
+            drawSimpleLineChart(ctx, [0, 0, 0, 0, 0, 0], '#2196f3');
+        }
+
+        // NDAs Chart
+        const ndasCanvas = document.getElementById('ndasChart');
+        if (ndasCanvas) {
+            const ctx = ndasCanvas.getContext('2d');
+            drawSimpleLineChart(ctx, [0, 0, 0, 0, 0, 0], '#ff9800');
+        }
+
+        function drawSimpleLineChart(ctx, data, color) {
+            const width = ctx.canvas.width;
+            const height = ctx.canvas.height;
+            const padding = 20;
+            const chartWidth = width - (padding * 2);
+            const chartHeight = height - (padding * 2);
+
+            ctx.clearRect(0, 0, width, height);
+
+            // Draw line
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+
+            data.forEach((value, index) => {
+                const x = padding + (index / (data.length - 1)) * chartWidth;
+                const y = padding + (1 - value) * chartHeight;
+
+                if (index === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+
+            ctx.stroke();
+
+            // Draw data points
+            ctx.fillStyle = color;
+            data.forEach((value, index) => {
+                const x = padding + (index / (data.length - 1)) * chartWidth;
+                const y = padding + (1 - value) * chartHeight;
+
+                ctx.beginPath();
+                ctx.arc(x, y, 3, 0, 2 * Math.PI);
+                ctx.fill();
+            });
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% comment %}
+Input with Icon Adornment Component
+Props:
+- col_classes: Bootstrap column classes for wrapper (default: col-12)
+- label: Field label
+- id: Input id
+- name: Input name
+- type: Input type (default: text)
+- value: Prefilled value (optional)
+- placeholder: Placeholder (optional)
+- required: truthy to add required attribute
+- input_class: extra classes for input (optional)
+- icon_class: CSS class for the icon (e.g., 'fas fa-user', 'material-icons')
+- icon_content: Icon content (for material icons or custom text)
+- icon_src: Path to SVG icon (for custom SVG icons)
+- icon_position: 'start' or 'end' (default: 'start')
+- help_text: Help text below input (optional)
+- disabled: truthy to disable the input
+- no_wrapper: truthy to skip the outer div wrapper
+{% endcomment %}
+
+{% load static %}
+
+{% if not no_wrapper %}
+<div class="{{ col_classes|default:'col-12' }}">
+{% endif %}
+    {% if label %}
+    <label for="{{ id }}" class="form-label text-s font-weight-regular mb-2" style="color: var(--text-950);">
+        {{ label }}{% if required %} <span class="text-error">*</span>{% endif %}
+    </label>
+    {% endif %}
+    
+    <div class="input-adornment-wrapper">
+        {% if icon_src and icon_position != 'end' %}
+        <div class="input-adornment input-adornment-start">
+            <img src="{% static icon_src %}" alt="Icon" class="icon-svg">
+        </div>
+        {% elif icon_class and icon_position != 'end' %}
+        <div class="input-adornment input-adornment-start">
+            {% if icon_content %}
+                <i class="{{ icon_class }}">{{ icon_content }}</i>
+            {% else %}
+                <i class="{{ icon_class }}"></i>
+            {% endif %}
+        </div>
+        {% endif %}
+        
+        <input type="{{ type|default:'text' }}"
+               name="{{ name }}"
+               class="form-control input-adornment-field {{ input_class }} text-s font-weight-regular"
+               id="{{ id }}"
+               {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+               {% if value %}value="{{ value }}"{% endif %}
+               {% if required %}required{% endif %}
+               {% if disabled %}disabled{% endif %}>
+        
+        {% if icon_src and icon_position == 'end' %}
+        <div class="input-adornment input-adornment-end">
+            <img src="{% static icon_src %}" alt="Icon" class="icon-svg">
+        </div>
+        {% elif icon_class and icon_position == 'end' %}
+        <div class="input-adornment input-adornment-end">
+            {% if icon_content %}
+                <i class="{{ icon_class }}">{{ icon_content }}</i>
+            {% else %}
+                <i class="{{ icon_class }}"></i>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+    
+    {% if help_text %}
+    <div class="form-text text-xs" style="color: var(--text-400); margin-top: 4px;">{{ help_text }}</div>
+    {% endif %}
+{% if not no_wrapper %}
+</div>
+{% endif %}

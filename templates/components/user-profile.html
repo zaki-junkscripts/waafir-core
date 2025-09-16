@@ -1,0 +1,184 @@
+{% load static %}
+{% comment %}
+User Profile Display Component
+
+Usage:
+{% include 'components/user-profile.html' with user_name="John Doe" user_email="john@example.com" user_avatar="path/to/avatar.jpg" %}
+
+Parameters:
+- user_name (optional): User's display name
+- user_email (optional): User's email address
+- user_avatar (optional): Path to user's avatar image
+- user_role (optional): User's role or title
+- size (optional): 'small', 'medium', 'large' - defaults to 'medium'
+- show_email (optional): Boolean to show/hide email - defaults to true
+- show_role (optional): Boolean to show/hide role - defaults to true
+{% endcomment %}
+
+<div class="user-profile-container" 
+     data-size="{{ size|default:'medium' }}">
+    
+    <div class="user-profile-content">
+        {% if user_avatar %}
+            <img src="{{ user_avatar }}" alt="User Avatar" class="user-avatar">
+        {% else %}
+            <img src="{% static 'assets/images/avatars/default_avatar.png' %}" alt="Default Avatar" class="user-avatar">
+        {% endif %}
+        
+        <div class="user-info">
+            {% if user_name %}
+                <span class="user-profile-name font-weight-bold">{{ user_name }}</span>
+            {% endif %}
+            
+            {% if user_email and show_email != False %}
+                <span class="user-email">{{ user_email }}</span>
+            {% endif %}
+            
+            {% if user_role and show_role != False %}
+                <span class="user-role font-weight-regular">{{ user_role }}</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- User Profile Component Styles -->
+<style>
+.user-profile-container {
+    position: relative;
+    display: block;
+    width: 170px;
+    max-width: 170px;
+    min-width: 150px;
+    overflow: hidden;
+}
+
+.user-profile-container[data-size="small"] {
+    width: 150px;
+    max-width: 150px;
+}
+
+.user-profile-container[data-size="large"] {
+    width: 250px;
+    max-width: 250px;
+}
+
+.user-profile-content {
+    background: var(--white-100);
+    border: 1px solid var(--text-light-975);
+    border-radius: 12px;
+    padding: 4px 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    min-height: 48px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.user-avatar {
+    width: 35px;
+    height: 35px;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+
+.user-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.user-profile-name {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size);
+    line-height: var(--text-l-line-height);
+    color: var(--text-950);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.user-email {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    line-height: var(--text-s-line-height);
+    color: var(--text-600);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.user-role {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xs-font-size);
+    line-height: var(--text-xs-line-height);
+    color: var(--text-500);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+/* Size variations */
+.user-profile-container[data-size="small"] .user-avatar {
+    width: 32px;
+    height: 32px;
+}
+
+.user-profile-container[data-size="small"] .user-profile-name {
+    font-size: var(--text-m-font-size);
+    line-height: var(--text-m-line-height);
+}
+
+.user-profile-container[data-size="small"] .user-email {
+    font-size: var(--text-xs-font-size);
+    line-height: var(--text-xs-line-height);
+}
+
+.user-profile-container[data-size="small"] .user-role {
+    font-size: 10px;
+}
+
+.user-profile-container[data-size="large"] .user-avatar {
+    width: 48px;
+    height: 48px;
+}
+
+.user-profile-container[data-size="large"] .user-profile-name {
+    font-size: var(--text-xl-font-size);
+    line-height: var(--text-xl-line-height);
+}
+
+.user-profile-container[data-size="large"] .user-email {
+    font-size: var(--text-m-font-size);
+    line-height: var(--text-m-line-height);
+}
+
+.user-profile-container[data-size="large"] .user-role {
+    font-size: var(--text-s-font-size);
+    line-height: var(--text-s-line-height);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .user-profile-container {
+        max-width: 100%;
+    }
+    
+    .user-profile-content {
+        padding: 8px 12px;
+        gap: 8px;
+    }
+}
+</style>
