@@ -1,0 +1,65 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}WAAFIR{% endblock %}</title>
+    
+    <!-- Material UI CSS -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    
+    <!-- Material UI Components CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/@mui/material@latest/umd/material-ui.production.min.css">
+    
+    <!-- Theme CSS for CSS Variables -->
+    <link rel="stylesheet" href="{% static 'assets/css/theme.css' %}">
+    
+    <!-- Typography CSS for Font Variables -->
+    <link rel="stylesheet" href="{% static 'assets/css/typography.css' %}">
+    
+    <!-- Custom Material Layout CSS -->
+    <link rel="stylesheet" href="{% static 'css/material-layout.css' %}">
+    
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="app-wrapper">
+        <div class="app-container">
+            <!-- Sidebar -->
+            {% include 'material-partials/sidebar.html' %}
+            
+            <!-- Main Content Area -->
+            <div class="main-content">
+                <!-- Header -->
+                {% include 'material-partials/header.html' %}
+                
+                <!-- Page Content -->
+                <main class="page-content">
+                    {% block content %}
+                    <!-- Default content -->
+                    <div class="welcome-section">
+                        <h1>Welcome, Alexa Smith</h1>
+                        <p>Here's an overview of your dataroom, where you can track storage usage, review executed NDAs, and manage users.</p>
+                    </div>
+                    {% endblock %}
+                </main>
+            </div>
+        </div>
+        
+        <!-- Footer -->
+        <footer class="app-footer">
+            <div class="footer-content">
+            </div>
+        </footer>
+    </div>
+    
+    <!-- Material UI JavaScript -->
+    <script src="https://unpkg.com/@mui/material@latest/umd/material-ui.production.min.js"></script>
+    
+    <!-- Custom JavaScript -->
+    <script src="{% static 'js/material-layout.js' %}"></script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
