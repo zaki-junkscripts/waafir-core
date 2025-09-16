@@ -37,54 +37,17 @@
                 <span>Complete your KYC/AML information to unlock full platform functionality.</span>
             </div>
         </div>
-    </div>
-
+    </div>   
     <!-- Stats Cards -->
     <div class="stats-grid">
-        <!-- Storage Size Card -->
-        <div class="stat-card">
-            <div class="stat-header">
-                <div class="stat-icon storage">
-                    <span class="material-icons">folder</span>
-                </div>
-                <div class="stat-title">Storage Size</div>
-            </div>
-            <div class="stat-value">1.0GB</div>
-            <div class="stat-chart">
-                <canvas id="storageChart" width="200" height="80"></canvas>
-            </div>
-            <div class="stat-update">Update: Aug 05, 2025</div>
-        </div>
+        <!-- Storage Size Card (using reusable chart card component) -->
+        {% include 'components/charts-card.html' with card_title="Storage Size" card_value="1.0GB" chart_id="storage-chart" update_date="Aug 05, 2025" icon_name="storage" %}
 
-        <!-- Users Card -->
-        <div class="stat-card">
-            <div class="stat-header">
-                <div class="stat-icon users">
-                    <span class="material-icons">group</span>
-                </div>
-                <div class="stat-title">Users</div>
-            </div>
-            <div class="stat-value">0000</div>
-            <div class="stat-chart">
-                <canvas id="usersChart" width="200" height="80"></canvas>
-            </div>
-            <div class="stat-update">Update: Aug 05, 2025</div>
-        </div>
+        <!-- Users Card (using reusable chart card component) -->
+        {% include 'components/charts-card.html' with card_title="Users" card_value="0000" chart_id="users-chart" update_date="Aug 05, 2025" icon_name="user-fill" %}
 
-        <!-- Signed NDAs Card -->
-        <div class="stat-card">
-            <div class="stat-header">
-                <div class="stat-icon ndas">
-                    <span class="material-icons">description</span>
-                </div>
-                <div class="stat-title">Signed NDAs</div>
-            </div>
-            <div class="stat-value">0000</div>
-            <div class="stat-chart">
-                <canvas id="ndasChart" width="200" height="80"></canvas>
-            </div>
-            <div class="stat-update">Update: Aug 05, 2025</div>
-        </div>
+        <!-- Signed NDAs Card (using reusable chart card component) -->
+        {% include 'components/charts-card.html' with card_title="Signed NDAs" card_value="0000" chart_id="ndas-chart" update_date="Aug 05, 2025" icon_name="shield" %}
     </div>
 
     <!-- Users Management Section -->
@@ -130,8 +93,22 @@
 {% endblock %}
 
 {% block extra_head %}
+<!-- Plotly.js for charts -->
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<!-- Chart Card Component JavaScript -->
+<script src="{% static 'js/chart-card-component.js' %}"></script>
 <style>
     /* Dashboard Specific Styles */
+    .dashboard-page-content {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+        box-sizing: border-box;
+    }
+    
+    * {
+        box-sizing: border-box;
+    }
     .profile-completion-card {
         display: flex;
         padding: 16px;
@@ -259,9 +236,11 @@
 
     .stats-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 24px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        width: 100%;
         margin-bottom: 24px;
+        overflow: hidden;
     }
 
     .stat-card {
@@ -475,11 +454,29 @@
     }
 
     /* Responsive Design */
+    @media (max-width: 1024px) {
+        .stats-grid {
+            gap: 12px;
+        }
+    }
+    
+    @media (max-width: 900px) {
+        .stats-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+    }
+
     @media (max-width: 768px) {
         .stats-grid {
             grid-template-columns: 1fr;
+            gap: 16px;
         }
-
+        
+        .dashboard-page-content {
+            padding: 0 16px;
+        }
+        
         .section-header {
             flex-direction: column;
             align-items: stretch;
@@ -523,67 +520,169 @@
 
 {% block extra_js %}
 <script>
-    // Simple chart implementation for demo
+    // Plotly chart implementation for dashboard
     document.addEventListener('DOMContentLoaded', function () {
-        // Storage Chart
-        const storageCanvas = document.getElementById('storageChart');
-        if (storageCanvas) {
-            const ctx = storageCanvas.getContext('2d');
-            drawSimpleLineChart(ctx, [0, 0.2, 0.4, 0.6, 0.8, 1.0], '#4caf50');
+        
+        // Storage Chart (Line chart similar to screenshot)
+        if (document.getElementById('storage-chart')) {
+            const storageData = [{
+                x: ['Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan'],
+                y: [800, 0, 0, 0, 0, 0],
+                type: 'scatter',
+                mode: 'lines+markers',
+                line: { 
+                    color: '#30b795',
+                    width: 3,
+                    shape: 'spline'
+                },
+                marker: {
+                    color: '#30b795',
+                    size: 6
+                },
+                fill: 'tonexty',
+                fillcolor: 'rgba(48, 183, 149, 0.1)'
+            }];
+
+            const storageLayout = {
+                margin: { t: 10, r: 10, b: 30, l: 40 },
+                showlegend: false,
+                xaxis: { 
+                    showgrid: false,
+                    zeroline: false,
+                    color: '#9ca3af',
+                    tickfont: { size: 10 }
+                },
+                yaxis: { 
+                    showgrid: true,
+                    gridcolor: '#f3f4f6',
+                    zeroline: false,
+                    color: '#9ca3af',
+                    ticksuffix: 'MB',
+                    tickfont: { size: 10 }
+                },
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent',
+                height: 250,
+                autosize: true
+            };
+
+            Plotly.newPlot('storage-chart', storageData, storageLayout, {
+                responsive: true,
+                displayModeBar: false
+            });
         }
 
-        // Users Chart
-        const usersCanvas = document.getElementById('usersChart');
-        if (usersCanvas) {
-            const ctx = usersCanvas.getContext('2d');
-            drawSimpleLineChart(ctx, [0, 0, 0, 0, 0, 0], '#2196f3');
+        // Users Chart (Area chart showing growth potential)
+        if (document.getElementById('users-chart')) {
+            const usersData = [{
+                x: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+                y: [0, 0, 0, 0],
+                type: 'scatter',
+                mode: 'lines+markers',
+                fill: 'tonexty',
+                fillcolor: 'rgba(33, 150, 243, 0.2)',
+                line: { 
+                    color: '#2196f3',
+                    width: 3
+                },
+                marker: {
+                    color: '#2196f3',
+                    size: 8
+                }
+            }];
+
+            const usersLayout = {
+                margin: { t: 10, r: 10, b: 30, l: 40 },
+                showlegend: false,
+                xaxis: { 
+                    showgrid: false,
+                    color: '#9ca3af',
+                    tickfont: { size: 10 }
+                },
+                yaxis: { 
+                    showgrid: true,
+                    gridcolor: '#f3f4f6',
+                    color: '#9ca3af',
+                    tickfont: { size: 10 }
+                },
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent',
+                height: 250,
+                autosize: true
+            };
+
+            Plotly.newPlot('users-chart', usersData, usersLayout, {
+                responsive: true,
+                displayModeBar: false
+            });
         }
 
-        // NDAs Chart
-        const ndasCanvas = document.getElementById('ndasChart');
-        if (ndasCanvas) {
-            const ctx = ndasCanvas.getContext('2d');
-            drawSimpleLineChart(ctx, [0, 0, 0, 0, 0, 0], '#ff9800');
+        // NDAs Chart (Bar chart showing monthly NDAs)
+        if (document.getElementById('ndas-chart')) {
+            const ndasData = [{
+                x: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                y: [0, 0, 0, 0, 0, 0],
+                type: 'bar',
+                marker: {
+                    color: '#ff9800',
+                    opacity: 0.8
+                }
+            }];
+
+            const ndasLayout = {
+                margin: { t: 10, r: 10, b: 30, l: 40 },
+                showlegend: false,
+                xaxis: { 
+                    showgrid: false,
+                    color: '#9ca3af',
+                    tickfont: { size: 10 }
+                },
+                yaxis: { 
+                    showgrid: true,
+                    gridcolor: '#f3f4f6',
+                    color: '#9ca3af',
+                    tickfont: { size: 10 }
+                },
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent',
+                height: 250,
+                autosize: true
+            };
+
+            Plotly.newPlot('ndas-chart', ndasData, ndasLayout, {
+                responsive: true,
+                displayModeBar: false
+            });
         }
+    });
 
-        function drawSimpleLineChart(ctx, data, color) {
-            const width = ctx.canvas.width;
-            const height = ctx.canvas.height;
-            const padding = 20;
-            const chartWidth = width - (padding * 2);
-            const chartHeight = height - (padding * 2);
-
-            ctx.clearRect(0, 0, width, height);
-
-            // Draw line
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-
-            data.forEach((value, index) => {
-                const x = padding + (index / (data.length - 1)) * chartWidth;
-                const y = padding + (1 - value) * chartHeight;
-
-                if (index === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
+    // Listen for chart refresh events from the chart card component
+    document.addEventListener('chartRefresh', function(e) {
+        const chartId = e.detail.chartId;
+        console.log('Refreshing chart:', chartId);
+        
+        // Simulate API call delay
+        setTimeout(function() {
+            // Re-render the specific chart with updated data
+            // In a real application, you would fetch new data from your API
+            location.reload(); // For demo purposes, just reload the page
+        }, 1500);
+    });
+    
+    // Handle window resize to ensure charts remain responsive
+    window.addEventListener('resize', function() {
+        // Debounce the resize event
+        clearTimeout(window.resizeTimeout);
+        window.resizeTimeout = setTimeout(function() {
+            // Resize all Plotly charts
+            const chartIds = ['storage-chart', 'users-chart', 'ndas-chart'];
+            chartIds.forEach(function(chartId) {
+                const element = document.getElementById(chartId);
+                if (element && element._fullLayout) {
+                    Plotly.Plots.resize(element);
                 }
             });
-
-            ctx.stroke();
-
-            // Draw data points
-            ctx.fillStyle = color;
-            data.forEach((value, index) => {
-                const x = padding + (index / (data.length - 1)) * chartWidth;
-                const y = padding + (1 - value) * chartHeight;
-
-                ctx.beginPath();
-                ctx.arc(x, y, 3, 0, 2 * Math.PI);
-                ctx.fill();
-            });
-        }
+        }, 250);
     });
 </script>
 {% endblock %}
