@@ -214,6 +214,7 @@ def onboarding_step_two(request):
         
         if accept_nda:
             request.user.nda_signed = True
+            request.user.nda_signed_date = timezone.now()
             request.user.save()
             
             # If user is joining a company, redirect back to join process
@@ -736,6 +737,7 @@ def join_company_with_nda(request):
         with transaction.atomic():
             # Mark NDA as signed
             request.user.nda_signed = True
+            request.user.nda_signed_date = timezone.now()
             request.user.save()
             
             try:

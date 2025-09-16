@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+from django.utils import timezone
 import logging
 
 logger = logging.getLogger(__name__)
@@ -9,6 +10,7 @@ class CustomUser(AbstractUser):
 
     two_factor_enabled = models.BooleanField(default=False)
     nda_signed = models.BooleanField(default=False, verbose_name="NDA signed")
+    nda_signed_date = models.DateTimeField(null=True, blank=True, verbose_name="NDA signed date")
     is_onboarding_completed = models.BooleanField(
         default=False,
         verbose_name="Onboarding completed"
@@ -85,6 +87,15 @@ class CustomUser(AbstractUser):
         if not self.pk:
             self.is_onboarding_completed = False
             return super().save(*args, **kwargs)
+        
+        # Check if NDA was just signed (changed from False to True)
+        if self.pk:
+            try:
+                old_instance = CustomUser.objects.get(pk=self.pk)
+                if not old_instance.nda_signed and self.nda_signed and not self.nda_signed_date:
+                    self.nda_signed_date = timezone.now()
+            except CustomUser.DoesNotExist:
+                pass
         
         # Only update onboarding status if we're not already updating it
         update_fields = kwargs.get('update_fields', None)
