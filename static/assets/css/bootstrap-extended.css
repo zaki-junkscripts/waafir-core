@@ -569,7 +569,7 @@ a:hover {
 }
 
 .select-scroll { scrollbar-width: auto;}
-.select-scroll::-webkit-scrollbar { width: 8px; }
+.select-scroll::-webkit-scrollbar { width: 6px; }
 .select-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .select-scroll::-webkit-scrollbar-button:start:decrement,
 .select-scroll::-webkit-scrollbar-button:end:increment,
@@ -578,3 +578,59 @@ a:hover {
 .select-scroll::-webkit-scrollbar-button:vertical:decrement { display: none; width: 0; height: 0; }
 .select-scroll::-webkit-scrollbar-track { border-radius: 12px; }
 .select-scroll::-webkit-scrollbar-thumb { background-color: var(--primary-850); border-radius: 12px; }
+
+.custom-checkbox-container {
+    position: relative;
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.custom-checkbox-container input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    cursor: pointer;
+    height: 0;
+    width: 0;
+}
+
+.custom-checkmark {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 20px;
+    width: 20px;
+    background-color: transparent;
+    border: 1px solid var(--text-800);
+    border-radius: 6px;
+    transition: all 0.2s ease;
+}
+
+.custom-checkbox-container:hover input ~ .custom-checkmark {
+    border-color: var(--primary-850);
+}
+
+.custom-checkbox-container input:checked ~ .custom-checkmark {
+    background-color: var(--text-light-25);
+    border-color: var(--primary-850);
+}
+
+.custom-checkmark:after {
+    content: "";
+    position: absolute;
+    display: none;
+    left: 6px;
+    top: 2px;
+    width: 5px;
+    height: 10px;
+    border-radius: 12px;
+    border: solid var(--primary-850);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.custom-checkbox-container input:checked ~ .custom-checkmark:after {
+    display: block;
+}

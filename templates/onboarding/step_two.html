@@ -1,15 +1,160 @@
 {% extends 'onboarding/base_onboarding.html' %}
 {% load static %}
 
-{% block title %}Platform Terms of Use - Waafir{% endblock %}
+{% block title %}Platform Terms - Waafir{% endblock %}
+
+{% block extra_css %}
+<style>    
+    .terms-content-box {
+        background: var(--text-light-25);
+        border: 1px solid var(--text-100);
+        border-radius: 16px;
+        max-height: 524px;
+        overflow-y: hidden;
+    }
+
+    .terms-scroll {
+        max-height: 524px;
+        overflow-y: auto;
+    }
+    
+    .terms-content-box p, .terms-content-box li {
+        color: var(--text-700);
+        margin-bottom: 12px;
+        line-height: 1.5;
+    }
+    
+    .terms-content-box ul {
+        padding-left: 20px;
+    }
+    
+    .terms-content-box li {
+        margin-bottom: 8px;
+    }
+</style>
+{% endblock %}
 
 {% block onboarding_content %}
-<div class="onboarding-content">
-    <h4 class="mb-4">Platform Terms of Use</h4>
-    <div class="nda-content mb-4">
-        {% with show_cancel=False %}
-            {% include 'partials/nda_content.html' %}
-        {% endwith %}
-    </div>
+<div class="onboarding-content px-5">
+    <h4 class="mb-2 headline-m font-weight-bold" style="color: var(--text-950);">Platform Terms</h4>
+    <p class="mb-4 text-l font-weight-regular" style="color: var(--text-500);">Please read carefully & accept it to continue further.</p>
+    
+    <form method="post" id="terms-form" novalidate>
+        {% csrf_token %}
+        
+        <!-- Terms Content Box -->
+         <div class="terms-content-box p-2 mb-4">
+             <div class="terms-scroll select-scroll p-2">
+                 <div class="text-s font-weight-bold">1. Acceptance of Terms</div>
+                 <p class="text-s font-weight-regular">By accessing and using Waafir (the "Platform"), you agree to comply with these Terms of Use and any other applicable guidelines or policies posted on the Platform. If you do not agree with these terms, you are not authorized to use the Platform.</p>
+                 
+                 <div class="text-s font-weight-bold mt-2">2. Changes to Terms</div>
+                 <p class="text-s font-weight-regular">We reserve the right to modify, update, or revise these Terms of Use at any time. Any changes will be posted on this page with an updated effective date. It is your responsibility to review these Terms periodically. Your continued use of the Platform after such changes constitutes your acceptance of the revised terms.</p>
+                 
+                 <div class="text-s font-weight-bold mt-2">3. Platform Use</div>
+                 <p class="text-s font-weight-regular">The Platform connects companies with potential investors and provides various tools to facilitate investment. You agree to use the Platform in accordance with its intended purpose and not for any illegal, unethical, or harmful activities.</p>
+                 
+                 <div class="text-s font-weight-bold mt-2">4. Confidentiality and Data Protection</div>
+                 <p class="text-s font-weight-regular">As a user of the Platform, you may have access to confidential, proprietary, or sensitive information, including, but not limited to, business plans, financial data, market strategies, and other proprietary data ("Confidential Information"). You acknowledge and agree to the following confidentiality obligations:</p>
+                 <ul>
+                     <li class="text-s font-weight-regular"><strong>Confidential Information Use:</strong> You agree to use any Confidential Information solely for the purpose of proposing or evaluating potential investment opportunities and not for any other purpose, including without limitation personal gain or competitive advantage.</li>
+                     <li class="text-s font-weight-regular"><strong>Non-Disclosure:</strong> You agree not to disclose any Confidential Information to any third party without the explicit written consent of the party that owns the information, except as required by law.</li>
+                     <li class="text-s font-weight-regular"><strong>Protection of Confidential Information:</strong> You agree to take all reasonable precautions to safeguard the confidentiality and integrity of any Confidential Information you receive through the Platform, including implementing security measures and practices to prevent unauthorized access, use, or disclosure.</li>
+                     <li class="text-s font-weight-regular"><strong>Confidentiality Agreement:</strong> In addition to these Terms of Use, when you access Confidential Information on the Platform, you may be required to agree to a separate confidentiality agreement specific to the data you access. Such agreements will be legally binding.</li>
+                     <li class="text-s font-weight-regular"><strong>Return or Destruction of Confidential Information:</strong> Upon termination of your access to the Platform, or upon request from the disclosing party, you agree to promptly return or destroy any Confidential Information in your possession.</li>
+                 </ul>
+                 
+                 <div class="text-s font-weight-bold mt-2">5. Account Registration and Security</div>
+                 <p class="text-s font-weight-regular">To access certain features of the Platform, you may be required to create an account. You are responsible for maintaining the confidentiality of your account information and for all activities that occur under your account. You agree to immediately notify us of any unauthorized use of your account.</p>
+                 
+                 <div class="text-s font-weight-bold mt-2">6. User Obligations</div>
+                 <p class="text-s font-weight-regular">You agree to:</p>
+                 <ul>
+                     <li class="text-s font-weight-regular">Use the Platform for lawful purposes only and in a manner that does not violate any applicable laws or regulations.</li>
+                     <li class="text-s font-weight-regular">Not engage in any activities that disrupt or interfere with the proper functioning of the Platform.</li>
+                     <li class="text-s font-weight-regular">Not impersonate any other person or entity, or falsely represent your affiliation with any entity.</li>
+                 </ul>
+                 
+                 <div class="text-s font-weight-bold mt-2">7. Intellectual Property</div>
+                 <p class="text-s font-weight-regular">All content, designs, trademarks, logos, and other intellectual property on the Platform are owned by or licensed to Nairang ExoCap - FZCO and Nairang Capital and are protected by applicable intellectual property laws. You may not use, copy, or distribute any such intellectual property without prior written permission.</p>
+                 
+                 <div class="text-s font-weight-bold mt-2">8. Limitation of Liability</div>
+                 <p class="text-s font-weight-regular">To the fullest extent permitted by applicable law, neither Nairang ExoCap - FZCO nor Nairang Capital shall be liable for any direct, indirect, incidental, special, or consequential damages arising from your use of the Platform or any interactions between users, including any loss of data or business opportunities.</p>
+                 
+                 <div class="text-s font-weight-bold mt-2">9. Termination</div>
+                 <p class="text-s font-weight-regular">We may suspend or terminate your access to the Platform at any time, with or without cause, including if we believe you have violated these Terms of Use or any confidentiality obligations. Upon termination, you agree to cease all use of the Platform and return or destroy any Confidential Information in your possession.</p>
+                 
+                 <div class="text-s font-weight-bold mt-2">10. Dispute Resolution</div>
+                 <p class="text-s font-weight-regular">Any disputes arising from these Terms of Use will be resolved through binding arbitration, in accordance with the rules of the International Chamber of Commerce (UAE Branch), and any applicable laws of the United Arab Emirates, where Nairang ExoCap - FZCO is located.</p>
+                 
+                 <div class="text-s font-weight-bold mt-2">11. Governing Law</div>
+                 <p class="text-s font-weight-regular">These Terms of Use will be governed by and construed in accordance with the laws of the United Arab Emirates, without regard to its conflict of law principles.</p>
+                 
+                 <div class="text-s font-weight-bold mt-2">12. Contact Information</div>
+                 <p class="text-s font-weight-regular">For any questions or concerns regarding these Terms of Use, please contact us at <a href="mailto:legal@waafir.io">legal@waafir.io</a>.</p>
+             </div>
+         </div>
+        
+        <!-- Checkbox -->
+        <div class="mb-4">
+            {% if company_name %}
+                {% include 'components/form/checkbox-input.html' with id='accept_nda' name='accept_nda' label='I acknowledge that I have read, understood, and agree to be bound by the terms of this Terms of Use Agreement on behalf of '|add:company_name|add:'.' required=True %}
+            {% else %}
+                {% include 'components/form/checkbox-input.html' with id='accept_nda' name='accept_nda' label='I acknowledge that I have read, understood, and agree to be bound by the terms of this Terms of Use Agreement.' required=True %}
+            {% endif %}
+        </div>
+        
+        <!-- Submit Button -->
+        <div class="row">
+            <div class="col-12">
+                <div id="cta-disabled-step2">
+                    {% include 'components/form/disabled-form-button.html' with col_classes='col-12' label='Accept & Continue' %}
+                </div>
+                <div id="cta-enabled-step2" class="d-none">
+                    {% include 'components/form/primary-form-button.html' with col_classes='col-12' label='Accept & Continue' %}
+                </div>
+            </div>
+        </div>
+    </form>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('terms-form');
+    const checkbox = document.getElementById('accept_nda');
+    const enabledBtn = document.getElementById('cta-enabled-step2');
+    const disabledBtn = document.getElementById('cta-disabled-step2');
+    
+    function updateButtonState() {
+        if (checkbox.checked) {
+            disabledBtn.classList.add('d-none');
+            enabledBtn.classList.remove('d-none');
+        } else {
+            enabledBtn.classList.add('d-none');
+            disabledBtn.classList.remove('d-none');
+        }
+    }
+    
+    checkbox.addEventListener('change', updateButtonState);
+    updateButtonState();
+    
+    form.addEventListener('submit', function(event) {
+        if (checkbox.checked) {
+            // Show loading screen and hide content
+            document.getElementById('onboarding-loader').classList.remove('d-none');
+            document.getElementById('onboarding-content').classList.add('d-none');
+            
+            // Disable submit button to prevent double submission
+            const submitButton = event.submitter;
+            if (submitButton) {
+                submitButton.disabled = true;
+            }
+        } else {
+            event.preventDefault();
+        }
+    });
+});
+</script>
 {% endblock %} 
