@@ -54,8 +54,10 @@
     <div class="users-section">
         <div class="section-header">
             <div class="section-title">
-                <span class="material-icons">group</span>
-                <h3>Users</h3>
+                <div class="section-title-icon">
+                    <img src="{% static 'assets/images/new-icons/user-fill.svg' %}" alt="{{ icon_name }}" class="chart-icon">
+                </div>
+                <h3 class="section-title-text">Users</h3>
             </div>
             <div class="section-controls">
                 <select class="status-filter">
@@ -63,10 +65,8 @@
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
                 </select>
-                <div class="search-box">
-                    <span class="material-icons">search</span>
-                    <input type="text" placeholder="Search users" class="search-input">
-                </div>
+                {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search users" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True %}
+
                 <button class="btn-primary">Manage Users</button>
             </div>
         </div>
@@ -74,16 +74,14 @@
         <div class="users-content">
             <div class="empty-state">
                 <div class="empty-icon">
-                    <div class="circles">
-                        <div class="circle circle-1"></div>
-                        <div class="circle circle-2"></div>
-                        <div class="circle circle-3"></div>
-                    </div>
+                    <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="no user" class="empty-icon-img">
                 </div>
-                <h4>No User Found</h4>
-                <p>You didn't listed any user yet.</p>
+                <div class="empty-state-content">
+                    <h4 class="font-weight-bold">No User Found</h4>
+                    <p class="font-weight-regular">You didn't listed any user yet.</p>
+                </div>
                 <button class="btn-primary invite-btn">
-                    <span class="material-icons">add</span>
+                    <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="invite-btn-icon">
                     Invite User
                 </button>
             </div>
@@ -99,16 +97,10 @@
 <script src="{% static 'js/chart-card-component.js' %}"></script>
 <style>
     /* Dashboard Specific Styles */
-    .dashboard-page-content {
-        width: 100%;
-        max-width: 100%;
-        overflow-x: hidden;
-        box-sizing: border-box;
-    }
-    
     * {
         box-sizing: border-box;
     }
+
     .profile-completion-card {
         display: flex;
         padding: 16px;
@@ -239,14 +231,15 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 16px;
         width: 100%;
-        margin-bottom: 24px;
         overflow: hidden;
     }
 
     .users-section {
+        width: 100%;
         background: white;
         border-radius: 12px;
         padding: 24px;
+        margin-bottom: 24px;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     }
 
@@ -257,12 +250,32 @@
         margin-bottom: 24px;
         flex-wrap: wrap;
         gap: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--text-light-975);
     }
 
     .section-title {
         display: flex;
         align-items: center;
         gap: 12px;
+    }
+
+    .section-title-icon {
+        display: flex;
+        padding: 10px;
+        flex-direction: column;
+        gap: 10px;
+        border-radius: 8px;
+        background: var(--primary-850);
+    }
+
+    .section-title-text {
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size, 18px);
+        font-weight: 600;
+        color: var(--text-950, #121415);
+        margin: 0;
+        line-height: 1.4;
     }
 
     .section-title h3 {
@@ -280,12 +293,14 @@
     }
 
     .status-filter {
-        padding: 8px 12px;
-        border: 1px solid #e0e0e0;
-        border-radius: 6px;
-        background: white;
-        font-size: 14px;
-        color: #333;
+        display: flex;
+        padding: 10px 16px;
+        align-items: center;
+        gap: 8px;
+        align-self: stretch;
+        border-radius: 12px;
+        border: 1px solid var(--text-light-975);
+        background: var(--white-100);
     }
 
     .search-box {
@@ -318,58 +333,34 @@
         margin-bottom: 24px;
     }
 
-    .circles {
-        position: relative;
-        width: 120px;
-        height: 120px;
-        margin: 0 auto;
-    }
-
-    .circle {
-        position: absolute;
-        border-radius: 50%;
-        background: #e0e0e0;
-    }
-
-    .circle-1 {
-        width: 80px;
-        height: 80px;
-        top: 20px;
-        left: 20px;
-        opacity: 0.3;
-    }
-
-    .circle-2 {
-        width: 60px;
-        height: 60px;
-        top: 10px;
-        left: 10px;
-        opacity: 0.5;
-    }
-
-    .circle-3 {
-        width: 40px;
-        height: 40px;
-        top: 0;
-        left: 0;
-        opacity: 0.7;
+    .empty-state-content {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        margin: 32px 0px;
+        align-self: stretch;
     }
 
     .empty-state h4 {
-        font-size: 20px;
-        font-weight: 600;
-        color: #333;
-        margin-bottom: 8px;
+        color: var(--text-950);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-m-font-size);
+        font-style: normal;
+        line-height: var(--headline-m-line-height);
     }
 
     .empty-state p {
-        font-size: 14px;
-        color: #666;
-        margin-bottom: 24px;
+        color: var(--text-25);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-xxs-font-size);
+        font-style: normal;
+        line-height: var(--headline-xxs-line-height);
     }
 
     .invite-btn {
-        background: #4caf50;
         color: white;
         border: none;
         padding: 12px 24px;
@@ -382,10 +373,12 @@
         gap: 8px;
     }
 
-    .invite-btn:hover {
-        background: #45a049;
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+    .btn-primary {
+        width: fit-content;
+        height: 44px;
+        flex-shrink: 0;
+        border-radius: 12px;
+        padding: 12px 24px;
     }
 
     /* Responsive Design */

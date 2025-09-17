@@ -137,7 +137,7 @@
   /* Semantic Color Aliases for Common Use Cases */
   --color-primary: var(--primary-500);
   --color-primary-light: var(--primary-300);
-  --color-primary-dark: var(--primary-700);
+  --color-primary-dark: var(--primary-850);
   --color-primary-hover: var(--primary-600);
   --color-primary-active: var(--primary-800);
 
@@ -394,8 +394,8 @@
 
 /* Button Color Variants */
 .btn-primary {
-  background-color: var(--color-primary);
-  border-color: var(--color-primary);
+  background-color: var(--color-primary-dark);
+  border-color: var(--color-primary-dark);
   color: var(--color-white);
 }
 
