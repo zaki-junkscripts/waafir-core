@@ -70,6 +70,122 @@ def test_material_dashboard(request):
         {'value': 'image', 'text': 'Image File', 'icon': 'image', 'description': 'Image files (JPG, PNG, GIF)'},
     ]
     
+    # Dummy user data for testing the users table
+    dummy_users = [
+        {
+            'id': 1,
+            'first_name': 'Alexa',
+            'last_name': 'Smith',
+            'email': 'alexa.smith@example.com',
+            'profile_picture': None,
+            'is_active': True,
+            'nda_signed': True,
+            'nda_signed_date': '2024-01-15',
+            'role': 'owner',
+            'get_full_name': 'Alexa Smith',
+            'get_role_display': 'Owner',
+            'get_nda_status_display': 'Signed'
+        },
+        {
+            'id': 2,
+            'first_name': 'John',
+            'last_name': 'Doe',
+            'email': 'john.doe@example.com',
+            'profile_picture': None,
+            'is_active': True,
+            'nda_signed': True,
+            'nda_signed_date': '2024-01-20',
+            'role': 'admin',
+            'get_full_name': 'John Doe',
+            'get_role_display': 'Admin',
+            'get_nda_status_display': 'Signed'
+        },
+        {
+            'id': 3,
+            'first_name': 'Jane',
+            'last_name': 'Wilson',
+            'email': 'jane.wilson@example.com',
+            'profile_picture': None,
+            'is_active': True,
+            'nda_signed': False,
+            'nda_signed_date': None,
+            'role': 'editor',
+            'get_full_name': 'Jane Wilson',
+            'get_role_display': 'Editor',
+            'get_nda_status_display': 'Not Signed'
+        },
+        {
+            'id': 4,
+            'first_name': 'Mike',
+            'last_name': 'Johnson',
+            'email': 'mike.johnson@example.com',
+            'profile_picture': None,
+            'is_active': False,
+            'nda_signed': False,
+            'nda_signed_date': None,
+            'role': 'viewer',
+            'get_full_name': 'Mike Johnson',
+            'get_role_display': 'Viewer',
+            'get_nda_status_display': 'Not Signed'
+        },
+        {
+            'id': 5,
+            'first_name': 'Sarah',
+            'last_name': 'Brown',
+            'email': 'sarah.brown@example.com',
+            'profile_picture': None,
+            'is_active': True,
+            'nda_signed': True,
+            'nda_signed_date': '2024-02-01',
+            'role': 'editor',
+            'get_full_name': 'Sarah Brown',
+            'get_role_display': 'Editor',
+            'get_nda_status_display': 'Signed'
+        },
+        {
+            'id': 6,
+            'first_name': 'David',
+            'last_name': 'Lee',
+            'email': 'david.lee@example.com',
+            'profile_picture': None,
+            'is_active': True,
+            'nda_signed': False,
+            'nda_signed_date': None,
+            'role': 'viewer',
+            'get_full_name': 'David Lee',
+            'get_role_display': 'Viewer',
+            'get_nda_status_display': 'Pending'
+        },
+        {
+            'id': 7,
+            'first_name': 'Emily',
+            'last_name': 'Davis',
+            'email': 'emily.davis@example.com',
+            'profile_picture': None,
+            'is_active': True,
+            'nda_signed': True,
+            'nda_signed_date': '2024-01-25',
+            'role': 'admin',
+            'get_full_name': 'Emily Davis',
+            'get_role_display': 'Admin',
+            'get_nda_status_display': 'Signed'
+        },
+        {
+            'id': 8,
+            'first_name': 'Robert',
+            'last_name': 'Taylor',
+            'email': 'robert.taylor@example.com',
+            'profile_picture': None,
+            'is_active': False,
+            'nda_signed': True,
+            'nda_signed_date': '2024-01-10',
+            'role': 'viewer',
+            'get_full_name': 'Robert Taylor',
+            'get_role_display': 'Viewer',
+            'get_nda_status_display': 'Signed'
+        }
+    ]
+
     context = {
         'user': request.user,
         'active_business_profile': active_business_profile,
@@ -78,6 +194,7 @@ def test_material_dashboard(request):
         'doc_options': doc_options,
         'organization_options': organization_options,
         'current_organization': current_organization,
+        'users': dummy_users,
     }
     return render(request, 'dashboard_material.html', context)
 
