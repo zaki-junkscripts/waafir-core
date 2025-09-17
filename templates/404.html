@@ -13,21 +13,55 @@
   <link rel="stylesheet" href="{% static 'assets/css/typography.css' %}" />
   <link rel="stylesheet" href="{% static 'assets/css/theme.css' %}" />
   <title>Page Not Found | Waafir</title>
+  <style>
+    .go-back-btn:hover {
+      background-color: var(--primary-25) !important;
+    }
+    
+    /* Mobile responsive adjustments */
+    @media (max-width: 991.98px) {
+      .mobile-image-order {
+        order: 1; /* Image appears first (top) on mobile */
+      }
+      .mobile-content-order {
+        order: 2; /* Content appears second (bottom) on mobile */
+      }
+      .mobile-text-center {
+        text-align: center;
+      }
+      .mobile-center-buttons {
+        justify-content: center;
+      }
+    }
+    
+    @media (max-width: 576px) {
+      .error-container {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+      }
+      .error-inner {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+      }
+    }
+  </style>
 </head>
 <body>
-  <div class="container-fluid bg-login min-vh-100 d-flex align-items-center justify-content-center py-5">
-    <div class="w-100 px-5">
-      <div class="row g-4 g-lg-5 align-items-center px-5">
-        <div class="col-12 col-lg-6">
+  <div class="container-fluid bg-login min-vh-100 d-flex align-items-center justify-content-center py-5" style="background: url('{% static 'assets/images/login-images/forms-bg.png' %}') center/cover no-repeat fixed">
+    <div class="w-100 px-5 error-container">
+      <div class="row g-4 g-lg-5 align-items-center px-5 error-inner">
+        <!-- Content - shows first on desktop (left), second on mobile (below image) -->
+        <div class="col-12 col-lg-6 mobile-content-order mobile-text-center">
           <div class="mb-2 text-l font-weight-bold text-primary-850">404 error</div>
           <h1 class="mb-3 display-m font-weight-bold" style="color: var(--text-950);">Page not found</h1>
-          <p class="mb-4 headline-xs font-weight-regular" style="color: var(--text-500);">Sorry, the page you are looking for doesn’t exist or has moved. Double‑check the URL or start again.</p>
-          <div class="d-flex gap-2">
-            <button type="button" class="btn btn-outline-secondary radius-12 text-xl font-weight-regular p-2" onclick="history.back()">Go back</button>
-            <a href="{% url 'home' %}" class="btn btn-primary radius-12 text-xl font-weight-regular p-2" style="background-color: var(--primary-850);">Take me home</a>
+          <p class="mb-4 headline-xs font-weight-regular" style="color: var(--text-500);">Sorry, the page you are looking for doesn't exist or has moved. Double‑check the URL or start again.</p>
+          <div class="d-flex gap-2 flex-column flex-sm-row mobile-center-buttons">
+            <button type="button" class="btn btn-outline-secondary radius-12 text-xl font-weight-regular py-2 px-3 go-back-btn" style="border: 1px solid var(--text-950); color: var(--text-950);" onclick="history.back()">Go back</button>
+            <a href="{% url 'home' %}" class="btn btn-primary radius-12 text-xl font-weight-regular py-2 px-3" style="background-color: var(--primary-850); color: var(--text-light-25);">Take me home</a>
           </div>
         </div>
-        <div class="col-12 col-lg-6 text-center">
+        <!-- Image - shows second on desktop (right), first on mobile (above content) -->
+        <div class="col-12 col-lg-6 text-center mobile-image-order">
           <img src="{% static 'assets/images/errors-images/404-error.png' %}" class="img-fluid" alt="404 illustration" style="max-width: 520px;">
         </div>
       </div>

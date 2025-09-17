@@ -49,6 +49,7 @@ def login_view(request):
     next_url = '/'
     login_failed = False
     email = ''  # Initialize email to preserve it on form errors
+    field_errors = {}  # Initialize field errors
     
     if request.method == 'POST':
         email = request.POST.get('email', '').strip()
@@ -112,32 +113,36 @@ def login_view(request):
             # Log failed authentication attempt for debugging
             logger.warning(f"Failed login attempt for email: {email} from IP: {get_client_ip(request)}")
             
-            # Check if user exists to provide better debugging
+            # Initialize field errors
+            field_errors = {}
+            
+            # Check if user exists to provide specific field errors
             try:
                 existing_user = CustomUser.objects.get(email=email)
                 logger.warning(f"User exists but authentication failed: email={email}, username={existing_user.username}, is_active={existing_user.is_active}")
                 if not existing_user.is_active:
-                    error_msg = 'Your account has been deactivated. Please contact support.'
-                    messages.error(request, error_msg)
+                    field_errors['email'] = 'Your account has been deactivated. Please contact support.'
+                    messages.error(request, 'Your account has been deactivated. Please contact support.')
                 else:
-                    error_msg = 'Invalid email or password. Please check your credentials and try again.'
-                    messages.error(request, error_msg)
+                    # User exists but password is incorrect
+                    field_errors['password'] = 'Incorrect password. Please try again.'
+                    messages.error(request, 'Invalid login credentials. Please check your email and password.')
             except CustomUser.DoesNotExist:
                 logger.warning(f"Login failed - user does not exist: {email}")
-                error_msg = 'Invalid email or password. Please check your credentials and try again.'
-                messages.error(request, error_msg)
+                # Email doesn't exist in our system
+                field_errors['email'] = 'Please enter correct email address.'
+                messages.error(request, 'Invalid login credentials. Please check your email and password.')
             except Exception as e:
                 logger.error(f"Error checking user existence during login: {str(e)}")
-                error_msg = 'Invalid email or password. Please check your credentials and try again.'
-                messages.error(request, error_msg)
-            
-            # Ensure we have an error message set for the template
-            pass
+                # Generic error for any unexpected issues
+                field_errors['email'] = 'Unable to verify email address. Please try again.'
+                messages.error(request, 'Login error. Please try again.')
     
     return render(request, 'auth/login.html', {
         'login_failed': login_failed,
         'email': email,
-        'next': next_url
+        'next': next_url,
+        'field_errors': field_errors
     })
 
 def register_view(request):
