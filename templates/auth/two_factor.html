@@ -4,7 +4,7 @@
 {% block title %}Two-Factor Authentication{% endblock %}
 
 {% block content %}
-<div class="w-100">
+<div class="w-60 mx-auto" style="max-width: 560px;">
     <div id="2fa-content" class="mb-4">
         <h2 class="headline-m font-weight-bold mb-1" style="color: var(--text-950);">Enter Verification Code</h2>
         <p class="text-l font-weight-regular mb-2" style="color: var(--text-500);">
@@ -24,14 +24,14 @@
             
             <!-- Code Input Section -->
             <div class="mb-2">
-                <label class="form-label text-s font-weight-regular mb-3" style="color: var(--text-950);">Code <span style="color: var(--error-500);">*</span></label>
+                <label class="form-label text-s font-weight-regular mb-2" style="color: var(--text-950);">Code <span style="color: var(--error-500);">*</span></label>
                 <div class="verification-code-inputs d-flex justify-content-center">
-                    <input type="text" class="form-control digit-input" maxlength="1" data-index="0" autocomplete="off">
-                    <input type="text" class="form-control digit-input" maxlength="1" data-index="1" autocomplete="off">
-                    <input type="text" class="form-control digit-input" maxlength="1" data-index="2" autocomplete="off">
-                    <input type="text" class="form-control digit-input" maxlength="1" data-index="3" autocomplete="off">
-                    <input type="text" class="form-control digit-input" maxlength="1" data-index="4" autocomplete="off">
-                    <input type="text" class="form-control digit-input" maxlength="1" data-index="5" autocomplete="off">
+                    <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="0" autocomplete="off">
+                    <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="1" autocomplete="off">
+                    <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="2" autocomplete="off">
+                    <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="3" autocomplete="off">
+                    <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="4" autocomplete="off">
+                    <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="5" autocomplete="off">
                 </div>
                 <!-- Hidden input to store the complete code -->
                 <input type="hidden" name="code" id="verification-code">
@@ -97,9 +97,7 @@
     width: 64px;
     height: 64px;
     text-align: center;
-    font-size: 1.5rem;
-    font-weight: 600;
-    border: 2px solid var(--text-light-400);
+    border: 1.5px solid var(--text-light-975);
     border-radius: 24px;
     background-color: var(--text-light-25);
     color: var(--text-950);
@@ -108,17 +106,10 @@
 }
 
 .digit-input:focus {
-    border-color: var(--primary-500);
     box-shadow: 0 0 0 3px rgba(48, 183, 149, 0.1);
     outline: none;
-    background-color: var(--white-100);
 }
 
-.digit-input.filled {
-    border-color: var(--primary-500);
-    background-color: var(--primary-25);
-    color: var(--primary-800);
-}
 
 .digit-input.error {
     border-color: var(--error-500);

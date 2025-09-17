@@ -4,7 +4,7 @@
 {% block title %}Register - Waafir{% endblock %}
 
 {% block content %}
-<div class="w-100">
+<div class="w-60 mx-auto" style="max-width: 560px;">
     <div class="mb-4">
         <h2 class="headline-m font-weight-bold mb-1" style="color: var(--text-950);">Welcome to Waafir</h2>
         <p class="text-l font-weight-regular mb-2" style="color: var(--text-500);">Infrastructure. Analytics. Data. Everything deals run on -- done better.</p>
@@ -58,8 +58,8 @@
             {% include 'components/form/social-google-button.html' %}
             
             <div class="col-12 text-center">
-                <p class="mb-5 text-s" style="color: var(--text-950);">Already have an account? <a href="{% url 'login' %}"">Sign In</a></p>
-                <p class="mb-0 text-s" style="color: var(--text-950);">By continuing, you agree to our <a href="#">Terms of Use</a> and <a href="#">Privacy Policy</a></p>
+                <p class="mb-5 text-s font-weight-regular" style="color: var(--text-950);">Already have an account? <a href="{% url 'login' %}" class="font-weight-bold">Sign In</a></p>
+                <p class="mb-0 text-s font-weight-regular" style="color: var(--text-950);">By continuing, you agree to our <a href="#" class="font-weight-bold">Terms of Use</a> and <a href="#" class="font-weight-bold">Privacy Policy</a></p>
             </div>
         </form>
     </div>

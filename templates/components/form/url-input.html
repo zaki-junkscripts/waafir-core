@@ -1,0 +1,37 @@
+{% comment %}
+Reusable URL input field with validation
+Props:
+- col_classes: Bootstrap column classes for wrapper (default: col-12)
+- label: Field label
+- id: Input id
+- name: Input name
+- value: Prefilled value (optional)
+- placeholder: Placeholder (optional)
+- required: truthy to add required attribute
+- input_class: extra classes for input (optional)
+- help_text: optional small help text below input
+- icon: optional icon class to render inside the field (right side)
+{% endcomment %}
+
+<div class="{{ col_classes|default:'col-12' }}">
+    <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
+    <div class="position-relative">
+        <input type="url"
+               name="{{ name }}"
+               class="form-control {{ input_class }} text-s font-weight-regular input-border-padding pe-5 {% if help_text %}input-border-error{% else %}input-border{% endif %}"
+               id="{{ id }}"
+               inputmode="url"
+               pattern="^[a-zA-Z0-9]+:(\/\/)[^\s/$.?#].[^\s]*$|^https?:\/\/[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z]{2,})+(:[0-9]+)?(\/.*)?$"
+               title="Please enter a valid URL (e.g., https://www.example.com)"
+               {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+               {% if value %}value="{{ value }}"{% endif %}
+               {% if required %}required{% endif %}>
+        <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
+            <i class="{{ icon|default:'bx bx-globe' }} fs-5"></i>
+        </span>
+    </div>
+    <div class="invalid-feedback">Please enter a valid website URL with proper domain structure</div>
+    {% if help_text %}
+    <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>
+    {% endif %}
+</div>
