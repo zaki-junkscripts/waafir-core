@@ -282,6 +282,21 @@ a:hover {
 	color: var(--text-950);
 	background-color: var(--acid-green-25)
 }
+
+/* Outlined button component */
+.outlined-btn {
+  border: 1px solid var(--text-950);
+  border-radius: 12px;
+  max-height: 52px;
+  padding: 12px;
+  color: var(--text-950);
+  background: white;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.outlined-btn:hover, .outlined-btn:focus {
+  color: var(--text-950);
+  background-color: var(--acid-green-25);
+}
 .dropdown-item.active, .dropdown-item:active {
 	color: var(--text-950);
 	text-decoration: none;
@@ -568,7 +583,18 @@ a:hover {
   width: 60% !important;
 }
 
-.select-scroll { scrollbar-width: auto;}
+.select-scroll {
+  scrollbar-width: auto;
+  overflow-y: auto;
+  overflow-x: hidden; /* prevent horizontal scroll */
+  max-width: 100%;
+}
+
+/* Ensure custom upload control height matches other inputs */
+.form-control.input-border,
+.form-control.input-border-padding {
+  max-height: 46px; /* align with text inputs */
+}
 .select-scroll::-webkit-scrollbar { width: 6px; }
 .select-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .select-scroll::-webkit-scrollbar-button:start:decrement,

@@ -332,8 +332,24 @@ def onboarding_step_three(request):
     # Initialize context with empty form data
     context = {
         'form_data': {},
-        'errors': {}
+        'errors': {},
+        'current_step': 3,
     }
+
+    # Provide countries list for styled dropdown
+    try:
+        countries = []
+        for country in pycountry.countries:
+            try:
+                countries.append((country.alpha_2, country.name))
+            except Exception:
+                continue
+        countries.sort(key=lambda x: x[1])
+    except Exception as e:
+        logger = logging.getLogger(__name__)
+        logger.error(f"Error getting countries for step three: {str(e)}", exc_info=True)
+        countries = []
+    context['countries'] = countries
     
     # Get the business profile using owner field instead of user
     try:

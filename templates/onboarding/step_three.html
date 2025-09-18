@@ -6,37 +6,26 @@
 {% block title %}KYC/AML Information - Waafir{% endblock %}
 
 {% block onboarding_content %}
-<div class="onboarding-content">
-    <h4 class="mb-4">KYC/AML Information</h4>
-    
-    {% if is_update %}
-    <div class="alert alert-info mb-4">
-        <h5 class="alert-heading">Updating Your KYC/AML Information</h5>
-        <p>You're updating your existing KYC/AML information. Please review and make any necessary changes.</p>
-    </div>
-    {% else %}
-    <div class="alert alert-info mb-4">
-        <h5 class="alert-heading">Optional but Important</h5>
-        <p>While this step is optional to get started with Waafir, completing your KYC/AML information will unlock full platform functionality. Without this information, some features may be limited.</p>
-        <p>You can always come back and complete this later from your profile.</p>
-        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Skip for Now</a>
-    </div>
-    {% endif %}
-
-    {% if errors %}
-    <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-        <h5 class="alert-heading">Please correct the following errors:</h5>
-        <ul class="mb-0">
-            {% for field, error in errors.items %}
-            <li>{{ error }}</li>
-            {% endfor %}
-        </ul>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-    {% endif %}
-
+<div class="onboarding-content px-5">
+    <h4 class="mb-2 headline-m font-weight-bold text-secondary-950">KYC/AML Information</h4>
+    <p class="mb-4 text-l font-weight-regular text-secondary-500">We require this information for compliance reasons. You may choose to provide it later.</p>
+    <hr class="my-3" style="opacity:.1">
     <form method="POST" enctype="multipart/form-data" class="kyc-form">
         {% csrf_token %}
+        <div class="select-scroll p-2" style="max-height: 600px; overflow-y: auto; overflow-x: hidden;">
+            <div class="mb-4 p-3" style="border-radius: 12px; border: 1px solid var(--blue-500); background: var(--blue-25);">
+                <div class="d-flex align-items-start">
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center">
+                            <img src="{% static 'assets/images/icons/Info_icon_fig.png' %}" alt="Info" class="me-2" style="width: 28px; height: 28px;">
+                            <div class="headline-xs font-weight-bold" style="color: var(--text-950);">Optional but Important</div>
+                        </div>
+                        <hr class="my-3" style="opacity: .1;">
+                        <p class="mb-1 text-l text-secondary-500">While this step is optional, completing KYC/AML information is mandatory for transaction execution and other Waafir features.</p>
+                        <p class="mb-0 text-l text-secondary-500">You can always come back and complete this later from your profile.</p>
+                    </div>
+                </div>
+            </div>
         
         <!-- Hidden fields for existing file URLs -->
         {% if form_data.existing_registration_certificate %}
@@ -51,191 +40,32 @@
         
         <!-- Business Registration Information -->
         <div class="section mb-4">
-            <h5 class="mb-3">Business Registration Information</h5>
+            <div class="headline-xxs font-weight-bold text-secondary-950 mb-2">Business Registration Information</div>
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label">Registration Country*</label>
-                    <input type="text" class="form-control {% if errors.registration_country_id %}is-invalid{% endif %}" 
-                           name="registration_country_id" value="{{ form_data.registration_country_id }}" required>
-                    {% if errors.registration_country_id %}
-                    <div class="invalid-feedback">{{ errors.registration_country_id }}</div>
-                    {% endif %}
+                    {% include 'components/form/select-input.html' with id='registration_country_id' name='registration_country_id' label='Registration Country' placeholder='Enter your registration country' options=countries value=form_data.registration_country_id required=True help_text=errors.registration_country_id %}
                 </div>
                 
                 <div class="col-md-6">
-                    <label class="form-label">Registration Number*</label>
-                    <input type="text" class="form-control {% if errors.registration_number %}is-invalid{% endif %}" 
-                           name="registration_number" value="{{ form_data.registration_number }}" required>
-                    {% if errors.registration_number %}
-                    <div class="invalid-feedback">{{ errors.registration_number }}</div>
-                    {% endif %}
+                    {% include 'components/form/text-input.html' with id='registration_number' name='registration_number' label='Registration Number' placeholder='Enter your registration number' value=form_data.registration_number required=True help_text=errors.registration_number %}
                 </div>
                 
                 <div class="col-12">
-                    <label class="form-label">Registered Address*</label>
-                    <textarea class="form-control {% if errors.registration_address %}is-invalid{% endif %}" 
-                              name="registration_address" rows="3" required>{{ form_data.registration_address }}</textarea>
-                    {% if errors.registration_address %}
-                    <div class="invalid-feedback">{{ errors.registration_address }}</div>
-                    {% endif %}
+                    {% include 'components/form/text-input.html' with id='registration_address' name='registration_address' label='Registered Address' placeholder='Enter your registered address' value=form_data.registration_address required=True help_text=errors.registration_address icon='location' %}
                 </div>
 
-                <div class="col-12">
-                    <label class="form-label">Registration Certificate / Certificate of Incorporation*</label>
-                    <div class="file-upload-wrapper">
-                        {% if form_data.registration_certificate_preview_url %}
-                        <div class="mb-3 p-3 border rounded bg-light">
-                            <div class="row">
-                                <div class="col-md-4">
-                                    <div class="document-preview mb-2">
-                                        {% if form_data.registration_certificate_preview_url|lower|endswith:'.pdf' %}
-                                            <embed src="{{ form_data.registration_certificate_preview_url }}" type="application/pdf" style="width: 100%; height: 200px;">
-                                        {% else %}
-                                            <img src="{{ form_data.registration_certificate_preview_url }}" class="img-fluid img-thumbnail" alt="Registration Certificate Preview">
-                                        {% endif %}
-                                    </div>
-                                </div>
-                                <div class="col-md-8">
-                                    <h6>Current Registration Certificate</h6>
-                                    <div class="d-flex">
-                                        <a href="{{ form_data.registration_certificate_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
-                                            <i class="fas fa-download"></i> Download
-                                        </a>
-                                        <a href="{{ form_data.registration_certificate_preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
-                                            <i class="fas fa-eye"></i> View
-                                        </a>
-                                        <!-- <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
-                                            <i class="fas fa-exchange-alt"></i> Replace
-                                        </button> -->
-                                    </div>
-                                    <!-- <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p> -->
-                                </div>
-                            </div>
-                            <div class="file-upload-container mt-3" style="display: none;">
-                                <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
-                                       name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png">
-                                {% if errors.registration_certificate %}
-                                <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
-                                {% endif %}
-                            </div>
-                        </div>
-                        {% else %}
-                        <div class="file-upload-container">
-                            <input type="file" class="form-control {% if errors.registration_certificate %}is-invalid{% endif %}" 
-                                   name="registration_certificate" accept=".pdf,.jpg,.jpeg,.png" required>
-                            <div class="file-preview"></div>
-                            <div class="form-text">Please upload your company's registration certificate (PDF or Image format, max 30MB)</div>
-                            {% if errors.registration_certificate %}
-                            <div class="invalid-feedback">{{ errors.registration_certificate }}</div>
-                            {% endif %}
-                        </div>
-                        {% endif %}
-                    </div>
+                <div class="col-md-6">
+                    {% include 'components/form/file-upload.html' with id='registration_certificate' name='registration_certificate' label='Registration Certificate / Certificate of Incorporation' required=True accept='.pdf,.jpg,.jpeg,.png' help_text=errors.registration_certificate help_description="Please upload your company's registration certificate (PDF or Image format, max 30MB)" existing_file=form_data.registration_certificate_preview_url %}
                 </div>
-            </div>
-        </div>
-        
-        <!-- Required Documents -->
-        <div class="section mb-4">
-            <div class="row g-3">
-                <div class="col-12">
-                    <label class="form-label">Group Structure Document (PDF/Image)*</label>
-                    <div class="file-upload-container">
-                        {% if form_data.group_structure_file_preview_url %}
-                        <div class="mb-3 p-3 border rounded bg-light">
-                            <div class="row">
-                                <div class="col-md-4">
-                                    <div class="document-preview mb-2">
-                                        {% if form_data.group_structure_file_preview_url|lower|endswith:'.pdf' %}
-                                            <embed src="{{ form_data.group_structure_file_preview_url }}" type="application/pdf" style="width: 100%; height: 200px;">
-                                        {% else %}
-                                            <img src="{{ form_data.group_structure_file_preview_url }}" class="img-fluid img-thumbnail" alt="Group Structure Document Preview">
-                                        {% endif %}
-                                    </div>
-                                </div>
-                                <div class="col-md-8">
-                                    <h6>Current Group Structure Document</h6>
-                                    <div class="d-flex">
-                                        <a href="{{ form_data.group_structure_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
-                                            <i class="fas fa-download"></i> Download
-                                        </a>
-                                        <a href="{{ form_data.group_structure_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
-                                            <i class="fas fa-eye"></i> View
-                                        </a>
-                                        <!-- <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
-                                            <i class="fas fa-exchange-alt"></i> Replace
-                                        </button> -->
-                                    </div>
-                                    <!-- <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p> -->
-                                </div>
-                            </div>
-                            <div class="file-upload-container mt-3" style="display: none;">
-                                <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
-                                       name="group_structure_file" accept=".pdf,.jpg,.jpeg,.png">
-                            </div>
-                        </div>
-                        {% else %}
-                        <input type="file" class="form-control {% if errors.group_structure_file %}is-invalid{% endif %}" 
-                               name="group_structure_file" accept=".pdf,.jpg,.jpeg,.png" required>
-                        <div class="file-preview"></div>
-                        <div class="form-text">Please upload your company's group structure document (PDF or Image format, max 30MB)</div>
-                        {% if errors.group_structure_file %}
-                        <div class="invalid-feedback">{{ errors.group_structure_file }}</div>
-                        {% endif %}
-                        {% endif %}
-                    </div>
+                <div class="col-md-6">
+                    {% include 'components/form/file-upload.html' with id='group_structure_file' name='group_structure_file' label='Corporate Structure Document' required=True accept='.pdf,.jpg,.jpeg,.png' help_text=errors.group_structure_file help_description="Please upload your company's group structure document (PDF or Image format, max 30MB)" existing_file=form_data.group_structure_file_preview_url %}
                 </div>
                 
                 <div class="col-12">
-                    <label class="form-label">Shareholder List*</label>
-                    <div class="file-upload-container">
-                        {% if form_data.shareholder_file_preview_url %}
-                        <div class="mb-3 p-3 border rounded bg-light">
-                            <div class="row">
-                                <div class="col-md-4">
-                                    <div class="document-preview mb-2">
-                                        {% if form_data.shareholder_file_preview_url|lower|endswith:'.pdf' %}
-                                            <embed src="{{ form_data.shareholder_file_preview_url }}" type="application/pdf" style="width: 100%; height: 200px;">
-                                        {% else %}
-                                            <img src="{{ form_data.shareholder_file_preview_url }}" class="img-fluid img-thumbnail" alt="Shareholder List Preview">
-                                        {% endif %}
-                                    </div>
-                                </div>
-                                <div class="col-md-8">
-                                    <h6>Current Shareholder List</h6>
-                                    <div class="d-flex">
-                                        <a href="{{ form_data.shareholder_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-primary me-2" download>
-                                            <i class="fas fa-download"></i> Download
-                                        </a>
-                                        <a href="{{ form_data.shareholder_file_preview_url }}" target="_blank" class="btn btn-sm btn-outline-secondary me-2">
-                                            <i class="fas fa-eye"></i> View
-                                        </a>
-                                        <!-- <button type="button" class="btn btn-sm btn-outline-info toggle-file-upload">
-                                            <i class="fas fa-exchange-alt"></i> Replace
-                                        </button> -->
-                                    </div>
-                                    <!-- <p class="mt-2 small text-muted mb-0">Upload a new document to replace the existing one</p> -->
-                                </div>
-                            </div>
-                            <div class="file-upload-container mt-3" style="display: none;">
-                                <input type="file" class="form-control {% if errors.shareholder_file %}is-invalid{% endif %}" 
-                                       name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx">
-                            </div>
-                        </div>
-                        {% else %}
-                        <input type="file" class="form-control {% if errors.shareholder_file %}is-invalid{% endif %}" 
-                               name="shareholder_file" accept=".pdf,.doc,.docx,.xls,.xlsx" required>
-                        <div class="file-preview"></div>
-                        <div class="form-text">Upload your company's shareholder list (PDF, DOC, or XLS format, max 30MB)</div>
-                        {% if errors.shareholder_file %}
-                        <div class="invalid-feedback">{{ errors.shareholder_file }}</div>
-                        {% endif %}
-                        {% endif %}
-                    </div>
+                    {% include 'components/form/file-upload.html' with id='shareholder_file' name='shareholder_file' label='Shareholder List' required=True accept='.pdf,.doc,.docx,.xls,.xlsx' help_text=errors.shareholder_file help_description="Upload your company's shareholder list (PDF, DOC, or XLS format, max 30MB)" existing_file=form_data.shareholder_file_preview_url %}
                 </div>
             </div>
         </div>
-        
         <!-- Shareholders Information -->
         <div class="section mb-4">
             <h5 class="mb-3">Shareholders Information (>10% ownership)</h5>
@@ -402,16 +232,23 @@
                 {% endif %}
             </div>
         </div>
-        
-        <div class="mt-4">
-            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Skip for Now</a>
-            <button type="submit" class="btn btn-primary float-end">
-                <span class="button-content">{% if is_update %}Update Information{% else %}Complete KYC/AML{% endif %}</span>
-                <span class="loading-spinner d-none">
-                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                    <span class="ms-1">Processing...</span>
-                </span>
-            </button>
+        </div>
+        {% url 'dashboard' as dashboard_url %}
+        <!-- Sticky Bottom Action Bar -->
+        <div class="position-sticky bottom-0 bg-transparent pt-3" style="z-index: 5;">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    {% include 'components/form/outlined-button.html' with href=dashboard_url label='Skip for Now' %}
+                </div>
+                <div class="col-md-6">
+                    <div id="cta-disabled-step3">
+                        {% include 'components/form/disabled-form-button.html' with col_classes='col-12' label='Complete KYC/AML' %}
+                    </div>
+                    <div id="cta-enabled-step3" class="d-none">
+                        {% include 'components/form/primary-form-button.html' with col_classes='col-12' label='Complete KYC/AML' %}
+                    </div>
+                </div>
+            </div>
         </div>
     </form>
 </div>
@@ -457,9 +294,39 @@
         </div>
     </div>
 </template>
-
 {% block extra_js %}
 <script src="{% static 'assets/js/kyc-form-handler.js' %}"></script>
 <script src="{% static 'assets/js/document_preview.js' %}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function(){
+      const form = document.querySelector('.kyc-form');
+      const requiredInputs = form.querySelectorAll('input[required], select[required], textarea[required]');
+      const disabledWrap = document.getElementById('cta-disabled-step3');
+      const enabledWrap = document.getElementById('cta-enabled-step3');
+
+      function validate(){
+          let ok = true;
+          requiredInputs.forEach(inp => {
+              if (inp.type === 'file') {
+                  if (!(inp.files && inp.files.length)) ok = false;
+              } else if (!inp.value || !inp.value.trim()) {
+                  ok = false;
+              }
+          });
+          if (ok) {
+              disabledWrap.classList.add('d-none');
+              enabledWrap.classList.remove('d-none');
+          } else {
+              enabledWrap.classList.add('d-none');
+              disabledWrap.classList.remove('d-none');
+          }
+      }
+
+      requiredInputs.forEach(inp => {
+          ['input','change','keyup','blur'].forEach(ev => inp.addEventListener(ev, validate));
+      });
+      setTimeout(validate, 100);
+  });
+</script>
 {% endblock %}
 {% endblock %} 
