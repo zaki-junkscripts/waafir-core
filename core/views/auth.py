@@ -310,9 +310,6 @@ def register_view(request):
 @csrf_protect
 @never_cache
 def logout_view(request):
-    if request.method != 'POST':
-        return redirect('home')
-        
     try:
         # Clear any existing messages before logout
         storage = messages.get_messages(request)

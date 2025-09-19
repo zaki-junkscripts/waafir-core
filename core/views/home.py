@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.utils import timezone
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from django.db.models import Q
 
 from ..models import UserBusinessProfile, CompanyInvitation, Document
 
@@ -143,13 +144,78 @@ def actual_dashboard_view(request):
             
         nda_count = nda_count_query.count()
 
+        # Get real users data for the material dashboard
+        users = []
+        search_query = request.GET.get('search', '')
+        status_filter = request.GET.get('status', 'all')
+        
+        # Get all users for this business profile EXCEPT the logged-in user
+        user_business_profiles = UserBusinessProfile.objects.filter(
+            business_profile=user_business_profile.business_profile
+        ).exclude(
+            user=request.user  # Exclude the logged-in user
+        ).select_related('user')
+        
+        # Apply search filter
+        if search_query:
+            user_business_profiles = user_business_profiles.filter(
+                Q(user__first_name__icontains=search_query) |
+                Q(user__last_name__icontains=search_query) |
+                Q(user__email__icontains=search_query)
+            )
+        
+        # Apply status filter
+        if status_filter == 'active':
+            user_business_profiles = user_business_profiles.filter(user__is_active=True)
+        elif status_filter == 'inactive':
+            user_business_profiles = user_business_profiles.filter(user__is_active=False)
+        
+        # Order by name
+        user_business_profiles = user_business_profiles.order_by('user__first_name', 'user__last_name')
+        
+        # Pagination - show 10 users per page
+        page = request.GET.get('page', 1)
+        paginator = Paginator(user_business_profiles, 10)
+        
+        try:
+            users = paginator.page(page)
+        except PageNotAnInteger:
+            users = paginator.page(1)
+        except EmptyPage:
+            users = paginator.page(paginator.num_pages)
+
+        # Profile completion data
+        profile_completion_percentage = request.user.profile_completion_percentage
+        show_profile_completion = (
+            not request.user.has_completed_kyc and 
+            user_business_profile.role == 'owner'
+        )
+
+        # Import chart data functions from test_material
+        from .test_material import get_chart_data, get_storage_data
+        
+        # Chart data for Users and NDAs
+        chart_data = get_chart_data(user_business_profile)
+        
+        # Storage data for the storage chart
+        storage_data = get_storage_data(user_business_profile)
+
         context = {
+            'user': request.user,
             'user_business_profile': user_business_profile,
             'business_profile': user_business_profile.business_profile,
+            'active_business_profile': user_business_profile,
             'active_users': active_users,
+            'users': users,
             'total_users': total_users,
             'document_count': document_count,
-            'nda_count': nda_count
+            'nda_count': nda_count,
+            'search_query': search_query,
+            'status_filter': status_filter,
+            'profile_completion_percentage': profile_completion_percentage,
+            'show_profile_completion': show_profile_completion,
+            'chart_data': chart_data,
+            'storage_data': storage_data,
         }
     except Exception as e:
         # Log the error
@@ -157,7 +223,7 @@ def actual_dashboard_view(request):
         messages.error(request, "There was an error loading your dashboard. Please try again later.")
         return redirect('home')
     
-    return render(request, 'dashboard.html', context)
+    return render(request, 'dashboard_material.html', context)
 
 @login_required(login_url='login')
 def set_active_profile(request, profile_id):

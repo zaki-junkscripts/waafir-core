@@ -1409,7 +1409,7 @@
         toggleLoadingSpinner(true);
 
         const queryParams = buildQueryParams(page);
-        const url = `/api/test-material/users/?${queryParams}`;
+        const url = `/api/dashboard/users/?${queryParams}`;
 
         // Get CSRF token
         const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
