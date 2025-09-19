@@ -4,50 +4,54 @@
 {% block title %}Dashboard - WAAFIR{% endblock %}
 
 {% block content %}
+<!-- CSRF Token for AJAX requests -->
+{% csrf_token %}
 <div class="dashboard-page-content">
     <!-- Welcome Section -->
     <div class="welcome-section">
-        <h1>Welcome, Alexa Smith</h1>
+        <h1>Welcome, {{ request.user.get_full_name|default:request.user.username }}</h1>
         <p>Here's an overview of your dataroom, where you can track storage usage, review executed NDAs, and manage
             users.</p>
     </div>
 
     <!-- Profile Completion Card -->
+    {% if show_profile_completion %}
     <div class="profile-completion-card">
         <div class="card-header">
             <div class="card-header-left">
                 <h3>Complete Your Profile</h3>
                 <div class="progress-info">
-                    <span class="progress-text">Currently your profile is 66% complete. Please do remaining to get it
+                    <span class="progress-text">Currently your profile is {{ profile_completion_percentage }}% complete. Please do remaining to get it
                         100%.</span>
                 </div>
             </div>
             <div class="card-header-right">
-                <button class="profile-completion-btn">Complete KYC</button>
+                <a href="{% url 'update_kyc' %}" class="profile-completion-btn">Complete KYC</a>
             </div>
         </div>
         <div class="progress-section">
             <div class="progress-bar-container">
                 <div class="progress-bar">
-                    <div class="progress-fill" style="width: 66%"></div>
+                    <div class="progress-fill" style="width: {{ profile_completion_percentage }}%"></div>
                 </div>
-                <div class="progress-fill-text">66%</div>
+                <div class="progress-fill-text">{{ profile_completion_percentage }}%</div>
             </div>
             <div class="progress-note">
                 <span>Complete your KYC/AML information to unlock full platform functionality.</span>
             </div>
         </div>
-    </div>   
+    </div>
+    {% endif %}   
     <!-- Stats Cards -->
     <div class="stats-grid">
         <!-- Storage Size Card (using reusable chart card component) -->
-        {% include 'components/charts-card.html' with card_title="Storage Size" card_value="1.0GB" chart_id="storage-chart" update_date="Aug 05, 2025" icon_name="storage" %}
+        {% include 'components/charts-card.html' with card_title="Storage Size" card_value=storage_data.total_storage|default:"0 MB" chart_id="storage-chart" update_date=storage_data.current_date|default:"N/A" icon_name="storage" %}
 
         <!-- Users Card (using reusable chart card component) -->
-        {% include 'components/charts-card.html' with card_title="Users" card_value="0000" chart_id="users-chart" update_date="Aug 05, 2025" icon_name="user-fill" %}
+        {% include 'components/charts-card.html' with card_title="Users" card_value=chart_data.users_data.total|default:"0" chart_id="users-chart" update_date=chart_data.current_date|default:"N/A" icon_name="user-fill" %}
 
         <!-- Signed NDAs Card (using reusable chart card component) -->
-        {% include 'components/charts-card.html' with card_title="Signed NDAs" card_value="0000" chart_id="ndas-chart" update_date="Aug 05, 2025" icon_name="shield" %}
+        {% include 'components/charts-card.html' with card_title="Signed NDAs" card_value=chart_data.ndas_data.total|default:"0" chart_id="ndas-chart" update_date=chart_data.current_date|default:"N/A" icon_name="shield" %}
     </div>
 
     <!-- Users Management Section -->
@@ -60,21 +64,28 @@
                 <h3 class="section-title-text">Users</h3>
             </div>
             <div class="section-controls">
-                <select class="status-filter">
-                    <option value="all">Status: All</option>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                </select>
-                {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search users" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True %}
+                <div class="filter-form">
+                    <select class="status-filter" id="statusFilter">
+                        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Status: All</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+                    </select>
+                    {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search users" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+                </div>
 
-                <button class="btn-primary">Manage Users</button>
+                <button class="btn-primary" onclick="window.location.href='/users/'">Manage Users</button>
             </div>
         </div>
 
         <div class="users-content">
+            <!-- Loading Spinner -->
+            <div id="usersLoadingSpinner" class="loading-spinner-container" style="display: none; min-height: 200px;">
+                {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center' %}
+            </div>
+            
             {% if users %}
                 <!-- Users Table -->
-                <div class="users-table-container">
+                <div class="users-table-container" id="usersTableContainer">
                     <table class="users-table">
                         <thead>
                             <tr class="table-header-row">
@@ -86,32 +97,32 @@
                             </tr>
                         </thead>
                         <tbody>
-                            {% for user in users %}
+                            {% for user_profile in users %}
                             <tr class="table-row">
                                 <td class="table-cell name-email-cell">
-                                    <div class="user-info">
+                                    <div class="user-info-column">
                                         <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
-                                            <img src="{% static 'assets/images/new-icons/user.svg' %}" alt="{{ user.get_full_name }}" class="avatar-img">
+                                            <img src="{% static 'assets/images/new-icons/user.svg' %}" alt="{{ user_profile.user.get_full_name }}" class="avatar-img">
                                         </div>
                                         <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
-                                            <div class="user-name" style="color: var(--text-950);">{{ user.get_full_name }}</div>
-                                            <div class="user-email" style="color: var(--text-500);">{{ user.email }}</div>
+                                            <div class="user-name" style="color: var(--text-950);">{{ user_profile.user.get_full_name }}</div>
+                                            <div class="user-email" style="color: var(--text-500);">{{ user_profile.user.email }}</div>
                                         </div>
                                     </div>
                                 </td>
                                 <td class="table-cell">
-                                    <span class="role-badge role-{{ user.role|lower }}">
-                                        {{ user.get_role_display }}
+                                    <span class="role-badge role-{{ user_profile.role|lower }}">
+                                        {{ user_profile.get_role_display }}
                                     </span>
                                 </td>
                                 <td class="table-cell">
-                                    <span class="status-badge status-{{ user.is_active|yesno:'active,inactive' }}">
-                                        {{ user.is_active|yesno:'Active,Inactive' }}
+                                    <span class="status-badge status-{{ user_profile.user.is_active|yesno:'active,inactive' }}">
+                                        {{ user_profile.user.is_active|yesno:'Active,Inactive' }}
                                     </span>
                                 </td>
                                 <td class="table-cell">
-                                    <span class="nda-status-badge nda-{{ user.nda_status|lower }}">
-                                        {{ user.get_nda_status_display|default:'Not Signed' }}
+                                    <span class="nda-status-badge nda-{{ user_profile.user.nda_status|lower }}">
+                                        {{ user_profile.user.nda_signed|yesno:'Signed,Not Signed' }}
                                     </span>
                                 </td>
                                 <td class="table-cell actions-cell">
@@ -127,30 +138,10 @@
                     </table>
                 </div>
 
-                <!-- Pagination -->
-                <div class="table-pagination">
-                    <div class="pagination-info">
-                        <span>Show {{ users|length }} of {{ users|length }} entries</span>
-                    </div>
-                    <div class="pagination-controls">
-                        <button class="pagination-btn" disabled>
-                            <img src="{% static 'assets/images/new-icons/arrow-left.svg' %}" alt="previous">
-                        </button>
-                        <span class="pagination-numbers">
-                            <button class="pagination-number active">1</button>
-                            <button class="pagination-number">2</button>
-                            <span class="pagination-dots">...</span>
-                            <button class="pagination-number">9</button>
-                            <button class="pagination-number">10</button>
-                        </span>
-                        <button class="pagination-btn">
-                            <img src="{% static 'assets/images/new-icons/arrow-right.svg' %}" alt="next">
-                        </button>
-                    </div>
-                </div>
+                <!-- Pagination will be handled by JavaScript -->
             {% else %}
                 <!-- Empty State -->
-                <div class="empty-state">
+                <div class="empty-state" id="emptyState">
                     <div class="empty-icon">
                         <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="no user" class="empty-icon-img">
                     </div>
@@ -158,7 +149,7 @@
                         <h4 class="font-weight-bold">No User Found</h4>
                         <p class="font-weight-regular">You didn't listed any user yet.</p>
                     </div>
-                    <button class="btn-primary invite-btn">
+                    <button class="btn-primary invite-btn" onclick="openInviteUserModal()">
                         <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="invite-btn-icon">
                         Invite User
                     </button>
@@ -167,6 +158,9 @@
         </div>
     </div>
 </div>
+
+<!-- Include Invite User Modal -->
+{% include 'components/modals/invite-user.html' %}
 {% endblock %}
 
 {% block extra_head %}
@@ -226,7 +220,7 @@
 
     .table-header-row {
         display: flex;
-        height: 72px;
+        height: 40px;
         align-items: center;
         align-self: stretch;
         background: var(--text-light-400);
@@ -380,6 +374,56 @@
         flex-wrap: wrap;
     }
 
+    .filter-form {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    /* Loading Spinner Styles */
+    .loading-spinner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px 20px;
+        color: var(--text-500);
+    }
+
+    /* Loading spinner container styles */
+    .loading-spinner-container {
+        display: none;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .loading-spinner-container.show {
+        display: flex !important;
+    }
+
+    .spinner {
+        width: 40px;
+        height: 40px;
+        border: 4px solid var(--text-light-975);
+        border-top: 4px solid var(--primary-600);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 16px;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .loading-spinner p {
+        margin: 0;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size);
+        color: var(--text-500);
+    }
+
     .status-filter {
         display: flex;
         padding: 10px 16px;
@@ -502,6 +546,12 @@
             justify-content: space-between;
         }
 
+        .filter-form {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+
         .search-box .search-input {
             width: 150px;
         }
@@ -518,12 +568,17 @@
         width: 100%;
         overflow-x: auto;
         border-radius: 12px;
+        min-height: 200px;
+        max-height: 600px;
+        overflow-y: auto;
     }
 
     .users-table {
         width: 100%;
         border-collapse: collapse;
         background: white;
+        min-height: auto;
+        height: auto;
     }
 
     .table-header {
@@ -593,10 +648,17 @@
 
     .user-info {
         display: flex;
-        flex-direction: row !important;
-        align-items: center;
-        gap: 12px !important;
+        justify-content: flex-start;
+        flex-direction: column;
+        gap: 2px;
     }
+
+    .user-info-column {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 2px;
+    }   
 
     .user-avatar {
         width: 40px;
@@ -604,6 +666,7 @@
         border-radius: 50%;
         overflow: hidden;
         flex-shrink: 0;
+        margin-right: 8px;
     }
 
     .avatar-img {
@@ -778,6 +841,7 @@
         background: white;
         cursor: pointer;
         transition: all 0.2s ease;
+        text-decoration: none;
     }
 
     .pagination-btn:hover:not(:disabled) {
@@ -810,6 +874,7 @@
         font-family: var(--font-family-primary);
         color: var(--text-500);
         transition: all 0.2s ease;
+        text-decoration: none;
     }
 
     .pagination-number:hover {
@@ -888,6 +953,8 @@
         /* Mobile Table Styles */
         .users-table-container {
             overflow-x: auto;
+            min-height: 180px;
+            max-height: 500px;
         }
 
         .table-header, .table-cell {
@@ -944,15 +1011,18 @@
 {% endblock %}
 
 {% block extra_js %}
+<!-- Invite User Modal JavaScript -->
+<!-- Material UI modal functionality is included in the modal component -->
 <script>
     // Plotly chart implementation for dashboard
     document.addEventListener('DOMContentLoaded', function () {
         
-        // Storage Chart (Line chart similar to screenshot)
+        // Storage Chart (Line chart showing storage growth over time)
         if (document.getElementById('storage-chart')) {
+            const storageChartData = {{ storage_data.storage_chart_data|default:"{'labels': [], 'data': []}"|safe }};
             const storageData = [{
-                x: ['Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan'],
-                y: [800, 0, 0, 0, 0, 0],
+                x: storageChartData.labels || [],
+                y: storageChartData.data || [],
                 type: 'scatter',
                 mode: 'lines+markers',
                 line: { 
@@ -982,7 +1052,7 @@
                     gridcolor: '#f3f4f6',
                     zeroline: false,
                     color: '#9ca3af',
-                    ticksuffix: 'MB',
+                    ticksuffix: 'GB',
                     tickfont: { size: 10 }
                 },
                 plot_bgcolor: 'transparent',
@@ -997,11 +1067,12 @@
             });
         }
 
-        // Users Chart (Area chart showing growth potential)
+        // Users Chart (Area chart showing user registrations over time)
         if (document.getElementById('users-chart')) {
+            const usersChartData = {{ chart_data.users_data|default:"{'labels': [], 'data': [], 'total': 0}"|safe }};
             const usersData = [{
-                x: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
-                y: [0, 0, 0, 0],
+                x: usersChartData.labels || [],
+                y: usersChartData.data || [],
                 type: 'scatter',
                 mode: 'lines+markers',
                 fill: 'tonexty',
@@ -1042,11 +1113,12 @@
             });
         }
 
-        // NDAs Chart (Bar chart showing monthly NDAs)
+        // NDAs Chart (Bar chart showing monthly NDAs signed)
         if (document.getElementById('ndas-chart')) {
+            const ndasChartData = {{ chart_data.ndas_data|default:"{'labels': [], 'data': [], 'total': 0}"|safe }};
             const ndasData = [{
-                x: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-                y: [0, 0, 0, 0, 0, 0],
+                x: ndasChartData.labels || [],
+                y: ndasChartData.data || [],
                 type: 'bar',
                 marker: {
                     color: '#ff9800',
@@ -1093,6 +1165,407 @@
             location.reload(); // For demo purposes, just reload the page
         }, 1500);
     });
+
+    // AJAX-based search and filtering functionality
+    let searchTimeout;
+    let currentPage = 1;
+    let isLoading = false;
+
+    // Function to get CSRF token from cookies
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // Function to show/hide loading spinner
+    function toggleLoadingSpinner(show) {
+        const spinner = document.getElementById('usersLoadingSpinner');
+        const tableContainer = document.getElementById('usersTableContainer');
+                
+        if (show) {
+            spinner.classList.add('show');
+            if (tableContainer) {
+                tableContainer.style.opacity = '0.5';
+            }
+        } else {
+            spinner.classList.remove('show');
+            if (tableContainer) {
+                tableContainer.style.opacity = '1';
+            }
+        }
+    }
+
+    // Function to build query parameters
+    function buildQueryParams(page = 1) {
+        const searchInput = document.getElementById('searchInput');
+        const statusFilter = document.getElementById('statusFilter');
+        
+        const params = new URLSearchParams();
+        
+        // Add search parameter if it exists and is not empty
+        let searchValue = null;
+        
+        // Try to get search value from the main input
+        if (searchInput && searchInput.value && searchInput.value.trim()) {
+            searchValue = searchInput.value.trim();
+        } else {
+            // Try to get search value from any input with name="search"
+            const allSearchInputs = document.querySelectorAll('input[name="search"]');
+            for (let input of allSearchInputs) {
+                if (input.value && input.value.trim()) {
+                    searchValue = input.value.trim();
+                    break;
+                }
+            }
+        }
+        
+        // Add search parameter if we found a value
+        if (searchValue) {
+            params.append('search', searchValue);
+        }
+        
+        // Add status filter if not 'all'
+        if (statusFilter && statusFilter.value && statusFilter.value !== 'all') {
+            params.append('status', statusFilter.value);
+        }
+        
+        // Always add page
+        params.append('page', page);
+        
+        return params.toString();
+    }
+
+    // Function to render users table
+    function renderUsersTable(data) {
+        const tableContainer = document.getElementById('usersTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (!tableContainer) return;
+
+        const users = data.users;
+        const pagination = data.pagination;
+
+        // Hide empty state if it exists
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+
+        // Build table HTML
+        let tableHTML = `
+            <table class="users-table">
+                <thead>
+                    <tr class="table-header-row">
+                        <th class="table-header">Name & Email</th>
+                        <th class="table-header">Role</th>
+                        <th class="table-header">Status</th>
+                        <th class="table-header">NDA Status</th>
+                        <th class="table-header">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+        if (users.length === 0) {
+            // Show empty state instead of table
+            if (emptyState) {
+                emptyState.style.display = 'block';
+                emptyState.querySelector('h4').textContent = 'No Users Found';
+                emptyState.querySelector('p').textContent = 'No users match your search criteria.';
+            } else {
+                tableContainer.innerHTML = `
+                    <div class="empty-state" id="emptyState">
+                    <div class="empty-icon">
+                        <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="no user" class="empty-icon-img">
+                    </div>
+                    <div class="empty-state-content">
+                        <h4 class="font-weight-bold">No User Found</h4>
+                        <p class="font-weight-regular">No users match your search criteria.</p>
+                    </div>
+                    <button class="btn-primary invite-btn" onclick="openInviteUserModal()">
+                        <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="invite-btn-icon">
+                        Invite User
+                    </button>
+                </div>`
+            }
+            return;
+        } else {
+            users.forEach(user => {
+                tableHTML += `
+                    <tr class="table-row">
+                        <td class="table-cell name-email-cell">
+                            <div class="user-info">
+                                <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                    <img src="/static/assets/images/new-icons/user.svg" alt="${user.name}" class="avatar-img">
+                                </div>
+                                <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                    <div class="user-name" style="color: var(--text-950);">${user.name}</div>
+                                    <div class="user-email" style="color: var(--text-500);">${user.email}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="table-cell">
+                            <span class="role-badge role-${user.role_class}">
+                                ${user.role}
+                            </span>
+                        </td>
+                        <td class="table-cell">
+                            <span class="status-badge status-${user.status_class}">
+                                ${user.status}
+                            </span>
+                        </td>
+                        <td class="table-cell">
+                            <span class="nda-status-badge nda-${user.nda_class}">
+                                ${user.nda_status}
+                            </span>
+                        </td>
+                        <td class="table-cell actions-cell">
+                            <div class="action-buttons">
+                                <button class="action-btn delete-btn" title="Delete User">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="delete" class="action-icon">
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        tableHTML += `
+                </tbody>
+            </table>`;
+
+        // Build pagination HTML
+        let paginationHTML = `
+            <div class="table-pagination">
+                <div class="pagination-info">
+                    <span>Show ${pagination.start_index}-${pagination.end_index} of ${pagination.total_users} entries</span>
+                </div>
+                <div class="pagination-controls">`;
+
+        // Previous button
+        if (pagination.has_previous) {
+            paginationHTML += `
+                <a href="#" class="pagination-btn" onclick="loadUsers(${pagination.previous_page_number}); return false;">
+                    <img src="/static/assets/images/new-icons/arrow-left.svg" alt="previous">
+                </a>`;
+        } else {
+            paginationHTML += `
+                <button class="pagination-btn" disabled>
+                    <img src="/static/assets/images/new-icons/arrow-left.svg" alt="previous">
+                </button>`;
+        }
+
+        // Page numbers
+        paginationHTML += `<span class="pagination-numbers">`;
+        for (let i = 1; i <= pagination.total_pages; i++) {
+            if (i === pagination.current_page) {
+                paginationHTML += `<button class="pagination-number active">${i}</button>`;
+            } else {
+                paginationHTML += `<a href="#" class="pagination-number" onclick="loadUsers(${i}); return false;">${i}</a>`;
+            }
+        }
+        paginationHTML += `</span>`;
+
+        // Next button
+        if (pagination.has_next) {
+            paginationHTML += `
+                <a href="#" class="pagination-btn" onclick="loadUsers(${pagination.next_page_number}); return false;">
+                    <img src="/static/assets/images/new-icons/arrow-right.svg" alt="next">
+                </a>`;
+        } else {
+            paginationHTML += `
+                <button class="pagination-btn" disabled>
+                    <img src="/static/assets/images/new-icons/arrow-right.svg" alt="next">
+                </button>`;
+        }
+
+        paginationHTML += `
+                </div>
+            </div>`;
+
+        // Update the DOM
+        tableContainer.innerHTML = tableHTML + paginationHTML;
+    }
+
+    // Function to load users via AJAX
+    function loadUsers(page = 1) {
+        console.log('loadUsers called with page:', page, 'Stack trace:', new Error().stack);
+        
+        if (isLoading) {
+            console.log('Already loading, returning early');
+            return;
+        }
+        
+        isLoading = true;
+        currentPage = page;
+        toggleLoadingSpinner(true);
+
+        const queryParams = buildQueryParams(page);
+        const url = `/api/test-material/users/?${queryParams}`;
+
+        // Get CSRF token
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                         document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
+                         getCookie('csrftoken');
+        
+        const headers = {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'application/json',
+        };
+        
+        if (csrfToken) {
+            headers['X-CSRFToken'] = csrfToken;
+        }
+
+        fetch(url, {
+            method: 'GET',
+            headers: headers,
+            credentials: 'same-origin', // Include cookies for authentication
+        })
+        .then(response => {
+            // Check if we got redirected to login
+            if (response.url.includes('/login/')) {
+                throw new Error('Authentication required - redirected to login');
+            }
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            renderUsersTable(data);
+            toggleLoadingSpinner(false);
+            isLoading = false;
+        })
+        .catch(error => {
+            console.error('Error loading users:', error);
+            toggleLoadingSpinner(false);
+            isLoading = false;
+            
+            // Show error message
+            const tableContainer = document.getElementById('usersTableContainer');
+            if (tableContainer) {
+                tableContainer.innerHTML = `
+                    <div style="text-align: center; padding: 40px; color: var(--error-600);">
+                        <p>Error loading users. Please try again.</p>
+                        <button onclick="loadUsers(${currentPage})" class="btn-primary" style="margin-top: 16px;">
+                            Retry
+                        </button>
+                    </div>`;
+            }
+        });
+    }
+
+    // Initialize search and filter functionality after DOM is loaded
+    function initializeSearchAndFilter() {
+        // Search functionality with debouncing
+        const searchInput = document.getElementById('searchInput');
+        
+        if (searchInput) {
+            // Handle typing with debouncing
+            searchInput.addEventListener('input', function() {
+                // Only trigger search if user has actually typed something
+                if (searchInput.value.trim()) {
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(function() {
+                        loadUsers(1); // Reset to first page when searching
+                    }, 500); // Wait 500ms after user stops typing
+                }
+            });
+            
+            // Handle Enter key press for search
+            searchInput.addEventListener('keydown', function(event) {
+                if (event.key === 'Enter' || event.keyCode === 13) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearTimeout(searchTimeout);
+                    loadUsers(1);
+                }
+            });
+            
+            // Also add keyup as backup
+            searchInput.addEventListener('keyup', function(event) {
+                if (event.key === 'Enter' || event.keyCode === 13) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearTimeout(searchTimeout);
+                    loadUsers(1);
+                }
+            });
+        }
+
+        // Status filter functionality
+        const statusFilter = document.getElementById('statusFilter');
+        if (statusFilter) {
+            statusFilter.addEventListener('change', function() {
+                loadUsers(1); // Reset to first page when filtering
+            });
+        }
+    }
+
+
+
+    // Global keydown listener as fallback
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' || event.keyCode === 13) {
+            // Fallback: if the target is searchInput and no other handler worked
+            if (event.target && event.target.id === 'searchInput') {
+                event.preventDefault();
+                event.stopPropagation();
+                clearTimeout(searchTimeout);
+                loadUsers(1);
+            }
+        }
+    });
+    
+    // Global input listener as fallback
+    document.addEventListener('input', function(event) {
+        if (event.target && event.target.id === 'searchInput') {
+            // Only trigger search if user has actually typed something
+            if (event.target.value.trim()) {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function() {
+                    loadUsers(1);
+                }, 500);
+            }
+        }
+    });
+
+    // Function to ensure loading spinner is hidden on page load
+    function ensureSpinnerHidden() {
+        console.log('ensureSpinnerHidden called');
+        const spinner = document.getElementById('usersLoadingSpinner');
+        if (spinner) {
+            console.log('Spinner found, removing show class');
+            spinner.classList.remove('show');
+        } else {
+            console.log('Spinner not found!');
+        }
+    }
+
+    // Initialize when DOM is ready
+    console.log('Document ready state:', document.readyState);
+    if (document.readyState === 'loading') {
+        console.log('Document still loading, adding DOMContentLoaded listener');
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOMContentLoaded fired');
+            ensureSpinnerHidden();
+            initializeSearchAndFilter();
+        });
+    } else {
+        console.log('Document already loaded, initializing immediately');
+        ensureSpinnerHidden();
+        initializeSearchAndFilter();
+    }
     
     // Handle window resize to ensure charts remain responsive
     window.addEventListener('resize', function() {

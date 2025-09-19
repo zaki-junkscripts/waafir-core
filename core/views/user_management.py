@@ -256,6 +256,7 @@ def invite_user(request):
     )
     
     return JsonResponse({
+        'success': True,
         'message': 'Invitation sent successfully',
         'invitation': {
             'id': str(invitation.id),

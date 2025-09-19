@@ -15,7 +15,7 @@ from .views.home import (
     accept_invitation, reject_invitation,
     get_invitation_notifications
 )
-from .views.test_material import test_material_dashboard
+from .views.test_material import test_material_dashboard, get_filtered_users
 from .views.password_reset import (
     CustomPasswordResetView, CustomPasswordResetDoneView,
     CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
@@ -337,6 +337,7 @@ urlpatterns = [
     path('', dashboard_view, name='home'),
     path('dashboard/', actual_dashboard_view, name='dashboard'),
     path('test-material/', test_material_dashboard, name='test_material_dashboard'),
+    path('api/test-material/users/', get_filtered_users, name='get_filtered_users'),
     path('business-dashboard/<uuid:profile_id>/', business_dashboard_view, name='business_dashboard'),
     path('set-active-profile/<uuid:profile_id>/', set_active_profile, name='set_active_profile'),
     path('accept-invitation/<uuid:invitation_id>/', accept_invitation, name='accept_invitation'),

@@ -27,7 +27,7 @@
             <div class="d-flex align-items-center">
                 <h5 class="mb-0">Users</h5>
                 <div class="ms-auto">
-                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#inviteUserModal">
+                    <button type="button" class="btn btn-primary" onclick="openInviteUserModal()">
                         <i class="bx bx-user-plus me-1"></i> Invite User
                     </button>
                 </div>
@@ -152,72 +152,53 @@
     {% endif %}
 </div>
 
-<!-- Invite User Modal -->
-<div class="modal fade" id="inviteUserModal" tabindex="-1" aria-labelledby="inviteUserModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="inviteUserModalLabel">Invite User</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <form id="inviteUserForm">
-                    <div class="mb-3">
-                        <label for="email" class="form-label">Email</label>
-                        <input type="email" class="form-control" id="email" name="email" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="role" class="form-label">Role</label>
-                        <select class="form-select" id="role" name="role">
-                            <option value="viewer">Viewer</option>
-                            <option value="editor">Editor</option>
-                        </select>
-                    </div>
-                    <div class="alert alert-danger d-none" id="inviteError"></div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="sendInviteBtn">Send Invitation</button>
-            </div>
-        </div>
-    </div>
-</div>
+<!-- Include Material UI Invite User Modal -->
+{% include 'components/modals/invite-user.html' %}
 
-<!-- Deactivate User Modal -->
-<div class="modal fade" id="deactivateUserModal" tabindex="-1" aria-labelledby="deactivateUserModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deactivateUserModalLabel">Confirm Deactivation</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<!-- Material UI Deactivate User Modal -->
+<div id="deactivateUserModal" class="mui-dialog" style="display: none;">
+    <div class="mui-dialog-backdrop" onclick="closeDeactivateUserModal()"></div>
+    <div class="mui-dialog-container">
+        <div class="mui-dialog-paper">
+            <div class="mui-dialog-header">
+                <div class="mui-dialog-title-section">
+                    <h2 class="mui-dialog-title">Confirm Deactivation</h2>
+                </div>
+                <button type="button" class="mui-dialog-close" onclick="closeDeactivateUserModal()" aria-label="Close">
+                    <span class="material-icons">close</span>
+                </button>
             </div>
-            <div class="modal-body">
+            <div class="mui-dialog-content">
                 <p>Are you sure you want to remove <span id="deactivateUserName"></span> from your organization?</p>
-                <p class="text-danger">This action cannot be undone.</p>
+                <p style="color: #f44336; font-weight: 500;">This action cannot be undone.</p>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-danger" id="confirmDeactivateBtn">Remove User</button>
+            <div class="mui-dialog-actions">
+                <button type="button" class="mui-button mui-button-text" onclick="closeDeactivateUserModal()">Cancel</button>
+                <button type="button" class="mui-button mui-button-contained" id="confirmDeactivateBtn" style="background: #f44336;">Remove User</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Cancel Invitation Modal -->
-<div class="modal fade" id="cancelInvitationModal" tabindex="-1" aria-labelledby="cancelInvitationModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="cancelInvitationModalLabel">Confirm Cancellation</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+<!-- Material UI Cancel Invitation Modal -->
+<div id="cancelInvitationModal" class="mui-dialog" style="display: none;">
+    <div class="mui-dialog-backdrop" onclick="closeCancelInvitationModal()"></div>
+    <div class="mui-dialog-container">
+        <div class="mui-dialog-paper">
+            <div class="mui-dialog-header">
+                <div class="mui-dialog-title-section">
+                    <h2 class="mui-dialog-title">Confirm Cancellation</h2>
+                </div>
+                <button type="button" class="mui-dialog-close" onclick="closeCancelInvitationModal()" aria-label="Close">
+                    <span class="material-icons">close</span>
+                </button>
             </div>
-            <div class="modal-body">
+            <div class="mui-dialog-content">
                 <p>Are you sure you want to cancel the invitation for <span id="cancelInvitationEmail"></span>?</p>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No</button>
-                <button type="button" class="btn btn-danger" id="confirmCancelBtn">Yes, Cancel Invitation</button>
+            <div class="mui-dialog-actions">
+                <button type="button" class="mui-button mui-button-text" onclick="closeCancelInvitationModal()">No</button>
+                <button type="button" class="mui-button mui-button-contained" id="confirmCancelBtn" style="background: #f44336;">Yes, Cancel Invitation</button>
             </div>
         </div>
     </div>
@@ -225,6 +206,158 @@
 {% endblock %}
 
 {% block extra_js %}
+<style>
+/* Material UI Dialog Styles for User Management */
+.mui-dialog {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mui-dialog-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.mui-dialog-container {
+    position: relative;
+    z-index: 1;
+    max-width: 400px;
+    width: 90%;
+    max-height: 90vh;
+    margin: 24px;
+}
+
+.mui-dialog-paper {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 11px 15px -7px rgba(0,0,0,0.2), 0 24px 38px 3px rgba(0,0,0,0.14), 0 9px 46px 8px rgba(0,0,0,0.12);
+    overflow: hidden;
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+}
+
+.mui-dialog.show .mui-dialog-backdrop {
+    opacity: 1;
+}
+
+.mui-dialog.show .mui-dialog-paper {
+    transform: scale(1);
+}
+
+.mui-dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 24px 24px 0 24px;
+}
+
+.mui-dialog-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+    color: #1a1a1a;
+    line-height: 1.2;
+}
+
+.mui-dialog-close {
+    background: none;
+    border: none;
+    padding: 8px;
+    border-radius: 50%;
+    cursor: pointer;
+    color: #666;
+    transition: background-color 0.2s ease;
+}
+
+.mui-dialog-close:hover {
+    background-color: #f5f5f5;
+}
+
+.mui-dialog-close .material-icons {
+    font-size: 24px;
+}
+
+.mui-dialog-content {
+    padding: 24px;
+}
+
+.mui-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 0 24px 24px 24px;
+}
+
+.mui-button {
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border: none;
+    min-width: 80px;
+}
+
+.mui-button-text {
+    background: transparent;
+    color: #666;
+    border: 1px solid #e0e0e0;
+}
+
+.mui-button-text:hover {
+    background-color: #f5f5f5;
+    border-color: #d0d0d0;
+}
+
+.mui-button-contained {
+    background: linear-gradient(135deg, #4caf50, #45a049);
+    color: white;
+    box-shadow: 0 2px 4px rgba(76, 175, 80, 0.3);
+}
+
+.mui-button-contained:hover {
+    background: linear-gradient(135deg, #45a049, #3d8b40);
+    box-shadow: 0 4px 8px rgba(76, 175, 80, 0.4);
+    transform: translateY(-1px);
+}
+
+@media (max-width: 600px) {
+    .mui-dialog-container {
+        width: 95%;
+        margin: 16px;
+    }
+    
+    .mui-dialog-header,
+    .mui-dialog-content,
+    .mui-dialog-actions {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    
+    .mui-dialog-actions {
+        flex-direction: column;
+    }
+    
+    .mui-button {
+        width: 100%;
+    }
+}
+</style>
+
 <script>
 // Toast notification functions
 function showToast(message, type = 'success') {
@@ -379,8 +512,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('deactivateUserName').textContent = userName;
                 document.getElementById('confirmDeactivateBtn').dataset.userId = userId;
                 
-                const modal = new bootstrap.Modal(document.getElementById('deactivateUserModal'));
-                modal.show();
+                openDeactivateUserModal();
             });
         });
     }
@@ -388,46 +520,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize event listeners on page load
     initializeEventListeners();
     
-    // Handle Send Invitation
-    const sendInviteBtn = document.getElementById('sendInviteBtn');
-    const inviteUserForm = document.getElementById('inviteUserForm');
-    const inviteUserModal = document.getElementById('inviteUserModal');
-    const inviteError = document.getElementById('inviteError');
-
-    sendInviteBtn.addEventListener('click', function() {
-        const formData = new FormData(inviteUserForm);
-        
-        fetch('/users/invite/', {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken')
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.error) {
-                showToast(data.error, 'danger');
-                return;
-            }
-            
-            // Show success message
-            showToast('Invitation sent successfully!');
-            
-            // Close modal and reset form
-            const modal = bootstrap.Modal.getInstance(inviteUserModal);
-            modal.hide();
-            inviteUserForm.reset();
-            inviteError.classList.add('d-none');
-                    
-            // Reload page to show updated invitation list
-            window.location.reload();
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showToast('Failed to send invitation. Please try again.', 'danger');
-        });
-    });
+    // Invite functionality is now handled by the invite-user-modal.js
     
     // Handle Deactivate User
     document.getElementById('confirmDeactivateBtn').addEventListener('click', function() {
@@ -449,8 +542,7 @@ document.addEventListener('DOMContentLoaded', function() {
             showToast('User removed successfully!');
             
             // Close modal
-            const modal = bootstrap.Modal.getInstance(document.getElementById('deactivateUserModal'));
-            modal.hide();
+            closeDeactivateUserModal();
             
             // Reload page to update user list
             window.location.reload();
@@ -497,8 +589,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('cancelInvitationEmail').textContent = email;
             document.getElementById('confirmCancelBtn').dataset.invitationId = invitationId;
             
-            const modal = new bootstrap.Modal(document.getElementById('cancelInvitationModal'));
-            modal.show();
+            openCancelInvitationModal();
         });
     });
     
@@ -521,8 +612,7 @@ document.addEventListener('DOMContentLoaded', function() {
             showToast('Invitation canceled successfully!');
             
             // Close modal
-            const modal = bootstrap.Modal.getInstance(document.getElementById('cancelInvitationModal'));
-            modal.hide();
+            closeCancelInvitationModal();
             
             // Reload page to update invitation list
             window.location.reload();
@@ -533,5 +623,38 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
+
+// Material UI Modal Functions
+function openDeactivateUserModal() {
+    const modal = document.getElementById('deactivateUserModal');
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        modal.classList.add('show');
+    }, 10);
+}
+
+function closeDeactivateUserModal() {
+    const modal = document.getElementById('deactivateUserModal');
+    modal.classList.remove('show');
+    setTimeout(() => {
+        modal.style.display = 'none';
+    }, 300);
+}
+
+function openCancelInvitationModal() {
+    const modal = document.getElementById('cancelInvitationModal');
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        modal.classList.add('show');
+    }, 10);
+}
+
+function closeCancelInvitationModal() {
+    const modal = document.getElementById('cancelInvitationModal');
+    modal.classList.remove('show');
+    setTimeout(() => {
+        modal.style.display = 'none';
+    }, 300);
+}
 </script>
 {% endblock %} 

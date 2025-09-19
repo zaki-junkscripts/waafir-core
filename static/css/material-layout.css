@@ -487,6 +487,7 @@ body {
 .app-header {
     background: var(--white-100);
     padding: 14px 24px;
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -500,6 +501,10 @@ body {
     display: flex;
     align-items: center;
     gap: 12px;
+}
+
+.mr-10 {
+    margin-right: 10px;
 }
 
 .sidebar-toggle-btn {
@@ -637,6 +642,7 @@ body {
 .user-role {
     font-size: var(--text-xs-font-size);
     color: #666;
+    display: inline-block;
 }
 
 .notification-btn {
