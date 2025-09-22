@@ -191,14 +191,21 @@ def actual_dashboard_view(request):
             user_business_profile.role == 'owner'
         )
 
-        # Import chart data functions from test_material
-        from .test_material import get_chart_data, get_storage_data
+        # Import chart data functions from dashboard_utils
+        from .dashboard_utils import get_chart_data, get_storage_data
         
         # Chart data for Users and NDAs
         chart_data = get_chart_data(user_business_profile)
         
         # Storage data for the storage chart
         storage_data = get_storage_data(user_business_profile)
+
+        # Status options for dropdown
+        status_options = [
+            {'value': 'all', 'text': 'All'},
+            {'value': 'active', 'text': 'Active'},
+            {'value': 'inactive', 'text': 'Inactive'},
+        ]
 
         context = {
             'user': request.user,
@@ -212,6 +219,7 @@ def actual_dashboard_view(request):
             'nda_count': nda_count,
             'search_query': search_query,
             'status_filter': status_filter,
+            'status_options': status_options,
             'profile_completion_percentage': profile_completion_percentage,
             'show_profile_completion': show_profile_completion,
             'chart_data': chart_data,

@@ -15,7 +15,7 @@ from .views.home import (
     accept_invitation, reject_invitation,
     get_invitation_notifications
 )
-from .views.test_material import test_material_dashboard, get_filtered_users
+from .views.dashboard_utils import get_filtered_users
 from .views.password_reset import (
     CustomPasswordResetView, CustomPasswordResetDoneView,
     CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
@@ -336,8 +336,7 @@ urlpatterns = [
     # Organization management
     path('', dashboard_view, name='home'),
     path('dashboard/', actual_dashboard_view, name='dashboard'),
-    path('test-material/', test_material_dashboard, name='test_material_dashboard'),
-    path('old-dashboard/', actual_dashboard_view, name='old_dashboard'),  # Keep old dashboard accessible for testing
+    # path('old-dashboard/', actual_dashboard_view, name='old_dashboard'),  # Keep old dashboard accessible for testing
     path('api/test-material/users/', get_filtered_users, name='get_filtered_users'),
     path('api/dashboard/users/', get_filtered_users, name='get_dashboard_users'),
     path('business-dashboard/<uuid:profile_id>/', business_dashboard_view, name='business_dashboard'),

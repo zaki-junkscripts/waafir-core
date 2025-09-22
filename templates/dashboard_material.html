@@ -26,7 +26,7 @@
                 </div>
             </div>
             <div class="card-header-right">
-                <a href="{% url 'update_kyc' %}" class="profile-completion-btn">Complete KYC</a>
+                <button href="{% url 'update_kyc' %}" class="profile-completion-btn">Complete KYC</button>
             </div>
         </div>
         <div class="progress-section">
@@ -65,11 +65,7 @@
             </div>
             <div class="section-controls">
                 <div class="filter-form">
-                    <select class="status-filter" id="statusFilter">
-                        <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Status: All</option>
-                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
-                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
-                    </select>
+                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" size="medium" fixed_value="Status: " %}
                     {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search users" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
                 </div>
 
@@ -424,16 +420,6 @@
         color: var(--text-500);
     }
 
-    .status-filter {
-        display: flex;
-        padding: 10px 16px;
-        align-items: center;
-        gap: 8px;
-        align-self: stretch;
-        border-radius: 12px;
-        border: 1px solid var(--text-light-975);
-        background: var(--white-100);
-    }
 
     .search-box {
         position: relative;
@@ -657,7 +643,7 @@
         display: flex;
         flex-direction: row;
         align-items: center;
-        gap: 2px;
+        gap: 10px;
     }   
 
     .user-avatar {
@@ -666,7 +652,6 @@
         border-radius: 50%;
         overflow: hidden;
         flex-shrink: 0;
-        margin-right: 8px;
     }
 
     .avatar-img {
@@ -1075,7 +1060,7 @@
                 y: usersChartData.data || [],
                 type: 'scatter',
                 mode: 'lines+markers',
-                fill: 'tonexty',
+                fill: 'tozeroy',
                 fillcolor: 'rgba(33, 150, 243, 0.2)',
                 line: { 
                     color: '#2196f3',
@@ -1099,7 +1084,8 @@
                     showgrid: true,
                     gridcolor: '#f3f4f6',
                     color: '#9ca3af',
-                    tickfont: { size: 10 }
+                    tickfont: { size: 10 },
+                    range: [0, Math.max(...(usersChartData.data || [0])) * 1.2]
                 },
                 plot_bgcolor: 'transparent',
                 paper_bgcolor: 'transparent',
@@ -1138,7 +1124,8 @@
                     showgrid: true,
                     gridcolor: '#f3f4f6',
                     color: '#9ca3af',
-                    tickfont: { size: 10 }
+                    tickfont: { size: 10 },
+                    range: [0, Math.max(...(ndasChartData.data || [0])) * 1.2]
                 },
                 plot_bgcolor: 'transparent',
                 paper_bgcolor: 'transparent',
@@ -1208,7 +1195,7 @@
     // Function to build query parameters
     function buildQueryParams(page = 1) {
         const searchInput = document.getElementById('searchInput');
-        const statusFilter = document.getElementById('statusFilter');
+        // Status filter is now handled by dropdown component
         
         const params = new URLSearchParams();
         
@@ -1235,8 +1222,10 @@
         }
         
         // Add status filter if not 'all'
-        if (statusFilter && statusFilter.value && statusFilter.value !== 'all') {
-            params.append('status', statusFilter.value);
+        // For dropdown component, get value from hidden input
+        const statusFilterInput = document.querySelector('input[name="statusFilter_value"]');
+        if (statusFilterInput && statusFilterInput.value && statusFilterInput.value !== 'all') {
+            params.append('status', statusFilterInput.value);
         }
         
         // Always add page
@@ -1302,7 +1291,7 @@
                 tableHTML += `
                     <tr class="table-row">
                         <td class="table-cell name-email-cell">
-                            <div class="user-info">
+                            <div class="user-info-column">
                                 <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
                                     <img src="/static/assets/images/new-icons/user.svg" alt="${user.name}" class="avatar-img">
                                 </div>
@@ -1397,10 +1386,7 @@
 
     // Function to load users via AJAX
     function loadUsers(page = 1) {
-        console.log('loadUsers called with page:', page, 'Stack trace:', new Error().stack);
-        
         if (isLoading) {
-            console.log('Already loading, returning early');
             return;
         }
         
@@ -1503,10 +1489,11 @@
             });
         }
 
-        // Status filter functionality
-        const statusFilter = document.getElementById('statusFilter');
-        if (statusFilter) {
-            statusFilter.addEventListener('change', function() {
+        // Status filter functionality for dropdown component
+        const statusFilterContainer = document.querySelector('[data-dropdown-id="statusFilter"]');
+        if (statusFilterContainer) {
+            // Listen for dropdown change events
+            statusFilterContainer.addEventListener('dropdownChange', function(e) {
                 loadUsers(1); // Reset to first page when filtering
             });
         }
@@ -1542,29 +1529,31 @@
 
     // Function to ensure loading spinner is hidden on page load
     function ensureSpinnerHidden() {
-        console.log('ensureSpinnerHidden called');
         const spinner = document.getElementById('usersLoadingSpinner');
         if (spinner) {
-            console.log('Spinner found, removing show class');
             spinner.classList.remove('show');
-        } else {
-            console.log('Spinner not found!');
         }
     }
 
     // Initialize when DOM is ready
-    console.log('Document ready state:', document.readyState);
     if (document.readyState === 'loading') {
-        console.log('Document still loading, adding DOMContentLoaded listener');
         document.addEventListener('DOMContentLoaded', function() {
-            console.log('DOMContentLoaded fired');
             ensureSpinnerHidden();
             initializeSearchAndFilter();
+            initializeDropdowns();
+            // Re-initialize dropdowns after a short delay to ensure they're ready
+            setTimeout(function() {
+                initializeDropdowns();
+            }, 100);
         });
     } else {
-        console.log('Document already loaded, initializing immediately');
         ensureSpinnerHidden();
         initializeSearchAndFilter();
+        initializeDropdowns();
+        // Re-initialize dropdowns after a short delay
+        setTimeout(function() {
+            initializeDropdowns();
+        }, 100);
     }
     
     // Handle window resize to ensure charts remain responsive
@@ -1582,5 +1571,275 @@
             });
         }, 250);
     });
+
+    // Dropdown Component JavaScript
+    function initializeDropdowns() {
+        // Initialize all dropdowns
+        const dropdowns = document.querySelectorAll('.dropdown-container');
+        
+        // Ensure all dropdowns start closed
+        dropdowns.forEach(function(dropdown) {
+            const menu = dropdown.querySelector('.dropdown-menu');
+            const trigger = dropdown.querySelector('.dropdown-trigger');
+            if (menu && trigger) {
+                menu.classList.remove('open');
+                menu.style.display = 'none';
+                menu.style.visibility = 'hidden';
+                menu.style.opacity = '0';
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+        
+        dropdowns.forEach(function(dropdown) {
+            const trigger = dropdown.querySelector('.dropdown-trigger');
+            const menu = dropdown.querySelector('.dropdown-menu');
+            const options = dropdown.querySelectorAll('.dropdown-option');
+            const hiddenInput = dropdown.querySelector('.dropdown-hidden-input');
+            const searchInput = dropdown.querySelector('.dropdown-search-input');
+            const searchClear = dropdown.querySelector('.dropdown-search-clear');
+            const isMultiple = dropdown.dataset.multiple === 'true';
+            const isSearchable = dropdown.dataset.searchable === 'true';
+            
+            if (!trigger || !menu) return;
+            
+            // Toggle dropdown
+            trigger.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (dropdown.dataset.disabled === 'true') {
+                    return;
+                }
+                
+                const isOpen = menu.classList.contains('open');
+                
+                // Close all other dropdowns first
+                const allDropdowns = document.querySelectorAll('.dropdown-container');
+                allDropdowns.forEach(function(otherDropdown) {
+                    if (otherDropdown !== dropdown) {
+                        const otherMenu = otherDropdown.querySelector('.dropdown-menu');
+                        const otherTrigger = otherDropdown.querySelector('.dropdown-trigger');
+                        if (otherMenu && otherTrigger) {
+                            otherMenu.classList.remove('open');
+                            otherMenu.style.display = 'none';
+                            otherMenu.style.visibility = 'hidden';
+                            otherMenu.style.opacity = '0';
+                            otherTrigger.classList.remove('open');
+                            otherTrigger.setAttribute('aria-expanded', 'false');
+                        }
+                    }
+                });
+                
+                if (!isOpen) {
+                    menu.classList.add('open');
+                    menu.style.display = 'block';
+                    menu.style.visibility = 'visible';
+                    menu.style.opacity = '1';
+                    trigger.classList.add('open');
+                    trigger.setAttribute('aria-expanded', 'true');
+                    
+                    if (isSearchable && searchInput) {
+                        searchInput.focus();
+                    }
+                }
+            });
+            
+            // Handle option selection
+            options.forEach(function(option) {
+                option.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    if (option.classList.contains('disabled')) return;
+                    
+                    const value = option.dataset.value;
+                    const text = option.dataset.text;
+                    
+                    if (isMultiple) {
+                        // Handle multiple selection
+                        const checkbox = option.querySelector('input[type="checkbox"]');
+                        if (checkbox) {
+                            checkbox.checked = !checkbox.checked;
+                            option.classList.toggle('selected', checkbox.checked);
+                        }
+                    } else {
+                        // Handle single selection
+                        options.forEach(function(opt) {
+                            opt.classList.remove('selected');
+                            const checkbox = opt.querySelector('input[type="checkbox"]');
+                            if (checkbox) checkbox.checked = false;
+                        });
+                        
+                        option.classList.add('selected');
+                        const checkbox = option.querySelector('input[type="checkbox"]');
+                        if (checkbox) checkbox.checked = true;
+                        
+                        // Update display
+                        const selectedText = dropdown.querySelector('.dropdown-selected-text');
+                        if (selectedText) {
+                            selectedText.textContent = text;
+                        }
+                        
+                        // Update hidden input
+                        if (hiddenInput) {
+                            hiddenInput.value = value;
+                        }
+                        
+                        // Close dropdown
+                        closeDropdown(dropdown);
+                        
+                        // Trigger change event
+                        const changeEvent = new CustomEvent('dropdownChange', {
+                            detail: { value: value, text: text, dropdown: dropdown }
+                        });
+                        dropdown.dispatchEvent(changeEvent);
+                    }
+                });
+            });
+            
+            // Handle search functionality
+            if (isSearchable && searchInput) {
+                searchInput.addEventListener('input', function() {
+                    const searchTerm = this.value.toLowerCase();
+                    
+                    options.forEach(function(option) {
+                        const text = option.dataset.text.toLowerCase();
+                        if (text.includes(searchTerm)) {
+                            option.style.display = 'flex';
+                        } else {
+                            option.style.display = 'none';
+                        }
+                    });
+                });
+                
+                if (searchClear) {
+                    searchClear.addEventListener('click', function() {
+                        searchInput.value = '';
+                        searchInput.dispatchEvent(new Event('input'));
+                        searchInput.focus();
+                    });
+                }
+            }
+            
+            // Handle multiple selection actions
+            if (isMultiple) {
+                const applyBtn = dropdown.querySelector('[data-action="apply"]');
+                const clearBtn = dropdown.querySelector('[data-action="clear"]');
+                
+                if (applyBtn) {
+                    applyBtn.addEventListener('click', function() {
+                        const selectedValues = [];
+                        const selectedTexts = [];
+                        
+                        options.forEach(function(option) {
+                            const checkbox = option.querySelector('input[type="checkbox"]');
+                            if (checkbox && checkbox.checked) {
+                                selectedValues.push(option.dataset.value);
+                                selectedTexts.push(option.dataset.text);
+                            }
+                        });
+                        
+                        // Update hidden input
+                        if (hiddenInput) {
+                            hiddenInput.value = selectedValues.join(',');
+                        }
+                        
+                        // Update display
+                        const selectedText = dropdown.querySelector('.dropdown-selected-text');
+                        if (selectedText) {
+                            if (selectedTexts.length === 0) {
+                                selectedText.textContent = dropdown.querySelector('.dropdown-trigger').getAttribute('aria-label') || 'Select option';
+                            } else if (selectedTexts.length === 1) {
+                                selectedText.textContent = selectedTexts[0];
+                            } else {
+                                selectedText.textContent = `${selectedTexts.length} selected`;
+                            }
+                        }
+                        
+                        closeDropdown(dropdown);
+                        
+                        // Trigger change event
+                        const changeEvent = new CustomEvent('dropdownChange', {
+                            detail: { value: selectedValues.join(','), text: selectedTexts.join(', '), dropdown: dropdown }
+                        });
+                        dropdown.dispatchEvent(changeEvent);
+                    });
+                }
+                
+                if (clearBtn) {
+                    clearBtn.addEventListener('click', function() {
+                        options.forEach(function(option) {
+                            option.classList.remove('selected');
+                            const checkbox = option.querySelector('input[type="checkbox"]');
+                            if (checkbox) checkbox.checked = false;
+                        });
+                        
+                        if (hiddenInput) {
+                            hiddenInput.value = '';
+                        }
+                        
+                        const selectedText = dropdown.querySelector('.dropdown-selected-text');
+                        if (selectedText) {
+                            selectedText.textContent = dropdown.querySelector('.dropdown-trigger').getAttribute('aria-label') || 'Select option';
+                        }
+                    });
+                }
+            }
+        });
+        
+        
+        function closeDropdown(dropdown) {
+            if (!dropdown) return;
+            
+            const trigger = dropdown.querySelector('.dropdown-trigger');
+            const menu = dropdown.querySelector('.dropdown-menu');
+            
+            if (trigger && menu) {
+                menu.classList.remove('open');
+                menu.style.display = 'none';
+                menu.style.visibility = 'hidden';
+                menu.style.opacity = '0';
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        }
+    }
+
+    // Global event listeners for dropdowns (only add once)
+    document.addEventListener('click', function(e) {
+        // Close dropdowns when clicking outside
+        if (!e.target.closest('.dropdown-container')) {
+            const dropdowns = document.querySelectorAll('.dropdown-container');
+            dropdowns.forEach(function(dropdown) {
+                const menu = dropdown.querySelector('.dropdown-menu');
+                const trigger = dropdown.querySelector('.dropdown-trigger');
+                if (menu && trigger && menu.classList.contains('open')) {
+                    menu.classList.remove('open');
+                    menu.style.display = 'none';
+                    menu.style.visibility = 'hidden';
+                    menu.style.opacity = '0';
+                    trigger.classList.remove('open');
+                    trigger.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
+    });
+    
+    // Close dropdowns on escape key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            const dropdowns = document.querySelectorAll('.dropdown-container');
+            dropdowns.forEach(function(dropdown) {
+                const menu = dropdown.querySelector('.dropdown-menu');
+                const trigger = dropdown.querySelector('.dropdown-trigger');
+                if (menu && trigger && menu.classList.contains('open')) {
+                    menu.classList.remove('open');
+                    menu.style.display = 'none';
+                    menu.style.visibility = 'hidden';
+                    menu.style.opacity = '0';
+                    trigger.classList.remove('open');
+                    trigger.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
+    });
+
 </script>
 {% endblock %}

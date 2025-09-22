@@ -18,6 +18,7 @@ Parameters:
 - size (optional): 'small', 'medium', 'large' - defaults to 'medium'
 - position (optional): 'left', 'right', 'center' - defaults to 'left'
 - on_change (optional): JavaScript function name to call on selection change
+- fixed_value (optional): Fixed value to display in the dropdown
 
 Option object structure:
 {
@@ -37,7 +38,8 @@ Option object structure:
      data-searchable="{{ searchable|default:'false' }}"
      data-multiple="{{ multiple|default:'false' }}"
      data-disabled="{{ disabled|default:'false' }}"
-     data-on-change="{{ on_change|default:'' }}">
+     data-on-change="{{ on_change|default:'' }}"
+     data-fixed-value="{{ fixed_value|default:'' }}">
     
     <!-- Dropdown Trigger -->
     <div class="dropdown-trigger" 
@@ -57,7 +59,9 @@ Option object structure:
             {% endif %}
             
             <div class="dropdown-selected-content">
-                <span class="dropdown-selected-text font-weight-bold ">
+                <div class="dropdown-selected-fixed-content">
+                <span class="dropdown-selected-fixed">{{ fixed_value }}</span>
+                <span class="dropdown-selected-text">
                     {% if selected_value %}
                         {% for option in options %}
                             {% if option.value == selected_value %}
@@ -71,6 +75,7 @@ Option object structure:
                         {{ placeholder|default:'Select an option' }}
                     {% endif %}
                 </span>
+                </div>
                 {% if selected_value and not multiple %}
                     <span class="dropdown-selected-description">
                         {% for option in options %}
@@ -87,7 +92,7 @@ Option object structure:
     </div>
     
     <!-- Dropdown Menu -->
-    <div class="dropdown-menu" role="listbox" aria-label="{{ header_text|default:'Options' }}">
+    <div class="dropdown-menu" role="listbox" aria-label="{{ header_text|default:'Options' }}" style="display: none;">
         {% if searchable %}
             <div class="dropdown-search">
                 <span class="material-icons search-icon">search</span>
@@ -132,9 +137,9 @@ Option object structure:
                         </div>
                     </div>
                     
-                    {% if option.value == selected_value and not multiple %}
+                    <!-- {% if option.value|add:"" == selected_value|add:"" and not multiple %}
                         <span class="material-icons option-selected-icon">check</span>
-                    {% endif %}
+                    {% endif %} -->
                 </div>
             {% empty %}
                 <div class="dropdown-empty">
@@ -171,6 +176,7 @@ Option object structure:
     width: 200px;
     max-width: 200px;
     min-width: 150px;
+    z-index: 1;
 }
 
 .dropdown-container[data-size="small"] {
@@ -181,6 +187,21 @@ Option object structure:
 .dropdown-container[data-size="large"] {
     width: 250px;
     max-width: 250px;
+}
+
+.dropdown-selected-fixed {
+    color: var(--text-25);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+}
+
+.dropdown-selected-fixed-content {
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
 
 .dropdown-trigger {
@@ -283,7 +304,7 @@ Option object structure:
     border: 1px solid var(--text-light-975);
     border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    z-index: 1000;
+    z-index: 9999;
     max-height: 300px;
     overflow: hidden;
     display: none;
@@ -301,10 +322,12 @@ Option object structure:
     transform: translateX(-50%);
 }
 
-.dropdown-menu.open {
-    display: block;
+.dropdown-container .dropdown-menu.open {
+    display: block !important;
     animation: dropdownFadeIn 0.2s ease-out;
 }
+
+
 
 @keyframes dropdownFadeIn {
     from {
