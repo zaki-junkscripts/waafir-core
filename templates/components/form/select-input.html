@@ -1,0 +1,61 @@
+{% comment %}
+Reusable select/dropdown field component rendered as a Bootstrap dropdown
+Props:
+- col_classes, label, id, name, options: list of [value, label]
+- value, placeholder, required, input_class, help_text, icon
+{% endcomment %}
+
+<div class="{{ col_classes|default:'col-12' }}">
+  
+  <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
+  <div class="dropdown w-100">
+    <button class="form-control text-start d-flex align-items-center justify-content-between {{ input_class }} select-input-border-padding {% if help_text %}input-border-error{% else %}input-border{% endif %}"
+            type="button" data-bs-toggle="dropdown" aria-expanded="false" id="{{ id }}_btn">
+      <span class="selected-text text-s font-weight-regular">{% if value %}{% for opt_val, opt_label in options %}{% if opt_val == value %}{{ opt_label }}{% endif %}{% endfor %}{% else %}{{ placeholder }}{% endif %}</span>
+      <i class="{{ icon|default:'bx bx-chevron-down' }}"></i>
+    </button>
+    <ul class="dropdown-menu w-100 p-2 select-scroll" aria-labelledby="{{ id }}_btn" style="border-radius: 12px; max-height: 240px; overflow-y: auto;">
+      {% if options %}
+        {% for opt_val, opt_label in options %}
+        <li>
+          <a href="#" class="text-l font-weight-regular dropdown-item d-flex align-items-center justify-content-between rounded-3 py-2 {% if value == opt_val %}active{% endif %}"
+             data-value="{{ opt_val }}" style="--active-bg: var(--primary-100);">
+            <span>{{ opt_label }}</span>
+            <i class="bx bx-check text-primary-850 {% if value != opt_val %}d-none{% endif %}"></i>
+          </a>
+        </li>
+        {% endfor %}
+      {% endif %}
+    </ul>
+    <input type="hidden" id="{{ id }}" name="{{ name }}" value="{{ value }}" {% if required %}required{% endif %}>
+  </div>
+  {% if help_text %}
+  <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>
+  {% endif %}
+
+  <script>
+  (function(){
+    const root = document.currentScript.parentElement;
+    const button = root.querySelector('#{{ id }}_btn');
+    const hidden = root.querySelector('#{{ id }}');
+    const textSpan = button.querySelector('.selected-text');
+    root.querySelectorAll('.dropdown-item').forEach(function(item){
+      item.addEventListener('click', function(e){
+        e.preventDefault();
+        const val = this.getAttribute('data-value');
+        hidden.value = val;
+        // Toggle check icons and active state
+        root.querySelectorAll('.dropdown-item').forEach(function(i){
+          i.classList.remove('active');
+          const icon = i.querySelector('.bx');
+          if (icon) icon.classList.add('d-none');
+        });
+        this.classList.add('active');
+        const icon = this.querySelector('.bx');
+        if (icon) icon.classList.remove('d-none');
+        textSpan.textContent = this.querySelector('span').textContent;
+      });
+    });
+  })();
+  </script>
+</div>

@@ -4,7 +4,7 @@ from django.contrib import messages
 from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders, Dataroom, DocumentAccess, UserBusinessProfile
 from datetime import datetime
 from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
+from django.core.validators import validate_email, URLValidator
 from ..utils.s3_utils import upload_file_to_s3, generate_presigned_upload_url, get_presigned_document_url
 from ..utils.file_validators import FileValidators
 import re
@@ -65,12 +65,80 @@ def onboarding_step_one(request):
         founded_date = request.POST.get('founded_date')
         user_type = request.POST.get('user_profile_type')
         
-        # Basic validation
-        if not all([company_name, address, website, business_segment, countries_operated, 
-                   team_size, founded_date, user_type]):
-            logger.error("Missing required fields")
-            messages.error(request, 'All fields are required.')
-            return render(request, 'onboarding/step_one.html')
+        # Field-level validation to support inline help_text
+        errors = {}
+        if not company_name:
+            errors['company_name'] = 'Company name is required'
+        if not address:
+            errors['address'] = 'Company address is required'
+        if not website:
+            errors['website'] = 'Company website is required'
+        else:
+            try:
+                URLValidator(schemes=['http', 'https'])(website)
+            except ValidationError:
+                errors['website'] = 'Please enter a valid URL (e.g., https://www.example.com)'
+        if not user_type:
+            errors['user_profile_type'] = 'Please select a profile type'
+        if not business_segment:
+            errors['business_segment'] = 'Please select your business stage'
+        if not countries_operated:
+            errors['countries_operated'] = 'Please select your country'
+        if not team_size:
+            errors['team_size'] = 'Team size is required'
+        else:
+            try:
+                if int(team_size) <= 0:
+                    errors['team_size'] = 'Team size must be greater than 0'
+            except (TypeError, ValueError):
+                errors['team_size'] = 'Team size must be a number'
+        if not founded_date:
+            errors['founded_date'] = 'Founded date is required'
+        
+        if errors:
+            # Prepare options and countries for re-render
+            business_stage_options = [
+                ("seed", "Seed"),
+                ("early_stage", "Early Stage"),
+                ("growth_stage", "Growth Stage"),
+                ("expansion_stage", "Expansion Stage"),
+            ]
+            profile_type_options = [
+                (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
+                (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
+            ]
+
+            try:
+                countries = []
+                for country in pycountry.countries:
+                    try:
+                        countries.append((country.alpha_2, country.name))
+                    except Exception as e:
+                        logger.warning(f"Error processing country {country}: {str(e)}")
+                        continue
+                countries.sort(key=lambda x: x[1])
+            except Exception as e:
+                logger.error(f"Error getting countries: {str(e)}", exc_info=True)
+                countries = []
+
+            context = {
+                'errors': errors,
+                'current_step': 1,
+                'business_stage_options': business_stage_options,
+                'profile_type_options': profile_type_options,
+                'countries': countries,
+                'values': {
+                    'company_name': company_name or '',
+                    'website': website or '',
+                    'address': address or '',
+                    'user_profile_type': user_type or '',
+                    'business_segment': business_segment or '',
+                    'team_size': team_size or '',
+                    'countries_operated': countries_operated or '',
+                    'founded_date': founded_date or '',
+                }
+            }
+            return render(request, 'onboarding/step_one.html', context)
         
         # Validate user type
         valid_types = {
@@ -81,7 +149,7 @@ def onboarding_step_one(request):
         if user_type not in valid_types:
             logger.error(f"Invalid user type: {user_type}")
             messages.error(request, 'Invalid user type selected.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
         
         try:
             # Convert string date to datetime object
@@ -99,8 +167,9 @@ def onboarding_step_one(request):
             if founded_date > today:
                 logger.warning(f"Future founded date selected: {founded_date}")
                 messages.error(request, 'Founded date cannot be in the future.')
-                return render(request, 'onboarding/step_one.html')
+                return render(request, 'onboarding/step_one.html', {'current_step': 1, 'errors': {'founded_date': 'Founded date cannot be in the future'}})
             
+            # return redirect('onboarding_step_two')
             # Create business profile
             business_profile = BusinessProfile.objects.create(
                 owner=request.user,  # Only use owner, not user
@@ -163,11 +232,11 @@ def onboarding_step_one(request):
         except (ValueError, TypeError) as e:
             logger.error(f"Error creating business profile - ValueError/TypeError: {str(e)}")
             messages.error(request, 'Invalid data provided. Please check your inputs.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
         except Exception as e:
             logger.error(f"Unexpected error creating business profile: {str(e)}", exc_info=True)
             messages.error(request, 'An unexpected error occurred. Please try again.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
     
     # Get list of countries with their codes and names
     try:
@@ -186,13 +255,28 @@ def onboarding_step_one(request):
         logger.error(f"Error getting countries: {str(e)}", exc_info=True)
         countries = []
     
+    business_stage_options = [
+        ("seed", "Seed"),
+        ("early_stage", "Early Stage"),
+        ("growth_stage", "Growth Stage"),
+        ("expansion_stage", "Expansion Stage"),
+    ]
+
+    profile_type_options = [
+        (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
+        (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
+    ]
+
     context = {
         'valid_types': {
             'investor': BusinessProfile.UserProfileType.INVESTOR.value,
             'startup': BusinessProfile.UserProfileType.STARTUP.value
         },
         'countries': countries,
-        'debug': True  # Enable debug mode
+        'debug': True,  # Enable debug mode
+        'current_step': 1,
+        'business_stage_options': business_stage_options,
+        'profile_type_options': profile_type_options
     }
     return render(request, 'onboarding/step_one.html', context)
 
@@ -237,7 +321,7 @@ def onboarding_step_two(request):
     elif request.session.get('invitation_info'):
         company_name = request.session['invitation_info'].get('company_name')
     
-    return render(request, 'onboarding/step_two.html', {'company_name': company_name})
+    return render(request, 'onboarding/step_two.html', {'company_name': company_name, 'current_step': 2})
 
 @login_required(login_url='login')
 def onboarding_step_three(request):
@@ -487,6 +571,7 @@ def onboarding_step_three(request):
             # Add error message for form validation failures
             messages.error(request, 'Please correct the errors below and try again.')
     
+    context['current_step'] = 3
     return render(request, 'onboarding/step_three.html', context)
 
 def company_choice_view(request):
@@ -543,7 +628,8 @@ def company_choice_view(request):
         return redirect('onboarding_step_one')
 
     return render(request, 'onboarding/company_choice.html', {
-        'invitation_info': invitation_info
+        'invitation_info': invitation_info,
+        'current_step': 1
     })
 
 def join_company_view(request):

@@ -24,26 +24,19 @@
       width: 64px;
       height: 64px;
       text-align: center;
-      font-size: 1.5rem;
-      font-weight: 600;
-      border: 2px solid var(--text-light-400);
+      border: 1.5px solid var(--text-light-975);
       border-radius: 24px;
       background-color: var(--text-light-25);
       color: var(--text-950);
       transition: all 0.2s ease;
       flex: none;
     }
+    
     .digit-input:focus {
-      border-color: var(--primary-500);
       box-shadow: 0 0 0 3px rgba(48, 183, 149, 0.1);
       outline: none;
-      background-color: var(--white-100);
     }
-    .digit-input.filled {
-      border-color: var(--primary-500);
-      background-color: var(--primary-25);
-      color: var(--primary-800);
-    }
+    
     .digit-input.error {
       border-color: var(--error-500);
       background-color: var(--error-25);
@@ -65,7 +58,7 @@
   <div class="container-fluid bg-login min-vh-100 d-flex align-items-center justify-content-center py-5">
     <div class="w-100 px-3 px-md-4" style="max-width: 560px;">
       <div class="mb-3" id="admin-2fa-logo">
-        <img src="{% static 'assets/images/waafir-logo.png' %}" alt="Waafir" height="28" />
+        <img src="{% static 'assets/images/waafir-logo.png' %}" alt="Waafir" height="32" />
       </div>
       <div class="mb-3" id="admin-2fa-content">
         <h5 class="mb-2 headline-m font-weight-bold" style="color: var(--text-950);">Enter Verification Code</h5>
@@ -85,14 +78,14 @@
         <form id="admin-2fa-form" method="post" class="row g-3">
           {% csrf_token %}
           <div class="col-12">
-            <label class="form-label text-s font-weight-regular mb-3" style="color: var(--text-950);">Code <span style="color: var(--error-500);">*</span></label>
+            <label class="form-label text-s font-weight-regular mb-2" style="color: var(--text-950);">Code <span style="color: var(--error-500);">*</span></label>
             <div class="verification-code-inputs d-flex justify-content-center">
-              <input type="text" class="form-control digit-input" maxlength="1" data-index="0" autocomplete="off">
-              <input type="text" class="form-control digit-input" maxlength="1" data-index="1" autocomplete="off">
-              <input type="text" class="form-control digit-input" maxlength="1" data-index="2" autocomplete="off">
-              <input type="text" class="form-control digit-input" maxlength="1" data-index="3" autocomplete="off">
-              <input type="text" class="form-control digit-input" maxlength="1" data-index="4" autocomplete="off">
-              <input type="text" class="form-control digit-input" maxlength="1" data-index="5" autocomplete="off">
+              <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="0" autocomplete="off">
+              <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="1" autocomplete="off">
+              <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="2" autocomplete="off">
+              <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="3" autocomplete="off">
+              <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="4" autocomplete="off">
+              <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="5" autocomplete="off">
             </div>
             <input type="hidden" name="code" id="verification-code">
           </div>

@@ -1,101 +1,53 @@
+{% extends 'auth/base_auth.html' %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" href="{% static 'assets/images/favicon-32x32.png' %}" type="image/png" />
-    <title>{% block title %}Waafir{% endblock %}</title>
 
-    <!-- Bootstrap CSS -->
-    <link href="{% static 'assets/css/bootstrap.min.css' %}" rel="stylesheet">
-    <link href="{% static 'assets/css/bootstrap-extended.css' %}" rel="stylesheet">
-    <link href="{% static 'assets/css/app.css' %}" rel="stylesheet">
-    <link href="{% static 'assets/css/icons.css' %}" rel="stylesheet">x
-    <link href="{% static 'assets/css/onboarding.css' %}" rel="stylesheet">
-    <!-- Theme Style CSS -->
-    <link rel="stylesheet" href="{% static 'assets/css/dark-theme.css' %}" />
-    <link rel="stylesheet" href="{% static 'assets/css/semi-dark.css' %}" />
-    <link rel="stylesheet" href="{% static 'assets/css/header-colors.css' %}" />
-    {% block extra_css %}{% endblock %}
-</head>
+{% block title %}Onboarding - Waafir{% endblock %}
 
-<body>
-    <div class="wrapper">
-        <!--start header -->
-        <header class="fixed-top">
-            <div class="topbar w-100 d-flex align-items-center bg-white shadow-sm">
-                <nav class="navbar navbar-expand w-100 px-3">
-                    <div class="topbar-logo-header">
-                        <div class="">
-                            <img src="{% static 'assets/images/waafir-logo.png' %}" class="logo-icon" alt="logo icon">
-                        </div>
-                    </div>
-                    <div class="ms-auto">
-                        {% include 'partials/user-box.html' %}
-                    </div>
-                </nav>
-            </div>
-        </header>
-        <!--end header -->
+{% block content %}
+<style>
+  .onb-stepper .indicator { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+  .onb-stepper .indicator.current { border: 2px solid var(--primary-850); background: transparent; position: relative; }
+  .onb-stepper .indicator.current .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary-850); }
+  .onb-stepper .indicator.completed { background: var(--primary-850); color: #fff; }
+  .onb-stepper .indicator.upcoming { border: 2px solid var(--text-25); color: var(--text-25); background: transparent; }
+  .onb-stepper .line { height: 0; border-top: 2px dashed var(--text-25); flex-grow: 1; margin: 0 16px; }
+  .onb-stepper .line.active { border-color: var(--primary-850); }
+  @media (max-width: 576px) { .onb-stepper .label { display:none; } }
+  </style>
 
-        <!--start page wrapper -->
-        <div class="mt-5 pt-5">
-            <div class="container">
-                <!-- Step Indicator -->
-                <div class="row justify-content-center mb-3">
-                    <div class="col-12 col-lg-9">
-                        <ul class="step-progress">
-                            <li class="step-item {% if current_step == 1 %}active{% elif current_step > 1 %}completed{% endif %}">
-                                <div class="step-circle">
-                                    <span class="step-counter">1</span>
-                                    <i class="bx bx-check step-check"></i>
-                                </div>
-                                <span class="step-name">Company Info</span>
-                                {% if not forloop.last %}
-                                <div class="step-line"></div>
-                                {% endif %}
-                            </li>
-                            <li class="step-item {% if current_step == 2 %}active{% elif current_step > 2 %}completed{% endif %}">
-                                <div class="step-circle">
-                                    <span class="step-counter">2</span>
-                                    <i class="bx bx-check step-check"></i>
-                                </div>
-                                <span class="step-name">Platform NDA</span>
-                                {% if not forloop.last %}
-                                <div class="step-line"></div>
-                                {% endif %}
-                            </li>
-                            <li class="step-item {% if current_step == 3 %}active{% endif %}">
-                                <div class="step-circle">
-                                    <span class="step-counter">3</span>
-                                    <i class="bx bx-check step-check"></i>
-                                </div>
-                                <span class="step-name">KYC/AML Info <small class="text-muted">(Optional)</small></span>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-                <div class="row justify-content-center">
-                    <div class="col-12 col-lg-9">
-                        <div class="card border-0 shadow-sm">
-                            <div class="card-body p-4">
-                                {% block content %}{% endblock %}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <!--end page wrapper -->
+<!-- Loading Screen -->
+<div id="onboarding-loader" class="d-none">
+    {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center py-5' %}
+</div>
+
+<!-- Main Onboarding Content -->
+<div id="onboarding-content">
+<div class="onb-stepper mb-4 d-flex align-items-center px-5">
+  <!-- Step 1 -->
+  <div class="d-flex align-items-center flex-grow-1">
+    <div class="indicator {% if current_step == 1 %}current{% elif current_step > 1 %}completed{% else %}upcoming{% endif %}">
+      {% if current_step > 1 %}<i class="bi bi-check2-all"></i>{% elif current_step == 1 %}<span class="dot"></span>{% else %}1{% endif %}
     </div>
+    <div class="ms-2 label text-s font-weight-medium text-primary-850">Company Info</div>
+    <div class="line {% if current_step >= 2 %}active{% endif %}"></div>
+  </div>
 
-    <!-- Bootstrap JS -->
-    <script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
-    <!--plugins-->
-    <script src="{% static 'assets/js/jquery.min.js' %}"></script>
-    {% block extra_js %}{% endblock %}
-    {% include 'partials/footer.html' %}
+  <!-- Step 2 -->
+  <div class="d-flex align-items-center flex-grow-1">
+    <div class="indicator {% if current_step == 2 %}current{% elif current_step > 2 %}completed{% else %}upcoming{% endif %}">
+      {% if current_step > 2 %}<i class="bi bi-check2-all"></i>{% elif current_step == 2 %}<span class="dot"></span>{% else %}2{% endif %}
+    </div>
+    <div class="ms-2 label text-s">Platform NDA</div>
+    <div class="line {% if current_step >= 3 %}active{% endif %}"></div>
+  </div>
 
-</body>
-</html> 
+  <!-- Step 3 -->
+  <div class="d-flex align-items-center">
+    <div class="indicator {% if current_step == 3 %}current{% elif current_step > 3 %}completed{% else %}upcoming{% endif %}">{% if current_step > 3 %}<i class="bi bi-check2-all"></i>{% elif current_step == 3 %}<span class="dot"></span>{% else %}3{% endif %}</div>
+    <div class="ms-2 label text-s">KYC/AML Info <small class="text-muted">(Optional)</small></div>
+  </div>
+</div>
+
+{% block onboarding_content %}{% endblock %}
+</div>
+{% endblock %}
