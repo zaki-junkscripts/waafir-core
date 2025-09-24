@@ -72,8 +72,9 @@
                 <h6 class="text-xl font-weight-bold text-secondary-950 mb-0">Significant Shareholders (>10% ownership)</h6>
                 {% include 'components/form/primary-add-button.html' with id='add-shareholder' label='Add Shareholder' data_target='#shareholderModal' %}
             </div>
-            <p class="text-s text-secondary-500">Please add details for all shareholders who own more than 10% of the company.</p>
-            
+            <div class="text-s text-secondary-500">Please add details for all shareholders who own more than 10% of the company.</div>
+            <hr class="my-3" style="opacity:.1">
+    
             {% if errors.shareholders %}
             <div class="alert alert-danger">{{ errors.shareholders }}</div>
             {% endif %}
@@ -116,6 +117,7 @@
         
         <!-- Invoice Contact Information -->
         <div class="section mb-4">
+            <hr class="my-3" style="opacity:.1">
             <h5 class="mb-3">Invoice Contact Information</h5>
             <div class="row g-3">
                 <div class="col-md-4">
@@ -149,16 +151,7 @@
         
         <!-- Compliance Declaration -->
         <div class="section mb-4">
-            <div class="form-check">
-                <input class="form-check-input {% if errors.compliance_declaration %}is-invalid{% endif %}" 
-                       type="checkbox" id="compliance_declaration" name="compliance_declaration" required>
-                <label class="form-check-label" for="compliance_declaration">
-                    <strong>I declare that all the information provided is accurate and complete. I understand that providing false information may result in legal consequences.</strong>
-                </label>
-                {% if errors.compliance_declaration %}
-                <div class="invalid-feedback">{{ errors.compliance_declaration }}</div>
-                {% endif %}
-            </div>
+            {% include 'components/form/checkbox-input.html' with id='compliance_declaration' name='compliance_declaration' label='I declare that all the information provided is accurate and complete. I understand that providing false information may result in legal consequences.' required=True %}
         </div>
         </div>
         {% url 'dashboard' as dashboard_url %}
@@ -298,6 +291,8 @@
                   const hasNew = inp.files && inp.files.length;
                   const hasExisting = inp.dataset && inp.dataset.fileKey && inp.dataset.fileKey.trim();
                   if (!(hasNew || hasExisting)) ok = false;
+              } else if (inp.type === 'checkbox') {
+                  if (!inp.checked) ok = false;
               } else if (!inp.value || !inp.value.trim()) {
                   ok = false;
               }
@@ -450,28 +445,27 @@
       
       function addShareholderToList(shareholder, index) {
           const shareholderDiv = document.createElement('div');
-          shareholderDiv.className = 'd-flex align-items-center justify-content-between mb-2 p-3';
+          shareholderDiv.className = 'd-flex align-items-center justify-content-between mb-2 p-2';
           shareholderDiv.style.background = 'var(--text-light-200)';
           shareholderDiv.style.border = '1px solid var(--text-light-975)';
           shareholderDiv.style.borderRadius = '12px';
           shareholderDiv.innerHTML = `
-              <hr class="my-3" style="opacity:.1">
               <div class="pe-3">
                       <div class="text-s font-weight-bold text-secondary-950">${shareholder.name}</div>
                       <div class="text-xs font-weight-medium text-secondary-500">${shareholder.email}</div>
                   </div>
               <div class="d-flex gap-2">
-                  <button type="button" class="p-0 edit-shareholder" data-index="${index}">
-                      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="32" height="32" rx="16" fill="#C1E9DF"/>
-<path d="M17.9887 10.8593L21.1408 14.0114M8.5 23.5L11.5606 22.9174C12.2096 22.7938 12.8064 22.478 13.2735 22.0109L22.8198 12.4646C23.7267 11.5577 23.7267 10.0872 22.8198 9.18022C21.9128 8.27326 20.4423 8.27326 19.5354 9.18022L9.98913 18.7265C9.52201 19.1936 9.20617 19.7904 9.08263 20.4393L8.5 23.5Z" stroke="#00512F" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+                  <button type="button" class="btn p-0 border-0 bg-transparent shadow-none edit-shareholder" data-index="${index}">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="32" height="32" rx="16" fill="#C1E9DF"/>
+                        <path d="M17.9887 10.8593L21.1408 14.0114M8.5 23.5L11.5606 22.9174C12.2096 22.7938 12.8064 22.478 13.2735 22.0109L22.8198 12.4646C23.7267 11.5577 23.7267 10.0872 22.8198 9.18022C21.9128 8.27326 20.4423 8.27326 19.5354 9.18022L9.98913 18.7265C9.52201 19.1936 9.20617 19.7904 9.08263 20.4393L8.5 23.5Z" stroke="#00512F" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
                   </button>
-                  <button type="button" class="p-0 text-danger delete-shareholder" data-index="${index}">
-                      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="32" height="32" rx="16" fill="#FFDFDD"/>
-<path d="M21.8333 13.4993L21.2367 21.255C21.1032 22.9917 19.655 24.3327 17.9132 24.3327H14.0868C12.345 24.3327 10.8968 22.9917 10.7633 21.255L10.1667 13.4993M23.5 11.8327C21.3351 10.7777 18.7614 10.166 16 10.166C13.2386 10.166 10.6649 10.7777 8.5 11.8327M14.3333 10.166V9.33268C14.3333 8.41221 15.0795 7.66602 16 7.66602C16.9205 7.66602 17.6667 8.41221 17.6667 9.33268V10.166M14.3333 15.166V20.166M17.6667 15.166V20.166" stroke="#FF453A" stroke-width="1.25" stroke-linecap="round"/>
-</svg>
+                  <button type="button" class="btn p-0 border-0 bg-transparent shadow-none text-danger delete-shareholder" data-index="${index}">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="32" height="32" rx="16" fill="#FFDFDD"/>
+                        <path d="M21.8333 13.4993L21.2367 21.255C21.1032 22.9917 19.655 24.3327 17.9132 24.3327H14.0868C12.345 24.3327 10.8968 22.9917 10.7633 21.255L10.1667 13.4993M23.5 11.8327C21.3351 10.7777 18.7614 10.166 16 10.166C13.2386 10.166 10.6649 10.7777 8.5 11.8327M14.3333 10.166V9.33268C14.3333 8.41221 15.0795 7.66602 16 7.66602C16.9205 7.66602 17.6667 8.41221 17.6667 9.33268V10.166M14.3333 15.166V20.166M17.6667 15.166V20.166" stroke="#FF453A" stroke-width="1.25" stroke-linecap="round"/>
+                    </svg>
                   </button>
               </div>
           `;
