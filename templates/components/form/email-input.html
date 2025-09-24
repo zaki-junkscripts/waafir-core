@@ -21,7 +21,7 @@ Props:
                id="{{ id }}"
                inputmode="email"
                autocomplete="email"
-               pattern="^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$"
+               pattern="^[^\s@]+@[^\s@]+\.[^\s@]{2,}$"
                title="Please enter a valid email address"
                {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
                {% if value %}value="{{ value }}"{% endif %}
@@ -34,6 +34,7 @@ Props:
     <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>
     {% endif %}
 </div>
+
 
 
 
