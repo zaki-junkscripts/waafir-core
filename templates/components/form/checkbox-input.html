@@ -1,0 +1,21 @@
+<!-- Checkbox Input Component -->
+<div class="d-flex align-items-center {{ container_classes|default:'' }}" style="gap: 12px;">
+    <label class="custom-checkbox-container" style="margin-top: 2px;">
+        <input 
+            type="checkbox" 
+            id="{{ id }}" 
+            name="{{ name }}" 
+            value="{{ value|default:'true' }}"
+            {% if required %}required{% endif %}
+            {% if checked %}checked{% endif %}
+        >
+        <span class="custom-checkmark"></span>
+    </label>
+    <label class="text-s font-weight-regular" for="{{ id }}" style="color: var(--text-950); line-height: 1.5; cursor: pointer; margin: 0; padding: 0;">
+        {{ label }}
+    </label>
+</div>
+
+{% if help_text %}
+<div class="text-danger text-xs mt-1" style="margin-left: 32px;">{{ help_text }}</div>
+{% endif %}

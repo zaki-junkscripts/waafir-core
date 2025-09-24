@@ -1,0 +1,12 @@
+{% comment %}
+Reusable outlined button (link-style or button tag via href)
+Props: href, label, col_classes (optional)
+{% endcomment %}
+
+<div class="{{ col_classes|default:'col-12' }}">
+  <a href="{{ href }}" class="btn w-100 outlined-btn text-xl">
+    {{ label }}
+  </a>
+</div>
+
+
