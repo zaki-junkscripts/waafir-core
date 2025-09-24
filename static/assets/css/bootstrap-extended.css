@@ -660,3 +660,18 @@ a:hover {
 .custom-checkbox-container input:checked ~ .custom-checkmark:after {
     display: block;
 }
+
+/* Primary addition pill button */
+.primary-add-btn {
+  border: 1px solid var(--primary-25);
+  background: var(--primary-25);
+  color: var(--primary-850);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+.primary-add-btn:hover, .primary-add-btn:focus {
+  background: var(--primary-100);
+  border-color: var(--primary-100);
+  color: var(--primary-850);
+}

@@ -23,12 +23,12 @@ Props:
     <div id="{{ id }}_display"
          class="form-control d-flex align-items-center justify-content-between input-border-padding {% if help_text %}input-border-error{% else %}input-border{% endif %}"
          role="button">
-        <span class="text-s text-secondary-500" id="{{ id }}_label">
+        <span class="text-s text-secondary-500" id="{{ id }}_label" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
             {% if existing_file_name %}{{ existing_file_name }}
             {% elif placeholder %}{{ placeholder }}
             {% else %}<span class="text-primary-850">Choose file</span> to upload{% endif %}
         </span>
-        <button type="button" class="p-0 border-0 bg-transparent d-flex align-items-center justify-content-center" id="{{ id }}_action" aria-label="Add file" style="width: 24px; height: 24px;">
+        <button type="button" class="p-0 border-0 bg-transparent d-flex align-items-center justify-content-center" id="{{ id }}_action" aria-label="Add file" style="flex: 0 0 24px; width: 24px; height: 24px;">
             <!-- plus icon by default (provided spec) -->
             <svg id="{{ id }}_plus" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
               <path d="M12 8V16M16 12H8M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="#121415" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -70,6 +70,11 @@ Props:
             plus.classList.add('d-none');
             trash.classList.remove('d-none');
             actionBtn.setAttribute('aria-label', 'Remove file');
+             // style the selected filename as a chip
+            label.style.backgroundColor = 'var(--text-light-200)';
+            label.style.borderRadius = '16px';
+            label.style.padding = '6px 10px';
+            label.style.color = 'var(--text-950)';
         }
         function clearSelected(){
             input.value = '';
@@ -78,6 +83,11 @@ Props:
             plus.classList.remove('d-none');
             actionBtn.setAttribute('aria-label', 'Add file');
             if (loader) loader.classList.add('d-none');
+            // remove chip styling
+            label.style.backgroundColor = '';
+            label.style.borderRadius = '';
+            label.style.padding = '';
+            label.style.color = '';
         }
 
         // Initialize with existing file name if provided via label text (not placeholder)

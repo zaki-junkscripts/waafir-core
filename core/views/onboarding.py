@@ -325,6 +325,7 @@ def onboarding_step_two(request):
 
 @login_required(login_url='login')
 def onboarding_step_three(request):
+    logger = logging.getLogger(__name__)
     # Only ensure previous steps are completed, but don't require KYC to not be completed yet
     if not request.user.has_business_profile or not request.user.nda_signed:
         return redirect(request.user.current_onboarding_url)
@@ -386,7 +387,7 @@ def onboarding_step_three(request):
                     'group_structure_file_preview_url': get_presigned_document_url(kyc_profile.group_structure_file) if kyc_profile.group_structure_file else '',
                     'shareholder_file_preview_url': get_presigned_document_url(kyc_profile.shareholder_file) if kyc_profile.shareholder_file else '',
                 }
-                
+                                
                 # Add invoice contact information if available
                 if invoice:
                     context['form_data'].update({
@@ -446,7 +447,6 @@ def onboarding_step_three(request):
             'invoice_contact_email': 'Invoice Contact Email',
             'invoice_contact_phone': 'Invoice Contact Phone'
         }
-        
         # Check required text fields
         for field, label in required_fields.items():
             if not request.POST.get(field):
@@ -550,30 +550,34 @@ def onboarding_step_three(request):
                     )
                     
                     # Create Invoice Contact
-                    Invoice.objects.create(
+                    invoice = Invoice.objects.create(
                         kyc_id=kyc_profile,
                         contact_name=request.POST['invoice_contact_name'],
                         contact_email=request.POST['invoice_contact_email'],
                         contact_phone=request.POST['invoice_contact_phone']
                     )
                 
-                # Create Shareholders records if provided (for both new and update)
-                for name, phone, email, picture, proof in zip(
-                    shareholder_names,
-                    shareholder_phones,
-                    shareholder_emails,
-                    shareholder_pictures,
-                    shareholder_address_proofs
-                ):
-                    if name and phone and email and picture and proof:
-                        Shareholders.objects.create(
-                            kyc_id=kyc_profile,
-                            shareholder_name=name,
-                            shareholder_phone=phone,
-                            shareholder_email=email,
-                            shareholder_picture=picture,
-                            shareholder_address_proof=proof
-                        )
+                if shareholder_names:  # Check if there are any names to process
+                    for idx, (name, phone, email, picture, proof) in enumerate(zip(
+                        shareholder_names,
+                        shareholder_phones,
+                        shareholder_emails,
+                        shareholder_pictures,
+                        shareholder_address_proofs
+                    )):
+                        if name and phone and email and picture and proof:
+                            shareholder = Shareholders.objects.create(
+                                kyc_id=kyc_profile,
+                                shareholder_name=name,
+                                shareholder_phone=phone,
+                                shareholder_email=email,
+                                shareholder_picture=picture,
+                                shareholder_address_proof=proof
+                            )
+                        else:
+                            logger.warning(f"Skipping shareholder {idx} - missing required data: name='{name}', phone='{phone}', email='{email}', picture='{picture}', proof='{proof}'")
+                else:
+                    logger.info("No shareholder names found, skipping shareholder creation")
                 
                 messages.success(request, 'KYC/AML information submitted successfully!')
                 if is_update:

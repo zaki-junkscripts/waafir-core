@@ -1,0 +1,19 @@
+{% comment %}
+Primary addition button (pill) without Bootstrap's default .btn styling
+Props: 
+- id: Button ID (required)
+- label: Button text (required)
+- type: Button type (default: button)
+- col_classes: Bootstrap column classes (default: col-auto)
+- extra_classes: Additional CSS classes (optional)
+- data_target: Modal target (optional)
+{% endcomment %}
+
+<div class="{{ col_classes|default:'col-auto' }}">
+    <button type="{{ type|default:'button' }}" 
+            id="{{ id }}"
+            class="primary-add-btn d-inline-flex align-items-center justify-content-center text-s {{ extra_classes }}"
+            {% if data_target %}data-bs-toggle="modal" data-bs-target="{{ data_target }}"{% endif %}>
+        {{ label|default:'Add Shareholder' }}
+    </button>
+</div>
