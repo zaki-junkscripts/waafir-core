@@ -1,97 +1,196 @@
-{% extends 'base.html' %}
+{% extends 'base_material.html' %}
 {% load static %}
 {% load humanize %}
-
-{% block title %}Transaction Dashboard{% endblock %}
-
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/transactions.css' %}">
-<style>
-    .currency-values-container {
-        max-height: 120px;
-        overflow-y: auto;
-        padding-right: 8px;
-        margin-top: 10px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar {
-        width: 4px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar-track {
-        background: #f1f1f1;
-        border-radius: 10px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar-thumb {
-        background: #ddd;
-        border-radius: 10px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar-thumb:hover {
-        background: #ccc;
-    }
-    
-    .currency-code {
-        font-size: 16px;
-        color: #444;
-        min-width: 45px;
-        font-weight: 500;
-    }
-    
-    .currency-amount {
-        font-size: 17px;
-        font-weight: 600;
-    }
-    
-    .currency-row {
-        padding: 8px 0;
-        border-bottom: 1px solid rgba(0,0,0,0.05);
-    }
-    
-    .currency-row:last-child {
-        border-bottom: none;
-        padding-bottom: 0;
-    }
-    
-    .currency-row:first-child {
-        padding-top: 0;
-    }
-    
-    .card {
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-    
-    .card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
-    }
-</style>
-{% endblock %}
-
+{% load custom_filters %}
+{% block title %}Transactions - WAAFIR{% endblock %}
 {% block content %}
-<div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
-    <div class="breadcrumb-title pe-3 fw-semibold">Transactions</div>
-    <div class="ps-3">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-0 p-0">
-                <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none"><i class="bx bx-home-alt"></i></a></li>
-                <li class="breadcrumb-item active" aria-current="page">Transaction Dashboard</li>
-            </ol>
-        </nav>
-    </div>
-    <div class="ms-auto">
-        <div class="btn-group">
-            <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-flex align-items-center gap-2">
-                <i class="bx bx-plus"></i> Create Transaction
-            </a>
+<!-- CSRF Token for AJAX requests -->
+{% csrf_token %}
+<div class="dashboard-page-content">
+    <!-- Page Header Section -->
+    <div class="page-header-section">
+        <div class="page-header-content">
+            <div class="page-title-section">
+                <h1 class="headline-l page-title">Transactions</h1>
+                <p class="page-description">Here's an overview of your transactions, where you can track activity, commitments and upcoming events.</p>
+            </div>
+            <div class="page-header-actions">
+                <a href="{% url 'transaction-create' %}" class="btn-primary create-transaction-btn">
+                    <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="btn-icon">
+                    Create Transaction
+                </a>
+            </div>
         </div>
+    </div>
+
+    <!-- Transaction Filters Section -->
+    <div class="transactions-section">
+        <div class="section-header">
+            <div class="section-title">
+                <div class="section-title-icon">
+                    <img src="{% static 'assets/images/new-icons/wallet-arrow-down.svg' %}" alt="transactions" class="chart-icon">
+                </div>
+                <h3 class="section-title-text">All Transactions</h3>
+            </div>
+            <div class="section-controls">
+                <div class="filter-form">
+                    <!-- Status Filter Dropdown -->
+                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" size="medium" fixed_value="Status: " %}
+                    
+                    <!-- Search Input -->
+                    {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search transaction" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+                </div>
+            </div>
+        </div>
+
+        <div class="transactions-content">
+            <!-- Transaction Type Filters -->
+            <div class="transaction-type-filters">
+                <button class="filter-btn active" data-type="all">All</button>
+                <button class="filter-btn" data-type="equity">Equity</button>
+                <button class="filter-btn" data-type="convertible-debt">Convertible Debt</button>
+                <button class="filter-btn" data-type="venture-debt">Venture Debt</button>
+                <button class="filter-btn" data-type="senior-debt">Senior Debt</button>
+                <button class="filter-btn" data-type="others">Others</button>
+            </div>
+            <!-- Loading Spinner -->
+            <div id="transactionsLoadingSpinner" class="loading-spinner-container" style="display: none; min-height: 200px;">
+                {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center' %}
+            </div>
+            
+            <!-- Transactions Table -->
+            <div class="transactions-table-container" id="transactionsTableContainer" style="display: none;">
+                {% if transactions %}
+                <div class="transactions-table-wrapper">
+                    <table class="transactions-table" id="transactionsTable">
+                        <thead>
+                            <tr class="table-header-row">
+                                <th class="table-header">Type</th>
+                                <th class="table-header">Target Amount</th>
+                                <th class="table-header">Commitment Amount</th>
+                                <th class="table-header">Creation Date</th>
+                                <th class="table-header">Closing Date</th>
+                                <th class="table-header">Status</th>
+                                <th class="table-header">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for transaction in transactions %}
+                            <tr class="table-row">
+                                <td class="table-cell">
+                                    <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
+                                        {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                                            {{ transaction.custom_transaction_type }}
+                                        {% elif transaction.transaction_type %}
+                                            {{ transaction.get_transaction_type_display }}
+                                        {% else %}
+                                            Unknown Type
+                                        {% endif %}
+                                    </span>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="amount-text">
+                                        <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{% if transaction.target_size %}{{ transaction.target_size|floatformat:2|intcomma }}{% else %}0.00{% endif %}</p>
+                                    </span>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="amount-text">
+                                        <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{% if transaction.total_commitment_size %}{{ transaction.total_commitment_size|floatformat:2|intcomma }}{% else %}0.00{% endif %}</p>
+                                    </span>
+                                </td>
+                                <td class="table-cell date-text">{{ transaction.created_at|date:"M d, Y" }}</td>
+                                <td class="table-cell date-text">{{ transaction.target_closing_date|date:"M d, Y" }}</td>
+                                <td class="table-cell">
+                                    <span class="status-badge status-{{ transaction.status|lower|default:'unknown' }}">
+                                        {% if transaction.status %}
+                                            {{ transaction.get_status_display }}
+                                        {% else %}
+                                            Unknown Status
+                                        {% endif %}
+                                    </span>
+                                </td>
+                                <td class="table-cell actions-cell">
+                                    <div class="action-buttons">
+                                        {% if transaction.status != 'COMPLETED' %}
+                                        <a href="{% url 'transaction-edit' transaction.id %}" 
+                                           class="action-btn edit-btn" 
+                                           title="Edit transaction">
+                                            <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
+                                        </a>
+                                        {% else %}
+                                        <span class="action-btn edit-btn disabled" 
+                                              title="Cannot edit completed transaction">
+                                            <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
+                                        </span>
+                                        {% endif %}
+                                        {% if transaction.status == 'ACTIVE' %}
+                                        <button type="button" 
+                                                class="action-btn archive-btn" 
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#archive-modal-{{ transaction.id }}"
+                                                title="Archive transaction">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="archive" class="action-icon">
+                                        </button>
+                                        {% elif transaction.status == 'ARCHIVED' %}
+                                        <form method="POST" action="{% url 'transaction-activate' transaction.id %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" 
+                                                    class="action-btn activate-btn" 
+                                                    title="Activate transaction"
+                                                    onclick="return confirm('Are you sure you want to activate this transaction?')">
+                                                <img src="{% static 'assets/images/new-icons/archive-blue.svg' %}" alt="activate" class="action-icon">
+                                            </button>
+                                        </form>
+                                        {% elif transaction.status == 'COMPLETED' %}
+                                        <span class="action-btn lock-btn disabled" 
+                                              title="Transaction completed - No actions available">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="locked" class="action-icon">
+                                        </span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState" style="display: block;">
+                <div class="empty-icon">
+                    <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No transactions" class="empty-illustration">
+                </div>
+                <div class="empty-state-content">
+                    <h4 class="empty-state-title">No transactions found</h4>
+                    <p class="empty-state-subtitle">Create your first transaction to get started!</p>
+                </div>
+                <a href="{% url 'transaction-create' %}" class="btn-primary create-transaction-btn">
+                    <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="btn-icon">
+                    Create Transaction
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Charts Section -->
+    <div class="stats-grid">
+        <!-- Total Active Transactions Card -->
+        {% include 'components/charts-card.html' with card_title="Total Active Transactions" card_value="0000" chart_id="active-transactions-chart" update_date="Aug 05, 2025" icon_name="wallet-arrow-right" %}
+
+        <!-- Total Transaction Values Card -->
+        {% include 'components/charts-card.html' with card_title="Total Transaction Values" card_value="0000" chart_id="transaction-values-chart" update_date="Aug 05, 2025" icon_name="dollar-circle" %}
+
+        <!-- Upcoming Closings Card -->
+        {% include 'components/charts-card.html' with card_title="Upcoming Closings" card_value="0000" chart_id="upcoming-closings-chart" update_date="Aug 05, 2025" icon_name="calendar" %}
     </div>
 </div>
 
+
 <div class="row">
     <!-- Transaction Summary Cards -->
-    <div class="col-12 col-lg-4 mb-4">
+    <!-- <div class="col-12 col-lg-4 mb-4">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
                 <div class="d-flex flex-column">
@@ -103,9 +202,9 @@
                 </div>
             </div>
         </div>
-    </div>
+    </div> -->
     
-    <div class="col-12 col-lg-4 mb-4">
+    <!-- <div class="col-12 col-lg-4 mb-4">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
                 <div class="d-flex flex-column">
@@ -128,9 +227,9 @@
                 </div>
             </div>
         </div>
-    </div>
+    </div> -->
     
-    <div class="col-12 col-lg-4 mb-4">
+    <!-- <div class="col-12 col-lg-4 mb-4">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body p-4">
                 <div class="d-flex flex-column">
@@ -142,10 +241,10 @@
                 </div>
             </div>
         </div>
-    </div>
+    </div> -->
 
     <!-- Recent Transactions -->
-    <div class="col-12 col-lg-8 mb-4">
+    <!-- <div class="col-12 col-lg-8 mb-4">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-transparent border-0 pt-4 pb-2">
                 <div class="d-flex align-items-center justify-content-between">
@@ -182,7 +281,12 @@
                                         {% endif %}
                                     </span>
                                 </td>
-                                <td>{{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}</td>
+                                <td>
+                                    <span class="currency-amount">
+                                        <span class="currency-superscript">{{ transaction.currency }}</span>
+                                        <span class="amount-main">{% if transaction.target_size %}{{ transaction.target_size|floatformat:2|intcomma }}{% else %}0.00{% endif %}</span>
+                                    </span>
+                                </td>
                                 <td>
                                     <span class="badge status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% elif transaction.status == 'COMPLETED' %}status-completed{% else %}status-closed{% endif %}">
                                         {{ transaction.get_status_display }}
@@ -209,10 +313,10 @@
                 {% endif %}
             </div>
         </div>
-    </div>
+    </div> -->
 
     <!-- Transaction Types Distribution -->
-    <div class="col-12 col-lg-4 mb-4">
+    <!-- <div class="col-12 col-lg-4 mb-4">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-transparent border-0 pt-4 pb-2">
                 <h5 class="mb-0 fw-semibold">Transaction Types</h5>
@@ -238,6 +342,877 @@
                 {% endif %}
             </div>
         </div>
-    </div>
+    </div> -->
 </div>
 {% endblock %} 
+
+{% block extra_head %}
+<!-- Plotly.js for charts -->
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<!-- Chart Card Component JavaScript -->
+<script src="{% static 'js/chart-card-component.js' %}"></script>
+<style>
+    /* Transaction Dashboard Specific Styles */
+    * {
+        box-sizing: border-box;
+    }
+
+    .dashboard-page-content {
+        padding: 24px;
+        min-height: 100vh;
+    }
+
+    /* Page Header Styles */
+    .page-header-section {
+        width: 100%;
+    }
+
+    .page-header-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 24px;
+        align-self: stretch;
+    }
+
+    .page-title-section {
+        flex: 1;
+        min-width: 300px;
+    }
+
+    .page-title {
+        font-weight: 700;
+        color: var(--text-950, #121415);
+    }
+
+    .page-description {
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-weight: 400;
+        color: var(--text-500);
+        margin: 0;
+        line-height: 24px;
+    }
+
+    .page-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    /* Button Styles */
+    .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 24px;
+        border-radius: 12px;
+        color: var(--text-light-25, #ffffff);
+        border: none;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-weight: var(--text-l-font-weight);
+        line-height: 24px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .btn-primary:hover {
+        background: var(--primary-800);
+        transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 6px rgba(48, 183, 149, 0.3);
+    }
+
+    .transactions-content {
+        gap: 16px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .btn-icon {
+        width: 20px;
+        height: 20px;
+    }
+
+    /* Transactions Section Styles */
+    .transactions-section {
+        width: 100%;
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 24px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--text-light-975, #f5f5f5);
+    }
+
+    .section-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .section-title-icon {
+        display: flex;
+        padding: 10px;
+        flex-direction: column;
+        gap: 10px;
+        border-radius: 8px;
+        background: var(--primary-850, #e6f7ed);
+    }
+
+    .section-title-text {
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size, 18px);
+        font-weight: 600;
+        color: var(--text-950, #121415);
+        margin: 0;
+        line-height: 1.4;
+    }
+
+    .section-controls {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .filter-form {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    /* Transaction Type Filters */
+    .transaction-type-filters {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .filter-btn {
+        padding: 8px 16px;
+        border-radius: 50px;
+        background: var(--text-light-400);
+        color: var(--text-500);
+        border: none;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size, 14px);
+        font-weight: var(--text-s-font-weight);
+        line-height: 1.2;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        white-space: nowrap;
+    }
+
+    .filter-btn:hover {
+        background: var(--text-light-975, #f9fafb);
+        border-color: var(--text-light-900, #d1d5db);
+        color: var(--text-700, #374151);
+    }
+
+    .filter-btn.active {
+        background: var(--primary-850);
+        border-color: var(--primary-850);
+        color: var(--text-light-25);
+    }
+
+    .filter-btn.active:hover {
+        background: var(--primary-800);
+        border-color: var(--primary-800);
+    }
+
+    /* Loading Spinner Styles */
+    .loading-spinner-container {
+        display: none;
+        justify-content: center;
+        align-items: center;
+        min-height: 200px;
+    }
+
+    .loading-spinner-container.show {
+        display: flex !important;
+    }
+
+    /* Empty State Styles */
+    .empty-state {
+        text-align: center;
+        padding: 80px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .empty-icon {
+        margin-bottom: 32px;
+    }
+
+    .empty-illustration {
+        position: relative;
+        width: 200px;
+        height: 200px;
+        margin: 0 auto;
+    }
+    .empty-state-content {
+        margin-bottom: 32px;
+    }
+
+    .empty-state-title {
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-m-font-size, 24px);
+        font-weight: 700;
+        color: var(--text-950, #121415);
+        margin: 0 0 8px 0;
+        line-height: 1.3;
+    }
+
+    .empty-state-subtitle {
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size, 18px);
+        font-weight: 400;
+        color: var(--text-500, #6b7280);
+        margin: 0;
+        line-height: 1.5;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        width: 100%;
+        overflow: hidden;
+    }
+    
+    /* Transaction Table Styles */
+    .transactions-table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+        border-radius: 12px;
+        min-height: 200px;
+        max-height: 600px;
+        overflow-y: auto;
+    }
+
+    .transactions-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        min-height: auto;
+        height: auto;
+    }
+
+    .table-header-row {
+        display: flex;
+        height: 40px;
+        align-items: center;
+        align-self: stretch;
+        background: var(--text-light-400);
+        border-radius: 8px;
+    }
+
+    .table-header {
+        padding: 16px 20px;
+        text-align: left;
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size);
+        font-weight: 600;
+        line-height: var(--text-s-line-height);
+        display: flex;
+        align-items: center;
+    }
+
+    /* Table column widths - first column larger, rest equal */
+    .transactions-table th:nth-child(1),
+    .transactions-table td:nth-child(1) {
+        flex: 1;
+        min-width: 150px;
+    }
+
+    .transactions-table th:nth-child(2),
+    .transactions-table td:nth-child(2),
+    .transactions-table th:nth-child(3),
+    .transactions-table td:nth-child(3),
+    .transactions-table th:nth-child(4),
+    .transactions-table td:nth-child(4),
+    .transactions-table th:nth-child(5),
+    .transactions-table td:nth-child(5) {
+        flex: 1;
+        min-width: 120px;
+    }
+
+    .transactions-table th:nth-child(6),
+    .transactions-table td:nth-child(6) {
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .table-row {
+        display: flex;
+        height: 72px;
+        align-items: center;
+        align-self: stretch;
+        border-bottom: 1px solid var(--text-light-975);
+        background: var(--white-100);
+        transition: background-color 0.2s ease;
+    }
+
+    .table-row:hover {
+        background: #F8F9FB;
+        cursor: pointer;
+    }
+
+    .table-cell {
+        padding: 16px 20px;
+        vertical-align: middle;
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-m-font-size);
+        line-height: var(--text-m-line-height);
+        display: flex;
+        align-items: center;
+    }
+
+    .startup-cell {
+        min-width: 250px;
+    }
+
+    .startup-info-column {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+    }   
+
+    .startup-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        background: var(--primary-25, #C1E9DF);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .avatar-img {
+        width: 20px;
+        height: 20px;
+        object-fit: cover;
+    }
+
+    .startup-details {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .amount-text .date-text {
+        font-weight: 400;
+        color: var(--text-500);
+        font-size: var(--text-m-font-size);
+        line-height: var(--text-xs-line-height);
+        color: var(--Text-500, #444C51);
+    }
+
+    /* Badge Styles */
+    .type-badge, .status-badge {
+        display: inline-flex;
+        padding: 4px 12px;
+        border-radius: 16px;
+        color: var(--text-950);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-xs-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-xs-line-height);
+        --override-font-weight: 400;
+    }
+
+    /* Type Badge Colors */
+    .type-equity {
+        background: var(--primary-50);
+        color: var(--primary-900);
+    }
+
+    .type-convertible-debt {
+        background: var(--secondary-50);
+        color: var(--secondary-900);
+    }
+
+    .type-venture-debt {
+        background: var(--violet-50);
+        color: var(--violet-800);
+    }
+
+    .type-senior-debt {
+        background: var(--cerise-pink-50);
+        color: var(--cerise-pink-950);
+    }
+
+    .type-other {
+        background: var(--text-light-600);
+        color: var(--text-950);
+    }
+
+    /* Status Badge Colors */
+    .status-active {
+        background: var(--success-25);
+        color: var(--success-800);
+    }
+
+    .status-archived {
+        background: var(--error-25);
+        color: var(--error-800);
+    }
+
+    .status-completed {
+        background: var(--violet-25);
+        color: var(--violet-850);
+    }
+
+    .status-closed {
+        background: #F3F4F6;
+        color: #374151;
+    }
+
+    .status-unknown {
+        background: #F3F4F6;
+        color: #6B7280;
+    }
+
+    /* Action Buttons */
+    .actions-cell {
+        width: 120px;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-start;
+    }
+
+    .action-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 1px solid var(--text-light-975);
+        background: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .action-btn:hover:not(.disabled) {
+        background: var(--secondary-50);
+        border-color: var(--secondary-200);
+    }
+
+    .action-btn.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .action-icon {
+        width: 16px;
+        height: 16px;
+    }
+
+    .edit-btn:hover:not(.disabled) {
+        background: var(--primary-50);
+        border-color: var(--primary-200);
+    }
+
+    .archive-btn:hover:not(.disabled) {
+        background: var(--error-25);
+        border-color: var(--error-200);
+    }
+
+    .activate-btn:hover:not(.disabled) {
+        background: #E6F7ED;
+        border-color: #0D7E2E;
+    }
+
+    .lock-btn {
+        background: var(--text-light-400);
+        border-color: var(--text-light-600);
+    }
+
+    /* Responsive table column widths */
+    @media (max-width: 1024px) {
+        .stats-grid {
+            gap: 12px;
+        }
+        
+        .page-header-content {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        
+        .page-header-actions {
+            justify-content: flex-start;
+        }
+
+        .transactions-table th:nth-child(1),
+        .transactions-table td:nth-child(1) {
+            flex: 2;
+            min-width: 200px;
+        }
+
+        .transactions-table th:nth-child(2),
+        .transactions-table td:nth-child(2),
+        .transactions-table th:nth-child(3),
+        .transactions-table td:nth-child(3),
+        .transactions-table th:nth-child(4),
+        .transactions-table td:nth-child(4),
+        .transactions-table th:nth-child(5),
+        .transactions-table td:nth-child(5) {
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .transactions-table th:nth-child(6),
+        .transactions-table td:nth-child(6) {
+            flex: 1;
+            min-width: 80px;
+        }
+    }
+    
+    @media (max-width: 900px) {
+        .stats-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        
+        .transaction-type-filters {
+            flex-wrap: wrap;
+        }
+        
+        .filter-form {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .dashboard-page-content {
+            padding: 16px;
+        }
+        
+        .stats-grid {
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        
+        .section-header {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .section-controls {
+            justify-content: space-between;
+        }
+
+        .filter-form {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+
+        .transaction-type-filters {
+            justify-content: center;
+        }
+
+        .page-title {
+            font-size: var(--headline-m-font-size, 24px);
+        }
+
+        .page-description {
+            font-size: var(--text-m-font-size, 16px);
+        }
+
+        .empty-illustration {
+            width: 150px;
+            height: 150px;
+        }
+
+        .transactions-table th:nth-child(1),
+        .transactions-table td:nth-child(1) {
+            flex: 1.5;
+            min-width: 180px;
+        }
+
+        .transactions-table th:nth-child(2),
+        .transactions-table td:nth-child(2),
+        .transactions-table th:nth-child(3),
+        .transactions-table td:nth-child(3),
+        .transactions-table th:nth-child(4),
+        .transactions-table td:nth-child(4),
+        .transactions-table th:nth-child(5),
+        .transactions-table td:nth-child(5) {
+            flex: 1;
+            min-width: 90px;
+        }
+
+        .transactions-table th:nth-child(6),
+        .transactions-table td:nth-child(6) {
+            flex: 1;
+            min-width: 70px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .dashboard-page-content {
+            padding: 12px;
+        }
+        
+        .transactions-section {
+            padding: 16px;
+        }
+        
+        .transaction-type-filters {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        
+        .filter-btn {
+            text-align: center;
+        }
+        
+        .empty-state {
+            padding: 40px 20px;
+        }
+
+        .section-controls {
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Mobile Table Styles */
+        .transactions-table-wrapper {
+            overflow-x: auto;
+            min-height: 180px;
+            max-height: 500px;
+        }
+
+        .table-header, .table-cell {
+            padding: 12px 16px;
+        }
+
+        .startup-cell {
+            min-width: 200px;
+        }
+
+        .startup-avatar {
+            width: 32px;
+            height: 32px;
+        }
+
+        .avatar-img {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Mobile table column widths */
+        .transactions-table th:nth-child(1),
+        .transactions-table td:nth-child(1) {
+            flex: 1.2;
+            min-width: 150px;
+        }
+
+        .transactions-table th:nth-child(2),
+        .transactions-table td:nth-child(2),
+        .transactions-table th:nth-child(3),
+        .transactions-table td:nth-child(3),
+        .transactions-table th:nth-child(4),
+        .transactions-table td:nth-child(4),
+        .transactions-table th:nth-child(5),
+        .transactions-table td:nth-child(5) {
+            flex: 1;
+            min-width: 80px;
+        }
+
+        .transactions-table th:nth-child(6),
+        .transactions-table td:nth-child(6) {
+            flex: 1;
+            min-width: 60px;
+        }
+    }
+</style>
+
+<script>
+    // Transaction functionality for landing page
+    document.addEventListener('DOMContentLoaded', function() {
+        const searchInput = document.getElementById('searchInput');
+        const table = document.getElementById('transactionsTable');
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        const loadingSpinner = document.getElementById('transactionsLoadingSpinner');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        
+        // Show table if transactions exist
+        if (table && tableContainer && emptyState) {
+            const hasTransactions = table.querySelector('tbody tr');
+            if (hasTransactions) {
+                tableContainer.style.display = 'block';
+                emptyState.style.display = 'none';
+            } else {
+                tableContainer.style.display = 'none';
+                emptyState.style.display = 'block';
+            }
+        }
+        
+        // Search functionality
+        if (searchInput && table) {
+            searchInput.addEventListener('input', function(e) {
+                const tbody = table.querySelector('tbody');
+                const rows = tbody.querySelectorAll('tr:not(.search-no-results)');
+                const term = e.target.value.toLowerCase().trim();
+                
+                // Remove existing "no results" message
+                const existingNoResults = tbody.querySelector('.search-no-results');
+                if (existingNoResults) {
+                    existingNoResults.remove();
+                }
+                
+                let visibleCount = 0;
+                rows.forEach(row => {
+                    if (term === '') {
+                        row.style.display = '';
+                        visibleCount++;
+                        return;
+                    }
+                    
+                    // Get text content from relevant cells
+                    const cells = row.querySelectorAll('td');
+                    const searchableText = Array.from(cells).slice(0, 5).map(cell => {
+                        return cell.textContent.toLowerCase().trim();
+                    }).join(' ');
+                    
+                    if (searchableText.includes(term)) {
+                        row.style.display = '';
+                        visibleCount++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+                
+                // Show "no results found" message if no rows are visible and search term is not empty
+                if (visibleCount === 0 && term !== '') {
+                    const noResultsRow = document.createElement('tr');
+                    noResultsRow.className = 'search-no-results table-row';
+                    noResultsRow.innerHTML = `
+                        <td colspan="6" class="table-cell" style="justify-content: center; text-align: center; padding: 40px 20px;">
+                            <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+                                <img src="/static/assets/images/new-icons/search.svg" alt="search" style="width: 48px; height: 48px; opacity: 0.5;">
+                                <div style="text-align: center;">
+                                    <h4 style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-s-font-size); font-weight: 600; margin: 0 0 8px 0;">No search results found</h4>
+                                    <p style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); margin: 0 0 16px 0;">No transactions match your search for "<strong>${term}</strong>". Try different keywords.</p>
+                                    <button class="btn-primary" onclick="document.getElementById('searchInput').value=''; document.getElementById('searchInput').dispatchEvent(new Event('input'));" style="padding: 8px 16px; font-size: var(--text-s-font-size);">
+                                        Clear Search
+                                    </button>
+                                </div>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(noResultsRow);
+                }
+            });
+        }
+        
+        // Filter button functionality
+        filterButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                // Remove active class from all buttons
+                filterButtons.forEach(btn => btn.classList.remove('active'));
+                // Add active class to clicked button
+                this.classList.add('active');
+                
+                const filterType = this.getAttribute('data-type');
+                filterTransactions(filterType);
+            });
+        });
+        
+        function filterTransactions(type) {
+            if (!table) return;
+            
+            const tbody = table.querySelector('tbody');
+            const rows = tbody.querySelectorAll('tr:not(.search-no-results)');
+            
+            rows.forEach(row => {
+                if (type === 'all') {
+                    row.style.display = '';
+                } else {
+                    const typeCell = row.querySelector('td:nth-child(2)');
+                    if (typeCell) {
+                        const typeText = typeCell.textContent.toLowerCase().trim();
+                        const shouldShow = typeText.includes(type.toLowerCase()) || 
+                                         (type === 'others' && !['equity', 'convertible debt', 'venture debt', 'senior debt'].some(t => typeText.includes(t)));
+                        row.style.display = shouldShow ? '' : 'none';
+                    }
+                }
+            });
+            
+            // Update visibility based on filtered results
+            const visibleRows = Array.from(rows).filter(row => row.style.display !== 'none');
+            if (visibleRows.length === 0 && type !== 'all') {
+                // Show empty state for filtered results
+                if (tableContainer) tableContainer.style.display = 'none';
+                if (emptyState) emptyState.style.display = 'block';
+            } else {
+                if (tableContainer) tableContainer.style.display = 'block';
+                if (emptyState) emptyState.style.display = 'none';
+            }
+        }
+        
+        // Format transaction amounts with commas
+        const amountElements = document.querySelectorAll('.transaction-amount');
+        amountElements.forEach(function(element) {
+            const text = element.textContent;
+            // Find where the number starts (after the currency symbol)
+            const parts = text.split(' ');
+            if (parts.length >= 2) {
+                const currency = parts[0];
+                const amount = parseFloat(parts[1].replace(/,/g, ''));
+                
+                // Format number with commas
+                const formattedAmount = amount.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                
+                element.textContent = currency + ' ' + formattedAmount;
+            }
+        });
+        
+        // Initialize tooltips
+        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    });
+</script>
+{% endblock %}

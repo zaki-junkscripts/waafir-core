@@ -134,6 +134,9 @@
   --black-16: rgba(24, 24, 24, 0.16);
   --black-8: rgba(24, 24, 24, 0.08);
 
+  --cerise-pink-50: #FBD8E4;
+  --cerise-pink-950: #971641;
+  
   /* Semantic Color Aliases for Common Use Cases */
   --color-primary: var(--primary-500);
   --color-primary-light: var(--primary-300);
@@ -503,4 +506,25 @@
 .btn-blue:hover {
   background-color: var(--color-blue-hover);
   border-color: var(--color-blue-hover);
+}
+
+/* Currency Display Styles */
+.currency-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0;
+}
+
+.currency-superscript {
+  font-size: 0.7em;
+  color: var(--text-400);
+  line-height: 1;
+  margin-right: 2px;
+  vertical-align: top;
+}
+
+.amount-main {
+  font-size: 1em;
+  color: var(--text-600);
+  line-height: 1;
 }

@@ -152,6 +152,9 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         # Recent transactions
         context['recent_transactions'] = transactions.order_by('-created_at')[:5]
         
+        # All transactions for the table (same as list view)
+        context['transactions'] = transactions.order_by('-created_at')
+        
         # Transaction types distribution
         type_counts = transactions.values('transaction_type').annotate(count=Count('id'))
         transaction_types = {}
