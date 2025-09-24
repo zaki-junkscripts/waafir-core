@@ -118,33 +118,18 @@
         <!-- Invoice Contact Information -->
         <div class="section mb-4">
             <hr class="my-3" style="opacity:.1">
-            <h5 class="mb-3">Invoice Contact Information</h5>
+            <h5 class="mb-3 headline-xxs font-weight-bold">Invoice Contact Information</h5>
             <div class="row g-3">
                 <div class="col-md-4">
-                    <label class="form-label">Contact Name*</label>
-                    <input type="text" class="form-control {% if errors.invoice_contact_name %}is-invalid{% endif %}" 
-                           name="invoice_contact_name" value="{{ form_data.invoice_contact_name }}" required>
-                    {% if errors.invoice_contact_name %}
-                    <div class="invalid-feedback">{{ errors.invoice_contact_name }}</div>
-                    {% endif %}
+                    {% include 'components/form/text-input.html' with id='invoice_contact_name' name='invoice_contact_name' label='Contact Name' placeholder='Enter contact name' value=form_data.invoice_contact_name required=True help_text=errors.invoice_contact_name icon='bx bx-user' %}
                 </div>
                 
                 <div class="col-md-4">
-                    <label class="form-label">Contact Email*</label>
-                    <input type="email" class="form-control {% if errors.invoice_contact_email %}is-invalid{% endif %}" 
-                           name="invoice_contact_email" value="{{ form_data.invoice_contact_email }}" required>
-                    {% if errors.invoice_contact_email %}
-                    <div class="invalid-feedback">{{ errors.invoice_contact_email }}</div>
-                    {% endif %}
+                    {% include 'components/form/email-input.html' with id='invoice_contact_email' name='invoice_contact_email' label='Contact Email' placeholder='Enter contact email' value=form_data.invoice_contact_email required=True help_text=errors.invoice_contact_email %}
                 </div>
                 
                 <div class="col-md-4">
-                    <label class="form-label">Contact Phone*</label>
-                    <input type="tel" class="form-control {% if errors.invoice_contact_phone %}is-invalid{% endif %}" 
-                           name="invoice_contact_phone" value="{{ form_data.invoice_contact_phone }}" required>
-                    {% if errors.invoice_contact_phone %}
-                    <div class="invalid-feedback">{{ errors.invoice_contact_phone }}</div>
-                    {% endif %}
+                    {% include 'components/form/text-input.html' with id='invoice_contact_phone' name='invoice_contact_phone' label='Contact Phone' placeholder='Enter contact phone' value=form_data.invoice_contact_phone type='tel' required=True help_text=errors.invoice_contact_phone icon='bx bx-phone' %}
                 </div>
             </div>
         </div>
@@ -166,15 +151,7 @@
                         {% include 'components/form/disabled-form-button.html' with col_classes='col-12' label='Complete KYC/AML' %}
                     </div>
                     <div id="cta-enabled-step3" class="d-none">
-                        <div class="col-12">
-                            <button type="submit" class="text-xl form-button d-block w-100 border-0 primary-form-button">
-                                <span class="button-content" style="color: var(--text-light-25);">Complete KYC/AML</span>
-                                <span class="loading-spinner d-none" aria-hidden="true">
-                                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
-                                    <span style="color: var(--text-light-25);">Processing...</span>
-                                </span>
-                            </button>
-                        </div>
+                        {% include 'components/form/primary-form-button.html' with col_classes='col-12' label='Complete KYC/AML' %}
                     </div>
                 </div>
             </div>
@@ -227,6 +204,9 @@
                 </div>
             </div>
         </div>
+        
+        <!-- Reusable Delete Confirmation Modal -->
+        {% include 'components/modals/confirm-modal.html' with modal_id='deleteShareholderConfirm' title='Remove Shareholders' message_primary='Are your sure?' message_secondary='You want to delete this shareholder details.' confirm_label='Yes, Remove' cancel_label='Cancel' icon_src='assets/images/icons/trash.png' confirm_button_id='confirm_delete_shareholder' %}
         
     </form>
 </div>
@@ -281,6 +261,7 @@
 
       let editingIndex = -1; // -1 means adding new, >= 0 means editing existing
       let shareholders = [];
+      let pendingDelete = null; // { type: 'dynamic'|'server', index?: number, rowEl?: Element }
 
       function validate(){
           let ok = true;
@@ -669,13 +650,92 @@
                   }
               } else if (deleteBtn) {
                   const index = parseInt(deleteBtn.dataset.index);
-                  if (index >= 0 && index < shareholders.length) {
-                      shareholders.splice(index, 1);
-                      updateShareholdersDisplay();
+                  // Determine whether this is a dynamic row (has data-index)
+                  if (Number.isInteger(index) && index >= 0 && index < shareholders.length) {
+                      pendingDelete = { type: 'dynamic', index };
+                  } else {
+                      // Server-rendered row fallback: remove the row element and its following hidden inputs
+                      const rowEl = deleteBtn.closest('div.d-flex');
+                      if (!rowEl) return;
+                      pendingDelete = { type: 'server', rowEl };
                   }
-              }
-          });
-      }
+
+                  // Open reusable confirm modal
+                  const confirmModalEl = document.getElementById('deleteShareholderConfirm');
+                  const confirmModal = new bootstrap.Modal(confirmModalEl);
+                  confirmModal.show();
+
+                  // Ensure confirm button never submits the form
+                  const confirmBtn = confirmModalEl.querySelector('[data-confirm="true"]');
+                  if (confirmBtn) {
+                      confirmBtn.setAttribute('type','button');
+                      // Direct handler (primary)
+                      const onConfirm = function(ev){
+                          if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+                          if (!pendingDelete) {
+                              return;
+                          }
+                          if (pendingDelete.type === 'dynamic' && Number.isInteger(pendingDelete.index)) {
+                              shareholders.splice(pendingDelete.index, 1);
+                              updateShareholdersDisplay();
+                          } else if (pendingDelete.type === 'server' && pendingDelete.rowEl) {
+                              const row = pendingDelete.rowEl;
+                              // Remove up to 5 following hidden inputs belonging to this row
+                              let next = row.nextElementSibling;
+                              let removed = 0;
+                              while (next && next.tagName === 'INPUT' && /^(shareholder_)/.test(next.name) && removed < 5) {
+                                  const toRemove = next;
+                                  next = next.nextElementSibling;
+                                  toRemove.remove();
+                                  removed += 1;
+                              }
+                              row.remove();
+                          }
+                          pendingDelete = null;
+                          const inst = bootstrap.Modal.getInstance(confirmModalEl) || new bootstrap.Modal(confirmModalEl);
+                          inst.hide();
+                      };
+                      confirmBtn.addEventListener('click', onConfirm, { once: true });
+
+                      // Delegated fallback (in case click lands on inner span)
+                      const delegatedConfirmClick = function(evt){
+                          const btn = document.getElementById('confirm_delete_shareholder');
+                          if (!btn) return;
+                          if (evt.target === btn || btn.contains(evt.target)) {
+                              evt.preventDefault();
+                              evt.stopPropagation();
+                              onConfirm(evt);
+                              document.removeEventListener('click', delegatedConfirmClick, true);
+                          }
+                      };
+                      setTimeout(() => {
+                          document.addEventListener('click', delegatedConfirmClick, true);
+                      }, 0);
+                  }
+
+                  // Wire cancel button in modal footer
+                  const cancelBtn = confirmModalEl.querySelector('[data-bs-dismiss="modal"]');
+                  if (cancelBtn) {
+                      cancelBtn.addEventListener('click', function(ev){
+                          ev.preventDefault();
+                          const inst = bootstrap.Modal.getInstance(confirmModalEl) || new bootstrap.Modal(confirmModalEl);
+                          inst.hide();
+                          pendingDelete = null;
+                      }, { once: true });
+                  }
+
+                  // Backdrop cleanup when confirm modal hides
+                  confirmModalEl.addEventListener('hidden.bs.modal', function(){
+                      setTimeout(() => {
+                          document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
+                          document.body.classList.remove('modal-open');
+                          document.body.style.removeProperty('overflow');
+                          document.body.style.removeProperty('padding-right');
+                      }, 100);
+                  }, { once: true });
+                }
+            });
+        }
       
       // Clear modal when opened for adding new shareholder
       if (modal) {

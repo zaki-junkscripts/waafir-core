@@ -179,6 +179,7 @@ class KYCFormHandler {
         }
         const progressContainer = document.createElement('div');
         progressContainer.className = 'progress mt-2';
+        progressContainer.style.height = '1px';
         progressContainer.innerHTML = `
             <div class="progress-bar" role="progressbar" style="width: 0%"></div>
         `;
@@ -298,14 +299,11 @@ class KYCFormHandler {
     async handleFormSubmit(event) {
         event.preventDefault();
 
-        // Show loading state
-        const submitButton = this.form.querySelector('button[type="submit"]');
-        const buttonContent = submitButton ? submitButton.querySelector('.button-content') : null;
-        const loadingSpinner = submitButton ? submitButton.querySelector('.loading-spinner') : null;
-        
-        if (buttonContent) buttonContent.classList.add('d-none');
-        if (loadingSpinner) loadingSpinner.classList.remove('d-none');
-        submitButton.disabled = true;
+        // Prepare submit controls and loader elements
+        const submitButton = event.submitter || this.form.querySelector('button[type="submit"]');
+        const pageLoader = document.getElementById('onboarding-loader');
+        const pageContent = document.getElementById('onboarding-content');
+        if (submitButton) submitButton.disabled = true;
 
         try {
             // Validate form
@@ -320,6 +318,12 @@ class KYCFormHandler {
             const missingFiles = requiredFiles.filter(file => !this.fileUploads.has(file));
             if (missingFiles.length > 0) {
                 throw new Error(`Please upload all required files: ${missingFiles.join(', ')}`);
+            }
+
+            // Show full-page loader and hide content (after validation passes)
+            if (pageLoader && pageContent) {
+                pageLoader.classList.remove('d-none');
+                pageContent.classList.add('d-none');
             }
 
             // Create a new FormData instance
@@ -341,10 +345,8 @@ class KYCFormHandler {
             
             if (hiddenInputsContainer && hiddenInputsContainer.innerHTML.trim()) {
                 // New modal approach - hidden inputs are already in the form, don't interfere
-                console.log('Using modal approach - keeping existing hidden inputs');
             } else if (shareholderEntries.length > 0) {
                 // Old inline approach - rebuild from shareholder entries
-                console.log('Using inline approach - rebuilding from shareholder entries');
                 
                 // Clear any existing shareholder fields to prevent duplicates
                 formData.delete('shareholder_names[]');
@@ -394,7 +396,7 @@ class KYCFormHandler {
                     throw new Error(shareholderErrors.join('\n'));
                 }
             } else {
-                console.log('No shareholders found - proceeding without shareholder data');
+                // No shareholders found - proceeding without shareholder data
             }
 
             // Submit the form
@@ -429,10 +431,12 @@ class KYCFormHandler {
             }, 2000);
 
         } catch (error) {
-            // Reset loading state
-            if (buttonContent) buttonContent.classList.remove('d-none');
-            if (loadingSpinner) loadingSpinner.classList.add('d-none');
-            submitButton.disabled = false;
+            // Hide full-page loader and re-enable form on errors
+            if (pageLoader && pageContent) {
+                pageLoader.classList.add('d-none');
+                pageContent.classList.remove('d-none');
+            }
+            if (submitButton) submitButton.disabled = false;
             
             this.showFormError(error.message);
         }
