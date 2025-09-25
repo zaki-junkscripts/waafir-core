@@ -1124,6 +1124,7 @@
     let currentPage = 1;
     let isLoading = false;
     let paginationManager;
+    let currentTransactionType = '{{ transaction_type_filter|default:"all" }}';
 
     document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('searchInput');
@@ -1168,7 +1169,7 @@
             searchInput.addEventListener('input', function() {
                 clearTimeout(searchTimeout);
                 searchTimeout = setTimeout(function() {
-                    loadTransactions(1); // Reset to first page when searching
+                    loadTransactions(1, currentTransactionType); // Reset to first page when searching
                 }, 500); // Wait 500ms after user stops typing
             });
             
@@ -1178,55 +1179,42 @@
                     event.preventDefault();
                     event.stopPropagation();
                     clearTimeout(searchTimeout);
-                    loadTransactions(1);
+                    loadTransactions(1, currentTransactionType);
                 }
             });
         }
         
+        // Set initial active filter button based on current transaction type
+        filterButtons.forEach(button => {
+            const filterType = button.getAttribute('data-type');
+            if (filterType === currentTransactionType) {
+                button.classList.add('active');
+            } else {
+                button.classList.remove('active');
+            }
+        });
+        
         // Filter button functionality
         filterButtons.forEach(button => {
             button.addEventListener('click', function() {
+                // Prevent multiple clicks while loading
+                if (isLoading) {
+                    return;
+                }
+                
                 // Remove active class from all buttons
                 filterButtons.forEach(btn => btn.classList.remove('active'));
                 // Add active class to clicked button
                 this.classList.add('active');
                 
                 const filterType = this.getAttribute('data-type');
-                filterTransactions(filterType);
+                console.log('Filter button clicked:', filterType); // Debug log
+                currentTransactionType = filterType;
+                // Reset to first page when filtering
+                loadTransactions(1, filterType);
             });
         });
         
-        function filterTransactions(type) {
-            if (!table) return;
-            
-            const tbody = table.querySelector('tbody');
-            const rows = tbody.querySelectorAll('tr:not(.search-no-results)');
-            
-            rows.forEach(row => {
-                if (type === 'all') {
-                    row.style.display = '';
-                } else {
-                    const typeCell = row.querySelector('td:nth-child(2)');
-                    if (typeCell) {
-                        const typeText = typeCell.textContent.toLowerCase().trim();
-                        const shouldShow = typeText.includes(type.toLowerCase()) || 
-                                         (type === 'others' && !['equity', 'convertible debt', 'venture debt', 'senior debt'].some(t => typeText.includes(t)));
-                        row.style.display = shouldShow ? '' : 'none';
-                    }
-                }
-            });
-            
-            // Update visibility based on filtered results
-            const visibleRows = Array.from(rows).filter(row => row.style.display !== 'none');
-            if (visibleRows.length === 0 && type !== 'all') {
-                // Show empty state for filtered results
-                if (tableContainer) tableContainer.style.display = 'none';
-                if (emptyState) emptyState.style.display = 'block';
-            } else {
-                if (tableContainer) tableContainer.style.display = 'block';
-                if (emptyState) emptyState.style.display = 'none';
-            }
-        }
         
         // Format transaction amounts with commas
         const amountElements = document.querySelectorAll('.transaction-amount');
@@ -1422,7 +1410,7 @@
     }
 
     // AJAX-based pagination functions
-    function loadTransactions(page = 1) {
+    function loadTransactions(page = 1, transactionType = null) {
         if (isLoading) {
             return;
         }
@@ -1431,16 +1419,29 @@
         currentPage = page;
         paginationManager.toggleLoadingSpinner(true, 'transactionsLoadingSpinner', 'transactionsTableContainer');
 
-        const queryParams = paginationManager.buildQueryParams(page);
+        // Use provided transaction type or current filter
+        const filterType = transactionType || currentTransactionType;
+        
+        // Build additional params for transaction type filter
+        const additionalParams = {};
+        if (filterType && filterType !== 'all') {
+            additionalParams.transaction_type = filterType;
+        }
+        
+        const queryParams = paginationManager.buildQueryParams(page, additionalParams);
         const url = `/transactions/?${queryParams}`;
+
+        console.log('Loading transactions with URL:', url); // Debug log
 
         paginationManager.makeRequest(url)
         .then(data => {
+            console.log('Received transaction data:', data); // Debug log
             renderTransactionsTable(data);
             paginationManager.toggleLoadingSpinner(false, 'transactionsLoadingSpinner', 'transactionsTableContainer');
             isLoading = false;
         })
         .catch(error => {
+            console.error('Error loading transactions:', error); // Debug log
             paginationManager.handleError(error, 'transactionsTableContainer', 'loadTransactions');
             paginationManager.toggleLoadingSpinner(false, 'transactionsLoadingSpinner', 'transactionsTableContainer');
             isLoading = false;

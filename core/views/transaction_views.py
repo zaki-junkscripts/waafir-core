@@ -116,6 +116,7 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         # Get search and filter parameters
         search_query = request.GET.get('search', '')
         status_filter = request.GET.get('status', '')
+        transaction_type_filter = request.GET.get('transaction_type', '')
         page_number = request.GET.get('page', 1)
         
         # Filter transactions based on search and status
@@ -131,6 +132,20 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         
         if status_filter and status_filter != 'all':
             filtered_transactions = filtered_transactions.filter(status=status_filter)
+            
+        # Filter by transaction type
+        if transaction_type_filter and transaction_type_filter != 'all':
+            if transaction_type_filter == 'others':
+                # For "others", include OTHER type and any custom types
+                filtered_transactions = filtered_transactions.filter(transaction_type='OTHER')
+            elif transaction_type_filter == 'equity':
+                filtered_transactions = filtered_transactions.filter(transaction_type='EQUITY')
+            elif transaction_type_filter == 'convertible-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='CONVERTIBLE_DEBT')
+            elif transaction_type_filter == 'venture-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='VENTURE_DEBT')
+            elif transaction_type_filter == 'senior-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='SENIOR_DEBT')
         
         # Paginate the results
         paginator = Paginator(filtered_transactions, 10)  # 10 items per page
@@ -230,6 +245,7 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         # Get search and filter parameters
         search_query = self.request.GET.get('search', '')
         status_filter = self.request.GET.get('status', '')
+        transaction_type_filter = self.request.GET.get('transaction_type', '')
         page_number = self.request.GET.get('page', 1)
         
         # Filter transactions based on search and status
@@ -245,6 +261,20 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         
         if status_filter and status_filter != 'all':
             filtered_transactions = filtered_transactions.filter(status=status_filter)
+            
+        # Filter by transaction type
+        if transaction_type_filter and transaction_type_filter != 'all':
+            if transaction_type_filter == 'others':
+                # For "others", include OTHER type and any custom types
+                filtered_transactions = filtered_transactions.filter(transaction_type='OTHER')
+            elif transaction_type_filter == 'equity':
+                filtered_transactions = filtered_transactions.filter(transaction_type='EQUITY')
+            elif transaction_type_filter == 'convertible-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='CONVERTIBLE_DEBT')
+            elif transaction_type_filter == 'venture-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='VENTURE_DEBT')
+            elif transaction_type_filter == 'senior-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='SENIOR_DEBT')
         
         # Paginate the results
         paginator = Paginator(filtered_transactions, 10)  # 10 items per page
@@ -287,6 +317,7 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         # Add search and filter context
         context['search_query'] = search_query
         context['status_filter'] = status_filter
+        context['transaction_type_filter'] = transaction_type_filter
         
         # Add status options for dropdown
         context['status_options'] = [
