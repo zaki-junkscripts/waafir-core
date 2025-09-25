@@ -300,6 +300,67 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         # Handle AJAX requests from the modal
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             try:
+                # Validate required fields
+                required_fields = ['transaction_type', 'currency', 'target_size', 'target_closing_date']
+                missing_fields = []
+                
+                for field in required_fields:
+                    if not request.POST.get(field):
+                        missing_fields.append(field.replace('_', ' ').title())
+                
+                if missing_fields:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': f'Missing required fields: {", ".join(missing_fields)}'
+                    })
+                
+                # Validate transaction type
+                valid_transaction_types = [choice[0] for choice in Transaction.TRANSACTION_TYPE_CHOICES]
+                if request.POST.get('transaction_type') not in valid_transaction_types:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid transaction type selected'
+                    })
+                
+                # Validate currency
+                valid_currencies = [choice[0] for choice in Transaction.CURRENCY_CHOICES]
+                if request.POST.get('currency') not in valid_currencies:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid currency selected'
+                    })
+                
+                # Validate numeric fields
+                try:
+                    target_size = float(request.POST.get('target_size'))
+                    
+                    if target_size <= 0:
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target size must be greater than zero'
+                        })
+                        
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid numeric value for target size'
+                    })
+                
+                # Validate date
+                from datetime import date
+                try:
+                    target_closing_date = date.fromisoformat(request.POST.get('target_closing_date'))
+                    if target_closing_date < date.today():
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target closing date cannot be in the past'
+                        })
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid date format for target closing date'
+                    })
+                
                 # Get user's active business profile (startup)
                 from ..models import UserBusinessProfile
                 active_profile_id = request.session.get('active_business_profile_id')
@@ -323,10 +384,10 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     owner=request.user,
                     startup=startup,
                     transaction_type=request.POST.get('transaction_type'),
+                    custom_transaction_type=request.POST.get('custom_transaction_type', ''),
                     currency=request.POST.get('currency'),
-                    target_size=request.POST.get('target_size'),
-                    total_commitment_size=request.POST.get('total_commitment_size'),
-                    target_closing_date=request.POST.get('target_closing_date'),
+                    target_size=target_size,
+                    target_closing_date=target_closing_date,
                     status='ACTIVE'
                 )
                 
@@ -353,7 +414,137 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             })
         return super().create(request, *args, **kwargs)
     
+    
+    def retrieve(self, request, *args, **kwargs):
+        """Override retrieve to handle AJAX requests for getting transaction data"""
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            try:
+                transaction = self.get_object()
+                
+                # Check if user has permission to view this transaction
+                has_permission = (
+                    transaction.owner == request.user or
+                    can_modify_transaction_attributes(request.user, transaction.startup)
+                )
+                
+                if not has_permission:
+                    return JsonResponse({'success': False, 'error': 'You do not have permission to view this transaction.'}, status=403)
+                
+                # Return transaction data in the format expected by the modal
+                transaction_data = {
+                    'id': transaction.id,
+                    'transaction_type': transaction.transaction_type,
+                    'custom_transaction_type': transaction.custom_transaction_type or '',
+                    'currency': transaction.currency,
+                    'target_size': float(transaction.target_size),
+                    'target_closing_date': transaction.target_closing_date.strftime('%Y-%m-%d'),
+                    'startup': {
+                        'id': transaction.startup.id,
+                        'company_name': transaction.startup.company_name
+                    }
+                }
+                
+                return JsonResponse({'success': True, 'transaction': transaction_data})
+                
+            except Exception as e:
+                return JsonResponse({'success': False, 'error': f'Failed to retrieve transaction: {str(e)}'}, status=500)
+        
+        return super().retrieve(request, *args, **kwargs)
+    
     def update(self, request, *args, **kwargs):
+        """Override update to handle AJAX requests from the modal"""
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            try:
+                transaction = self.get_object()
+                
+                # Check if transaction is completed
+                if transaction.status == 'COMPLETED':
+                    return JsonResponse({'success': False, 'error': 'Cannot edit completed transactions. Completed transactions are locked and cannot be modified.'}, status=403)
+                
+                # Check if user can modify transaction attributes (owner or admin)
+                has_permission = (
+                    transaction.owner == request.user or
+                    can_modify_transaction_attributes(request.user, transaction.startup)
+                )
+                
+                if not has_permission:
+                    return JsonResponse({'success': False, 'error': 'You do not have permission to edit transaction attributes. Only owners and admins can modify transaction details.'}, status=403)
+                
+                # Validate required fields
+                required_fields = ['transaction_type', 'currency', 'target_size', 'target_closing_date']
+                missing_fields = []
+                
+                for field in required_fields:
+                    if not request.POST.get(field):
+                        missing_fields.append(field.replace('_', ' ').title())
+                
+                if missing_fields:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': f'Missing required fields: {", ".join(missing_fields)}'
+                    })
+                
+                # Validate transaction type
+                valid_transaction_types = [choice[0] for choice in Transaction.TRANSACTION_TYPE_CHOICES]
+                if request.POST.get('transaction_type') not in valid_transaction_types:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid transaction type selected'
+                    })
+                
+                # Validate currency
+                valid_currencies = [choice[0] for choice in Transaction.CURRENCY_CHOICES]
+                if request.POST.get('currency') not in valid_currencies:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid currency selected'
+                    })
+                
+                # Validate numeric fields
+                try:
+                    target_size = float(request.POST.get('target_size'))
+                    
+                    if target_size <= 0:
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target size must be greater than zero'
+                        })
+                        
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid numeric value for target size'
+                    })
+                
+                # Validate date
+                from datetime import date
+                try:
+                    target_closing_date = date.fromisoformat(request.POST.get('target_closing_date'))
+                    if target_closing_date < date.today():
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target closing date cannot be in the past'
+                        })
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid date format for target closing date'
+                    })
+                
+                # Update transaction
+                transaction.transaction_type = request.POST.get('transaction_type')
+                transaction.custom_transaction_type = request.POST.get('custom_transaction_type', '')
+                transaction.currency = request.POST.get('currency')
+                transaction.target_size = target_size
+                transaction.target_closing_date = target_closing_date
+                transaction.save()
+                
+                return JsonResponse({'success': True, 'message': 'Transaction updated successfully!'})
+                
+            except Exception as e:
+                return JsonResponse({'success': False, 'error': f'Failed to update transaction: {str(e)}'}, status=500)
+        
+        # Handle HTML form requests
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             try:
                 transaction = self.get_object()

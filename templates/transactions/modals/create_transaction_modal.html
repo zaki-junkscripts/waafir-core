@@ -1,6 +1,6 @@
 {% load static %}
 
-<!-- Material UI Dialog for Create Transaction -->
+<!-- Material UI Dialog for Create/Edit Transaction -->
 <div id="createTransactionModal" class="mui-dialog" style="display: none;">
     <div class="mui-dialog-backdrop" onclick="closeCreateTransactionModal()"></div>
     <div class="mui-dialog-container">
@@ -14,8 +14,8 @@
                         </div>
                     </div>
                     <div class="mui-dialog-title-section">
-                        <h2 class="mui-dialog-title">Create Transaction</h2>
-                        <p class="mui-dialog-description">Please fill out the followings to create new transaction.</p>
+                        <h2 class="mui-dialog-title" id="modalTitle">Create Transaction</h2>
+                        <p class="mui-dialog-description" id="modalDescription">Please fill out the followings to create new transaction.</p>
                     </div>
                 </div>
                 <button type="button" class="mui-dialog-close" onclick="closeCreateTransactionModal()" aria-label="Close">
@@ -26,6 +26,9 @@
             <!-- Dialog Content -->
             <div class="mui-dialog-content">
                 <form id="createTransactionForm" class="mui-form">
+                    <!-- Hidden field for transaction ID (for edit mode) -->
+                    <input type="hidden" id="transaction_id" name="transaction_id" value="">
+
                     <!-- Transaction Type Field -->
                     <div class="mui-form-group">
                         <label for="transaction_type" class="mui-form-label">Transaction Type</label>
@@ -43,10 +46,23 @@
                         </div>
                     </div>
 
-                    <!-- Currency, Target Amount, and Committed Amount in one row -->
+                    <!-- Custom Transaction Type Field (shown when OTHER is selected) -->
+                    <div class="mui-form-group" id="custom_transaction_type_group" style="display: none;">
+                        <label for="custom_transaction_type" class="mui-form-label">Custom Transaction Type</label>
+                        <div class="mui-input-with-icon">
+                            <input type="text" 
+                                   class="mui-text-field" 
+                                   id="custom_transaction_type" 
+                                   name="custom_transaction_type" 
+                                   placeholder="Enter custom transaction type">
+                            <img src="{% static 'assets/images/new-icons/tag.svg' %}" alt="Tag" class="mui-input-icon-svg">
+                        </div>
+                    </div>
+
+                    <!-- Currency and Target Amount in one row -->
                     <div class="mui-form-row">
                         <!-- Currency Field -->
-                        <div class="mui-form-group mui-form-group-third">
+                        <div class="mui-form-group mui-form-group-half">
                             <label for="currency" class="mui-form-label">Currency</label>
                             <div class="mui-select-container">
                                 <div class="mui-custom-select" id="currency_display">
@@ -63,7 +79,7 @@
                         </div>
 
                         <!-- Target Size Field -->
-                        <div class="mui-form-group mui-form-group-third">
+                        <div class="mui-form-group mui-form-group-half">
                             <label for="target_size" class="mui-form-label">Target Amount</label>
                             <div class="mui-input-with-icon">
                                 <input type="number" 
@@ -71,22 +87,6 @@
                                        id="target_size" 
                                        name="target_size" 
                                        placeholder="Add your target size"
-                                       step="0.01"
-                                       min="0"
-                                       required>
-                                <img src="{% static 'assets/images/new-icons/money-bag.svg' %}" alt="Money" class="mui-input-icon-svg">
-                            </div>
-                        </div>
-
-                        <!-- Total Commitment Size Field -->
-                        <div class="mui-form-group mui-form-group-third">
-                            <label for="total_commitment_size" class="mui-form-label">Committed Amount</label>
-                            <div class="mui-input-with-icon">
-                                <input type="number" 
-                                       class="mui-text-field" 
-                                       id="total_commitment_size" 
-                                       name="total_commitment_size" 
-                                       placeholder="Add your commitment size"
                                        step="0.01"
                                        min="0"
                                        required>
@@ -122,10 +122,10 @@
                 </button>
                 <button type="button" class="btn-primary create-transaction-btn" id="createTransactionBtn" onclick="submitCreateTransaction()" disabled>
                     <span class="mui-button-content">
-                        <span class="mui-button-text">Create Transaction</span>
+                        <span class="mui-button-text" id="submitButtonText">Create Transaction</span>
                         <span class="mui-button-loading" style="display: none;">
                             <span class="mui-spinner mr-10"></span>
-                            Creating...
+                            <span id="loadingText">Creating...</span>
                         </span>
                     </span>
                 </button>
@@ -301,6 +301,11 @@
     margin-bottom: 0;
 }
 
+.mui-form-group-half {
+    flex: 1;
+    margin-bottom: 0;
+}
+
 .mui-form-label {
     display: block;
     margin-bottom: 4px;
@@ -405,6 +410,7 @@
     opacity: 0;
     cursor: pointer;
     z-index: 2;
+    pointer-events: none;
 }
 
 .mui-date-field {
@@ -568,20 +574,63 @@
 <!-- Material UI Dialog JavaScript -->
 <script>
 // Material UI Dialog Functions
-function openCreateTransactionModal() {
+function openCreateTransactionModal(transactionData = null) {
     const modal = document.getElementById('createTransactionModal');
     modal.style.display = 'flex';
     setTimeout(() => {
         modal.classList.add('show');
     }, 10);
     
-    // Clear form data
-    clearCreateTransactionForm();
+    // Set mode based on whether transactionData is provided
+    const isEditMode = transactionData !== null;
+    
+    // Update modal title and description
+    const modalTitle = document.getElementById('modalTitle');
+    const modalDescription = document.getElementById('modalDescription');
+    const submitButtonText = document.getElementById('submitButtonText');
+    const loadingText = document.getElementById('loadingText');
+    
+    if (isEditMode) {
+        modalTitle.textContent = 'Edit Transaction';
+        modalDescription.textContent = 'Please edit out the followings to update transaction.';
+        submitButtonText.textContent = 'Update Transaction';
+        loadingText.textContent = 'Updating...';
+        
+        // No startup field to hide - uses active business profile
+        
+        // Populate form with existing data
+        populateTransactionForm(transactionData);
+    } else {
+        modalTitle.textContent = 'Create Transaction';
+        modalDescription.textContent = 'Please fill out the followings to create new transaction.';
+        submitButtonText.textContent = 'Create Transaction';
+        loadingText.textContent = 'Creating...';
+        
+        // No startup field needed - uses active business profile
+        
+        // Clear form data
+        clearCreateTransactionForm();
+    }
+    
+    // Initialize form validation
+    if (typeof setupFormValidation === 'function') {
+        setupFormValidation();
+    }
+    
+    // Initialize date input setup
+    if (typeof setupDateInput === 'function') {
+        setupDateInput();
+    }
+    
+    // Initialize custom selects
+    if (typeof setupCustomSelects === 'function') {
+        setupCustomSelects();
+    }
     
     // Focus first input
-    const transactionTypeInput = document.getElementById('transaction_type');
-    if (transactionTypeInput) {
-        transactionTypeInput.focus();
+    const firstInput = document.getElementById('transaction_type');
+    if (firstInput) {
+        firstInput.focus();
     }
 }
 
@@ -602,14 +651,18 @@ function submitCreateTransaction() {
     const buttonText = submitBtn.querySelector('.mui-button-text');
     const buttonLoading = submitBtn.querySelector('.mui-button-loading');
     
+    // Check if this is edit mode
+    const transactionId = document.getElementById('transaction_id').value;
+    const isEditMode = transactionId !== '';
+    
     // Validate form
     const transactionType = document.getElementById('transaction_type').value;
     const currency = document.getElementById('currency').value;
     const targetSize = document.getElementById('target_size').value;
-    const totalCommitmentSize = document.getElementById('total_commitment_size').value;
     const targetClosingDate = document.getElementById('target_closing_date').value;
     
-    if (!transactionType || !currency || !targetSize || !totalCommitmentSize || !targetClosingDate) {
+    // Validate required fields (startup is determined by active business profile)
+    if (!transactionType || !currency || !targetSize || !targetClosingDate) {
         showToast('Please fill in all required fields.', 'danger');
         return;
     }
@@ -624,12 +677,29 @@ function submitCreateTransaction() {
     formData.append('transaction_type', transactionType);
     formData.append('currency', currency);
     formData.append('target_size', targetSize);
-    formData.append('total_commitment_size', totalCommitmentSize);
     formData.append('target_closing_date', targetClosingDate);
+    
+    // Add custom transaction type if provided
+    const customTransactionType = document.getElementById('custom_transaction_type').value;
+    if (customTransactionType) {
+        formData.append('custom_transaction_type', customTransactionType);
+    }
+    
+    // Startup is determined by active business profile, no need to send it
+    
+    // Add transaction ID for edit mode
+    if (isEditMode) {
+        formData.append('transaction_id', transactionId);
+    }
+    
     formData.append('csrfmiddlewaretoken', getCookie('csrftoken'));
     
+    // Determine endpoint and success message
+    const endpoint = isEditMode ? `/transactions/update/${transactionId}/` : '/transactions/create/';
+    const successMessage = isEditMode ? 'Transaction updated successfully!' : 'Transaction created successfully!';
+    
     // Submit transaction
-    fetch('/transactions/create/', {
+    fetch(endpoint, {
         method: 'POST',
         body: formData,
         headers: {
@@ -639,7 +709,7 @@ function submitCreateTransaction() {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            showToast('Transaction created successfully!');
+            showToast(successMessage);
             form.reset();
             closeCreateTransactionModal();
             
@@ -648,12 +718,12 @@ function submitCreateTransaction() {
                 window.location.reload();
             }
         } else {
-            showToast(data.error || 'Failed to create transaction. Please try again.', 'danger');
+            showToast(data.error || `Failed to ${isEditMode ? 'update' : 'create'} transaction. Please try again.`, 'danger');
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        showToast('Failed to create transaction. Please try again.', 'danger');
+        showToast(`Failed to ${isEditMode ? 'update' : 'create'} transaction. Please try again.`, 'danger');
     })
     .finally(() => {
         // Reset button state
@@ -668,30 +738,66 @@ function clearCreateTransactionForm() {
     const form = document.getElementById('createTransactionForm');
     if (form) {
         form.reset();
+        // Clear transaction ID
+        document.getElementById('transaction_id').value = '';
+        // Hide custom transaction type field
+        document.getElementById('custom_transaction_type_group').style.display = 'none';
         validateCreateTransactionForm();
     }
+}
+
+function populateTransactionForm(transactionData) {
+    // Set transaction ID
+    document.getElementById('transaction_id').value = transactionData.id;
+    
+    // Populate transaction type
+    document.getElementById('transaction_type').value = transactionData.transaction_type;
+    updateSelectDisplay(document.getElementById('transaction_type'), document.querySelector('#transaction_type_display .mui-select-text'));
+    
+    // Show/hide custom transaction type field
+    if (transactionData.transaction_type === 'OTHER') {
+        document.getElementById('custom_transaction_type_group').style.display = 'block';
+        document.getElementById('custom_transaction_type').value = transactionData.custom_transaction_type || '';
+    } else {
+        document.getElementById('custom_transaction_type_group').style.display = 'none';
+        document.getElementById('custom_transaction_type').value = '';
+    }
+    
+    // Populate currency
+    document.getElementById('currency').value = transactionData.currency;
+    updateSelectDisplay(document.getElementById('currency'), document.querySelector('#currency_display .mui-select-text'));
+    
+    // Populate target size
+    document.getElementById('target_size').value = transactionData.target_size;
+    
+    // Populate target closing date
+    document.getElementById('target_closing_date').value = transactionData.target_closing_date;
+    updateDateDisplay(document.getElementById('target_closing_date'), document.getElementById('target_closing_date_display'));
 }
 
 function validateCreateTransactionForm() {
     const transactionType = document.getElementById('transaction_type');
     const currency = document.getElementById('currency');
     const targetSize = document.getElementById('target_size');
-    const totalCommitmentSize = document.getElementById('total_commitment_size');
     const targetClosingDate = document.getElementById('target_closing_date');
+    const startup = document.getElementById('startup');
     const submitBtn = document.getElementById('createTransactionBtn');
     
     // Check if all elements exist
-    if (!transactionType || !currency || !targetSize || !totalCommitmentSize || !targetClosingDate || !submitBtn) {
+    if (!transactionType || !currency || !targetSize || !targetClosingDate || !submitBtn) {
         console.log('Form elements not found');
         return false;
     }
     
+    // Check if this is edit mode
+    const transactionId = document.getElementById('transaction_id').value;
+    const isEditMode = transactionId !== '';
+    
     // Check if all required fields are filled and not empty
-    const isValid = transactionType.value.trim() !== '' && 
-                   currency.value.trim() !== '' && 
-                   targetSize.value.trim() !== '' && 
-                   totalCommitmentSize.value.trim() !== '' && 
-                   targetClosingDate.value.trim() !== '';
+    let isValid = transactionType.value.trim() !== '' && 
+                  currency.value.trim() !== '' && 
+                  targetSize.value.trim() !== '' && 
+                  targetClosingDate.value.trim() !== '';
     
     // Update button state
     submitBtn.disabled = !isValid;
@@ -700,8 +806,8 @@ function validateCreateTransactionForm() {
         transactionType: transactionType.value,
         currency: currency.value,
         targetSize: targetSize.value,
-        totalCommitmentSize: totalCommitmentSize.value,
         targetClosingDate: targetClosingDate.value,
+        isEditMode: isEditMode,
         isValid: isValid,
         buttonDisabled: submitBtn.disabled
     });
@@ -715,8 +821,8 @@ function setupFormValidation() {
         'transaction_type',
         'currency', 
         'target_size',
-        'total_commitment_size',
-        'target_closing_date'
+        'target_closing_date',
+        'custom_transaction_type'
     ];
     
     // Add event listeners to all inputs
@@ -730,6 +836,21 @@ function setupFormValidation() {
             console.log('Input not found:', inputId);
         }
     });
+    
+    // Add special handling for transaction type to show/hide custom field
+    const transactionTypeSelect = document.getElementById('transaction_type');
+    if (transactionTypeSelect) {
+        transactionTypeSelect.addEventListener('change', function() {
+            const customField = document.getElementById('custom_transaction_type_group');
+            if (this.value === 'OTHER') {
+                customField.style.display = 'block';
+            } else {
+                customField.style.display = 'none';
+                document.getElementById('custom_transaction_type').value = '';
+            }
+            validateCreateTransactionForm();
+        });
+    }
     
     // Initial validation
     setTimeout(() => {
@@ -822,6 +943,8 @@ function setupDateInput() {
     const dateInput = document.getElementById('target_closing_date');
     const dateDisplay = document.getElementById('target_closing_date_display');
     
+    console.log('Setting up date input:', { dateInput, dateDisplay });
+    
     if (dateInput && dateDisplay) {
         // Add event listeners
         dateInput.addEventListener('change', function() {
@@ -829,19 +952,51 @@ function setupDateInput() {
         });
         
         // Click on display input to trigger date picker
-        dateDisplay.addEventListener('click', function() {
+        dateDisplay.addEventListener('click', function(e) {
+            e.preventDefault();
             dateInput.focus();
-            dateInput.showPicker && dateInput.showPicker();
+            if (dateInput.showPicker) {
+                dateInput.showPicker();
+            } else {
+                // Fallback for browsers that don't support showPicker
+                dateInput.click();
+            }
         });
         
         // Click on calendar icon to trigger date picker
         const calendarIcon = document.querySelector('.mui-date-picker-icon');
         if (calendarIcon) {
-            calendarIcon.addEventListener('click', function() {
+            calendarIcon.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
                 dateInput.focus();
-                dateInput.showPicker && dateInput.showPicker();
+                if (dateInput.showPicker) {
+                    dateInput.showPicker();
+                } else {
+                    // Fallback for browsers that don't support showPicker
+                    dateInput.click();
+                }
             });
         }
+        
+        // Also handle the container click
+        const dateContainer = document.querySelector('.mui-date-input-container');
+        if (dateContainer) {
+            dateContainer.addEventListener('click', function(e) {
+                // Only trigger if clicking on the container itself, not on child elements
+                if (e.target === dateContainer) {
+                    e.preventDefault();
+                    dateInput.focus();
+                    if (dateInput.showPicker) {
+                        dateInput.showPicker();
+                    } else {
+                        dateInput.click();
+                    }
+                }
+            });
+        }
+    } else {
+        console.warn('Date input elements not found:', { dateInput, dateDisplay });
     }
 }
 
@@ -875,4 +1030,27 @@ window.addEventListener('load', function() {
     setupCustomSelects();
     setupDateInput();
 });
+
+// Global function to open modal in edit mode
+function openEditTransactionModal(transactionId) {
+    // Fetch transaction data
+    fetch(`/transactions/api/${transactionId}/`, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            openCreateTransactionModal(data.transaction);
+        } else {
+            showToast('Failed to load transaction data.', 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Failed to load transaction data.', 'danger');
+    });
+}
 </script>

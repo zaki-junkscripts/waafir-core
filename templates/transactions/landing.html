@@ -112,11 +112,12 @@
                                 <td class="table-cell actions-cell">
                                     <div class="action-buttons">
                                         {% if transaction.status != 'COMPLETED' %}
-                                        <a href="{% url 'transaction-edit' transaction.id %}" 
-                                           class="action-btn edit-btn" 
-                                           title="Edit transaction">
+                                        <button type="button" 
+                                                class="action-btn edit-btn" 
+                                                onclick="openEditTransactionModal({{ transaction.id }})"
+                                                title="Edit transaction">
                                             <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
-                                        </a>
+                                        </button>
                                         {% else %}
                                         <span class="action-btn edit-btn disabled" 
                                               title="Cannot edit completed transaction">

@@ -526,6 +526,7 @@ urlpatterns = [
     path('transactions/create/', TransactionViewSet.as_view({'get': 'create', 'post': 'create'}), name='transaction-create'),
     path('transactions/detail/<int:pk>/', TransactionDetailView.as_view(), name='transaction-detail'),
     path('transactions/update/<int:pk>/', TransactionViewSet.as_view({'get': 'update', 'post': 'update'}), name='transaction-update'),
+    path('transactions/api/<int:pk>/', TransactionViewSet.as_view({'get': 'retrieve'}), name='transaction-api-detail'),
     path('transactions/activate/<int:pk>/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
     path('transactions/deactivate/<int:pk>/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
     path('transactions/<int:pk>/document-version-requests/', TransactionViewSet.as_view({'get': 'document_version_requests'}), name='document_version_requests'),
