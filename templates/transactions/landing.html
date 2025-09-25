@@ -151,8 +151,16 @@
                         </tbody>
                     </table>
                 </div>
+                
+                <!-- Pagination Component -->
+                {% if pagination %}
+                {% include 'components/pagination.html' with pagination=pagination pagination_id='transactionsPagination' load_function='loadTransactions' %}
+                {% endif %}
                 {% endif %}
             </div>
+            
+            <!-- Pagination Container for AJAX (outside table container) -->
+            <div id="transactionsPagination"></div>
             
             <!-- Empty State -->
             <div class="empty-state" id="emptyState" style="display: block;">
@@ -174,13 +182,13 @@
     <!-- Summary Charts Section -->
     <div class="stats-grid">
         <!-- Total Active Transactions Card -->
-        {% include 'components/charts-card.html' with card_title="Total Active Transactions" card_value="0000" chart_id="active-transactions-chart" update_date="Aug 05, 2025" icon_name="wallet-arrow-right" %}
+        {% include 'components/charts-card.html' with card_title="Total Active Transactions" card_value="0000" chart_id="active-transactions-chart" update_date="Aug 05, 2025" icon_name="wallet" %}
 
         <!-- Total Transaction Values Card -->
-        {% include 'components/charts-card.html' with card_title="Total Transaction Values" card_value="0000" chart_id="transaction-values-chart" update_date="Aug 05, 2025" icon_name="dollar-circle" %}
+        {% include 'components/charts-card.html' with card_title="Total Transaction Values" card_value="0000" chart_id="transaction-values-chart" update_date="Aug 05, 2025" icon_name="money-bag-fill" %}-
 
         <!-- Upcoming Closings Card -->
-        {% include 'components/charts-card.html' with card_title="Upcoming Closings" card_value="0000" chart_id="upcoming-closings-chart" update_date="Aug 05, 2025" icon_name="calendar" %}
+        {% include 'components/charts-card.html' with card_title="Upcoming Closings" card_value="0000" chart_id="upcoming-closings-chart" update_date="Aug 05, 2025" icon_name="wallet-check" %}
     </div>
 </div>
 
@@ -348,6 +356,8 @@
 <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
 <!-- Chart Card Component JavaScript -->
 <script src="{% static 'js/chart-card-component.js' %}"></script>
+<!-- Pagination Utilities -->
+<script src="{% static 'js/pagination-utils.js' %}"></script>
 <style>
     /* Transaction Dashboard Specific Styles */
     * {
@@ -1058,10 +1068,63 @@
             min-width: 60px;
         }
     }
+
+    /* Force styles for AJAX-generated tables */
+    .transactions-table-container .transactions-table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        background: white !important;
+    }
+
+    .transactions-table-container .table-header-row {
+        display: flex !important;
+        height: 40px !important;
+        align-items: center !important;
+        background: var(--text-light-400) !important;
+        border-radius: 8px !important;
+    }
+
+    .transactions-table-container .table-header {
+        padding: 16px 20px !important;
+        text-align: left !important;
+        color: var(--text-950) !important;
+        font-family: var(--font-family-primary) !important;
+        font-size: var(--text-s-font-size) !important;
+        font-weight: 600 !important;
+        display: flex !important;
+        align-items: center !important;
+        flex: 1 !important;
+        min-width: 120px !important;
+    }
+
+    .transactions-table-container .table-row {
+        display: flex !important;
+        height: 72px !important;
+        align-items: center !important;
+        border-bottom: 1px solid var(--text-light-975) !important;
+        background: var(--white-100) !important;
+        transition: background-color 0.2s ease !important;
+    }
+
+    .transactions-table-container .table-cell {
+        padding: 16px 20px !important;
+        color: var(--text-950) !important;
+        font-family: var(--font-family-primary) !important;
+        font-size: var(--text-m-font-size) !important;
+        display: flex !important;
+        align-items: center !important;
+        flex: 1 !important;
+        min-width: 120px !important;
+    }
 </style>
 
 <script>
     // Transaction functionality for landing page
+    let searchTimeout;
+    let currentPage = 1;
+    let isLoading = false;
+    let paginationManager;
+
     document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('searchInput');
         const table = document.getElementById('transactionsTable');
@@ -1070,72 +1133,52 @@
         const loadingSpinner = document.getElementById('transactionsLoadingSpinner');
         const filterButtons = document.querySelectorAll('.filter-btn');
         
+        // Initialize pagination manager
+        paginationManager = new PaginationManager({
+            containerId: 'transactionsPagination',
+            loadFunction: 'loadTransactions',
+            currentPage: currentPage
+        });
+        
         // Show table if transactions exist
         if (table && tableContainer && emptyState) {
             const hasTransactions = table.querySelector('tbody tr');
             if (hasTransactions) {
                 tableContainer.style.display = 'block';
                 emptyState.style.display = 'none';
+                // Ensure initial table styling is applied
+                setTimeout(() => {
+                    ensureTableStyling();
+                }, 100);
+                
+                // Also apply the class immediately
+                const initialTableContainer = document.getElementById('transactionsTableContainer');
+                if (initialTableContainer) {
+                    initialTableContainer.classList.add('transactions-table-container');
+                }
             } else {
+                // If no transactions, show empty state but keep table container ready for AJAX
                 tableContainer.style.display = 'none';
                 emptyState.style.display = 'block';
             }
         }
         
-        // Search functionality
-        if (searchInput && table) {
-            searchInput.addEventListener('input', function(e) {
-                const tbody = table.querySelector('tbody');
-                const rows = tbody.querySelectorAll('tr:not(.search-no-results)');
-                const term = e.target.value.toLowerCase().trim();
-                
-                // Remove existing "no results" message
-                const existingNoResults = tbody.querySelector('.search-no-results');
-                if (existingNoResults) {
-                    existingNoResults.remove();
-                }
-                
-                let visibleCount = 0;
-                rows.forEach(row => {
-                    if (term === '') {
-                        row.style.display = '';
-                        visibleCount++;
-                        return;
-                    }
-                    
-                    // Get text content from relevant cells
-                    const cells = row.querySelectorAll('td');
-                    const searchableText = Array.from(cells).slice(0, 5).map(cell => {
-                        return cell.textContent.toLowerCase().trim();
-                    }).join(' ');
-                    
-                    if (searchableText.includes(term)) {
-                        row.style.display = '';
-                        visibleCount++;
-                    } else {
-                        row.style.display = 'none';
-                    }
-                });
-                
-                // Show "no results found" message if no rows are visible and search term is not empty
-                if (visibleCount === 0 && term !== '') {
-                    const noResultsRow = document.createElement('tr');
-                    noResultsRow.className = 'search-no-results table-row';
-                    noResultsRow.innerHTML = `
-                        <td colspan="6" class="table-cell" style="justify-content: center; text-align: center; padding: 40px 20px;">
-                            <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
-                                <img src="/static/assets/images/new-icons/search.svg" alt="search" style="width: 48px; height: 48px; opacity: 0.5;">
-                                <div style="text-align: center;">
-                                    <h4 style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-s-font-size); font-weight: 600; margin: 0 0 8px 0;">No search results found</h4>
-                                    <p style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); margin: 0 0 16px 0;">No transactions match your search for "<strong>${term}</strong>". Try different keywords.</p>
-                                    <button class="btn-primary" onclick="document.getElementById('searchInput').value=''; document.getElementById('searchInput').dispatchEvent(new Event('input'));" style="padding: 8px 16px; font-size: var(--text-s-font-size);">
-                                        Clear Search
-                                    </button>
-                                </div>
-                            </div>
-                        </td>
-                    `;
-                    tbody.appendChild(noResultsRow);
+        // Search functionality with AJAX
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function() {
+                    loadTransactions(1); // Reset to first page when searching
+                }, 500); // Wait 500ms after user stops typing
+            });
+            
+            // Handle Enter key press for search
+            searchInput.addEventListener('keydown', function(event) {
+                if (event.key === 'Enter' || event.keyCode === 13) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearTimeout(searchTimeout);
+                    loadTransactions(1);
                 }
             });
         }
@@ -1347,6 +1390,212 @@
                 }
             }, 300);
         }, 5000);
+    }
+
+    // Function to ensure table styling is applied correctly
+    function ensureTableStyling() {
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const table = document.getElementById('transactionsTable');
+        if (!table || !tableContainer) return;
+        
+        // Add the specific class for AJAX-generated tables
+        tableContainer.classList.add('transactions-table-container');
+        
+        // Ensure all elements have the correct classes
+        table.className = 'transactions-table';
+        
+        const headerRow = table.querySelector('.table-header-row');
+        if (headerRow) headerRow.className = 'table-header-row';
+        
+        const headers = table.querySelectorAll('.table-header');
+        headers.forEach(header => header.className = 'table-header');
+        
+        const rows = table.querySelectorAll('.table-row');
+        rows.forEach(row => row.className = 'table-row');
+        
+        const cells = table.querySelectorAll('.table-cell');
+        cells.forEach(cell => cell.className = 'table-cell');
+        
+        // Force reflow to ensure CSS is applied
+        tableContainer.offsetHeight;
+        table.offsetHeight;
+    }
+
+    // AJAX-based pagination functions
+    function loadTransactions(page = 1) {
+        if (isLoading) {
+            return;
+        }
+        
+        isLoading = true;
+        currentPage = page;
+        paginationManager.toggleLoadingSpinner(true, 'transactionsLoadingSpinner', 'transactionsTableContainer');
+
+        const queryParams = paginationManager.buildQueryParams(page);
+        const url = `/transactions/?${queryParams}`;
+
+        paginationManager.makeRequest(url)
+        .then(data => {
+            renderTransactionsTable(data);
+            paginationManager.toggleLoadingSpinner(false, 'transactionsLoadingSpinner', 'transactionsTableContainer');
+            isLoading = false;
+        })
+        .catch(error => {
+            paginationManager.handleError(error, 'transactionsTableContainer', 'loadTransactions');
+            paginationManager.toggleLoadingSpinner(false, 'transactionsLoadingSpinner', 'transactionsTableContainer');
+            isLoading = false;
+        });
+    }
+
+    function renderTransactionsTable(data) {
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (!tableContainer) {
+            return;
+        }
+
+        const transactions = data.transactions;
+        const pagination = data.pagination;
+
+        // Hide empty state if it exists
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+
+        if (transactions.length === 0) {
+            // Show empty state
+            if (emptyState) {
+                emptyState.style.display = 'block';
+                emptyState.querySelector('h4').textContent = 'No Transactions Found';
+                emptyState.querySelector('p').textContent = 'No transactions match your search criteria.';
+            }
+            tableContainer.style.display = 'none';
+            return;
+        }
+
+        // Build table HTML
+        let tableHTML = `
+            <div class="transactions-table-wrapper">
+                <table class="transactions-table" id="transactionsTable">
+                    <thead>
+                        <tr class="table-header-row">
+                            <th class="table-header">Type</th>
+                            <th class="table-header">Target Amount</th>
+                            <th class="table-header">Commitment Amount</th>
+                            <th class="table-header">Creation Date</th>
+                            <th class="table-header">Closing Date</th>
+                            <th class="table-header">Status</th>
+                            <th class="table-header">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+
+        transactions.forEach(transaction => {
+            // Match Django template logic exactly
+            const typeClass = transaction.transaction_type ? 
+                transaction.transaction_type.toLowerCase().replace('_', '-') : 'other';
+            const statusClass = transaction.status ? 
+                transaction.status.toLowerCase() : 'unknown';
+            
+            // Format dates to match Django template format (M d, Y)
+            const formatDate = (dateString) => {
+                if (!dateString) return 'N/A';
+                const date = new Date(dateString);
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                              'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+            };
+            
+            // Format numbers to match Django template (with commas)
+            const formatNumber = (num) => {
+                if (!num) return '0.00';
+                return parseFloat(num).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+            };
+            
+            tableHTML += `
+                <tr class="table-row">
+                    <td class="table-cell">
+                        <span class="type-badge type-${typeClass}">
+                            ${transaction.transaction_type === 'OTHER' && transaction.custom_transaction_type ? 
+                                transaction.custom_transaction_type : 
+                                transaction.transaction_type_display || 'Unknown Type'}
+                        </span>
+                    </td>
+                    <td class="table-cell">
+                        <span class="amount-text">
+                            <p><sup class="currency-superscript">${transaction.currency}</sup>${formatNumber(transaction.target_size)}</p>
+                        </span>
+                    </td>
+                    <td class="table-cell">
+                        <span class="amount-text">
+                            <p><sup class="currency-superscript">${transaction.currency}</sup>${formatNumber(transaction.total_commitment_size)}</p>
+                        </span>
+                    </td>
+                    <td class="table-cell date-text">${formatDate(transaction.created_at)}</td>
+                    <td class="table-cell date-text">${formatDate(transaction.target_closing_date)}</td>
+                    <td class="table-cell">
+                        <span class="status-badge status-${statusClass}">
+                            ${transaction.status_display || 'Unknown Status'}
+                        </span>
+                    </td>
+                    <td class="table-cell actions-cell">
+                        <div class="action-buttons">
+                            ${transaction.status !== 'COMPLETED' ? 
+                                `<button type="button" class="action-btn edit-btn" onclick="openEditTransactionModal(${transaction.id})" title="Edit transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </button>` :
+                                `<span class="action-btn edit-btn disabled" title="Cannot edit completed transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </span>`
+                            }
+                            ${transaction.status === 'ACTIVE' ? 
+                                `<button type="button" class="action-btn archive-btn" onclick="openArchiveTransactionModal(${transaction.id})" title="Archive transaction">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="archive" class="action-icon">
+                                </button>` :
+                                transaction.status === 'ARCHIVED' ?
+                                `<button type="button" class="action-btn activate-btn" title="Activate transaction" onclick="openUnarchiveTransactionModal(${transaction.id})">
+                                    <img src="/static/assets/images/new-icons/archive-blue.svg" alt="activate" class="action-icon">
+                                </button>` :
+                                transaction.status === 'COMPLETED' ?
+                                `<span class="action-btn lock-btn disabled" title="Transaction completed - No actions available">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="locked" class="action-icon">
+                                </span>` : ''
+                            }
+                        </div>
+                    </td>
+                </tr>`;
+        });
+
+        tableHTML += `
+                    </tbody>
+                </table>
+            </div>`;
+
+        // Update the DOM
+        tableContainer.innerHTML = tableHTML;
+        tableContainer.style.display = 'block';
+
+        // Simple approach: Just ensure the table has the correct classes
+        setTimeout(() => {
+            ensureTableStyling();
+        }, 10);
+
+        // Render pagination after updating the table
+        if (pagination) {
+            paginationManager.renderPagination(pagination, 'transactionsPagination');
+            
+            // Ensure pagination styling is applied
+            setTimeout(() => {
+                const paginationContainer = document.getElementById('transactionsPagination');
+                if (paginationContainer && paginationManager.ensurePaginationStyling) {
+                    paginationManager.ensurePaginationStyling(paginationContainer);
+                }
+            }, 50);
+        }
     }
 </script>
 

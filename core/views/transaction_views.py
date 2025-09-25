@@ -97,8 +97,79 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
             except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
                 # If there's an error fetching the profile, continue to the view
                 pass
+        
+        # Handle AJAX requests for pagination
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return self.handle_ajax_request(request)
                 
         return super().dispatch(request, *args, **kwargs)
+    
+    def handle_ajax_request(self, request):
+        """Handle AJAX requests for pagination"""
+        from django.http import JsonResponse
+        from django.core.paginator import Paginator
+        from django.db.models import Q
+        
+        user = request.user
+        transactions = Transaction.objects.filter(startup__owner=user)
+        
+        # Get search and filter parameters
+        search_query = request.GET.get('search', '')
+        status_filter = request.GET.get('status', '')
+        page_number = request.GET.get('page', 1)
+        
+        # Filter transactions based on search and status
+        filtered_transactions = transactions.order_by('-created_at')
+        
+        if search_query:
+            filtered_transactions = filtered_transactions.filter(
+                Q(startup__company_name__icontains=search_query) |
+                Q(transaction_type__icontains=search_query) |
+                Q(custom_transaction_type__icontains=search_query) |
+                Q(currency__icontains=search_query)
+            )
+        
+        if status_filter and status_filter != 'all':
+            filtered_transactions = filtered_transactions.filter(status=status_filter)
+        
+        # Paginate the results
+        paginator = Paginator(filtered_transactions, 10)  # 10 items per page
+        page_obj = paginator.get_page(page_number)
+        
+        # Prepare transactions data
+        transactions_data = []
+        for transaction in page_obj:
+            transactions_data.append({
+                'id': transaction.id,
+                'transaction_type': transaction.transaction_type,
+                'custom_transaction_type': transaction.custom_transaction_type,
+                'transaction_type_display': transaction.get_transaction_type_display(),
+                'target_size': float(transaction.target_size) if transaction.target_size else 0,
+                'total_commitment_size': float(transaction.total_commitment_size) if transaction.total_commitment_size else 0,
+                'currency': transaction.currency,
+                'created_at': transaction.created_at.isoformat(),
+                'target_closing_date': transaction.target_closing_date.isoformat() if transaction.target_closing_date else None,
+                'status': transaction.status,
+                'status_display': transaction.get_status_display(),
+            })
+        
+        pagination_data = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
+        
+        return JsonResponse({
+            'transactions': transactions_data,
+            'pagination': pagination_data
+        })
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -152,8 +223,47 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         # Recent transactions
         context['recent_transactions'] = transactions.order_by('-created_at')[:5]
         
-        # All transactions for the table (same as list view)
-        context['transactions'] = transactions.order_by('-created_at')
+        # Implement pagination for the main transactions table
+        from django.core.paginator import Paginator
+        from django.db.models import Q
+        
+        # Get search and filter parameters
+        search_query = self.request.GET.get('search', '')
+        status_filter = self.request.GET.get('status', '')
+        page_number = self.request.GET.get('page', 1)
+        
+        # Filter transactions based on search and status
+        filtered_transactions = transactions.order_by('-created_at')
+        
+        if search_query:
+            filtered_transactions = filtered_transactions.filter(
+                Q(startup__company_name__icontains=search_query) |
+                Q(transaction_type__icontains=search_query) |
+                Q(custom_transaction_type__icontains=search_query) |
+                Q(currency__icontains=search_query)
+            )
+        
+        if status_filter and status_filter != 'all':
+            filtered_transactions = filtered_transactions.filter(status=status_filter)
+        
+        # Paginate the results
+        paginator = Paginator(filtered_transactions, 10)  # 10 items per page
+        page_obj = paginator.get_page(page_number)
+        
+        # For regular page requests, add pagination context
+        context['transactions'] = page_obj
+        context['pagination'] = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
         
         # Transaction types distribution
         type_counts = transactions.values('transaction_type').annotate(count=Count('id'))
@@ -173,6 +283,18 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         # Add transaction choices for the modal
         context['transaction_type_choices'] = Transaction.TRANSACTION_TYPE_CHOICES
         context['currency_choices'] = Transaction.CURRENCY_CHOICES
+        
+        # Add search and filter context
+        context['search_query'] = search_query
+        context['status_filter'] = status_filter
+        
+        # Add status options for dropdown
+        context['status_options'] = [
+            {'value': 'all', 'text': 'All Status'},
+            {'value': 'ACTIVE', 'text': 'Active'},
+            {'value': 'ARCHIVED', 'text': 'Archived'},
+            {'value': 'COMPLETED', 'text': 'Completed'},
+        ]
         
         return context
 
