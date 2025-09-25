@@ -23,22 +23,25 @@ window.TransactionDocuments = {
     },
 
     initializeModals() {
-        // Add Documents Modal
-        const addDocumentsModal = new bootstrap.Modal(document.getElementById('addDocumentsModal'), {
-            backdrop: 'static',
-            keyboard: false
-        });
+        // Add Documents Modal - only initialize if it exists
+        const addDocumentsModalElement = document.getElementById('addDocumentsModal');
+        if (addDocumentsModalElement) {
+            const addDocumentsModal = new bootstrap.Modal(addDocumentsModalElement, {
+                backdrop: 'static',
+                keyboard: false
+            });
 
-        $('#addDocumentsModal').on('show.bs.modal', () => {
-            // Always start from root
-            this.navigateFolder(null);
-        });
+            $('#addDocumentsModal').on('show.bs.modal', () => {
+                // Always start from root
+                this.navigateFolder(null);
+            });
 
-        $('#addDocumentsModal').on('hidden.bs.modal', () => {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('folder');
-            window.history.replaceState({}, '', url);
-        });
+            $('#addDocumentsModal').on('hidden.bs.modal', () => {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('folder');
+                window.history.replaceState({}, '', url);
+            });
+        }
     },
 
     bindFormValidation() {

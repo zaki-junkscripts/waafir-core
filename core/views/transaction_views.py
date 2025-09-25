@@ -6,7 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib import messages
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Q, Count
-from django.http import HttpResponse, Http404
+from django.http import HttpResponse, Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.urls import reverse, resolve
@@ -170,6 +170,10 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
                 transaction_types[type_display] = item['count']
         context['transaction_types'] = transaction_types
         
+        # Add transaction choices for the modal
+        context['transaction_type_choices'] = Transaction.TRANSACTION_TYPE_CHOICES
+        context['currency_choices'] = Transaction.CURRENCY_CHOICES
+        
         return context
 
 class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
@@ -284,13 +288,54 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             context = {
                 'transactions': transactions,
                 'page_title': 'Transactions',
-                'menu_active': 'transactions'
+                'menu_active': 'transactions',
+                'transaction_type_choices': Transaction.TRANSACTION_TYPE_CHOICES,
+                'currency_choices': Transaction.CURRENCY_CHOICES,
             }
 
             return render(request, self.list_template_name, context)
         return super().list(request, *args, **kwargs)
     
     def create(self, request, *args, **kwargs):
+        # Handle AJAX requests from the modal
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            try:
+                # Get user's active business profile (startup)
+                from ..models import UserBusinessProfile
+                active_profile_id = request.session.get('active_business_profile_id')
+                
+                if not active_profile_id:
+                    return JsonResponse({'success': False, 'error': 'No active business profile found. Please select a startup profile.'})
+                
+                try:
+                    active_business_profile = UserBusinessProfile.objects.select_related(
+                        'business_profile'
+                    ).get(
+                        id=active_profile_id,
+                        user=request.user
+                    )
+                    startup = active_business_profile.business_profile
+                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                    return JsonResponse({'success': False, 'error': 'Invalid business profile. Please select a valid startup profile.'})
+                
+                # Create transaction with form data
+                transaction = Transaction.objects.create(
+                    owner=request.user,
+                    startup=startup,
+                    transaction_type=request.POST.get('transaction_type'),
+                    currency=request.POST.get('currency'),
+                    target_size=request.POST.get('target_size'),
+                    total_commitment_size=request.POST.get('total_commitment_size'),
+                    target_closing_date=request.POST.get('target_closing_date'),
+                    status='ACTIVE'
+                )
+                
+                return JsonResponse({'success': True, 'message': 'Transaction created successfully!'})
+                
+            except Exception as e:
+                return JsonResponse({'success': False, 'error': f'Failed to create transaction: {str(e)}'})
+        
+        # Handle HTML form requests
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             form = TransactionForm(request.POST or None, user=request.user)
             if request.method == 'POST' and form.is_valid():
@@ -302,7 +347,9 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             return render(request, self.template_name, {
                 'form': form,
                 'page_title': 'Create Transaction',
-                'menu_active': 'transactions'
+                'menu_active': 'transactions',
+                'transaction_type_choices': Transaction.TRANSACTION_TYPE_CHOICES,
+                'currency_choices': Transaction.CURRENCY_CHOICES,
             })
         return super().create(request, *args, **kwargs)
     

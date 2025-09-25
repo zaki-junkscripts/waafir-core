@@ -32,7 +32,6 @@ from .views.transaction_views import (
     InvestorTransactionViewSet,
     InvestorTransactionDashboardView,
 )
-from .views.transaction_views_new import TransactionNewDashboardView
 from .views.document_version_request_views import (
     request_document_version,
     approve_document_version_request,
