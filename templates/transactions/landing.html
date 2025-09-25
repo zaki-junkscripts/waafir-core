@@ -1125,6 +1125,7 @@
     let isLoading = false;
     let paginationManager;
     let currentTransactionType = '{{ transaction_type_filter|default:"all" }}';
+    let currentStatusFilter = '{{ status_filter|default:"all" }}';
 
     document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('searchInput');
@@ -1133,6 +1134,7 @@
         const emptyState = document.getElementById('emptyState');
         const loadingSpinner = document.getElementById('transactionsLoadingSpinner');
         const filterButtons = document.querySelectorAll('.filter-btn');
+        const statusDropdown = document.querySelector('[data-dropdown-id="statusFilter"]');
         
         // Initialize pagination manager
         paginationManager = new PaginationManager({
@@ -1169,7 +1171,7 @@
             searchInput.addEventListener('input', function() {
                 clearTimeout(searchTimeout);
                 searchTimeout = setTimeout(function() {
-                    loadTransactions(1, currentTransactionType); // Reset to first page when searching
+                    loadTransactions(1); // Reset to first page when searching
                 }, 500); // Wait 500ms after user stops typing
             });
             
@@ -1179,8 +1181,27 @@
                     event.preventDefault();
                     event.stopPropagation();
                     clearTimeout(searchTimeout);
-                    loadTransactions(1, currentTransactionType);
+                    loadTransactions(1);
                 }
+            });
+        }
+        
+        // Status dropdown functionality
+        if (statusDropdown) {
+            initializeDropdown(statusDropdown);
+            
+            // Listen for dropdown changes
+            statusDropdown.addEventListener('dropdownChange', function(event) {
+                if (isLoading) {
+                    return;
+                }
+                
+                const newStatusFilter = event.detail.value || 'all';
+                console.log('Status filter changed:', newStatusFilter);
+                currentStatusFilter = newStatusFilter;
+                
+                // Reset to first page when filtering
+                loadTransactions(1);
             });
         }
         
@@ -1211,7 +1232,7 @@
                 console.log('Filter button clicked:', filterType); // Debug log
                 currentTransactionType = filterType;
                 // Reset to first page when filtering
-                loadTransactions(1, filterType);
+                loadTransactions(1);
             });
         });
         
@@ -1410,7 +1431,7 @@
     }
 
     // AJAX-based pagination functions
-    function loadTransactions(page = 1, transactionType = null) {
+    function loadTransactions(page = 1) {
         if (isLoading) {
             return;
         }
@@ -1419,19 +1440,29 @@
         currentPage = page;
         paginationManager.toggleLoadingSpinner(true, 'transactionsLoadingSpinner', 'transactionsTableContainer');
 
-        // Use provided transaction type or current filter
-        const filterType = transactionType || currentTransactionType;
-        
-        // Build additional params for transaction type filter
+        // Update the hidden input for status filter so pagination manager can pick it up
+        const statusFilterHiddenInput = document.querySelector('input[name="statusFilter_value"]');
+        if (statusFilterHiddenInput) {
+            statusFilterHiddenInput.value = currentStatusFilter;
+        }
+
+        // Build additional params only for transaction type (search and status are handled by pagination manager)
         const additionalParams = {};
-        if (filterType && filterType !== 'all') {
-            additionalParams.transaction_type = filterType;
+        
+        // Add transaction type filter (this is not handled by pagination manager)
+        if (currentTransactionType && currentTransactionType !== 'all') {
+            additionalParams.transaction_type = currentTransactionType;
         }
         
         const queryParams = paginationManager.buildQueryParams(page, additionalParams);
         const url = `/transactions/?${queryParams}`;
 
         console.log('Loading transactions with URL:', url); // Debug log
+        console.log('Filter params:', {
+            transactionType: currentTransactionType,
+            statusFilter: currentStatusFilter,
+            search: document.getElementById('searchInput') ? document.getElementById('searchInput').value.trim() : ''
+        });
 
         paginationManager.makeRequest(url)
         .then(data => {
@@ -1597,6 +1628,122 @@
                 }
             }, 50);
         }
+    }
+
+    // Dropdown initialization function
+    function initializeDropdown(dropdownElement) {
+        const trigger = dropdownElement.querySelector('.dropdown-trigger');
+        const menu = dropdownElement.querySelector('.dropdown-menu');
+        const hiddenInput = dropdownElement.querySelector('.dropdown-hidden-input');
+        const selectedText = dropdownElement.querySelector('.dropdown-selected-text');
+        const options = dropdownElement.querySelectorAll('.dropdown-option');
+        const arrow = dropdownElement.querySelector('.dropdown-arrow');
+        
+        if (!trigger || !menu || !options.length) {
+            console.warn('Dropdown elements not found:', dropdownElement);
+            return;
+        }
+
+        let isOpen = false;
+
+        // Toggle dropdown
+        function toggleDropdown() {
+            isOpen = !isOpen;
+            if (isOpen) {
+                menu.style.display = 'block';
+                menu.classList.add('open');
+                trigger.classList.add('open');
+                trigger.setAttribute('aria-expanded', 'true');
+            } else {
+                menu.style.display = 'none';
+                menu.classList.remove('open');
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        // Close dropdown
+        function closeDropdown() {
+            if (isOpen) {
+                isOpen = false;
+                menu.style.display = 'none';
+                menu.classList.remove('open');
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        // Select option
+        function selectOption(optionElement) {
+            const value = optionElement.getAttribute('data-value');
+            const text = optionElement.getAttribute('data-text');
+            
+            // Update selected state
+            options.forEach(opt => {
+                opt.classList.remove('selected');
+                opt.setAttribute('aria-selected', 'false');
+            });
+            
+            optionElement.classList.add('selected');
+            optionElement.setAttribute('aria-selected', 'true');
+            
+            // Update display
+            selectedText.textContent = text;
+            
+            // Update hidden input
+            if (hiddenInput) {
+                hiddenInput.value = value;
+            }
+            
+            // Also update the specific hidden input that pagination manager looks for
+            const statusFilterHiddenInput = document.querySelector('input[name="statusFilter_value"]');
+            if (statusFilterHiddenInput && dropdownElement.getAttribute('data-dropdown-id') === 'statusFilter') {
+                statusFilterHiddenInput.value = value;
+            }
+            
+            // Dispatch custom event
+            const changeEvent = new CustomEvent('dropdownChange', {
+                detail: { value: value, text: text },
+                bubbles: true
+            });
+            dropdownElement.dispatchEvent(changeEvent);
+            
+            closeDropdown();
+        }
+
+        // Event listeners
+        trigger.addEventListener('click', toggleDropdown);
+        
+        options.forEach(option => {
+            option.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!option.classList.contains('disabled')) {
+                    selectOption(option);
+                }
+            });
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!dropdownElement.contains(e.target)) {
+                closeDropdown();
+            }
+        });
+
+        // Keyboard navigation
+        trigger.addEventListener('keydown', (e) => {
+            switch(e.key) {
+                case 'Enter':
+                case ' ':
+                    e.preventDefault();
+                    toggleDropdown();
+                    break;
+                case 'Escape':
+                    closeDropdown();
+                    break;
+            }
+        });
     }
 </script>
 
