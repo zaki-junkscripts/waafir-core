@@ -127,21 +127,17 @@
                                         {% if transaction.status == 'ACTIVE' %}
                                         <button type="button" 
                                                 class="action-btn archive-btn" 
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#archive-modal-{{ transaction.id }}"
+                                                onclick="openArchiveTransactionModal({{ transaction.id }})"
                                                 title="Archive transaction">
                                             <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="archive" class="action-icon">
                                         </button>
                                         {% elif transaction.status == 'ARCHIVED' %}
-                                        <form method="POST" action="{% url 'transaction-activate' transaction.id %}" class="d-inline">
-                                            {% csrf_token %}
-                                            <button type="submit" 
-                                                    class="action-btn activate-btn" 
-                                                    title="Activate transaction"
-                                                    onclick="return confirm('Are you sure you want to activate this transaction?')">
-                                                <img src="{% static 'assets/images/new-icons/archive-blue.svg' %}" alt="activate" class="action-icon">
-                                            </button>
-                                        </form>
+                                        <button type="button" 
+                                                class="action-btn activate-btn" 
+                                                title="Activate transaction"
+                                                onclick="openUnarchiveTransactionModal({{ transaction.id }})">
+                                            <img src="{% static 'assets/images/new-icons/archive-blue.svg' %}" alt="activate" class="action-icon">
+                                        </button>
                                         {% elif transaction.status == 'COMPLETED' %}
                                         <span class="action-btn lock-btn disabled" 
                                               title="Transaction completed - No actions available">
@@ -1215,9 +1211,152 @@
             return new bootstrap.Tooltip(tooltipTriggerEl);
         });
     });
+
+    // Helper function to update transaction row after archive/unarchive
+    function updateTransactionRow(transactionId, newStatus) {
+        const table = document.getElementById('transactionsTable');
+        if (!table) return;
+        
+        const tbody = table.querySelector('tbody');
+        const rows = tbody.querySelectorAll('tr');
+        
+        rows.forEach(row => {
+            // Find the row with the matching transaction ID
+            const editBtn = row.querySelector('.edit-btn[onclick*="' + transactionId + '"]');
+            if (editBtn) {
+                const statusCell = row.querySelector('td:nth-child(6)'); // Status column
+                const actionsCell = row.querySelector('td:nth-child(7)'); // Actions column
+                
+                if (statusCell && actionsCell) {
+                    // Update status badge
+                    const statusBadge = statusCell.querySelector('.status-badge');
+                    if (statusBadge) {
+                        // Remove old status classes
+                        statusBadge.className = 'status-badge';
+                        statusBadge.classList.add('status-' + newStatus.toLowerCase());
+                        
+                        // Update status text
+                        const statusText = newStatus === 'ACTIVE' ? 'Active' : 
+                                         newStatus === 'ARCHIVED' ? 'Archived' : 
+                                         newStatus === 'COMPLETED' ? 'Completed' : 'Unknown';
+                        statusBadge.textContent = statusText;
+                    }
+                    
+                    // Update action buttons
+                    const actionButtons = actionsCell.querySelector('.action-buttons');
+                    if (actionButtons) {
+                        if (newStatus === 'ACTIVE') {
+                            // Show archive button, hide activate button
+                            actionButtons.innerHTML = `
+                                <button type="button" 
+                                        class="action-btn edit-btn" 
+                                        onclick="openEditTransactionModal(${transactionId})"
+                                        title="Edit transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </button>
+                                <button type="button" 
+                                        class="action-btn archive-btn" 
+                                        onclick="openArchiveTransactionModal(${transactionId})"
+                                        title="Archive transaction">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="archive" class="action-icon">
+                                </button>
+                            `;
+                        } else if (newStatus === 'ARCHIVED') {
+                            // Show activate button, hide archive button
+                            actionButtons.innerHTML = `
+                                <button type="button" 
+                                        class="action-btn edit-btn" 
+                                        onclick="openEditTransactionModal(${transactionId})"
+                                        title="Edit transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </button>
+                                <button type="button" 
+                                        class="action-btn activate-btn" 
+                                        title="Activate transaction"
+                                        onclick="openUnarchiveTransactionModal(${transactionId})">
+                                    <img src="/static/assets/images/new-icons/archive-blue.svg" alt="activate" class="action-icon">
+                                </button>
+                            `;
+                        } else if (newStatus === 'COMPLETED') {
+                            // Show disabled buttons for completed transactions
+                            actionButtons.innerHTML = `
+                                <span class="action-btn edit-btn disabled" 
+                                      title="Cannot edit completed transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </span>
+                                <span class="action-btn lock-btn disabled" 
+                                      title="Transaction completed - No actions available">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="locked" class="action-icon">
+                                </span>
+                            `;
+                        }
+                    }
+                }
+                return; // Exit the loop once we find and update the row
+            }
+        });
+    }
+
+    // Helper function to update transaction counts (if needed)
+    function updateTransactionCounts() {
+        // This function can be expanded to update any summary statistics
+        // For now, we'll just refresh the page data if needed
+        // You can add specific count updates here based on your requirements
+        console.log('Transaction counts updated');
+    }
+
+    // Global toast notification function
+    function showToast(message, type = 'success') {
+        // Create toast element
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: ${type === 'success' ? '#4caf50' : type === 'danger' ? '#f44336' : '#2196f3'};
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 9999;
+            font-size: 14px;
+            font-weight: 500;
+            font-family: var(--font-family-primary);
+            max-width: 400px;
+            word-wrap: break-word;
+            opacity: 0;
+            transform: translateX(100%);
+            transition: all 0.3s ease;
+        `;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        // Animate in
+        setTimeout(() => {
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateX(0)';
+        }, 100);
+        
+        // Auto remove after 5 seconds
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(100%)';
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 300);
+        }, 5000);
+    }
 </script>
 
 <!-- Include Create Transaction Modal -->
 {% include 'transactions/modals/create_transaction_modal.html' %}
+
+<!-- Include Archive Transaction Modal -->
+{% include 'transactions/modals/archive_transaction_modal.html' %}
+
+<!-- Include Unarchive Transaction Modal -->
+{% include 'transactions/modals/unarchive_transaction_modal.html' %}
 
 {% endblock %}
