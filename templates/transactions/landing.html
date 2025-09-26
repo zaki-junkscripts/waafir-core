@@ -38,7 +38,7 @@
                     {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" size="medium" fixed_value="Status: " %}
                     
                     <!-- Search Input -->
-                    {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search transaction" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+                    {% include 'components/form/input-icon.html' with id="transactionSearchInput" name="search" placeholder="Search transaction" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
                 </div>
             </div>
         </div>
@@ -1125,10 +1125,9 @@
     let isLoading = false;
     let paginationManager;
     let currentTransactionType = '{{ transaction_type_filter|default:"all" }}';
-    let currentStatusFilter = '{{ status_filter|default:"all" }}';
 
     document.addEventListener('DOMContentLoaded', function() {
-        const searchInput = document.getElementById('searchInput');
+        const searchInput = document.getElementById('transactionSearchInput');
         const table = document.getElementById('transactionsTable');
         const tableContainer = document.getElementById('transactionsTableContainer');
         const emptyState = document.getElementById('emptyState');
@@ -1140,7 +1139,8 @@
         paginationManager = new PaginationManager({
             containerId: 'transactionsPagination',
             loadFunction: 'loadTransactions',
-            currentPage: currentPage
+            currentPage: currentPage,
+            searchInputId: 'transactionSearchInput'
         });
         
         // Show table if transactions exist
@@ -1166,7 +1166,7 @@
             }
         }
         
-        // Search functionality with AJAX
+        // Search functionality with debouncing
         if (searchInput) {
             searchInput.addEventListener('input', function() {
                 clearTimeout(searchTimeout);
@@ -1175,7 +1175,7 @@
                 }, 500); // Wait 500ms after user stops typing
             });
             
-            // Handle Enter key press for search
+            // Handle Enter key press for immediate search
             searchInput.addEventListener('keydown', function(event) {
                 if (event.key === 'Enter' || event.keyCode === 13) {
                     event.preventDefault();
@@ -1198,7 +1198,6 @@
                 
                 const newStatusFilter = event.detail.value || 'all';
                 console.log('Status filter changed:', newStatusFilter);
-                currentStatusFilter = newStatusFilter;
                 
                 // Reset to first page when filtering
                 loadTransactions(1);
@@ -1440,12 +1439,6 @@
         currentPage = page;
         paginationManager.toggleLoadingSpinner(true, 'transactionsLoadingSpinner', 'transactionsTableContainer');
 
-        // Update the hidden input for status filter so pagination manager can pick it up
-        const statusFilterHiddenInput = document.querySelector('input[name="statusFilter_value"]');
-        if (statusFilterHiddenInput) {
-            statusFilterHiddenInput.value = currentStatusFilter;
-        }
-
         // Build additional params only for transaction type (search and status are handled by pagination manager)
         const additionalParams = {};
         
@@ -1458,11 +1451,6 @@
         const url = `/transactions/?${queryParams}`;
 
         console.log('Loading transactions with URL:', url); // Debug log
-        console.log('Filter params:', {
-            transactionType: currentTransactionType,
-            statusFilter: currentStatusFilter,
-            search: document.getElementById('searchInput') ? document.getElementById('searchInput').value.trim() : ''
-        });
 
         paginationManager.makeRequest(url)
         .then(data => {
@@ -1503,6 +1491,12 @@
                 emptyState.querySelector('p').textContent = 'No transactions match your search criteria.';
             }
             tableContainer.style.display = 'none';
+            
+            // Hide pagination when no results
+            const paginationContainer = document.getElementById('transactionsPagination');
+            if (paginationContainer) {
+                paginationContainer.style.display = 'none';
+            }
             return;
         }
 
@@ -1620,9 +1614,14 @@
         if (pagination) {
             paginationManager.renderPagination(pagination, 'transactionsPagination');
             
+            // Show pagination when there are results
+            const paginationContainer = document.getElementById('transactionsPagination');
+            if (paginationContainer) {
+                paginationContainer.style.display = 'block';
+            }
+            
             // Ensure pagination styling is applied
             setTimeout(() => {
-                const paginationContainer = document.getElementById('transactionsPagination');
                 if (paginationContainer && paginationManager.ensurePaginationStyling) {
                     paginationManager.ensurePaginationStyling(paginationContainer);
                 }
@@ -1695,11 +1694,7 @@
                 hiddenInput.value = value;
             }
             
-            // Also update the specific hidden input that pagination manager looks for
-            const statusFilterHiddenInput = document.querySelector('input[name="statusFilter_value"]');
-            if (statusFilterHiddenInput && dropdownElement.getAttribute('data-dropdown-id') === 'statusFilter') {
-                statusFilterHiddenInput.value = value;
-            }
+            // The hidden input is automatically updated by the dropdown component
             
             // Dispatch custom event
             const changeEvent = new CustomEvent('dropdownChange', {

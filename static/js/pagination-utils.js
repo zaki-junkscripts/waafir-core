@@ -10,6 +10,7 @@ class PaginationManager {
             loadFunction: options.loadFunction || 'loadPage',
             currentPage: options.currentPage || 1,
             isLoading: false,
+            searchInputId: options.searchInputId || 'searchInput',
             ...options
         };
         
@@ -192,7 +193,7 @@ class PaginationManager {
         params.append('page', page);
         
         // Add search parameter if it exists
-        const searchInput = document.getElementById('searchInput');
+        const searchInput = document.getElementById(this.options.searchInputId);
         if (searchInput && searchInput.value && searchInput.value.trim()) {
             params.append('search', searchInput.value.trim());
         }
