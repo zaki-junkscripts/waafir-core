@@ -43,6 +43,7 @@
   --headline-s-font-weight: 400;
 
   /* Headline xS */
+  --headline-xs-font-size-large: 24px;
   --headline-xs-font-size: 22px;
   --headline-xs-line-height: 30px;
   --headline-xs-letter-spacing: 0%;

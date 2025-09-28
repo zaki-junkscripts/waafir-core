@@ -34,7 +34,7 @@ Usage:
 
     {% if card_value %}
     <div class="chart-card-value">
-        <span class="chart-value-main">{{ card_value }}</span>
+        <span class="chart-value-main" {% if card_value_tooltip %}title="{{ card_value_tooltip }}"{% endif %}>{{ card_value }}</span>
         {% if card_value_subtitle %}
         <span class="chart-value-subtitle">{{ card_value_subtitle }}</span>
         {% endif %}
@@ -187,6 +187,7 @@ Usage:
     font-weight: 700;
     color: var(--text-950, #121415);
     line-height: 1.2;
+    cursor: pointer;
 }
 
 .chart-value-subtitle {

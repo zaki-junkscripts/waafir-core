@@ -134,7 +134,10 @@
                     </table>
                 </div>
 
-                <!-- Pagination will be handled by JavaScript -->
+                <!-- Pagination Component -->
+                {% if pagination %}
+                {% include 'components/pagination.html' with pagination=pagination pagination_id='usersPagination' load_function='loadUsers' %}
+                {% endif %}
             {% else %}
                 <!-- Empty State -->
                 <div class="empty-state" id="emptyState">
@@ -164,6 +167,8 @@
 <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
 <!-- Chart Card Component JavaScript -->
 <script src="{% static 'js/chart-card-component.js' %}"></script>
+<!-- Pagination Utilities -->
+<script src="{% static 'js/pagination-utils.js' %}"></script>
 <style>
     /* Dashboard Specific Styles */
     * {
@@ -1157,6 +1162,7 @@
     let searchTimeout;
     let currentPage = 1;
     let isLoading = false;
+    let paginationManager;
 
     // Function to get CSRF token from cookies
     function getCookie(name) {
@@ -1190,6 +1196,15 @@
                 tableContainer.style.opacity = '1';
             }
         }
+    }
+
+    // Initialize pagination manager
+    function initializePaginationManager() {
+        paginationManager = new PaginationManager({
+            containerId: 'usersPagination',
+            loadFunction: 'loadUsers',
+            currentPage: currentPage
+        });
     }
 
     // Function to build query parameters
@@ -1331,57 +1346,13 @@
                 </tbody>
             </table>`;
 
-        // Build pagination HTML
-        let paginationHTML = `
-            <div class="table-pagination">
-                <div class="pagination-info">
-                    <span>Show ${pagination.start_index}-${pagination.end_index} of ${pagination.total_users} entries</span>
-                </div>
-                <div class="pagination-controls">`;
-
-        // Previous button
-        if (pagination.has_previous) {
-            paginationHTML += `
-                <a href="#" class="pagination-btn" onclick="loadUsers(${pagination.previous_page_number}); return false;">
-                    <img src="/static/assets/images/new-icons/arrow-left.svg" alt="previous">
-                </a>`;
-        } else {
-            paginationHTML += `
-                <button class="pagination-btn" disabled>
-                    <img src="/static/assets/images/new-icons/arrow-left.svg" alt="previous">
-                </button>`;
+        // Render pagination using the reusable component
+        if (pagination) {
+            paginationManager.renderPagination(pagination, 'usersPagination');
         }
-
-        // Page numbers
-        paginationHTML += `<span class="pagination-numbers">`;
-        for (let i = 1; i <= pagination.total_pages; i++) {
-            if (i === pagination.current_page) {
-                paginationHTML += `<button class="pagination-number active">${i}</button>`;
-            } else {
-                paginationHTML += `<a href="#" class="pagination-number" onclick="loadUsers(${i}); return false;">${i}</a>`;
-            }
-        }
-        paginationHTML += `</span>`;
-
-        // Next button
-        if (pagination.has_next) {
-            paginationHTML += `
-                <a href="#" class="pagination-btn" onclick="loadUsers(${pagination.next_page_number}); return false;">
-                    <img src="/static/assets/images/new-icons/arrow-right.svg" alt="next">
-                </a>`;
-        } else {
-            paginationHTML += `
-                <button class="pagination-btn" disabled>
-                    <img src="/static/assets/images/new-icons/arrow-right.svg" alt="next">
-                </button>`;
-        }
-
-        paginationHTML += `
-                </div>
-            </div>`;
 
         // Update the DOM
-        tableContainer.innerHTML = tableHTML + paginationHTML;
+        tableContainer.innerHTML = tableHTML;
     }
 
     // Function to load users via AJAX
@@ -1392,62 +1363,21 @@
         
         isLoading = true;
         currentPage = page;
-        toggleLoadingSpinner(true);
+        paginationManager.toggleLoadingSpinner(true, 'usersLoadingSpinner', 'usersTableContainer');
 
-        const queryParams = buildQueryParams(page);
+        const queryParams = paginationManager.buildQueryParams(page);
         const url = `/api/dashboard/users/?${queryParams}`;
 
-        // Get CSRF token
-        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
-                         document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
-                         getCookie('csrftoken');
-        
-        const headers = {
-            'X-Requested-With': 'XMLHttpRequest',
-            'Content-Type': 'application/json',
-        };
-        
-        if (csrfToken) {
-            headers['X-CSRFToken'] = csrfToken;
-        }
-
-        fetch(url, {
-            method: 'GET',
-            headers: headers,
-            credentials: 'same-origin', // Include cookies for authentication
-        })
-        .then(response => {
-            // Check if we got redirected to login
-            if (response.url.includes('/login/')) {
-                throw new Error('Authentication required - redirected to login');
-            }
-            
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            return response.json();
-        })
+        paginationManager.makeRequest(url)
         .then(data => {
             renderUsersTable(data);
-            toggleLoadingSpinner(false);
+            paginationManager.toggleLoadingSpinner(false, 'usersLoadingSpinner', 'usersTableContainer');
             isLoading = false;
         })
         .catch(error => {
-            console.error('Error loading users:', error);
-            toggleLoadingSpinner(false);
+            paginationManager.handleError(error, 'usersTableContainer', 'loadUsers');
+            paginationManager.toggleLoadingSpinner(false, 'usersLoadingSpinner', 'usersTableContainer');
             isLoading = false;
-            
-            // Show error message
-            const tableContainer = document.getElementById('usersTableContainer');
-            if (tableContainer) {
-                tableContainer.innerHTML = `
-                    <div style="text-align: center; padding: 40px; color: var(--error-600);">
-                        <p>Error loading users. Please try again.</p>
-                        <button onclick="loadUsers(${currentPage})" class="btn-primary" style="margin-top: 16px;">
-                            Retry
-                        </button>
-                    </div>`;
-            }
         });
     }
 
@@ -1539,6 +1469,7 @@
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() {
             ensureSpinnerHidden();
+            initializePaginationManager();
             initializeSearchAndFilter();
             initializeDropdowns();
             // Re-initialize dropdowns after a short delay to ensure they're ready
@@ -1548,6 +1479,7 @@
         });
     } else {
         ensureSpinnerHidden();
+        initializePaginationManager();
         initializeSearchAndFilter();
         initializeDropdowns();
         // Re-initialize dropdowns after a short delay
