@@ -1,11 +1,4 @@
 {% load static %}
-{% comment %}
-Material UI Invite User Modal Component
-
-This modal uses Material UI Dialog components instead of Bootstrap.
-It provides the same functionality as the Bootstrap version but with
-Material UI styling and behavior.
-{% endcomment %}
 
 <!-- Material UI Dialog for Invite User -->
 <div id="inviteUserModal" class="mui-dialog" style="display: none;">
@@ -50,28 +43,21 @@ Material UI styling and behavior.
                     <!-- Role Field -->
                     <div class="mui-form-group">
                         <label for="role" class="mui-form-label">Role</label>
-                        <div class="mui-select-container">
-                            <select class="mui-select" id="role" name="role" required>
-                                <option value="">Select a role</option>
-                                <option value="viewer">Viewer</option>
-                                <option value="editor">Editor</option>
-                            </select>
-                            <span class="material-icons mui-select-arrow">keyboard_arrow_down</span>
-                        </div>
+                        {% include 'components/drop-down.html' with dropdown_id="role" placeholder="Select a role" options=role_options selected_value="" %}
                     </div>
                 </form>
             </div>
 
             <!-- Dialog Actions -->
             <div class="mui-dialog-actions">
-                <button type="button" class="cancel-invite-button mui-button-text" onclick="closeInviteUserModal()">
+                <button type="button" class="mui-button-text" onclick="closeInviteUserModal()">
                     Cancel
                 </button>
-                <button type="button" class="btn-primary send-invite-btn" id="inviteUserBtn" onclick="submitInviteUser()">
+                <button type="button" class="modal-primary-btn" id="inviteUserBtn" onclick="submitInviteUser()">
                     <span class="mui-button-content">
-                        <span class="mui-button-text">Send Invitation</span>
+                        <span id="sendInvitationText">Send Invitation</span>
                         <span class="mui-button-loading" style="display: none;">
-                            <span class="mui-spinner mr-10"></span>
+                            <span class="mui-spinner"></span>
                             Sending...
                         </span>
                     </span>
@@ -81,324 +67,6 @@ Material UI styling and behavior.
     </div>
 </div>
 
-<!-- Material UI Dialog Styles -->
-<style>
-/* Material UI Dialog Styles */
-.mui-dialog {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1300;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.send-invite-btn {
-    width: 80%;
-    align-self: center;
-    border: none;
-    cursor: pointer;
-}
-.cancel-invite-button {
-    display: flex;
-    cursor: pointer;
-    border-radius: 12px;
-    background: var(--white-100);
-    padding: 12px;
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
-    border: 1px solid var(--text-950);
-}
-
-.mui-dialog-backdrop {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.5);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-
-.mui-dialog-container {
-    position: relative;
-    z-index: 1;
-    max-width: 500px;
-    width: 90%;
-    max-height: 90vh;
-    margin: 24px;
-}
-
-.mui-dialog-paper {
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 11px 15px -7px rgba(0,0,0,0.2), 0 24px 38px 3px rgba(0,0,0,0.14), 0 9px 46px 8px rgba(0,0,0,0.12);
-    overflow: hidden;
-    transform: scale(0.9);
-    transition: transform 0.3s ease;
-}
-
-.mui-dialog.show .mui-dialog-backdrop {
-    opacity: 1;
-}
-
-.mui-dialog.show .mui-dialog-paper {
-    transform: scale(1);
-}
-
-/* Dialog Header */
-.mui-dialog-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    padding: 24px 24px 0 24px;
-}
-
-.mui-dialog-header-content {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
-.mui-dialog-icon-background {
-    width: 60px;
-    height: 60px;
-    padding: 14px;
-    background: var(--primary-850);
-    border-radius: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.mui-dialog-icon-user {
-    display: flex;
-    width: 32px;
-    height: 32px;
-    padding: 4px 4.333px 4px 4px;
-    justify-content: center;
-    align-items: center;
-    flex-shrink: 0;
-}
-
-.mui-dialog-title {
-    color: var(--text-950);
-    font-family: var(--font-family-primary);
-    font-size: var(--headline-xs-font-size);
-    font-style: normal;
-    font-weight: var(--font-weight-bold);
-    line-height: var(--headline-xs-line-height);
-}
-
-.mui-dialog-description {
-    color: var(--text-500);
-    font-family: var(--font-family-primary);
-    font-size: var(--text-l-font-size);
-    font-style: normal;
-    font-weight: var(--font-weight-regular);
-    line-height: var(--text-l-line-height);
-}
-
-.mui-dialog-close {
-    background: none;
-    border: none;
-    padding: 8px;
-    border-radius: 50%;
-    cursor: pointer;
-    color: #666;
-    transition: background-color 0.2s ease;
-}
-
-.mui-dialog-close:hover {
-    background-color: #f5f5f5;
-}
-
-.mui-dialog-close .material-icons {
-    font-size: 24px;
-}
-
-/* Dialog Content */
-.mui-dialog-content {
-    padding: 24px;
-}
-
-/* Material UI Form Styles */
-.mui-form-group {
-    margin-bottom: 24px;
-}
-
-.mui-form-label {
-    display: block;
-    margin-bottom: 8px;
-    font-size: 14px;
-    font-weight: 500;
-    color: #333;
-}
-
-.mui-form-label::after {
-    content: '*';
-    color: #f44336;
-    margin-left: 2px;
-}
-
-.mui-input-with-icon {
-    position: relative;
-}
-
-.mui-input-icon {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 20px;
-    color: #666;
-    pointer-events: none;
-}
-
-.mui-input-icon-svg {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 20px;
-    height: 20px;
-    color: #666;
-    pointer-events: none;
-}
-
-.mui-text-field {
-    width: 100%;
-    padding: 12px 16px;
-    border: 1px solid #e0e0e0;
-    border-radius: 8px;
-    font-size: 16px;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    background: white;
-}
-
-.mui-input-with-icon .mui-text-field {
-    padding-right: 44px;
-}
-
-.mui-text-field:focus {
-    outline: none;
-    border-color: #4caf50;
-    box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
-}
-
-.mui-textarea {
-    resize: vertical;
-    min-height: 80px;
-    font-family: inherit;
-}
-
-.mui-select-container {
-    position: relative;
-}
-
-.mui-select {
-    width: 100%;
-    padding: 12px 40px 12px 16px;
-    border: 1px solid #e0e0e0;
-    border-radius: 8px;
-    font-size: 16px;
-    background: white;
-    appearance: none;
-    cursor: pointer;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.mui-select:focus {
-    outline: none;
-    border-color: #4caf50;
-    box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
-}
-
-.mui-select-arrow {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 20px;
-    color: #666;
-    pointer-events: none;
-}
-
-/* Dialog Actions */
-.mui-dialog-actions {
-    display: flex;
-    gap: 12px;
-    padding: 0 24px 24px 24px;
-}
-
-.mui-button-contained {
-    border-radius: 12px;
-    background: var(--primary-850);
-    color: white;
-    box-shadow: 0 2px 4px rgba(76, 175, 80, 0.3);
-}
-
-.mui-button-contained:hover {
-    background: linear-gradient(135deg, #45a049, #3d8b40);
-    box-shadow: 0 4px 8px rgba(76, 175, 80, 0.4);
-    transform: translateY(-1px);
-}
-
-.mui-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    transform: none !important;
-}
-
-.mui-button-content {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-}
-
-.mui-spinner {
-    width: 16px;
-    height: 16px;
-    border: 2px solid transparent;
-    border-top: 2px solid currentColor;
-    border-radius: 50%;
-    animation: mui-spin 1s linear infinite;
-}
-
-@keyframes mui-spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-
-/* Responsive */
-@media (max-width: 600px) {
-    .mui-dialog-container {
-        width: 95%;
-        margin: 16px;
-    }
-    
-    .mui-dialog-header,
-    .mui-dialog-content,
-    .mui-dialog-actions {
-        padding-left: 16px;
-        padding-right: 16px;
-    }
-    
-    .mui-dialog-actions {
-        flex-direction: column;
-    }
-    
-    .mui-button {
-        width: 100%;
-    }
-}
-</style>
 
 <!-- Material UI Dialog JavaScript -->
 <script>
@@ -428,12 +96,12 @@ function closeInviteUserModal() {
 function submitInviteUser() {
     const form = document.getElementById('inviteUserForm');
     const submitBtn = document.getElementById('inviteUserBtn');
-    const buttonText = submitBtn.querySelector('.mui-button-text');
+    const buttonText = submitBtn.querySelector('#sendInvitationText');
     const buttonLoading = submitBtn.querySelector('.mui-button-loading');
     
     // Validate form
     const email = document.getElementById('email').value.trim();
-    const role = document.getElementById('role').value;
+    const role = document.querySelector('input[name="role_value"]').value;
     
     if (!email || !role) {
         showToast('Please fill in all required fields.', 'danger');
@@ -528,4 +196,121 @@ if (typeof showToast === 'undefined') {
         }, 5000);
     }
 }
+
+// Dropdown component functionality
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize all dropdowns
+    const dropdowns = document.querySelectorAll('.dropdown-container');
+    
+    dropdowns.forEach(dropdown => {
+        const trigger = dropdown.querySelector('.dropdown-trigger');
+        const menu = dropdown.querySelector('.dropdown-menu');
+        const options = dropdown.querySelectorAll('.dropdown-option');
+        const hiddenInput = dropdown.querySelector('.dropdown-hidden-input');
+        const searchInput = dropdown.querySelector('.dropdown-search-input');
+        const clearBtn = dropdown.querySelector('.dropdown-search-clear');
+        
+        if (!trigger || !menu) return;
+        
+        // Toggle dropdown
+        trigger.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (dropdown.getAttribute('data-disabled') === 'true') return;
+            
+            const isOpen = menu.style.display === 'block';
+            closeAllDropdowns();
+            
+            if (!isOpen) {
+                menu.style.display = 'block';
+                trigger.classList.add('open');
+                menu.classList.add('open');
+                
+                // Focus search input if available
+                if (searchInput) {
+                    setTimeout(() => searchInput.focus(), 100);
+                }
+            }
+        });
+        
+        // Handle option selection
+        options.forEach(option => {
+            option.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (option.classList.contains('disabled')) return;
+                
+                const value = option.getAttribute('data-value');
+                const text = option.getAttribute('data-text');
+                
+                // Update selected option
+                options.forEach(opt => opt.classList.remove('selected'));
+                option.classList.add('selected');
+                
+                // Update trigger display
+                const selectedText = dropdown.querySelector('.dropdown-selected-text');
+                if (selectedText) {
+                    selectedText.textContent = text;
+                }
+                
+                // Update hidden input
+                if (hiddenInput) {
+                    hiddenInput.value = value;
+                }
+                
+                // Close dropdown
+                menu.style.display = 'none';
+                trigger.classList.remove('open');
+                menu.classList.remove('open');
+                
+                // Trigger change event
+                const onChange = dropdown.getAttribute('data-on-change');
+                if (onChange && typeof window[onChange] === 'function') {
+                    window[onChange](value, text);
+                }
+            });
+        });
+        
+        // Handle search
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                const query = this.value.toLowerCase();
+                options.forEach(option => {
+                    const text = option.getAttribute('data-text').toLowerCase();
+                    if (text.includes(query)) {
+                        option.style.display = 'flex';
+                    } else {
+                        option.style.display = 'none';
+                    }
+                });
+            });
+        }
+        
+        // Clear search
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function() {
+                searchInput.value = '';
+                options.forEach(option => {
+                    option.style.display = 'flex';
+                });
+                searchInput.focus();
+            });
+        }
+    });
+    
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', function() {
+        closeAllDropdowns();
+    });
+    
+    function closeAllDropdowns() {
+        dropdowns.forEach(dropdown => {
+            const trigger = dropdown.querySelector('.dropdown-trigger');
+            const menu = dropdown.querySelector('.dropdown-menu');
+            if (trigger && menu) {
+                menu.style.display = 'none';
+                trigger.classList.remove('open');
+                menu.classList.remove('open');
+            }
+        });
+    }
+});
 </script>

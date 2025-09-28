@@ -256,6 +256,16 @@ def actual_dashboard_view(request):
         # Current organization (active profile)
         current_organization = str(user_business_profile.id)
 
+        # Prepare role options for dropdown component
+        role_options = []
+        for role, name in UserBusinessProfile.UserRole.choices:
+            if role != UserBusinessProfile.UserRole.ADMIN:
+                role_options.append({
+                    'value': role,
+                    'text': name,
+                    'icon': 'person' if role == 'viewer' else 'edit'
+                })
+
         context = {
             'user': request.user,
             'user_business_profile': user_business_profile,
@@ -275,6 +285,7 @@ def actual_dashboard_view(request):
             'storage_data': storage_data,
             'organization_options': organization_options,
             'current_organization': current_organization,
+            'role_options': role_options,
         }
     except Exception as e:
         # Log the error
