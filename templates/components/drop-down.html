@@ -51,11 +51,7 @@ Option object structure:
         
         <div class="dropdown-trigger-content">
             {% if header_icon %}
-                {% if header_icon == 'organization' %}
-                    <img src="{% static 'assets/images/new-icons/organization.svg' %}" alt="Organization" class="dropdown-header-icon custom-icon">
-                {% else %}
                     <span class="material-icons dropdown-header-icon">{{ header_icon }}</span>
-                {% endif %}
             {% endif %}
             
             <div class="dropdown-selected-content">

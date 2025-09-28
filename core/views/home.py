@@ -243,9 +243,14 @@ def actual_dashboard_view(request):
         # Create organization options for dropdown
         organization_options = []
         for profile in user_business_profiles_for_switcher:
+            # Get organization type display name
+            org_type = profile.business_profile.user_profile_type
+            org_type_display = 'Investor' if org_type == 'investor' else 'Startup'
+            
             organization_options.append({
                 'value': str(profile.id),
-                'text': profile.business_profile.company_name
+                'text': profile.business_profile.company_name,
+                'type': org_type_display
             })
         
         # Current organization (active profile)
