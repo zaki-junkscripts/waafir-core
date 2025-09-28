@@ -210,7 +210,9 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    padding: 24px 24px 0 24px;
+    margin: 24px 24px 0 24px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--text-light-975);
 }
 
 .mui-dialog-header-content {
@@ -244,7 +246,7 @@
 .mui-dialog-title {
     color: var(--text-950);
     font-family: var(--font-family-primary);
-    font-size: var(--headline-xs-font-size);
+    font-size: var(--headline-xs-font-size-large);
     font-style: normal;
     font-weight: var(--font-weight-bold);
     line-height: var(--headline-xs-line-height);
@@ -257,6 +259,7 @@
     font-style: normal;
     font-weight: var(--font-weight-regular);
     line-height: var(--text-l-line-height);
+    margin-bottom: 24px;
 }
 
 .mui-dialog-close {
@@ -279,9 +282,11 @@
 
 /* Dialog Content */
 .mui-dialog-content {
-    padding: 24px;
+    margin: 24px;
     max-height: 60vh;
     overflow-y: auto;
+    border-bottom: 1px solid var(--text-light-975);
+    padding-bottom: 24px;
 }
 
 /* Material UI Form Styles */
