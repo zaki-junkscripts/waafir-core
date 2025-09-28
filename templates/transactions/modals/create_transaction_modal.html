@@ -150,10 +150,16 @@
 }
 
 .create-transaction-btn {
-    width: 95%;
-    align-self: center;
+    width: 100%;
+    justify-content: center;
     border: none;
     cursor: pointer;
+    border-radius: 12px;
+    padding: 12px 24px;
+    color: var(--white-100);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xl-font-size);
+    font-weight: var(--font-weight-regular);
 }
 
 .cancel-transaction-button {
@@ -161,11 +167,16 @@
     cursor: pointer;
     border-radius: 12px;
     background: var(--white-100);
-    padding: 12px;
+    padding: 12px 24px;
     justify-content: center;
     align-items: center;
     gap: 8px;
     border: 1px solid var(--text-950);
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xl-font-size);
+    font-weight: var(--font-weight-regular);
+    transition: all 0.2s ease;
 }
 
 .mui-dialog-backdrop {

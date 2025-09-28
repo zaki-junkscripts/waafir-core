@@ -182,13 +182,13 @@
     <!-- Summary Charts Section -->
     <div class="stats-grid">
         <!-- Total Active Transactions Card -->
-        {% include 'components/charts-card.html' with card_title="Total Active Transactions" card_value=active_transactions_count chart_id="active-transactions-chart" update_date=current_date icon_name="wallet" %}
+        {% include 'components/charts-card.html' with card_title="Total Active Transactions" card_value=active_transactions_count card_value_tooltip="Number of currently active transactions" chart_id="active-transactions-chart" update_date=current_date icon_name="wallet" %}
 
         <!-- Total Transaction Values Card -->
-        {% include 'components/charts-card.html' with card_title="Total Transaction Values" card_value="See Chart" chart_id="transaction-values-chart" update_date=current_date icon_name="money-bag-fill" %}
+        {% include 'components/charts-card.html' with card_title="Total Transaction Values" card_value=total_transaction_value card_value_tooltip="Primary currency total (USD preferred if available). Shows largest currency total." chart_id="transaction-values-chart" update_date=current_date icon_name="money-bag-fill" %}
 
         <!-- Upcoming Closings Card -->
-        {% include 'components/charts-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count chart_id="upcoming-closings-chart" update_date=current_date icon_name="wallet-check" %}
+        {% include 'components/charts-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count card_value_tooltip="Number of transactions closing in the next 30 days" chart_id="upcoming-closings-chart" update_date=current_date icon_name="wallet-check" %}
     </div>
 </div>
 

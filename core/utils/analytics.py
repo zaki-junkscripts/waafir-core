@@ -7,6 +7,53 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+def format_large_number(number):
+    """
+    Format large numbers in a readable format (e.g., 67914870969.00 -> 67.9B)
+    
+    Args:
+        number: The number to format (int or float)
+    
+    Returns:
+        str: Formatted number string
+    """
+    if number is None or number == 0:
+        return "0"
+    
+    # Convert to float for easier handling
+    num = float(number)
+    
+    # Handle negative numbers
+    is_negative = num < 0
+    if is_negative:
+        num = abs(num)
+    
+    # Format based on magnitude
+    if num >= 1_000_000_000_000:  # Trillions
+        formatted = f"{num / 1_000_000_000_000:.1f}T"
+    elif num >= 1_000_000_000:    # Billions
+        formatted = f"{num / 1_000_000_000:.1f}B"
+    elif num >= 1_000_000:        # Millions
+        formatted = f"{num / 1_000_000:.1f}M"
+    elif num >= 1_000:            # Thousands
+        formatted = f"{num / 1_000:.1f}K"
+    else:
+        # For numbers less than 1000, show with appropriate decimal places
+        if num >= 1:
+            formatted = f"{num:.1f}"
+        else:
+            formatted = f"{num:.2f}"
+    
+    # Remove unnecessary .0 from whole numbers
+    if formatted.endswith('.0'):
+        formatted = formatted[:-2]
+    
+    # Add negative sign back if needed
+    if is_negative:
+        formatted = f"-{formatted}"
+    
+    return formatted
+
 def get_monthly_transaction_analytics(user, months=12):
     """
     Get comprehensive monthly analytics for transactions

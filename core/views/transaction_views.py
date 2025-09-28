@@ -191,11 +191,33 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         user = self.request.user
         
         # Import analytics utilities
-        from core.utils.analytics import get_monthly_transaction_analytics, get_transaction_analytics_summary
+        from core.utils.analytics import get_monthly_transaction_analytics, get_transaction_analytics_summary, format_large_number
         
         # Get current summary statistics
         summary_data = get_transaction_analytics_summary(user)
         context.update(summary_data)
+        
+        # Calculate total transaction value from all currencies and format it
+        transaction_values_by_currency = summary_data.get('transaction_values_by_currency', {})
+        
+        # For now, we'll show a breakdown instead of a misleading total
+        # This avoids the issue of summing different currencies without conversion
+        if transaction_values_by_currency:
+            # Show the primary currency total (USD first, then others)
+            if 'USD' in transaction_values_by_currency:
+                primary_value = transaction_values_by_currency['USD']
+                primary_currency = 'USD'
+            else:
+                # Get the first available currency
+                primary_currency = list(transaction_values_by_currency.keys())[0]
+                primary_value = transaction_values_by_currency[primary_currency]
+            
+            context['total_transaction_value'] = f"{format_large_number(primary_value)} {primary_currency}"
+            context['has_multiple_currencies'] = len(transaction_values_by_currency) > 1
+            context['transaction_values_by_currency'] = transaction_values_by_currency
+        else:
+            context['total_transaction_value'] = "0"
+            context['has_multiple_currencies'] = False
         
         # Get monthly analytics data for charts
         monthly_analytics = get_monthly_transaction_analytics(user, months=12)
