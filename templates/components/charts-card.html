@@ -25,16 +25,16 @@ Usage:
             {% endif %}
             <h3 class="chart-card-title">{{ card_title|default:"Chart" }}</h3>
         </div>
-        <div class="chart-card-menu-btn">
+        <!-- <div class="chart-card-menu-btn">
             <a href="#" class="chart-menu-btn" onclick="">
                 <img src="{% static 'assets/images/new-icons/direction-down.svg' %}" alt="more" class="chart-icon">
             </a>
-        </div>
+        </div> -->
     </div>
 
     {% if card_value %}
     <div class="chart-card-value">
-        <span class="chart-value-main">{{ card_value }}</span>
+        <span class="chart-value-main" {% if card_value_tooltip %}title="{{ card_value_tooltip }}"{% endif %}>{{ card_value }}</span>
         {% if card_value_subtitle %}
         <span class="chart-value-subtitle">{{ card_value_subtitle }}</span>
         {% endif %}
@@ -55,8 +55,9 @@ Usage:
     </div>
 
     {% if update_date %}
+    <div class="divider"></div>
     <div class="chart-card-footer">
-        <span class="chart-update-text">Update: {{ update_date }}</span>
+        <span class="text-xs">Update: {{ update_date }}</span>
         {% if data_source %}
         <span class="chart-data-source">{{ data_source }}</span>
         {% endif %}
@@ -82,18 +83,14 @@ Usage:
     min-width: 0;
     box-sizing: border-box;
     overflow: hidden;
-}
-
-.chart-card:hover {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-    transform: translateY(-2px);
+    height: 100%;
+    min-height: 400px;
 }
 
 .chart-card-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    margin-bottom: 16px;
     width: 100%;
 }
 
@@ -184,16 +181,13 @@ Usage:
     opacity: 0.7;
 }
 
-.chart-card-value {
-    margin-bottom: 24px;
-}
-
 .chart-value-main {
     font-family: var(--font-family-primary);
     font-size: var(--headline-l-font-size, 36px);
     font-weight: 700;
     color: var(--text-950, #121415);
     line-height: 1.2;
+    cursor: pointer;
 }
 
 .chart-value-subtitle {
@@ -204,15 +198,12 @@ Usage:
     margin-top: 4px;
 }
 
-.chart-card-content {
-    margin-bottom: 16px;
-}
-
 .chart-container {
     position: relative;
     width: 100%;
     max-width: 100%;
-    min-height: 300px;
+    min-height: 200px;
+    flex-grow: 1;
     border-radius: 8px;
     overflow: hidden;
     box-sizing: border-box;
@@ -223,7 +214,7 @@ Usage:
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 300px;
+    height: 200px;
     color: var(--text-400, #9ca3af);
     gap: 12px;
 }
@@ -246,7 +237,7 @@ Usage:
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 300px;
+    height: 200px;
     background: var(--text-light-990, #f9fafb);
     border: 2px dashed var(--text-light-900, #d1d5db);
     border-radius: 8px;
@@ -274,8 +265,13 @@ Usage:
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-top: 16px;
-    border-top: 1px solid var(--text-light-975, #f0f0f0);
+    width: 100%;
+}
+
+.divider {
+    width: 100%;
+    height: 1px;
+    background: var(--text-light-975, #f5f5f5);
 }
 
 .chart-update-text {
@@ -294,6 +290,7 @@ Usage:
 @media (max-width: 768px) {
     .chart-card {
         padding: 16px;
+        min-height: 350px;
     }
     
     .chart-card-header {
@@ -311,15 +308,15 @@ Usage:
     }
     
     .chart-container {
-        min-height: 250px;
+        min-height: 180px;
     }
     
     .chart-placeholder {
-        height: 250px;
+        height: 180px;
     }
     
     .chart-loading {
-        height: 250px;
+        height: 180px;
     }
     
     .chart-card-footer {
@@ -332,6 +329,7 @@ Usage:
 @media (max-width: 480px) {
     .chart-card {
         padding: 12px;
+        min-height: 320px;
     }
     
     .chart-card-icon {
@@ -349,12 +347,12 @@ Usage:
     }
     
     .chart-container {
-        min-height: 200px;
+        min-height: 160px;
     }
     
     .chart-placeholder,
     .chart-loading {
-        height: 200px;
+        height: 160px;
     }
 }
 
@@ -394,6 +392,10 @@ Usage:
 
 .chart-card .js-plotly-plot {
     width: 100% !important;
+}
+
+.chart-card .js-plotly-plot .svg-container {
+    width: 490px !important;
 }
 
 /* Custom scrollbar for chart overflow */

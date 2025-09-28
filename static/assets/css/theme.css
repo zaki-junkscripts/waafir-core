@@ -21,7 +21,7 @@
 
   /* Secondary Colors - Orange/Brown Gradient */
   --secondary-25: #FEF7EC;
-  --secondary-50: #FDFDF9;
+  --secondary-50: #FCEED9;
   --secondary-100: #FBE6C4;
   --secondary-150: #FADEB3;
   --secondary-200: #FBD5A0;
@@ -134,10 +134,13 @@
   --black-16: rgba(24, 24, 24, 0.16);
   --black-8: rgba(24, 24, 24, 0.08);
 
+  --cerise-pink-50: #FBD8E4;
+  --cerise-pink-950: #971641;
+  
   /* Semantic Color Aliases for Common Use Cases */
   --color-primary: var(--primary-500);
   --color-primary-light: var(--primary-300);
-  --color-primary-dark: var(--primary-700);
+  --color-primary-dark: var(--primary-850);
   --color-primary-hover: var(--primary-600);
   --color-primary-active: var(--primary-800);
 
@@ -394,8 +397,8 @@
 
 /* Button Color Variants */
 .btn-primary {
-  background-color: var(--color-primary);
-  border-color: var(--color-primary);
+  background-color: var(--color-primary-dark);
+  border-color: var(--color-primary-dark);
   color: var(--color-white);
 }
 
@@ -503,4 +506,25 @@
 .btn-blue:hover {
   background-color: var(--color-blue-hover);
   border-color: var(--color-blue-hover);
+}
+
+/* Currency Display Styles */
+.currency-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0;
+}
+
+.currency-superscript {
+  font-size: 0.7em;
+  color: var(--text-400);
+  line-height: 1;
+  margin-right: 2px;
+  vertical-align: top;
+}
+
+.amount-main {
+  font-size: 1em;
+  color: var(--text-600);
+  line-height: 1;
 }

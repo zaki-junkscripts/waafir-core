@@ -1,243 +1,1682 @@
-{% extends 'base.html' %}
+{% extends 'base_material.html' %}
 {% load static %}
 {% load humanize %}
-
-{% block title %}Transaction Dashboard{% endblock %}
-
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/transactions.css' %}">
-<style>
-    .currency-values-container {
-        max-height: 120px;
-        overflow-y: auto;
-        padding-right: 8px;
-        margin-top: 10px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar {
-        width: 4px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar-track {
-        background: #f1f1f1;
-        border-radius: 10px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar-thumb {
-        background: #ddd;
-        border-radius: 10px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar-thumb:hover {
-        background: #ccc;
-    }
-    
-    .currency-code {
-        font-size: 16px;
-        color: #444;
-        min-width: 45px;
-        font-weight: 500;
-    }
-    
-    .currency-amount {
-        font-size: 17px;
-        font-weight: 600;
-    }
-    
-    .currency-row {
-        padding: 8px 0;
-        border-bottom: 1px solid rgba(0,0,0,0.05);
-    }
-    
-    .currency-row:last-child {
-        border-bottom: none;
-        padding-bottom: 0;
-    }
-    
-    .currency-row:first-child {
-        padding-top: 0;
-    }
-    
-    .card {
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-    
-    .card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
-    }
-</style>
-{% endblock %}
-
+{% load custom_filters %}
+{% block title %}Transactions - WAAFIR{% endblock %}
 {% block content %}
-<div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
-    <div class="breadcrumb-title pe-3 fw-semibold">Transactions</div>
-    <div class="ps-3">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-0 p-0">
-                <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none"><i class="bx bx-home-alt"></i></a></li>
-                <li class="breadcrumb-item active" aria-current="page">Transaction Dashboard</li>
-            </ol>
-        </nav>
-    </div>
-    <div class="ms-auto">
-        <div class="btn-group">
-            <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-flex align-items-center gap-2">
-                <i class="bx bx-plus"></i> Create Transaction
-            </a>
-        </div>
-    </div>
-</div>
-
-<div class="row">
-    <!-- Transaction Summary Cards -->
-    <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-briefcase text-primary me-2 fs-4"></i>
-                        <h6 class="card-subtitle text-muted mb-0">Total Active Transactions</h6>
-                    </div>
-                    <h3 class="fw-bold text-primary mb-0">{{ active_transactions_count }}</h3>
-                </div>
+<!-- CSRF Token for AJAX requests -->
+{% csrf_token %}
+<div class="dashboard-page-content">
+    <!-- Page Header Section -->
+    <div class="page-header-section">
+        <div class="page-header-content">
+            <div class="page-title-section">
+                <h1 class="headline-l page-title">Transactions</h1>
+                <p class="page-description">Here's an overview of your transactions, where you can track activity, commitments and upcoming events.</p>
             </div>
-        </div>
-    </div>
-    
-    <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-line-chart text-success me-2 fs-4"></i>
-                        <h6 class="card-subtitle text-muted mb-0">Total Transaction Values</h6>
-                    </div>
-                    {% if transaction_values_by_currency %}
-                        <div class="currency-values-container">
-                            {% for currency, amount in transaction_values_by_currency.items %}
-                                <div class="d-flex justify-content-between align-items-center currency-row">
-                                    <span class="currency-code fw-medium">{{ currency }}</span>
-                                    <span class="currency-amount fw-bold text-success">{{ amount|floatformat:2|intcomma }}</span>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <h5 class="mb-0 fw-bold">No transactions</h5>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-calendar-check text-warning me-2 fs-4"></i>
-                        <h6 class="card-subtitle text-muted mb-0">Upcoming Closings</h6>
-                    </div>
-                    <h3 class="fw-bold text-warning mb-0">{{ upcoming_closings_count }}</h3>
-                </div>
+            <div class="page-header-actions">
+                <button type="button" onclick="openCreateTransactionModal()" class="btn-primary">
+                    <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="btn-icon">
+                    Create Transaction
+                </button>
             </div>
         </div>
     </div>
 
-    <!-- Recent Transactions -->
-    <div class="col-12 col-lg-8 mb-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                <div class="d-flex align-items-center justify-content-between">
-                    <h5 class="mb-0 fw-semibold">Recent Transactions</h5>
-                    <a href="{% url 'transaction-list' %}" class="btn btn-link text-decoration-none">View All</a>
+    <!-- Transaction Filters Section -->
+    <div class="transactions-section">
+        <div class="section-header">
+            <div class="section-title">
+                <div class="section-title-icon">
+                    <img src="{% static 'assets/images/new-icons/wallet-arrow-down.svg' %}" alt="transactions" class="chart-icon">
+                </div>
+                <h3 class="section-title-text">All Transactions</h3>
+            </div>
+            <div class="section-controls">
+                <div class="filter-form">
+                    <!-- Status Filter Dropdown -->
+                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" size="medium" fixed_value="Status: " %}
+                    
+                    <!-- Search Input -->
+                    {% include 'components/form/input-icon.html' with id="transactionSearchInput" name="search" placeholder="Search transaction" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
                 </div>
             </div>
-            <div class="card-body">
-                {% if recent_transactions %}
-                <div class="table-responsive">
-                    <table class="table align-middle">
+        </div>
+
+        <div class="transactions-content">
+            <!-- Transaction Type Filters -->
+            <div class="transaction-type-filters">
+                <button class="filter-btn active" data-type="all">All</button>
+                <button class="filter-btn" data-type="equity">Equity</button>
+                <button class="filter-btn" data-type="convertible-debt">Convertible Debt</button>
+                <button class="filter-btn" data-type="venture-debt">Venture Debt</button>
+                <button class="filter-btn" data-type="senior-debt">Senior Debt</button>
+                <button class="filter-btn" data-type="others">Others</button>
+            </div>
+            <!-- Loading Spinner -->
+            <div id="transactionsLoadingSpinner" class="loading-spinner-container" style="display: none; min-height: 200px;">
+                {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center' %}
+            </div>
+            
+            <!-- Transactions Table -->
+            <div class="transactions-table-container" id="transactionsTableContainer" style="display: none;">
+                {% if transactions %}
+                <div class="transactions-table-wrapper">
+                    <table class="transactions-table" id="transactionsTable">
                         <thead>
-                            <tr class="bg-light">
-                                <th class="py-3 text-dark">Startup</th>
-                                <th class="py-3 text-dark">Type</th>
-                                <th class="py-3 text-dark">Amount</th>
-                                <th class="py-3 text-dark">Status</th>
+                            <tr class="table-header-row">
+                                <th class="table-header">Type</th>
+                                <th class="table-header">Target Amount</th>
+                                <th class="table-header">Commitment Amount</th>
+                                <th class="table-header">Creation Date</th>
+                                <th class="table-header">Closing Date</th>
+                                <th class="table-header">Status</th>
+                                <th class="table-header">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for transaction in recent_transactions %}
-                            <tr>
-                                <td>
-                                    <a href="{% url 'transaction-detail' transaction.id %}" class="text-decoration-none">
-                                        {{ transaction.startup.company_name }}
-                                    </a>
-                                </td>
-                                <td>
-                                    <span class="badge transaction-type-badge">
+                            {% for transaction in transactions %}
+                            <tr class="table-row">
+                                <td class="table-cell">
+                                    <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
                                         {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
                                             {{ transaction.custom_transaction_type }}
-                                        {% else %}
+                                        {% elif transaction.transaction_type %}
                                             {{ transaction.get_transaction_type_display }}
+                                        {% else %}
+                                            Unknown Type
                                         {% endif %}
                                     </span>
                                 </td>
-                                <td>{{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}</td>
-                                <td>
-                                    <span class="badge status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% elif transaction.status == 'COMPLETED' %}status-completed{% else %}status-closed{% endif %}">
-                                        {{ transaction.get_status_display }}
+                                <td class="table-cell">
+                                    <span class="amount-text">
+                                        <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{% if transaction.target_size %}{{ transaction.target_size|floatformat:2|intcomma }}{% else %}0.00{% endif %}</p>
                                     </span>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="amount-text">
+                                        <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{% if transaction.total_commitment_size %}{{ transaction.total_commitment_size|floatformat:2|intcomma }}{% else %}0.00{% endif %}</p>
+                                    </span>
+                                </td>
+                                <td class="table-cell date-text">{{ transaction.created_at|date:"M d, Y" }}</td>
+                                <td class="table-cell date-text">{{ transaction.target_closing_date|date:"M d, Y" }}</td>
+                                <td class="table-cell">
+                                    <span class="status-badge status-{{ transaction.status|lower|default:'unknown' }}">
+                                        {% if transaction.status %}
+                                            {{ transaction.get_status_display }}
+                                        {% else %}
+                                            Unknown Status
+                                        {% endif %}
+                                    </span>
+                                </td>
+                                <td class="table-cell actions-cell">
+                                    <div class="action-buttons">
+                                        {% if transaction.status != 'COMPLETED' %}
+                                        <button type="button" 
+                                                class="action-btn edit-btn" 
+                                                onclick="openEditTransactionModal({{ transaction.id }})"
+                                                title="Edit transaction">
+                                            <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
+                                        </button>
+                                        {% else %}
+                                        <span class="action-btn edit-btn disabled" 
+                                              title="Cannot edit completed transaction">
+                                            <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
+                                        </span>
+                                        {% endif %}
+                                        {% if transaction.status == 'ACTIVE' %}
+                                        <button type="button" 
+                                                class="action-btn archive-btn" 
+                                                onclick="openArchiveTransactionModal({{ transaction.id }})"
+                                                title="Archive transaction">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="archive" class="action-icon">
+                                        </button>
+                                        {% elif transaction.status == 'ARCHIVED' %}
+                                        <button type="button" 
+                                                class="action-btn activate-btn" 
+                                                title="Activate transaction"
+                                                onclick="openUnarchiveTransactionModal({{ transaction.id }})">
+                                            <img src="{% static 'assets/images/new-icons/archive-blue.svg' %}" alt="activate" class="action-icon">
+                                        </button>
+                                        {% elif transaction.status == 'COMPLETED' %}
+                                        <span class="action-btn lock-btn disabled" 
+                                              title="Transaction completed - No actions available">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="locked" class="action-icon">
+                                        </span>
+                                        {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-                {% else %}
-                <div class="text-center py-5">
-                    <div class="mb-4">
-                        <div class="empty-state-icon">
-                            <i class="bi bi-file-earmark-text"></i>
-                        </div>
-                    </div>
-                    <h5 class="fw-semibold mb-2">No transactions found</h5>
-                    <p class="text-muted mb-4">Create your first transaction to get started!</p>
-                    <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-inline-flex align-items-center gap-2">
-                        <i class="bx bx-plus"></i> Create Transaction
-                    </a>
-                </div>
+                
+                <!-- Pagination Component -->
+                {% if pagination %}
+                {% include 'components/pagination.html' with pagination=pagination pagination_id='transactionsPagination' load_function='loadTransactions' %}
                 {% endif %}
+                {% endif %}
+            </div>
+            
+            <!-- Pagination Container for AJAX (outside table container) -->
+            <div id="transactionsPagination"></div>
+            
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState" style="display: block;">
+                <div class="empty-icon">
+                    <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No transactions" class="empty-illustration">
+                </div>
+                <div class="empty-state-content">
+                    <h4 class="empty-state-title">No transactions found</h4>
+                    <p class="empty-state-subtitle">Create your first transaction to get started!</p>
+                </div>
+                <button type="button" onclick="openCreateTransactionModal()" class="btn-primary">
+                    <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="btn-icon">
+                    Create Transaction
+                </button>
             </div>
         </div>
     </div>
 
-    <!-- Transaction Types Distribution -->
-    <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                <h5 class="mb-0 fw-semibold">Transaction Types</h5>
-            </div>
-            <div class="card-body">
-                {% if transaction_types %}
-                <div class="list-group list-group-flush">
-                    {% for type, count in transaction_types.items %}
-                    <div class="list-group-item border-0 d-flex align-items-center justify-content-between px-0">
-                        <div class="d-flex align-items-center">
-                            <span class="badge transaction-type-badge me-2">
-                                {{ type }}
-                            </span>
-                        </div>
-                        <span class="badge bg-light text-dark">{{ count }}</span>
-                    </div>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div class="text-center py-4">
-                    <p class="text-muted mb-0">No transaction data available</p>
-                </div>
-                {% endif %}
-            </div>
-        </div>
+    <!-- Summary Charts Section -->
+    <div class="stats-grid">
+        <!-- Total Active Transactions Card -->
+        {% include 'components/charts-card.html' with card_title="Total Active Transactions" card_value=active_transactions_count card_value_tooltip="Number of currently active transactions" chart_id="active-transactions-chart" update_date=current_date icon_name="wallet" %}
+
+        <!-- Total Transaction Values Card -->
+        {% include 'components/charts-card.html' with card_title="Total Transaction Values" card_value=total_transaction_value card_value_tooltip="Primary currency total (USD preferred if available). Shows largest currency total." chart_id="transaction-values-chart" update_date=current_date icon_name="money-bag-fill" %}
+
+        <!-- Upcoming Closings Card -->
+        {% include 'components/charts-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count card_value_tooltip="Number of transactions closing in the next 30 days" chart_id="upcoming-closings-chart" update_date=current_date icon_name="wallet-check" %}
     </div>
 </div>
+
 {% endblock %} 
+
+{% block extra_head %}
+<!-- Plotly.js for charts -->
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<!-- Chart Card Component JavaScript -->
+<script src="{% static 'js/chart-card-component.js' %}"></script>
+<!-- Pagination Utilities -->
+<script src="{% static 'js/pagination-utils.js' %}"></script>
+<style>
+    /* Transaction Dashboard Specific Styles */
+    * {
+        box-sizing: border-box;
+    }
+
+    .dashboard-page-content {
+        padding: 24px;
+        min-height: 100vh;
+    }
+
+    /* Page Header Styles */
+    .page-header-section {
+        width: 100%;
+    }
+
+    .page-header-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 24px;
+        align-self: stretch;
+    }
+
+    .page-title-section {
+        flex: 1;
+        min-width: 300px;
+    }
+
+    .page-title {
+        font-weight: 700;
+        color: var(--text-950, #121415);
+    }
+
+    .page-description {
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-weight: 400;
+        color: var(--text-500);
+        margin: 0;
+        line-height: 24px;
+    }
+
+    .page-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    /* Button Styles */
+    .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 24px;
+        border-radius: 12px;
+        color: var(--text-light-25, #ffffff);
+        border: none;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-weight: var(--text-l-font-weight);
+        line-height: 24px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .btn-primary:hover {
+        background: var(--primary-800);
+        transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 6px rgba(48, 183, 149, 0.3);
+    }
+
+    .transactions-content {
+        gap: 16px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .btn-icon {
+        width: 20px;
+        height: 20px;
+    }
+
+    /* Transactions Section Styles */
+    .transactions-section {
+        width: 100%;
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 24px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--text-light-975, #f5f5f5);
+    }
+
+    .section-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .section-title-icon {
+        display: flex;
+        padding: 10px;
+        flex-direction: column;
+        gap: 10px;
+        border-radius: 8px;
+        background: var(--primary-850, #e6f7ed);
+    }
+
+    .section-title-text {
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size, 18px);
+        font-weight: 600;
+        color: var(--text-950, #121415);
+        margin: 0;
+        line-height: 1.4;
+    }
+
+    .section-controls {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .filter-form {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    /* Transaction Type Filters */
+    .transaction-type-filters {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .filter-btn {
+        padding: 8px 16px;
+        border-radius: 50px;
+        background: var(--text-light-400);
+        color: var(--text-500);
+        border: none;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size, 14px);
+        font-weight: var(--text-s-font-weight);
+        line-height: 1.2;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        white-space: nowrap;
+    }
+
+    .filter-btn:hover {
+        background: var(--text-light-975, #f9fafb);
+        border-color: var(--text-light-900, #d1d5db);
+        color: var(--text-700, #374151);
+    }
+
+    .filter-btn.active {
+        background: var(--primary-850);
+        border-color: var(--primary-850);
+        color: var(--text-light-25);
+    }
+
+    .filter-btn.active:hover {
+        background: var(--primary-800);
+        border-color: var(--primary-800);
+    }
+
+    /* Loading Spinner Styles */
+    .loading-spinner-container {
+        display: none;
+        justify-content: center;
+        align-items: center;
+        min-height: 200px;
+    }
+
+    .loading-spinner-container.show {
+        display: flex !important;
+    }
+
+    /* Empty State Styles */
+    .empty-state {
+        text-align: center;
+        padding: 80px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .empty-icon {
+        margin-bottom: 32px;
+    }
+
+    .empty-illustration {
+        position: relative;
+        width: 200px;
+        height: 200px;
+        margin: 0 auto;
+    }
+    .empty-state-content {
+        margin-bottom: 32px;
+    }
+
+    .empty-state-title {
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-m-font-size, 24px);
+        font-weight: 700;
+        color: var(--text-950, #121415);
+        margin: 0 0 8px 0;
+        line-height: 1.3;
+    }
+
+    .empty-state-subtitle {
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size, 18px);
+        font-weight: 400;
+        color: var(--text-500, #6b7280);
+        margin: 0;
+        line-height: 1.5;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        width: 100%;
+        overflow: hidden;
+    }
+    
+    /* Transaction Table Styles */
+    .transactions-table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+        border-radius: 12px;
+        min-height: 200px;
+        max-height: 600px;
+        overflow-y: auto;
+    }
+
+    .transactions-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        min-height: auto;
+        height: auto;
+    }
+
+    .table-header-row {
+        display: flex;
+        height: 40px;
+        align-items: center;
+        align-self: stretch;
+        background: var(--text-light-400);
+        border-radius: 8px;
+    }
+
+    .table-header {
+        padding: 16px 20px;
+        text-align: left;
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size);
+        font-weight: 600;
+        line-height: var(--text-s-line-height);
+        display: flex;
+        align-items: center;
+    }
+
+    /* Table column widths - first column larger, rest equal */
+    .transactions-table th:nth-child(1),
+    .transactions-table td:nth-child(1) {
+        flex: 1;
+        min-width: 150px;
+    }
+
+    .transactions-table th:nth-child(2),
+    .transactions-table td:nth-child(2),
+    .transactions-table th:nth-child(3),
+    .transactions-table td:nth-child(3),
+    .transactions-table th:nth-child(4),
+    .transactions-table td:nth-child(4),
+    .transactions-table th:nth-child(5),
+    .transactions-table td:nth-child(5) {
+        flex: 1;
+        min-width: 120px;
+    }
+
+    .transactions-table th:nth-child(6),
+    .transactions-table td:nth-child(6) {
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .table-row {
+        display: flex;
+        height: 72px;
+        align-items: center;
+        align-self: stretch;
+        border-bottom: 1px solid var(--text-light-975);
+        background: var(--white-100);
+        transition: background-color 0.2s ease;
+    }
+
+    .table-row:hover {
+        background: #F8F9FB;
+        cursor: pointer;
+    }
+
+    .table-cell {
+        padding: 16px 20px;
+        vertical-align: middle;
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-m-font-size);
+        line-height: var(--text-m-line-height);
+        display: flex;
+        align-items: center;
+    }
+
+    .startup-cell {
+        min-width: 250px;
+    }
+
+    .startup-info-column {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+    }   
+
+    .startup-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        background: var(--primary-25, #C1E9DF);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .avatar-img {
+        width: 20px;
+        height: 20px;
+        object-fit: cover;
+    }
+
+    .startup-details {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .amount-text .date-text {
+        font-weight: 400;
+        color: var(--text-500);
+        font-size: var(--text-m-font-size);
+        line-height: var(--text-xs-line-height);
+        color: var(--Text-500, #444C51);
+    }
+
+    /* Badge Styles */
+    .type-badge, .status-badge {
+        display: inline-flex;
+        padding: 4px 12px;
+        border-radius: 16px;
+        color: var(--text-950);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-xs-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-xs-line-height);
+        --override-font-weight: 400;
+    }
+
+    /* Type Badge Colors */
+    .type-equity {
+        background: var(--primary-50);
+        color: var(--primary-900);
+    }
+
+    .type-convertible-debt {
+        background: var(--secondary-50);
+        color: var(--secondary-900);
+    }
+
+    .type-venture-debt {
+        background: var(--violet-50);
+        color: var(--violet-800);
+    }
+
+    .type-senior-debt {
+        background: var(--cerise-pink-50);
+        color: var(--cerise-pink-950);
+    }
+
+    .type-other {
+        background: var(--text-light-600);
+        color: var(--text-950);
+    }
+
+    /* Status Badge Colors */
+    .status-active {
+        background: var(--success-25);
+        color: var(--success-800);
+    }
+
+    .status-archived {
+        background: var(--error-25);
+        color: var(--error-800);
+    }
+
+    .status-completed {
+        background: var(--violet-25);
+        color: var(--violet-850);
+    }
+
+    .status-closed {
+        background: #F3F4F6;
+        color: #374151;
+    }
+
+    .status-unknown {
+        background: #F3F4F6;
+        color: #6B7280;
+    }
+
+    /* Action Buttons */
+    .actions-cell {
+        width: 120px;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-start;
+    }
+
+    .action-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 1px solid var(--text-light-975);
+        background: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .action-btn:hover:not(.disabled) {
+        background: var(--secondary-50);
+        border-color: var(--secondary-200);
+    }
+
+    .action-btn.disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .action-icon {
+        width: 16px;
+        height: 16px;
+    }
+
+    .edit-btn:hover:not(.disabled) {
+        background: var(--primary-50);
+        border-color: var(--primary-200);
+    }
+
+    .archive-btn:hover:not(.disabled) {
+        background: var(--error-25);
+        border-color: var(--error-200);
+    }
+
+    .activate-btn:hover:not(.disabled) {
+        background: #E6F7ED;
+        border-color: #0D7E2E;
+    }
+
+    .lock-btn {
+        background: var(--text-light-400);
+        border-color: var(--text-light-600);
+    }
+
+    /* Responsive table column widths */
+    @media (max-width: 1024px) {
+        .stats-grid {
+            gap: 12px;
+        }
+        
+        .page-header-content {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        
+        .page-header-actions {
+            justify-content: flex-start;
+        }
+
+        .transactions-table th:nth-child(1),
+        .transactions-table td:nth-child(1) {
+            flex: 2;
+            min-width: 200px;
+        }
+
+        .transactions-table th:nth-child(2),
+        .transactions-table td:nth-child(2),
+        .transactions-table th:nth-child(3),
+        .transactions-table td:nth-child(3),
+        .transactions-table th:nth-child(4),
+        .transactions-table td:nth-child(4),
+        .transactions-table th:nth-child(5),
+        .transactions-table td:nth-child(5) {
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .transactions-table th:nth-child(6),
+        .transactions-table td:nth-child(6) {
+            flex: 1;
+            min-width: 80px;
+        }
+    }
+    
+    @media (max-width: 900px) {
+        .stats-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        
+        .transaction-type-filters {
+            flex-wrap: wrap;
+        }
+        
+        .filter-form {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .dashboard-page-content {
+            padding: 16px;
+        }
+        
+        .stats-grid {
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        
+        .section-header {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .section-controls {
+            justify-content: space-between;
+        }
+
+        .filter-form {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+
+        .transaction-type-filters {
+            justify-content: center;
+        }
+
+        .page-title {
+            font-size: var(--headline-m-font-size, 24px);
+        }
+
+        .page-description {
+            font-size: var(--text-m-font-size, 16px);
+        }
+
+        .empty-illustration {
+            width: 150px;
+            height: 150px;
+        }
+
+        .transactions-table th:nth-child(1),
+        .transactions-table td:nth-child(1) {
+            flex: 1.5;
+            min-width: 180px;
+        }
+
+        .transactions-table th:nth-child(2),
+        .transactions-table td:nth-child(2),
+        .transactions-table th:nth-child(3),
+        .transactions-table td:nth-child(3),
+        .transactions-table th:nth-child(4),
+        .transactions-table td:nth-child(4),
+        .transactions-table th:nth-child(5),
+        .transactions-table td:nth-child(5) {
+            flex: 1;
+            min-width: 90px;
+        }
+
+        .transactions-table th:nth-child(6),
+        .transactions-table td:nth-child(6) {
+            flex: 1;
+            min-width: 70px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .dashboard-page-content {
+            padding: 12px;
+        }
+        
+        .transactions-section {
+            padding: 16px;
+        }
+        
+        .transaction-type-filters {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        
+        .filter-btn {
+            text-align: center;
+        }
+        
+        .empty-state {
+            padding: 40px 20px;
+        }
+
+        .section-controls {
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Mobile Table Styles */
+        .transactions-table-wrapper {
+            overflow-x: auto;
+            min-height: 180px;
+            max-height: 500px;
+        }
+
+        .table-header, .table-cell {
+            padding: 12px 16px;
+        }
+
+        .startup-cell {
+            min-width: 200px;
+        }
+
+        .startup-avatar {
+            width: 32px;
+            height: 32px;
+        }
+
+        .avatar-img {
+            width: 16px;
+            height: 16px;
+        }
+
+        /* Mobile table column widths */
+        .transactions-table th:nth-child(1),
+        .transactions-table td:nth-child(1) {
+            flex: 1.2;
+            min-width: 150px;
+        }
+
+        .transactions-table th:nth-child(2),
+        .transactions-table td:nth-child(2),
+        .transactions-table th:nth-child(3),
+        .transactions-table td:nth-child(3),
+        .transactions-table th:nth-child(4),
+        .transactions-table td:nth-child(4),
+        .transactions-table th:nth-child(5),
+        .transactions-table td:nth-child(5) {
+            flex: 1;
+            min-width: 80px;
+        }
+
+        .transactions-table th:nth-child(6),
+        .transactions-table td:nth-child(6) {
+            flex: 1;
+            min-width: 60px;
+        }
+    }
+
+    /* Force styles for AJAX-generated tables */
+    .transactions-table-container .transactions-table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        background: white !important;
+    }
+
+    .transactions-table-container .table-header-row {
+        display: flex !important;
+        height: 40px !important;
+        align-items: center !important;
+        background: var(--text-light-400) !important;
+        border-radius: 8px !important;
+    }
+
+    .transactions-table-container .table-header {
+        padding: 16px 20px !important;
+        text-align: left !important;
+        color: var(--text-950) !important;
+        font-family: var(--font-family-primary) !important;
+        font-size: var(--text-s-font-size) !important;
+        font-weight: 600 !important;
+        display: flex !important;
+        align-items: center !important;
+        flex: 1 !important;
+        min-width: 120px !important;
+    }
+
+    .transactions-table-container .table-row {
+        display: flex !important;
+        height: 72px !important;
+        align-items: center !important;
+        border-bottom: 1px solid var(--text-light-975) !important;
+        background: var(--white-100) !important;
+        transition: background-color 0.2s ease !important;
+    }
+
+    .transactions-table-container .table-cell {
+        padding: 16px 20px !important;
+        color: var(--text-950) !important;
+        font-family: var(--font-family-primary) !important;
+        font-size: var(--text-m-font-size) !important;
+        display: flex !important;
+        align-items: center !important;
+        flex: 1 !important;
+        min-width: 120px !important;
+    }
+</style>
+
+<script>
+    // Transaction functionality for landing page
+    let searchTimeout;
+    let currentPage = 1;
+    let isLoading = false;
+    let paginationManager;
+    let currentTransactionType = '{{ transaction_type_filter|default:"all" }}';
+
+    // Chart initialization function
+    function initializeCharts() {
+        // Get analytics data from Django context
+        const monthlyAnalytics = {{ monthly_analytics|safe }};
+        
+        // Active Transactions Chart
+        if (monthlyAnalytics && monthlyAnalytics.active_transactions) {
+            const activeData = monthlyAnalytics.active_transactions;
+            const activeTrace = {
+                x: activeData.labels,
+                y: activeData.data,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: 'Active Transactions',
+                line: { color: '#30b795', width: 3 },
+                marker: { color: '#30b795', size: 6 }
+            };
+            
+            const activeLayout = {
+                title: '',
+                xaxis: { title: 'Month' },
+                yaxis: { title: 'Count' },
+                margin: { t: 20, r: 20, b: 40, l: 40 },
+                showlegend: false,
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                paper_bgcolor: 'rgba(0,0,0,0)'
+            };
+            
+            Plotly.newPlot('active-transactions-chart', [activeTrace], activeLayout, {responsive: true});
+        }
+        
+        // Transaction Values Chart
+        if (monthlyAnalytics && monthlyAnalytics.transaction_values) {
+            const valuesData = monthlyAnalytics.transaction_values;
+            const valuesTrace = {
+                x: valuesData.labels,
+                y: valuesData.data,
+                type: 'bar',
+                name: 'Transaction Values',
+                marker: { color: '#30b795' }
+            };
+            
+            const valuesLayout = {
+                title: '',
+                xaxis: { title: 'Month' },
+                yaxis: { title: 'Value' },
+                margin: { t: 20, r: 20, b: 40, l: 40 },
+                showlegend: false,
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                paper_bgcolor: 'rgba(0,0,0,0)'
+            };
+            
+            Plotly.newPlot('transaction-values-chart', [valuesTrace], valuesLayout, {responsive: true});
+        }
+        
+        // Upcoming Closings Chart
+        if (monthlyAnalytics && monthlyAnalytics.upcoming_closings) {
+            const upcomingData = monthlyAnalytics.upcoming_closings;
+            const upcomingTrace = {
+                x: upcomingData.labels,
+                y: upcomingData.data,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: 'Upcoming Closings',
+                line: { color: '#f59e0b', width: 3 },
+                marker: { color: '#f59e0b', size: 6 }
+            };
+            
+            const upcomingLayout = {
+                title: '',
+                xaxis: { title: 'Month' },
+                yaxis: { title: 'Count' },
+                margin: { t: 20, r: 20, b: 40, l: 40 },
+                showlegend: false,
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                paper_bgcolor: 'rgba(0,0,0,0)'
+            };
+            
+            Plotly.newPlot('upcoming-closings-chart', [upcomingTrace], upcomingLayout, {responsive: true});
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize charts first
+        initializeCharts();
+        
+        const searchInput = document.getElementById('transactionSearchInput');
+        const table = document.getElementById('transactionsTable');
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        const loadingSpinner = document.getElementById('transactionsLoadingSpinner');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const statusDropdown = document.querySelector('[data-dropdown-id="statusFilter"]');
+        
+        // Initialize pagination manager
+        paginationManager = new PaginationManager({
+            containerId: 'transactionsPagination',
+            loadFunction: 'loadTransactions',
+            currentPage: currentPage,
+            searchInputId: 'transactionSearchInput'
+        });
+        
+        // Show table if transactions exist
+        if (table && tableContainer && emptyState) {
+            const hasTransactions = table.querySelector('tbody tr');
+            if (hasTransactions) {
+                tableContainer.style.display = 'block';
+                emptyState.style.display = 'none';
+                // Ensure initial table styling is applied
+                setTimeout(() => {
+                    ensureTableStyling();
+                }, 100);
+                
+                // Also apply the class immediately
+                const initialTableContainer = document.getElementById('transactionsTableContainer');
+                if (initialTableContainer) {
+                    initialTableContainer.classList.add('transactions-table-container');
+                }
+            } else {
+                // If no transactions, show empty state but keep table container ready for AJAX
+                tableContainer.style.display = 'none';
+                emptyState.style.display = 'block';
+            }
+        }
+        
+        // Search functionality with debouncing
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function() {
+                    loadTransactions(1); // Reset to first page when searching
+                }, 500); // Wait 500ms after user stops typing
+            });
+            
+            // Handle Enter key press for immediate search
+            searchInput.addEventListener('keydown', function(event) {
+                if (event.key === 'Enter' || event.keyCode === 13) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearTimeout(searchTimeout);
+                    loadTransactions(1);
+                }
+            });
+        }
+        
+        // Status dropdown functionality
+        if (statusDropdown) {
+            initializeDropdown(statusDropdown);
+            
+            // Listen for dropdown changes
+            statusDropdown.addEventListener('dropdownChange', function(event) {
+                if (isLoading) {
+                    return;
+                }
+                
+                const newStatusFilter = event.detail.value || 'all';
+                console.log('Status filter changed:', newStatusFilter);
+                
+                // Reset to first page when filtering
+                loadTransactions(1);
+            });
+        }
+        
+        // Set initial active filter button based on current transaction type
+        filterButtons.forEach(button => {
+            const filterType = button.getAttribute('data-type');
+            if (filterType === currentTransactionType) {
+                button.classList.add('active');
+            } else {
+                button.classList.remove('active');
+            }
+        });
+        
+        // Filter button functionality
+        filterButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                // Prevent multiple clicks while loading
+                if (isLoading) {
+                    return;
+                }
+                
+                // Remove active class from all buttons
+                filterButtons.forEach(btn => btn.classList.remove('active'));
+                // Add active class to clicked button
+                this.classList.add('active');
+                
+                const filterType = this.getAttribute('data-type');
+                console.log('Filter button clicked:', filterType); // Debug log
+                currentTransactionType = filterType;
+                // Reset to first page when filtering
+                loadTransactions(1);
+            });
+        });
+        
+        
+        // Format transaction amounts with commas
+        const amountElements = document.querySelectorAll('.transaction-amount');
+        amountElements.forEach(function(element) {
+            const text = element.textContent;
+            // Find where the number starts (after the currency symbol)
+            const parts = text.split(' ');
+            if (parts.length >= 2) {
+                const currency = parts[0];
+                const amount = parseFloat(parts[1].replace(/,/g, ''));
+                
+                // Format number with commas
+                const formattedAmount = amount.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                
+                element.textContent = currency + ' ' + formattedAmount;
+            }
+        });
+        
+        // Initialize tooltips
+        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    });
+
+    // Helper function to update transaction row after archive/unarchive
+    function updateTransactionRow(transactionId, newStatus) {
+        const table = document.getElementById('transactionsTable');
+        if (!table) return;
+        
+        const tbody = table.querySelector('tbody');
+        const rows = tbody.querySelectorAll('tr');
+        
+        rows.forEach(row => {
+            // Find the row with the matching transaction ID
+            const editBtn = row.querySelector('.edit-btn[onclick*="' + transactionId + '"]');
+            if (editBtn) {
+                const statusCell = row.querySelector('td:nth-child(6)'); // Status column
+                const actionsCell = row.querySelector('td:nth-child(7)'); // Actions column
+                
+                if (statusCell && actionsCell) {
+                    // Update status badge
+                    const statusBadge = statusCell.querySelector('.status-badge');
+                    if (statusBadge) {
+                        // Remove old status classes
+                        statusBadge.className = 'status-badge';
+                        statusBadge.classList.add('status-' + newStatus.toLowerCase());
+                        
+                        // Update status text
+                        const statusText = newStatus === 'ACTIVE' ? 'Active' : 
+                                         newStatus === 'ARCHIVED' ? 'Archived' : 
+                                         newStatus === 'COMPLETED' ? 'Completed' : 'Unknown';
+                        statusBadge.textContent = statusText;
+                    }
+                    
+                    // Update action buttons
+                    const actionButtons = actionsCell.querySelector('.action-buttons');
+                    if (actionButtons) {
+                        if (newStatus === 'ACTIVE') {
+                            // Show archive button, hide activate button
+                            actionButtons.innerHTML = `
+                                <button type="button" 
+                                        class="action-btn edit-btn" 
+                                        onclick="openEditTransactionModal(${transactionId})"
+                                        title="Edit transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </button>
+                                <button type="button" 
+                                        class="action-btn archive-btn" 
+                                        onclick="openArchiveTransactionModal(${transactionId})"
+                                        title="Archive transaction">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="archive" class="action-icon">
+                                </button>
+                            `;
+                        } else if (newStatus === 'ARCHIVED') {
+                            // Show activate button, hide archive button
+                            actionButtons.innerHTML = `
+                                <button type="button" 
+                                        class="action-btn edit-btn" 
+                                        onclick="openEditTransactionModal(${transactionId})"
+                                        title="Edit transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </button>
+                                <button type="button" 
+                                        class="action-btn activate-btn" 
+                                        title="Activate transaction"
+                                        onclick="openUnarchiveTransactionModal(${transactionId})">
+                                    <img src="/static/assets/images/new-icons/archive-blue.svg" alt="activate" class="action-icon">
+                                </button>
+                            `;
+                        } else if (newStatus === 'COMPLETED') {
+                            // Show disabled buttons for completed transactions
+                            actionButtons.innerHTML = `
+                                <span class="action-btn edit-btn disabled" 
+                                      title="Cannot edit completed transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </span>
+                                <span class="action-btn lock-btn disabled" 
+                                      title="Transaction completed - No actions available">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="locked" class="action-icon">
+                                </span>
+                            `;
+                        }
+                    }
+                }
+                return; // Exit the loop once we find and update the row
+            }
+        });
+    }
+
+    // Helper function to update transaction counts (if needed)
+    function updateTransactionCounts() {
+        // This function can be expanded to update any summary statistics
+        // For now, we'll just refresh the page data if needed
+        // You can add specific count updates here based on your requirements
+        console.log('Transaction counts updated');
+    }
+
+    // Global toast notification function
+    function showToast(message, type = 'success') {
+        // Create toast element
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: ${type === 'success' ? '#4caf50' : type === 'danger' ? '#f44336' : '#2196f3'};
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 9999;
+            font-size: 14px;
+            font-weight: 500;
+            font-family: var(--font-family-primary);
+            max-width: 400px;
+            word-wrap: break-word;
+            opacity: 0;
+            transform: translateX(100%);
+            transition: all 0.3s ease;
+        `;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        // Animate in
+        setTimeout(() => {
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateX(0)';
+        }, 100);
+        
+        // Auto remove after 5 seconds
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(100%)';
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 300);
+        }, 5000);
+    }
+
+    // Function to ensure table styling is applied correctly
+    function ensureTableStyling() {
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const table = document.getElementById('transactionsTable');
+        if (!table || !tableContainer) return;
+        
+        // Add the specific class for AJAX-generated tables
+        tableContainer.classList.add('transactions-table-container');
+        
+        // Ensure all elements have the correct classes
+        table.className = 'transactions-table';
+        
+        const headerRow = table.querySelector('.table-header-row');
+        if (headerRow) headerRow.className = 'table-header-row';
+        
+        const headers = table.querySelectorAll('.table-header');
+        headers.forEach(header => header.className = 'table-header');
+        
+        const rows = table.querySelectorAll('.table-row');
+        rows.forEach(row => row.className = 'table-row');
+        
+        const cells = table.querySelectorAll('.table-cell');
+        cells.forEach(cell => cell.className = 'table-cell');
+        
+        // Force reflow to ensure CSS is applied
+        tableContainer.offsetHeight;
+        table.offsetHeight;
+    }
+
+    // AJAX-based pagination functions
+    function loadTransactions(page = 1) {
+        if (isLoading) {
+            return;
+        }
+        
+        isLoading = true;
+        currentPage = page;
+        paginationManager.toggleLoadingSpinner(true, 'transactionsLoadingSpinner', 'transactionsTableContainer');
+
+        // Build additional params only for transaction type (search and status are handled by pagination manager)
+        const additionalParams = {};
+        
+        // Add transaction type filter (this is not handled by pagination manager)
+        if (currentTransactionType && currentTransactionType !== 'all') {
+            additionalParams.transaction_type = currentTransactionType;
+        }
+        
+        const queryParams = paginationManager.buildQueryParams(page, additionalParams);
+        const url = `/transactions/?${queryParams}`;
+
+        console.log('Loading transactions with URL:', url); // Debug log
+
+        paginationManager.makeRequest(url)
+        .then(data => {
+            console.log('Received transaction data:', data); // Debug log
+            renderTransactionsTable(data);
+            paginationManager.toggleLoadingSpinner(false, 'transactionsLoadingSpinner', 'transactionsTableContainer');
+            isLoading = false;
+        })
+        .catch(error => {
+            console.error('Error loading transactions:', error); // Debug log
+            paginationManager.handleError(error, 'transactionsTableContainer', 'loadTransactions');
+            paginationManager.toggleLoadingSpinner(false, 'transactionsLoadingSpinner', 'transactionsTableContainer');
+            isLoading = false;
+        });
+    }
+
+    function renderTransactionsTable(data) {
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (!tableContainer) {
+            return;
+        }
+
+        const transactions = data.transactions;
+        const pagination = data.pagination;
+
+        // Hide empty state if it exists
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+
+        if (transactions.length === 0) {
+            // Show empty state
+            if (emptyState) {
+                emptyState.style.display = 'block';
+                emptyState.querySelector('h4').textContent = 'No Transactions Found';
+                emptyState.querySelector('p').textContent = 'No transactions match your search criteria.';
+            }
+            tableContainer.style.display = 'none';
+            
+            // Hide pagination when no results
+            const paginationContainer = document.getElementById('transactionsPagination');
+            if (paginationContainer) {
+                paginationContainer.style.display = 'none';
+            }
+            return;
+        }
+
+        // Build table HTML
+        let tableHTML = `
+            <div class="transactions-table-wrapper">
+                <table class="transactions-table" id="transactionsTable">
+                    <thead>
+                        <tr class="table-header-row">
+                            <th class="table-header">Type</th>
+                            <th class="table-header">Target Amount</th>
+                            <th class="table-header">Commitment Amount</th>
+                            <th class="table-header">Creation Date</th>
+                            <th class="table-header">Closing Date</th>
+                            <th class="table-header">Status</th>
+                            <th class="table-header">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+
+        transactions.forEach(transaction => {
+            // Match Django template logic exactly
+            const typeClass = transaction.transaction_type ? 
+                transaction.transaction_type.toLowerCase().replace('_', '-') : 'other';
+            const statusClass = transaction.status ? 
+                transaction.status.toLowerCase() : 'unknown';
+            
+            // Format dates to match Django template format (M d, Y)
+            const formatDate = (dateString) => {
+                if (!dateString) return 'N/A';
+                const date = new Date(dateString);
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                              'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+            };
+            
+            // Format numbers to match Django template (with commas)
+            const formatNumber = (num) => {
+                if (!num) return '0.00';
+                return parseFloat(num).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+            };
+            
+            tableHTML += `
+                <tr class="table-row">
+                    <td class="table-cell">
+                        <span class="type-badge type-${typeClass}">
+                            ${transaction.transaction_type === 'OTHER' && transaction.custom_transaction_type ? 
+                                transaction.custom_transaction_type : 
+                                transaction.transaction_type_display || 'Unknown Type'}
+                        </span>
+                    </td>
+                    <td class="table-cell">
+                        <span class="amount-text">
+                            <p><sup class="currency-superscript">${transaction.currency}</sup>${formatNumber(transaction.target_size)}</p>
+                        </span>
+                    </td>
+                    <td class="table-cell">
+                        <span class="amount-text">
+                            <p><sup class="currency-superscript">${transaction.currency}</sup>${formatNumber(transaction.total_commitment_size)}</p>
+                        </span>
+                    </td>
+                    <td class="table-cell date-text">${formatDate(transaction.created_at)}</td>
+                    <td class="table-cell date-text">${formatDate(transaction.target_closing_date)}</td>
+                    <td class="table-cell">
+                        <span class="status-badge status-${statusClass}">
+                            ${transaction.status_display || 'Unknown Status'}
+                        </span>
+                    </td>
+                    <td class="table-cell actions-cell">
+                        <div class="action-buttons">
+                            ${transaction.status !== 'COMPLETED' ? 
+                                `<button type="button" class="action-btn edit-btn" onclick="openEditTransactionModal(${transaction.id})" title="Edit transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </button>` :
+                                `<span class="action-btn edit-btn disabled" title="Cannot edit completed transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </span>`
+                            }
+                            ${transaction.status === 'ACTIVE' ? 
+                                `<button type="button" class="action-btn archive-btn" onclick="openArchiveTransactionModal(${transaction.id})" title="Archive transaction">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="archive" class="action-icon">
+                                </button>` :
+                                transaction.status === 'ARCHIVED' ?
+                                `<button type="button" class="action-btn activate-btn" title="Activate transaction" onclick="openUnarchiveTransactionModal(${transaction.id})">
+                                    <img src="/static/assets/images/new-icons/archive-blue.svg" alt="activate" class="action-icon">
+                                </button>` :
+                                transaction.status === 'COMPLETED' ?
+                                `<span class="action-btn lock-btn disabled" title="Transaction completed - No actions available">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="locked" class="action-icon">
+                                </span>` : ''
+                            }
+                        </div>
+                    </td>
+                </tr>`;
+        });
+
+        tableHTML += `
+                    </tbody>
+                </table>
+            </div>`;
+
+        // Update the DOM
+        tableContainer.innerHTML = tableHTML;
+        tableContainer.style.display = 'block';
+
+        // Simple approach: Just ensure the table has the correct classes
+        setTimeout(() => {
+            ensureTableStyling();
+        }, 10);
+
+        // Render pagination after updating the table
+        if (pagination) {
+            paginationManager.renderPagination(pagination, 'transactionsPagination');
+            
+            // Show pagination when there are results
+            const paginationContainer = document.getElementById('transactionsPagination');
+            if (paginationContainer) {
+                paginationContainer.style.display = 'block';
+            }
+            
+            // Ensure pagination styling is applied
+            setTimeout(() => {
+                if (paginationContainer && paginationManager.ensurePaginationStyling) {
+                    paginationManager.ensurePaginationStyling(paginationContainer);
+                }
+            }, 50);
+        }
+    }
+
+    // Dropdown initialization function
+    function initializeDropdown(dropdownElement) {
+        const trigger = dropdownElement.querySelector('.dropdown-trigger');
+        const menu = dropdownElement.querySelector('.dropdown-menu');
+        const hiddenInput = dropdownElement.querySelector('.dropdown-hidden-input');
+        const selectedText = dropdownElement.querySelector('.dropdown-selected-text');
+        const options = dropdownElement.querySelectorAll('.dropdown-option');
+        const arrow = dropdownElement.querySelector('.dropdown-arrow');
+        
+        if (!trigger || !menu || !options.length) {
+            console.warn('Dropdown elements not found:', dropdownElement);
+            return;
+        }
+
+        let isOpen = false;
+
+        // Toggle dropdown
+        function toggleDropdown() {
+            isOpen = !isOpen;
+            if (isOpen) {
+                menu.style.display = 'block';
+                menu.classList.add('open');
+                trigger.classList.add('open');
+                trigger.setAttribute('aria-expanded', 'true');
+            } else {
+                menu.style.display = 'none';
+                menu.classList.remove('open');
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        // Close dropdown
+        function closeDropdown() {
+            if (isOpen) {
+                isOpen = false;
+                menu.style.display = 'none';
+                menu.classList.remove('open');
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        // Select option
+        function selectOption(optionElement) {
+            const value = optionElement.getAttribute('data-value');
+            const text = optionElement.getAttribute('data-text');
+            
+            // Update selected state
+            options.forEach(opt => {
+                opt.classList.remove('selected');
+                opt.setAttribute('aria-selected', 'false');
+            });
+            
+            optionElement.classList.add('selected');
+            optionElement.setAttribute('aria-selected', 'true');
+            
+            // Update display
+            selectedText.textContent = text;
+            
+            // Update hidden input
+            if (hiddenInput) {
+                hiddenInput.value = value;
+            }
+            
+            // The hidden input is automatically updated by the dropdown component
+            
+            // Dispatch custom event
+            const changeEvent = new CustomEvent('dropdownChange', {
+                detail: { value: value, text: text },
+                bubbles: true
+            });
+            dropdownElement.dispatchEvent(changeEvent);
+            
+            closeDropdown();
+        }
+
+        // Event listeners
+        trigger.addEventListener('click', toggleDropdown);
+        
+        options.forEach(option => {
+            option.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!option.classList.contains('disabled')) {
+                    selectOption(option);
+                }
+            });
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!dropdownElement.contains(e.target)) {
+                closeDropdown();
+            }
+        });
+
+        // Keyboard navigation
+        trigger.addEventListener('keydown', (e) => {
+            switch(e.key) {
+                case 'Enter':
+                case ' ':
+                    e.preventDefault();
+                    toggleDropdown();
+                    break;
+                case 'Escape':
+                    closeDropdown();
+                    break;
+            }
+        });
+    }
+</script>
+
+<!-- Include Create Transaction Modal -->
+{% include 'transactions/modals/create_transaction_modal.html' %}
+
+<!-- Include Archive Transaction Modal -->
+{% include 'transactions/modals/archive_transaction_modal.html' %}
+
+<!-- Include Unarchive Transaction Modal -->
+{% include 'transactions/modals/unarchive_transaction_modal.html' %}
+
+{% endblock %}

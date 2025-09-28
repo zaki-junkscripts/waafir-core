@@ -43,6 +43,7 @@
   --headline-s-font-weight: 400;
 
   /* Headline xS */
+  --headline-xs-font-size-large: 24px;
   --headline-xs-font-size: 22px;
   --headline-xs-line-height: 30px;
   --headline-xs-letter-spacing: 0%;
@@ -84,6 +85,10 @@
   --text-xs-line-height: 18px;
   --text-xs-letter-spacing: 0%;
   --text-xs-font-weight: 400;
+
+  /* Font Weight Variables */
+  --font-weight-regular: 400;
+  --font-weight-bold: 700;
 }
 
 /* Typography Utility Classes */
@@ -262,5 +267,10 @@ body {
   letter-spacing: var(--text-m-letter-spacing);
   font-weight: var(--override-font-weight, var(--text-m-font-weight));
 }
+
+
+
+
+
 
 

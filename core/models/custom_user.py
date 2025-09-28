@@ -122,6 +122,14 @@ class CustomUser(AbstractUser):
         return 'completed'
 
     @property
+    def nda_status(self):
+        """Returns NDA status for template compatibility"""
+        if self.nda_signed:
+            return 'signed'
+        else:
+            return 'not_signed'
+
+    @property
     def current_onboarding_url(self):
         """Returns the URL for the current onboarding step"""
         step_urls = {

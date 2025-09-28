@@ -1,0 +1,360 @@
+{% load static %}
+
+<!-- 
+Material UI Dialog for Archive Transaction
+
+Backend Integration:
+- Uses the same endpoint as list.html: /transactions/{id}/deactivate/
+- Follows the same form submission pattern as the existing archive functionality
+- Backend handles the archive operation and redirects back to transaction list
+- No AJAX needed - uses standard form submission for consistency
+-->
+
+<!-- Material UI Dialog for Archive Transaction -->
+<div id="archiveTransactionModal" class="mui-dialog" style="display: none;">
+    <div class="mui-dialog-backdrop" onclick="closeArchiveTransactionModal()"></div>
+    <div class="mui-dialog-container">
+        <div class="mui-dialog-paper">
+            <!-- Dialog Header -->
+            <div class="mui-dialog-header">
+                <div class="mui-dialog-header-content">
+                    <div class="mui-dialog-icon">
+                        <div class="mui-dialog-icon-background archive-icon-background">
+                            <img src="{% static 'assets/images/new-icons/archive-solid.svg' %}" alt="Archive" class="mui-dialog-icon-archive">
+                        </div>
+                    </div>
+                    <div class="mui-dialog-title-section">
+                        <h2 class="mui-dialog-title">Archive Transaction</h2>
+                    </div>
+                </div>
+                <button type="button" class="mui-dialog-close" onclick="closeArchiveTransactionModal()" aria-label="Close">
+                    <span class="material-icons">close</span>
+                </button>
+            </div>
+
+            <!-- Dialog Content -->
+            <div class="mui-dialog-content">
+                <p class="mui-dialog-description">
+                    Please confirm you wish to archive this transaction. This action will remove the transaction from the Active view and prevent investors from accessing it.
+                </p>
+                
+                <div class="archive-info-alert">
+                    <div class="alert-icon">
+                        <span class="material-icons">info</span>
+                    </div>
+                    <div class="alert-content">
+                        <p>You can access and reactivate archived transactions at any time by selecting "Archived" from the Status dropbox.</p>
+                    </div>
+                </div>
+                
+                <!-- Hidden field for transaction ID -->
+                <input type="hidden" id="archive_transaction_id" name="transaction_id" value="">
+                
+                <!-- Hidden form for backend submission (same as list.html) -->
+                <form id="archive-transaction-form" method="POST" style="display: none;">
+                    {% csrf_token %}
+                    <!-- Action will be set dynamically in JavaScript -->
+                </form>
+            </div>
+
+            <!-- Dialog Actions -->
+            <div class="mui-dialog-actions">
+                <button type="button" class="cancel-archive-button mui-button-text" onclick="closeArchiveTransactionModal()">
+                    Cancel
+                </button>
+                <button type="button" class="btn-primary archive-transaction-btn" id="archiveTransactionBtn" onclick="submitArchiveTransaction()">
+                    <span class="mui-button-content">
+                        <span class="mui-button-text" id="archiveButtonText">Archive</span>
+                        <span class="mui-button-loading" style="display: none;">
+                            <span class="mui-spinner mr-10"></span>
+                            <span id="archiveLoadingText">Archiving...</span>
+                        </span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Archive Transaction Modal Styles -->
+<style>
+/* Archive Transaction Modal Specific Styles */
+.archive-icon-background {
+    background: var(--error-500) !important; /* Red background for archive icon */
+}
+
+.mui-dialog-icon-archive {
+    display: flex;
+    width: 32px;
+    height: 32px;
+    padding: 2.6px;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.archive-info-alert {
+    margin-top: 24px;
+    display: flex;
+    align-items: flex-start;
+    background: var(--secondary-25);
+    border: none;
+    border-radius: 12px;
+    display: flex;
+    padding: 12px 16px;
+    align-items: center;
+    gap: 8px;
+    align-self: stretch;
+}
+
+.alert-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.alert-icon .material-icons {
+    font-size: 24px;
+    color: var(--secondary-500);
+}
+
+.alert-content p {
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+}
+
+.cancel-archive-button {
+    display: flex;
+    cursor: pointer;
+    border-radius: 12px;
+    background: var(--white-100);
+    padding: 12px 24px;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--text-950);
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xl-font-size);
+    font-weight: var(--font-weight-regular);
+    transition: all 0.2s ease;
+}
+
+.cancel-archive-button:hover {
+    background: #f5f5f5;
+    transform: translateY(-1px);
+}
+
+.archive-transaction-btn {
+    width: 100%;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+    border-radius: 12px;
+    padding: 12px 24px;
+    color: var(--white-100);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xl-font-size);
+    font-weight: var(--font-weight-regular);
+}
+
+.archive-transaction-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+    background: var(--text-light-975) !important;
+    color: #666 !important;
+}
+
+/* Loading spinner styles */
+.mui-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top: 2px solid white;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    display: inline-block;
+    margin-right: 8px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.mui-button-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Responsive adjustments */
+@media (max-width: 600px) {
+    .mui-dialog-container {
+        width: 95%;
+        margin: 16px;
+    }
+    
+    .mui-dialog-header,
+    .mui-dialog-content,
+    .mui-dialog-actions {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    
+    .mui-dialog-actions {
+        flex-direction: column;
+        gap: 12px;
+    }
+    
+    .cancel-archive-button,
+    .archive-transaction-btn {
+        width: 100%;
+    }
+}
+</style>
+
+<!-- Archive Transaction Modal JavaScript -->
+<script>
+// Archive Transaction Modal Functions
+function openArchiveTransactionModal(transactionId) {
+    const modal = document.getElementById('archiveTransactionModal');
+    const transactionIdField = document.getElementById('archive_transaction_id');
+    const submitBtn = document.getElementById('archiveTransactionBtn');
+    const buttonText = submitBtn.querySelector('.mui-button-text');
+    const buttonLoading = submitBtn.querySelector('.mui-button-loading');
+    
+    // Set the transaction ID
+    transactionIdField.value = transactionId;
+    
+    // Reset button state to normal
+    if (submitBtn && buttonText && buttonLoading) {
+        submitBtn.disabled = false;
+        buttonText.style.display = 'inline';
+        buttonLoading.style.display = 'none';
+    }
+    
+    // Show modal
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        modal.classList.add('show');
+    }, 10);
+    
+    // Focus the archive button for accessibility
+    if (submitBtn) {
+        submitBtn.focus();
+    }
+}
+
+function closeArchiveTransactionModal() {
+    const modal = document.getElementById('archiveTransactionModal');
+    modal.classList.remove('show');
+    setTimeout(() => {
+        modal.style.display = 'none';
+        // Clear transaction ID when closing
+        document.getElementById('archive_transaction_id').value = '';
+    }, 300);
+}
+
+function submitArchiveTransaction() {
+    const transactionId = document.getElementById('archive_transaction_id').value;
+    const submitBtn = document.getElementById('archiveTransactionBtn');
+    const buttonText = submitBtn?.querySelector('.mui-button-text');
+    const buttonLoading = submitBtn?.querySelector('.mui-button-loading');
+    
+    if (!transactionId) {
+        showToast('Transaction ID not found. Please try again.', 'danger');
+        return;
+    }
+    
+    if (!submitBtn || !buttonText || !buttonLoading) {
+        showToast('Button elements not found. Please refresh the page.', 'danger');
+        return;
+    }
+    
+    // Show loading state
+    submitBtn.disabled = true;
+    buttonText.style.display = 'none';
+    buttonLoading.style.display = 'flex';
+    
+    // Get CSRF token
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    // Make AJAX request to archive transaction
+    fetch(`/transactions/${transactionId}/deactivate/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': csrfToken,
+        },
+        body: `csrfmiddlewaretoken=${csrfToken}`
+    })
+    .then(response => {
+        if (response.ok) {
+            return response.json();
+        }
+        throw new Error('Network response was not ok');
+    })
+    .then(data => {
+        // Close modal
+        closeArchiveTransactionModal();
+        
+        // Show success message
+        showToast('Transaction archived successfully!', 'success');
+        
+        // Update the transaction row in the table
+        updateTransactionRow(transactionId, 'ARCHIVED');
+        
+        // Update transaction counts if needed
+        updateTransactionCounts();
+    })
+    .catch(error => {
+        console.error('Error archiving transaction:', error);
+        showToast('Failed to archive transaction. Please try again.', 'danger');
+        
+        // Reset button state
+        submitBtn.disabled = false;
+        buttonText.style.display = 'inline';
+        buttonLoading.style.display = 'none';
+    });
+}
+
+// Utility function to get CSRF token (if not already defined)
+if (typeof getCookie === 'undefined') {
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+}
+
+// Toast notification function is now defined globally in landing.html
+
+// Close modal on Escape key
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        const modal = document.getElementById('archiveTransactionModal');
+        if (modal && modal.style.display !== 'none') {
+            closeArchiveTransactionModal();
+        }
+    }
+});
+</script>

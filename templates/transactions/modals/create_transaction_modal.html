@@ -1,0 +1,1071 @@
+{% load static %}
+
+<!-- Material UI Dialog for Create/Edit Transaction -->
+<div id="createTransactionModal" class="mui-dialog" style="display: none;">
+    <div class="mui-dialog-backdrop" onclick="closeCreateTransactionModal()"></div>
+    <div class="mui-dialog-container">
+        <div class="mui-dialog-paper">
+            <!-- Dialog Header -->
+            <div class="mui-dialog-header">
+                <div class="mui-dialog-header-content">
+                    <div class="mui-dialog-icon">
+                        <div class="mui-dialog-icon-background">
+                            <img src="{% static 'assets/images/new-icons/wallet.svg' %}" alt="Transaction" class="mui-dialog-icon-transaction">
+                        </div>
+                    </div>
+                    <div class="mui-dialog-title-section">
+                        <h2 class="mui-dialog-title" id="modalTitle">Create Transaction</h2>
+                        <p class="mui-dialog-description" id="modalDescription">Please fill out the followings to create new transaction.</p>
+                    </div>
+                </div>
+                <button type="button" class="mui-dialog-close" onclick="closeCreateTransactionModal()" aria-label="Close">
+                    <span class="material-icons">close</span>
+                </button>
+            </div>
+
+            <!-- Dialog Content -->
+            <div class="mui-dialog-content">
+                <form id="createTransactionForm" class="mui-form">
+                    <!-- Hidden field for transaction ID (for edit mode) -->
+                    <input type="hidden" id="transaction_id" name="transaction_id" value="">
+
+                    <!-- Transaction Type Field -->
+                    <div class="mui-form-group">
+                        <label for="transaction_type" class="mui-form-label">Transaction Type</label>
+                        <div class="mui-select-container">
+                            <div class="mui-custom-select" id="transaction_type_display">
+                                <span class="mui-select-text">Select your transaction type</span>
+                                <span class="material-icons mui-select-arrow">keyboard_arrow_down</span>
+                            </div>
+                            <select class="mui-select-hidden" id="transaction_type" name="transaction_type" required>
+                                <option value="">Select your transaction type</option>
+                                {% for value, label in transaction_type_choices %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Custom Transaction Type Field (shown when OTHER is selected) -->
+                    <div class="mui-form-group" id="custom_transaction_type_group" style="display: none;">
+                        <label for="custom_transaction_type" class="mui-form-label">Custom Transaction Type</label>
+                        <div class="mui-input-with-icon">
+                            <input type="text" 
+                                   class="mui-text-field" 
+                                   id="custom_transaction_type" 
+                                   name="custom_transaction_type" 
+                                   placeholder="Enter custom transaction type">
+                            <img src="{% static 'assets/images/new-icons/tag.svg' %}" alt="Tag" class="mui-input-icon-svg">
+                        </div>
+                    </div>
+
+                    <!-- Currency and Target Amount in one row -->
+                    <div class="mui-form-row">
+                        <!-- Currency Field -->
+                        <div class="mui-form-group mui-form-group-half">
+                            <label for="currency" class="mui-form-label">Currency</label>
+                            <div class="mui-select-container">
+                                <div class="mui-custom-select" id="currency_display">
+                                    <span class="mui-select-text">Select currency</span>
+                                    <span class="material-icons mui-select-arrow">keyboard_arrow_down</span>
+                                </div>
+                                <select class="mui-select-hidden" id="currency" name="currency" required>
+                                    <option value="">Select currency</option>
+                                    {% for value, label in currency_choices %}
+                                        <option value="{{ value }}">{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Target Size Field -->
+                        <div class="mui-form-group mui-form-group-half">
+                            <label for="target_size" class="mui-form-label">Target Amount</label>
+                            <div class="mui-input-with-icon">
+                                <input type="number" 
+                                       class="mui-text-field" 
+                                       id="target_size" 
+                                       name="target_size" 
+                                       placeholder="Add your target size"
+                                       step="0.01"
+                                       min="0"
+                                       required>
+                                <img src="{% static 'assets/images/new-icons/money-bag.svg' %}" alt="Money" class="mui-input-icon-svg">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Target Closing Date Field -->
+                    <div class="mui-form-group">
+                        <label for="target_closing_date" class="mui-form-label">Target Closing Date</label>
+                        <div class="mui-input-with-icon mui-date-input-container">
+                            <input type="text" 
+                                   class="mui-text-field mui-date-field" 
+                                   id="target_closing_date_display" 
+                                   placeholder="Select closing date"
+                                   readonly>
+                            <input type="date" 
+                                   class="mui-date-field-hidden" 
+                                   id="target_closing_date" 
+                                   name="target_closing_date" 
+                                   required>
+                            <img src="{% static 'assets/images/new-icons/calendar.svg' %}" alt="Calendar" class="mui-input-icon-svg mui-date-picker-icon">
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Dialog Actions -->
+            <div class="mui-dialog-actions">
+                <button type="button" class="cancel-transaction-button mui-button-text" onclick="closeCreateTransactionModal()">
+                    Cancel
+                </button>
+                <button type="button" class="btn-primary create-transaction-btn" id="createTransactionBtn" onclick="submitCreateTransaction()" disabled>
+                    <span class="mui-button-content">
+                        <span class="mui-button-text" id="submitButtonText">Create Transaction</span>
+                        <span class="mui-button-loading" style="display: none;">
+                            <span class="mui-spinner mr-10"></span>
+                            <span id="loadingText">Creating...</span>
+                        </span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Material UI Dialog Styles -->
+<style>
+/* Material UI Dialog Styles */
+.mui-dialog {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.create-transaction-btn {
+    width: 100%;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+    border-radius: 12px;
+    padding: 12px 24px;
+    color: var(--white-100);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xl-font-size);
+    font-weight: var(--font-weight-regular);
+}
+
+.cancel-transaction-button {
+    display: flex;
+    cursor: pointer;
+    border-radius: 12px;
+    background: var(--white-100);
+    padding: 12px 24px;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--text-950);
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xl-font-size);
+    font-weight: var(--font-weight-regular);
+    transition: all 0.2s ease;
+}
+
+.mui-dialog-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.mui-dialog-container {
+    position: relative;
+    z-index: 1;
+    max-width: 800px;
+    width: 90%;
+    max-height: 90vh;
+    margin: 24px;
+}
+
+.mui-dialog-paper {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 11px 15px -7px rgba(0,0,0,0.2), 0 24px 38px 3px rgba(0,0,0,0.14), 0 9px 46px 8px rgba(0,0,0,0.12);
+    overflow: hidden;
+    transform: scale(0.9);
+    transition: transform 0.3s ease;
+}
+
+.mui-dialog.show .mui-dialog-backdrop {
+    opacity: 1;
+}
+
+.mui-dialog.show .mui-dialog-paper {
+    transform: scale(1);
+}
+
+/* Dialog Header */
+.mui-dialog-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin: 24px 24px 0 24px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--text-light-975);
+}
+
+.mui-dialog-header-content {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.mui-dialog-icon-background {
+    width: 60px;
+    height: 60px;
+    padding: 14px;
+    background: var(--primary-850);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mui-dialog-icon-transaction {
+    display: flex;
+    width: 32px;
+    height: 32px;
+    padding: 4px 4.333px 4px 4px;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+    filter: brightness(0) invert(1);
+}
+
+.mui-dialog-title {
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--headline-xs-font-size-large);
+    font-style: normal;
+    font-weight: var(--font-weight-bold);
+    line-height: var(--headline-xs-line-height);
+}
+
+.mui-dialog-description {
+    color: var(--text-500);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-l-line-height);
+}
+
+.mui-dialog-close {
+    background: none;
+    border: none;
+    padding: 8px;
+    border-radius: 50%;
+    cursor: pointer;
+    color: #666;
+    transition: background-color 0.2s ease;
+}
+
+.mui-dialog-close:hover {
+    background-color: #f5f5f5;
+}
+
+.mui-dialog-close .material-icons {
+    font-size: 24px;
+}
+
+/* Dialog Content */
+.mui-dialog-content {
+    margin: 24px;
+    max-height: 60vh;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--text-light-975);
+    padding-bottom: 24px;
+}
+
+/* Material UI Form Styles */
+.mui-form-group {
+    margin-bottom: 24px;
+}
+
+/* Horizontal form row layout */
+.mui-form-row {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.mui-form-group-third {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.mui-form-group-half {
+    flex: 1;
+    margin-bottom: 0;
+}
+
+.mui-form-label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-950);
+    font-family: var(--font-family-outfit);
+    font-size: var(--text-s);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+}
+
+.mui-form-label::after {
+    content: '*';
+    color: #f44336;
+    margin-left: 2px;
+}
+
+.mui-input-with-icon {
+    position: relative;
+}
+
+.mui-input-icon {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 20px;
+    color: #666;
+    pointer-events: none;
+}
+
+.mui-input-icon-svg {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    color: #666;
+    pointer-events: none;
+}
+
+.mui-text-field {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 16px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    background: white;
+}
+
+.mui-input-with-icon .mui-text-field {
+    padding-right: 44px;
+}
+
+.mui-text-field:focus {
+    outline: none;
+    border-color: #4caf50;
+    box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
+}
+
+.mui-text-field::placeholder, .placeholder-select {
+    color: var(--text-25);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+}
+
+/* Select field placeholder styling */
+.mui-select option.placeholder-select {
+    color: var(--text-25);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+}
+
+.mui-select option:not(.placeholder-select) {
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+}
+
+/* Date input styling */
+.mui-date-input-container {
+    position: relative;
+}
+
+.mui-date-field-hidden {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 2;
+    pointer-events: none;
+}
+
+.mui-date-field {
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+    cursor: pointer;
+}
+
+.mui-date-picker-icon {
+    cursor: pointer;
+    z-index: 1;
+}
+
+.mui-select-container {
+    position: relative;
+}
+
+.mui-custom-select {
+    width: 100%;
+    padding: 12px 40px 12px 16px;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    background: white;
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+}
+
+.mui-custom-select:hover {
+    border-color: #4caf50;
+}
+
+.mui-custom-select:focus-within {
+    outline: none;
+    border-color: #4caf50;
+    box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
+}
+
+.mui-select-text {
+    color: var(--text-25);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+}
+
+.mui-select-text.selected {
+    color: var(--text-950);
+}
+
+.mui-select-hidden {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 2;
+}
+
+.mui-select-arrow {
+    font-size: 20px;
+    color: #666;
+    pointer-events: none;
+}
+
+
+/* Dialog Actions */
+.mui-dialog-actions {
+    display: flex;
+    gap: 12px;
+    padding: 0 24px 24px 24px;
+}
+
+.mui-button-contained {
+    border-radius: 12px;
+    background: var(--primary-850);
+    color: white;
+    box-shadow: 0 2px 4px rgba(76, 175, 80, 0.3);
+}
+
+.mui-button-contained:hover {
+    background: linear-gradient(135deg, #45a049, #3d8b40);
+    box-shadow: 0 4px 8px rgba(76, 175, 80, 0.4);
+    transform: translateY(-1px);
+}
+
+.mui-button:disabled,
+.create-transaction-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+    background: #ccc !important;
+    color: #666 !important;
+}
+
+.mui-button-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.mui-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid transparent;
+    border-top: 2px solid currentColor;
+    border-radius: 50%;
+    animation: mui-spin 1s linear infinite;
+}
+
+@keyframes mui-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+    .mui-dialog-container {
+        width: 95%;
+        margin: 16px;
+    }
+    
+    .mui-dialog-header,
+    .mui-dialog-content,
+    .mui-dialog-actions {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    
+    .mui-dialog-actions {
+        flex-direction: column;
+    }
+    
+    .mui-button {
+        width: 100%;
+    }
+    
+    /* Stack form fields vertically on mobile */
+    .mui-form-row {
+        flex-direction: column;
+        gap: 0;
+    }
+    
+    .mui-form-group-third {
+        margin-bottom: 24px;
+    }
+}
+</style>
+
+<!-- Material UI Dialog JavaScript -->
+<script>
+// Material UI Dialog Functions
+function openCreateTransactionModal(transactionData = null) {
+    const modal = document.getElementById('createTransactionModal');
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        modal.classList.add('show');
+    }, 10);
+    
+    // Set mode based on whether transactionData is provided
+    const isEditMode = transactionData !== null;
+    
+    // Update modal title and description
+    const modalTitle = document.getElementById('modalTitle');
+    const modalDescription = document.getElementById('modalDescription');
+    const submitButtonText = document.getElementById('submitButtonText');
+    const loadingText = document.getElementById('loadingText');
+    
+    if (isEditMode) {
+        modalTitle.textContent = 'Edit Transaction';
+        modalDescription.textContent = 'Please edit out the followings to update transaction.';
+        submitButtonText.textContent = 'Update Transaction';
+        loadingText.textContent = 'Updating...';
+        
+        // No startup field to hide - uses active business profile
+        
+        // Populate form with existing data
+        populateTransactionForm(transactionData);
+    } else {
+        modalTitle.textContent = 'Create Transaction';
+        modalDescription.textContent = 'Please fill out the followings to create new transaction.';
+        submitButtonText.textContent = 'Create Transaction';
+        loadingText.textContent = 'Creating...';
+        
+        // No startup field needed - uses active business profile
+        
+        // Clear form data
+        clearCreateTransactionForm();
+    }
+    
+    // Initialize form validation
+    if (typeof setupFormValidation === 'function') {
+        setupFormValidation();
+    }
+    
+    // Initialize date input setup
+    if (typeof setupDateInput === 'function') {
+        setupDateInput();
+    }
+    
+    // Initialize custom selects
+    if (typeof setupCustomSelects === 'function') {
+        setupCustomSelects();
+    }
+    
+    // Focus first input
+    const firstInput = document.getElementById('transaction_type');
+    if (firstInput) {
+        firstInput.focus();
+    }
+}
+
+function closeCreateTransactionModal() {
+    const modal = document.getElementById('createTransactionModal');
+    modal.classList.remove('show');
+    setTimeout(() => {
+        modal.style.display = 'none';
+        // Clear form data when closing
+        clearCreateTransactionForm();
+    }, 300);
+}
+
+
+function submitCreateTransaction() {
+    const form = document.getElementById('createTransactionForm');
+    const submitBtn = document.getElementById('createTransactionBtn');
+    const buttonText = submitBtn.querySelector('.mui-button-text');
+    const buttonLoading = submitBtn.querySelector('.mui-button-loading');
+    
+    // Check if this is edit mode
+    const transactionId = document.getElementById('transaction_id').value;
+    const isEditMode = transactionId !== '';
+    
+    // Validate form
+    const transactionType = document.getElementById('transaction_type').value;
+    const currency = document.getElementById('currency').value;
+    const targetSize = document.getElementById('target_size').value;
+    const targetClosingDate = document.getElementById('target_closing_date').value;
+    
+    // Validate required fields (startup is determined by active business profile)
+    if (!transactionType || !currency || !targetSize || !targetClosingDate) {
+        showToast('Please fill in all required fields.', 'danger');
+        return;
+    }
+    
+    // Show loading state
+    submitBtn.disabled = true;
+    buttonText.style.display = 'none';
+    buttonLoading.style.display = 'flex';
+    
+    // Prepare form data
+    const formData = new FormData();
+    formData.append('transaction_type', transactionType);
+    formData.append('currency', currency);
+    formData.append('target_size', targetSize);
+    formData.append('target_closing_date', targetClosingDate);
+    
+    // Add custom transaction type if provided
+    const customTransactionType = document.getElementById('custom_transaction_type').value;
+    if (customTransactionType) {
+        formData.append('custom_transaction_type', customTransactionType);
+    }
+    
+    // Startup is determined by active business profile, no need to send it
+    
+    // Add transaction ID for edit mode
+    if (isEditMode) {
+        formData.append('transaction_id', transactionId);
+    }
+    
+    formData.append('csrfmiddlewaretoken', getCookie('csrftoken'));
+    
+    // Determine endpoint and success message
+    const endpoint = isEditMode ? `/transactions/update/${transactionId}/` : '/transactions/create/';
+    const successMessage = isEditMode ? 'Transaction updated successfully!' : 'Transaction created successfully!';
+    
+    // Submit transaction
+    fetch(endpoint, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast(successMessage);
+            form.reset();
+            closeCreateTransactionModal();
+            
+            // Reload page to show updated transaction list
+            if (typeof window.location !== 'undefined') {
+                window.location.reload();
+            }
+        } else {
+            showToast(data.error || `Failed to ${isEditMode ? 'update' : 'create'} transaction. Please try again.`, 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast(`Failed to ${isEditMode ? 'update' : 'create'} transaction. Please try again.`, 'danger');
+    })
+    .finally(() => {
+        // Reset button state
+        submitBtn.disabled = false;
+        buttonText.style.display = 'inline';
+        buttonLoading.style.display = 'none';
+    });
+}
+
+// Form validation and management functions
+function clearCreateTransactionForm() {
+    const form = document.getElementById('createTransactionForm');
+    if (form) {
+        form.reset();
+        // Clear transaction ID
+        document.getElementById('transaction_id').value = '';
+        // Hide custom transaction type field
+        document.getElementById('custom_transaction_type_group').style.display = 'none';
+        validateCreateTransactionForm();
+    }
+}
+
+function populateTransactionForm(transactionData) {
+    // Set transaction ID
+    document.getElementById('transaction_id').value = transactionData.id;
+    
+    // Populate transaction type
+    document.getElementById('transaction_type').value = transactionData.transaction_type;
+    updateSelectDisplay(document.getElementById('transaction_type'), document.querySelector('#transaction_type_display .mui-select-text'));
+    
+    // Show/hide custom transaction type field
+    if (transactionData.transaction_type === 'OTHER') {
+        document.getElementById('custom_transaction_type_group').style.display = 'block';
+        document.getElementById('custom_transaction_type').value = transactionData.custom_transaction_type || '';
+    } else {
+        document.getElementById('custom_transaction_type_group').style.display = 'none';
+        document.getElementById('custom_transaction_type').value = '';
+    }
+    
+    // Populate currency
+    document.getElementById('currency').value = transactionData.currency;
+    updateSelectDisplay(document.getElementById('currency'), document.querySelector('#currency_display .mui-select-text'));
+    
+    // Populate target size
+    document.getElementById('target_size').value = transactionData.target_size;
+    
+    // Populate target closing date
+    document.getElementById('target_closing_date').value = transactionData.target_closing_date;
+    updateDateDisplay(document.getElementById('target_closing_date'), document.getElementById('target_closing_date_display'));
+}
+
+function validateCreateTransactionForm() {
+    const transactionType = document.getElementById('transaction_type');
+    const currency = document.getElementById('currency');
+    const targetSize = document.getElementById('target_size');
+    const targetClosingDate = document.getElementById('target_closing_date');
+    const startup = document.getElementById('startup');
+    const submitBtn = document.getElementById('createTransactionBtn');
+    
+    // Check if all elements exist
+    if (!transactionType || !currency || !targetSize || !targetClosingDate || !submitBtn) {
+        console.log('Form elements not found');
+        return false;
+    }
+    
+    // Check if this is edit mode
+    const transactionId = document.getElementById('transaction_id').value;
+    const isEditMode = transactionId !== '';
+    
+    // Check if all required fields are filled and not empty
+    let isValid = transactionType.value.trim() !== '' && 
+                  currency.value.trim() !== '' && 
+                  targetSize.value.trim() !== '' && 
+                  targetClosingDate.value.trim() !== '';
+    
+    // Update button state
+    submitBtn.disabled = !isValid;
+    
+    console.log('Form validation:', {
+        transactionType: transactionType.value,
+        currency: currency.value,
+        targetSize: targetSize.value,
+        targetClosingDate: targetClosingDate.value,
+        isEditMode: isEditMode,
+        isValid: isValid,
+        buttonDisabled: submitBtn.disabled
+    });
+    
+    return isValid;
+}
+
+function setupFormValidation() {
+    // Get all form inputs
+    const inputs = [
+        'transaction_type',
+        'currency', 
+        'target_size',
+        'target_closing_date',
+        'custom_transaction_type'
+    ];
+    
+    // Add event listeners to all inputs
+    inputs.forEach(inputId => {
+        const input = document.getElementById(inputId);
+        if (input) {
+            input.addEventListener('input', validateCreateTransactionForm);
+            input.addEventListener('change', validateCreateTransactionForm);
+            console.log('Added validation listener to:', inputId);
+        } else {
+            console.log('Input not found:', inputId);
+        }
+    });
+    
+    // Add special handling for transaction type to show/hide custom field
+    const transactionTypeSelect = document.getElementById('transaction_type');
+    if (transactionTypeSelect) {
+        transactionTypeSelect.addEventListener('change', function() {
+            const customField = document.getElementById('custom_transaction_type_group');
+            if (this.value === 'OTHER') {
+                customField.style.display = 'block';
+            } else {
+                customField.style.display = 'none';
+                document.getElementById('custom_transaction_type').value = '';
+            }
+            validateCreateTransactionForm();
+        });
+    }
+    
+    // Initial validation
+    setTimeout(() => {
+        validateCreateTransactionForm();
+    }, 100);
+}
+
+// Utility function to get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Toast notification function (if not already defined)
+if (typeof showToast === 'undefined') {
+    function showToast(message, type = 'success') {
+        // Simple toast implementation
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: ${type === 'success' ? '#4caf50' : type === 'danger' ? '#f44336' : '#2196f3'};
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 9999;
+            font-size: 14px;
+            font-weight: 500;
+        `;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.remove();
+        }, 5000);
+    }
+}
+
+// Custom select handling
+function setupCustomSelects() {
+    const selects = [
+        { select: 'transaction_type', display: 'transaction_type_display' },
+        { select: 'currency', display: 'currency_display' }
+    ];
+    
+    selects.forEach(({ select, display }) => {
+        const selectElement = document.getElementById(select);
+        const displayElement = document.getElementById(display);
+        const textElement = displayElement?.querySelector('.mui-select-text');
+        
+        if (selectElement && displayElement && textElement) {
+            // Add event listeners
+            selectElement.addEventListener('change', function() {
+                updateSelectDisplay(selectElement, textElement);
+            });
+            
+            // Click on display to trigger select
+            displayElement.addEventListener('click', function() {
+                selectElement.focus();
+            });
+        }
+    });
+}
+
+function updateSelectDisplay(selectElement, textElement) {
+    const selectedOption = selectElement.options[selectElement.selectedIndex];
+    if (selectElement.value) {
+        textElement.textContent = selectedOption.textContent;
+        textElement.classList.add('selected');
+    } else {
+        textElement.textContent = selectedOption.textContent;
+        textElement.classList.remove('selected');
+    }
+}
+
+// Date input handling
+function setupDateInput() {
+    const dateInput = document.getElementById('target_closing_date');
+    const dateDisplay = document.getElementById('target_closing_date_display');
+    
+    console.log('Setting up date input:', { dateInput, dateDisplay });
+    
+    if (dateInput && dateDisplay) {
+        // Add event listeners
+        dateInput.addEventListener('change', function() {
+            updateDateDisplay(dateInput, dateDisplay);
+        });
+        
+        // Click on display input to trigger date picker
+        dateDisplay.addEventListener('click', function(e) {
+            e.preventDefault();
+            dateInput.focus();
+            if (dateInput.showPicker) {
+                dateInput.showPicker();
+            } else {
+                // Fallback for browsers that don't support showPicker
+                dateInput.click();
+            }
+        });
+        
+        // Click on calendar icon to trigger date picker
+        const calendarIcon = document.querySelector('.mui-date-picker-icon');
+        if (calendarIcon) {
+            calendarIcon.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dateInput.focus();
+                if (dateInput.showPicker) {
+                    dateInput.showPicker();
+                } else {
+                    // Fallback for browsers that don't support showPicker
+                    dateInput.click();
+                }
+            });
+        }
+        
+        // Also handle the container click
+        const dateContainer = document.querySelector('.mui-date-input-container');
+        if (dateContainer) {
+            dateContainer.addEventListener('click', function(e) {
+                // Only trigger if clicking on the container itself, not on child elements
+                if (e.target === dateContainer) {
+                    e.preventDefault();
+                    dateInput.focus();
+                    if (dateInput.showPicker) {
+                        dateInput.showPicker();
+                    } else {
+                        dateInput.click();
+                    }
+                }
+            });
+        }
+    } else {
+        console.warn('Date input elements not found:', { dateInput, dateDisplay });
+    }
+}
+
+function updateDateDisplay(dateInput, dateDisplay) {
+    if (dateInput.value) {
+        // Format the date for display (MM/DD/YYYY)
+        const date = new Date(dateInput.value);
+        const formattedDate = date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        });
+        dateDisplay.value = formattedDate;
+    } else {
+        dateDisplay.value = '';
+    }
+}
+
+// Initialize form validation when the page loads
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOM loaded, setting up form validation');
+    setupFormValidation();
+    setupCustomSelects();
+    setupDateInput();
+});
+
+// Also try to initialize when the window loads (fallback)
+window.addEventListener('load', function() {
+    console.log('Window loaded, setting up form validation');
+    setupFormValidation();
+    setupCustomSelects();
+    setupDateInput();
+});
+
+// Global function to open modal in edit mode
+function openEditTransactionModal(transactionId) {
+    // Fetch transaction data
+    fetch(`/transactions/api/${transactionId}/`, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            openCreateTransactionModal(data.transaction);
+        } else {
+            showToast('Failed to load transaction data.', 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Failed to load transaction data.', 'danger');
+    });
+}
+</script>

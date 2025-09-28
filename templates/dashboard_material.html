@@ -4,92 +4,162 @@
 {% block title %}Dashboard - WAAFIR{% endblock %}
 
 {% block content %}
+<!-- CSRF Token for AJAX requests -->
+{% csrf_token %}
 <div class="dashboard-page-content">
     <!-- Welcome Section -->
     <div class="welcome-section">
-        <h1>Welcome, Alexa Smith</h1>
+        <h1>Welcome, {{ request.user.get_full_name|default:request.user.username }}</h1>
         <p>Here's an overview of your dataroom, where you can track storage usage, review executed NDAs, and manage
             users.</p>
     </div>
 
     <!-- Profile Completion Card -->
+    {% if show_profile_completion %}
     <div class="profile-completion-card">
         <div class="card-header">
             <div class="card-header-left">
                 <h3>Complete Your Profile</h3>
                 <div class="progress-info">
-                    <span class="progress-text">Currently your profile is 66% complete. Please do remaining to get it
+                    <span class="progress-text">Currently your profile is {{ profile_completion_percentage }}% complete. Please do remaining to get it
                         100%.</span>
                 </div>
             </div>
             <div class="card-header-right">
-                <button class="profile-completion-btn">Complete KYC</button>
+                <button href="{% url 'update_kyc' %}" class="profile-completion-btn">Complete KYC</button>
             </div>
         </div>
         <div class="progress-section">
             <div class="progress-bar-container">
                 <div class="progress-bar">
-                    <div class="progress-fill" style="width: 66%"></div>
+                    <div class="progress-fill" style="width: {{ profile_completion_percentage }}%"></div>
                 </div>
-                <div class="progress-fill-text">66%</div>
+                <div class="progress-fill-text">{{ profile_completion_percentage }}%</div>
             </div>
             <div class="progress-note">
                 <span>Complete your KYC/AML information to unlock full platform functionality.</span>
             </div>
         </div>
-    </div>   
+    </div>
+    {% endif %}   
     <!-- Stats Cards -->
     <div class="stats-grid">
         <!-- Storage Size Card (using reusable chart card component) -->
-        {% include 'components/charts-card.html' with card_title="Storage Size" card_value="1.0GB" chart_id="storage-chart" update_date="Aug 05, 2025" icon_name="storage" %}
+        {% include 'components/charts-card.html' with card_title="Storage Size" card_value=storage_data.total_storage|default:"0 MB" chart_id="storage-chart" update_date=storage_data.current_date|default:"N/A" icon_name="storage" %}
 
         <!-- Users Card (using reusable chart card component) -->
-        {% include 'components/charts-card.html' with card_title="Users" card_value="0000" chart_id="users-chart" update_date="Aug 05, 2025" icon_name="user-fill" %}
+        {% include 'components/charts-card.html' with card_title="Users" card_value=chart_data.users_data.total|default:"0" chart_id="users-chart" update_date=chart_data.current_date|default:"N/A" icon_name="user-fill" %}
 
         <!-- Signed NDAs Card (using reusable chart card component) -->
-        {% include 'components/charts-card.html' with card_title="Signed NDAs" card_value="0000" chart_id="ndas-chart" update_date="Aug 05, 2025" icon_name="shield" %}
+        {% include 'components/charts-card.html' with card_title="Signed NDAs" card_value=chart_data.ndas_data.total|default:"0" chart_id="ndas-chart" update_date=chart_data.current_date|default:"N/A" icon_name="shield" %}
     </div>
 
     <!-- Users Management Section -->
     <div class="users-section">
         <div class="section-header">
             <div class="section-title">
-                <span class="material-icons">group</span>
-                <h3>Users</h3>
+                <div class="section-title-icon">
+                    <img src="{% static 'assets/images/new-icons/user-fill.svg' %}" alt="{{ icon_name }}" class="chart-icon">
+                </div>
+                <h3 class="section-title-text">Users</h3>
             </div>
             <div class="section-controls">
-                <select class="status-filter">
-                    <option value="all">Status: All</option>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                </select>
-                <div class="search-box">
-                    <span class="material-icons">search</span>
-                    <input type="text" placeholder="Search users" class="search-input">
+                <div class="filter-form">
+                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" size="medium" fixed_value="Status: " %}
+                    {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search users" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
                 </div>
-                <button class="btn-primary">Manage Users</button>
+
+                <button class="btn-primary" onclick="window.location.href='/users/'">Manage Users</button>
             </div>
         </div>
 
         <div class="users-content">
-            <div class="empty-state">
-                <div class="empty-icon">
-                    <div class="circles">
-                        <div class="circle circle-1"></div>
-                        <div class="circle circle-2"></div>
-                        <div class="circle circle-3"></div>
-                    </div>
-                </div>
-                <h4>No User Found</h4>
-                <p>You didn't listed any user yet.</p>
-                <button class="btn-primary invite-btn">
-                    <span class="material-icons">add</span>
-                    Invite User
-                </button>
+            <!-- Loading Spinner -->
+            <div id="usersLoadingSpinner" class="loading-spinner-container" style="display: none; min-height: 200px;">
+                {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center' %}
             </div>
+            
+            {% if users %}
+                <!-- Users Table -->
+                <div class="users-table-container" id="usersTableContainer">
+                    <table class="users-table">
+                        <thead>
+                            <tr class="table-header-row">
+                                <th class="table-header">Name & Email</th>
+                                <th class="table-header">Role</th>
+                                <th class="table-header">Status</th>
+                                <th class="table-header">NDA Status</th>
+                                <th class="table-header">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user_profile in users %}
+                            <tr class="table-row">
+                                <td class="table-cell name-email-cell">
+                                    <div class="user-info-column">
+                                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                            <img src="{% static 'assets/images/new-icons/user.svg' %}" alt="{{ user_profile.user.get_full_name }}" class="avatar-img">
+                                        </div>
+                                        <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                            <div class="user-name" style="color: var(--text-950);">{{ user_profile.user.get_full_name }}</div>
+                                            <div class="user-email" style="color: var(--text-500);">{{ user_profile.user.email }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="role-badge role-{{ user_profile.role|lower }}">
+                                        {{ user_profile.get_role_display }}
+                                    </span>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="status-badge status-{{ user_profile.user.is_active|yesno:'active,inactive' }}">
+                                        {{ user_profile.user.is_active|yesno:'Active,Inactive' }}
+                                    </span>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="nda-status-badge nda-{{ user_profile.user.nda_status|lower }}">
+                                        {{ user_profile.user.nda_signed|yesno:'Signed,Not Signed' }}
+                                    </span>
+                                </td>
+                                <td class="table-cell actions-cell">
+                                    <div class="action-buttons">
+                                        <button class="action-btn delete-btn" title="Delete User">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="delete" class="action-icon">
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Component -->
+                {% if pagination %}
+                {% include 'components/pagination.html' with pagination=pagination pagination_id='usersPagination' load_function='loadUsers' %}
+                {% endif %}
+            {% else %}
+                <!-- Empty State -->
+                <div class="empty-state" id="emptyState">
+                    <div class="empty-icon">
+                        <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="no user" class="empty-icon-img">
+                    </div>
+                    <div class="empty-state-content">
+                        <h4 class="font-weight-bold">No User Found</h4>
+                        <p class="font-weight-regular">You didn't listed any user yet.</p>
+                    </div>
+                    <button class="btn-primary invite-btn" onclick="openInviteUserModal()">
+                        <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="invite-btn-icon">
+                        Invite User
+                    </button>
+                </div>
+            {% endif %}
         </div>
     </div>
 </div>
+
+<!-- Include Invite User Modal -->
+{% include 'components/modals/invite-user.html' %}
 {% endblock %}
 
 {% block extra_head %}
@@ -97,18 +167,14 @@
 <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
 <!-- Chart Card Component JavaScript -->
 <script src="{% static 'js/chart-card-component.js' %}"></script>
+<!-- Pagination Utilities -->
+<script src="{% static 'js/pagination-utils.js' %}"></script>
 <style>
     /* Dashboard Specific Styles */
-    .dashboard-page-content {
-        width: 100%;
-        max-width: 100%;
-        overflow-x: hidden;
-        box-sizing: border-box;
-    }
-    
     * {
         box-sizing: border-box;
     }
+
     .profile-completion-card {
         display: flex;
         padding: 16px;
@@ -151,6 +217,15 @@
         font-weight: 600;
         line-height: var(--headline-xs-line-height);
         --override-font-weight: 600;
+    }
+
+    .table-header-row {
+        display: flex;
+        height: 40px;
+        align-items: center;
+        align-self: stretch;
+        background: var(--text-light-400);
+        border-radius: 8px;
     }
 
     .profile-completion-btn {
@@ -239,79 +314,15 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 16px;
         width: 100%;
-        margin-bottom: 24px;
         overflow: hidden;
     }
 
-    .stat-card {
-        background: white;
-        border-radius: 12px;
-        padding: 24px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-    .stat-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-    }
-
-    .stat-header {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 16px;
-    }
-
-    .stat-icon {
-        width: 40px;
-        height: 40px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: white;
-    }
-
-    .stat-icon.storage {
-        background: linear-gradient(135deg, #4caf50, #45a049);
-    }
-
-    .stat-icon.users {
-        background: linear-gradient(135deg, #2196f3, #1976d2);
-    }
-
-    .stat-icon.ndas {
-        background: linear-gradient(135deg, #ff9800, #f57c00);
-    }
-
-    .stat-title {
-        font-size: 16px;
-        font-weight: 500;
-        color: #333;
-    }
-
-    .stat-value {
-        font-size: 32px;
-        font-weight: 700;
-        color: #333;
-        margin-bottom: 16px;
-    }
-
-    .stat-chart {
-        height: 80px;
-        margin-bottom: 12px;
-    }
-
-    .stat-update {
-        font-size: 12px;
-        color: #999;
-    }
-
     .users-section {
+        width: 100%;
         background: white;
         border-radius: 12px;
         padding: 24px;
+        margin-bottom: 24px;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     }
 
@@ -322,12 +333,32 @@
         margin-bottom: 24px;
         flex-wrap: wrap;
         gap: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--text-light-975);
     }
 
     .section-title {
         display: flex;
         align-items: center;
         gap: 12px;
+    }
+
+    .section-title-icon {
+        display: flex;
+        padding: 10px;
+        flex-direction: column;
+        gap: 10px;
+        border-radius: 8px;
+        background: var(--primary-850);
+    }
+
+    .section-title-text {
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size, 18px);
+        font-weight: 600;
+        color: var(--text-950, #121415);
+        margin: 0;
+        line-height: 1.4;
     }
 
     .section-title h3 {
@@ -344,14 +375,56 @@
         flex-wrap: wrap;
     }
 
-    .status-filter {
-        padding: 8px 12px;
-        border: 1px solid #e0e0e0;
-        border-radius: 6px;
-        background: white;
-        font-size: 14px;
-        color: #333;
+    .filter-form {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
     }
+
+    /* Loading Spinner Styles */
+    .loading-spinner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px 20px;
+        color: var(--text-500);
+    }
+
+    /* Loading spinner container styles */
+    .loading-spinner-container {
+        display: none;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .loading-spinner-container.show {
+        display: flex !important;
+    }
+
+    .spinner {
+        width: 40px;
+        height: 40px;
+        border: 4px solid var(--text-light-975);
+        border-top: 4px solid var(--primary-600);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 16px;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .loading-spinner p {
+        margin: 0;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size);
+        color: var(--text-500);
+    }
+
 
     .search-box {
         position: relative;
@@ -383,58 +456,34 @@
         margin-bottom: 24px;
     }
 
-    .circles {
-        position: relative;
-        width: 120px;
-        height: 120px;
-        margin: 0 auto;
-    }
-
-    .circle {
-        position: absolute;
-        border-radius: 50%;
-        background: #e0e0e0;
-    }
-
-    .circle-1 {
-        width: 80px;
-        height: 80px;
-        top: 20px;
-        left: 20px;
-        opacity: 0.3;
-    }
-
-    .circle-2 {
-        width: 60px;
-        height: 60px;
-        top: 10px;
-        left: 10px;
-        opacity: 0.5;
-    }
-
-    .circle-3 {
-        width: 40px;
-        height: 40px;
-        top: 0;
-        left: 0;
-        opacity: 0.7;
+    .empty-state-content {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        margin: 32px 0px;
+        align-self: stretch;
     }
 
     .empty-state h4 {
-        font-size: 20px;
-        font-weight: 600;
-        color: #333;
-        margin-bottom: 8px;
+        color: var(--text-950);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-m-font-size);
+        font-style: normal;
+        line-height: var(--headline-m-line-height);
     }
 
     .empty-state p {
-        font-size: 14px;
-        color: #666;
-        margin-bottom: 24px;
+        color: var(--text-25);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-xxs-font-size);
+        font-style: normal;
+        line-height: var(--headline-xxs-line-height);
     }
 
     .invite-btn {
-        background: #4caf50;
         color: white;
         border: none;
         padding: 12px 24px;
@@ -447,10 +496,12 @@
         gap: 8px;
     }
 
-    .invite-btn:hover {
-        background: #45a049;
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+    .btn-primary {
+        width: fit-content;
+        height: 44px;
+        flex-shrink: 0;
+        border-radius: 12px;
+        padding: 12px 24px;
     }
 
     /* Responsive Design */
@@ -486,6 +537,12 @@
             justify-content: space-between;
         }
 
+        .filter-form {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+
         .search-box .search-input {
             width: 150px;
         }
@@ -494,6 +551,382 @@
             flex-direction: column;
             align-items: stretch;
             gap: 16px;
+        }
+    }
+
+    /* Users Table Styles */
+    .users-table-container {
+        width: 100%;
+        overflow-x: auto;
+        border-radius: 12px;
+        min-height: 200px;
+        max-height: 600px;
+        overflow-y: auto;
+    }
+
+    .users-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        min-height: auto;
+        height: auto;
+    }
+
+    .table-header {
+        padding: 16px 20px;
+        text-align: left;
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size);
+        font-weight: 600;
+        line-height: var(--text-s-line-height);
+        display: flex;
+        align-items: center;
+    }
+
+    /* Table column widths - first column larger, rest equal */
+    .users-table th:nth-child(1),
+    .users-table td:nth-child(1) {
+        flex: 2.5;
+        min-width: 250px;
+    }
+
+    .users-table th:nth-child(2),
+    .users-table td:nth-child(2),
+    .users-table th:nth-child(3),
+    .users-table td:nth-child(3),
+    .users-table th:nth-child(4),
+    .users-table td:nth-child(4) {
+        flex: 1;
+        min-width: 120px;
+    }
+
+    .users-table th:nth-child(5),
+    .users-table td:nth-child(5) {
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .table-row {
+        display: flex;
+        height: 72px;
+        align-items: center;
+        align-self: stretch;
+        border-bottom: 1px solid var(--text-light-975);
+        background: var(--white-100);
+        transition: background-color 0.2s ease;
+    }
+
+    .table-row:hover {
+        background: #F8F9FB;
+        cursor: pointer;
+    }
+
+    .table-cell {
+        padding: 16px 20px;
+        vertical-align: middle;
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-m-font-size);
+        line-height: var(--text-m-line-height);
+        display: flex;
+        align-items: center;
+    }
+
+    .name-email-cell {
+        min-width: 250px;
+    }
+
+    .user-info {
+        display: flex;
+        justify-content: flex-start;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .user-info-column {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+    }   
+
+    .user-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .avatar-placeholder {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--secondary-600);
+        color: white;
+        font-weight: 600;
+        font-size: 14px;
+    }
+
+    .user-details {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .user-name {
+        font-weight: 600;
+        color: var(--text-950);
+        font-size: var(--text-m-font-size);
+        line-height: var(--text-m-line-height);
+    }
+
+    .user-email {
+        color: var(--text-500);
+        font-size: var(--text-s-font-size);
+        line-height: var(--text-s-line-height);
+    }
+
+    /* Badge Styles */
+    .role-badge, .status-badge, .nda-status-badge {
+        display: inline-flex;
+        padding: 4px 12px;
+        border-radius: 16px;
+        color: var(--text-950);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-xs-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-xs-line-height);
+        --override-font-weight: 400;
+    }
+
+    /* Role Badge Colors */
+    .role-owner, .role-admin {
+        background: var(--text-light-600);
+        color: var(--text-950);
+    }
+
+    .role-editor {
+        background: var(--secondary-50);
+        color: var(--secondary-900);
+    }
+
+    .role-viewer {
+        background: var(--violet-50);
+        color: var(--violet-800);
+    }
+
+    /* Status Badge Colors */
+    .status-active {
+        background: #E6F7ED;
+        color: #0D7E2E;
+    }
+
+    .status-inactive {
+        background: #FEF3F2;
+        color: #D92D20;
+    }
+
+    /* NDA Status Badge Colors */
+    .nda-signed {
+        background: #E6F7ED;
+        color: #0D7E2E;
+    }
+
+    .nda-not-signed {
+        background: #FEF3F2;
+        color: #D92D20;
+    }
+
+    .nda-pending {
+        background: #FFF4E6;
+        color: #DC6803;
+    }
+
+    /* Action Buttons */
+    .actions-cell {
+        width: 120px;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-start;
+    }
+
+    .action-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 1px solid var(--text-light-975);
+        background: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .action-btn:hover {
+        background: var(--secondary-50);
+        border-color: var(--secondary-200);
+    }
+
+    .action-icon {
+        width: 16px;
+        height: 16px;
+    }
+
+    .delete-btn {
+        border-radius: 8px;
+        background: var(--error-25);
+    }
+
+    .delete-btn:hover {
+        background: #FEF3F2;
+        border-color: #FECDCA;
+    }
+
+    /* Pagination Styles */
+    .table-pagination {
+        display: flex;
+        padding: 16px;
+        justify-content: space-between;
+        align-items: center;
+        align-self: stretch;
+        border: 0 solid var(--text-light-975);
+    }
+
+    .pagination-info {
+        color: var(--text-500);
+        font-size: var(--text-s-font-size);
+        font-family: var(--font-family-primary);
+    }
+
+    .pagination-controls {
+        display: flex;
+        align-items: center;
+        border-radius: 8px;
+        border: 1px solid var(--text-light-975);
+    }
+
+    .pagination-btn {
+        display: flex;
+        width: 40px;
+        padding: 10px;
+        justify-content: center;
+        align-items: center;
+        border: 1px solid var(--text-light-975);
+        background: white;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .pagination-btn:hover:not(:disabled) {
+        background: var(--secondary-50);
+        border-color: var(--secondary-200);
+    }
+
+    .pagination-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .pagination-numbers {
+        display: flex;
+        align-items: center;
+    }
+
+    .pagination-number {
+        display: flex;
+        width: 40px;
+        padding: 13px;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        border: 0;
+        border-right: 1px solid var(--text-light-975);
+        background: var(--white-100);
+        cursor: pointer;
+        font-size: var(--text-s-font-size);
+        font-family: var(--font-family-primary);
+        color: var(--text-500);
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .pagination-number:hover {
+        background: var(--primary-50);
+        color: var(--text-950);
+    }
+
+    .pagination-number.active {
+        background: var(--primary-25);
+    }
+
+    .pagination-dots {
+        color: var(--text-500);
+        padding: 0 4px;
+    }
+
+    /* Responsive table column widths */
+    @media (max-width: 1024px) {
+        .users-table th:nth-child(1),
+        .users-table td:nth-child(1) {
+            flex: 2;
+            min-width: 200px;
+        }
+
+        .users-table th:nth-child(2),
+        .users-table td:nth-child(2),
+        .users-table th:nth-child(3),
+        .users-table td:nth-child(3),
+        .users-table th:nth-child(4),
+        .users-table td:nth-child(4) {
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .users-table th:nth-child(5),
+        .users-table td:nth-child(5) {
+            flex: 1;
+            min-width: 80px;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .users-table th:nth-child(1),
+        .users-table td:nth-child(1) {
+            flex: 1.5;
+            min-width: 180px;
+        }
+
+        .users-table th:nth-child(2),
+        .users-table td:nth-child(2),
+        .users-table th:nth-child(3),
+        .users-table td:nth-child(3),
+        .users-table th:nth-child(4),
+        .users-table td:nth-child(4) {
+            flex: 1;
+            min-width: 90px;
+        }
+
+        .users-table th:nth-child(5),
+        .users-table td:nth-child(5) {
+            flex: 1;
+            min-width: 70px;
         }
     }
 
@@ -507,27 +940,79 @@
             width: 100%;
         }
 
-        .stat-card {
-            padding: 16px;
+        /* Mobile Table Styles */
+        .users-table-container {
+            overflow-x: auto;
+            min-height: 180px;
+            max-height: 500px;
         }
 
-        .stat-value {
-            font-size: 24px;
+        .table-header, .table-cell {
+            padding: 12px 16px;
+        }
+
+        .name-email-cell {
+            min-width: 200px;
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+        }
+
+        .avatar-placeholder {
+            font-size: 12px;
+        }
+
+        .table-pagination {
+            flex-direction: column;
+            gap: 12px;
+            align-items: stretch;
+        }
+
+        .pagination-controls {
+            justify-content: center;
+        }
+
+        /* Mobile table column widths */
+        .users-table th:nth-child(1),
+        .users-table td:nth-child(1) {
+            flex: 1.2;
+            min-width: 150px;
+        }
+
+        .users-table th:nth-child(2),
+        .users-table td:nth-child(2),
+        .users-table th:nth-child(3),
+        .users-table td:nth-child(3),
+        .users-table th:nth-child(4),
+        .users-table td:nth-child(4) {
+            flex: 1;
+            min-width: 80px;
+        }
+
+        .users-table th:nth-child(5),
+        .users-table td:nth-child(5) {
+            flex: 1;
+            min-width: 60px;
         }
     }
 </style>
 {% endblock %}
 
 {% block extra_js %}
+<!-- Invite User Modal JavaScript -->
+<!-- Material UI modal functionality is included in the modal component -->
 <script>
     // Plotly chart implementation for dashboard
     document.addEventListener('DOMContentLoaded', function () {
         
-        // Storage Chart (Line chart similar to screenshot)
+        // Storage Chart (Line chart showing storage growth over time)
         if (document.getElementById('storage-chart')) {
+            const storageChartData = {{ storage_data.storage_chart_data|default:"{'labels': [], 'data': []}"|safe }};
             const storageData = [{
-                x: ['Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan'],
-                y: [800, 0, 0, 0, 0, 0],
+                x: storageChartData.labels || [],
+                y: storageChartData.data || [],
                 type: 'scatter',
                 mode: 'lines+markers',
                 line: { 
@@ -557,7 +1042,7 @@
                     gridcolor: '#f3f4f6',
                     zeroline: false,
                     color: '#9ca3af',
-                    ticksuffix: 'MB',
+                    ticksuffix: 'GB',
                     tickfont: { size: 10 }
                 },
                 plot_bgcolor: 'transparent',
@@ -572,14 +1057,15 @@
             });
         }
 
-        // Users Chart (Area chart showing growth potential)
+        // Users Chart (Area chart showing user registrations over time)
         if (document.getElementById('users-chart')) {
+            const usersChartData = {{ chart_data.users_data|default:"{'labels': [], 'data': [], 'total': 0}"|safe }};
             const usersData = [{
-                x: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
-                y: [0, 0, 0, 0],
+                x: usersChartData.labels || [],
+                y: usersChartData.data || [],
                 type: 'scatter',
                 mode: 'lines+markers',
-                fill: 'tonexty',
+                fill: 'tozeroy',
                 fillcolor: 'rgba(33, 150, 243, 0.2)',
                 line: { 
                     color: '#2196f3',
@@ -603,7 +1089,8 @@
                     showgrid: true,
                     gridcolor: '#f3f4f6',
                     color: '#9ca3af',
-                    tickfont: { size: 10 }
+                    tickfont: { size: 10 },
+                    range: [0, Math.max(...(usersChartData.data || [0])) * 1.2]
                 },
                 plot_bgcolor: 'transparent',
                 paper_bgcolor: 'transparent',
@@ -617,11 +1104,12 @@
             });
         }
 
-        // NDAs Chart (Bar chart showing monthly NDAs)
+        // NDAs Chart (Bar chart showing monthly NDAs signed)
         if (document.getElementById('ndas-chart')) {
+            const ndasChartData = {{ chart_data.ndas_data|default:"{'labels': [], 'data': [], 'total': 0}"|safe }};
             const ndasData = [{
-                x: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-                y: [0, 0, 0, 0, 0, 0],
+                x: ndasChartData.labels || [],
+                y: ndasChartData.data || [],
                 type: 'bar',
                 marker: {
                     color: '#ff9800',
@@ -641,7 +1129,8 @@
                     showgrid: true,
                     gridcolor: '#f3f4f6',
                     color: '#9ca3af',
-                    tickfont: { size: 10 }
+                    tickfont: { size: 10 },
+                    range: [0, Math.max(...(ndasChartData.data || [0])) * 1.2]
                 },
                 plot_bgcolor: 'transparent',
                 paper_bgcolor: 'transparent',
@@ -668,6 +1157,336 @@
             location.reload(); // For demo purposes, just reload the page
         }, 1500);
     });
+
+    // AJAX-based search and filtering functionality
+    let searchTimeout;
+    let currentPage = 1;
+    let isLoading = false;
+    let paginationManager;
+
+    // Function to get CSRF token from cookies
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // Function to show/hide loading spinner
+    function toggleLoadingSpinner(show) {
+        const spinner = document.getElementById('usersLoadingSpinner');
+        const tableContainer = document.getElementById('usersTableContainer');
+                
+        if (show) {
+            spinner.classList.add('show');
+            if (tableContainer) {
+                tableContainer.style.opacity = '0.5';
+            }
+        } else {
+            spinner.classList.remove('show');
+            if (tableContainer) {
+                tableContainer.style.opacity = '1';
+            }
+        }
+    }
+
+    // Initialize pagination manager
+    function initializePaginationManager() {
+        paginationManager = new PaginationManager({
+            containerId: 'usersPagination',
+            loadFunction: 'loadUsers',
+            currentPage: currentPage
+        });
+    }
+
+    // Function to build query parameters
+    function buildQueryParams(page = 1) {
+        const searchInput = document.getElementById('searchInput');
+        // Status filter is now handled by dropdown component
+        
+        const params = new URLSearchParams();
+        
+        // Add search parameter if it exists and is not empty
+        let searchValue = null;
+        
+        // Try to get search value from the main input
+        if (searchInput && searchInput.value && searchInput.value.trim()) {
+            searchValue = searchInput.value.trim();
+        } else {
+            // Try to get search value from any input with name="search"
+            const allSearchInputs = document.querySelectorAll('input[name="search"]');
+            for (let input of allSearchInputs) {
+                if (input.value && input.value.trim()) {
+                    searchValue = input.value.trim();
+                    break;
+                }
+            }
+        }
+        
+        // Add search parameter if we found a value
+        if (searchValue) {
+            params.append('search', searchValue);
+        }
+        
+        // Add status filter if not 'all'
+        // For dropdown component, get value from hidden input
+        const statusFilterInput = document.querySelector('input[name="statusFilter_value"]');
+        if (statusFilterInput && statusFilterInput.value && statusFilterInput.value !== 'all') {
+            params.append('status', statusFilterInput.value);
+        }
+        
+        // Always add page
+        params.append('page', page);
+        
+        return params.toString();
+    }
+
+    // Function to render users table
+    function renderUsersTable(data) {
+        const tableContainer = document.getElementById('usersTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (!tableContainer) return;
+
+        const users = data.users;
+        const pagination = data.pagination;
+
+        // Hide empty state if it exists
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+
+        // Build table HTML
+        let tableHTML = `
+            <table class="users-table">
+                <thead>
+                    <tr class="table-header-row">
+                        <th class="table-header">Name & Email</th>
+                        <th class="table-header">Role</th>
+                        <th class="table-header">Status</th>
+                        <th class="table-header">NDA Status</th>
+                        <th class="table-header">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+        if (users.length === 0) {
+            // Show empty state instead of table
+            if (emptyState) {
+                emptyState.style.display = 'block';
+                emptyState.querySelector('h4').textContent = 'No Users Found';
+                emptyState.querySelector('p').textContent = 'No users match your search criteria.';
+            } else {
+                tableContainer.innerHTML = `
+                    <div class="empty-state" id="emptyState">
+                    <div class="empty-icon">
+                        <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="no user" class="empty-icon-img">
+                    </div>
+                    <div class="empty-state-content">
+                        <h4 class="font-weight-bold">No User Found</h4>
+                        <p class="font-weight-regular">No users match your search criteria.</p>
+                    </div>
+                    <button class="btn-primary invite-btn" onclick="openInviteUserModal()">
+                        <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="invite-btn-icon">
+                        Invite User
+                    </button>
+                </div>`
+            }
+            return;
+        } else {
+            users.forEach(user => {
+                tableHTML += `
+                    <tr class="table-row">
+                        <td class="table-cell name-email-cell">
+                            <div class="user-info-column">
+                                <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                    <img src="/static/assets/images/new-icons/user.svg" alt="${user.name}" class="avatar-img">
+                                </div>
+                                <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                    <div class="user-name" style="color: var(--text-950);">${user.name}</div>
+                                    <div class="user-email" style="color: var(--text-500);">${user.email}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="table-cell">
+                            <span class="role-badge role-${user.role_class}">
+                                ${user.role}
+                            </span>
+                        </td>
+                        <td class="table-cell">
+                            <span class="status-badge status-${user.status_class}">
+                                ${user.status}
+                            </span>
+                        </td>
+                        <td class="table-cell">
+                            <span class="nda-status-badge nda-${user.nda_class}">
+                                ${user.nda_status}
+                            </span>
+                        </td>
+                        <td class="table-cell actions-cell">
+                            <div class="action-buttons">
+                                <button class="action-btn delete-btn" title="Delete User">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="delete" class="action-icon">
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        tableHTML += `
+                </tbody>
+            </table>`;
+
+        // Render pagination using the reusable component
+        if (pagination) {
+            paginationManager.renderPagination(pagination, 'usersPagination');
+        }
+
+        // Update the DOM
+        tableContainer.innerHTML = tableHTML;
+    }
+
+    // Function to load users via AJAX
+    function loadUsers(page = 1) {
+        if (isLoading) {
+            return;
+        }
+        
+        isLoading = true;
+        currentPage = page;
+        paginationManager.toggleLoadingSpinner(true, 'usersLoadingSpinner', 'usersTableContainer');
+
+        const queryParams = paginationManager.buildQueryParams(page);
+        const url = `/api/dashboard/users/?${queryParams}`;
+
+        paginationManager.makeRequest(url)
+        .then(data => {
+            renderUsersTable(data);
+            paginationManager.toggleLoadingSpinner(false, 'usersLoadingSpinner', 'usersTableContainer');
+            isLoading = false;
+        })
+        .catch(error => {
+            paginationManager.handleError(error, 'usersTableContainer', 'loadUsers');
+            paginationManager.toggleLoadingSpinner(false, 'usersLoadingSpinner', 'usersTableContainer');
+            isLoading = false;
+        });
+    }
+
+    // Initialize search and filter functionality after DOM is loaded
+    function initializeSearchAndFilter() {
+        // Search functionality with debouncing
+        const searchInput = document.getElementById('searchInput');
+        
+        if (searchInput) {
+            // Handle typing with debouncing
+            searchInput.addEventListener('input', function() {
+                // Only trigger search if user has actually typed something
+                if (searchInput.value.trim()) {
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(function() {
+                        loadUsers(1); // Reset to first page when searching
+                    }, 500); // Wait 500ms after user stops typing
+                }
+            });
+            
+            // Handle Enter key press for search
+            searchInput.addEventListener('keydown', function(event) {
+                if (event.key === 'Enter' || event.keyCode === 13) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearTimeout(searchTimeout);
+                    loadUsers(1);
+                }
+            });
+            
+            // Also add keyup as backup
+            searchInput.addEventListener('keyup', function(event) {
+                if (event.key === 'Enter' || event.keyCode === 13) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearTimeout(searchTimeout);
+                    loadUsers(1);
+                }
+            });
+        }
+
+        // Status filter functionality for dropdown component
+        const statusFilterContainer = document.querySelector('[data-dropdown-id="statusFilter"]');
+        if (statusFilterContainer) {
+            // Listen for dropdown change events
+            statusFilterContainer.addEventListener('dropdownChange', function(e) {
+                loadUsers(1); // Reset to first page when filtering
+            });
+        }
+    }
+
+
+
+    // Global keydown listener as fallback
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' || event.keyCode === 13) {
+            // Fallback: if the target is searchInput and no other handler worked
+            if (event.target && event.target.id === 'searchInput') {
+                event.preventDefault();
+                event.stopPropagation();
+                clearTimeout(searchTimeout);
+                loadUsers(1);
+            }
+        }
+    });
+    
+    // Global input listener as fallback
+    document.addEventListener('input', function(event) {
+        if (event.target && event.target.id === 'searchInput') {
+            // Only trigger search if user has actually typed something
+            if (event.target.value.trim()) {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function() {
+                    loadUsers(1);
+                }, 500);
+            }
+        }
+    });
+
+    // Function to ensure loading spinner is hidden on page load
+    function ensureSpinnerHidden() {
+        const spinner = document.getElementById('usersLoadingSpinner');
+        if (spinner) {
+            spinner.classList.remove('show');
+        }
+    }
+
+    // Initialize when DOM is ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            ensureSpinnerHidden();
+            initializePaginationManager();
+            initializeSearchAndFilter();
+            initializeDropdowns();
+            // Re-initialize dropdowns after a short delay to ensure they're ready
+            setTimeout(function() {
+                initializeDropdowns();
+            }, 100);
+        });
+    } else {
+        ensureSpinnerHidden();
+        initializePaginationManager();
+        initializeSearchAndFilter();
+        initializeDropdowns();
+        // Re-initialize dropdowns after a short delay
+        setTimeout(function() {
+            initializeDropdowns();
+        }, 100);
+    }
     
     // Handle window resize to ensure charts remain responsive
     window.addEventListener('resize', function() {
@@ -684,5 +1503,275 @@
             });
         }, 250);
     });
+
+    // Dropdown Component JavaScript
+    function initializeDropdowns() {
+        // Initialize all dropdowns
+        const dropdowns = document.querySelectorAll('.dropdown-container');
+        
+        // Ensure all dropdowns start closed
+        dropdowns.forEach(function(dropdown) {
+            const menu = dropdown.querySelector('.dropdown-menu');
+            const trigger = dropdown.querySelector('.dropdown-trigger');
+            if (menu && trigger) {
+                menu.classList.remove('open');
+                menu.style.display = 'none';
+                menu.style.visibility = 'hidden';
+                menu.style.opacity = '0';
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+        
+        dropdowns.forEach(function(dropdown) {
+            const trigger = dropdown.querySelector('.dropdown-trigger');
+            const menu = dropdown.querySelector('.dropdown-menu');
+            const options = dropdown.querySelectorAll('.dropdown-option');
+            const hiddenInput = dropdown.querySelector('.dropdown-hidden-input');
+            const searchInput = dropdown.querySelector('.dropdown-search-input');
+            const searchClear = dropdown.querySelector('.dropdown-search-clear');
+            const isMultiple = dropdown.dataset.multiple === 'true';
+            const isSearchable = dropdown.dataset.searchable === 'true';
+            
+            if (!trigger || !menu) return;
+            
+            // Toggle dropdown
+            trigger.addEventListener('click', function(e) {
+                e.stopPropagation();
+                if (dropdown.dataset.disabled === 'true') {
+                    return;
+                }
+                
+                const isOpen = menu.classList.contains('open');
+                
+                // Close all other dropdowns first
+                const allDropdowns = document.querySelectorAll('.dropdown-container');
+                allDropdowns.forEach(function(otherDropdown) {
+                    if (otherDropdown !== dropdown) {
+                        const otherMenu = otherDropdown.querySelector('.dropdown-menu');
+                        const otherTrigger = otherDropdown.querySelector('.dropdown-trigger');
+                        if (otherMenu && otherTrigger) {
+                            otherMenu.classList.remove('open');
+                            otherMenu.style.display = 'none';
+                            otherMenu.style.visibility = 'hidden';
+                            otherMenu.style.opacity = '0';
+                            otherTrigger.classList.remove('open');
+                            otherTrigger.setAttribute('aria-expanded', 'false');
+                        }
+                    }
+                });
+                
+                if (!isOpen) {
+                    menu.classList.add('open');
+                    menu.style.display = 'block';
+                    menu.style.visibility = 'visible';
+                    menu.style.opacity = '1';
+                    trigger.classList.add('open');
+                    trigger.setAttribute('aria-expanded', 'true');
+                    
+                    if (isSearchable && searchInput) {
+                        searchInput.focus();
+                    }
+                }
+            });
+            
+            // Handle option selection
+            options.forEach(function(option) {
+                option.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    if (option.classList.contains('disabled')) return;
+                    
+                    const value = option.dataset.value;
+                    const text = option.dataset.text;
+                    
+                    if (isMultiple) {
+                        // Handle multiple selection
+                        const checkbox = option.querySelector('input[type="checkbox"]');
+                        if (checkbox) {
+                            checkbox.checked = !checkbox.checked;
+                            option.classList.toggle('selected', checkbox.checked);
+                        }
+                    } else {
+                        // Handle single selection
+                        options.forEach(function(opt) {
+                            opt.classList.remove('selected');
+                            const checkbox = opt.querySelector('input[type="checkbox"]');
+                            if (checkbox) checkbox.checked = false;
+                        });
+                        
+                        option.classList.add('selected');
+                        const checkbox = option.querySelector('input[type="checkbox"]');
+                        if (checkbox) checkbox.checked = true;
+                        
+                        // Update display
+                        const selectedText = dropdown.querySelector('.dropdown-selected-text');
+                        if (selectedText) {
+                            selectedText.textContent = text;
+                        }
+                        
+                        // Update hidden input
+                        if (hiddenInput) {
+                            hiddenInput.value = value;
+                        }
+                        
+                        // Close dropdown
+                        closeDropdown(dropdown);
+                        
+                        // Trigger change event
+                        const changeEvent = new CustomEvent('dropdownChange', {
+                            detail: { value: value, text: text, dropdown: dropdown }
+                        });
+                        dropdown.dispatchEvent(changeEvent);
+                    }
+                });
+            });
+            
+            // Handle search functionality
+            if (isSearchable && searchInput) {
+                searchInput.addEventListener('input', function() {
+                    const searchTerm = this.value.toLowerCase();
+                    
+                    options.forEach(function(option) {
+                        const text = option.dataset.text.toLowerCase();
+                        if (text.includes(searchTerm)) {
+                            option.style.display = 'flex';
+                        } else {
+                            option.style.display = 'none';
+                        }
+                    });
+                });
+                
+                if (searchClear) {
+                    searchClear.addEventListener('click', function() {
+                        searchInput.value = '';
+                        searchInput.dispatchEvent(new Event('input'));
+                        searchInput.focus();
+                    });
+                }
+            }
+            
+            // Handle multiple selection actions
+            if (isMultiple) {
+                const applyBtn = dropdown.querySelector('[data-action="apply"]');
+                const clearBtn = dropdown.querySelector('[data-action="clear"]');
+                
+                if (applyBtn) {
+                    applyBtn.addEventListener('click', function() {
+                        const selectedValues = [];
+                        const selectedTexts = [];
+                        
+                        options.forEach(function(option) {
+                            const checkbox = option.querySelector('input[type="checkbox"]');
+                            if (checkbox && checkbox.checked) {
+                                selectedValues.push(option.dataset.value);
+                                selectedTexts.push(option.dataset.text);
+                            }
+                        });
+                        
+                        // Update hidden input
+                        if (hiddenInput) {
+                            hiddenInput.value = selectedValues.join(',');
+                        }
+                        
+                        // Update display
+                        const selectedText = dropdown.querySelector('.dropdown-selected-text');
+                        if (selectedText) {
+                            if (selectedTexts.length === 0) {
+                                selectedText.textContent = dropdown.querySelector('.dropdown-trigger').getAttribute('aria-label') || 'Select option';
+                            } else if (selectedTexts.length === 1) {
+                                selectedText.textContent = selectedTexts[0];
+                            } else {
+                                selectedText.textContent = `${selectedTexts.length} selected`;
+                            }
+                        }
+                        
+                        closeDropdown(dropdown);
+                        
+                        // Trigger change event
+                        const changeEvent = new CustomEvent('dropdownChange', {
+                            detail: { value: selectedValues.join(','), text: selectedTexts.join(', '), dropdown: dropdown }
+                        });
+                        dropdown.dispatchEvent(changeEvent);
+                    });
+                }
+                
+                if (clearBtn) {
+                    clearBtn.addEventListener('click', function() {
+                        options.forEach(function(option) {
+                            option.classList.remove('selected');
+                            const checkbox = option.querySelector('input[type="checkbox"]');
+                            if (checkbox) checkbox.checked = false;
+                        });
+                        
+                        if (hiddenInput) {
+                            hiddenInput.value = '';
+                        }
+                        
+                        const selectedText = dropdown.querySelector('.dropdown-selected-text');
+                        if (selectedText) {
+                            selectedText.textContent = dropdown.querySelector('.dropdown-trigger').getAttribute('aria-label') || 'Select option';
+                        }
+                    });
+                }
+            }
+        });
+        
+        
+        function closeDropdown(dropdown) {
+            if (!dropdown) return;
+            
+            const trigger = dropdown.querySelector('.dropdown-trigger');
+            const menu = dropdown.querySelector('.dropdown-menu');
+            
+            if (trigger && menu) {
+                menu.classList.remove('open');
+                menu.style.display = 'none';
+                menu.style.visibility = 'hidden';
+                menu.style.opacity = '0';
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        }
+    }
+
+    // Global event listeners for dropdowns (only add once)
+    document.addEventListener('click', function(e) {
+        // Close dropdowns when clicking outside
+        if (!e.target.closest('.dropdown-container')) {
+            const dropdowns = document.querySelectorAll('.dropdown-container');
+            dropdowns.forEach(function(dropdown) {
+                const menu = dropdown.querySelector('.dropdown-menu');
+                const trigger = dropdown.querySelector('.dropdown-trigger');
+                if (menu && trigger && menu.classList.contains('open')) {
+                    menu.classList.remove('open');
+                    menu.style.display = 'none';
+                    menu.style.visibility = 'hidden';
+                    menu.style.opacity = '0';
+                    trigger.classList.remove('open');
+                    trigger.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
+    });
+    
+    // Close dropdowns on escape key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            const dropdowns = document.querySelectorAll('.dropdown-container');
+            dropdowns.forEach(function(dropdown) {
+                const menu = dropdown.querySelector('.dropdown-menu');
+                const trigger = dropdown.querySelector('.dropdown-trigger');
+                if (menu && trigger && menu.classList.contains('open')) {
+                    menu.classList.remove('open');
+                    menu.style.display = 'none';
+                    menu.style.visibility = 'hidden';
+                    menu.style.opacity = '0';
+                    trigger.classList.remove('open');
+                    trigger.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
+    });
+
 </script>
 {% endblock %}

@@ -6,7 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib import messages
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Q, Count
-from django.http import HttpResponse, Http404
+from django.http import HttpResponse, Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.urls import reverse, resolve
@@ -97,60 +97,198 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
             except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
                 # If there's an error fetching the profile, continue to the view
                 pass
+        
+        # Handle AJAX requests for pagination
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return self.handle_ajax_request(request)
                 
         return super().dispatch(request, *args, **kwargs)
+    
+    def handle_ajax_request(self, request):
+        """Handle AJAX requests for pagination"""
+        from django.http import JsonResponse
+        from django.core.paginator import Paginator
+        from django.db.models import Q
+        
+        user = request.user
+        transactions = Transaction.objects.filter(startup__owner=user)
+        
+        # Get search and filter parameters
+        search_query = request.GET.get('search', '')
+        status_filter = request.GET.get('status', '')
+        transaction_type_filter = request.GET.get('transaction_type', '')
+        page_number = request.GET.get('page', 1)
+        
+        # Filter transactions based on search and status
+        filtered_transactions = transactions.order_by('-created_at')
+        
+        if search_query:
+            filtered_transactions = filtered_transactions.filter(
+                Q(startup__company_name__icontains=search_query) |
+                Q(transaction_type__icontains=search_query) |
+                Q(custom_transaction_type__icontains=search_query) |
+                Q(currency__icontains=search_query)
+            )
+        
+        if status_filter and status_filter != 'all':
+            filtered_transactions = filtered_transactions.filter(status=status_filter)
+            
+        # Filter by transaction type
+        if transaction_type_filter and transaction_type_filter != 'all':
+            if transaction_type_filter == 'others':
+                # For "others", include OTHER type and any custom types
+                filtered_transactions = filtered_transactions.filter(transaction_type='OTHER')
+            elif transaction_type_filter == 'equity':
+                filtered_transactions = filtered_transactions.filter(transaction_type='EQUITY')
+            elif transaction_type_filter == 'convertible-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='CONVERTIBLE_DEBT')
+            elif transaction_type_filter == 'venture-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='VENTURE_DEBT')
+            elif transaction_type_filter == 'senior-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='SENIOR_DEBT')
+        
+        # Paginate the results
+        paginator = Paginator(filtered_transactions, 10)  # 10 items per page
+        page_obj = paginator.get_page(page_number)
+        
+        # Prepare transactions data
+        transactions_data = []
+        for transaction in page_obj:
+            transactions_data.append({
+                'id': transaction.id,
+                'transaction_type': transaction.transaction_type,
+                'custom_transaction_type': transaction.custom_transaction_type,
+                'transaction_type_display': transaction.get_transaction_type_display(),
+                'target_size': float(transaction.target_size) if transaction.target_size else 0,
+                'total_commitment_size': float(transaction.total_commitment_size) if transaction.total_commitment_size else 0,
+                'currency': transaction.currency,
+                'created_at': transaction.created_at.isoformat(),
+                'target_closing_date': transaction.target_closing_date.isoformat() if transaction.target_closing_date else None,
+                'status': transaction.status,
+                'status_display': transaction.get_status_display(),
+            })
+        
+        pagination_data = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
+        
+        return JsonResponse({
+            'transactions': transactions_data,
+            'pagination': pagination_data
+        })
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         
-        # Get user's transactions
+        # Import analytics utilities
+        from core.utils.analytics import get_monthly_transaction_analytics, get_transaction_analytics_summary, format_large_number
+        
+        # Get current summary statistics
+        summary_data = get_transaction_analytics_summary(user)
+        context.update(summary_data)
+        
+        # Calculate total transaction value from all currencies and format it
+        transaction_values_by_currency = summary_data.get('transaction_values_by_currency', {})
+        
+        # For now, we'll show a breakdown instead of a misleading total
+        # This avoids the issue of summing different currencies without conversion
+        if transaction_values_by_currency:
+            # Show the primary currency total (USD first, then others)
+            if 'USD' in transaction_values_by_currency:
+                primary_value = transaction_values_by_currency['USD']
+                primary_currency = 'USD'
+            else:
+                # Get the first available currency
+                primary_currency = list(transaction_values_by_currency.keys())[0]
+                primary_value = transaction_values_by_currency[primary_currency]
+            
+            context['total_transaction_value'] = f"{format_large_number(primary_value)} {primary_currency}"
+            context['has_multiple_currencies'] = len(transaction_values_by_currency) > 1
+            context['transaction_values_by_currency'] = transaction_values_by_currency
+        else:
+            context['total_transaction_value'] = "0"
+            context['has_multiple_currencies'] = False
+        
+        # Get monthly analytics data for charts
+        monthly_analytics = get_monthly_transaction_analytics(user, months=12)
+        context['monthly_analytics'] = monthly_analytics
+        
+        # Add current date for template
+        from django.utils import timezone
+        context['current_date'] = timezone.now().strftime('%b %d, %Y')
+        
+        # Get user's transactions for other context data
         transactions = Transaction.objects.filter(startup__owner=user)
-        
-        # Active transactions count
-        context['active_transactions_count'] = transactions.filter(status='ACTIVE').count()
-        
-        # Total transaction values by currency
-        from django.db.models import Sum
-        from collections import OrderedDict
-        transaction_values_by_currency = {}
-        
-        # Get distinct currencies used in transactions
-        currencies = list(transactions.values_list('currency', flat=True).distinct())
-        
-        # Common major currencies to prioritize in display order if present
-        prioritized_currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'AED']
-        
-        # Sort currencies with prioritized ones first, then alphabetically
-        def get_currency_priority(currency):
-            if currency in prioritized_currencies:
-                return prioritized_currencies.index(currency)
-            return len(prioritized_currencies) + currency  # Alphabetically after prioritized ones
-        
-        currencies.sort(key=get_currency_priority)
-        
-        # Now aggregate the totals in the sorted order
-        for currency in currencies:
-            currency_total = transactions.filter(currency=currency).aggregate(total=Sum('target_size'))['total'] or 0
-            if currency_total > 0:
-                transaction_values_by_currency[currency] = currency_total
-        
-        # Store in ordered dict to preserve display order
-        context['transaction_values_by_currency'] = OrderedDict(
-            [(currency, transaction_values_by_currency[currency]) 
-             for currency in currencies if currency in transaction_values_by_currency]
-        )
-        
-        # Upcoming closings (next 30 days)
-        thirty_days = timezone.now().date() + timedelta(days=30)
-        context['upcoming_closings_count'] = transactions.filter(
-            status='ACTIVE',
-            target_closing_date__lte=thirty_days,
-            target_closing_date__gte=timezone.now().date()
-        ).count()
         
         # Recent transactions
         context['recent_transactions'] = transactions.order_by('-created_at')[:5]
+        
+        # Implement pagination for the main transactions table
+        from django.core.paginator import Paginator
+        from django.db.models import Q
+        
+        # Get search and filter parameters
+        search_query = self.request.GET.get('search', '')
+        status_filter = self.request.GET.get('status', '')
+        transaction_type_filter = self.request.GET.get('transaction_type', '')
+        page_number = self.request.GET.get('page', 1)
+        
+        # Filter transactions based on search and status
+        filtered_transactions = transactions.order_by('-created_at')
+        
+        if search_query:
+            filtered_transactions = filtered_transactions.filter(
+                Q(startup__company_name__icontains=search_query) |
+                Q(transaction_type__icontains=search_query) |
+                Q(custom_transaction_type__icontains=search_query) |
+                Q(currency__icontains=search_query)
+            )
+        
+        if status_filter and status_filter != 'all':
+            filtered_transactions = filtered_transactions.filter(status=status_filter)
+            
+        # Filter by transaction type
+        if transaction_type_filter and transaction_type_filter != 'all':
+            if transaction_type_filter == 'others':
+                # For "others", include OTHER type and any custom types
+                filtered_transactions = filtered_transactions.filter(transaction_type='OTHER')
+            elif transaction_type_filter == 'equity':
+                filtered_transactions = filtered_transactions.filter(transaction_type='EQUITY')
+            elif transaction_type_filter == 'convertible-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='CONVERTIBLE_DEBT')
+            elif transaction_type_filter == 'venture-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='VENTURE_DEBT')
+            elif transaction_type_filter == 'senior-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='SENIOR_DEBT')
+        
+        # Paginate the results
+        paginator = Paginator(filtered_transactions, 10)  # 10 items per page
+        page_obj = paginator.get_page(page_number)
+        
+        # For regular page requests, add pagination context
+        context['transactions'] = page_obj
+        context['pagination'] = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
         
         # Transaction types distribution
         type_counts = transactions.values('transaction_type').annotate(count=Count('id'))
@@ -166,6 +304,23 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
                 type_display = dict(Transaction.TRANSACTION_TYPE_CHOICES)[item['transaction_type']]
                 transaction_types[type_display] = item['count']
         context['transaction_types'] = transaction_types
+        
+        # Add transaction choices for the modal
+        context['transaction_type_choices'] = Transaction.TRANSACTION_TYPE_CHOICES
+        context['currency_choices'] = Transaction.CURRENCY_CHOICES
+        
+        # Add search and filter context
+        context['search_query'] = search_query
+        context['status_filter'] = status_filter
+        context['transaction_type_filter'] = transaction_type_filter
+        
+        # Add status options for dropdown
+        context['status_options'] = [
+            {'value': 'all', 'text': 'All Status'},
+            {'value': 'ACTIVE', 'text': 'Active'},
+            {'value': 'ARCHIVED', 'text': 'Archived'},
+            {'value': 'COMPLETED', 'text': 'Completed'},
+        ]
         
         return context
 
@@ -281,13 +436,115 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             context = {
                 'transactions': transactions,
                 'page_title': 'Transactions',
-                'menu_active': 'transactions'
+                'menu_active': 'transactions',
+                'transaction_type_choices': Transaction.TRANSACTION_TYPE_CHOICES,
+                'currency_choices': Transaction.CURRENCY_CHOICES,
             }
 
             return render(request, self.list_template_name, context)
         return super().list(request, *args, **kwargs)
     
     def create(self, request, *args, **kwargs):
+        # Handle AJAX requests from the modal
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            try:
+                # Validate required fields
+                required_fields = ['transaction_type', 'currency', 'target_size', 'target_closing_date']
+                missing_fields = []
+                
+                for field in required_fields:
+                    if not request.POST.get(field):
+                        missing_fields.append(field.replace('_', ' ').title())
+                
+                if missing_fields:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': f'Missing required fields: {", ".join(missing_fields)}'
+                    })
+                
+                # Validate transaction type
+                valid_transaction_types = [choice[0] for choice in Transaction.TRANSACTION_TYPE_CHOICES]
+                if request.POST.get('transaction_type') not in valid_transaction_types:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid transaction type selected'
+                    })
+                
+                # Validate currency
+                valid_currencies = [choice[0] for choice in Transaction.CURRENCY_CHOICES]
+                if request.POST.get('currency') not in valid_currencies:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid currency selected'
+                    })
+                
+                # Validate numeric fields
+                try:
+                    target_size = float(request.POST.get('target_size'))
+                    
+                    if target_size <= 0:
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target size must be greater than zero'
+                        })
+                        
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid numeric value for target size'
+                    })
+                
+                # Validate date
+                from datetime import date
+                try:
+                    target_closing_date = date.fromisoformat(request.POST.get('target_closing_date'))
+                    if target_closing_date < date.today():
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target closing date cannot be in the past'
+                        })
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid date format for target closing date'
+                    })
+                
+                # Get user's active business profile (startup)
+                from ..models import UserBusinessProfile
+                active_profile_id = request.session.get('active_business_profile_id')
+                
+                if not active_profile_id:
+                    return JsonResponse({'success': False, 'error': 'No active business profile found. Please select a startup profile.'})
+                
+                try:
+                    active_business_profile = UserBusinessProfile.objects.select_related(
+                        'business_profile'
+                    ).get(
+                        id=active_profile_id,
+                        user=request.user
+                    )
+                    startup = active_business_profile.business_profile
+                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                    return JsonResponse({'success': False, 'error': 'Invalid business profile. Please select a valid startup profile.'})
+                
+                # Create transaction with form data
+                transaction = Transaction.objects.create(
+                    owner=request.user,
+                    startup=startup,
+                    transaction_type=request.POST.get('transaction_type'),
+                    custom_transaction_type=request.POST.get('custom_transaction_type', ''),
+                    currency=request.POST.get('currency'),
+                    target_size=target_size,
+                    target_closing_date=target_closing_date,
+                    status='ACTIVE'
+                )
+                
+                return JsonResponse({'success': True, 'message': 'Transaction created successfully!'})
+                
+            except Exception as e:
+                return JsonResponse({'success': False, 'error': f'Failed to create transaction: {str(e)}'})
+        
+        # Handle HTML form requests
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             form = TransactionForm(request.POST or None, user=request.user)
             if request.method == 'POST' and form.is_valid():
@@ -299,11 +556,143 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             return render(request, self.template_name, {
                 'form': form,
                 'page_title': 'Create Transaction',
-                'menu_active': 'transactions'
+                'menu_active': 'transactions',
+                'transaction_type_choices': Transaction.TRANSACTION_TYPE_CHOICES,
+                'currency_choices': Transaction.CURRENCY_CHOICES,
             })
         return super().create(request, *args, **kwargs)
     
+    
+    def retrieve(self, request, *args, **kwargs):
+        """Override retrieve to handle AJAX requests for getting transaction data"""
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            try:
+                transaction = self.get_object()
+                
+                # Check if user has permission to view this transaction
+                has_permission = (
+                    transaction.owner == request.user or
+                    can_modify_transaction_attributes(request.user, transaction.startup)
+                )
+                
+                if not has_permission:
+                    return JsonResponse({'success': False, 'error': 'You do not have permission to view this transaction.'}, status=403)
+                
+                # Return transaction data in the format expected by the modal
+                transaction_data = {
+                    'id': transaction.id,
+                    'transaction_type': transaction.transaction_type,
+                    'custom_transaction_type': transaction.custom_transaction_type or '',
+                    'currency': transaction.currency,
+                    'target_size': float(transaction.target_size),
+                    'target_closing_date': transaction.target_closing_date.strftime('%Y-%m-%d'),
+                    'startup': {
+                        'id': transaction.startup.id,
+                        'company_name': transaction.startup.company_name
+                    }
+                }
+                
+                return JsonResponse({'success': True, 'transaction': transaction_data})
+                
+            except Exception as e:
+                return JsonResponse({'success': False, 'error': f'Failed to retrieve transaction: {str(e)}'}, status=500)
+        
+        return super().retrieve(request, *args, **kwargs)
+    
     def update(self, request, *args, **kwargs):
+        """Override update to handle AJAX requests from the modal"""
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            try:
+                transaction = self.get_object()
+                
+                # Check if transaction is completed
+                if transaction.status == 'COMPLETED':
+                    return JsonResponse({'success': False, 'error': 'Cannot edit completed transactions. Completed transactions are locked and cannot be modified.'}, status=403)
+                
+                # Check if user can modify transaction attributes (owner or admin)
+                has_permission = (
+                    transaction.owner == request.user or
+                    can_modify_transaction_attributes(request.user, transaction.startup)
+                )
+                
+                if not has_permission:
+                    return JsonResponse({'success': False, 'error': 'You do not have permission to edit transaction attributes. Only owners and admins can modify transaction details.'}, status=403)
+                
+                # Validate required fields
+                required_fields = ['transaction_type', 'currency', 'target_size', 'target_closing_date']
+                missing_fields = []
+                
+                for field in required_fields:
+                    if not request.POST.get(field):
+                        missing_fields.append(field.replace('_', ' ').title())
+                
+                if missing_fields:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': f'Missing required fields: {", ".join(missing_fields)}'
+                    })
+                
+                # Validate transaction type
+                valid_transaction_types = [choice[0] for choice in Transaction.TRANSACTION_TYPE_CHOICES]
+                if request.POST.get('transaction_type') not in valid_transaction_types:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid transaction type selected'
+                    })
+                
+                # Validate currency
+                valid_currencies = [choice[0] for choice in Transaction.CURRENCY_CHOICES]
+                if request.POST.get('currency') not in valid_currencies:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid currency selected'
+                    })
+                
+                # Validate numeric fields
+                try:
+                    target_size = float(request.POST.get('target_size'))
+                    
+                    if target_size <= 0:
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target size must be greater than zero'
+                        })
+                        
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid numeric value for target size'
+                    })
+                
+                # Validate date
+                from datetime import date
+                try:
+                    target_closing_date = date.fromisoformat(request.POST.get('target_closing_date'))
+                    if target_closing_date < date.today():
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target closing date cannot be in the past'
+                        })
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid date format for target closing date'
+                    })
+                
+                # Update transaction
+                transaction.transaction_type = request.POST.get('transaction_type')
+                transaction.custom_transaction_type = request.POST.get('custom_transaction_type', '')
+                transaction.currency = request.POST.get('currency')
+                transaction.target_size = target_size
+                transaction.target_closing_date = target_closing_date
+                transaction.save()
+                
+                return JsonResponse({'success': True, 'message': 'Transaction updated successfully!'})
+                
+            except Exception as e:
+                return JsonResponse({'success': False, 'error': f'Failed to update transaction: {str(e)}'}, status=500)
+        
+        # Handle HTML form requests
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             try:
                 transaction = self.get_object()

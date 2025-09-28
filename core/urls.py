@@ -15,7 +15,7 @@ from .views.home import (
     accept_invitation, reject_invitation,
     get_invitation_notifications
 )
-from .views.test_material import test_material_dashboard
+from .views.dashboard_utils import get_filtered_users
 from .views.password_reset import (
     CustomPasswordResetView, CustomPasswordResetDoneView,
     CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
@@ -336,7 +336,9 @@ urlpatterns = [
     # Organization management
     path('', dashboard_view, name='home'),
     path('dashboard/', actual_dashboard_view, name='dashboard'),
-    path('test-material/', test_material_dashboard, name='test_material_dashboard'),
+    # path('old-dashboard/', actual_dashboard_view, name='old_dashboard'),  # Keep old dashboard accessible for testing
+    path('api/test-material/users/', get_filtered_users, name='get_filtered_users'),
+    path('api/dashboard/users/', get_filtered_users, name='get_dashboard_users'),
     path('business-dashboard/<uuid:profile_id>/', business_dashboard_view, name='business_dashboard'),
     path('set-active-profile/<uuid:profile_id>/', set_active_profile, name='set_active_profile'),
     path('accept-invitation/<uuid:invitation_id>/', accept_invitation, name='accept_invitation'),
@@ -524,6 +526,7 @@ urlpatterns = [
     path('transactions/create/', TransactionViewSet.as_view({'get': 'create', 'post': 'create'}), name='transaction-create'),
     path('transactions/detail/<int:pk>/', TransactionDetailView.as_view(), name='transaction-detail'),
     path('transactions/update/<int:pk>/', TransactionViewSet.as_view({'get': 'update', 'post': 'update'}), name='transaction-update'),
+    path('transactions/api/<int:pk>/', TransactionViewSet.as_view({'get': 'retrieve'}), name='transaction-api-detail'),
     path('transactions/activate/<int:pk>/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
     path('transactions/deactivate/<int:pk>/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
     path('transactions/<int:pk>/document-version-requests/', TransactionViewSet.as_view({'get': 'document_version_requests'}), name='document_version_requests'),
