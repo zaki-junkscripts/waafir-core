@@ -29,13 +29,13 @@ User = get_user_model()
 
 @login_rate_limit
 def login_view(request):
-    # If the user is already authenticated, redirect them to home page
+    # If the user is already authenticated, redirect them to dashboard
     if request.user.is_authenticated:
         # Check if this is an admin login
         next_url = request.GET.get('next', None)
         if next_url and next_url.startswith('/admin/'):
             return redirect(next_url)
-        return redirect('home')
+        return redirect('dashboard')
     
     # Clear any stale messages from previous sessions on GET request only
     # Don't clear messages on POST requests as they might contain important feedback
@@ -107,7 +107,7 @@ def login_view(request):
             
             if next_url:
                 return redirect(next_url)
-            return redirect('home')
+            return redirect('dashboard')
         else:
             login_failed = True
             # Log failed authentication attempt for debugging

@@ -11,6 +11,28 @@ from django.db.models import Q
 from ..models import UserBusinessProfile, CompanyInvitation, Document
 
 @login_required(login_url='login')
+def root_redirect_view(request):
+    """
+    Root view that redirects users to the appropriate page after login
+    """
+    # Check if user has any business profiles
+    user_business_profiles = UserBusinessProfile.objects.filter(user=request.user)
+    
+    if not user_business_profiles.exists():
+        # User has no business profiles, redirect to onboarding
+        return redirect('onboarding_step_one')
+    
+    # Check if user has an active business profile
+    active_profile_id = request.session.get('active_business_profile_id')
+    
+    if active_profile_id:
+        # User has an active profile, redirect to dashboard
+        return redirect('dashboard')
+    else:
+        # User has profiles but no active one, show profile selection
+        return redirect('home')
+
+@login_required(login_url='login')
 def dashboard_view(request):
     """
     Main view that shows all business profiles a user belongs to
@@ -95,7 +117,12 @@ def actual_dashboard_view(request):
         active_profile_id = request.session.get('active_business_profile_id')
         
         if not active_profile_id:
-            # If no active profile, redirect to profile selection
+            # If no active profile, check if user has any business profiles
+            user_business_profiles = UserBusinessProfile.objects.filter(user=request.user)
+            if not user_business_profiles.exists():
+                # User has no business profiles, redirect to onboarding
+                return redirect('onboarding_step_one')
+            # User has profiles but no active one, redirect to profile selection
             return redirect('home')
         
         # Get the user business profile

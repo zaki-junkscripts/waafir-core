@@ -10,7 +10,7 @@ from .views import (
     investor_dashboard
 )
 from .views.home import (
-    dashboard_view, business_dashboard_view, 
+    root_redirect_view, dashboard_view, business_dashboard_view, 
     actual_dashboard_view, set_active_profile,
     accept_invitation, reject_invitation,
     get_invitation_notifications
@@ -334,7 +334,8 @@ def transaction_revoke_access(request, pk, access_id):
 
 urlpatterns = [
     # Organization management
-    path('', dashboard_view, name='home'),
+    path('', root_redirect_view, name='root'),
+    path('home/', dashboard_view, name='home'),
     path('dashboard/', actual_dashboard_view, name='dashboard'),
     # path('old-dashboard/', actual_dashboard_view, name='old_dashboard'),  # Keep old dashboard accessible for testing
     path('api/test-material/users/', get_filtered_users, name='get_filtered_users'),
