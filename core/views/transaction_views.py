@@ -190,50 +190,23 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         
-        # Get user's transactions
+        # Import analytics utilities
+        from core.utils.analytics import get_monthly_transaction_analytics, get_transaction_analytics_summary
+        
+        # Get current summary statistics
+        summary_data = get_transaction_analytics_summary(user)
+        context.update(summary_data)
+        
+        # Get monthly analytics data for charts
+        monthly_analytics = get_monthly_transaction_analytics(user, months=12)
+        context['monthly_analytics'] = monthly_analytics
+        
+        # Add current date for template
+        from django.utils import timezone
+        context['current_date'] = timezone.now().strftime('%b %d, %Y')
+        
+        # Get user's transactions for other context data
         transactions = Transaction.objects.filter(startup__owner=user)
-        
-        # Active transactions count
-        context['active_transactions_count'] = transactions.filter(status='ACTIVE').count()
-        
-        # Total transaction values by currency
-        from django.db.models import Sum
-        from collections import OrderedDict
-        transaction_values_by_currency = {}
-        
-        # Get distinct currencies used in transactions
-        currencies = list(transactions.values_list('currency', flat=True).distinct())
-        
-        # Common major currencies to prioritize in display order if present
-        prioritized_currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'AED']
-        
-        # Sort currencies with prioritized ones first, then alphabetically
-        def get_currency_priority(currency):
-            if currency in prioritized_currencies:
-                return prioritized_currencies.index(currency)
-            return len(prioritized_currencies) + currency  # Alphabetically after prioritized ones
-        
-        currencies.sort(key=get_currency_priority)
-        
-        # Now aggregate the totals in the sorted order
-        for currency in currencies:
-            currency_total = transactions.filter(currency=currency).aggregate(total=Sum('target_size'))['total'] or 0
-            if currency_total > 0:
-                transaction_values_by_currency[currency] = currency_total
-        
-        # Store in ordered dict to preserve display order
-        context['transaction_values_by_currency'] = OrderedDict(
-            [(currency, transaction_values_by_currency[currency]) 
-             for currency in currencies if currency in transaction_values_by_currency]
-        )
-        
-        # Upcoming closings (next 30 days)
-        thirty_days = timezone.now().date() + timedelta(days=30)
-        context['upcoming_closings_count'] = transactions.filter(
-            status='ACTIVE',
-            target_closing_date__lte=thirty_days,
-            target_closing_date__gte=timezone.now().date()
-        ).count()
         
         # Recent transactions
         context['recent_transactions'] = transactions.order_by('-created_at')[:5]

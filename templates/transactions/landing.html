@@ -182,173 +182,16 @@
     <!-- Summary Charts Section -->
     <div class="stats-grid">
         <!-- Total Active Transactions Card -->
-        {% include 'components/charts-card.html' with card_title="Total Active Transactions" card_value="0000" chart_id="active-transactions-chart" update_date="Aug 05, 2025" icon_name="wallet" %}
+        {% include 'components/charts-card.html' with card_title="Total Active Transactions" card_value=active_transactions_count chart_id="active-transactions-chart" update_date=current_date icon_name="wallet" %}
 
         <!-- Total Transaction Values Card -->
-        {% include 'components/charts-card.html' with card_title="Total Transaction Values" card_value="0000" chart_id="transaction-values-chart" update_date="Aug 05, 2025" icon_name="money-bag-fill" %}-
+        {% include 'components/charts-card.html' with card_title="Total Transaction Values" card_value="See Chart" chart_id="transaction-values-chart" update_date=current_date icon_name="money-bag-fill" %}
 
         <!-- Upcoming Closings Card -->
-        {% include 'components/charts-card.html' with card_title="Upcoming Closings" card_value="0000" chart_id="upcoming-closings-chart" update_date="Aug 05, 2025" icon_name="wallet-check" %}
+        {% include 'components/charts-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count chart_id="upcoming-closings-chart" update_date=current_date icon_name="wallet-check" %}
     </div>
 </div>
 
-
-<div class="row">
-    <!-- Transaction Summary Cards -->
-    <!-- <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-briefcase text-primary me-2 fs-4"></i>
-                        <h6 class="card-subtitle text-muted mb-0">Total Active Transactions</h6>
-                    </div>
-                    <h3 class="fw-bold text-primary mb-0">{{ active_transactions_count }}</h3>
-                </div>
-            </div>
-        </div>
-    </div> -->
-    
-    <!-- <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-line-chart text-success me-2 fs-4"></i>
-                        <h6 class="card-subtitle text-muted mb-0">Total Transaction Values</h6>
-                    </div>
-                    {% if transaction_values_by_currency %}
-                        <div class="currency-values-container">
-                            {% for currency, amount in transaction_values_by_currency.items %}
-                                <div class="d-flex justify-content-between align-items-center currency-row">
-                                    <span class="currency-code fw-medium">{{ currency }}</span>
-                                    <span class="currency-amount fw-bold text-success">{{ amount|floatformat:2|intcomma }}</span>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <h5 class="mb-0 fw-bold">No transactions</h5>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div> -->
-    
-    <!-- <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-calendar-check text-warning me-2 fs-4"></i>
-                        <h6 class="card-subtitle text-muted mb-0">Upcoming Closings</h6>
-                    </div>
-                    <h3 class="fw-bold text-warning mb-0">{{ upcoming_closings_count }}</h3>
-                </div>
-            </div>
-        </div>
-    </div> -->
-
-    <!-- Recent Transactions -->
-    <!-- <div class="col-12 col-lg-8 mb-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                <div class="d-flex align-items-center justify-content-between">
-                    <h5 class="mb-0 fw-semibold">Recent Transactions</h5>
-                    <a href="{% url 'transaction-list' %}" class="btn btn-link text-decoration-none">View All</a>
-                </div>
-            </div>
-            <div class="card-body">
-                {% if recent_transactions %}
-                <div class="table-responsive">
-                    <table class="table align-middle">
-                        <thead>
-                            <tr class="bg-light">
-                                <th class="py-3 text-dark">Startup</th>
-                                <th class="py-3 text-dark">Type</th>
-                                <th class="py-3 text-dark">Amount</th>
-                                <th class="py-3 text-dark">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for transaction in recent_transactions %}
-                            <tr>
-                                <td>
-                                    <a href="{% url 'transaction-detail' transaction.id %}" class="text-decoration-none">
-                                        {{ transaction.startup.company_name }}
-                                    </a>
-                                </td>
-                                <td>
-                                    <span class="badge transaction-type-badge">
-                                        {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
-                                            {{ transaction.custom_transaction_type }}
-                                        {% else %}
-                                            {{ transaction.get_transaction_type_display }}
-                                        {% endif %}
-                                    </span>
-                                </td>
-                                <td>
-                                    <span class="currency-amount">
-                                        <span class="currency-superscript">{{ transaction.currency }}</span>
-                                        <span class="amount-main">{% if transaction.target_size %}{{ transaction.target_size|floatformat:2|intcomma }}{% else %}0.00{% endif %}</span>
-                                    </span>
-                                </td>
-                                <td>
-                                    <span class="badge status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% elif transaction.status == 'COMPLETED' %}status-completed{% else %}status-closed{% endif %}">
-                                        {{ transaction.get_status_display }}
-                                    </span>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <div class="text-center py-5">
-                    <div class="mb-4">
-                        <div class="empty-state-icon">
-                            <i class="bi bi-file-earmark-text"></i>
-                        </div>
-                    </div>
-                    <h5 class="fw-semibold mb-2">No transactions found</h5>
-                    <p class="text-muted mb-4">Create your first transaction to get started!</p>
-                    <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-inline-flex align-items-center gap-2">
-                        <i class="bx bx-plus"></i> Create Transaction
-                    </a>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </div> -->
-
-    <!-- Transaction Types Distribution -->
-    <!-- <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                <h5 class="mb-0 fw-semibold">Transaction Types</h5>
-            </div>
-            <div class="card-body">
-                {% if transaction_types %}
-                <div class="list-group list-group-flush">
-                    {% for type, count in transaction_types.items %}
-                    <div class="list-group-item border-0 d-flex align-items-center justify-content-between px-0">
-                        <div class="d-flex align-items-center">
-                            <span class="badge transaction-type-badge me-2">
-                                {{ type }}
-                            </span>
-                        </div>
-                        <span class="badge bg-light text-dark">{{ count }}</span>
-                    </div>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div class="text-center py-4">
-                    <p class="text-muted mb-0">No transaction data available</p>
-                </div>
-                {% endif %}
-            </div>
-        </div>
-    </div> -->
-</div>
 {% endblock %} 
 
 {% block extra_head %}
@@ -1126,7 +969,92 @@
     let paginationManager;
     let currentTransactionType = '{{ transaction_type_filter|default:"all" }}';
 
+    // Chart initialization function
+    function initializeCharts() {
+        // Get analytics data from Django context
+        const monthlyAnalytics = {{ monthly_analytics|safe }};
+        
+        // Active Transactions Chart
+        if (monthlyAnalytics && monthlyAnalytics.active_transactions) {
+            const activeData = monthlyAnalytics.active_transactions;
+            const activeTrace = {
+                x: activeData.labels,
+                y: activeData.data,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: 'Active Transactions',
+                line: { color: '#30b795', width: 3 },
+                marker: { color: '#30b795', size: 6 }
+            };
+            
+            const activeLayout = {
+                title: '',
+                xaxis: { title: 'Month' },
+                yaxis: { title: 'Count' },
+                margin: { t: 20, r: 20, b: 40, l: 40 },
+                showlegend: false,
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                paper_bgcolor: 'rgba(0,0,0,0)'
+            };
+            
+            Plotly.newPlot('active-transactions-chart', [activeTrace], activeLayout, {responsive: true});
+        }
+        
+        // Transaction Values Chart
+        if (monthlyAnalytics && monthlyAnalytics.transaction_values) {
+            const valuesData = monthlyAnalytics.transaction_values;
+            const valuesTrace = {
+                x: valuesData.labels,
+                y: valuesData.data,
+                type: 'bar',
+                name: 'Transaction Values',
+                marker: { color: '#30b795' }
+            };
+            
+            const valuesLayout = {
+                title: '',
+                xaxis: { title: 'Month' },
+                yaxis: { title: 'Value' },
+                margin: { t: 20, r: 20, b: 40, l: 40 },
+                showlegend: false,
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                paper_bgcolor: 'rgba(0,0,0,0)'
+            };
+            
+            Plotly.newPlot('transaction-values-chart', [valuesTrace], valuesLayout, {responsive: true});
+        }
+        
+        // Upcoming Closings Chart
+        if (monthlyAnalytics && monthlyAnalytics.upcoming_closings) {
+            const upcomingData = monthlyAnalytics.upcoming_closings;
+            const upcomingTrace = {
+                x: upcomingData.labels,
+                y: upcomingData.data,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: 'Upcoming Closings',
+                line: { color: '#f59e0b', width: 3 },
+                marker: { color: '#f59e0b', size: 6 }
+            };
+            
+            const upcomingLayout = {
+                title: '',
+                xaxis: { title: 'Month' },
+                yaxis: { title: 'Count' },
+                margin: { t: 20, r: 20, b: 40, l: 40 },
+                showlegend: false,
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                paper_bgcolor: 'rgba(0,0,0,0)'
+            };
+            
+            Plotly.newPlot('upcoming-closings-chart', [upcomingTrace], upcomingLayout, {responsive: true});
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
+        // Initialize charts first
+        initializeCharts();
+        
         const searchInput = document.getElementById('transactionSearchInput');
         const table = document.getElementById('transactionsTable');
         const tableContainer = document.getElementById('transactionsTableContainer');
