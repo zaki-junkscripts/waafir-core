@@ -20,7 +20,7 @@ Backend Integration:
                 <div class="mui-dialog-header-content">
                     <div class="mui-dialog-icon">
                         <div class="mui-dialog-icon-background unarchive-icon-background">
-                            <span class="material-icons unarchive-icon">unarchive</span>
+                            <img src="{% static 'assets/images/new-icons/archive-solid.svg' %}" alt="unArchive" class="mui-dialog-icon-unarchive">
                         </div>
                     </div>
                     <div class="mui-dialog-title-section">
@@ -34,7 +34,7 @@ Backend Integration:
 
             <!-- Dialog Content -->
             <div class="mui-dialog-content">
-                <p class="unarchive-description">
+                <p class="mui-dialog-description">
                     Please confirm you wish to unarchive this transaction. This action will make the transaction visible & accessible to invited investors again.
                 </p>
                 
@@ -69,17 +69,18 @@ Backend Integration:
 
 <!-- Unarchive Transaction Modal Styles -->
 <style>
-/* Unarchive Transaction Modal Specific Styles */
 .unarchive-icon-background {
-    background: #2196f3 !important; /* Blue background for unarchive icon */
+    background: var(--blue-700) !important;
 }
-
-.unarchive-icon {
-    font-size: 24px;
-    color: white;
+/* Unarchive Transaction Modal Specific Styles */
+.mui-dialog-icon-unarchive {
     display: flex;
-    align-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 2.6px;
     justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
 }
 
 .unarchive-description {
@@ -104,7 +105,7 @@ Backend Integration:
     border: 1px solid var(--text-950);
     color: var(--text-950);
     font-family: var(--font-family-primary);
-    font-size: var(--text-s-font-size);
+    font-size: var(--text-xl-font-size);
     font-weight: var(--font-weight-regular);
     transition: all 0.2s ease;
 }
@@ -115,30 +116,23 @@ Backend Integration:
 }
 
 .unarchive-transaction-btn {
-    background: #2e7d32 !important; /* Dark green background */
+    width: 100%;
+    justify-content: center;
     border: none;
     cursor: pointer;
     border-radius: 12px;
     padding: 12px 24px;
-    color: white;
+    color: var(--white-100);
     font-family: var(--font-family-primary);
-    font-size: var(--text-s-font-size);
+    font-size: var(--text-xl-font-size);
     font-weight: var(--font-weight-regular);
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(46, 125, 50, 0.3);
-}
-
-.unarchive-transaction-btn:hover:not(:disabled) {
-    background: #1b5e20 !important;
-    box-shadow: 0 4px 8px rgba(46, 125, 50, 0.4);
-    transform: translateY(-1px);
 }
 
 .unarchive-transaction-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
     transform: none !important;
-    background: #ccc !important;
+    background: var(--text-light-975) !important;
     color: #666 !important;
 }
 
