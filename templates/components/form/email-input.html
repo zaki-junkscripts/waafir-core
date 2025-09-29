@@ -11,6 +11,7 @@ Props:
 - input_class: extra classes for input (optional)
 - help_text: optional small help text below input
 {% endcomment %}
+{% load static %}
 
 <div class="{{ col_classes|default:'col-12' }}">
     <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
@@ -27,7 +28,7 @@ Props:
                {% if value %}value="{{ value }}"{% endif %}
                {% if required %}required{% endif %}>
         <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
-            <i class="bx bx-envelope fs-5"></i>
+            <img src="{% static 'assets/images/new-icons/email-icon.svg' %}" alt="Email" width="24" height="24">
         </span>
     </div>
     {% if help_text %}

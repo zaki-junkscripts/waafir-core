@@ -4,16 +4,12 @@ Props:
 - col_classes: Bootstrap column classes for wrapper (default: col-12)
 - label: Optional text (default: Continue with Google)
 {% endcomment %}
+{% load static %}
 
 <div class="{{ col_classes|default:'col-12' }}">
     <button type="button" class="w-100 d-flex align-items-center justify-content-center gap-2 bg-white border social-google-button">
         <span class="d-inline-flex" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.7 1.22 9.19 3.6l6.9-6.9C35.9 2.2 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.2l8.04 6.24C12.2 13.02 17.6 9.5 24 9.5z"/>
-                <path fill="#4285F4" d="M46.5 24.5c0-1.64-.15-3.2-.44-4.7H24v9.04h12.7c-.55 2.97-2.2 5.48-4.71 7.18l7.2 5.6C43.63 37.8 46.5 31.7 46.5 24.5z"/>
-                <path fill="#FBBC05" d="M10.6 27.44A14.51 14.51 0 0 1 9.5 24c0-1.2.2-2.36.56-3.44l-8.05-6.24A23.98 23.98 0 0 0 0 24c0 3.87.92 7.52 2.56 10.68l8.04-6.24z"/>
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.14 15.9-5.82l-7.2-5.6c-2 1.35-4.58 2.14-8.7 2.14-6.4 0-11.8-3.52-13.4-8.7l-8.04 6.24C6.5 42.62 14.62 48 24 48z"/>
-            </svg>
+            <img src="{% static 'assets/images/new-icons/google-logo.svg' %}" alt="Google" width="24" height="24">
         </span>
         <span class="text-xl" style="color: var(--text-950);">{{ label|default:'Continue with Google' }}</span>
     </button>

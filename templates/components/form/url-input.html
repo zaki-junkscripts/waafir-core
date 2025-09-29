@@ -12,6 +12,7 @@ Props:
 - help_text: optional small help text below input
 - icon: optional icon class to render inside the field (right side)
 {% endcomment %}
+{% load static %}
 
 <div class="{{ col_classes|default:'col-12' }}">
     <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
@@ -27,7 +28,7 @@ Props:
                {% if value %}value="{{ value }}"{% endif %}
                {% if required %}required{% endif %}>
         <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
-            <i class="{{ icon|default:'bx bx-globe' }} fs-5"></i>
+            <img src="{% static 'assets/images/new-icons/globe-icon.svg' %}" alt="Globe icon" width="24" height="24">
         </span>
     </div>
     <div class="invalid-feedback">Please enter a valid website URL with proper domain structure</div>

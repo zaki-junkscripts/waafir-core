@@ -7,6 +7,7 @@ Props:
 - id, name, label, required, accept, help_text, help_description, placeholder
 - existing_file_name (optional): when provided, initializes with that filename
 {% endcomment %}
+{% load static %}
 
 <div>
     <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">
@@ -29,14 +30,10 @@ Props:
             {% else %}<span class="text-primary-850">Choose file</span> to upload{% endif %}
         </span>
         <button type="button" class="p-0 border-0 bg-transparent d-flex align-items-center justify-content-center" id="{{ id }}_action" aria-label="Add file" style="flex: 0 0 24px; width: 24px; height: 24px;">
-            <!-- plus icon by default (provided spec) -->
-            <svg id="{{ id }}_plus" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path d="M12 8V16M16 12H8M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="#121415" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <!-- delete icon (provided spec, hidden until file selected) -->
-            <svg id="{{ id }}_trash" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" class="d-none">
-              <path d="M19 9L18.2841 18.3068C18.1238 20.3908 16.386 22 14.2959 22H9.70412C7.61398 22 5.87621 20.3908 5.71591 18.3068L5 9M21 7C18.4021 5.73398 15.3137 5 12 5C8.68635 5 5.59792 5.73398 3 7M10 5V4C10 2.89543 10.8954 2 12 2C13.1046 2 14 2.89543 14 4V5M10 11V17M14 11V17" stroke="#FF453A" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
+            <!-- plus icon by default -->
+            <img id="{{ id }}_plus" src="{% static 'assets/images/new-icons/add-circle-field.svg' %}" width="24" height="24" alt="Add">
+            <!-- trash icon (hidden until file selected) -->
+            <img id="{{ id }}_trash" src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" width="24" height="24" alt="Remove" class="d-none">
         </button>
     </div>
 
