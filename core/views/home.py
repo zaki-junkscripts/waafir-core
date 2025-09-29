@@ -259,11 +259,10 @@ def actual_dashboard_view(request):
         # Prepare role options for dropdown component
         role_options = []
         for role, name in UserBusinessProfile.UserRole.choices:
-            if role != UserBusinessProfile.UserRole.ADMIN:
+            if role in [UserBusinessProfile.UserRole.VIEWER, UserBusinessProfile.UserRole.EDITOR]:
                 role_options.append({
                     'value': role,
                     'text': name,
-                    'icon': 'person' if role == 'viewer' else 'edit'
                 })
 
         context = {

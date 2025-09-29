@@ -19,6 +19,8 @@ Parameters:
 - position (optional): 'left', 'right', 'center' - defaults to 'left'
 - on_change (optional): JavaScript function name to call on selection change
 - fixed_value (optional): Fixed value to display in the dropdown
+- width (optional): Custom width (e.g., '100%', '300px', 'auto') - overrides size
+- custom_styles (optional): Additional CSS styles to apply to the container
 
 Option object structure:
 {
@@ -39,7 +41,9 @@ Option object structure:
      data-multiple="{{ multiple|default:'false' }}"
      data-disabled="{{ disabled|default:'false' }}"
      data-on-change="{{ on_change|default:'' }}"
-     data-fixed-value="{{ fixed_value|default:'' }}">
+     data-fixed-value="{{ fixed_value|default:'' }}"
+     {% if width %}style="width: {{ width }};"{% endif %}
+     {% if custom_styles %}style="{% if width %}width: {{ width }}; {% endif %}{{ custom_styles }}"{% endif %}>
     
     <!-- Dropdown Trigger -->
     <div class="dropdown-trigger" 
@@ -392,6 +396,27 @@ function openDropdown(dropdown) {
     trigger.classList.add('open');
     trigger.setAttribute('aria-expanded', 'true');
     
+    // Check if dropdown is inside a modal and adjust positioning
+    const isInModal = dropdown.closest('.mui-dialog');
+    
+    if (isInModal) {
+        // For modals, use fixed positioning with higher z-index
+        const triggerRect = trigger.getBoundingClientRect();
+        menu.style.position = 'fixed';
+        menu.style.top = (triggerRect.bottom + 4) + 'px';
+        menu.style.left = triggerRect.left + 'px';
+        menu.style.width = triggerRect.width + 'px';
+        menu.style.zIndex = '10001';
+        menu.style.transform = 'translateY(0)';
+    } else {
+        // For normal dropdowns, use absolute positioning
+        menu.style.position = 'absolute';
+        menu.style.top = '100%';
+        menu.style.left = '0';
+        menu.style.width = '100%';
+        menu.style.zIndex = '10000';
+    }
+    
     // Focus search input if available
     const searchInput = dropdown.querySelector('.dropdown-search-input');
     if (searchInput) {
@@ -459,18 +484,22 @@ function updateDropdownDisplay(dropdown, selectedOption) {
 .dropdown-container {
     position: relative;
     display: inline-block;
-    width: 200px;
-    max-width: 200px;
-    min-width: 150px;
     z-index: 1;
 }
 
-.dropdown-container[data-size="small"] {
+/* Default sizes when no custom width is provided */
+.dropdown-container:not([style*="width"]) {
+    width: 200px;
+    max-width: 200px;
+    min-width: 150px;
+}
+
+.dropdown-container[data-size="small"]:not([style*="width"]) {
     width: 150px;
     max-width: 150px;
 }
 
-.dropdown-container[data-size="large"] {
+.dropdown-container[data-size="large"]:not([style*="width"]) {
     width: 250px;
     max-width: 250px;
 }
@@ -590,7 +619,7 @@ function updateDropdownDisplay(dropdown, selectedOption) {
     border: 1px solid var(--text-light-975);
     border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    z-index: 9999;
+    z-index: 10000;
     max-height: 300px;
     overflow: hidden;
     display: none;
@@ -613,6 +642,14 @@ function updateDropdownDisplay(dropdown, selectedOption) {
 }
 
 .dropdown-container .dropdown-menu.open {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: translateY(0) !important;
+}
+
+/* Ensure dropdown is visible in modals */
+.mui-dialog .dropdown-menu.open {
     display: block !important;
     opacity: 1 !important;
     visibility: visible !important;
@@ -832,6 +869,12 @@ input[type="checkbox"]:checked + .checkbox-label .checkbox-custom::after {
 
 .dropdown-action-btn.secondary:hover {
     background-color: #f5f5f5;
+}
+
+/* Modal-specific dropdown fixes */
+.mui-dialog .dropdown-container {
+    position: relative;
+    z-index: 1;
 }
 
 /* Responsive Design */

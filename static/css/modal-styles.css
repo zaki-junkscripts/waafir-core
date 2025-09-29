@@ -141,10 +141,7 @@ Reusable styles for all transaction modals to avoid code duplication
 /* Dialog Content */
 .mui-dialog-content {
     margin: 24px;
-    max-height: 60vh;
-    overflow-y: auto;
     border-bottom: 1px solid var(--text-light-975);
-    padding-bottom: 24px;
 }
 
 /* Dialog Actions */
@@ -194,8 +191,8 @@ Reusable styles for all transaction modals to avoid code duplication
     opacity: 0.6;
     cursor: not-allowed;
     transform: none !important;
-    background: var(--text-light-975) !important;
-    color: #666 !important;
+    background: var(--primary-25) !important;
+    color: var(--text-light-25) !important;
 }
 
 .modal-primary-btn {
@@ -252,6 +249,7 @@ Reusable styles for all transaction modals to avoid code duplication
 .archive-info-alert,
 .unarchive-info-alert {
     margin-top: 24px;
+    margin-bottom: 24px;
     display: flex;
     align-items: flex-start;
     background: var(--secondary-25);
@@ -313,8 +311,8 @@ Reusable styles for all transaction modals to avoid code duplication
     display: block;
     margin-bottom: 4px;
     color: var(--text-950);
-    font-family: var(--font-family-outfit);
-    font-size: var(--text-s);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
     font-style: normal;
     font-weight: var(--font-weight-regular);
     line-height: var(--text-s-line-height);

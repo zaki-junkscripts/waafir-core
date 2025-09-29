@@ -35,7 +35,7 @@
             <div class="section-controls">
                 <div class="filter-form">
                     <!-- Status Filter Dropdown -->
-                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" size="medium" fixed_value="Status: " %}
+                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" fixed_value="Status: " %}
                     
                     <!-- Search Input -->
                     {% include 'components/form/input-icon.html' with id="transactionSearchInput" name="search" placeholder="Search transaction" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}

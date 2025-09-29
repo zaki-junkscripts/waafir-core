@@ -38,12 +38,15 @@
                                    required>
                             <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="User" class="mui-input-icon-svg">
                         </div>
+                        <div id="email-error" class="mui-form-error" style="display: none;">
+                            Please enter a valid email address
+                        </div>
                     </div>
 
                     <!-- Role Field -->
                     <div class="mui-form-group">
                         <label for="role" class="mui-form-label">Role</label>
-                        {% include 'components/drop-down.html' with dropdown_id="role" placeholder="Select a role" options=role_options selected_value="" %}
+                        {% include 'components/drop-down.html' with dropdown_id="role" placeholder="Select a role" options=role_options selected_value="" width="100%" %}
                     </div>
                 </form>
             </div>
@@ -70,6 +73,83 @@
 
 <!-- Material UI Dialog JavaScript -->
 <script>
+// Form validation function
+function setupFormValidation() {
+    const emailInput = document.getElementById('email');
+    const submitBtn = document.getElementById('inviteUserBtn');
+    
+    function validateForm() {
+        const email = emailInput.value.trim();
+        const roleInput = document.querySelector('input[name="role_value"]');
+        const roleValue = roleInput ? roleInput.value : '';
+        const emailError = document.getElementById('email-error');
+        
+        // Email validation regex
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const isEmailValid = emailRegex.test(email);
+        
+        console.log('Validation check:', { 
+            email, 
+            roleValue, 
+            emailLength: email.length, 
+            roleLength: roleValue.length,
+            isEmailValid 
+        });
+        
+        // Show/hide email error message
+        if (email && !isEmailValid) {
+            emailError.style.display = 'block';
+            emailInput.classList.add('error');
+        } else {
+            emailError.style.display = 'none';
+            emailInput.classList.remove('error');
+        }
+        
+        // Enable button only if both fields are filled and email is valid
+        if (email && roleValue && isEmailValid) {
+            submitBtn.disabled = false;
+            console.log('Button enabled');
+        } else {
+            submitBtn.disabled = true;
+            console.log('Button disabled');
+        }
+    }
+    
+    // Add event listeners
+    if (emailInput) {
+        emailInput.addEventListener('input', validateForm);
+        emailInput.addEventListener('blur', validateForm);
+    }
+    
+    // Listen for role dropdown changes - check for the actual dropdown implementation
+    const roleDropdown = document.querySelector('[data-dropdown-id="role"]');
+    if (roleDropdown) {
+        // Listen for the custom dropdown change event
+        roleDropdown.addEventListener('dropdownChange', function(e) {
+            console.log('Role dropdown changed:', e.detail);
+            validateForm();
+        });
+        
+        // Also listen for direct input changes
+        const roleInput = roleDropdown.querySelector('input[name="role_value"]');
+        if (roleInput) {
+            roleInput.addEventListener('change', validateForm);
+            roleInput.addEventListener('input', validateForm);
+        }
+    }
+    
+    // Listen for any dropdown changes as fallback
+    document.addEventListener('change', function(e) {
+        if (e.target.name === 'role_value') {
+            console.log('Role input changed via change event');
+            validateForm();
+        }
+    });
+    
+    // Initial validation
+    validateForm();
+}
+
 // Material UI Dialog Functions
 function openInviteUserModal() {
     const modal = document.getElementById('inviteUserModal');
@@ -83,6 +163,9 @@ function openInviteUserModal() {
     if (emailInput) {
         emailInput.focus();
     }
+    
+    // Setup form validation
+    setupFormValidation();
 }
 
 function closeInviteUserModal() {
@@ -90,6 +173,11 @@ function closeInviteUserModal() {
     modal.classList.remove('show');
     setTimeout(() => {
         modal.style.display = 'none';
+        // Reset form and button state
+        const form = document.getElementById('inviteUserForm');
+        const submitBtn = document.getElementById('inviteUserBtn');
+        if (form) form.reset();
+        if (submitBtn) submitBtn.disabled = true;
     }, 300);
 }
 
@@ -99,14 +187,10 @@ function submitInviteUser() {
     const buttonText = submitBtn.querySelector('#sendInvitationText');
     const buttonLoading = submitBtn.querySelector('.mui-button-loading');
     
-    // Validate form
+    // Get form values
     const email = document.getElementById('email').value.trim();
-    const role = document.querySelector('input[name="role_value"]').value;
-    
-    if (!email || !role) {
-        showToast('Please fill in all required fields.', 'danger');
-        return;
-    }
+    const roleInput = document.querySelector('input[name="role_value"]');
+    const role = roleInput ? roleInput.value : '';
     
     // Show loading state
     submitBtn.disabled = true;
@@ -314,3 +398,23 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+
+<!-- Additional CSS for form validation -->
+<style>
+.mui-form-error {
+    color: #f44336;
+    font-size: 12px;
+    margin-top: 4px;
+    font-weight: 500;
+}
+
+.mui-text-field.error {
+    border-color: #f44336 !important;
+    box-shadow: 0 0 0 2px rgba(244, 67, 54, 0.1) !important;
+}
+
+.mui-text-field.error:focus {
+    border-color: #f44336 !important;
+    box-shadow: 0 0 0 2px rgba(244, 67, 54, 0.2) !important;
+}
+</style>
