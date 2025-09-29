@@ -403,8 +403,8 @@
 }
 
 .btn-primary:hover {
-  background-color: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
+  background: var(--primary-900);
+  transform: translateY(-1px);
 }
 
 .btn-secondary {

@@ -10,6 +10,7 @@ Backend Integration:
 - No AJAX needed - uses standard form submission for consistency
 -->
 
+
 <!-- Material UI Dialog for Unarchive Transaction -->
 <div id="unarchiveTransactionModal" class="mui-dialog" style="display: none;">
     <div class="mui-dialog-backdrop" onclick="closeUnarchiveTransactionModal()"></div>
@@ -34,7 +35,7 @@ Backend Integration:
 
             <!-- Dialog Content -->
             <div class="mui-dialog-content">
-                <p class="mui-dialog-description">
+                <p class="mui-dialog-description unarchive-description">
                     Please confirm you wish to unarchive this transaction. This action will make the transaction visible & accessible to invited investors again.
                 </p>
                 
@@ -53,9 +54,9 @@ Backend Integration:
                 <button type="button" class="cancel-unarchive-button mui-button-text" onclick="closeUnarchiveTransactionModal()">
                     Cancel
                 </button>
-                <button type="button" class="btn-primary unarchive-transaction-btn" id="unarchiveTransactionBtn" onclick="submitUnarchiveTransaction()">
+                <button type="button" class="modal-primary-btn unarchive-transaction-btn" id="unarchiveTransactionBtn" onclick="submitUnarchiveTransaction()">
                     <span class="mui-button-content">
-                        <span class="mui-button-text" id="unarchiveButtonText">Unarchive</span>
+                        <span id="unarchiveButtonText">Unarchive</span>
                         <span class="mui-button-loading" style="display: none;">
                             <span class="mui-spinner mr-10"></span>
                             <span id="unarchiveLoadingText">Unarchiving...</span>
@@ -67,121 +68,10 @@ Backend Integration:
     </div>
 </div>
 
-<!-- Unarchive Transaction Modal Styles -->
+<!-- Unarchive Transaction Modal Specific Styles -->
 <style>
-.unarchive-icon-background {
-    background: var(--blue-700) !important;
-}
-/* Unarchive Transaction Modal Specific Styles */
-.mui-dialog-icon-unarchive {
-    display: flex;
-    width: 32px;
-    height: 32px;
-    padding: 2.6px;
-    justify-content: center;
-    align-items: center;
-    flex-shrink: 0;
-}
-
 .unarchive-description {
-    color: var(--text-950);
-    font-family: var(--font-family-primary);
-    font-size: var(--text-l-font-size);
-    font-style: normal;
-    font-weight: var(--font-weight-regular);
-    line-height: var(--text-l-line-height);
     margin-bottom: 24px;
-}
-
-.cancel-unarchive-button {
-    display: flex;
-    cursor: pointer;
-    border-radius: 12px;
-    background: var(--white-100);
-    padding: 12px 24px;
-    justify-content: center;
-    align-items: center;
-    gap: 8px;
-    border: 1px solid var(--text-950);
-    color: var(--text-950);
-    font-family: var(--font-family-primary);
-    font-size: var(--text-xl-font-size);
-    font-weight: var(--font-weight-regular);
-    transition: all 0.2s ease;
-}
-
-.cancel-unarchive-button:hover {
-    background: #f5f5f5;
-    transform: translateY(-1px);
-}
-
-.unarchive-transaction-btn {
-    width: 100%;
-    justify-content: center;
-    border: none;
-    cursor: pointer;
-    border-radius: 12px;
-    padding: 12px 24px;
-    color: var(--white-100);
-    font-family: var(--font-family-primary);
-    font-size: var(--text-xl-font-size);
-    font-weight: var(--font-weight-regular);
-}
-
-.unarchive-transaction-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    transform: none !important;
-    background: var(--text-light-975) !important;
-    color: #666 !important;
-}
-
-/* Loading spinner styles */
-.mui-spinner {
-    width: 16px;
-    height: 16px;
-    border: 2px solid rgba(255, 255, 255, 0.3);
-    border-top: 2px solid white;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-    display: inline-block;
-    margin-right: 8px;
-}
-
-@keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-
-.mui-button-loading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-/* Responsive adjustments */
-@media (max-width: 600px) {
-    .mui-dialog-container {
-        width: 95%;
-        margin: 16px;
-    }
-    
-    .mui-dialog-header,
-    .mui-dialog-content,
-    .mui-dialog-actions {
-        padding-left: 16px;
-        padding-right: 16px;
-    }
-    
-    .mui-dialog-actions {
-        flex-direction: column;
-        gap: 12px;
-    }
-    
-    .cancel-unarchive-button,
-    .unarchive-transaction-btn {
-        width: 100%;
-    }
 }
 </style>
 
@@ -230,7 +120,7 @@ function closeUnarchiveTransactionModal() {
 function submitUnarchiveTransaction() {
     const transactionId = document.getElementById('unarchive_transaction_id').value;
     const submitBtn = document.getElementById('unarchiveTransactionBtn');
-    const buttonText = submitBtn?.querySelector('.mui-button-text');
+    const buttonText = submitBtn?.querySelector('#unarchiveButtonText');
     const buttonLoading = submitBtn?.querySelector('.mui-button-loading');
     
     if (!transactionId) {

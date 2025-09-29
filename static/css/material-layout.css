@@ -944,6 +944,23 @@ body {
     text-decoration: none;
 }
 
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: 12px;
+    color: var(--text-light-25, #ffffff);
+    border: none;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size);
+    font-weight: var(--text-l-font-weight);
+    line-height: 24px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-decoration: none;
+}
+
 /* Responsive Design for Dropdown Demo */
 @media (max-width: 768px) {
     .dropdown-demo-grid {

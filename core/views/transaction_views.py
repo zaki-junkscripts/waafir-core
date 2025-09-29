@@ -322,6 +322,33 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
             {'value': 'COMPLETED', 'text': 'Completed'},
         ]
         
+        # Organization switcher data
+        from ..models import UserBusinessProfile
+        # Get all business profiles the user belongs to
+        user_business_profiles_for_switcher = UserBusinessProfile.objects.filter(
+            user=user
+        ).select_related('business_profile').order_by('business_profile__company_name')
+        
+        # Create organization options for dropdown
+        organization_options = []
+        for profile in user_business_profiles_for_switcher:
+            # Get organization type display name
+            org_type = profile.business_profile.user_profile_type
+            org_type_display = 'Investor' if org_type == 'investor' else 'Startup'
+            
+            organization_options.append({
+                'value': str(profile.id),
+                'text': profile.business_profile.company_name,
+                'type': org_type_display
+            })
+        
+        # Get current organization (active profile)
+        active_profile_id = self.request.session.get('active_business_profile_id')
+        current_organization = str(active_profile_id) if active_profile_id else None
+        
+        context['organization_options'] = organization_options
+        context['current_organization'] = current_organization
+        
         return context
 
 class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):

@@ -19,6 +19,8 @@ Parameters:
 - position (optional): 'left', 'right', 'center' - defaults to 'left'
 - on_change (optional): JavaScript function name to call on selection change
 - fixed_value (optional): Fixed value to display in the dropdown
+- width (optional): Custom width (e.g., '100%', '300px', 'auto') - overrides size
+- custom_styles (optional): Additional CSS styles to apply to the container
 
 Option object structure:
 {
@@ -39,7 +41,9 @@ Option object structure:
      data-multiple="{{ multiple|default:'false' }}"
      data-disabled="{{ disabled|default:'false' }}"
      data-on-change="{{ on_change|default:'' }}"
-     data-fixed-value="{{ fixed_value|default:'' }}">
+     data-fixed-value="{{ fixed_value|default:'' }}"
+     {% if width %}style="width: {{ width }};"{% endif %}
+     {% if custom_styles %}style="{% if width %}width: {{ width }}; {% endif %}{{ custom_styles }}"{% endif %}>
     
     <!-- Dropdown Trigger -->
     <div class="dropdown-trigger" 
@@ -51,11 +55,7 @@ Option object structure:
         
         <div class="dropdown-trigger-content">
             {% if header_icon %}
-                {% if header_icon == 'organization' %}
-                    <img src="{% static 'assets/images/new-icons/organization.svg' %}" alt="Organization" class="dropdown-header-icon custom-icon">
-                {% else %}
                     <span class="material-icons dropdown-header-icon">{{ header_icon }}</span>
-                {% endif %}
             {% endif %}
             
             <div class="dropdown-selected-content">
@@ -168,23 +168,338 @@ Option object structure:
            class="dropdown-hidden-input">
 </div>
 
+<!-- Dropdown Component JavaScript -->
+<script>
+// Prevent multiple initializations
+if (!window.dropdownComponentInitialized) {
+    window.dropdownComponentInitialized = true;
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize all dropdowns
+        const dropdowns = document.querySelectorAll('.dropdown-container');
+        
+        dropdowns.forEach(function(dropdown) {
+            // Skip if already initialized
+            if (dropdown.dataset.initialized === 'true') return;
+            initializeDropdown(dropdown);
+        });
+        
+        // Close dropdowns when clicking outside
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.dropdown-container')) {
+                closeAllDropdowns();
+            }
+        });
+        
+        // Close dropdowns on escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeAllDropdowns();
+            }
+        });
+    });
+}
+
+function initializeDropdown(dropdown) {
+    const trigger = dropdown.querySelector('.dropdown-trigger');
+    const menu = dropdown.querySelector('.dropdown-menu');
+    const options = dropdown.querySelectorAll('.dropdown-option');
+    const hiddenInput = dropdown.querySelector('.dropdown-hidden-input');
+    const searchInput = dropdown.querySelector('.dropdown-search-input');
+    const searchClear = dropdown.querySelector('.dropdown-search-clear');
+    const isMultiple = dropdown.dataset.multiple === 'true';
+    const isSearchable = dropdown.dataset.searchable === 'true';
+    const isDisabled = dropdown.dataset.disabled === 'true';
+    
+    if (!trigger || !menu || isDisabled) return;
+    
+    // Mark as initialized to prevent duplicate initialization
+    dropdown.dataset.initialized = 'true';
+    
+    // Initialize menu state
+    dropdown.dataset.isOpen = 'false';
+    menu.style.display = 'none';
+    menu.style.opacity = '0';
+    menu.style.visibility = 'hidden';
+    menu.style.transform = 'translateY(-10px)';
+    
+    // Remove any existing event listeners to prevent conflicts
+    const newTrigger = trigger.cloneNode(true);
+    trigger.parentNode.replaceChild(newTrigger, trigger);
+    
+    // Toggle dropdown on trigger click
+    newTrigger.addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        toggleDropdown(dropdown);
+    });
+    
+    // Also handle mousedown to prevent other handlers
+    newTrigger.addEventListener('mousedown', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+    });
+    
+    // Handle option selection
+    options.forEach(function(option) {
+        option.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (option.classList.contains('disabled')) return;
+            
+            const value = option.dataset.value;
+            const text = option.dataset.text;
+            
+            if (isMultiple) {
+                // Handle multiple selection
+                const checkbox = option.querySelector('input[type="checkbox"]');
+                if (checkbox) {
+                    checkbox.checked = !checkbox.checked;
+                    option.classList.toggle('selected', checkbox.checked);
+                }
+            } else {
+                // Handle single selection
+                options.forEach(function(opt) {
+                    opt.classList.remove('selected');
+                    const checkbox = opt.querySelector('input[type="checkbox"]');
+                    if (checkbox) checkbox.checked = false;
+                });
+                
+                option.classList.add('selected');
+                const checkbox = option.querySelector('input[type="checkbox"]');
+                if (checkbox) checkbox.checked = true;
+                
+                // Update display
+                updateDropdownDisplay(dropdown, option);
+                
+                // Update hidden input
+                if (hiddenInput) {
+                    hiddenInput.value = value;
+                }
+                
+                // Close dropdown
+                closeDropdown(dropdown);
+                
+                // Trigger change event
+                const changeEvent = new CustomEvent('dropdownChange', {
+                    detail: { value: value, text: text, dropdown: dropdown }
+                });
+                dropdown.dispatchEvent(changeEvent);
+            }
+        });
+    });
+    
+    // Handle search functionality
+    if (isSearchable && searchInput) {
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            
+            options.forEach(function(option) {
+                const text = option.dataset.text.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    option.style.display = 'flex';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+        });
+        
+        if (searchClear) {
+            searchClear.addEventListener('click', function() {
+                searchInput.value = '';
+                searchInput.dispatchEvent(new Event('input'));
+                searchInput.focus();
+            });
+        }
+    }
+    
+    // Handle multiple selection actions
+    if (isMultiple) {
+        const applyBtn = dropdown.querySelector('[data-action="apply"]');
+        const clearBtn = dropdown.querySelector('[data-action="clear"]');
+        
+        if (applyBtn) {
+            applyBtn.addEventListener('click', function() {
+                const selectedValues = [];
+                const selectedTexts = [];
+                const selectedOptions = dropdown.querySelectorAll('.dropdown-option.selected');
+                
+                selectedOptions.forEach(function(option) {
+                    selectedValues.push(option.dataset.value);
+                    selectedTexts.push(option.dataset.text);
+                });
+                
+                // Update hidden input
+                if (hiddenInput) {
+                    hiddenInput.value = selectedValues.join(',');
+                }
+                
+                // Close dropdown
+                closeDropdown(dropdown);
+                
+                // Trigger change event
+                const changeEvent = new CustomEvent('dropdownChange', {
+                    detail: { values: selectedValues, texts: selectedTexts, dropdown: dropdown }
+                });
+                dropdown.dispatchEvent(changeEvent);
+            });
+        }
+        
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function() {
+                options.forEach(function(option) {
+                    option.classList.remove('selected');
+                    const checkbox = option.querySelector('input[type="checkbox"]');
+                    if (checkbox) checkbox.checked = false;
+                });
+                
+                if (hiddenInput) {
+                    hiddenInput.value = '';
+                }
+            });
+        }
+    }
+}
+
+function toggleDropdown(dropdown) {
+    const menu = dropdown.querySelector('.dropdown-menu');
+    const trigger = dropdown.querySelector('.dropdown-trigger');
+    const isOpen = dropdown.dataset.isOpen === 'true' || menu.classList.contains('open');
+    
+    if (isOpen) {
+        closeDropdown(dropdown);
+    } else {
+        openDropdown(dropdown);
+    }
+}
+
+function openDropdown(dropdown) {
+    // Close all other dropdowns first
+    closeAllDropdowns();
+    
+    const trigger = dropdown.querySelector('.dropdown-trigger');
+    const menu = dropdown.querySelector('.dropdown-menu');
+    
+    // Set data attribute to track state
+    dropdown.dataset.isOpen = 'true';
+    
+    // Show menu with smooth transition
+    menu.style.display = 'block';
+    menu.style.visibility = 'visible';
+    
+    // Force reflow to ensure display change is applied
+    menu.offsetHeight;
+    
+    // Add open class and trigger transition
+    menu.classList.add('open');
+    trigger.classList.add('open');
+    trigger.setAttribute('aria-expanded', 'true');
+    
+    // Check if dropdown is inside a modal and adjust positioning
+    const isInModal = dropdown.closest('.mui-dialog');
+    
+    if (isInModal) {
+        // For modals, use fixed positioning with higher z-index
+        const triggerRect = trigger.getBoundingClientRect();
+        menu.style.position = 'fixed';
+        menu.style.top = (triggerRect.bottom + 4) + 'px';
+        menu.style.left = triggerRect.left + 'px';
+        menu.style.width = triggerRect.width + 'px';
+        menu.style.zIndex = '10001';
+        menu.style.transform = 'translateY(0)';
+    } else {
+        // For normal dropdowns, use absolute positioning
+        menu.style.position = 'absolute';
+        menu.style.top = '100%';
+        menu.style.left = '0';
+        menu.style.width = '100%';
+        menu.style.zIndex = '10000';
+    }
+    
+    // Focus search input if available
+    const searchInput = dropdown.querySelector('.dropdown-search-input');
+    if (searchInput) {
+        setTimeout(() => searchInput.focus(), 100);
+    }
+}
+
+function closeDropdown(dropdown) {
+    const trigger = dropdown.querySelector('.dropdown-trigger');
+    const menu = dropdown.querySelector('.dropdown-menu');
+    
+    if (!trigger || !menu) return;
+    
+    // Set data attribute to track state
+    dropdown.dataset.isOpen = 'false';
+    
+    // Remove open class to trigger transition
+    menu.classList.remove('open');
+    trigger.classList.remove('open');
+    trigger.setAttribute('aria-expanded', 'false');
+    
+    // Hide menu after transition completes
+    setTimeout(() => {
+        if (dropdown.dataset.isOpen === 'false') {
+            menu.style.display = 'none';
+            menu.style.visibility = 'hidden';
+        }
+    }, 300);
+}
+
+function closeAllDropdowns() {
+    const openDropdowns = document.querySelectorAll('.dropdown-container[data-is-open="true"]');
+    openDropdowns.forEach(dropdown => {
+        closeDropdown(dropdown);
+    });
+}
+
+function updateDropdownDisplay(dropdown, selectedOption) {
+    const selectedText = dropdown.querySelector('.dropdown-selected-text');
+    const selectedDescription = dropdown.querySelector('.dropdown-selected-description');
+    const optionText = selectedOption.querySelector('.option-text');
+    const optionDescription = selectedOption.querySelector('.option-description');
+    const optionIcon = selectedOption.querySelector('.option-icon');
+    
+    if (selectedText) {
+        selectedText.innerHTML = '';
+        
+        if (optionIcon) {
+            const iconClone = optionIcon.cloneNode(true);
+            selectedText.appendChild(iconClone);
+        }
+        
+        const textNode = document.createTextNode(optionText.textContent);
+        selectedText.appendChild(textNode);
+    }
+    
+    if (selectedDescription && optionDescription) {
+        selectedDescription.textContent = optionDescription.textContent;
+    }
+}
+</script>
+
 <!-- Dropdown Component Styles -->
 <style>
 .dropdown-container {
     position: relative;
     display: inline-block;
-    width: 200px;
-    max-width: 200px;
-    min-width: 150px;
     z-index: 1;
 }
 
-.dropdown-container[data-size="small"] {
+/* Default sizes when no custom width is provided */
+.dropdown-container:not([style*="width"]) {
+    width: 200px;
+    max-width: 200px;
+    min-width: 150px;
+}
+
+.dropdown-container[data-size="small"]:not([style*="width"]) {
     width: 150px;
     max-width: 150px;
 }
 
-.dropdown-container[data-size="large"] {
+.dropdown-container[data-size="large"]:not([style*="width"]) {
     width: 250px;
     max-width: 250px;
 }
@@ -304,12 +619,16 @@ Option object structure:
     border: 1px solid var(--text-light-975);
     border-radius: 8px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    z-index: 9999;
+    z-index: 10000;
     max-height: 300px;
     overflow: hidden;
     display: none;
     margin-top: 4px;
     min-width: 100%;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: all 0.3s ease;
 }
 
 .dropdown-container[data-position="right"] .dropdown-menu {
@@ -324,7 +643,17 @@ Option object structure:
 
 .dropdown-container .dropdown-menu.open {
     display: block !important;
-    animation: dropdownFadeIn 0.2s ease-out;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: translateY(0) !important;
+}
+
+/* Ensure dropdown is visible in modals */
+.mui-dialog .dropdown-menu.open {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: translateY(0) !important;
 }
 
 
@@ -540,6 +869,12 @@ input[type="checkbox"]:checked + .checkbox-label .checkbox-custom::after {
 
 .dropdown-action-btn.secondary:hover {
     background-color: #f5f5f5;
+}
+
+/* Modal-specific dropdown fixes */
+.mui-dialog .dropdown-container {
+    position: relative;
+    z-index: 1;
 }
 
 /* Responsive Design */

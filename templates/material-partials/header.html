@@ -9,7 +9,7 @@
     
     <div class="header-right">
         {% if organization_options %}
-            {% include 'components/drop-down.html' with dropdown_id="organizationDropdown" header_text="Select Organization" header_icon="organization" options=organization_options selected_value=current_organization on_change="handleOrganizationChange" %}
+            {% include 'components/organization-switcher.html' with organization_options=organization_options current_organization=current_organization %}
         {% endif %}
         {% include 'components/user-profile.html' with user_name=user.get_full_name user_email=user.email user_role=active_business_profile.get_role_display|default:"User" user_avatar=user.get_profile_picture_url size="medium" show_email=False %}
     </div>

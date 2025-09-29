@@ -65,7 +65,7 @@
             </div>
             <div class="section-controls">
                 <div class="filter-form">
-                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" size="medium" fixed_value="Status: " %}
+                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" fixed_value="Status: " %}
                     {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search users" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
                 </div>
 
@@ -497,11 +497,9 @@
     }
 
     .btn-primary {
-        width: fit-content;
-        height: 44px;
         flex-shrink: 0;
         border-radius: 12px;
-        padding: 12px 24px;
+        padding: 11px 18px;
     }
 
     /* Responsive Design */

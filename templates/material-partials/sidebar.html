@@ -14,7 +14,7 @@
         <ul class="nav-list">
             {% if active_business_profile %}
             <!-- Dashboard -->
-            <li class="nav-item active">
+            <li class="nav-item{% if request.resolver_match.url_name == 'dashboard' %} active{% endif %}">
                 <a href="{% url 'dashboard' %}" class="nav-link" data-tooltip="Dashboard">
                     <img src="{% static 'assets/images/new-icons/home.svg' %}" alt="Dashboard" class="nav-icon">
                     <span class="nav-text">Dashboard</span>
@@ -23,7 +23,7 @@
             
             <!-- Transactions - Only for non-investors -->
             {% if not active_business_profile.business_profile.is_investor %}
-            <li class="nav-item">
+            <li class="nav-item{% if request.resolver_match.url_name == 'transaction-dashboard' %} active{% endif %}">
                 <a href="{% url 'transaction-dashboard' %}" class="nav-link" data-tooltip="Transactions">
                     <img src="{% static 'assets/images/new-icons/wallet-arrow-right.svg' %}" alt="Transactions" class="nav-icon">
                     <span class="nav-text">Transactions</span>
@@ -33,7 +33,7 @@
             
             <!-- Investor Transactions - Only for investors -->
             {% if active_business_profile.business_profile.is_investor %}
-            <li class="nav-item">
+            <li class="nav-item{% if request.resolver_match.url_name == 'investor-transaction-dashboard' %} active{% endif %}">
                 <a href="{% url 'investor-transaction-dashboard' %}" class="nav-link" data-tooltip="Investor Transactions">
                     <img src="{% static 'assets/images/new-icons/wallet-arrow-right.svg' %}" alt="Investor Transactions" class="nav-icon">
                     <span class="nav-text">Transactions</span>
@@ -41,7 +41,7 @@
             </li>
             
             <!-- Startup Performance - Only for investors -->
-            <li class="nav-item">
+            <li class="nav-item{% if request.resolver_match.url_name == 'investor-startups' %} active{% endif %}">
                 <a href="{% url 'investor-startups' %}" class="nav-link" data-tooltip="Analytics">
                     <img src="{% static 'assets/images/new-icons/chart-pie.svg' %}" alt="Analytics" class="nav-icon">
                     <span class="nav-text">Analytics</span>
@@ -51,7 +51,7 @@
             
             <!-- Data Room - Only for non-investors -->
             {% if not active_business_profile.business_profile.is_investor %}
-            <li class="nav-item">
+            <li class="nav-item{% if 'dataroom' in request.resolver_match.url_name %} active{% endif %}">
                 <a href="{% url 'dataroom' %}" class="nav-link" data-tooltip="Data Room">
                     <img src="{% static 'assets/images/new-icons/file-sharing.svg' %}" alt="Data Room" class="nav-icon">
                     <span class="nav-text">Data Room</span>
@@ -61,7 +61,7 @@
             
             <!-- User Management - Only for editors and owners -->
             {% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
-            <li class="nav-item">
+            <li class="nav-item{% if request.resolver_match.url_name == 'user_list' %} active{% endif %}">
                 <a href="{% url 'user_list' %}" class="nav-link" data-tooltip="User Management">
                     <img src="{% static 'assets/images/new-icons/users.svg' %}" alt="User Management" class="nav-icon">
                     <span class="nav-text">User Management</span>
@@ -71,7 +71,7 @@
             
             <!-- Audit Logs - Only for owners -->
             {% if active_business_profile.role == 'owner' %}
-            <li class="nav-item">
+            <li class="nav-item{% if request.resolver_match.url_name == 'audit_logs_dashboard' %} active{% endif %}">
                 <a href="{% url 'audit_logs_dashboard' %}" class="nav-link" data-tooltip="Audit Logs">
                     <img src="{% static 'assets/images/new-icons/clock-circle.svg' %}" alt="Audit Logs" class="nav-icon">
                     <span class="nav-text">Audit Logs</span>
@@ -86,7 +86,7 @@
     <!-- Bottom Navigation -->
     <div class="sidebar-bottom">
         <ul class="nav-list">
-            <li class="nav-item">
+            <li class="nav-item{% if 'settings' in request.resolver_match.url_name or 'profile' in request.resolver_match.url_name %} active{% endif %}">
                 <a href="#" class="nav-link" data-tooltip="Settings">
                     <img src="{% static 'assets/images/new-icons/setting.svg' %}" alt="Settings" class="nav-icon">
                     <span class="nav-text">Settings</span>

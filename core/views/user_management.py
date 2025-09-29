@@ -107,12 +107,23 @@ def user_list(request):
     except EmptyPage:
         users = paginator.page(paginator.num_pages)
     
+    # Prepare role options for dropdown component
+    role_options = []
+    for role, name in UserBusinessProfile.UserRole.choices:
+        if role != UserBusinessProfile.UserRole.ADMIN:
+            role_options.append({
+                'value': role,
+                'text': name,
+                'icon': 'person' if role == 'viewer' else 'edit'
+            })
+    
     context = {
         'users': users,
         'pending_invitations': pending_invitations,
         'role_filter': role_filter,
         'search_query': search_query,
         'user_roles': [(role, name) for role, name in UserBusinessProfile.UserRole.choices if role != UserBusinessProfile.UserRole.ADMIN],
+        'role_options': role_options,
         'is_editor': is_editor,
         'is_owner': is_owner,
         'business_profile': business_profile,
