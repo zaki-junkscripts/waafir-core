@@ -236,27 +236,6 @@
                         </h6>
                     </div>
 
-                    <!-- Progress -->
-                    <div class="text-center">
-                        <p class="text-muted mb-1 small">Progress</p>
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="progress flex-grow-1" style="width: 120px; height: 8px;">
-                                <div class="progress-bar bg-success" role="progressbar" style="width: {{ progress_percentage }}%" aria-valuenow="{{ progress_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
-                            </div>
-                            <small class="text-muted fw-medium">
-                                {% with precise_percentage=transaction.total_commitment_size|to_float|divide:transaction.target_size|to_float|multiply:100 %}
-                                    {% if precise_percentage < 1 and precise_percentage > 0 %}
-                                        {{ precise_percentage|floatformat:2 }}%
-                                    {% else %}
-                                        {{ progress_percentage }}%
-                                    {% endif %}
-                                {% endwith %}
-                            </small>
-                        </div>
-                        <small class="text-muted">
-                            {{ transaction.currency }} {{ transaction.total_commitment_size|floatformat:2|intcomma }} of {{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}
-                        </small>
-                    </div>
                 </div>
             </div>
         </div>

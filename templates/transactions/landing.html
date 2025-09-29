@@ -78,15 +78,17 @@
                             {% for transaction in transactions %}
                             <tr class="table-row">
                                 <td class="table-cell">
-                                    <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
-                                        {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
-                                            {{ transaction.custom_transaction_type }}
-                                        {% elif transaction.transaction_type %}
-                                            {{ transaction.get_transaction_type_display }}
-                                        {% else %}
-                                            Unknown Type
-                                        {% endif %}
-                                    </span>
+                                    <a href="{% url 'transaction-detail' transaction.id %}" class="type-badge-link">
+                                        <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
+                                            {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                                                {{ transaction.custom_transaction_type }}
+                                            {% elif transaction.transaction_type %}
+                                                {{ transaction.get_transaction_type_display }}
+                                            {% else %}
+                                                Unknown Type
+                                            {% endif %}
+                                        </span>
+                                    </a>
                                 </td>
                                 <td class="table-cell">
                                     <span class="amount-text">

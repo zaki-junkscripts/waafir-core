@@ -117,6 +117,7 @@ TEMPLATES = [
                 'core.context_processors.common_variables',
                 'core.context_processors.common_context',
                 'core.context_processors.check_user_permissions',
+                'core.context_processors.organization_context',
             ],
         },
     },

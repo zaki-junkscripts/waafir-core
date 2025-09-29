@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends 'base_material.html' %}
 {% load static %}
 {% load humanize %}
 
@@ -9,58 +9,139 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4" data-transaction-id="{{ transaction.id }}">
+<div class="app-pages-content" data-transaction-id="{{ transaction.id }}">
     <!-- Header -->
-    <div class="d-flex align-items-center justify-content-between mb-4">
+    <div class="transaction-header">
+        <!-- Left side - Breadcrumb -->
         <div>
             <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-2">
+                <ul class="breadcrumb-style">
                     <li class="breadcrumb-item">
-                        <a href="{% url 'transaction-list' %}" class="text-decoration-none">Transactions</a>
+                        <a href="{% url 'transaction-dashboard' %}" class="breadcrumb-title text-l">Transactions</a>
                     </li>
-                    <li class="breadcrumb-item active" aria-current="page">{{ transaction.startup.company_name }}</li>
+                    <li class="breadcrumb-item breadcrumb-subtitle"> > </li>
+                    <li class="breadcrumb-item breadcrumb-subtitle active text-l" aria-current="page"> {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                        {{ transaction.custom_transaction_type }}
+                    {% else %}
+                        {{ transaction.get_transaction_type_display }}
+                    {% endif %}</li>
                 </ol>
             </nav>
         </div>
-        <div class="d-flex gap-2">
+        
+        <!-- Right side - Progress and Mark as Completed -->
+        <div class="header-right-section">
+            <!-- Progress Bar -->
             {% if transaction.status == 'ACTIVE' %}
-            {% if has_completed_kyc %}
-            <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#inviteInvestorModal">
-                <i class="bi bi-person-plus me-2"></i> Invite Investor
-            </button>
-            {% else %}
-            <button type="button" class="btn btn-secondary rounded-3" data-bs-toggle="tooltip" data-bs-placement="top" 
-                   title="Complete KYC verification to invite investors" disabled>
-                <i class="bi bi-person-plus me-2"></i> Invite Investor
-            </button>
+            <div class="progress-section">
+                <div class="progress-text text-xs">
+                    <small><sup>{{ transaction.currency }}</sup> {{ transaction.total_commitment_size|floatformat:2|intcomma }} of <sup>{{ transaction.currency }}</sup> {{ transaction.target_size|floatformat:2|intcomma }}</small>
+                    <div class="progress-container">
+                        <div class="progress-bar-custom" role="progressbar" aria-valuenow="{{ progress_percentage|default:0 }}" aria-valuemin="0" aria-valuemax="100" data-width="{{ progress_percentage|default:0 }}"></div>
+                    </div>
+                </div>
+            </div>
             {% endif %}
             
-            <a href="{% url 'document_version_requests' transaction.id %}" class="btn btn-primary rounded-3 position-relative">
-                <i class="bi bi-clock-history me-2"></i> Version Requests
-                {% if pending_version_requests_count > 0 %}
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                    {{ pending_version_requests_count }}
-                    <span class="visually-hidden">pending requests</span>
-                </span>
-                {% endif %}
-            </a>
-            
-            <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#addDocumentsModal">
-                <i class="bi bi-plus-lg me-2"></i> Add Documents
+            <!-- Mark as Completed Button -->
+            {% if transaction.status == 'ACTIVE' and transaction.owner == request.user %}
+            <button type="button" class="btn-primary" data-bs-toggle="modal" data-bs-target="#completeTransactionModal">
+                <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="check-circle" class="btn-icon"> Mark as Completed
             </button>
-            
-            {% if transaction.owner == request.user %}
-            <button type="button" class="btn btn-success rounded-3" data-bs-toggle="modal" data-bs-target="#completeTransactionModal">
-                <i class="bi bi-check-circle me-2"></i> Mark as Completed
-            </button>
-            {% endif %}
             {% elif transaction.status == 'COMPLETED' %}
-            <div class="alert alert-success mb-0 py-2 px-3">
-                <i class="bi bi-check-circle-fill me-2"></i>
+            <div class="completed-alert">
+                <i class="bi bi-check-circle-fill"></i>
                 <strong>Transaction Completed</strong>
             </div>
             {% endif %}
         </div>
+    </div>
+
+    <div class="transaction-tiles">
+        <div class="transaction-cards-grid">
+            <!-- Transaction Type Card -->
+            <div class="transaction-card">
+                <div class="card-icon">
+                    <div class="icon-circle">
+                    </div>
+                </div>
+                <div class="card-content">
+                    <div class="card-label text-s">Transaction Type</div>
+                    <div class="card-value text-l">
+                        {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                            {{ transaction.custom_transaction_type }}
+                        {% else %}
+                            {{ transaction.get_transaction_type_display }}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Target Size Card -->
+            <div class="transaction-card">
+                <div class="card-icon">
+                    <div class="icon-circle">
+                    </div>
+                </div>
+                <div class="card-content">
+                    <div class="card-label text-s">Target Size</div>
+                    <div class="card-value text-l"><sup>{{ transaction.currency }}</sup> {{ transaction.target_size|floatformat:2|intcomma }}</div>
+                </div>
+            </div>
+            
+            <!-- Closing Date Card -->
+            <div class="transaction-card">
+                <div class="card-icon">
+                    <div class="icon-circle">
+                    </div>
+                </div>
+                <div class="card-content">
+                    <div class="card-label text-s">Closing Date</div>
+                    <div class="card-value text-l">{{ transaction.target_closing_date|date:"m/d/y" }}</div>
+                </div>
+            </div>
+            
+            <!-- Total Commitment Card -->
+            <div class="transaction-card">
+                <div class="card-icon">
+                    <div class="icon-circle">
+                    </div>
+                </div>
+                <div class="card-content">
+                    <div class="card-label text-s">Total Commitment</div>
+                    <div class="card-value text-l"><sup>{{ transaction.currency }}</sup> {{ transaction.total_commitment_size|floatformat:2|intcomma }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Other Action Buttons -->
+    <div class="other-action-buttons">
+        {% if transaction.status == 'ACTIVE' %}
+        {% if has_completed_kyc %}
+        <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#inviteInvestorModal">
+            <i class="bi bi-person-plus me-2"></i> Invite Investor
+        </button>
+        {% else %}
+        <button type="button" class="btn btn-secondary rounded-3" data-bs-toggle="tooltip" data-bs-placement="top" 
+               title="Complete KYC verification to invite investors" disabled>
+            <i class="bi bi-person-plus me-2"></i> Invite Investor
+        </button>
+        {% endif %}
+        
+        <a href="{% url 'document_version_requests' transaction.id %}" class="btn btn-primary rounded-3 position-relative">
+            <i class="bi bi-clock-history me-2"></i> Version Requests
+            {% if pending_version_requests_count > 0 %}
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                {{ pending_version_requests_count }}
+                <span class="visually-hidden">pending requests</span>
+            </span>
+            {% endif %}
+        </a>
+        
+        <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#addDocumentsModal">
+            <i class="bi bi-plus-lg me-2"></i> Add Documents
+        </button>
+        {% endif %}
     </div>
 
     {% if not has_completed_kyc and transaction.status == 'ACTIVE' %}
@@ -1798,6 +1879,30 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <style>
+
+.breadcrumb-title {
+    text-decoration: none;
+    color: var(--text-25);
+    font-weight: 400;
+}
+
+.breadcrumb-subtitle {
+    text-decoration: none;
+    color: var(--text-500);
+    font-weight: 400;
+}
+
+.breadcrumb-style {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    /* justify-content: space-between; */
+    margin-bottom: 0.5rem;
+}
+
 .investor-result:hover {
     background-color: #f8f9fa;
 }
@@ -1846,5 +1951,197 @@ document.addEventListener('DOMContentLoaded', function() {
     width: 2rem;
     height: 2rem;
 }
+
+/* Header layout styles */
+.header-right-section {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.progress-section {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.progress-text {
+    text-align: right;
+}
+
+.progress-text small {
+    color: var(--text-500);
+    display: block;
+    margin-bottom: 4px;
+}
+
+.progress-container {
+    width: 200px;
+    height: 8px;
+    background-color: var(--primary-25);
+    border-radius: 50px;
+    overflow: hidden;
+}
+
+.progress-bar-custom {
+    background-color: var(--primary-850);
+    border-radius: 50px;
+    transition: width 0.6s ease;
+}
+
+.completed-alert {
+    background-color: #d4edda;
+    border: 1px solid #c3e6cb;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #155724;
+}
+
+.other-action-buttons {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.transaction-header {
+    width: 100%;
+    align-items: end;
+}
+
+.transaction-tiles {
+    display: flex;
+    width: 100%;
+}
+
+/* Transaction Cards Styling */
+.transaction-cards-grid {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    width: 100%;
+}
+
+.transaction-card {
+    background: var(--white-100);
+    border: 1px solid var(--text-light-975);
+    border-radius: 12px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 0 0;
+}
+
+.card-icon {
+    display: flex;
+    padding: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    border-radius: 8px;
+    background: var(--primary-25);
+}
+
+.icon-circle {
+    width: 12px;
+    height: 12px;
+    border-radius: 50px;
+    background: var(--primary-850);
+}
+
+.card-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.card-label {
+    color: var(--text-500);
+}
+
+.card-value {
+    color: var(--text-950);
+    word-break: break-word;
+    font-weight: 600 !important;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+    .transaction-cards-grid {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    
+    .transaction-card {
+        flex: 1 1 calc(50% - 6px);
+        min-width: 250px;
+    }
+}
+
+@media (max-width: 768px) {
+    .transaction-cards-grid {
+        flex-direction: column;
+        gap: 12px;
+    }
+    
+    .transaction-card {
+        flex: 1;
+        width: 100%;
+        padding: 16px;
+        gap: 12px;
+    }
+    
+    .icon-circle {
+        width: 40px;
+        height: 40px;
+    }
+    
+    .icon-circle .material-icons {
+        font-size: 20px;
+    }
+    
+    .card-value {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .transaction-card {
+        padding: 12px;
+        gap: 10px;
+    }
+    
+    .icon-circle {
+        width: 36px;
+        height: 36px;
+    }
+    
+    .icon-circle .material-icons {
+        font-size: 18px;
+    }
+}
+
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Set progress bar width dynamically
+    const progressBar = document.querySelector('.transaction-header .progress-bar[data-width]');
+    if (progressBar) {
+.other-action-buttons .btn-primary:focus {
+    background-color: var(--primary-dark);
+    border-color: var(--primary-dark);
+}
+.other-action-buttons .btn-primary:active {
+    background-color: var(--primary-dark);
+    border-color: var(--primary-dark);
+}
+        const width = progressBar.getAttribute('data-width');
+        progressBar.style.width = width + '%';
+    }
+});
+</script>
 {% endblock %} 
