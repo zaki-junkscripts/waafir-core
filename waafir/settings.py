@@ -57,7 +57,7 @@ SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
 MESSAGE_STORAGE = 'django.contrib.messages.storage.session.SessionStorage'
 
 # Two-Factor Authentication Settings
-TWO_FACTOR_TIMEOUT = 10 * 60  # 10 minutes in seconds
+TWO_FACTOR_TIMEOUT = 100 * 60 # 10 minutes in seconds
 
 # Rate Limiting Settings
 LOGIN_MAX_ATTEMPTS = 5  # Maximum number of login attempts

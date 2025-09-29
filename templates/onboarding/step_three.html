@@ -51,7 +51,7 @@
                 </div>
                 
                 <div class="col-12">
-                    {% include 'components/form/text-input.html' with id='registration_address' name='registration_address' label='Registered Address' placeholder='Enter your registered address' value=form_data.registration_address required=True help_text=errors.registration_address icon='location' %}
+                    {% include 'components/form/text-input.html' with id='registration_address' name='registration_address' label='Registered Address' placeholder='Enter your registered address' value=form_data.registration_address required=True help_text=errors.registration_address icon='assets/images/new-icons/location-icon.svg' %}
                 </div>
 
                 <div class="col-md-6">
@@ -90,14 +90,10 @@
                         </div>
                         <div class="d-flex gap-2">
                             <button type="button" class="btn btn-sm btn-link p-0 edit-shareholder" data-name="{{ shareholder.shareholder_name }}" data-email="{{ shareholder.shareholder_email }}" data-phone="{{ shareholder.shareholder_phone }}">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                                    <path d="M4 20H8L18.5 9.5C19.3284 8.67157 19.3284 7.32843 18.5 6.5C17.6716 5.67157 16.3284 5.67157 15.5 6.5L5 17V20" stroke="#0F973D" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
+                                <img src="{% static 'assets/images/new-icons/pen-icon.svg' %}" alt="Edit Shareholder" class="img-fluid">
                             </button>
                             <button type="button" class="btn btn-sm btn-link p-0 text-danger delete-shareholder">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                                    <path d="M19 9L18.2841 18.3068C18.1238 20.3908 16.386 22 14.2959 22H9.70412C7.61398 22 5.87621 20.3908 5.71591 18.3068L5 9M21 7C18.4021 5.73398 15.3137 5 12 5C8.68635 5 5.59792 5.73398 3 7M10 5V4C10 2.89543 10.8954 2 12 2C13.1046 2 14 2.89543 14 4V5M10 11V17M14 11V17" stroke="#FF453A" stroke-width="1.5" stroke-linecap="round"/>
-                                </svg>
+                                <img src="{% static 'assets/images/new-icons/trash-icon.svg' %}" alt="Delete Shareholder" class="img-fluid">
                             </button>
                         </div>
                     </div>
@@ -121,7 +117,7 @@
             <h5 class="mb-3 headline-xxs font-weight-bold">Invoice Contact Information</h5>
             <div class="row g-3">
                 <div class="col-md-4">
-                    {% include 'components/form/text-input.html' with id='invoice_contact_name' name='invoice_contact_name' label='Contact Name' placeholder='Enter contact name' value=form_data.invoice_contact_name required=True help_text=errors.invoice_contact_name icon='bx bx-user' %}
+                    {% include 'components/form/text-input.html' with id='invoice_contact_name' name='invoice_contact_name' label='Contact Name' placeholder='Enter contact name' value=form_data.invoice_contact_name required=True help_text=errors.invoice_contact_name icon='assets/images/new-icons/user-icon.svg' %}
                 </div>
                 
                 <div class="col-md-4">
@@ -129,7 +125,7 @@
                 </div>
                 
                 <div class="col-md-4">
-                    {% include 'components/form/text-input.html' with id='invoice_contact_phone' name='invoice_contact_phone' label='Contact Phone' placeholder='Enter contact phone' value=form_data.invoice_contact_phone type='tel' required=True help_text=errors.invoice_contact_phone icon='bx bx-phone' %}
+                    {% include 'components/form/text-input.html' with id='invoice_contact_phone' name='invoice_contact_phone' label='Contact Phone' placeholder='Enter contact phone' value=form_data.invoice_contact_phone type='tel' required=True help_text=errors.invoice_contact_phone icon='assets/images/new-icons/call-icon.svg' %}
                 </div>
             </div>
         </div>
@@ -161,13 +157,10 @@
         <div class="modal fade" id="shareholderModal" tabindex="-1" aria-labelledby="shareholderModalLabel" aria-hidden="true" data-bs-backdrop="static">
             <div class="modal-dialog modal-lg modal-dialog-centered">
                 <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
-                    <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px;">
+                    <div class="modal-header align-items-start mb-1" style="border-bottom: 0; padding: 24px 24px 0 24px;">
                         <div class="d-flex align-items-center gap-3">
                             <div class="d-flex align-items-center justify-content-center">
-                                <svg width="60" height="60" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <rect width="60" height="60" rx="16" fill="#00512F"/>
-                                    <path fill-rule="evenodd" clip-rule="evenodd" d="M31 22C31 21.4477 30.5523 21 30 21C29.4477 21 29 21.4477 29 22V29H22C21.4477 29 21 29.4477 21 30C21 30.5523 21.4477 31 22 31H29V38C29 38.5523 29.4477 39 30 39C30.5523 39 31 38.5523 31 38V31H38C38.5523 31 39 30.5523 39 30C39 29.4477 38.5523 29 38 29H31V22Z" fill="#FDFDFE"/>
-                                </svg>  
+                                <img src="{% static 'assets/images/new-icons/add-shareholder-icon.svg' %}" alt="Add Shareholder" class="img-fluid">
                             </div>
                             <div>
                                 <h5 class="mb-0 headline-xs font-weight-bold" id="shareholderModalLabel">Add Significant Shareholder</h5>
@@ -176,29 +169,38 @@
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <div class="modal-body" style="padding: 0 24px 24px;">
+                    <div class="modal-body" style="padding: 0 24px;">
+                        <hr class="my-3" style="opacity:.1">
                         <div class="row g-3">
                             <div class="col-md-6">
-                                {% include 'components/form/text-input.html' with id='modal_shareholder_name' name='modal_shareholder_name' label='Shareholder Name' placeholder='Darrell Steward' required=True help_text=' ' icon='bx bx-user' %}
+                                {% include 'components/form/text-input.html' with id='modal_shareholder_name' name='modal_shareholder_name' label='Shareholder Name' placeholder='Enter shareholder name' required=True help_text=' ' icon='assets/images/new-icons/user-icon.svg' %}
                             </div>
                             <div class="col-md-6">
-                                {% include 'components/form/text-input.html' with id='modal_shareholder_phone' name='modal_shareholder_phone' label='Phone Number' placeholder='(302) 555-0107' type='tel' required=True help_text=' ' icon='bx bx-phone' %}
+                                {% include 'components/form/text-input.html' with id='modal_shareholder_phone' name='modal_shareholder_phone' label='Phone Number' placeholder='Enter phone number' type='tel' required=True help_text=' ' icon='assets/images/new-icons/call-icon.svg' %}
                             </div>
                             <div class="col-12">
-                                {% include 'components/form/email-input.html' with id='modal_shareholder_email' name='modal_shareholder_email' label='Email Address' placeholder='felicia.reid@example.com' required=True help_text=' ' %}
+                                {% include 'components/form/email-input.html' with id='modal_shareholder_email' name='modal_shareholder_email' label='Email Address' placeholder='Enter shareholder email address' required=True help_text=' ' %}
                             </div>
                             <div class="col-12">
                                 {% include 'components/form/file-upload.html' with id='modal_shareholder_picture' name='modal_shareholder_picture' label='Photo ID (Passport/ID Card/Driver\'s License)' required=True help_description='Upload an official identification document (max 30MB)' accept='image/*' help_text=' ' %}
-                            </div>
-                            <div class="col-12">
+                                <div class="form-text text-xs text-secondary-800">Please upload an official identification document (max 30MB)</div>
+                                </div>
+                            <div class="col-12 mb-1">
                                 {% include 'components/form/file-upload.html' with id='modal_shareholder_address' name='modal_shareholder_address' label='Address Verification Document' required=True help_description='Upload a document that verifies the shareholder\'s address (max 30MB)' accept='.pdf,.jpg,.jpeg,.png' help_text=' ' %}
+                                <div class="form-text text-xs text-secondary-800">Please upload a document that verifies the shareholder's address (max 30MB)</div>
                             </div>
+                            <hr class="my-3" style="opacity:.1">
                         </div>
                     </div>
-                    <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                    <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px 24px;">
                         <div class="w-100 d-flex justify-content-end gap-2">
                             {% include 'components/form/outlined-button.html' with href='#' label='Close' col_classes='col-auto' %}
-                            {% include 'components/form/primary-form-button.html' with col_classes='col flex-grow-1' id='add-shareholder-btn' label='Add Shareholder' %}
+                            <div id="cta-disabled-add-shareholder" class="flex-grow-1">
+                                {% include 'components/form/disabled-form-button.html' with col_classes='w-100' label='Add Shareholder' %}
+                            </div>
+                            <div id="cta-enabled-add-shareholder" class="flex-grow-1 d-none">
+                                {% include 'components/form/primary-form-button.html' with col_classes='w-100' id='add-shareholder-btn' label='Add Shareholder' %}
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -206,7 +208,7 @@
         </div>
         
         <!-- Reusable Delete Confirmation Modal -->
-        {% include 'components/modals/confirm-modal.html' with modal_id='deleteShareholderConfirm' title='Remove Shareholders' message_primary='Are your sure?' message_secondary='You want to delete this shareholder details.' confirm_label='Yes, Remove' cancel_label='Cancel' icon_src='assets/images/icons/trash.png' confirm_button_id='confirm_delete_shareholder' %}
+        {% include 'components/modals/confirm-modal.html' with modal_id='deleteShareholderConfirm' title='Remove Shareholders' message_primary='Are your sure?' message_secondary='You want to delete this shareholder details.' confirm_label='Yes, Remove' cancel_label='Cancel' icon_src='assets/images/new-icons/trash-icon-large.svg' confirm_button_id='confirm_delete_shareholder' %}
         
     </form>
 </div>
@@ -214,12 +216,17 @@
 {% block extra_js %}
 <script src="{% static 'assets/js/kyc-form-handler.js' %}"></script>
 <script src="{% static 'assets/js/document_preview.js' %}"></script>
+<!-- Phone validation library (UMD) -->
+<script src="https://unpkg.com/libphonenumber-js@1.10.53/bundle/libphonenumber-js.min.js"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function(){
       const form = document.querySelector('.kyc-form');
       const requiredInputs = form.querySelectorAll('input[required], select[required], textarea[required], checkbox[required]');
       const disabledWrap = document.getElementById('cta-disabled-step3');
       const enabledWrap = document.getElementById('cta-enabled-step3');
+      // Modal CTA wrappers
+      const modalDisabledWrap = document.getElementById('cta-disabled-add-shareholder');
+      const modalEnabledWrap = document.getElementById('cta-enabled-add-shareholder');
       
       // Modal elements
       const modal = document.getElementById('shareholderModal');
@@ -230,7 +237,6 @@
       // Ensure modal primary button does not submit the main form
       if (addBtn) {
           addBtn.setAttribute('type', 'button');
-          addBtn.disabled = true;
       }
       
       // Wire outlined Close button in footer to dismiss modal
@@ -262,6 +268,14 @@
       let editingIndex = -1; // -1 means adding new, >= 0 means editing existing
       let shareholders = [];
       let pendingDelete = null; // { type: 'dynamic'|'server', index?: number, rowEl?: Element }
+
+      function isValidPhoneNumber(value){
+          const phone = (value || '').trim();
+          if (!phone) return false;
+          // Country code not required: validate by digits count (allowing +, spaces, dashes, parentheses)
+          const digitsCount = (phone.match(/\d/g) || []).length;
+          return digitsCount >= 10;
+      }
 
       function validate(){
           let ok = true;
@@ -297,9 +311,11 @@
           const address = (modalAddress?.files?.length > 0) || (modalAddress?.dataset?.fileKey?.trim());
           
           if (name && phone && email && picture && address) {
-              addBtn.disabled = false;
+              if (modalDisabledWrap) modalDisabledWrap.classList.add('d-none');
+              if (modalEnabledWrap) modalEnabledWrap.classList.remove('d-none');
           } else {
-              addBtn.disabled = true;
+              if (modalEnabledWrap) modalEnabledWrap.classList.add('d-none');
+              if (modalDisabledWrap) modalDisabledWrap.classList.remove('d-none');
           }
       }
 
@@ -363,10 +379,9 @@
               setFieldError('modal_shareholder_name', 'Name must be at least 2 characters');
               valid = false;
           }
-          // Phone: at least 10 digits, allow +, spaces, dashes, parentheses
-          const digits = (phone.match(/\d/g) || []).length;
-          if (!phone || digits < 10){
-              setFieldError('modal_shareholder_phone', 'Phone number must be at least 10 digits');
+          // Phone: validate without requiring country code
+          if (!isValidPhoneNumber(phone)){
+              setFieldError('modal_shareholder_phone', 'Enter a valid phone number');
               valid = false;
           }
           // Email basic pattern
@@ -421,7 +436,9 @@
           }
           
           editingIndex = -1;
-          addBtn.disabled = true;
+          // Reset modal CTA to disabled state
+          if (modalEnabledWrap) modalEnabledWrap.classList.add('d-none');
+          if (modalDisabledWrap) modalDisabledWrap.classList.remove('d-none');
       }
       
       function addShareholderToList(shareholder, index) {
@@ -437,16 +454,10 @@
                   </div>
               <div class="d-flex gap-2">
                   <button type="button" class="btn p-0 border-0 bg-transparent shadow-none edit-shareholder" data-index="${index}">
-                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect width="32" height="32" rx="16" fill="#C1E9DF"/>
-                        <path d="M17.9887 10.8593L21.1408 14.0114M8.5 23.5L11.5606 22.9174C12.2096 22.7938 12.8064 22.478 13.2735 22.0109L22.8198 12.4646C23.7267 11.5577 23.7267 10.0872 22.8198 9.18022C21.9128 8.27326 20.4423 8.27326 19.5354 9.18022L9.98913 18.7265C9.52201 19.1936 9.20617 19.7904 9.08263 20.4393L8.5 23.5Z" stroke="#00512F" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
+                    <img src="{% static 'assets/images/new-icons/pen-icon.svg' %}" alt="Edit Shareholder" class="img-fluid">
                   </button>
                   <button type="button" class="btn p-0 border-0 bg-transparent shadow-none text-danger delete-shareholder" data-index="${index}">
-                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect width="32" height="32" rx="16" fill="#FFDFDD"/>
-                        <path d="M21.8333 13.4993L21.2367 21.255C21.1032 22.9917 19.655 24.3327 17.9132 24.3327H14.0868C12.345 24.3327 10.8968 22.9917 10.7633 21.255L10.1667 13.4993M23.5 11.8327C21.3351 10.7777 18.7614 10.166 16 10.166C13.2386 10.166 10.6649 10.7777 8.5 11.8327M14.3333 10.166V9.33268C14.3333 8.41221 15.0795 7.66602 16 7.66602C16.9205 7.66602 17.6667 8.41221 17.6667 9.33268V10.166M14.3333 15.166V20.166M17.6667 15.166V20.166" stroke="#FF453A" stroke-width="1.25" stroke-linecap="round"/>
-                    </svg>
+                    <img src="{% static 'assets/images/new-icons/trash-icon.svg' %}" alt="Delete Shareholder" class="img-fluid">
                   </button>
               </div>
           `;
@@ -500,8 +511,7 @@
                       const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                       if (emailRe.test(val)) clearFieldError(id);
                   } else if (id === 'modal_shareholder_phone') {
-                      const digits = (ev.target.value.match(/\d/g) || []).length;
-                      if (digits >= 10) clearFieldError(id);
+                      if (isValidPhoneNumber(ev.target.value)) clearFieldError(id);
                   } else if (id === 'modal_shareholder_name') {
                       const val = ev.target.value.trim();
                       if (val.length >= 2) clearFieldError(id);
@@ -775,6 +785,10 @@
                   document.body.style.removeProperty('overflow');
                   document.body.style.removeProperty('padding-right');
               }, 150);
+
+              // Ensure modal CTA shows disabled state next time
+              if (modalEnabledWrap) modalEnabledWrap.classList.add('d-none');
+              if (modalDisabledWrap) modalDisabledWrap.classList.remove('d-none');
           });
       }
 
