@@ -441,7 +441,7 @@ body {
     background: var(--primary-850);
 }
 
-.nav-link .material-icons {
+.nav-link .bi {
     margin-right: 16px;
     font-size: var(--headline-xxs-font-size);
 }

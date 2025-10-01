@@ -134,7 +134,7 @@ Reusable styles for all transaction modals to avoid code duplication
     background-color: #f5f5f5;
 }
 
-.mui-dialog-close .material-icons {
+.mui-dialog-close .bi {
     font-size: 24px;
 }
 
@@ -272,7 +272,7 @@ Reusable styles for all transaction modals to avoid code duplication
     flex-shrink: 0;
 }
 
-.alert-icon .material-icons {
+.alert-icon .bi {
     font-size: 24px;
     color: var(--secondary-500);
 }

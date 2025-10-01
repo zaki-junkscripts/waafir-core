@@ -55,7 +55,7 @@ Option object structure:
         
         <div class="dropdown-trigger-content">
             {% if header_icon %}
-                    <span class="material-icons dropdown-header-icon">{{ header_icon }}</span>
+                    <i class="bi bi-{{ header_icon }} dropdown-header-icon"></i>
             {% endif %}
             
             <div class="dropdown-selected-content">
@@ -87,7 +87,7 @@ Option object structure:
                 {% endif %}
             </div>
             
-            <span class="material-icons dropdown-arrow">keyboard_arrow_down</span>
+            <i class="bi bi-chevron-down dropdown-arrow"></i>
         </div>
     </div>
     
@@ -95,13 +95,13 @@ Option object structure:
     <div class="dropdown-menu" role="listbox" aria-label="{{ header_text|default:'Options' }}" style="display: none;">
         {% if searchable %}
             <div class="dropdown-search">
-                <span class="material-icons search-icon">search</span>
+                <i class="bi bi-search search-icon"></i>
                 <input type="text" 
                        class="dropdown-search-input" 
                        placeholder="Search options..."
                        autocomplete="off">
                 <button class="dropdown-search-clear" type="button" aria-label="Clear search">
-                    <span class="material-icons">clear</span>
+                    <i class="bi bi-x-circle"></i>
                 </button>
             </div>
         {% endif %}
@@ -129,7 +129,7 @@ Option object structure:
                     
                     <div class="option-content">
                         {% if option.icon %}
-                            <span class="material-icons option-icon">{{ option.icon }}</span>
+                            <i class="bi bi-{{ option.icon }} option-icon"></i>
                         {% endif %}
                         
                         <div class="option-text-content">
@@ -143,7 +143,7 @@ Option object structure:
                 </div>
             {% empty %}
                 <div class="dropdown-empty">
-                    <span class="material-icons">inbox</span>
+                    <i class="bi bi-inbox"></i>
                     <span>No options available</span>
                 </div>
             {% endfor %}
@@ -833,7 +833,7 @@ input[type="checkbox"]:checked + .checkbox-label .checkbox-custom::after {
     gap: 8px;
 }
 
-.dropdown-empty .material-icons {
+.dropdown-empty .bi {
     font-size: 32px;
     color: #ccc;
 }
