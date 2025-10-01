@@ -322,33 +322,6 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
             {'value': 'COMPLETED', 'text': 'Completed'},
         ]
         
-        # Organization switcher data
-        from ..models import UserBusinessProfile
-        # Get all business profiles the user belongs to
-        user_business_profiles_for_switcher = UserBusinessProfile.objects.filter(
-            user=user
-        ).select_related('business_profile').order_by('business_profile__company_name')
-        
-        # Create organization options for dropdown
-        organization_options = []
-        for profile in user_business_profiles_for_switcher:
-            # Get organization type display name
-            org_type = profile.business_profile.user_profile_type
-            org_type_display = 'Investor' if org_type == 'investor' else 'Startup'
-            
-            organization_options.append({
-                'value': str(profile.id),
-                'text': profile.business_profile.company_name,
-                'type': org_type_display
-            })
-        
-        # Get current organization (active profile)
-        active_profile_id = self.request.session.get('active_business_profile_id')
-        current_organization = str(active_profile_id) if active_profile_id else None
-        
-        context['organization_options'] = organization_options
-        context['current_organization'] = current_organization
-        
         return context
 
 class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
@@ -2149,6 +2122,94 @@ The Waafir Team
             logger.exception(f"Error getting folder child count: {str(e)}")
             return Response({'error': 'Internal server error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    @action(detail=True, methods=['get'], url_path='commitments')
+    def get_commitments(self, request, pk=None):
+        """
+        Get investor commitments for a transaction with pagination and search.
+        """
+        try:
+            transaction = self.get_object()
+            
+            # Check if user has permission to view commitments
+            if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+                return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            # Get search query
+            search_query = request.GET.get('search', '').strip()
+            
+            # Get all commitments for this transaction
+            from ..models import InvestorCommitment
+            commitments = InvestorCommitment.objects.filter(
+                transaction=transaction
+            ).select_related('investor', 'investor__owner').order_by('-commitment_date', '-created_at')
+            
+            # Apply search filter if provided
+            if search_query:
+                commitments = commitments.filter(
+                    Q(investor__owner__first_name__icontains=search_query) |
+                    Q(investor__owner__last_name__icontains=search_query) |
+                    Q(investor__owner__email__icontains=search_query) |
+                    Q(investor__company_name__icontains=search_query) |
+                    Q(notes__icontains=search_query)
+                )
+            
+            # Paginate results
+            page_number = request.GET.get('page', 1)
+            paginator = Paginator(commitments, 10)  # 10 items per page
+            
+            try:
+                page_obj = paginator.page(page_number)
+            except PageNotAnInteger:
+                page_obj = paginator.page(1)
+            except EmptyPage:
+                page_obj = paginator.page(paginator.num_pages)
+            
+            # Prepare commitment data
+            commitments_data = []
+            for commitment in page_obj:
+                # Get profile picture URL
+                profile_picture_url = None
+                if commitment.investor.owner.profile_picture:
+                    try:
+                        profile_picture_url = commitment.investor.owner.profile_picture.url
+                    except Exception:
+                        profile_picture_url = None
+                
+                commitments_data.append({
+                    'id': str(commitment.id),
+                    'name': commitment.investor.owner.get_full_name(),
+                    'email': commitment.investor.owner.email,
+                    'profile_picture': profile_picture_url,
+                    'amount': float(commitment.amount),
+                    'currency': transaction.currency,
+                    'date': commitment.commitment_date.isoformat() if commitment.commitment_date else None,
+                    'description': commitment.notes or ''
+                })
+            
+            # Prepare pagination data
+            pagination_data = {
+                'current_page': page_obj.number,
+                'total_pages': paginator.num_pages,
+                'has_previous': page_obj.has_previous(),
+                'has_next': page_obj.has_next(),
+                'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+                'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+                'start_index': page_obj.start_index(),
+                'end_index': page_obj.end_index(),
+                'total_items': paginator.count,
+                'page_range': list(paginator.page_range),
+            }
+            
+            return Response({
+                'success': True,
+                'commitments': commitments_data,
+                'pagination': pagination_data
+            })
+            
+        except Exception as e:
+            logger.exception(f"Error loading commitments: {str(e)}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
     @action(detail=True, methods=['get'], url_path='permissions/folder')
     def get_folder_permissions(self, request, pk=None):
         """
@@ -2438,6 +2499,8 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             raise Http404(f"No Transaction found matching the ID '{pk}'")
 
     def dispatch(self, request, *args, **kwargs):
+        from django.http import Http404
+        
         try:
             # First, check if user is authenticated - if not, let LoginRequiredMixin handle it
             if not request.user.is_authenticated:
@@ -2491,7 +2554,6 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     transaction = self.get_queryset().get(pk=pk)
                 except (Transaction.DoesNotExist, ValueError):
                     # If transaction doesn't exist or ID is invalid, raise 404
-                    from django.http import Http404
                     raise Http404(f"No Transaction found matching the ID '{pk}'")
                     
             return super().dispatch(request, *args, **kwargs)
@@ -2730,6 +2792,66 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         
         # Add this after context is built and transaction is available
         context['has_accepted_investor'] = transaction.access_permissions.filter(invitation_accepted=True).exists()
+        
+        # Add investor data for the investor management tab
+        accepted_investors = []
+        pending_investors = []
+        
+        for access in transaction.access_permissions.all():
+            if access.invitation_accepted:
+                # For accepted investors, get the user data
+                if access.investor and access.investor.owner:
+                    accepted_investors.append({
+                        'access': access,
+                        'user': access.investor.owner,
+                        'investor': access.investor,
+                        'commitment_amount': getattr(access, 'commitment_amount', 0),
+                        'can_download': access.can_download,
+                        'can_edit': access.can_edit,
+                        'invited_by': access.granted_by,
+                        'created_at': access.created_at
+                    })
+            else:
+                # For pending invitations
+                pending_investors.append({
+                    'access': access,
+                    'email': access.email,
+                    'company_name': access.investor.company_name if access.investor else 'Pending Registration',
+                    'owner_name': access.investor.owner.get_full_name() if access.investor and access.investor.owner else 'Pending Registration',
+                    'phone': access.investor.owner.phone_number if access.investor and access.investor.owner else None,
+                    'invited_by': access.granted_by,
+                    'created_at': access.created_at
+                })
+        
+        context['accepted_investors'] = accepted_investors
+        context['pending_investors'] = pending_investors
+        context['investors'] = accepted_investors  # For backward compatibility
+        
+        # Add commitments data (for initial page load only)
+        # AJAX pagination will use the API endpoint
+        from ..models import InvestorCommitment
+        commitments = InvestorCommitment.objects.filter(
+            transaction=transaction
+        ).select_related('investor', 'investor__owner').order_by('-commitment_date', '-created_at')
+        
+        # Paginate commitments
+        paginator = Paginator(commitments, 10)  # 10 items per page
+        page_obj = paginator.page(1)  # Always show first page on initial load
+        
+        context['commitments'] = page_obj
+        context['pagination'] = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
+        context['search_query'] = ''  # Empty for initial load
         
         return context
 

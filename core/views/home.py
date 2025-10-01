@@ -234,27 +234,6 @@ def actual_dashboard_view(request):
             {'value': 'inactive', 'text': 'Inactive'},
         ]
 
-        # Organization switcher data
-        # Get all business profiles the user belongs to
-        user_business_profiles_for_switcher = UserBusinessProfile.objects.filter(
-            user=request.user
-        ).select_related('business_profile').order_by('business_profile__company_name')
-        
-        # Create organization options for dropdown
-        organization_options = []
-        for profile in user_business_profiles_for_switcher:
-            # Get organization type display name
-            org_type = profile.business_profile.user_profile_type
-            org_type_display = 'Investor' if org_type == 'investor' else 'Startup'
-            
-            organization_options.append({
-                'value': str(profile.id),
-                'text': profile.business_profile.company_name,
-                'type': org_type_display
-            })
-        
-        # Current organization (active profile)
-        current_organization = str(user_business_profile.id)
 
         # Prepare role options for dropdown component
         role_options = []
@@ -282,8 +261,6 @@ def actual_dashboard_view(request):
             'show_profile_completion': show_profile_completion,
             'chart_data': chart_data,
             'storage_data': storage_data,
-            'organization_options': organization_options,
-            'current_organization': current_organization,
             'role_options': role_options,
         }
     except Exception as e:

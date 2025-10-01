@@ -480,6 +480,11 @@ urlpatterns = [
          TransactionViewSet.as_view({'post': 'set_bulk_permissions'}), 
          name='transaction-bulk-set-permissions'),
     
+    # Transaction Commitments
+    path('transactions/<int:pk>/commitments/', 
+         TransactionViewSet.as_view({'get': 'get_commitments'}), 
+         name='transaction-commitments'),
+
     # Investor Transaction URLs (HTML pages)
     path('investor/transactions/', InvestorTransactionDashboardView.as_view(), name='investor-transaction-dashboard'),
     
