@@ -52,25 +52,63 @@
   background-color: rgba(33, 37, 41, 0.1); /* light transparent background of #212529 */
 }
 
-/* Compact table rows */
-.file-list-table tbody tr {
-  height: 50px;
-}
-
-.file-list-table tbody td {
-  padding: 8px 12px;
-  vertical-align: middle;
+/* Header styling to match screenshot */
+.file-list-table {
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 .file-list-table thead th {
+  background: var(--text-light-400);
+  color: var(--text-950);
+  font-weight: 600;
+  font-family: var(--font-family-primary);
   padding: 10px 12px;
+  border: 0 !important;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.file-list-table thead th:first-child {
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+
+.file-list-table thead th:last-child {
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+/* Row sizing and separators */
+.file-list-table tbody tr {
+  height: 72px;
+  border-bottom: 1px solid var(--text-light-975);
+}
+
+.file-list-table tbody td {
+  padding: 12px 12px;
+  vertical-align: middle;
+}
+
+/* Hide folder rows in the table (folders live in the left explorer) */
+.file-list-table tbody tr.is-folder-row { display: none; }
+
+/* Name truncation */
+.file-name-wrap { min-width: 0; }
+.file-name,
+.file-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 
 </style>
 
-<!-- File List Section -->
-<div class="card">    
+<!-- File List Section with Material Design Transactions Table Style -->
+<div>    
     <!-- Bulk Actions Toolbar - Initially Hidden -->
     <div id="bulk-actions-toolbar" class="card-body border-bottom d-none">
         <div class="d-flex align-items-center justify-content-between">
@@ -89,59 +127,59 @@
     </div>
     
 
-    <div class="card-body p-0">
-        <div class="table-responsive">
+    <div class="p-0" style="font-family: var(--font-family-primary)">
+        <div class="table-responsive select-scroll" style="max-height: 700px; overflow-y: auto; overflow-x: hidden;">
             <table class="table table-hover mb-0 file-list-table">
-                <thead class="bg-light">
+                <thead>
                     <tr>
                         <th class="border-0 ps-4" style="width: 3%;">
                             <input type="checkbox" class="form-check-input" id="select-all">
                         </th>
                         <th class="border-0" style="width: 35%;">
-                            <a href="#" class="text-dark text-decoration-none" onclick="sortTable('name', event)">
-                                Name <i class="bi bi-arrow-down-up"></i>
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('name', event)">
+                                Name <i class="bi bi-chevron-expand"></i>
                             </a>
                         </th>
                         <th class="border-0" style="width: 15%;">
-                            <a href="#" class="text-dark text-decoration-none" onclick="sortTable('size', event)">
-                                Size <i class="bi bi-arrow-down-up"></i>
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('size', event)">
+                                Size <i class="bi bi-chevron-expand"></i>
                             </a>
                         </th>
                         <th class="border-0" style="width: 12%;">
-                            <a href="#" class="text-dark text-decoration-none" onclick="sortTable('version', event)">
-                                Version <i class="bi bi-arrow-down-up"></i>
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('version', event)">
+                                Version <i class="bi bi-chevron-expand"></i>
                             </a>
                         </th>
                         <th class="border-0" style="width: 20%;">
-                            <a href="#" class="text-dark text-decoration-none" onclick="sortTable('modified', event)">
-                                Modified <i class="bi bi-arrow-down-up"></i>
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('modified', event)">
+                                Modified <i class="bi bi-chevron-expand"></i>
                             </a>
                         </th>
-                        <th class="border-0 text-end pe-4" style="width: 15%;">Actions</th>
+                        <th class="border-0 text-s font-weight-semibold text-decoration-none text-secondary-950" style="width: 15%;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for doc in documents %}
-                    <tr {% if not doc.is_folder %}ondblclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
+                    <tr class="{% if doc.is_folder %}is-folder-row{% endif %}" {% if not doc.is_folder %}ondblclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
                         <td class="ps-4">
                             <input type="checkbox" class="form-check-input item-checkbox" data-id="{{ doc.id }}" data-is-favorite="{{ doc.is_favorite|yesno:'true,false' }}">
                         </td>
                         <td class="ps-4">
                             <div class="d-flex align-items-center">
-                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; min-width: 32px;">
+                                <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
                                     <i class="bi {{ doc.icon_class }}" style="font-size: 16px;"></i>
                                 </div>
                                 {% if doc.is_folder %}
-                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-2">
+                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-2 flex-grow-1 file-name-wrap">
                                     <div>
-                                        <span class="fw-medium text-dark">{{ doc.document_name }}</span>
-                                        <div class="small text-muted">{{ doc.active_children_count }} item{{ doc.active_children_count|pluralize }}</div>
+                                        <span class="text-s font-weight-semibold text-secondary-950 file-name">{{ doc.document_name }}</span>
+                                        <div class="text-xs font-weight-regular text-secondary-500 file-sub">{{ doc.active_children_count }} item{{ doc.active_children_count|pluralize }}</div>
                                     </div>
                                 </a>
                                 {% else %}
-                                <div class="ms-2">
-                                    <span class="fw-medium text-dark">{{ doc.document_name }}</span>
-                                    <div class="small text-muted">{{ doc.document_type }}</div>
+                                <div class="ms-2 flex-grow-1 file-name-wrap">
+                                    <span class="text-s font-weight-semibold text-secondary-950 file-name">{{ doc.document_name }}</span>
+                                    <div class="text-xs font-weight-regular text-secondary-500 file-sub">{{ doc.document_type }}</div>
                                 </div>
                                 {% endif %}
                             </div>
@@ -156,7 +194,7 @@
                         <td>
                             {% if not doc.is_folder %}
                                 {% if doc.current_version %}
-                                <span class="badge bg-primary">v{{ doc.current_version }}</span>
+                                <span class="badge text-xs font-weight-regular px-3 py-0" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">v{{ doc.current_version }}</span>
                                 {% else %}
                                 <span class="text-muted">-</span>
                                 {% endif %}
@@ -174,42 +212,42 @@
                                 {% if not doc.is_folder %}
                                 <button onclick="showVersionHistory('{{ doc.id }}')" 
                                         class="btn btn-light d-flex align-items-center justify-content-center" 
-                                        style="width: 32px; height: 32px;"
+                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
                                         data-bs-toggle="tooltip" 
                                         title="View version history">
-                                    <i class="bi bi-clock-history" style="font-size: 14px;"></i>
+                                        <img src="{% static 'assets/images/new-icons/clock-circle-dark.svg' %}" alt="View version history" style="width: 18px; height: 18px;">
                                 </button>
                                 <button onclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')"
                                         class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                        style="width: 32px; height: 32px;"
+                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
                                         data-bs-toggle="tooltip"
                                         title="Open in new page">
-                                    <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
+                                        <img src="{% static 'assets/images/new-icons/link.svg' %}" alt="View version history" style="width: 18px; height: 18px;">
                                 </button>
                                 <button onclick="toggleFavorite('{{ doc.id }}')" 
                                         class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
-                                        style="width: 32px; height: 32px;"
+                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
                                         data-document-id="{{ doc.id }}"
                                         data-bs-toggle="tooltip" 
                                         title="{% if doc.is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}">
-                                    <i class="bi {% if doc.is_favorite %}bi-star-fill text-warning{% else %}bi-star{% endif %}" style="font-size: 14px;"></i>
+                                        <img src="{% if doc.is_favorite %}{% static 'assets/images/new-icons/star-filled.svg' %}{% else %}{% static 'assets/images/new-icons/star-black.svg' %}{% endif %}" alt="View version history" style="width: 18px; height: 18px;">    
                                 </button>
                                 {% endif %}
                                 
                                 {% if can_modify_documents %}
                                 <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                        style="width: 32px; height: 32px;"
+                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
                                         onclick="showRenameModal('{{ doc.id }}', '{{ doc.document_name }}')"
                                         data-bs-toggle="tooltip" 
                                         title="Rename">
-                                    <i class="bi bi-pencil" style="font-size: 14px;"></i>
+                                    <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="View version history" style="width: 18px; height: 18px;">
                                 </button>
                                 <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center delete-trigger"
-                                        style="width: 32px; height: 32px;"
+                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--error-25);"
                                         data-item-id="{{ doc.id }}" 
                                         data-bs-toggle="tooltip" 
                                         title="Archive">
-                                    <i class="bi bi-trash text-danger" style="font-size: 14px;"></i>
+                                    <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="View version history" style="width: 18px; height: 18px;">
                                 </button>
                                 {% endif %}
                             </div>

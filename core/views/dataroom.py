@@ -2691,6 +2691,23 @@ def archived_files_view(request):
             
             archived_items = archived_items.order_by('-updated_at')
         
+        # If JSON requested, return a flat JSON payload usable by the table
+        if request.GET.get('format') == 'json':
+            items = archived_items.select_related('owner', 'latest_version')
+            archived_data = []
+            for doc in items:
+                archived_data.append({
+                    'id': str(doc.id),
+                    'document_name': doc.document_name,
+                    'document_type': doc.document_type,
+                    'icon_class': getattr(doc, 'icon_class', ''),
+                    'size': doc.size or 0,
+                    'version': getattr(doc, 'current_version', None) or (doc.latest_version.version_number if doc.latest_version else None) or 1,
+                    'last_modified': doc.updated_at.isoformat() if doc.updated_at else None,
+                    'is_favorite': Favorite.objects.filter(user=request.user, document=doc).exists()
+                })
+            return JsonResponse({ 'archived': archived_data })
+
         # Generate breadcrumbs for navigation (only for folder view)
         breadcrumbs = []
         if view_mode == 'folder' and current_folder:

@@ -1,19 +1,29 @@
 {% comment %}
 Primary addition button (pill) without Bootstrap's default .btn styling
 Props: 
-- id: Button ID (required)
+- id: Button ID (optional)
 - label: Button text (required)
 - type: Button type (default: button)
 - col_classes: Bootstrap column classes (default: col-auto)
 - extra_classes: Additional CSS classes (optional)
 - data_target: Modal target (optional)
+- onclick: JavaScript onclick handler (optional)
+- icon_src: Path to icon SVG (optional)
+- title: Tooltip title (optional)
 {% endcomment %}
+
+{% load static %}
 
 <div class="{{ col_classes|default:'col-auto' }}">
     <button type="{{ type|default:'button' }}" 
-            id="{{ id }}"
+            {% if id %}id="{{ id }}"{% endif %}
             class="primary-add-btn d-inline-flex align-items-center justify-content-center text-s {{ extra_classes }}"
-            {% if data_target %}data-bs-toggle="modal" data-bs-target="{{ data_target }}"{% endif %}>
+            {% if data_target %}data-bs-toggle="modal" data-bs-target="{{ data_target }}"{% endif %}
+            {% if onclick %}onclick="{{ onclick }}"{% endif %}
+            {% if title %}title="{{ title }}"{% endif %}>
+        {% if icon_src %}
+            <img src="{% static icon_src %}" alt="{{ label }}" style="width: 24px; height: 24px; margin-right: 8px;">
+        {% endif %}
         {{ label|default:'Add Shareholder' }}
     </button>
 </div>

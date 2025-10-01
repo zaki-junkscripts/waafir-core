@@ -119,18 +119,40 @@ function toggleFavorite(documentId) {
         },
         success: function(response) {
             const btn = $(`.favorite-btn[data-document-id="${documentId}"]`);
-            const icon = btn.find('i');
-            
-            if (response.is_favorite) {
-                icon.removeClass('bi-star').addClass('bi-star-fill text-warning');
-                btn.attr('title', 'Remove from favorites');
-            } else {
-                icon.removeClass('bi-star-fill text-warning').addClass('bi-star');
-                btn.attr('title', 'Add to favorites');
+            const iconI = btn.find('i');
+            const iconImg = btn.find('img');
+
+            // Update icon based on element type (<i> or <img>)
+            if (iconImg.length) {
+                const filled = '/static/assets/images/new-icons/star-filled.svg';
+                const empty = '/static/assets/images/new-icons/star-black.svg';
+                iconImg.attr('src', response.is_favorite ? filled : empty);
+                iconImg.attr('alt', response.is_favorite ? 'Remove from favorites' : 'Add to favorites');
+            } else if (iconI.length) {
+                if (response.is_favorite) {
+                    iconI.removeClass('bi-star').addClass('bi-star-fill text-warning');
+                } else {
+                    iconI.removeClass('bi-star-fill text-warning').addClass('bi-star');
+                }
             }
-            
-            // Reinitialize tooltips
-            $('[data-bs-toggle="tooltip"]').tooltip();
+
+            // Update tooltip title immediately
+            const newTitle = response.is_favorite ? 'Remove from favorites' : 'Add to favorites';
+            btn.attr('title', newTitle).attr('data-bs-original-title', newTitle);
+
+            // Refresh tooltip instance (Bootstrap 5)
+            try {
+                if (window.bootstrap && bootstrap.Tooltip) {
+                    const instance = bootstrap.Tooltip.getInstance(btn[0]);
+                    if (instance) instance.dispose();
+                    new bootstrap.Tooltip(btn[0]);
+                } else if ($.fn.tooltip) {
+                    // Fallback if jQuery plugin is present
+                    btn.tooltip('dispose').tooltip();
+                }
+            } catch (e) {
+                // no-op if tooltip library not available
+            }
         },
         error: function() {
             showNotification('Failed to update favorite status');
