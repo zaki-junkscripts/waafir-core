@@ -114,6 +114,44 @@
             </div>
         </div>
     </div>
+
+    <!-- Transaction Tabs -->
+    <div class="tabs-container">
+        <div class="tabs-navigation">
+            <button class="tab-button active" data-tab="investor-management">
+                <i class="bi bi-people me-2"></i>
+                Investor Management
+            </button>
+            <button class="tab-button" data-tab="investor-commitments">
+                <i class="bi bi-clipboard-check me-2"></i>
+                Investor Commitments
+            </button>
+            <button class="tab-button" data-tab="transaction-documents">
+                <i class="bi bi-file-text me-2"></i>
+                Transaction Documents
+            </button>
+        </div>
+        
+        <div class="tabs-content">
+            <!-- Investor Management Tab -->
+            <div class="tab-pane active" id="investor-management">
+                {% include 'transactions/transaction-detail-tabs/investor-management.html' %}
+            </div>
+            
+            <!-- Investor Commitments Tab -->
+            <div class="tab-pane" id="investor-commitments">
+                {% include 'transactions/transaction-detail-tabs/investor-commitment-section.html' %}
+            </div>
+            
+            <!-- Transaction Documents Tab -->
+            <div class="tab-pane" id="transaction-documents">
+                <div class="tab-placeholder">
+                    <h4>Transaction Documents</h4>
+                    <p>This tab will show transaction document details.</p>
+                </div>
+            </div>
+        </div>
+    </div>
     <!-- Other Action Buttons -->
     <div class="other-action-buttons">
         {% if transaction.status == 'ACTIVE' %}
@@ -434,6 +472,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'js/pagination-utils.js' %}"></script>
 <script src="{% static 'js/permission-management.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -2124,6 +2163,88 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 }
 
+/* Transaction Tabs Styles */
+.transaction-tabs {
+    width: 100%;
+}
+
+.tabs-container {
+    width: 100%;
+}
+
+.tabs-navigation {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+}
+
+.tab-button {
+    display: flex;
+    padding: 8px 16px;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    flex: 1 0 0;
+    border-radius: 50px;
+    border: none;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size);
+    font-weight: var(--text-l-font-weight);
+    line-height: var(--text-l-line-height);
+    background: var(--text-light-400);
+    color: var(--text-600);
+    cursor: pointer;
+}
+
+.tab-button.active {
+    background: var(--primary-850);
+    color: var(--text-light-25);
+
+}
+
+.tabs-content {
+    min-height: 400px;
+}
+
+.tab-pane {
+    display: none;
+    padding: 0;
+}
+
+.tab-pane.active {
+    display: block;
+}
+
+.tab-placeholder {
+    padding: 60px 24px;
+    text-align: center;
+    color: #666;
+}
+
+.tab-placeholder h4 {
+    margin-bottom: 8px;
+    color: #333;
+}
+
+/* Responsive tab navigation */
+@media (max-width: 768px) {
+    .tabs-navigation {
+        flex-direction: column;
+    }
+    
+    .tab-button {
+        justify-content: flex-start;
+        border-bottom: 1px solid #e0e0e0;
+        border-right: none;
+    }
+    
+    .tab-button.active {
+        border-bottom-color: #e0e0e0;
+        border-right: 3px solid #30b795;
+    }
+}
+
 </style>
 
 <script>
@@ -2131,17 +2252,74 @@ document.addEventListener('DOMContentLoaded', function() {
     // Set progress bar width dynamically
     const progressBar = document.querySelector('.transaction-header .progress-bar[data-width]');
     if (progressBar) {
-.other-action-buttons .btn-primary:focus {
-    background-color: var(--primary-dark);
-    border-color: var(--primary-dark);
-}
-.other-action-buttons .btn-primary:active {
-    background-color: var(--primary-dark);
-    border-color: var(--primary-dark);
-}
         const width = progressBar.getAttribute('data-width');
         progressBar.style.width = width + '%';
     }
+
+    // Tab functionality
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const tabPanes = document.querySelectorAll('.tab-pane');
+
+    tabButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const targetTab = this.getAttribute('data-tab');
+            
+            // Remove active class from all buttons and panes
+            tabButtons.forEach(btn => btn.classList.remove('active'));
+            tabPanes.forEach(pane => pane.classList.remove('active'));
+            
+            // Add active class to clicked button and corresponding pane
+            this.classList.add('active');
+            const targetPane = document.getElementById(targetTab);
+            if (targetPane) {
+                targetPane.classList.add('active');
+            }
+        });
+    });
+
+    // Investor search functionality
+    const investorSearch = document.getElementById('investorSearch');
+    if (investorSearch) {
+        investorSearch.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const investorCards = document.querySelectorAll('.investor-card');
+            
+            investorCards.forEach(card => {
+                const investorName = card.querySelector('.investor-name').textContent.toLowerCase();
+                const investorEmail = card.querySelector('.investor-email').textContent.toLowerCase();
+                
+                if (investorName.includes(searchTerm) || investorEmail.includes(searchTerm)) {
+                    card.style.display = 'flex';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+    }
 });
+
+// Investor management functions
+function viewInvestorDetails(investorId) {
+    // This would typically make an AJAX call to get investor details
+    console.log('Viewing investor details for ID:', investorId);
+    // For now, just show a placeholder
+    document.getElementById('investorDetailsContent').innerHTML = `
+        <div class="text-center p-4">
+            <h5>Investor Details</h5>
+            <p>Details for investor ID: ${investorId}</p>
+            <p class="text-muted">This would typically load detailed investor information.</p>
+        </div>
+    `;
+    new bootstrap.Modal(document.getElementById('investorDetailsModal')).show();
+}
+
+function removeInvestor(investorId) {
+    if (confirm('Are you sure you want to remove this investor from the transaction?')) {
+        // This would typically make an AJAX call to remove the investor
+        console.log('Removing investor ID:', investorId);
+        // For now, just show an alert
+        alert('Investor removal functionality would be implemented here.');
+    }
+}
 </script>
 {% endblock %} 
