@@ -2,43 +2,43 @@
 
 
 <!-- Material UI Dialog for Create/Edit Transaction -->
-<div id="createTransactionModal" class="mui-dialog" style="display: none;">
-    <div class="mui-dialog-backdrop" onclick="closeCreateTransactionModal()"></div>
-    <div class="mui-dialog-container">
-        <div class="mui-dialog-paper">
+<div id="createTransactionModal" class="custom-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeCreateTransactionModal()"></div>
+    <div class="modal-container">
+        <div class="modal-paper">
             <!-- Dialog Header -->
-            <div class="mui-dialog-header">
-                <div class="mui-dialog-header-content">
-                    <div class="mui-dialog-icon">
-                        <div class="mui-dialog-icon-background">
-                            <img src="{% static 'assets/images/new-icons/wallet.svg' %}" alt="Transaction" class="mui-dialog-icon-transaction">
+            <div class="modal-header">
+                <div class="modal-header-content">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background">
+                            <img src="{% static 'assets/images/new-icons/wallet.svg' %}" alt="Transaction" class="modal-icon-transaction">
                         </div>
                     </div>
-                    <div class="mui-dialog-title-section">
-                        <h2 class="mui-dialog-title" id="modalTitle">Create Transaction</h2>
-                        <p class="mui-dialog-description" id="modalDescription">Please fill out the followings to create new transaction.</p>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title" id="modalTitle">Create Transaction</h2>
+                        <p class="modal-description" id="modalDescription">Please fill out the followings to create new transaction.</p>
                     </div>
                 </div>
-                <button type="button" class="mui-dialog-close" onclick="closeCreateTransactionModal()" aria-label="Close">
+                <button type="button" class="modal-close" onclick="closeCreateTransactionModal()" aria-label="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>
             </div>
 
             <!-- Dialog Content -->
-            <div class="mui-dialog-content">
-                <form id="createTransactionForm" class="mui-form">
+            <div class="modal-content">
+                <form id="createTransactionForm" class="custom-form">
                     <!-- Hidden field for transaction ID (for edit mode) -->
                     <input type="hidden" id="transaction_id" name="transaction_id" value="">
 
                     <!-- Transaction Type Field -->
-                    <div class="mui-form-group">
-                        <label for="transaction_type" class="mui-form-label">Transaction Type</label>
-                        <div class="mui-select-container">
-                            <div class="mui-custom-select" id="transaction_type_display">
-                                <span class="mui-select-text">Select your transaction type</span>
-                                <i class="bi bi-chevron-down mui-select-arrow"></i>
+                    <div class="form-group">
+                        <label for="transaction_type" class="form-label">Transaction Type</label>
+                        <div class="select-container">
+                            <div class="custom-select" id="transaction_type_display">
+                                <span class="select-text">Select your transaction type</span>
+                                <i class="bi bi-chevron-down select-arrow"></i>
                             </div>
-                            <select class="mui-select-hidden" id="transaction_type" name="transaction_type" required>
+                            <select class="select-hidden" id="transaction_type" name="transaction_type" required>
                                 <option value="">Select your transaction type</option>
                                 {% for value, label in transaction_type_choices %}
                                     <option value="{{ value }}">{{ label }}</option>
@@ -48,29 +48,29 @@
                     </div>
 
                     <!-- Custom Transaction Type Field (shown when OTHER is selected) -->
-                    <div class="mui-form-group" id="custom_transaction_type_group" style="display: none;">
-                        <label for="custom_transaction_type" class="mui-form-label">Custom Transaction Type</label>
-                        <div class="mui-input-with-icon">
+                    <div class="form-group" id="custom_transaction_type_group" style="display: none;">
+                        <label for="custom_transaction_type" class="form-label">Custom Transaction Type</label>
+                        <div class="input-with-icon">
                             <input type="text" 
-                                   class="mui-text-field" 
+                                   class="text-field" 
                                    id="custom_transaction_type" 
                                    name="custom_transaction_type" 
                                    placeholder="Enter custom transaction type">
-                            <img src="{% static 'assets/images/new-icons/tag.svg' %}" alt="Tag" class="mui-input-icon-svg">
+                            <img src="{% static 'assets/images/new-icons/tag.svg' %}" alt="Tag" class="input-icon-svg">
                         </div>
                     </div>
 
                     <!-- Currency and Target Amount in one row -->
-                    <div class="mui-form-row">
+                    <div class="form-row">
                         <!-- Currency Field -->
-                        <div class="mui-form-group mui-form-group-half">
-                            <label for="currency" class="mui-form-label">Currency</label>
-                            <div class="mui-select-container">
-                                <div class="mui-custom-select" id="currency_display">
-                                    <span class="mui-select-text">Select currency</span>
-                                    <i class="bi bi-chevron-down mui-select-arrow"></i>
+                        <div class="form-group form-group-half">
+                            <label for="currency" class="form-label">Currency</label>
+                            <div class="select-container">
+                                <div class="custom-select" id="currency_display">
+                                    <span class="select-text">Select currency</span>
+                                    <i class="bi bi-chevron-down select-arrow"></i>
                                 </div>
-                                <select class="mui-select-hidden" id="currency" name="currency" required>
+                                <select class="select-hidden" id="currency" name="currency" required>
                                     <option value="">Select currency</option>
                                     {% for value, label in currency_choices %}
                                         <option value="{{ value }}">{{ label }}</option>
@@ -80,52 +80,52 @@
                         </div>
 
                         <!-- Target Size Field -->
-                        <div class="mui-form-group mui-form-group-half">
-                            <label for="target_size" class="mui-form-label">Target Amount</label>
-                            <div class="mui-input-with-icon">
+                        <div class="form-group form-group-half">
+                            <label for="target_size" class="form-label">Target Amount</label>
+                            <div class="input-with-icon">
                                 <input type="number" 
-                                       class="mui-text-field" 
+                                       class="text-field" 
                                        id="target_size" 
                                        name="target_size" 
                                        placeholder="Add your target size"
                                        step="0.01"
                                        min="0"
                                        required>
-                                <img src="{% static 'assets/images/new-icons/money-bag.svg' %}" alt="Money" class="mui-input-icon-svg">
+                                <img src="{% static 'assets/images/new-icons/money-bag.svg' %}" alt="Money" class="input-icon-svg">
                             </div>
                         </div>
                     </div>
 
                     <!-- Target Closing Date Field -->
-                    <div class="mui-form-group">
-                        <label for="target_closing_date" class="mui-form-label">Target Closing Date</label>
-                        <div class="mui-input-with-icon mui-date-input-container">
+                    <div class="form-group">
+                        <label for="target_closing_date" class="form-label">Target Closing Date</label>
+                        <div class="input-with-icon date-input-container">
                             <input type="text" 
-                                   class="mui-text-field mui-date-field" 
+                                   class="text-field date-field" 
                                    id="target_closing_date_display" 
                                    placeholder="Select closing date"
                                    readonly>
                             <input type="date" 
-                                   class="mui-date-field-hidden" 
+                                   class="date-field-hidden" 
                                    id="target_closing_date" 
                                    name="target_closing_date" 
                                    required>
-                            <img src="{% static 'assets/images/new-icons/calendar.svg' %}" alt="Calendar" class="mui-input-icon-svg mui-date-picker-icon">
+                            <img src="{% static 'assets/images/new-icons/calendar.svg' %}" alt="Calendar" class="input-icon-svg date-picker-icon">
                         </div>
                     </div>
                 </form>
             </div>
 
             <!-- Dialog Actions -->
-            <div class="mui-dialog-actions">
-                <button type="button" class="cancel-transaction-button mui-button-text" onclick="closeCreateTransactionModal()">
+            <div class="modal-actions">
+                <button type="button" class="cancel-transaction-button btn-text" onclick="closeCreateTransactionModal()">
                     Cancel
                 </button>
                 <button type="button" class="modal-primary-btn create-transaction-btn" id="createTransactionBtn" onclick="submitCreateTransaction()" disabled>
-                    <span class="mui-button-content">
+                    <span class="btn-content">
                         <span id="submitButtonText">Create Transaction</span>
-                        <span class="mui-button-loading" style="display: none;">
-                            <span class="mui-spinner mr-10"></span>
+                        <span class="btn-loading" style="display: none;">
+                            <span class="spinner mr-10"></span>
                             <span id="loadingText">Creating...</span>
                         </span>
                     </span>
@@ -138,7 +138,7 @@
 <!-- Create Transaction Modal Specific Styles -->
 <style>
     
-@keyframes mui-spin {
+@keyframes spinner-spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
@@ -222,7 +222,7 @@ function submitCreateTransaction() {
     const form = document.getElementById('createTransactionForm');
     const submitBtn = document.getElementById('createTransactionBtn');
     const buttonText = submitBtn.querySelector('#submitButtonText');
-    const buttonLoading = submitBtn.querySelector('.mui-button-loading');
+    const buttonLoading = submitBtn.querySelector('.btn-loading');
     
     // Check if this is edit mode
     const transactionId = document.getElementById('transaction_id').value;
@@ -325,7 +325,7 @@ function populateTransactionForm(transactionData) {
     
     // Populate transaction type
     document.getElementById('transaction_type').value = transactionData.transaction_type;
-    updateSelectDisplay(document.getElementById('transaction_type'), document.querySelector('#transaction_type_display .mui-select-text'));
+    updateSelectDisplay(document.getElementById('transaction_type'), document.querySelector('#transaction_type_display .select-text'));
     
     // Show/hide custom transaction type field
     if (transactionData.transaction_type === 'OTHER') {
@@ -338,7 +338,7 @@ function populateTransactionForm(transactionData) {
     
     // Populate currency
     document.getElementById('currency').value = transactionData.currency;
-    updateSelectDisplay(document.getElementById('currency'), document.querySelector('#currency_display .mui-select-text'));
+    updateSelectDisplay(document.getElementById('currency'), document.querySelector('#currency_display .select-text'));
     
     // Populate target size
     document.getElementById('target_size').value = transactionData.target_size;
@@ -484,7 +484,7 @@ function setupCustomSelects() {
     selects.forEach(({ select, display }) => {
         const selectElement = document.getElementById(select);
         const displayElement = document.getElementById(display);
-        const textElement = displayElement?.querySelector('.mui-select-text');
+        const textElement = displayElement?.querySelector('.select-text');
         
         if (selectElement && displayElement && textElement) {
             // Add event listeners
@@ -537,7 +537,7 @@ function setupDateInput() {
         });
         
         // Click on calendar icon to trigger date picker
-        const calendarIcon = document.querySelector('.mui-date-picker-icon');
+        const calendarIcon = document.querySelector('.date-picker-icon');
         if (calendarIcon) {
             calendarIcon.addEventListener('click', function(e) {
                 e.preventDefault();
@@ -553,7 +553,7 @@ function setupDateInput() {
         }
         
         // Also handle the container click
-        const dateContainer = document.querySelector('.mui-date-input-container');
+        const dateContainer = document.querySelector('.date-input-container');
         if (dateContainer) {
             dateContainer.addEventListener('click', function(e) {
                 // Only trigger if clicking on the container itself, not on child elements

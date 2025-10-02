@@ -1,92 +1,92 @@
 {% load static %}
 
 <!-- Material UI Dialog for Invite Investors -->
-<div id="inviteInvestorModal" class="mui-dialog" style="display: none;">
-    <div class="mui-dialog-backdrop" onclick="closeInviteInvestorModal()"></div>
-    <div class="mui-dialog-container">
-        <div class="mui-dialog-paper">
+<div id="inviteInvestorModal" class="custom-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeInviteInvestorModal()"></div>
+    <div class="modal-container">
+        <div class="modal-paper">
             <!-- Dialog Header -->
-            <div class="mui-dialog-header">
-                <div class="mui-dialog-header-content">
-                    <div class="mui-dialog-icon">
-                        <div class="mui-dialog-icon-background invite-icon-background">
-                            <img src="{% static 'assets/images/new-icons/user-add.svg' %}" alt="Invite" class="mui-dialog-icon-invite">
+            <div class="modal-header">
+                <div class="modal-header-content">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background invite-icon-background">
+                            <img src="{% static 'assets/images/new-icons/user-add.svg' %}" alt="Invite" class="modal-icon-invite">
                         </div>
                     </div>
-                    <div class="mui-dialog-title-section">
-                        <h2 class="mui-dialog-title">Invite Investors</h2>
-                        <p class="mui-dialog-description">Please fill out the followings to add new investor.</p>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title">Invite Investors</h2>
+                        <p class="modal-description">Please fill out the followings to add new investor.</p>
                     </div>
                 </div>
-                <button type="button" class="mui-dialog-close" onclick="closeInviteInvestorModal()" aria-label="Close">
+                <button type="button" class="modal-close" onclick="closeInviteInvestorModal()" aria-label="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>
             </div>
 
             <!-- Dialog Content -->
-            <div class="mui-dialog-content">
-                <form id="inviteInvestorForm" class="mui-form">
+            <div class="modal-content">
+                <form id="inviteInvestorForm" class="custom-form">
                     <!-- Hidden field for transaction ID -->
                     <input type="hidden" id="invite_transaction_id" name="transaction_id" value="">
 
                     <!-- Search Investor Field -->
-                    <div class="mui-form-group">
-                        <label for="investor_name" class="mui-form-label">Search Investor by Name <span class="required-asterisk">*</span></label>
-                        <div class="mui-input-with-icon mui-search-container">
+                    <div class="form-group">
+                        <label for="investor_name" class="form-label">Search Investor by Name <span class="required-asterisk">*</span></label>
+                        <div class="input-with-icon search-container">
                             <input type="text" 
-                                   class="mui-text-field" 
+                                   class="text-field" 
                                    id="investor_name" 
                                    name="investor_name" 
                                    placeholder="Type investor's name..."
                                    autocomplete="off">
-                            <img src="{% static 'assets/images/new-icons/search.svg' %}" alt="Search" class="mui-input-icon-svg">
+                            <img src="{% static 'assets/images/new-icons/search.svg' %}" alt="Search" class="input-icon-svg">
                             <!-- Search Results Dropdown -->
-                            <div id="investorResults" class="mui-search-results" style="display: none;">
+                            <div id="investorResults" class="search-results" style="display: none;">
                                 <!-- Search results will be populated here -->
                             </div>
                         </div>
                         <!-- Selected Investors Display -->
-                        <div id="selectedInvestors" class="mui-selected-investors">
+                        <div id="selectedInvestors" class="selected-investors">
                             <!-- Selected investors will be displayed here -->
                         </div>
                     </div>
 
                     <!-- Access Permissions Section -->
-                    <div class="mui-form-group">
-                        <label class="mui-form-label">Access Permissions</label>
-                        <div class="mui-checkbox-group">
-                            <div class="mui-checkbox-item">
+                    <div class="form-group">
+                        <label class="form-label">Access Permissions</label>
+                        <div class="custom-checkbox-group">
+                            <div class="custom-checkbox-item">
                                 <input type="checkbox" 
-                                       class="mui-checkbox" 
+                                       class="custom-checkbox" 
                                        id="view_documents" 
                                        name="permissions" 
                                        value="view_documents"
                                        checked>
-                                <label for="view_documents" class="mui-checkbox-label">
-                                    <span class="mui-checkbox-custom"></span>
+                                <label for="view_documents" class="custom-checkbox-label">
+                                    <span class="custom-checkbox-custom"></span>
                                     View documents
                                 </label>
                             </div>
-                            <div class="mui-checkbox-item">
+                            <div class="custom-checkbox-item">
                                 <input type="checkbox" 
-                                       class="mui-checkbox" 
+                                       class="custom-checkbox" 
                                        id="request_versions" 
                                        name="permissions" 
                                        value="request_versions"
                                        checked>
-                                <label for="request_versions" class="mui-checkbox-label">
-                                    <span class="mui-checkbox-custom"></span>
+                                <label for="request_versions" class="custom-checkbox-label">
+                                    <span class="custom-checkbox-custom"></span>
                                     Request new versions
                                 </label>
                             </div>
-                            <div class="mui-checkbox-item">
+                            <div class="custom-checkbox-item">
                                 <input type="checkbox" 
-                                       class="mui-checkbox" 
+                                       class="custom-checkbox" 
                                        id="download_documents" 
                                        name="permissions" 
                                        value="download_documents">
-                                <label for="download_documents" class="mui-checkbox-label">
-                                    <span class="mui-checkbox-custom"></span>
+                                <label for="download_documents" class="custom-checkbox-label">
+                                    <span class="custom-checkbox-custom"></span>
                                     Download documents
                                 </label>
                             </div>
@@ -96,15 +96,15 @@
             </div>
 
             <!-- Dialog Actions -->
-            <div class="mui-dialog-actions">
-                <button type="button" class="cancel-invite-button mui-button-text" onclick="closeInviteInvestorModal()">
+            <div class="modal-actions">
+                <button type="button" class="cancel-invite-button btn-text" onclick="closeInviteInvestorModal()">
                     Cancel
                 </button>
                 <button type="button" class="modal-primary-btn" id="inviteInvestorBtn" onclick="submitInviteInvestor()" disabled>
-                    <span class="mui-button-content">
+                    <span class="btn-content">
                         <span id="inviteButtonText">Send Invitation</span>
-                        <span class="mui-button-loading" style="display: none;">
-                            <span class="mui-spinner mr-10"></span>
+                        <span class="btn-loading" style="display: none;">
+                            <span class="spinner mr-10"></span>
                             <span id="inviteLoadingText">Sending...</span>
                         </span>
                     </span>
@@ -121,24 +121,24 @@
     margin-left: 2px;
 }
 
-.mui-checkbox-group {
+.custom-checkbox-group {
     display: flex;
     flex-direction: column;
     gap: 16px;
     margin-top: 8px;
 }
 
-.mui-checkbox-item {
+.custom-checkbox-item {
     display: flex;
     align-items: center;
     gap: 12px;
 }
 
-.mui-checkbox {
+.custom-checkbox {
     display: none;
 }
 
-.mui-checkbox-label {
+.custom-checkbox-label {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -148,7 +148,7 @@
     user-select: none;
 }
 
-.mui-checkbox-custom {
+.custom-checkbox-custom {
     width: 20px;
     height: 20px;
     border: 2px solid #ddd;
@@ -160,24 +160,24 @@
     flex-shrink: 0;
 }
 
-.mui-checkbox:checked + .mui-checkbox-label .mui-checkbox-custom {
+.custom-checkbox:checked + .custom-checkbox-label .custom-checkbox-custom {
     background-color: var(--primary-850);
     border-color: var(--primary-850);
 }
 
-.mui-checkbox:checked + .mui-checkbox-label .mui-checkbox-custom::after {
+.custom-checkbox:checked + .custom-checkbox-label .custom-checkbox-custom::after {
     content: '✓';
     color: white;
     font-size: 12px;
     font-weight: bold;
 }
 
-.mui-checkbox:focus + .mui-checkbox-label .mui-checkbox-custom {
+.custom-checkbox:focus + .custom-checkbox-label .custom-checkbox-custom {
     box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.2);
 }
 
 .cancel-invite-button {
-    /* Inherits from .mui-button-text in shared styles */
+    /* Inherits from .btn-text in shared styles */
     color: #666;
 }
 
@@ -189,11 +189,11 @@
 }
 
 /* Search Container Styles */
-.mui-search-container {
+.search-container {
     position: relative;
 }
 
-.mui-search-results {
+.search-results {
     position: absolute;
     top: 100%;
     left: 0;
@@ -208,42 +208,42 @@
     margin-top: 4px;
 }
 
-.mui-search-result-item {
+.search-result-item {
     padding: 12px 16px;
     cursor: pointer;
     border-bottom: 1px solid #f5f5f5;
     transition: background-color 0.2s ease;
 }
 
-.mui-search-result-item:hover {
+.search-result-item:hover {
     background-color: #f8f9fa;
 }
 
-.mui-search-result-item:last-child {
+.search-result-item:last-child {
     border-bottom: none;
 }
 
-.mui-search-result-name {
+.search-result-name {
     font-weight: 500;
     color: #333;
     margin-bottom: 4px;
 }
 
-.mui-search-result-details {
+.search-result-details {
     font-size: 12px;
     color: #666;
     line-height: 1.4;
 }
 
 /* Selected Investors Styles */
-.mui-selected-investors {
+.selected-investors {
     margin-top: 12px;
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
 
-.mui-selected-investor {
+.selected-investor {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -254,27 +254,27 @@
     transition: all 0.2s ease;
 }
 
-.mui-selected-investor:hover {
+.selected-investor:hover {
     background-color: #e9ecef;
 }
 
-.mui-selected-investor-info {
+.selected-investor-info {
     flex: 1;
 }
 
-.mui-selected-investor-name {
+.selected-investor-name {
     font-weight: 500;
     color: #333;
     margin-bottom: 4px;
 }
 
-.mui-selected-investor-details {
+.selected-investor-details {
     font-size: 12px;
     color: #666;
     line-height: 1.4;
 }
 
-.mui-remove-investor {
+.remove-investor {
     background: none;
     border: none;
     color: #dc3545;
@@ -289,11 +289,11 @@
     height: 24px;
 }
 
-.mui-remove-investor:hover {
+.remove-investor:hover {
     background-color: #f8d7da;
 }
 
-.mui-remove-investor svg {
+.remove-investor svg {
     width: 16px;
     height: 16px;
 }
@@ -313,7 +313,7 @@ function openInviteInvestorModal(transactionId) {
     const transactionIdField = document.getElementById('invite_transaction_id');
     const submitBtn = document.getElementById('inviteInvestorBtn');
     const buttonText = submitBtn.querySelector('#inviteButtonText');
-    const buttonLoading = submitBtn.querySelector('.mui-button-loading');
+    const buttonLoading = submitBtn.querySelector('.btn-loading');
     
     // Set the transaction ID
     transactionIdField.value = transactionId;
@@ -397,19 +397,19 @@ function displaySearchResults(results) {
     if (!resultsContainer) return;
     
     if (!results || results.length === 0) {
-        resultsContainer.innerHTML = '<div class="mui-search-result-item">No investors found</div>';
+        resultsContainer.innerHTML = '<div class="search-result-item">No investors found</div>';
         resultsContainer.style.display = 'block';
         return;
     }
     
     resultsContainer.innerHTML = results.map(investor => `
-        <div class="mui-search-result-item" 
+        <div class="search-result-item" 
              data-id="${investor.id}" 
              data-name="${investor.owner_name}" 
              data-company="${investor.company_name}" 
              data-email="${investor.email}">
-            <div class="mui-search-result-name">${investor.owner_name}</div>
-            <div class="mui-search-result-details">
+            <div class="search-result-name">${investor.owner_name}</div>
+            <div class="search-result-details">
                 ${investor.company_name}<br>
                 ${investor.email}
             </div>
@@ -419,7 +419,7 @@ function displaySearchResults(results) {
     resultsContainer.style.display = 'block';
     
     // Add click handlers to results
-    resultsContainer.querySelectorAll('.mui-search-result-item').forEach(item => {
+    resultsContainer.querySelectorAll('.search-result-item').forEach(item => {
         item.addEventListener('click', function() {
             selectInvestor(this);
         });
@@ -474,15 +474,15 @@ function updateSelectedInvestorsDisplay() {
     container.innerHTML = Array.from(selectedInvestorIds).map(investorId => {
         const details = selectedInvestorDetails.get(investorId);
         return `
-            <div class="mui-selected-investor" data-id="${investorId}">
-                <div class="mui-selected-investor-info">
-                    <div class="mui-selected-investor-name">${details.name}</div>
-                    <div class="mui-selected-investor-details">
+            <div class="selected-investor" data-id="${investorId}">
+                <div class="selected-investor-info">
+                    <div class="selected-investor-name">${details.name}</div>
+                    <div class="selected-investor-details">
                         ${details.company}<br>
                         ${details.email}
                     </div>
                 </div>
-                <button type="button" class="mui-remove-investor" onclick="removeSelectedInvestor('${investorId}')">
+                <button type="button" class="remove-investor" onclick="removeSelectedInvestor('${investorId}')">
                     <svg viewBox="0 0 24 24" fill="currentColor">
                         <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
                     </svg>
@@ -510,7 +510,7 @@ function submitInviteInvestor() {
     const form = document.getElementById('inviteInvestorForm');
     const submitBtn = document.getElementById('inviteInvestorBtn');
     const buttonText = submitBtn.querySelector('#inviteButtonText');
-    const buttonLoading = submitBtn.querySelector('.mui-button-loading');
+    const buttonLoading = submitBtn.querySelector('.btn-loading');
     
     // Validate form
     const transactionId = document.getElementById('invite_transaction_id').value;
@@ -636,7 +636,7 @@ function setupInviteInvestorFormValidation() {
         
         // Hide results when clicking outside
         document.addEventListener('click', function(e) {
-            if (!e.target.closest('.mui-search-container')) {
+            if (!e.target.closest('.search-container')) {
                 hideSearchResults();
             }
         });

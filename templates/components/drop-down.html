@@ -397,7 +397,7 @@ function openDropdown(dropdown) {
     trigger.setAttribute('aria-expanded', 'true');
     
     // Check if dropdown is inside a modal and adjust positioning
-    const isInModal = dropdown.closest('.mui-dialog');
+    const isInModal = dropdown.closest('.custom-modal');
     
     if (isInModal) {
         // For modals, use fixed positioning with higher z-index
@@ -649,7 +649,7 @@ function updateDropdownDisplay(dropdown, selectedOption) {
 }
 
 /* Ensure dropdown is visible in modals */
-.mui-dialog .dropdown-menu.open {
+.custom-modal .dropdown-menu.open {
     display: block !important;
     opacity: 1 !important;
     visibility: visible !important;
@@ -872,7 +872,7 @@ input[type="checkbox"]:checked + .checkbox-label .checkbox-custom::after {
 }
 
 /* Modal-specific dropdown fixes */
-.mui-dialog .dropdown-container {
+.custom-modal .dropdown-container {
     position: relative;
     z-index: 1;
 }

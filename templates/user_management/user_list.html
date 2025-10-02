@@ -156,49 +156,49 @@
 {% include 'components/modals/invite-user.html' %}
 
 <!-- Material UI Deactivate User Modal -->
-<div id="deactivateUserModal" class="mui-dialog" style="display: none;">
-    <div class="mui-dialog-backdrop" onclick="closeDeactivateUserModal()"></div>
-    <div class="mui-dialog-container">
-        <div class="mui-dialog-paper">
-            <div class="mui-dialog-header">
-                <div class="mui-dialog-title-section">
-                    <h2 class="mui-dialog-title">Confirm Deactivation</h2>
+<div id="deactivateUserModal" class="custom-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeDeactivateUserModal()"></div>
+    <div class="modal-container">
+        <div class="modal-paper">
+            <div class="modal-header">
+                <div class="modal-title-section">
+                    <h2 class="modal-title">Confirm Deactivation</h2>
                 </div>
-                <button type="button" class="mui-dialog-close" onclick="closeDeactivateUserModal()" aria-label="Close">
+                <button type="button" class="modal-close" onclick="closeDeactivateUserModal()" aria-label="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>
             </div>
-            <div class="mui-dialog-content">
+            <div class="modal-content">
                 <p>Are you sure you want to remove <span id="deactivateUserName"></span> from your organization?</p>
                 <p style="color: #f44336; font-weight: 500;">This action cannot be undone.</p>
             </div>
-            <div class="mui-dialog-actions">
-                <button type="button" class="mui-button mui-button-text" onclick="closeDeactivateUserModal()">Cancel</button>
-                <button type="button" class="mui-button mui-button-contained" id="confirmDeactivateBtn" style="background: #f44336;">Remove User</button>
+            <div class="modal-actions">
+                <button type="button" class="btn-text" onclick="closeDeactivateUserModal()">Cancel</button>
+                <button type="button" class="btn-contained" id="confirmDeactivateBtn" style="background: #f44336;">Remove User</button>
             </div>
         </div>
     </div>
 </div>
 
 <!-- Material UI Cancel Invitation Modal -->
-<div id="cancelInvitationModal" class="mui-dialog" style="display: none;">
-    <div class="mui-dialog-backdrop" onclick="closeCancelInvitationModal()"></div>
-    <div class="mui-dialog-container">
-        <div class="mui-dialog-paper">
-            <div class="mui-dialog-header">
-                <div class="mui-dialog-title-section">
-                    <h2 class="mui-dialog-title">Confirm Cancellation</h2>
+<div id="cancelInvitationModal" class="custom-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeCancelInvitationModal()"></div>
+    <div class="modal-container">
+        <div class="modal-paper">
+            <div class="modal-header">
+                <div class="modal-title-section">
+                    <h2 class="modal-title">Confirm Cancellation</h2>
                 </div>
-                <button type="button" class="mui-dialog-close" onclick="closeCancelInvitationModal()" aria-label="Close">
+                <button type="button" class="modal-close" onclick="closeCancelInvitationModal()" aria-label="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>
             </div>
-            <div class="mui-dialog-content">
+            <div class="modal-content">
                 <p>Are you sure you want to cancel the invitation for <span id="cancelInvitationEmail"></span>?</p>
             </div>
-            <div class="mui-dialog-actions">
-                <button type="button" class="mui-button mui-button-text" onclick="closeCancelInvitationModal()">No</button>
-                <button type="button" class="mui-button mui-button-contained" id="confirmCancelBtn" style="background: #f44336;">Yes, Cancel Invitation</button>
+            <div class="modal-actions">
+                <button type="button" class="btn-text" onclick="closeCancelInvitationModal()">No</button>
+                <button type="button" class="btn-contained" id="confirmCancelBtn" style="background: #f44336;">Yes, Cancel Invitation</button>
             </div>
         </div>
     </div>
@@ -208,7 +208,7 @@
 {% block extra_js %}
 <style>
 /* Material UI Dialog Styles for User Management */
-.mui-dialog {
+.custom-modal {
     position: fixed;
     top: 0;
     left: 0;
@@ -220,7 +220,7 @@
     justify-content: center;
 }
 
-.mui-dialog-backdrop {
+.modal-backdrop {
     position: absolute;
     top: 0;
     left: 0;
@@ -231,7 +231,7 @@
     transition: opacity 0.3s ease;
 }
 
-.mui-dialog-container {
+.modal-container {
     position: relative;
     z-index: 1;
     max-width: 400px;
@@ -240,7 +240,7 @@
     margin: 24px;
 }
 
-.mui-dialog-paper {
+.modal-paper {
     background: white;
     border-radius: 12px;
     box-shadow: 0 11px 15px -7px rgba(0,0,0,0.2), 0 24px 38px 3px rgba(0,0,0,0.14), 0 9px 46px 8px rgba(0,0,0,0.12);
@@ -249,22 +249,22 @@
     transition: transform 0.3s ease;
 }
 
-.mui-dialog.show .mui-dialog-backdrop {
+.custom-modal.show .modal-backdrop {
     opacity: 1;
 }
 
-.mui-dialog.show .mui-dialog-paper {
+.custom-modal.show .modal-paper {
     transform: scale(1);
 }
 
-.mui-dialog-header {
+.modal-header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     padding: 24px 24px 0 24px;
 }
 
-.mui-dialog-title {
+.modal-title {
     margin: 0;
     font-size: 20px;
     font-weight: 500;
@@ -272,7 +272,7 @@
     line-height: 1.2;
 }
 
-.mui-dialog-close {
+.modal-close {
     background: none;
     border: none;
     padding: 8px;
@@ -282,26 +282,26 @@
     transition: background-color 0.2s ease;
 }
 
-.mui-dialog-close:hover {
+.modal-close:hover {
     background-color: #f5f5f5;
 }
 
-.mui-dialog-close .bi {
+.modal-close .bi {
     font-size: 24px;
 }
 
-.mui-dialog-content {
+.modal-content {
     padding: 24px;
 }
 
-.mui-dialog-actions {
+.modal-actions {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
     padding: 0 24px 24px 24px;
 }
 
-.mui-button {
+.custom-btn {
     padding: 10px 24px;
     border-radius: 8px;
     font-size: 14px;
@@ -312,47 +312,47 @@
     min-width: 80px;
 }
 
-.mui-button-text {
+.btn-text {
     background: transparent;
     color: #666;
     border: 1px solid #e0e0e0;
 }
 
-.mui-button-text:hover {
+.btn-text:hover {
     background-color: #f5f5f5;
     border-color: #d0d0d0;
 }
 
-.mui-button-contained {
+.btn-contained {
     background: linear-gradient(135deg, #4caf50, #45a049);
     color: white;
     box-shadow: 0 2px 4px rgba(76, 175, 80, 0.3);
 }
 
-.mui-button-contained:hover {
+.btn-contained:hover {
     background: linear-gradient(135deg, #45a049, #3d8b40);
     box-shadow: 0 4px 8px rgba(76, 175, 80, 0.4);
     transform: translateY(-1px);
 }
 
 @media (max-width: 600px) {
-    .mui-dialog-container {
+    .modal-container {
         width: 95%;
         margin: 16px;
     }
     
-    .mui-dialog-header,
-    .mui-dialog-content,
-    .mui-dialog-actions {
+    .modal-header,
+    .modal-content,
+    .modal-actions {
         padding-left: 16px;
         padding-right: 16px;
     }
     
-    .mui-dialog-actions {
+    .modal-actions {
         flex-direction: column;
     }
     
-    .mui-button {
+    .custom-btn {
         width: 100%;
     }
 }
