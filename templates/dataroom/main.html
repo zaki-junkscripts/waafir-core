@@ -179,6 +179,22 @@
 ]</script>
 {% endif %}
 
+<!-- Initialize current folder context -->
+<script>
+// Initialize current folder context based on URL or default to root
+(function() {
+    const pathname = window.location.pathname;
+    const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
+    const folderIdMatch = pathname.match(folderIdRegex);
+    
+    if (folderIdMatch && folderIdMatch[1]) {
+        window.currentFolderId = folderIdMatch[1];
+    } else {
+        window.currentFolderId = null; // Root folder
+    }
+})();
+</script>
+
 <!-- Include Modals -->
 {% include 'dataroom/modals/file_uploader.html' %}
 {% include 'dataroom/modals/create_folder.html' %}

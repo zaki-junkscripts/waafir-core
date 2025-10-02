@@ -329,18 +329,27 @@ $(function () {
     const name = $("#folder-name").val();
     if (!name) return;
 
-    // Get the current path or folder ID
-    const currentPath = getCurrentPath();
+    // Get the current folder ID from tracked context or URL
+    let parentFolderId;
+    
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+      parentFolderId = window.currentFolderId;
+    } else {
+      // Fallback to URL detection for direct folder navigation
+      const currentPath = getCurrentPath();
+      parentFolderId = currentPath;
+    }
     
     // Prepare the data object
     const data = {
       folder_name: name,
-      current_path: currentPath,
+      current_path: parentFolderId,
     };
     
     // If the path looks like a UUID (folder ID), send it as folder_id
-    if (currentPath.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
-      data.folder_id = currentPath;
+    if (parentFolderId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+      data.folder_id = parentFolderId;
     }
 
     $.ajax({
@@ -355,8 +364,14 @@ $(function () {
           showNotification(data.error);
         } else {
           showNotification("Folder created successfully!", "success");
-          // Load documents without refreshing the page
-          loadDocuments();
+          
+          // Auto-expand and select the newly created folder
+          if (data.folder && data.folder.id && typeof window.expandAndSelectFolder === 'function') {
+            window.expandAndSelectFolder(data.folder.id, name);
+          } else {
+            // Fallback: just load documents without refreshing the page
+            loadDocuments();
+          }
         }
       },
       error: function (e) {
@@ -711,19 +726,26 @@ $(function () {
 
   // Function to load documents without page refresh
   function loadDocuments() {
-    // Check if we're in a folder view
-    const url = new URL(window.location.href);
-    const pathname = url.pathname;
-    const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
-    
+    // Get the current folder ID from tracked context or URL
     let requestUrl;
-    if (folderIdMatch && folderIdMatch[1]) {
-      // If we're in a folder view, load documents from that folder
-      const folderId = folderIdMatch[1];
-      requestUrl = `/dataroom/folders/${folderId}/`;  
+    
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+      requestUrl = `/dataroom/folders/${window.currentFolderId}/`;
     } else {
-      // Otherwise load from the current path (root or path-based)
-      requestUrl = `/dataroom/?path=${encodeURIComponent(getCurrentPath())}`;
+      // Fallback to URL detection for direct folder navigation
+      const url = new URL(window.location.href);
+      const pathname = url.pathname;
+      const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
+      
+      if (folderIdMatch && folderIdMatch[1]) {
+        // If we're in a folder view, load documents from that folder
+        const folderId = folderIdMatch[1];
+        requestUrl = `/dataroom/folders/${folderId}/`;  
+      } else {
+        // Otherwise load from the current path (root or path-based)
+        requestUrl = `/dataroom/?path=${encodeURIComponent(getCurrentPath())}`;
+      }
     }
     
     // Use a regular page load approach but prevent full page reload

@@ -687,7 +687,6 @@ window.directUploadVersion = function() {
         }
     });
 };
-
 window.downloadVersion = function(versionId) {
     window.location.href = `/dataroom/version/${versionId}/download/`;
 };

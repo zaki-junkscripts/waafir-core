@@ -340,7 +340,7 @@ a:hover {
 }
 
 .border-danger {
-	border-color: #fd3550!important
+	border-color: var(--error-500) !important
 }
 
 
