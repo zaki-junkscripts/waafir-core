@@ -203,6 +203,7 @@
 {% include 'dataroom/modals/version_description.html' %}
 {% include 'dataroom/modals/version_history.html' %}
 {% include 'dataroom/modals/delete_confirmation.html' %}
+{% include 'dataroom/modals/unarchive_modal.html' %}
 {% include 'dataroom/modals/rename.html' %}
 {% include 'dataroom/modals/document_review.html' %}
 {% include 'dataroom/modals/share_document.html' %}
@@ -234,6 +235,7 @@
 <!-- Dataroom scripts -->
 <script src="{% static 'assets/js/dataroom/main.js' %}?v={% now 'U' %}"></script>
 <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+<script src="{% static 'assets/js/dataroom/archived-files.js' %}"></script>
 <script src="{% static 'assets/js/dataroom/uploader.js' %}?v={% now 'U' %}"></script>
 <script>
     // Initialize state with current user ID

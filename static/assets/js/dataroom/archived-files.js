@@ -24,8 +24,8 @@ function showUnarchiveConfirmation(itemId) {
     window.state.versionToUnarchive = null;
     
     // Update modal title and content
-    $("#unarchiveConfirmationModalLabel").text("Unarchive Document");
-    $(".modal-body p:first").text("Are you sure you want to unarchive this document? It will be restored to its original location in the dataroom.");
+    $("#unarchiveConfirmationModalLabel").text("Unarchive Item");
+    $(".modal-body p:first").text("Are you sure you want to unarchive this item? It will be restored to its original location in the dataroom.");
     
     // Show the checkbox for controlling version unarchive
     $('#unarchive-options').removeClass('d-none');
@@ -182,8 +182,16 @@ function confirmUnarchive() {
                     $('.modal-backdrop').remove();
                     $('body').removeClass('modal-open').css('padding-right', '');
                     
-                    // Reload the page to refresh the list
-                    setTimeout(() => location.reload(), 1000);
+                    // Remove the row from the archived list instead of reloading
+                    const row = $(`.file-list-table tbody tr`).filter(function(){
+                        return $(this).find('button[onclick*="showUnarchiveConfirmation"]').attr('onclick').includes(window.itemToUnarchive);
+                    }).first();
+                    
+                    if (row.length) {
+                        row.fadeOut(300, function() {
+                            $(this).remove();
+                        });
+                    }
                 } else if (data.error) {
                     // Show error message and re-enable the button
                     showNotification(data.error, "error");

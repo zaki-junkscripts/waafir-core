@@ -2775,8 +2775,8 @@ def unarchive_item(request, document_id):
         new_parent = None
         restore_location = "original location"
         
-        if restore_to_root or not original_parent_exists:
-            # Restore to root
+        if restore_to_root:
+            # Explicitly restore to root
             new_parent = None
             restore_location = "root folder"
         elif new_parent_id:
@@ -2791,6 +2791,14 @@ def unarchive_item(request, document_id):
                 restore_location = f"folder '{new_parent.document_name}'"
             except Document.DoesNotExist:
                 return JsonResponse({'error': 'Target folder not found or is archived'}, status=400)
+        elif original_parent_exists:
+            # Restore to original location (parent is not archived)
+            new_parent = document_item.parent
+            restore_location = f"original location (folder '{new_parent.document_name}')"
+        else:
+            # Parent is archived, restore to root
+            new_parent = None
+            restore_location = "root folder (original parent was archived)"
         
         # If it's a folder, unarchive all children recursively
         if document_item.is_folder:

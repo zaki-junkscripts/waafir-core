@@ -1,0 +1,52 @@
+{% load static %}
+
+<!-- Unarchive Modal -->
+<div class="modal fade" id="unarchive-confirmation-modal" tabindex="-1" aria-labelledby="unarchiveConfirmationModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center gap-3">
+                        <img src="{% static 'assets/images/new-icons/unarchive-item-icon.svg' %}" alt="Archive">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="unarchiveConfirmationModalLabel">Unarchive Item</h5>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" style="padding: 0 24px">
+                <hr class="my-3" style="opacity:.1">
+                <p class="mb-3 text-l text-secondary-500">
+                    Are you sure you want to unarchive this document? It will be restored to its original location in the dataroom.
+                </p>
+                
+                <!-- Options for unarchiving will be added dynamically via JavaScript -->
+                <div id="unarchive-options" class="mt-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="unarchive-all-versions" checked>
+                        <label class="form-check-label text-s text-secondary-500" for="unarchive-all-versions">
+                            Also unarchive all versions of this document
+                        </label>
+                    </div>
+                </div>
+                
+                <input type="hidden" id="unarchive-item-id">
+                <input type="hidden" id="unarchive-is-folder">
+                <hr class="my-3" style="opacity:.1">
+            </div>
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" onclick="confirmUnarchive()" class="text-xl form-button d-block w-100 border-0 primary-form-button">
+                            <span style="color: var(--text-light-25);">Unarchive</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1443,10 +1443,12 @@ window.FileUploader = {
         /*Show appropriate sections based on whether we have files*/
         if (selectedFiles.size > 0) {
             $('#upload-options').addClass('d-none');
+            $('#dropzone').addClass('d-none');
             $('#file-preview').removeClass('d-none');
             $('#upload-modal-title').text('Review Files');
         } else {
             $('#upload-options').removeClass('d-none');
+            $('#dropzone').removeClass('d-none');
             $('#file-preview').addClass('d-none');
             $('#upload-modal-title').text('Upload Files');
         }
