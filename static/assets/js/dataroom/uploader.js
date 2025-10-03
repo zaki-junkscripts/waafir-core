@@ -236,6 +236,7 @@ function uploadMultipleFolders(folderNames, allFiles) {
     
     // Show initial progress
     $('#upload-progress-container').removeClass('d-none');
+    pinProgressContainer(true);
     $('#upload-progress-list').empty();
     
     // Function to handle completion of all folders
@@ -258,6 +259,7 @@ function uploadMultipleFolders(folderNames, allFiles) {
         setTimeout(() => {
             $('#upload-progress-container').addClass('d-none');
             $('#upload-progress-list').empty();
+            pinProgressContainer(false);
         }, 1000);
         
         // Auto-expand and select the last created folder
@@ -287,16 +289,16 @@ function uploadMultipleFolders(folderNames, allFiles) {
         // Add progress indicator for this folder
         const filesList = folderFiles.map(file => `<li class="small text-muted">${file.webkitRelativePath || file.name}</li>`).join('');
         $('#upload-progress-list').append(`
-            <div class="upload-progress-item mb-3" id="folder-${index}">
+            <div class="upload-progress-item mb-3 text-s font-weight-regular text-secondary-950" id="folder-${index}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <small class="text-truncate">Creating folder: ${folderName}</small>
                     <small class="progress-percentage">...</small>
                 </div>
-                <div class="progress" style="height: 4px;">
-                    <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+                <div class="progress" style="height: 8px; background-color: var(--primary-25);">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%; background-color: var(--primary-850);"></div>
                 </div>
                 <div class="mt-1">
-                    <small class="text-muted">Files (${folderFiles.length}):</small>
+                    <small class="text-s font-weight-regular text-secondary-950">Files (${folderFiles.length}):</small>
                     <ul class="mb-0 ps-3">
                         ${filesList}
                     </ul>
@@ -407,6 +409,7 @@ function createTopLevelFolder(folderName, files) {
     
     // Show upload progress
     $('#upload-progress-container').removeClass('d-none');
+    pinProgressContainer(true);
     $('#upload-progress-list').empty();
     $('#upload-progress-list').append(`
         <div class="upload-progress-item mb-3">
@@ -440,6 +443,7 @@ function createTopLevelFolder(folderName, files) {
         // Hide progress indicators
         $('#upload-progress-container').addClass('d-none');
         $('#upload-progress-list').empty();
+        pinProgressContainer(false);
     }
 
     // Create the folder
@@ -581,14 +585,14 @@ function uploadFilesToFolder(files, folderId, folderName) {
         const progressId = 'progress-' + Math.random().toString(36).substr(2, 9);
         const displayPath = file.webkitRelativePath || file.name;
         
-        $('#upload-progress-list').append(`
-            <div class="upload-progress-item mb-3" id="${progressId}">
+        $("#upload-progress-list").append(`
+            <div class="upload-progress-item mb-3 text-s font-weight-regular text-secondary-950" id="${progressId}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <small class="text-truncate">${displayPath}</small>
                     <small class="progress-percentage">0%</small>
                 </div>
-                <div class="progress" style="height: 4px;">
-                    <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                 <div class="progress" style="height: 8px; background-color: var(--primary-25);">
+                    <div class="progress-bar" role="progressbar" style="width: 0%; background-color: var(--primary-850);"></div>
                 </div>
             </div>
         `);
@@ -710,6 +714,7 @@ function uploadFilesToFolder(files, folderId, folderName) {
             setTimeout(() => {
                 $('#upload-progress-container').addClass('d-none');
                 $('#upload-progress-list').empty();
+                pinProgressContainer(false);
             }, 1000);
             
             // Update storage information in header
@@ -743,6 +748,7 @@ function uploadFilesToFolder(files, folderId, folderName) {
             // Hide progress container
             $('#upload-progress-container').addClass('d-none');
             $('#upload-progress-list').empty();
+            pinProgressContainer(false);
         }
     });
 }
@@ -788,6 +794,7 @@ function uploadFilesDirectly(files) {
 
     // Show upload progress container
     $('#upload-progress-container').removeClass('d-none');
+    pinProgressContainer(true);
     $('#upload-progress-list').empty();
 
     // Create progress items
@@ -796,13 +803,13 @@ function uploadFilesDirectly(files) {
         const displayPath = file.webkitRelativePath || file.name;
         
         $('#upload-progress-list').append(`
-            <div class="upload-progress-item mb-3" id="${progressId}">
+            <div class="upload-progress-item mb-3 text-s font-weight-regular text-secondary-950" id="${progressId}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <small class="text-truncate">${displayPath}</small>
                     <small class="progress-percentage">0%</small>
                 </div>
-                <div class="progress" style="height: 4px;">
-                    <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                <div class="progress" style="height: 8px; background-color: var(--primary-25);">
+                    <div class="progress-bar" role="progressbar" style="width: 0%; background-color: var(--primary-850);"></div>
                 </div>
             </div>
         `);
@@ -847,6 +854,7 @@ function uploadFilesDirectly(files) {
                 // Hide progress indicators
                 $('#upload-progress-container').addClass('d-none');
                 $('#upload-progress-list').empty();
+                pinProgressContainer(false);
                 
                 // Update storage information in header
                 if (typeof window.updateStorageConfig === 'function') {
@@ -877,6 +885,7 @@ function uploadFilesDirectly(files) {
                 showNotification(errorMessage, 'error');
                 $('#upload-progress-container').addClass('d-none');
                 $('#upload-progress-list').empty();
+                pinProgressContainer(false);
             }
         },
         error: function(xhr, status, error) {
@@ -908,6 +917,7 @@ function uploadFilesDirectly(files) {
             showNotification(errorMessage, 'error');
             $('#upload-progress-container').addClass('d-none');
             $('#upload-progress-list').empty();
+            pinProgressContainer(false);
         }
     });
 }
@@ -970,6 +980,17 @@ function refreshDocumentList() {
             console.error("[DEBUG] Failed to refresh document list:", error);
         }
     });
+}
+
+// Pin progress container to top-right without changing logic
+function pinProgressContainer(pin) {
+    const el = document.getElementById('upload-progress-container');
+    if (!el) return;
+    if (pin) {
+        el.classList.add('upload-progress-floating');
+    } else {
+        el.classList.remove('upload-progress-floating');
+    }
 }
 
 // Initialize file uploader
@@ -1274,9 +1295,9 @@ function initializeUploader() {
             // Add global drag overlay/indication
             if (!$('#global-drag-overlay').length) {
                 $('body').append(`
-                    <div id="global-drag-overlay" class="global-drag-overlay">
-                        <div class="global-drag-overlay-message">
-                            <i class="bi bi-cloud-upload-fill"></i>
+                    <div id="global-drag-overlay" class="global-drag-overlay text-l font-weight-semibold">
+                        <div class="global-drag-overlay-message d-flex align-items-center justify-content-center gap-1">
+                            <img src="/static/assets/images/new-icons/folder-upload-icon.svg" alt="upload">
                             Drop files anywhere to upload
                         </div>
                     </div>

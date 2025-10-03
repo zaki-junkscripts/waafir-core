@@ -32,6 +32,20 @@
 
     <!-- Shared Modal Styles CSS -->
     <link rel="stylesheet" href="{% static 'css/modal-styles.css' %}">
+    <script src="{% static 'assets/js/jquery.min.js' %}"></script>
+	
+	<!-- PDF.js - Load as modules in the correct order -->
+	<script src="{% static 'pdfjs/build/pdf.mjs' %}" type="module"></script>
+	<script src="{% static 'pdfjs/build/pdf.worker.mjs' %}" type="module"></script>
+	<!-- Wait for PDF.js to load before initializing -->
+	<script type="module">
+		import * as pdfjsLib from "{% static 'pdfjs/build/pdf.mjs' %}";
+		window.pdfjsLib = pdfjsLib;
+		pdfjsLib.GlobalWorkerOptions.workerSrc = "{% static 'pdfjs/build/pdf.worker.mjs' %}";
+	</script>
+    <script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
+	<script src="{% static 'assets/js/dataroom/main.js' %}"></script>
+
 
     {% block extra_head %}{% endblock %}
 </head>

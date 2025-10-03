@@ -339,6 +339,10 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
             const link = e.target.closest('a.folder-link');
             if (link) {
                 e.preventDefault();
+                // Clear active state from quick access tabs when a folder is selected
+                document.querySelectorAll('.quick-access-link').forEach(function(a) {
+                    a.classList.remove('active');
+                });
                 // highlight selected row robustly across nested lists
                 explorer.querySelectorAll('.folder-row').forEach(r => r.classList.remove('active'));
                 let row = link.closest('.folder-row');
@@ -364,6 +368,12 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
             
             // Clear folder context when switching to filtered views
             window.currentFolderId = null;
+            // Also clear any folder highlight in the explorer
+            if (typeof explorer !== 'undefined' && explorer) {
+                explorer.querySelectorAll('.folder-row').forEach(function(row) {
+                    row.classList.remove('active');
+                });
+            }
             
             if (filterType === 'recent') {
                 // Get recent documents from the page data
