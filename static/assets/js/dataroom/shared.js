@@ -317,64 +317,7 @@ window.showShareModal = function(documentId, documentName) {
         });
 };
 
-// Version history functionality
-window.showVersionHistory = function(documentId) {
-    
-    // Save the current file reference if it exists
-    const previousFileReference = currentFileToUpload;
-    
-    window.state.currentDocumentId = documentId;
-    
-    // Reset and show loading state
-    $("#version-loading").removeClass("d-none");
-    $("#version-empty").addClass("d-none");
-    $("#version-list").addClass("d-none").html('');
-    
-    // Show the modal first
-    const modal = new bootstrap.Modal("#version-history-modal");
-    modal.show();
-    
-    // Get document details first to check permissions and set name
-    $.get(`/dataroom/document/${documentId}/details/`)
-        .done(function(details) {
-            // Set document details in state
-            window.state.currentDocumentName = details.name;
-            
-            // Set permissions with defaults if not provided
-            window.state.documentPermissions = {
-                can_edit: details.can_edit || false,
-                can_download: details.can_download || false,
-                can_share: details.can_share || false,
-                can_print: details.can_print || false,
-                is_owner: String(details.owner_id) === String(window.state.currentUserId)
-            };
-            
-            // Update document name in modals
-            $(".document-name").text(details.name);
-            
-            // Show/hide upload button based on edit permission or ownership
-            if (window.state.documentPermissions.can_edit || window.state.documentPermissions.is_owner) {
-                $(".upload-version-btn").removeClass("d-none");
-            } else {
-                $(".upload-version-btn").addClass("d-none");
-            }
-            
-            // Restore file reference if it was saved
-            if (previousFileReference) {
-                currentFileToUpload = previousFileReference;
-                window.state.versionFileToUpload = previousFileReference;
-            }
-            
-            // Load versions
-            loadVersionHistory(documentId);
-        })
-        .fail(function(xhr) {
-            $("#version-loading").addClass("d-none");
-            $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading document details</p>');
-            const errorMessage = xhr.responseJSON?.error || "Failed to load document details";
-            showNotification(errorMessage, "error");
-        });
-};
+// Version history functionality - now handled by version_history.html modal
 
 function loadVersionHistory(documentId) {
     $.get(`/dataroom/document/${documentId}/versions/`)

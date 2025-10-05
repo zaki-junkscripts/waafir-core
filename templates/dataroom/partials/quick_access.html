@@ -481,6 +481,16 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 if (window.reinitializeFileListEventHandlers) {
                     window.reinitializeFileListEventHandlers();
                 }
+                
+                // Clean up existing tooltips before creating new ones
+                document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+                    const tooltip = bootstrap.Tooltip.getInstance(el);
+                    if (tooltip) {
+                        tooltip.dispose();
+                    }
+                });
+                
+                // Initialize new tooltips
                 if (window.bootstrap && bootstrap.Tooltip) {
                     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
                 }

@@ -268,6 +268,29 @@ $(function () {
         }
     });
 
+  // Add global tooltip cleanup function
+  window.cleanupTooltips = function() {
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+      const tooltip = bootstrap.Tooltip.getInstance(el);
+      if (tooltip) {
+        tooltip.dispose();
+      }
+    });
+  };
+
+  // Add global tooltip reinitialize function
+  window.reinitializeTooltips = function() {
+    // Clean up existing tooltips first
+    window.cleanupTooltips();
+    
+    // Initialize new tooltips
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+      if (!bootstrap.Tooltip.getInstance(el)) {
+        new bootstrap.Tooltip(el);
+      }
+    });
+  };
+
   // Only initialize toasts that don't already have an instance
   $(".toast").each(function () {
     if (!bootstrap.Toast.getInstance(this)) {
@@ -1026,90 +1049,7 @@ $(function () {
    state.currentDocumentId = null;
  });
 
-  // Version handling functions - only define if not already defined in shared.js
-  if (!window.showVersionHistory) {
-
-    window.showVersionHistory = function (documentId) {
-      state.currentDocumentId = documentId;
-      
-      // Reset and show loading state
-      $("#version-loading").removeClass("d-none");
-      $("#version-empty").addClass("d-none");
-      $("#version-list").addClass("d-none").html('');
-      
-      // Show the modal first
-      const modal = new bootstrap.Modal("#version-history-modal");
-      modal.show();
-      
-      $.get(`/dataroom/document/${documentId}/versions/`)
-        .done(function (data) {
-          // Hide loading state
-          $("#version-loading").addClass("d-none");
-          
-          const $versionList = $("#version-list");
-          
-          if (!data.versions || data.versions.length === 0) { 
-            $("#version-empty").removeClass("d-none");
-            $versionList.addClass("d-none");
-            return;
-          }
-          
-          $versionList.html(
-            data.versions
-              .map(
-                (version) => `
-                        <div class="p-3 border-bottom">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <div class="d-flex align-items-center">
-                                        <div class="rounded-circle bg-primary bg-opacity-10 p-2 me-3">
-                                            <i class="bi bi-clock-history text-primary"></i>
-                                        </div>
-                                        <div>
-                                            <span class="fw-semibold">Version ${
-                                              version.version_number
-                                            }</span>
-                                            <div class="text-muted small">by ${
-                                              version.uploaded_by_name || `User #${version.uploaded_by}` || 'Unknown user'
-                                            }</div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="text-muted small">${new Date(
-                                  version.upload_timestamp
-                                ).toLocaleString()}</div>
-                            </div>
-                            ${
-                              version.description
-                                ? `<p class="mt-3 mb-2 text-muted">${version.description}</p>`
-                                : ""
-                            }
-                            <div class="mt-2">
-                                <button onclick="downloadVersion('${
-                                  version.id
-                                }')" class="btn btn-light btn-sm rounded-3">
-                                    <i class="bi bi-download me-2"></i>
-                                    Download
-                                </button>
-                            </div>
-                        </div>
-                    `
-              )
-              .join("")
-          );
-          
-          // Show the version list
-          $versionList.removeClass("d-none");
-        })
-        .fail(function (xhr) {
-          console.error("Failed to load version history:", xhr);
-          $("#version-loading").addClass("d-none");
-          $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading version history</p>');
-          const errorMessage = xhr.responseJSON?.error || "Failed to load version history";
-          showNotification(errorMessage, "error");
-        });
-    };
-  }
+  // Version handling functions - now handled by version_history.html modal
 
   // Document operations
   window.downloadDocument = function (documentId, version) {
