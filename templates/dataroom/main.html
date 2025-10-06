@@ -68,10 +68,10 @@
                         </div>
                         <div class="d-flex align-items-center gap-3">
                             <!-- Storage usage -->
-                            <div style="display: flex; flex-direction: column; gap: 4px; min-width: 200px;">
+                            <div style="display: flex; flex-direction: column; gap: 4px; min-width: 200px; text-align: right;">
                                 <span class="text-xs font-weight-regular storage-usage-display" style="color: var(--text-500); font-family: var(--font-family-primary);">{{ dataroom.used_storage_gb }} / {{ dataroom.storage_limit_gb }}</span>
                                 <div class="progress" style="width: 100%; height: 12px; background-color: var(--primary-25); border-radius: 50px;">
-                                    {% with percentage=dataroom.storage_percentage|floatformat:0 %}
+                                    {% with percentage=dataroom.storage_percentage %}
                                         {% if percentage < 70 %}
                                         <div class="progress-bar" role="progressbar" style="width: {{ percentage }}%; background-color: var(--primary-850); border-radius: 50px;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
                                         {% elif percentage < 90 %}
@@ -256,14 +256,13 @@
                 const progressBar = $('.progress-bar');
                 progressBar.css('width', `${percentage}%`);
                 progressBar.attr('aria-valuenow', percentage);
-                
-                progressBar.removeClass('bg-success bg-warning bg-danger');
+
                 if (percentage < 70) {
-                    progressBar.addClass('bg-success');
+                    progressBar.addstyle('background-color: var(--primary-850);');
                 } else if (percentage < 90) {
-                    progressBar.addClass('bg-warning');
+                    progressBar.addstyle('background-color: var(--warning-500);');
                 } else {
-                    progressBar.addClass('bg-danger');
+                    progressBar.addstyle('background-color: var(--error-500);');
                 }
             })
             .fail(function() {
