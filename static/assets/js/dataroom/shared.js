@@ -54,24 +54,64 @@ function downloadDocument(documentId) {
         });
 }
 
+// Lightweight modern toast (top-right) keeping the same API
+(function initModernToastOnce() {
+    if (window.__modernToastReady) return;
+    window.__modernToastReady = true;
+    const style = document.createElement('style');
+    style.id = 'modern-toast-styles';
+    style.textContent = `
+    .modern-toaster{position:fixed;top:30px;right:16px;z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+    .modern-toast{min-width:280px;max-width:420px;display:flex;align-items:center;gap:10px;border-radius:12px;padding:10px 12px;color:#0b1a13;box-shadow:0 8px 24px rgba(16,24,40,.1),0 2px 8px rgba(16,24,40,.06);pointer-events:auto;transform:translateX(16px);opacity:0;transition:transform .2s ease,opacity .2s ease}
+    .modern-toast.show{transform:translateX(0);opacity:1}
+    .modern-toast.success{background: var(--success-600);}
+    .modern-toast.error{background: var(--error-600)}
+    .modern-toast.warning{background: var(--secondary-500)}
+    .modern-toast .icon{width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:#fff}
+    .modern-toast.success .icon{color: var(--success-600)}
+    .modern-toast.error .icon{color: var(--error-600, #991b1b)}
+    .modern-toast.warning .icon{color: var(--text-light-25)}
+    .modern-toast .msg{flex:1;font-family:var(--font-family-primary, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial);font-size:12px;font-weight:500}
+    .modern-toast .close{border:0;background:transparent;color:var(--text-light-25);opacity:.6;cursor:pointer;padding:4px;border-radius:8px}
+    .modern-toast .close:hover{opacity:1;background:rgba(0,0,0,.05)}
+    `;
+    document.head.appendChild(style);
+    const container = document.createElement('div');
+    container.className = 'modern-toaster';
+    container.id = 'modern-toaster';
+    document.body.appendChild(container);
+})();
+
 function showNotification(message, type = 'error') {
-    const toast = $('#notification-toast');
-    const toastBody = toast.find('.toast-body');
-    const icon = toastBody.find('i');
-    toastBody.find("#toast-message").html(message.replace(/\n/g, "<br>"));
-    
-    // Update icon and color based on type
-    if (type === 'success') {
-        icon.removeClass('bi-exclamation-circle text-danger')
-            .addClass('bi-check-circle text-success');
-    } else {
-        icon.removeClass('bi-check-circle text-success')
-            .addClass('bi-exclamation-circle text-danger');
-    }
-    
-    // Show the toast
-    const bsToast = new bootstrap.Toast(toast);
-    bsToast.show();
+    const container = document.getElementById('modern-toaster');
+    if (!container) return; // safety
+    const toast = document.createElement('div');
+    toast.className = `modern-toast ${type}`;
+    const icon = document.createElement('div');
+    icon.className = 'icon';
+    icon.innerHTML = type === 'success' ? '<i class="bi bi-check-lg"></i>' : type === 'warning' ? '<i class="bi bi-exclamation-lg"></i>' : '<i class="bi bi-x-lg"></i>';
+    const msg = document.createElement('div');
+    msg.className = 'msg text-s';
+    msg.style.color = 'var(--text-light-25)';
+    msg.innerHTML = String(message || '').replace(/\n/g,'<br>');
+    const close = document.createElement('button');
+    close.className = 'close';
+    close.style.color = 'var(--text-light-25)';
+    close.setAttribute('aria-label','Close');
+    close.innerHTML = '<i class="bi bi-x"></i>';
+    close.onclick = () => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 200);
+    };
+    toast.appendChild(icon);
+    toast.appendChild(msg);
+    toast.appendChild(close);
+    container.appendChild(toast);
+    // trigger animation
+    requestAnimationFrame(() => toast.classList.add('show'));
+    // auto-hide after delay
+    const delayMs = 5000;
+    setTimeout(() => close.click(), delayMs);
 }
 
 // Handle invitation acceptance/rejection
