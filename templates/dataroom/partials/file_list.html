@@ -127,7 +127,8 @@
     </div>
     
 
-    <div class="p-0" style="font-family: var(--font-family-primary)">
+    <div id="file-list-container" class="p-0" style="font-family: var(--font-family-primary)">
+        {% if documents %}
         <div class="table-responsive select-scroll" style="max-height: 700px; overflow-y: auto;">
             <table class="table table-hover mb-0 file-list-table">
                 <thead>
@@ -170,10 +171,9 @@
                                     <i class="bi {{ doc.icon_class }}" style="font-size: 16px;"></i>
                                 </div>
                                 {% if doc.is_folder %}
-                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-2 flex-grow-1 file-name-wrap">
+                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-2 flex-grow-1 file-name-wrap" data-children-count="{{ doc.active_children_count|default:0 }}" data-subfolder-count="{{ doc.active_child_folders_count|default:0 }}">
                                     <div>
                                         <span class="text-s font-weight-semibold text-secondary-950 file-name">{{ doc.document_name }}</span>
-                                        <div class="text-xs font-weight-regular text-secondary-500 file-sub">{{ doc.active_children_count }} item{{ doc.active_children_count|pluralize }}</div>
                                     </div>
                                 </a>
                                 {% else %}
@@ -253,20 +253,20 @@
                             </div>
                         </td>
                     </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="6" class="text-center py-4">
-                            <div class="text-muted">
-                                <i class="bi bi-folder-x display-6 mb-2"></i>
-                                <p class="mb-0">No files found</p>
-                                <small class="text-muted">Upload files or create a new folder to get started</small>
-                            </div>
-                        </td>
-                    </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        {% else %}
+        <!-- Empty state when folder is empty -->
+        <div class="empty-folder-state d-flex align-items-center justify-content-center w-100" style="min-height: 520px;">
+            <div class="text-center">
+                <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No documents" class="mb-5" width="384" height="280">
+                <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">No document found</h5>
+                <p class="mb-0 headline-xxs font-weight-regular" style="color: var(--text-25);">Drag and drop files anywhere or click "Upload File" to add them to your dataroom.</p>
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div> 
 

@@ -731,8 +731,12 @@ function uploadFilesToFolder(files, folderId, folderName) {
                 lastCreatedFolder = null; // Clear after use
             }
             
-            // Refresh document list
-            refreshDocumentList();
+            // Refresh document list (full file-list container to toggle empty state correctly)
+            if (typeof window.loadDocuments === 'function') {
+                window.loadDocuments();
+            } else {
+                refreshDocumentList();
+            }
         },
         error: function(xhr, status, errorThrown) {
             try {
@@ -865,8 +869,7 @@ function uploadFilesDirectly(files) {
                 $(document).trigger('uploadComplete');
                 $(document).trigger('storageUpdated');
                 
-                // Reload documents without page refresh
-                
+                // Reload documents without page refresh (support empty state swaps)
                 if (typeof window.loadDocuments === 'function') {
                     window.loadDocuments();
                 } else if (typeof loadDocuments === 'function') {
@@ -952,28 +955,25 @@ function refreshDocumentList() {
         url: requestUrl,
         method: "GET",
         success: function(html) {
-            
-            // Parse the HTML response
+            // Replace the whole file-list container so empty state toggles correctly
             const parser = new DOMParser();
             const doc = parser.parseFromString(html, 'text/html');
+            const newContainer = doc.querySelector('#file-list-container');
+            const currentContainer = document.querySelector('#file-list-container');
+            if (newContainer && currentContainer) {
+                currentContainer.innerHTML = newContainer.innerHTML;
+            } else {
+                // Fallback to tbody replacement
+                const newTbody = $(doc).find('tbody').html();
+                if (newTbody) $('tbody').html(newTbody);
+            }
             
-            // Extract the document table contents
-            const newTbody = $(doc).find('tbody').html();
-            
-            if (newTbody) {
-                // Replace the current table with the new one
-                $('tbody').html(newTbody);
-                
-                // Reinitialize tooltips and any other required components
-                if (typeof $ !== 'undefined' && typeof $.fn.tooltip !== 'undefined') {
-                    $('[data-bs-toggle="tooltip"]').tooltip();
-                }
-                
-                // Call file-list.js reinitialization if available
-                if (typeof window.reinitializeFileListEventHandlers === 'function') {
-                    window.reinitializeFileListEventHandlers();
-                }
-                
+            // Reinitialize tooltips and any other required components
+            if (typeof $ !== 'undefined' && typeof $.fn.tooltip !== 'undefined') {
+                $('[data-bs-toggle="tooltip"]').tooltip();
+            }
+            if (typeof window.reinitializeFileListEventHandlers === 'function') {
+                window.reinitializeFileListEventHandlers();
             }
         },
         error: function(xhr, status, error) {

@@ -776,41 +776,64 @@ $(function () {
       url: requestUrl,
       method: "GET",
       success: function(html) {
-        // Extract the document table HTML from the response
+        // Extract container or table HTML from the response
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, 'text/html');
-        const newTbody = $(doc).find('tbody').html();
-        
-        if (newTbody) {
-          // Replace the current table with the new one
-          $('tbody').html(newTbody);
-          
-          // Reinitialize tooltips and event handlers
-          $('[data-bs-toggle="tooltip"]').tooltip();
-          
-          // Reinitialize delete triggers for dynamically added elements
-          $(".delete-trigger").off('click').on("click", function(e) {
-            e.preventDefault();
-            const itemId = $(this).data("item-id");
-            showDeleteConfirmation(itemId);
-          });
-          
-          // Call file-list.js reinitialization if available
-          if (typeof window.reinitializeFileListEventHandlers === 'function') {
-            window.reinitializeFileListEventHandlers();
+        const newContainer = doc.querySelector('#file-list-container');
+        const $container = $('#file-list-container');
+
+        if (newContainer && $container.length) {
+          // Replace entire container content (more robust)
+          $container.html(newContainer.innerHTML);
+
+          // If there are no visible file rows (only folders), show illustrated empty state
+          const $tbody = $container.find('.file-list-table tbody');
+          if ($tbody.length) {
+            const $visibleRows = $tbody.find('tr:not(.is-folder-row)');
+            if ($visibleRows.length === 0) {
+              $container.html(
+                '<div class="empty-folder-state d-flex align-items-center justify-content-center w-100" style="min-height: 520px;">\
+                  <div class="text-center">\
+                    <img src="/static/assets/images/illustrations/Illustration.svg" alt="No documents" class="mb-5" width="384" height="280">\
+                    <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">No document found</h5>\
+                    <p class="mb-0 headline-xxs font-weight-regular" style="color: var(--text-25);">Drag and drop files anywhere or click "Upload Files" to add them to your dataroom.</p>\
+                  </div>\
+                </div>'
+              );
+            }
           }
-          
-          // Hide upload progress container if no active uploads
-          if (uploadQueue.length === 0 && activeUploads === 0) {
-            $("#upload-progress-container").fadeOut(300, function() {
-              $(this).addClass("d-none");
-              $("#upload-progress-list").empty();
-            });
-          }
-          
         } else {
-          console.error("Could not find document table in the response");
-          showNotification("Failed to refresh document list");
+          // Fallback to legacy tbody replacement
+          const newTbody = $(doc).find('tbody').html();
+          if (newTbody) {
+            $('tbody').html(newTbody);
+          } else {
+            console.error("Could not find document table in the response");
+            showNotification("Failed to refresh document list");
+          }
+        }
+
+        // Reinitialize tooltips and event handlers
+        $('[data-bs-toggle="tooltip"]').tooltip();
+
+        // Reinitialize delete triggers for dynamically added elements
+        $(".delete-trigger").off('click').on("click", function(e) {
+          e.preventDefault();
+          const itemId = $(this).data("item-id");
+          showDeleteConfirmation(itemId);
+        });
+
+        // Call file-list.js reinitialization if available
+        if (typeof window.reinitializeFileListEventHandlers === 'function') {
+          window.reinitializeFileListEventHandlers();
+        }
+
+        // Hide upload progress container if no active uploads
+        if (uploadQueue.length === 0 && activeUploads === 0) {
+          $("#upload-progress-container").fadeOut(300, function() {
+            $(this).addClass("d-none");
+            $("#upload-progress-list").empty();
+          });
         }
       },
       error: function() {
@@ -1120,22 +1143,27 @@ $(function () {
           // Show success notification
           showNotification(`Item renamed to "${data.name}" successfully`, 'success');
           
-          // Update the document name in the UI instead of full page reload
-          const documentRow = $(`tr[data-id="${documentId}"]`);
-          if (documentRow.length) {
-            // Update the name in the document list
-            documentRow.find('.fw-medium.text-dark').text(data.name);
-            
-            // Update any onclick handlers that reference the old name
-            documentRow.find('button[onclick*="showRenameModal"]').attr(
-              'onclick', 
-              `showRenameModal('${data.id}', '${data.name.replace(/'/g, "\\'")}')` 
-            );
+          // Update the document name in the UI without full page reload
+          let $documentRow = $(`input.item-checkbox[data-id='${documentId}']`).closest('tr');
+          if ($documentRow.length === 0) {
+            // Fallback selectors in case structure differs
+            $documentRow = $(`tr[data-document-id='${documentId}']`);
           }
-          
-          // If we can't find the row, fall back to page reload
-          if (documentRow.length === 0) {
-            setTimeout(() => window.location.reload(), 1000);
+
+          if ($documentRow.length) {
+            // Update visible filename text in the row
+            $documentRow.find('.file-name').text(data.name);
+
+            // Update any rename button handler carrying the old name
+            $documentRow.find('button[onclick*="showRenameModal"]').attr(
+              'onclick',
+              `showRenameModal('${data.id}', '${data.name.replace(/'/g, "\\'")}')`
+            );
+          } else {
+            // If row not found, refresh documents via AJAX (no full reload)
+            if (typeof window.loadDocuments === 'function') {
+              window.loadDocuments();
+            }
           }
         } else {
           showNotification(data.error || 'Failed to rename item', 'error');

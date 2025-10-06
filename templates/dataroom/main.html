@@ -30,6 +30,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>
             <div class="toast-body d-flex align-items-start" id="toast-message">
+                Fuck
                 <!-- Toast message will be dynamically set -->
             </div>
         </div>
@@ -100,7 +101,7 @@
                             <div class="d-flex gap-2">
                                 {% if can_modify_documents %}
                                 {% include 'components/form/primary-add-button.html' with label="New Folder" onclick="showCreateFolderModal()" icon_src="assets/images/new-icons/add-circle-dark.svg" title="Create a new folder" col_classes="" %}
-                                {% include 'components/form/primary-action-button.html' with label="Upload File" onclick="FileUploader.showUploadModal()" icon_src="assets/images/new-icons/add-circle.svg" title="Upload files or folders" %}
+                                {% include 'components/form/primary-action-button.html' with label="Upload Files" onclick="FileUploader.showUploadModal()" icon_src="assets/images/new-icons/add-circle.svg" title="Upload files or folders" %}
                                 {% endif %}
                             </div>
                         </div>

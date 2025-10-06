@@ -51,11 +51,11 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                             {% if d.is_folder %}
                             <li class="mb-1">
                                 <div class="d-flex align-items-center folder-row">
-                                    <button class="btn btn-sm p-0 me-2 toggle-node {% if d.active_children_count|default:0 == 0 %}invisible{% endif %}" data-folder-id="{{ d.id }}" aria-label="Toggle" title="Toggle">
+                                <button class="btn btn-sm p-0 me-2 toggle-node {% if d.active_child_folders_count|default:0 == 0 %}invisible{% endif %}" data-folder-id="{{ d.id }}" aria-label="Toggle" title="Toggle">
                                         <i class="bi bi-chevron-right text-secondary"></i>
                                     </button>
                                     <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
-                                    <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="{{ d.id }}">{{ d.document_name }}</a>
+                                <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="{{ d.id }}" data-children-count="{{ d.active_children_count|default:0 }}">{{ d.document_name }}</a>
                                 </div>
                                 <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="{{ d.id }}"></ul>
                             </li>
@@ -127,9 +127,8 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                     const match = href.match(/\/dataroom\/folders\/([0-9a-fA-F-]+)\//);
                     const id = match ? match[1] : null;
                     const name = link.textContent.trim();
-                    const itemsText = tr.querySelector('.file-sub')?.textContent || '';
-                    const countMatch = itemsText.match(/(\d+)/);
-                    const childrenCount = countMatch ? parseInt(countMatch[1], 10) : 0;
+                    const subfolderCountAttr = link.getAttribute('data-subfolder-count');
+                    const childrenCount = subfolderCountAttr ? parseInt(subfolderCountAttr, 10) : 0;
                     if (id) {
                         folders.push({ id, name, children_count: childrenCount });
                     }
@@ -141,15 +140,47 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
         function updateTableFromHTML(htmlString) {
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlString, 'text/html');
-            const newTbody = doc.querySelector('.file-list-table tbody');
-            if (!newTbody) return;
-            const table = document.querySelector('.file-list-table');
-            const currentTbody = table.querySelector('tbody');
-            currentTbody.innerHTML = newTbody.innerHTML;
-        // Ensure select (checkbox) column is visible for normal folder views
-        setSelectColumnVisible(true);
-        // Ensure actions column is visible for normal folder views
-        setActionsColumnVisible(true);
+            const newContainer = doc.querySelector('#file-list-container');
+            const currentContainer = document.querySelector('#file-list-container');
+            if (newContainer && currentContainer) {
+                currentContainer.innerHTML = newContainer.innerHTML;
+            } else {
+                const newTbody = doc.querySelector('.file-list-table tbody');
+                const table = document.querySelector('.file-list-table');
+                const currentTbody = table && table.querySelector('tbody');
+                if (newTbody && currentTbody) currentTbody.innerHTML = newTbody.innerHTML;
+            }
+            // Ensure select (checkbox) column is visible for normal folder views
+            setSelectColumnVisible(true);
+            // Ensure actions column is visible for normal folder views
+            setActionsColumnVisible(true);
+
+            // If the folder contains only subfolders (which are hidden in table), show an empty state row
+            try {
+                const table = document.querySelector('.file-list-table');
+                const thead = table ? table.querySelector('thead') : null;
+                const tbody = table ? table.querySelector('tbody') : null;
+                const containerEl = document.querySelector('#file-list-container');
+                if (tbody && containerEl) {
+                    const visibleFileRows = tbody.querySelectorAll('tr:not(.is-folder-row)');
+                    if (visibleFileRows.length === 0) {
+                        // Replace the entire container with the illustrated empty state like other views
+                        containerEl.innerHTML = `
+                            <div class="empty-folder-state d-flex align-items-center justify-content-center w-100" style="min-height: 520px;">
+                                <div class="text-center">
+                                    <img src="/static/assets/images/illustrations/Illustration.svg" alt="No documents" class="mb-5" width="384" height="280">
+                                    <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">No document found</h5>
+                                    <p class="mb-0 headline-xxs font-weight-regular" style="color: var(--text-25);">Drag and drop files anywhere or click "Upload Files" to add them to your dataroom.</p>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        if (thead) thead.style.display = '';
+                    }
+                }
+            } catch (e) {
+                console.warn('Empty-state render failed:', e);
+            }
             // Re-init handlers and tooltips
             if (window.reinitializeFileListEventHandlers) {
                 window.reinitializeFileListEventHandlers();
@@ -179,7 +210,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                     container.innerHTML = children.map(f => `
                         <li class="mb-1">
                             <div class="d-flex align-items-center folder-row">
-                                <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
+                                <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
                                     <i class="bi bi-chevron-right text-secondary"></i>
                                 </button>
                                     <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
@@ -196,6 +227,18 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 container.classList.add('d-none');
             }
         }
+
+        // Ensure a folder is expanded and its children loaded
+        async function ensureExpanded(folderId) {
+            const toggleBtn = explorer.querySelector(`.toggle-node[data-folder-id="${folderId}"]`);
+            const container = explorer.querySelector(`ul[data-children-of="${folderId}"]`);
+            if (!toggleBtn || !container) return;
+            if (container.classList.contains('d-none') || !container.dataset.loaded) {
+                await toggleNode(toggleBtn);
+            }
+        }
+
+        // Note: We intentionally expand only the clicked folder's immediate children
 
         // Auto-expand root with current folder list and highlight it
         (function initRoot() {
@@ -293,7 +336,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 parentContainer.innerHTML = children.map(f => `
                     <li class="mb-1">
                         <div class="d-flex align-items-center folder-row">
-                            <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
+                            <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
                                 <i class="bi bi-chevron-right text-secondary"></i>
                             </button>
                             <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
@@ -358,6 +401,9 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 // Track current folder for upload context
                 window.currentFolderId = folderId === 'root' ? null : folderId;
                 
+                // Auto-expand only this folder's immediate subfolders
+                await ensureExpanded(folderId);
+
                 const html = await fetchFolderPage(folderId);
                 updateTableFromHTML(html);
             }
