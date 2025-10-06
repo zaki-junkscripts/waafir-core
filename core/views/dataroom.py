@@ -2691,6 +2691,23 @@ def archived_files_view(request):
             
             archived_items = archived_items.order_by('-updated_at')
         
+        # If JSON requested, return a flat JSON payload usable by the table
+        if request.GET.get('format') == 'json':
+            items = archived_items.select_related('owner', 'latest_version')
+            archived_data = []
+            for doc in items:
+                archived_data.append({
+                    'id': str(doc.id),
+                    'document_name': doc.document_name,
+                    'document_type': doc.document_type,
+                    'icon_class': getattr(doc, 'icon_class', ''),
+                    'size': doc.size or 0,
+                    'version': getattr(doc, 'current_version', None) or (doc.latest_version.version_number if doc.latest_version else None) or 1,
+                    'last_modified': doc.updated_at.isoformat() if doc.updated_at else None,
+                    'is_favorite': Favorite.objects.filter(user=request.user, document=doc).exists()
+                })
+            return JsonResponse({ 'archived': archived_data })
+
         # Generate breadcrumbs for navigation (only for folder view)
         breadcrumbs = []
         if view_mode == 'folder' and current_folder:
@@ -2758,8 +2775,8 @@ def unarchive_item(request, document_id):
         new_parent = None
         restore_location = "original location"
         
-        if restore_to_root or not original_parent_exists:
-            # Restore to root
+        if restore_to_root:
+            # Explicitly restore to root
             new_parent = None
             restore_location = "root folder"
         elif new_parent_id:
@@ -2774,6 +2791,14 @@ def unarchive_item(request, document_id):
                 restore_location = f"folder '{new_parent.document_name}'"
             except Document.DoesNotExist:
                 return JsonResponse({'error': 'Target folder not found or is archived'}, status=400)
+        elif original_parent_exists:
+            # Restore to original location (parent is not archived)
+            new_parent = document_item.parent
+            restore_location = f"original location (folder '{new_parent.document_name}')"
+        else:
+            # Parent is archived, restore to root
+            new_parent = None
+            restore_location = "root folder (original parent was archived)"
         
         # If it's a folder, unarchive all children recursively
         if document_item.is_folder:

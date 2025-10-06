@@ -298,6 +298,15 @@ class Document(BaseModel):
             return 0  # Return 0 as a safe default
 
     @property
+    def active_child_folders_count(self):
+        """Returns the count of non-archived child folders for this folder"""
+        try:
+            return self.children.filter(archived=False, is_folder=True).count()
+        except Exception as e:
+            logger.error(f"Error getting active child folders count for document {self.id}: {str(e)}")
+            return 0
+
+    @property
     def total_size(self):
         """Returns the total size of all non-archived files in this folder and subfolders"""
         if not self.is_folder:

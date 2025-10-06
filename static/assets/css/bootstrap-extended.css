@@ -320,7 +320,7 @@ a:hover {
 
 /* Update progress bars */
 .progress-bar {
-    background-color: var(--primary);
+    background-color: var(--primary-850);
 }
 
 /* Update list groups */
@@ -340,7 +340,7 @@ a:hover {
 }
 
 .border-danger {
-	border-color: #fd3550!important
+	border-color: var(--error-500) !important
 }
 
 
@@ -490,7 +490,7 @@ a:hover {
     width: 100%;
     height: 100%;
     background: rgba(1, 43, 40, 0.1);
-    border: 3px dashed rgba(1, 43, 40, 0.5);
+    border: 3px dashed var(--primary-850);
     z-index: 9999;
     pointer-events: none;
     display: flex;
@@ -499,7 +499,7 @@ a:hover {
 }
 
 .global-drag-overlay-message {
-    background: var(--primary);
+    background: var(--primary-850);
     color: white;
     padding: 20px 40px;
     border-radius: 10px;
@@ -674,4 +674,22 @@ a:hover {
   background: var(--primary-100);
   border-color: var(--primary-100);
   color: var(--primary-850);
+}
+
+/* Floating upload progress container (top-right) */
+#upload-progress-container.upload-progress-floating {
+	position: fixed;
+	right: 16px;
+	top: 16px;
+	z-index: 2000;
+	width: 360px;
+	max-width: calc(100vw - 32px);
+	border-radius: 12px;
+	border: 1px solid var(--text-light-975);
+	background: #fff;
+	box-shadow: 0 6px 24px rgba(0,0,0,0.08);
+}
+#upload-progress-container.upload-progress-floating #upload-progress-list {
+	max-height: 300px;
+	overflow-y: auto;
 }
