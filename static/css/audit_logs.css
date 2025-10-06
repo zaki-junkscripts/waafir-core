@@ -318,26 +318,70 @@
     margin-bottom: 1rem;
 }
 
-/* Pagination styling */
+/* Pagination styling - match screenshot design */
 .pagination {
     margin-top: 1.5rem;
     margin-bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 0;
 }
 
-.pagination .page-item.active .page-link {
-    background-color: var(--primary);
-    border-color: var(--primary);
+.pagination .page-item {
+    margin: 0;
+    border: none;
+    font-family: var(--font-family-primary);
 }
 
 .pagination .page-link {
-    color: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    min-width: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--text-light-975);
+    color: var(--text-950);
+    background: var(--white-100);
+    text-decoration: none;
+    transition: all 0.2s ease;
+    font-weight: 500;
+    font-size: 14px;
 }
 
-/* Form elements focus */
-.form-control:focus, .form-select:focus {
-    border-color: #86b7fe;
-    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+.pagination .page-item:first-child .page-link {
+    border-top-left-radius: 12px;
+    border-bottom-left-radius: 12px;
+    border-right: 1px solid var(--text-light-975);
 }
+
+.pagination .page-item:last-child .page-link {
+    border-top-right-radius: 12px;
+    border-bottom-right-radius: 12px;
+    border-left: 1px solid var(--text-light-975);
+}
+
+.pagination .page-item:not(:first-child):not(:last-child) .page-link {
+    border-left: 1px solid var(--text-light-975);
+    border-right: 1px solid var(--text-light-975);
+}
+
+.pagination .page-item.active .page-link {
+    background-color: var(--primary-25);
+    color: var(--primary-800);
+}
+
+.pagination .page-item.disabled .page-link {
+    background-color: var(--text-light-200);
+    color: var(--text-950);
+    cursor: not-allowed;
+}
+
+.pagination .page-link:hover:not(.disabled) {
+    background-color: var(--primary-5);
+    color: var(--text-950);
+}
+
 
 /* Enhanced date input styling */
 input[type="date"] {
@@ -475,23 +519,6 @@ input[type="date"]:focus {
     font-size: 1.1rem;
 }
 
-.form-select, .form-control {
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #dee2e6;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-    transition: all 0.2s ease-in-out;
-}
-
-.form-select:hover, .form-control:hover {
-    border-color: #adb5bd;
-}
-
-.form-select:focus, .form-control:focus {
-    border-color: #0d6efd;
-    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
-}
-
 /* Search button styling */
 .btn-search {
     background-color: #0d6efd;
@@ -547,6 +574,99 @@ input[type="date"]:focus {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02) !important;
 }
 
+/* Make Select2 look like our select-input component */
+.select2-container.select-input-like .select2-selection--multiple,
+.select2-container.select-input-like .select2-selection--single {
+    min-height: 44px !important;
+    height: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    border-radius: 12px !important;
+    border: 1px solid var(--text-light-975) !important;
+    padding: 6px 12px !important;
+    background-color: var(--white-100) !important;
+}
+
+.select2-container.select-input-like .select2-selection--multiple .select2-selection__rendered {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    flex-wrap: wrap !important;
+    white-space: normal !important;
+}
+
+.select2-search__field {
+    color: var(--text-25) !important;
+    font-family: var(--font-family-primary) !important;
+    font-size: var(--text-xs-font-size) !important;
+    font-style: normal !important;
+    font-weight: var(--font-weight-regular) !important;
+    line-height: var(--text-xs-line-height) !important;
+}
+
+.select2-container.select-input-like .select2-selection--multiple .select2-selection__choice {
+    border-radius: 12px !important;
+    width: 200px !important;
+    padding: 2px 8px !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    background-color: var(--primary-25) !important;
+    border: 1px solid var(--primary-100) !important;
+    color: var(--primary-800) !important;
+}
+
+.select2-container.select-input-like .select2-selection--multiple .select2-selection__choice__remove {
+    margin-right: 4px !important;
+    color: var(--primary-700) !important;
+}
+
+.select2-container.select-input-like.select2-container--open .select2-selection,
+.select2-container.select-input-like.select2-container--focus .select2-selection {
+    border-color: var(--primary-400) !important;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15) !important;
+}
+
+/* Dropdown results theming for users Select2 */
+.select2-container.select-input-like .select2-dropdown {
+    border-radius: 12px !important;
+    border: 1px solid var(--text-light-200) !important;
+}
+
+.select2-container.select-input-like .select2-results__option--highlighted[aria-selected] {
+    background-color: var(--primary-25) !important;
+    color: var(--text-950) !important;
+}
+
+.select2-container.select-input-like .select2-results__option[aria-selected=true] {
+    background-color: var(--primary-25) !important;
+    color: var(--primary-800) !important;
+}
+
+/* Primary color for selected user text */
+.select2-container.select-input-like .select2-selection--multiple .select2-selection__choice .text-s {
+    color: var(--primary-800) !important;
+}
+
+/* Ensure the search input doesn't force horizontal overflow */
+.select2-container.select-input-like .select2-search--inline .select2-search__field {
+    width: auto !important;
+    min-width: 120px !important;
+    height: 28px !important;
+}
+
+/* Contain the widget width */
+.select2-container.select-input-like { 
+    max-width: 100% !important; 
+    width: 100% !important; 
+}
+
+.select2-results__option--selected {
+    background-color: var(--primary-25) !important;
+    color: var(--text-950) !important;
+}
+
 .select2-container--bootstrap-5.select2-container--focus .select2-selection,
 .select2-container--bootstrap-5.select2-container--open .select2-selection {
     border-color: #0d6efd !important;
@@ -579,6 +699,13 @@ input[type="date"]:focus {
     display: flex;
     gap: 0.75rem;
     margin-left: auto;
+}
+
+/* Ensure buttons match input field height */
+.primary-form-button,
+.primary-add-btn {
+    height: 44px !important;
+    min-height: 44px !important;
 }
 
 @media (max-width: 768px) {
@@ -616,27 +743,33 @@ input[type="date"]:focus {
 
 /* Badge styling */
 .badge {
-    font-weight: 500;
-    padding: 0.35em 0.65em;
-    border-radius: 0.5rem;
+    padding: 2px 10px;
+    border-radius: 16px;
 }
 
 .badge.bg-success {
-    background-color: #10b981 !important;
+    background-color: var(--success-25) !important;
+    color: var(--success-800) !important;
 }
 
 .badge.bg-warning {
-    background-color: #f59e0b !important;
+    background-color: var(--secondary-50) !important;
+    color: var(--secondary-800) !important;
 }
 
 .badge.bg-danger {
-    background-color: #ef4444 !important;
+    background-color: var(--error-25) !important;
+    color: var(--error-800) !important;
+}
+
+.badge.bg-secondary {
+    background-color: var(--text-25) !important;
+    color: var(--text-light-25) !important;
 }
 
 .badge.bg-light {
-    background-color: #f3f4f6 !important;
-    color: #4b5563 !important;
-    border: 1px solid #e5e7eb;
+    background-color: var(--text-light-600) !important;
+    color: var(--text-950) !important;
 }
 
 /* Animations and Transitions for Filters */
@@ -686,12 +819,6 @@ input[type="date"]:focus {
     transition: background-color 0.2s ease;
 }
 
-/* Active filter indicator */
-.form-select:not([value=""]), 
-.form-control:not(:placeholder-shown) {
-    border-left: 3px solid #0d6efd;
-}
-
 /* Tooltip animation */
 .tooltip {
     transition: opacity 0.3s ease-in-out;
@@ -703,7 +830,7 @@ input[type="date"]:focus {
 }
 
 #auditLogsTable tbody tr:hover {
-    background-color: rgba(13, 110, 253, 0.05);
+    background-color: var(--primary-5);
     transform: translateY(-1px);
     box-shadow: 0 2px 5px rgba(0,0,0,0.05);
 }
@@ -721,8 +848,6 @@ input[type="date"]:focus {
 
 /* Make timestamp more visible */
 #auditLogsTable td:first-child span {
-    cursor: help;
-    border-bottom: 1px dotted #6c757d;
     padding-bottom: 1px;
 }
 
