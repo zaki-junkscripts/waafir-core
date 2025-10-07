@@ -1,7 +1,7 @@
 {% load static %}
 
 <!-- Material UI Dialog for Invite Investors -->
-<div id="inviteInvestorModal" class="custom-modal" style="display: none;">
+<div id="inviteInvestorModal" class="custom-modal">
     <div class="modal-backdrop" onclick="closeInviteInvestorModal()"></div>
     <div class="modal-container">
         <div class="modal-paper">
@@ -331,10 +331,7 @@ function openInviteInvestorModal(transactionId) {
     }
     
     // Show modal
-    modal.style.display = 'flex';
-    setTimeout(() => {
-        modal.classList.add('show');
-    }, 10);
+    modal.classList.add('show');
     
     // Focus the investor name input
     const investorNameInput = document.getElementById('investor_name');
@@ -349,11 +346,8 @@ function openInviteInvestorModal(transactionId) {
 function closeInviteInvestorModal() {
     const modal = document.getElementById('inviteInvestorModal');
     modal.classList.remove('show');
-    setTimeout(() => {
-        modal.style.display = 'none';
-        // Clear form data when closing
-        clearInviteInvestorForm();
-    }, 300);
+    // Clear form data when closing
+    clearInviteInvestorForm();
 }
 
 // Search investors functionality
@@ -697,7 +691,7 @@ if (typeof showToast === 'undefined') {
 document.addEventListener('keydown', function(event) {
     if (event.key === 'Escape') {
         const modal = document.getElementById('inviteInvestorModal');
-        if (modal && modal.style.display !== 'none') {
+        if (modal && modal.classList.contains('show')) {
             closeInviteInvestorModal();
         }
     }

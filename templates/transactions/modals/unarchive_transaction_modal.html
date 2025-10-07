@@ -12,7 +12,7 @@ Backend Integration:
 
 
 <!-- Material UI Dialog for Unarchive Transaction -->
-<div id="unarchiveTransactionModal" class="custom-modal" style="display: none;">
+<div id="unarchiveTransactionModal" class="custom-modal">
     <div class="modal-backdrop" onclick="closeUnarchiveTransactionModal()"></div>
     <div class="modal-container">
         <div class="modal-paper">
@@ -96,10 +96,7 @@ function openUnarchiveTransactionModal(transactionId) {
     }
     
     // Show modal
-    modal.style.display = 'flex';
-    setTimeout(() => {
-        modal.classList.add('show');
-    }, 10);
+    modal.classList.add('show');
     
     // Focus the unarchive button for accessibility
     if (submitBtn) {
@@ -110,11 +107,8 @@ function openUnarchiveTransactionModal(transactionId) {
 function closeUnarchiveTransactionModal() {
     const modal = document.getElementById('unarchiveTransactionModal');
     modal.classList.remove('show');
-    setTimeout(() => {
-        modal.style.display = 'none';
-        // Clear transaction ID when closing
-        document.getElementById('unarchive_transaction_id').value = '';
-    }, 300);
+    // Clear transaction ID when closing
+    document.getElementById('unarchive_transaction_id').value = '';
 }
 
 function submitUnarchiveTransaction() {
@@ -184,7 +178,7 @@ function submitUnarchiveTransaction() {
 document.addEventListener('keydown', function(event) {
     if (event.key === 'Escape') {
         const modal = document.getElementById('unarchiveTransactionModal');
-        if (modal && modal.style.display !== 'none') {
+        if (modal && modal.classList.contains('show')) {
             closeUnarchiveTransactionModal();
         }
     }
