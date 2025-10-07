@@ -1,0 +1,667 @@
+{% comment %}
+Quick Access Panel Component for Dataroom
+Shows quick access links for recently viewed, newly uploaded, favorites, and archived items
+{% endcomment %}
+
+<!-- Quick Access Panel -->
+ {% load static %}
+ 
+<div class="card shadow-sm" style="border-radius: 12px; border: 1px solid var(--text-light-975);">
+    <div class="card-body p-3">
+        <h6 class="text-l font-weight-bold mb-3" style="color: var(--text-950);">Quick Access</h6>
+        <hr class="my-3" opacity="0.1">
+        <ul class="list-unstyled mb-0">
+            <li class="mb-0">
+                <a href="#" data-filter="recent" class="quick-access-link d-flex align-items-center text-decoration-none p-2 rounded-3">
+                    <div class="d-flex align-items-center justify-content-center me-3" style="width: 24px; height: 24px;">
+                        <img src="{% static 'assets/images/new-icons/clock-circle-green.svg' %}" alt="Recently Viewed" style="width: 20px; height: 20px;">
+                    </div>
+                    <span class="text-s font-weight-regular" style="color: var(--text-950);">Recently Uploaded</span>
+                </a>
+            </li>
+            <li class="mb-0">
+                <a href="#" data-filter="favorites" class="quick-access-link d-flex align-items-center text-decoration-none p-2 rounded-3">
+                    <div class="d-flex align-items-center justify-content-center me-3" style="width: 24px; height: 24px;">
+                        <img src="{% static 'assets/images/new-icons/star.svg' %}" alt="Favorites" style="width: 20px; height: 20px;">
+                    </div>
+                    <span class="text-s font-weight-regular" style="color: var(--text-950);">Favorite</span>
+                </a>
+            </li>
+            <li class="mb-0">
+                <a href="#" data-filter="archived" class="quick-access-link d-flex align-items-center text-decoration-none p-2 rounded-3">
+                    <div class="d-flex align-items-center justify-content-center me-3" style="width: 24px; height: 24px;">
+                        <img src="{% static 'assets/images/new-icons/archive-blue.svg' %}" alt="Archived" style="width: 20px; height: 20px;">
+                    </div>
+                    <span class="text-s font-weight-regular" style="color: var(--text-950);">Archived</span>
+                </a>
+            </li>
+        </ul>
+        <div class="mt-2 ms-1 select-scroll" style="max-height: 480px; overflow-y: auto; overflow-x: hidden;">
+            <ul id="folder-explorer" class="list-unstyled mb-0">
+                <li class="mb-1">
+                    <div class="d-flex align-items-center folder-row">
+                        <button class="btn btn-sm p-0 me-2 toggle-node" data-folder-id="root" aria-label="Toggle Root" title="Toggle">
+                            <i class="bi bi-chevron-right text-secondary"></i>
+                        </button>
+                        <a href="#" class="text-decoration-none text-xs font-weight-semibold text-secondary-950 fw-semibold flex-grow-1 folder-link" data-folder-id="root">Root Directory</a>
+                    </div>
+                    <!-- Children for root (first-level folders rendered server-side) -->
+                    <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="root">
+                        {% for d in documents %}
+                            {% if d.is_folder %}
+                            <li class="mb-1">
+                                <div class="d-flex align-items-center folder-row">
+                                <button class="btn btn-sm p-0 me-2 toggle-node {% if d.active_child_folders_count|default:0 == 0 %}invisible{% endif %}" data-folder-id="{{ d.id }}" aria-label="Toggle" title="Toggle">
+                                        <i class="bi bi-chevron-right text-secondary"></i>
+                                    </button>
+                                    <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
+                                <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="{{ d.id }}" data-children-count="{{ d.active_children_count|default:0 }}">{{ d.document_name }}</a>
+                                </div>
+                                <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="{{ d.id }}"></ul>
+                            </li>
+                            {% endif %}
+                        {% endfor %}
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Quick Access hover effects */
+    .quick-access-link {
+        transition: background 0.2s ease;
+    }
+    
+    .quick-access-link:hover {
+        background-color: var(--text-light-200) !important;
+    }
+    
+    .quick-access-link.active {
+        background-color: var(--primary-5) !important;
+    }
+
+    /* Folder explorer tweaks */
+    #folder-explorer .toggle-node { width: 18px; height: 18px; line-height: 0; background: transparent; border: 0; }
+    #folder-explorer a.folder-link { color: var(--text-950); }
+    #folder-explorer a.folder-link:hover { text-decoration: underline; }
+    #folder-explorer .folder-row { border-radius: 0px; padding: 6px 6px; }
+    #folder-explorer .folder-row.active { background: var(--primary-5); }
+</style>
+
+<script>
+    // Quick Access Filter Functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        const links = document.querySelectorAll('.quick-access-link');
+        const explorer = document.getElementById('folder-explorer');
+        
+        links.forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                // Remove active class from all links
+                links.forEach(l => l.classList.remove('active'));
+                
+                // Add active class to clicked link
+                this.classList.add('active');
+                
+                // Get filter type
+                const filterType = this.getAttribute('data-filter');
+                
+                // Filter documents based on type
+                filterDocuments(filterType);
+            });
+        });
+
+        // -------- Folder Explorer (no full-page reload) --------
+        function parseFolderRowsFromHTML(htmlString) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(htmlString, 'text/html');
+            const rows = Array.from(doc.querySelectorAll('.file-list-table tbody tr'));
+            const folders = [];
+            rows.forEach(tr => {
+                const link = tr.querySelector('a[href^="/dataroom/folders/"]');
+                if (link) {
+                    const href = link.getAttribute('href');
+                    const match = href.match(/\/dataroom\/folders\/([0-9a-fA-F-]+)\//);
+                    const id = match ? match[1] : null;
+                    const name = link.textContent.trim();
+                    const subfolderCountAttr = link.getAttribute('data-subfolder-count');
+                    const childrenCount = subfolderCountAttr ? parseInt(subfolderCountAttr, 10) : 0;
+                    if (id) {
+                        folders.push({ id, name, children_count: childrenCount });
+                    }
+                }
+            });
+            return folders;
+        }
+
+        function updateTableFromHTML(htmlString) {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(htmlString, 'text/html');
+            const newContainer = doc.querySelector('#file-list-container');
+            const currentContainer = document.querySelector('#file-list-container');
+            if (newContainer && currentContainer) {
+                currentContainer.innerHTML = newContainer.innerHTML;
+            } else {
+                const newTbody = doc.querySelector('.file-list-table tbody');
+                const table = document.querySelector('.file-list-table');
+                const currentTbody = table && table.querySelector('tbody');
+                if (newTbody && currentTbody) currentTbody.innerHTML = newTbody.innerHTML;
+            }
+            // Ensure select (checkbox) column is visible for normal folder views
+            setSelectColumnVisible(true);
+            // Ensure actions column is visible for normal folder views
+            setActionsColumnVisible(true);
+
+            // If the folder contains only subfolders (which are hidden in table), show an empty state row
+            try {
+                const table = document.querySelector('.file-list-table');
+                const thead = table ? table.querySelector('thead') : null;
+                const tbody = table ? table.querySelector('tbody') : null;
+                const containerEl = document.querySelector('#file-list-container');
+                if (tbody && containerEl) {
+                    const visibleFileRows = tbody.querySelectorAll('tr:not(.is-folder-row)');
+                    if (visibleFileRows.length === 0) {
+                        // Replace the entire container with the illustrated empty state like other views
+                        containerEl.innerHTML = `
+                            <div class="empty-folder-state d-flex align-items-center justify-content-center w-100" style="min-height: 520px;">
+                                <div class="text-center">
+                                    <img src="/static/assets/images/illustrations/Illustration.svg" alt="No documents" class="mb-5" width="384" height="280">
+                                    <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">No document found</h5>
+                                    <p class="mb-0 headline-xxs font-weight-regular" style="color: var(--text-25);">Drag and drop files anywhere or click "Upload Files" to add them to your dataroom.</p>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        if (thead) thead.style.display = '';
+                    }
+                }
+            } catch (e) {
+                console.warn('Empty-state render failed:', e);
+            }
+            // Re-init handlers and tooltips
+            if (window.reinitializeFileListEventHandlers) {
+                window.reinitializeFileListEventHandlers();
+            }
+            if (window.bootstrap && bootstrap.Tooltip) {
+                document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
+            }
+        }
+
+        async function fetchFolderPage(folderId) {
+            const url = folderId === 'root' ? '/dataroom/' : `/dataroom/folders/${folderId}/`;
+            const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }});
+            return await res.text();
+        }
+
+        async function toggleNode(btn) {
+            const folderId = btn.dataset.folderId;
+            const container = explorer.querySelector(`ul[data-children-of="${folderId}"]`);
+            const icon = btn.querySelector('i');
+            const isCollapsed = container.classList.contains('d-none');
+            if (isCollapsed) {
+                icon.classList.remove('bi-chevron-right', 'bi-chevron-right');
+                icon.classList.add('bi-caret-down-fill', 'bi-chevron-down');
+                if (!container.dataset.loaded) {
+                    const html = await fetchFolderPage(folderId);
+                    const children = parseFolderRowsFromHTML(html);
+                    container.innerHTML = children.map(f => `
+                        <li class="mb-1">
+                            <div class="d-flex align-items-center folder-row">
+                                <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
+                                    <i class="bi bi-chevron-right text-secondary"></i>
+                                </button>
+                                    <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
+                                <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${f.id}">${f.name}</a>
+                            </div>
+                            <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${f.id}"></ul>
+                        </li>`).join('');
+                    container.dataset.loaded = '1';
+                }
+                container.classList.remove('d-none');
+            } else {
+                icon.classList.remove('bi-caret-down-fill', 'bi-chevron-down');
+                icon.classList.add('bi-caret-right-fill', 'bi-chevron-right');
+                container.classList.add('d-none');
+            }
+        }
+
+        // Ensure a folder is expanded and its children loaded
+        async function ensureExpanded(folderId) {
+            const toggleBtn = explorer.querySelector(`.toggle-node[data-folder-id="${folderId}"]`);
+            const container = explorer.querySelector(`ul[data-children-of="${folderId}"]`);
+            if (!toggleBtn || !container) return;
+            if (container.classList.contains('d-none') || !container.dataset.loaded) {
+                await toggleNode(toggleBtn);
+            }
+        }
+
+        // Note: We intentionally expand only the clicked folder's immediate children
+
+        // Auto-expand root with current folder list and highlight it
+        (function initRoot() {
+            const rootBtn = explorer.querySelector('.toggle-node[data-folder-id="root"]');
+            if (rootBtn) {
+                // Reveal pre-rendered first level
+                const container = explorer.querySelector('ul[data-children-of="root"]').classList.remove('d-none');
+                rootBtn.querySelector('i').classList.remove('bi-caret-right-fill', 'bi-chevron-right');
+                rootBtn.querySelector('i').classList.add('bi-caret-down-fill', 'bi-chevron-down');
+                
+                // Check if we're in a specific folder (not root)
+                const currentFolderId = window.currentFolderId;
+                if (currentFolderId) {
+                    // We're in a specific folder, find and highlight it
+                    const folderLink = explorer.querySelector(`a.folder-link[data-folder-id="${currentFolderId}"]`);
+                    if (folderLink) {
+                        const folderRow = folderLink.closest('.folder-row');
+                        if (folderRow) {
+                            folderRow.classList.add('active');
+                        }
+                    }
+                } else {
+                    // We're in root, highlight the root folder row as active
+                    const rootRow = rootBtn.closest('.folder-row');
+                    if (rootRow) {
+                        rootRow.classList.add('active');
+                    }
+                }
+            }
+        })();
+
+        // Function to expand and select a folder in the explorer
+        window.expandAndSelectFolder = async function(folderId, folderName) {
+            
+            // Get the parent folder ID from the current context
+            const parentFolderId = window.currentFolderId || 'root';
+            
+            // If the parent is not root, we need to navigate to it first
+            if (parentFolderId !== 'root') {
+                // First, ensure the root is expanded
+                const rootBtn = explorer.querySelector('.toggle-node[data-folder-id="root"]');
+                if (rootBtn) {
+                    const rootContainer = explorer.querySelector('ul[data-children-of="root"]');
+                    if (rootContainer.classList.contains('d-none')) {
+                        await toggleNode(rootBtn);
+                    }
+                }
+                
+                // Find and expand the parent folder
+                const parentLink = explorer.querySelector(`a.folder-link[data-folder-id="${parentFolderId}"]`);
+                if (parentLink) {
+                    const parentRow = parentLink.closest('.folder-row');
+                    if (parentRow) {
+                        // Clear any existing active states
+                        explorer.querySelectorAll('.folder-row').forEach(r => r.classList.remove('active'));
+                        
+                        // Select the parent folder
+                        parentRow.classList.add('active');
+                        
+                        // Update tracked context to parent
+                        window.currentFolderId = parentFolderId;
+                        
+                        // Load the parent folder content first
+                        const parentHtml = await fetchFolderPage(parentFolderId);
+                        updateTableFromHTML(parentHtml);
+                        
+                        // Expand the parent folder if it's not already expanded
+                        const parentToggle = parentRow.querySelector('.toggle-node');
+                        if (parentToggle) {
+                            const parentContainer = explorer.querySelector(`ul[data-children-of="${parentFolderId}"]`);
+                            if (parentContainer && parentContainer.classList.contains('d-none')) {
+                                await toggleNode(parentToggle);
+                            }
+                        }
+                    }
+                }
+            } else {
+                // For root folder, just ensure root is expanded
+                const rootBtn = explorer.querySelector('.toggle-node[data-folder-id="root"]');
+                if (rootBtn) {
+                    const rootContainer = explorer.querySelector('ul[data-children-of="root"]');
+                    if (rootContainer.classList.contains('d-none')) {
+                        await toggleNode(rootBtn);
+                    }
+                }
+            }
+            
+            // Refresh the parent folder to get the updated folder list
+            const html = await fetchFolderPage(parentFolderId);
+            const children = parseFolderRowsFromHTML(html);
+            
+            // Update the parent container with fresh data
+            const parentContainer = explorer.querySelector(`ul[data-children-of="${parentFolderId}"]`);
+            if (parentContainer) {
+                parentContainer.innerHTML = children.map(f => `
+                    <li class="mb-1">
+                        <div class="d-flex align-items-center folder-row">
+                            <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
+                                <i class="bi bi-chevron-right text-secondary"></i>
+                            </button>
+                            <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
+                            <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${f.id}">${f.name}</a>
+                        </div>
+                        <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${f.id}"></ul>
+                    </li>`).join('');
+                parentContainer.dataset.loaded = '1';
+            }
+            
+            // Look for the folder in the updated tree
+            const folderLink = explorer.querySelector(`a.folder-link[data-folder-id="${folderId}"]`);
+            
+            if (folderLink) {
+                // Clear any existing active states
+                explorer.querySelectorAll('.folder-row').forEach(r => r.classList.remove('active'));
+                
+                // Select the folder
+                const folderRow = folderLink.closest('.folder-row');
+                if (folderRow) {
+                    folderRow.classList.add('active');
+                }
+                
+                // Update tracked context
+                window.currentFolderId = folderId;
+                
+                // Load the folder content
+                const folderHtml = await fetchFolderPage(folderId);
+                updateTableFromHTML(folderHtml);
+                
+            } else {
+                console.warn('Could not find folder in explorer after refresh:', folderId, folderName);
+                // Fallback: just refresh the current view
+                const currentHtml = await fetchFolderPage(window.currentFolderId || 'root');
+                updateTableFromHTML(currentHtml);
+            }
+        };
+
+        explorer.addEventListener('click', async function(e) {
+            const toggle = e.target.closest('.toggle-node');
+            if (toggle) {
+                e.preventDefault();
+                return toggleNode(toggle);
+            }
+            const link = e.target.closest('a.folder-link');
+            if (link) {
+                e.preventDefault();
+                // Clear active state from quick access tabs when a folder is selected
+                document.querySelectorAll('.quick-access-link').forEach(function(a) {
+                    a.classList.remove('active');
+                });
+                // highlight selected row robustly across nested lists
+                explorer.querySelectorAll('.folder-row').forEach(r => r.classList.remove('active'));
+                let row = link.closest('.folder-row');
+                if (!row) {
+                    const parentDiv = link.parentElement;
+                    if (parentDiv && parentDiv.classList.contains('folder-row')) row = parentDiv;
+                }
+                if (row) row.classList.add('active');
+                const folderId = link.dataset.folderId;
+                
+                // Track current folder for upload context
+                window.currentFolderId = folderId === 'root' ? null : folderId;
+                
+                // Auto-expand only this folder's immediate subfolders
+                await ensureExpanded(folderId);
+
+                const html = await fetchFolderPage(folderId);
+                updateTableFromHTML(html);
+            }
+        });
+        
+        let currentListMode = null;
+
+        function filterDocuments(filterType) {
+            currentListMode = filterType;
+            
+            // Clear folder context when switching to filtered views
+            window.currentFolderId = null;
+            // Also clear any folder highlight in the explorer
+            if (typeof explorer !== 'undefined' && explorer) {
+                explorer.querySelectorAll('.folder-row').forEach(function(row) {
+                    row.classList.remove('active');
+                });
+            }
+            
+            if (filterType === 'recent') {
+                // Get recent documents from the page data
+                const recentDocsScript = document.getElementById('recent-documents-data');
+                if (recentDocsScript) {
+                    try {
+                        const recentDocuments = JSON.parse(recentDocsScript.textContent);
+                        updateFileListTable(recentDocuments, filterType);
+                    } catch (e) {
+                        console.error('Failed to parse recent documents:', e);
+                    }
+                }
+            } else if (filterType === 'favorites') {
+                // Load favorites and render in the same table
+                $.get('/dataroom/favorites/?format=json')
+                    .done(function(data) {
+                        const docs = (data && data.favorites) ? data.favorites.map(d => ({
+                            id: d.id,
+                            document_name: d.document_name,
+                            icon_class: d.icon_class,
+                            size: d.size ? formatFileSize(d.size) : '-',
+                            version: d.version || 1,
+                            updated_at: d.last_modified ? formatTimeAgo(d.last_modified) : '-',
+                            document_type: d.document_type || '',
+                            is_favorite: true
+                        })) : [];
+                        updateFileListTable(docs, filterType);
+                    })
+                    .fail(function(error) {
+                        console.error('Favorites fetch failed:', error);
+                    });
+            } else if (filterType === 'archived') {
+                // Load archived documents and render in the same table
+                $.get('/dataroom/archived/?view=flat', { format: 'json' })
+                    .done(function(htmlOrJson) {
+                        // If the endpoint returns a full page (HTML), parse rows; if JSON, map directly
+                        try {
+                            const data = typeof htmlOrJson === 'string' ? null : htmlOrJson;
+                            if (data && data.archived) {
+                                const docs = data.archived.map(d => ({
+                                    id: d.id,
+                                    document_name: d.document_name,
+                                    icon_class: d.icon_class,
+                                    size: d.size ? formatFileSize(d.size) : '-',
+                                    version: d.version || 1,
+                                    updated_at: d.last_modified ? formatTimeAgo(d.last_modified) : '-',
+                                    document_type: d.document_type || ''
+                                }));
+                                updateFileListTable(docs, filterType);
+                            } else {
+                                // Fallback: parse HTML table from archived view
+                                const parser = new DOMParser();
+                                const doc = parser.parseFromString(htmlOrJson, 'text/html');
+                                const rows = Array.from(doc.querySelectorAll('.file-list-table tbody tr'));
+                                const docs = rows.filter(r => !r.querySelector('a[href^="/dataroom/folders/"]')).map(r => ({
+                                    id: r.querySelector('.item-checkbox')?.dataset.id,
+                                    document_name: r.querySelector('.file-name')?.textContent?.trim() || 'Document',
+                                    icon_class: r.querySelector('i[class^="bi "]')?.className.replace('bi ', '') || 'bi-file-earmark',
+                                    size: r.children[2]?.textContent.trim() || '-',
+                                    version: (r.children[3]?.textContent.trim() || '').replace('v','') || 1,
+                                    updated_at: r.children[4]?.textContent.trim() || '-',
+                                    document_type: r.querySelector('.file-sub')?.textContent?.trim() || ''
+                                }));
+                                updateFileListTable(docs, filterType);
+                            }
+                        } catch (e) {
+                            console.error('Archived parse failed:', e);
+                        }
+                    })
+                    .fail(function(error) {
+                        console.error('Archived fetch failed:', error);
+                    });
+            } else {
+                // Other filters placeholder
+                $.get(`/dataroom/filter/${filterType}/`)
+                    .done(function(data) {
+                        updateFileListTable(data.documents, filterType);
+                    })
+                    .fail(function(error) {
+                        console.error('Filter failed:', error);
+                    });
+            }
+        }
+        
+        function updateFileListTable(documents, filterType) {
+            const tableBody = $('.file-list-table tbody');
+            tableBody.empty();
+            // Hide the header checkbox column for list modes (recent/favorites/archived)
+            setSelectColumnVisible(false);
+            // Hide the actions column for recent mode
+            if (filterType === 'recent') {
+                setActionsColumnVisible(false);
+            } else {
+                setActionsColumnVisible(true);
+            }
+            
+            if (documents && documents.length > 0) {
+                documents.forEach(doc => {
+                    const row = createFileListRow(doc, filterType);
+                    tableBody.append(row);
+                });
+                // Re-init handlers and tooltips after DOM update
+                if (window.reinitializeFileListEventHandlers) {
+                    window.reinitializeFileListEventHandlers();
+                }
+                
+                // Clean up existing tooltips before creating new ones
+                document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+                    const tooltip = bootstrap.Tooltip.getInstance(el);
+                    if (tooltip) {
+                        tooltip.dispose();
+                    }
+                });
+                
+                // Initialize new tooltips
+                if (window.bootstrap && bootstrap.Tooltip) {
+                    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
+                }
+            } else {
+                // Show empty state
+                tableBody.append(`
+                    <tr>
+                        <td colspan="6" class="text-center py-5">
+                            <div class="text-muted">
+                                <i class="bi bi-inbox display-4 d-block mb-3"></i>
+                                <p class="mb-0">No ${filterType} documents found</p>
+                            </div>
+                        </td>
+                    </tr>
+                `);
+            }
+        }
+
+        // Helper: show/hide the select-all checkbox header column
+        function setSelectColumnVisible(visible) {
+            const headerFirstTh = document.querySelector('.file-list-table thead th:first-child');
+            if (headerFirstTh) {
+                headerFirstTh.style.display = visible ? '' : 'none';
+            }
+        }
+
+        // Helper: show/hide the actions header column
+        function setActionsColumnVisible(visible) {
+            const actionsTh = document.querySelector('.file-list-table thead th:last-child');
+            if (actionsTh) {
+                actionsTh.style.display = visible ? '' : 'none';
+            }
+        }
+
+        // Helper function to format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        // Helper function to format time ago
+        function formatTimeAgo(dateStr) {
+            const date = new Date(dateStr);
+            const now = new Date();
+            const diffInSeconds = Math.floor((now - date) / 1000);
+            
+            if (diffInSeconds < 60) {
+                return 'just now';
+            } else if (diffInSeconds < 3600) {
+                const minutes = Math.floor(diffInSeconds / 60);
+                return `${minutes} minute${minutes > 1 ? 's' : ''} ago`;
+            } else if (diffInSeconds < 86400) {
+                const hours = Math.floor(diffInSeconds / 3600);
+                return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+            } else if (diffInSeconds < 2592000) {
+                const days = Math.floor(diffInSeconds / 86400);
+                return `${days} day${days > 1 ? 's' : ''} ago`;
+            } else if (diffInSeconds < 31536000) {
+                const months = Math.floor(diffInSeconds / 2592000);
+                return `${months} month${months > 1 ? 's' : ''} ago`;
+            } else {
+                const years = Math.floor(diffInSeconds / 31536000);
+                return `${years} year${years > 1 ? 's' : ''} ago`;
+            }
+        }
+        
+            function createFileListRow(doc, mode) {
+                const id = doc.id;
+                const name = doc.document_name || doc.name || 'Unnamed Document';
+                const type = doc.document_type || doc.file_type || doc.type || 'Unknown';
+                const size = doc.size || doc.file_size || '-';
+                const version = doc.version || 1;
+                const modified = doc.updated_at || doc.modified || '-';
+                const iconClass = doc.icon_class || 'bi-file-earmark';
+                const isFavorite = !!doc.is_favorite;
+
+                // Build actions per mode
+                let actionsHtml = '';
+                if (mode === 'recent') {
+                    actionsHtml = '';
+                } else if (mode === 'archived') {
+                    actionsHtml = `
+                        <button onclick="showUnarchiveConfirmation('${id}')" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" style="width:34px;height:34px;border-radius:8px;background:var(--success-25);" data-bs-toggle="tooltip" title="Unarchive">
+                            <img src="/static/assets/images/new-icons/archive-blue.svg" alt="Unarchive" style="width:18px;height:18px;">
+                        </button>`;
+                } else {
+                    actionsHtml = `
+                        <button onclick="showVersionHistory('${id}')" class="btn btn-light d-flex align-items-center justify-content-center" style="width:34px;height:34px;border-radius:8px;background:var(--text-light-600);" data-bs-toggle="tooltip" title="View version history">
+                            <img src="/static/assets/images/new-icons/clock-circle-dark.svg" alt="View version history" style="width:18px;height:18px;">
+                        </button>
+                        <button onclick="window.open('/dataroom/document/${id}/preview/', '_blank')" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" style="width:34px;height:34px;border-radius:8px;background:var(--text-light-600);" data-bs-toggle="tooltip" title="Open in new page">
+                            <img src="/static/assets/images/new-icons/link.svg" alt="Open" style="width:18px;height:18px;">
+                        </button>
+                        <button onclick="toggleFavorite('${id}')" class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn" style="width:34px;height:34px;border-radius:8px;background:var(--text-light-600);" data-document-id="${id}" data-bs-toggle="tooltip" title="${isFavorite ? 'Remove from favorites' : 'Add to favorites'}">
+                            <img src="${isFavorite ? '/static/assets/images/new-icons/star-filled.svg' : '/static/assets/images/new-icons/star-black.svg'}" alt="Favorite" style="width:18px;height:18px;">
+                        </button>`;
+                }
+
+                return `
+                <tr data-document-id="${id}" ondblclick="window.open('/dataroom/document/${id}/preview/', '_blank')" style="cursor:pointer;">
+                    <td class="ps-4">
+                        <div class="d-flex align-items-center">
+                            <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
+                                <i class="bi ${iconClass}" style="font-size:16px;"></i>
+                            </div>
+                            <div class="ms-2 flex-grow-1 file-name-wrap">
+                                <span class="text-s font-weight-semibold text-secondary-950 file-name truncate" style="max-width: 400px;">${name}</span>
+                                <div class="text-xs font-weight-regular text-secondary-500 file-sub">${type}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="text-muted">${size}</span></td>
+                    <td>${version ? `<span class=\"badge text-xs font-weight-regular px-3 py-0\" style=\"border-radius:16px; background: var(--success-25); color: var(--success-800);\">v${version}</span>` : '<span class="text-muted">-</span>'}</td>
+                    <td><span class="text-muted">${modified}</span></td>
+                    <td class="pe-4">
+                        <div class="btn-group">${actionsHtml}</div>
+                    </td>
+                </tr>`;
+            }
+
+            // Unarchive helper
+            // Use the existing unarchive functionality from archived-files.js
+            // The showUnarchiveConfirmation function is already available globally
+    });
+</script>

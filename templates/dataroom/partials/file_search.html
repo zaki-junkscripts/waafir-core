@@ -1,20 +1,3 @@
-<!-- File Search Input -->
-<div class="px-4 py-3 border-bottom">
-    <div class="input-group">
-        <span class="input-group-text border-0 bg-light ps-3">
-            <i class="bi bi-search text-muted"></i>
-        </span>
-        <input type="text" 
-               class="form-control border-0 bg-light ps-2 file-search"
-               placeholder="Search files and folders..."
-               data-search-target=".file-list-table"
-               data-search-recursive="true">
-        <button class="btn btn-light border-0 d-none clear-search" type="button">
-            <i class="bi bi-x-lg"></i>
-        </button>
-    </div>
-</div>
-
 <!-- Add search script -->
 <script>
 (function() {
@@ -116,22 +99,20 @@
                                                 </td>
                                                 <td class="ps-4">
                                                     <div class="d-flex align-items-center">
-                                                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; min-width: 40px;">
-                                                            <i class="bi ${item.icon_class}" style="font-size: 18px;"></i>
+                                                        <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
+                                                            <i class="bi ${item.icon_class}" style="font-size: 16px;"></i>
                                                         </div>
                                                         ${item.is_folder ? `
-                                                            <a href="/dataroom/folders/${item.id}/" class="text-decoration-none ms-3">
+                                                            <a href="#" onclick=\"if(window.expandAndSelectFolder){ window.expandAndSelectFolder('${item.id}', '${item.name?.replace(/'/g, "\\'") || ''}'); } return false;\" class="text-decoration-none ms-2 flex-grow-1 file-name-wrap">
                                                                 <div>
-                                                                    <span class="fw-medium text-dark">${item.name}</span>
-                                                                    <div class="small text-muted">${item.children_count || 0} item${item.children_count !== 1 ? 's' : ''}</div>
-                                                                    ${item.parent_path && item.parent_path !== 'Root' ? `<div class="small" style="font-size: 0.75rem;"><i class="bi bi-folder me-1 text-primary"></i><a href="${item.parent_folder_id ? '/dataroom/folders/' + item.parent_folder_id + '/' : '/dataroom/'}" class="text-decoration-none text-primary folder-path-link" title="Click to go to folder: ${item.parent_path}" style="font-weight: 500; transition: all 0.2s ease;" onmouseover="this.style.textDecoration='underline'; this.style.color='#0d6efd';" onmouseout="this.style.textDecoration='none'; this.style.color='#0d6efd';">${item.parent_path}</a></div>` : ''}
+                                                                    <span class="text-s font-weight-semibold text-secondary-950 file-name">${item.name}</span>
+                                                                    <div class="text-xs font-weight-regular text-secondary-500 file-sub">${item.children_count || 0} item${item.children_count !== 1 ? 's' : ''}</div>
                                                                 </div>
                                                             </a>
                                                         ` : `
-                                                            <div class="ms-3">
-                                                                <span class="fw-medium text-dark">${item.name}</span>
-                                                                <div class="small text-muted">${item.type}</div>
-                                                                ${item.parent_path && item.parent_path !== 'Root' ? `<div class="small text-muted" style="font-size: 0.75rem;"><i class="bi bi-folder me-1"></i><a href="${item.parent_folder_id ? '/dataroom/folders/' + item.parent_folder_id + '/' : '/dataroom/'}" class="text-decoration-none text-muted folder-path-link" title="Go to folder: ${item.parent_path}" style="border-bottom: 1px dotted transparent; transition: border-color 0.2s;" onmouseover="this.style.borderBottomColor='#6c757d'" onmouseout="this.style.borderBottomColor='transparent'">${item.parent_path}</a></div>` : ''}
+                                                            <div class="ms-2 flex-grow-1 file-name-wrap">
+                                                                <span class="text-s font-weight-semibold text-secondary-950 file-name" style="max-width: 400px;">${item.name}</span>
+                                                                <div class="text-xs font-weight-regular text-secondary-500 file-sub">${item.type || ''}</div>
                                                             </div>
                                                         `}
                                                     </div>
@@ -140,56 +121,30 @@
                                                     <span class="text-muted">${formatFileSize(item.size)}</span>
                                                 </td>
                                                 <td>
-                                                    ${!item.is_folder ? (item.version ? `<span class="badge bg-primary">v${item.version}</span>` : '<span class="text-muted">-</span>') : '<span class="text-muted">-</span>'}
+                                                    ${!item.is_folder ? (item.version ? `<span class=\"badge text-xs font-weight-regular px-3 py-0\" style=\"border-radius: 16px; background: var(--success-25); color: var(--success-800);\">v${item.version}</span>` : '<span class="text-muted">-</span>') : '<span class="text-muted">-</span>'}
                                                 </td>
                                                 <td>
                                                     <span class="text-muted" title="${item.last_modified}">
                                                         ${formatTimeSince(item.last_modified)}
                                                     </span>
                                                 </td>
-                                                <td class="text-end pe-4">
+                                                <td class="pe-4">
                                                     <div class="btn-group">
                                                         ${!item.is_folder ? `
-                                                            <button onclick="showVersionHistory('${item.id}')" 
-                                                                    class="btn btn-light d-flex align-items-center justify-content-center" 
-                                                                    style="width: 32px; height: 32px;"
-                                                                    data-bs-toggle="tooltip" 
-                                                                    title="View version history">
-                                                                <i class="bi bi-clock-history" style="font-size: 14px;"></i>
+                                                            <button onclick=\"showVersionHistory('${item.id}')\" 
+                                                                    class=\"btn btn-light d-flex align-items-center justify-content-center\" 
+                                                                    style=\"width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);\"
+                                                                    data-bs-toggle=\"tooltip\" 
+                                                                    title=\"View version history\">
+                                                                <img src=\"/static/assets/images/new-icons/clock-circle-dark.svg\" alt=\"View version history\" style=\"width: 18px; height: 18px;\">
                                                             </button>
-                                                            <button onclick="window.open('/dataroom/document/${item.id}/preview/', '_blank')"
-                                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                                                    style="width: 32px; height: 32px;"
-                                                                    data-bs-toggle="tooltip"
-                                                                    title="Open in new page">
-                                                                <i class="bi bi-box-arrow-up-right" style="font-size: 14px;"></i>
-                                                            </button>
-                                                            <button onclick="toggleFavorite('${item.id}')" 
-                                                                    class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
-                                                                    style="width: 32px; height: 32px;"
-                                                                    data-document-id="${item.id}"
-                                                                    data-bs-toggle="tooltip" 
-                                                                    title="${item.is_favorite ? 'Remove from favorites' : 'Add to favorites'}">
-                                                                <i class="bi ${item.is_favorite ? 'bi-star-fill text-warning' : 'bi-star'}" style="font-size: 14px;"></i>
-                                                            </button>
-                                                        ` : ''}
-                                                        
-                                                        ${item.can_edit ? `
-                                                            <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                                                    style="width: 32px; height: 32px;"
-                                                                    onclick="showRenameModal('${item.id}', '${item.name}')"
-                                                                    data-bs-toggle="tooltip" 
-                                                                    title="Rename">
-                                                                <i class="bi bi-pencil" style="font-size: 14px;"></i>
-                                                            </button>
-                                                            <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center delete-trigger"
-                                                                    style="width: 32px; height: 32px;"
-                                                                    data-item-id="${item.id}" 
-                                                                    data-bs-toggle="tooltip" 
-                                                                    title="Archive">
-                                                                <i class="bi bi-trash text-danger" style="font-size: 14px;"></i>
-                                                            </button>
-                                                        ` : ''}
+                                                            <button onclick=\"window.open('/dataroom/document/${item.id}/preview/', '_blank')\"
+                                                                    class=\"btn btn-light ms-1 d-flex align-items-center justify-content-center\"
+                                                                    style=\"width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);\"
+                                                                    data-bs-toggle=\"tooltip\"
+                                                                    title=\"Open in new page\">
+                                                                <img src=\"/static/assets/images/new-icons/link.svg\" alt=\"Open\" style=\"width: 18px; height: 18px;\">
+                                                            </button>` : ''}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -203,7 +158,7 @@
                                     $tbody.append(`
                                         <tr class="empty-state">
                                             <td colspan="6" class="text-center py-5">
-                                                <div class="text-muted">
+                                                <div class="text-muted text-secondary-950 text-s font-weight-semibold">
                                                     <i class="bi bi-search display-4 d-block mb-3"></i>
                                                     <p class="mb-0">No files found matching "${searchText}"</p>
                                                     <small class="text-muted">Try a different search term</small>

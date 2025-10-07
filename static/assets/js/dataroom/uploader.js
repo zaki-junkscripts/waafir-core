@@ -2,6 +2,7 @@
 let selectedFiles = new Map();
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB (configurable)
 let uploadSource = 'direct'; // 'direct' or 'dragdrop'
+let lastCreatedFolder = null; // Track the last created folder for auto-selection
 
 // Global drag state
 let dragCounter = 0; // Track drag enter/leave events
@@ -57,7 +58,7 @@ function checkFileSizeLimits() {
     
     if (selectedFiles.size === 0) {
         $('#size-error-message').addClass('d-none');
-        $('#start-upload').prop('disabled', true);
+        updateUploadButton(false);
         return false;
     }
     
@@ -69,13 +70,31 @@ function checkFileSizeLimits() {
     
     if (hasErrors) {
         $('#size-error-message').removeClass('d-none');
-        $('#start-upload').prop('disabled', true);
+        updateUploadButton(false);
     } else {
         $('#size-error-message').addClass('d-none');
-        $('#start-upload').prop('disabled', false);
+        updateUploadButton(true);
     }
     
     return !hasErrors;
+}
+
+// Update upload button state
+function updateUploadButton(enabled) {
+    const container = $('#upload-button-container');
+    if (enabled) {
+        container.html(`
+            <button type="button" class="text-xl form-button d-block w-100 border-0 primary-form-button" id="start-upload">
+                <span style="color: var(--text-light-25);">Upload</span>
+            </button>
+        `);
+    } else {
+        container.html(`
+            <button type="button" class="disabled--form-button d-block w-100 border-0 disabled-form-button" disabled>
+                <span class="text-xl" style="color: var(--text-light-25);">Upload</span>
+            </button>
+        `);
+    }
 }
 
 // File preview update function
@@ -94,18 +113,20 @@ function updateFilePreview() {
             const sizeWarning = isValidSize ? '' : ' (exceeds limit)';
             
             filesList.append(`
-                <div class="selected-file-item p-2 border rounded mb-2 ${!isValidSize ? 'border-danger' : ''}">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div class="d-flex align-items-center flex-grow-1 me-3">
-                            <i class="bi ${getFileIcon(file)} me-2 ${!isValidSize ? 'text-danger' : ''}"></i>
-                            <div class="text-truncate">
-                                <div class="text-truncate">${file.webkitRelativePath || file.name}</div>
-                                <small class="${sizeClass}">${formatFileSize(file.size)}${sizeWarning}</small>
+                <div class="mb-2 ${!isValidSize ? 'border-danger' : ''}" style="border-radius: 12px; border: 1px solid var(--text-light-975);">
+                    <div class="p-3">
+                        <div class="d-flex align-items-center">
+                            <div class="d-flex align-items-center justify-content-center me-3" style="width: 36px; height: 36px; background: var(--success-25); border-radius: 8px;">
+                                <i class="bi ${getFileIcon(file)}" style="color: var(--primary-850); font-size: 16px;"></i>
                             </div>
+                            <div class="flex-grow-1">
+                                <div class="text-s font-weight-semibold text-secondary-950 mb-1">${file.webkitRelativePath || file.name}</div>
+                                <div class="text-xs font-weight-regular text-secondary-500">${formatFileSize(file.size)}${sizeWarning}</div>
+                            </div>
+                            <button type="button" class="btn btn-link p-0 remove-file" data-file-id="${id}" style="color: var(--text-950);">
+                                <img src="/static/assets/images/new-icons/x.svg" alt="delete">
+                            </button>
                         </div>
-                        <button type="button" class="btn btn-light btn-sm remove-file" data-file-id="${id}">
-                            <i class="bi bi-x"></i>
-                        </button>
                     </div>
                 </div>
             `);
@@ -118,7 +139,7 @@ function updateFilePreview() {
     } else {
         filePreview.addClass('d-none');
         uploadOptions.removeClass('d-none');
-        $('#start-upload').prop('disabled', true);
+        updateUploadButton(false);
         uploadModalTitle.text('Upload Files');
     }
 }
@@ -215,6 +236,7 @@ function uploadMultipleFolders(folderNames, allFiles) {
     
     // Show initial progress
     $('#upload-progress-container').removeClass('d-none');
+    pinProgressContainer(true);
     $('#upload-progress-list').empty();
     
     // Function to handle completion of all folders
@@ -237,7 +259,14 @@ function uploadMultipleFolders(folderNames, allFiles) {
         setTimeout(() => {
             $('#upload-progress-container').addClass('d-none');
             $('#upload-progress-list').empty();
+            pinProgressContainer(false);
         }, 1000);
+        
+        // Auto-expand and select the last created folder
+        if (lastCreatedFolder && typeof window.expandAndSelectFolder === 'function') {
+            window.expandAndSelectFolder(lastCreatedFolder.id, lastCreatedFolder.name);
+            lastCreatedFolder = null; // Clear after use
+        }
         
         // Update storage and refresh document list
         if (typeof window.updateStorageConfig === 'function') {
@@ -260,16 +289,16 @@ function uploadMultipleFolders(folderNames, allFiles) {
         // Add progress indicator for this folder
         const filesList = folderFiles.map(file => `<li class="small text-muted">${file.webkitRelativePath || file.name}</li>`).join('');
         $('#upload-progress-list').append(`
-            <div class="upload-progress-item mb-3" id="folder-${index}">
+            <div class="upload-progress-item mb-3 text-s font-weight-regular text-secondary-950" id="folder-${index}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <small class="text-truncate">Creating folder: ${folderName}</small>
                     <small class="progress-percentage">...</small>
                 </div>
-                <div class="progress" style="height: 4px;">
-                    <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%"></div>
+                <div class="progress" style="height: 8px; background-color: var(--primary-25);">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 100%; background-color: var(--primary-850);"></div>
                 </div>
                 <div class="mt-1">
-                    <small class="text-muted">Files (${folderFiles.length}):</small>
+                    <small class="text-s font-weight-regular text-secondary-950">Files (${folderFiles.length}):</small>
                     <ul class="mb-0 ps-3">
                         ${filesList}
                     </ul>
@@ -300,15 +329,18 @@ function createTopLevelFolderWithCallback(folderName, files, onComplete) {
     
     let parentFolderId = null;
     
-    // Get the current URL to detect the current folder
-    const pathname = window.location.pathname;
-    
-    // Extract folder ID from URL pattern: /dataroom/folders/{id}/
-    const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
-    const folderIdMatch = pathname.match(folderIdRegex);
-    
-    if (folderIdMatch && folderIdMatch[1]) {
-        parentFolderId = folderIdMatch[1];
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+        parentFolderId = window.currentFolderId;
+    } else {
+        // Fallback to URL detection for direct folder navigation
+        const pathname = window.location.pathname;
+        const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
+        const folderIdMatch = pathname.match(folderIdRegex);
+        
+        if (folderIdMatch && folderIdMatch[1]) {
+            parentFolderId = folderIdMatch[1];
+        }
     } 
     
     // Prepare data for folder creation
@@ -338,6 +370,13 @@ function createTopLevelFolderWithCallback(folderName, files, onComplete) {
         success: function(response) {
             
             if (response.status === 'success' && response.folder?.id) {
+                
+                // Store folder info for auto-selection after upload completes
+                lastCreatedFolder = {
+                    id: response.folder.id,
+                    name: folderName
+                };
+                
                 uploadFilesToFolderWithCallback(files, response.folder.id, folderName, onComplete);
             } else {
                 handleFolderCreationFailure("Failed to create folder: " + (response.message || "Unknown error"));
@@ -354,19 +393,23 @@ function createTopLevelFolder(folderName, files) {
     
     let parentFolderId = null;
     
-    // Get the current URL to detect the current folder
-    const pathname = window.location.pathname;
-    
-    // Extract folder ID from URL pattern: /dataroom/folders/{id}/
-    const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
-    const folderIdMatch = pathname.match(folderIdRegex);
-    
-    if (folderIdMatch && folderIdMatch[1]) {
-        parentFolderId = folderIdMatch[1];
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+        parentFolderId = window.currentFolderId;
+    } else {
+        // Fallback to URL detection for direct folder navigation
+        const pathname = window.location.pathname;
+        const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
+        const folderIdMatch = pathname.match(folderIdRegex);
+        
+        if (folderIdMatch && folderIdMatch[1]) {
+            parentFolderId = folderIdMatch[1];
+        }
     } 
     
     // Show upload progress
     $('#upload-progress-container').removeClass('d-none');
+    pinProgressContainer(true);
     $('#upload-progress-list').empty();
     $('#upload-progress-list').append(`
         <div class="upload-progress-item mb-3">
@@ -400,6 +443,7 @@ function createTopLevelFolder(folderName, files) {
         // Hide progress indicators
         $('#upload-progress-container').addClass('d-none');
         $('#upload-progress-list').empty();
+        pinProgressContainer(false);
     }
 
     // Create the folder
@@ -413,6 +457,13 @@ function createTopLevelFolder(folderName, files) {
         success: function(response) {
             
             if (response.status === 'success' && response.folder?.id) {
+                
+                // Store folder info for auto-selection after upload completes
+                lastCreatedFolder = {
+                    id: response.folder.id,
+                    name: folderName
+                };
+                
                 uploadFilesToFolder(files, response.folder.id, folderName);
             } else {
                 const errorMessage = "Failed to create folder: " + (response.message || "Unknown error");
@@ -480,10 +531,21 @@ function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete
     formData.append('preserve_structure', 'true');
     
     // Get the original parent folder ID where we started from
-    const originalPathname = window.location.pathname;
-    const originalFolderIdMatch = originalPathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\/?/);
-    if (originalFolderIdMatch && originalFolderIdMatch[1]) {
-        const originalParentId = originalFolderIdMatch[1];
+    let originalParentId = null;
+    
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+        originalParentId = window.currentFolderId;
+    } else {
+        // Fallback to URL detection for direct folder navigation
+        const originalPathname = window.location.pathname;
+        const originalFolderIdMatch = originalPathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\/?/);
+        if (originalFolderIdMatch && originalFolderIdMatch[1]) {
+            originalParentId = originalFolderIdMatch[1];
+        }
+    }
+    
+    if (originalParentId) {
         formData.append('original_parent_id', originalParentId);
     }
 
@@ -523,14 +585,14 @@ function uploadFilesToFolder(files, folderId, folderName) {
         const progressId = 'progress-' + Math.random().toString(36).substr(2, 9);
         const displayPath = file.webkitRelativePath || file.name;
         
-        $('#upload-progress-list').append(`
-            <div class="upload-progress-item mb-3" id="${progressId}">
+        $("#upload-progress-list").append(`
+            <div class="upload-progress-item mb-3 text-s font-weight-regular text-secondary-950" id="${progressId}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <small class="text-truncate">${displayPath}</small>
                     <small class="progress-percentage">0%</small>
                 </div>
-                <div class="progress" style="height: 4px;">
-                    <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                 <div class="progress" style="height: 8px; background-color: var(--primary-25);">
+                    <div class="progress-bar" role="progressbar" style="width: 0%; background-color: var(--primary-850);"></div>
                 </div>
             </div>
         `);
@@ -588,10 +650,21 @@ function uploadFilesToFolder(files, folderId, folderName) {
     formData.append('preserve_structure', 'true');
     
     // Get the original parent folder ID where we started from
-    const originalPathname = window.location.pathname;
-    const originalFolderIdMatch = originalPathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\/?/);
-    if (originalFolderIdMatch && originalFolderIdMatch[1]) {
-        const originalParentId = originalFolderIdMatch[1];
+    let originalParentId = null;
+    
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+        originalParentId = window.currentFolderId;
+    } else {
+        // Fallback to URL detection for direct folder navigation
+        const originalPathname = window.location.pathname;
+        const originalFolderIdMatch = originalPathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\/?/);
+        if (originalFolderIdMatch && originalFolderIdMatch[1]) {
+            originalParentId = originalFolderIdMatch[1];
+        }
+    }
+    
+    if (originalParentId) {
         formData.append('original_parent_id', originalParentId);
     }
 
@@ -641,6 +714,7 @@ function uploadFilesToFolder(files, folderId, folderName) {
             setTimeout(() => {
                 $('#upload-progress-container').addClass('d-none');
                 $('#upload-progress-list').empty();
+                pinProgressContainer(false);
             }, 1000);
             
             // Update storage information in header
@@ -651,8 +725,18 @@ function uploadFilesToFolder(files, folderId, folderName) {
             // Trigger storage update event
             $(document).trigger('storageUpdated');
             
-            // Refresh document list
-            refreshDocumentList();
+            // Auto-expand and select the last created folder
+            if (lastCreatedFolder && typeof window.expandAndSelectFolder === 'function') {
+                window.expandAndSelectFolder(lastCreatedFolder.id, lastCreatedFolder.name);
+                lastCreatedFolder = null; // Clear after use
+            }
+            
+            // Refresh document list (full file-list container to toggle empty state correctly)
+            if (typeof window.loadDocuments === 'function') {
+                window.loadDocuments();
+            } else {
+                refreshDocumentList();
+            }
         },
         error: function(xhr, status, errorThrown) {
             try {
@@ -668,6 +752,7 @@ function uploadFilesToFolder(files, folderId, folderName) {
             // Hide progress container
             $('#upload-progress-container').addClass('d-none');
             $('#upload-progress-list').empty();
+            pinProgressContainer(false);
         }
     });
 }
@@ -687,20 +772,33 @@ function uploadFilesDirectly(files) {
         }
     });
 
-    // Get current folder ID from URL - using consistent approach
-    const pathname = window.location.pathname;
+    // Get current folder ID from tracked context or URL
+    let parentFolderId = null;
     
-    // Use consistent regex pattern for folder ID detection
-    const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
-    const folderIdMatch = pathname.match(folderIdRegex);
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+        parentFolderId = window.currentFolderId;
+    } else {
+        // Fallback to URL detection for direct folder navigation
+        const pathname = window.location.pathname;
+        const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
+        const folderIdMatch = pathname.match(folderIdRegex);
+        
+        if (folderIdMatch && folderIdMatch[1]) {
+            parentFolderId = folderIdMatch[1];
+        }
+    }
     
-    if (folderIdMatch && folderIdMatch[1]) {
-        const parentFolderId = folderIdMatch[1];
+    // Append folder ID if we have one
+    if (parentFolderId) {
         formData.append('parent_folder_id', parentFolderId);
+    } else {
+        console.log('Uploading to root folder');
     } 
 
     // Show upload progress container
     $('#upload-progress-container').removeClass('d-none');
+    pinProgressContainer(true);
     $('#upload-progress-list').empty();
 
     // Create progress items
@@ -709,13 +807,13 @@ function uploadFilesDirectly(files) {
         const displayPath = file.webkitRelativePath || file.name;
         
         $('#upload-progress-list').append(`
-            <div class="upload-progress-item mb-3" id="${progressId}">
+            <div class="upload-progress-item mb-3 text-s font-weight-regular text-secondary-950" id="${progressId}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <small class="text-truncate">${displayPath}</small>
                     <small class="progress-percentage">0%</small>
                 </div>
-                <div class="progress" style="height: 4px;">
-                    <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+                <div class="progress" style="height: 8px; background-color: var(--primary-25);">
+                    <div class="progress-bar" role="progressbar" style="width: 0%; background-color: var(--primary-850);"></div>
                 </div>
             </div>
         `);
@@ -760,6 +858,7 @@ function uploadFilesDirectly(files) {
                 // Hide progress indicators
                 $('#upload-progress-container').addClass('d-none');
                 $('#upload-progress-list').empty();
+                pinProgressContainer(false);
                 
                 // Update storage information in header
                 if (typeof window.updateStorageConfig === 'function') {
@@ -770,8 +869,7 @@ function uploadFilesDirectly(files) {
                 $(document).trigger('uploadComplete');
                 $(document).trigger('storageUpdated');
                 
-                // Reload documents without page refresh
-                
+                // Reload documents without page refresh (support empty state swaps)
                 if (typeof window.loadDocuments === 'function') {
                     window.loadDocuments();
                 } else if (typeof loadDocuments === 'function') {
@@ -790,6 +888,7 @@ function uploadFilesDirectly(files) {
                 showNotification(errorMessage, 'error');
                 $('#upload-progress-container').addClass('d-none');
                 $('#upload-progress-list').empty();
+                pinProgressContainer(false);
             }
         },
         error: function(xhr, status, error) {
@@ -821,6 +920,7 @@ function uploadFilesDirectly(files) {
             showNotification(errorMessage, 'error');
             $('#upload-progress-container').addClass('d-none');
             $('#upload-progress-list').empty();
+            pinProgressContainer(false);
         }
     });
 }
@@ -830,19 +930,24 @@ function uploadFilesDirectly(files) {
 // Function to refresh document list when loadDocuments isn't available
 function refreshDocumentList() {
     
-    // Get the current folder ID from URL
-    const pathname = window.location.pathname;
+    // Get the current folder ID from tracked context or URL
     let requestUrl;
     
-    // Check if we're in a folder view
-    const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
-    if (folderIdMatch && folderIdMatch[1]) {
-        // We're in a specific folder
-        const folderId = folderIdMatch[1];
-        requestUrl = `/dataroom/folders/${folderId}/`;
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+        requestUrl = `/dataroom/folders/${window.currentFolderId}/`;
     } else {
-        // We're at dataroom root
-        requestUrl = `/dataroom/`;
+        // Fallback to URL detection for direct folder navigation
+        const pathname = window.location.pathname;
+        const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
+        if (folderIdMatch && folderIdMatch[1]) {
+            // We're in a specific folder
+            const folderId = folderIdMatch[1];
+            requestUrl = `/dataroom/folders/${folderId}/`;
+        } else {
+            // We're at dataroom root
+            requestUrl = `/dataroom/`;
+        }
     }
     
     // Fetch the updated document list
@@ -850,34 +955,42 @@ function refreshDocumentList() {
         url: requestUrl,
         method: "GET",
         success: function(html) {
-            
-            // Parse the HTML response
+            // Replace the whole file-list container so empty state toggles correctly
             const parser = new DOMParser();
             const doc = parser.parseFromString(html, 'text/html');
+            const newContainer = doc.querySelector('#file-list-container');
+            const currentContainer = document.querySelector('#file-list-container');
+            if (newContainer && currentContainer) {
+                currentContainer.innerHTML = newContainer.innerHTML;
+            } else {
+                // Fallback to tbody replacement
+                const newTbody = $(doc).find('tbody').html();
+                if (newTbody) $('tbody').html(newTbody);
+            }
             
-            // Extract the document table contents
-            const newTbody = $(doc).find('tbody').html();
-            
-            if (newTbody) {
-                // Replace the current table with the new one
-                $('tbody').html(newTbody);
-                
-                // Reinitialize tooltips and any other required components
-                if (typeof $ !== 'undefined' && typeof $.fn.tooltip !== 'undefined') {
-                    $('[data-bs-toggle="tooltip"]').tooltip();
-                }
-                
-                // Call file-list.js reinitialization if available
-                if (typeof window.reinitializeFileListEventHandlers === 'function') {
-                    window.reinitializeFileListEventHandlers();
-                }
-                
+            // Reinitialize tooltips and any other required components
+            if (typeof $ !== 'undefined' && typeof $.fn.tooltip !== 'undefined') {
+                $('[data-bs-toggle="tooltip"]').tooltip();
+            }
+            if (typeof window.reinitializeFileListEventHandlers === 'function') {
+                window.reinitializeFileListEventHandlers();
             }
         },
         error: function(xhr, status, error) {
             console.error("[DEBUG] Failed to refresh document list:", error);
         }
     });
+}
+
+// Pin progress container to top-right without changing logic
+function pinProgressContainer(pin) {
+    const el = document.getElementById('upload-progress-container');
+    if (!el) return;
+    if (pin) {
+        el.classList.add('upload-progress-floating');
+    } else {
+        el.classList.remove('upload-progress-floating');
+    }
 }
 
 // Initialize file uploader
@@ -1182,9 +1295,9 @@ function initializeUploader() {
             // Add global drag overlay/indication
             if (!$('#global-drag-overlay').length) {
                 $('body').append(`
-                    <div id="global-drag-overlay" class="global-drag-overlay">
-                        <div class="global-drag-overlay-message">
-                            <i class="bi bi-cloud-upload-fill"></i>
+                    <div id="global-drag-overlay" class="global-drag-overlay text-l font-weight-semibold">
+                        <div class="global-drag-overlay-message d-flex align-items-center justify-content-center gap-1">
+                            <img src="/static/assets/images/new-icons/folder-upload-icon.svg" alt="upload">
                             Drop files anywhere to upload
                         </div>
                     </div>
@@ -1292,7 +1405,7 @@ function initializeUploader() {
     });
 
     // Handle upload button click
-    $('#start-upload').off('click').on('click', function() {
+    $(document).off('click', '#start-upload').on('click', '#start-upload', function() {
         if (selectedFiles.size > 0) {
             const filesToUpload = Array.from(selectedFiles.values());
             const modal = bootstrap.Modal.getInstance(uploadModal[0]);
@@ -1330,10 +1443,12 @@ window.FileUploader = {
         /*Show appropriate sections based on whether we have files*/
         if (selectedFiles.size > 0) {
             $('#upload-options').addClass('d-none');
+            $('#dropzone').addClass('d-none');
             $('#file-preview').removeClass('d-none');
             $('#upload-modal-title').text('Review Files');
         } else {
             $('#upload-options').removeClass('d-none');
+            $('#dropzone').removeClass('d-none');
             $('#file-preview').addClass('d-none');
             $('#upload-modal-title').text('Upload Files');
         }

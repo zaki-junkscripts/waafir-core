@@ -1,30 +1,34 @@
-{% extends 'base.html' %}
+{% extends 'base_material.html' %}
 {% load static %}
 
 {% block title %}{{ document_name }} - Document Preview{% endblock %}
+{% block favicon %}
+<link rel="icon" type="image/png" href="{% static 'assets/images/favicon.png' %}">
+<link rel="icon" type="image/x-icon" href="{% static 'assets/images/favicon.ico' %}">
+<link rel="apple-touch-icon" href="{% static 'assets/images/apple-touch-icon.png' %}">
+{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'assets/css/dataroom.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <div class="row">
+<div class="container-fluid py-2 px-5">
+    <div class="row " style="border-radius: 12px; border: 1px solid var(--text-light-975);">
         <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-0 py-3">
+            <div class="border-0">
+                <div class="bg-white border-0 py-3">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h5 class="mb-0 document-name">{{ document_name }}</h5>
-                            <p class="text-muted mb-0 small"><span class="version-number"></span></p>
+                            <h5 class="mb-0 text-l font-weight-bold text-secondary-950">{{ document_name }}</h5>
+                            <p class="text-xs mb-0" style="color: var(--text-25);"><span class="version-number"></span></p>
                         </div>
                         <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-primary download-btn d-none">
-                                <i class="bi bi-download"></i> Download
-                            </button>
+                            {% include 'components/form/primary-action-button.html' with id='download-btn' label='Download Document' onclick='downloadDocument("{{ document.id }}")' extra_class='d-none' %}
                         </div>
                     </div>
                 </div>
+                <hr class="my-3" style="opacity:.1">                    
                 <div class="card-body p-0">
                     <div id="secure-overlay" style="display: none;">
                         Press Esc or click anywhere to return to document
@@ -145,7 +149,9 @@
 {% block extra_js %}
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
 <script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
+{% if onlyoffice_api_url %}
 <script type="text/javascript" src="{{ onlyoffice_api_url }}"></script>
+{% endif %}
 <script>
     // Initialize state object
     const state = {
@@ -246,7 +252,7 @@
                 
                 // Show/hide buttons based on permissions
                 if (data.can_download) {
-                    $('.download-btn').removeClass('d-none');
+                    $('#download-btn').removeClass('d-none');
                 }
 
                 // Store print permission in state
@@ -275,7 +281,7 @@
             });
 
         // Handle download button click
-        $('.download-btn').click(function() {
+        $('#download-btn').click(function() {
             if (!documentId || documentId === 'null') {
                 showNotification('Invalid document ID', 'error');
                 return;
@@ -297,6 +303,22 @@
         
         // Check if it's an Excel file
         if (data.document_type && (data.document_type === 'application/xlsx' || data.document_type === 'application/xls')) {
+            // Check if OnlyOffice API is available
+            if (typeof DocsAPI === 'undefined') {
+                // OnlyOffice not available, show fallback message
+                container.html(`
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center text-muted">
+                            <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
+                            <h5>Excel Preview Not Available</h5>
+                            <p class="mb-0">OnlyOffice server is not configured or not accessible</p>
+                            <p class="small mt-2">Please download the file to view it</p>
+                        </div>
+                    </div>
+                `);
+                return;
+            }
+
             // Create a container for OnlyOffice viewer
             container.html(`
                 <style>

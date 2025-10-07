@@ -24,8 +24,8 @@ function showUnarchiveConfirmation(itemId) {
     window.state.versionToUnarchive = null;
     
     // Update modal title and content
-    $("#unarchiveConfirmationModalLabel").text("Unarchive Document");
-    $(".modal-body p:first").text("Are you sure you want to unarchive this document? It will be restored to its original location in the dataroom.");
+    $("#unarchiveConfirmationModalLabel").text("Unarchive Item");
+    $(".modal-body p:first").text("Are you sure you want to unarchive this item? It will be restored to its original location in the dataroom.");
     
     // Show the checkbox for controlling version unarchive
     $('#unarchive-options').removeClass('d-none');
@@ -182,8 +182,16 @@ function confirmUnarchive() {
                     $('.modal-backdrop').remove();
                     $('body').removeClass('modal-open').css('padding-right', '');
                     
-                    // Reload the page to refresh the list
-                    setTimeout(() => location.reload(), 1000);
+                    // Remove the row from the archived list instead of reloading
+                    const row = $(`.file-list-table tbody tr`).filter(function(){
+                        return $(this).find('button[onclick*="showUnarchiveConfirmation"]').attr('onclick').includes(window.itemToUnarchive);
+                    }).first();
+                    
+                    if (row.length) {
+                        row.fadeOut(300, function() {
+                            $(this).remove();
+                        });
+                    }
                 } else if (data.error) {
                     // Show error message and re-enable the button
                     showNotification(data.error, "error");
@@ -209,109 +217,7 @@ function confirmUnarchive() {
     }
 }
 
-/**
- * Fetch and display document version history
- * @param {string} documentId - The ID of the document to fetch versions for
- */
-function showVersionHistory(documentId) {
-    // Clear previous content
-    $('#version-history-table-body').empty();
-    
-    // Show loading spinner, hide content and errors
-    $('#version-history-loading').removeClass('d-none');
-    $('#version-history-content').addClass('d-none');
-    $('#version-history-error').addClass('d-none');
-    
-    // Set modal title with loading state
-    $('#versionHistoryModalLabel').text('Loading Document Version History...');
-    
-    // Open the modal
-    const modal = new bootstrap.Modal("#version-history-modal");
-    modal.show();
-    
-    // Fetch version history data
-    $.ajax({
-        url: `/dataroom/document/${documentId}/versions/`,
-        method: 'GET',
-        success: function(data) {
-            if (data.versions && data.versions.length > 0) {
-                // Update modal title with document name
-                $('#versionHistoryModalLabel').text(`Version History: ${data.document_name || 'Document'}`);
-                
-                // Populate the table
-                const tableBody = $('#version-history-table-body');
-                data.versions.forEach(function(version) {
-                    try {
-                        const rowHtml = `
-                            <tr class="${version.archived ? 'bg-light' : ''}">
-                                <td>v${version.version_number}</td>
-                                <td>${formatDate(version.upload_timestamp)}</td>
-                                <td>${formatFileSize(version.size)}</td>
-                                <td>${version.uploaded_by_name || (version.uploaded_by ? `User #${version.uploaded_by}` : 'Unknown user')}</td>
-                                <td>
-                                    ${version.is_current ? 
-                                        '<span class="badge bg-success">Current</span>' : 
-                                        ''}
-                                    ${version.archived ? 
-                                        '<span class="badge bg-secondary">Archived</span>' : 
-                                        '<span class="badge bg-primary">Active</span>'}
-                                </td>
-                                <td class="text-center">
-                                    <div class="d-flex justify-content-center gap-2">
-                                        <a href="/dataroom/version/${version.id}/download/" class="btn btn-sm btn-outline-primary rounded-pill" data-bs-toggle="tooltip" title="Download">
-                                            <i class="bi bi-download"></i>
-                                        </a>
-                                        ${version.archived ? 
-                                            `<button type="button" class="btn btn-sm btn-outline-success rounded-pill unarchive-version-trigger" data-version-id="${version.id}" data-bs-toggle="tooltip" title="Unarchive Version">
-                                                <i class="bi bi-arrow-return-left"></i>
-                                            </button>` : 
-                                            ''}
-                                    </div>
-                                </td>
-                            </tr>
-                        `;
-                        tableBody.append(rowHtml);
-                    } catch (err) {
-                        console.error("Error rendering version row:", err, version);
-                    }
-                });
-                
-                // Initialize tooltips for newly added buttons
-                const tooltipTriggerList = [].slice.call(document.querySelectorAll('#version-history-modal [data-bs-toggle="tooltip"]'));
-                tooltipTriggerList.map(function(tooltipTriggerEl) {
-                    return new bootstrap.Tooltip(tooltipTriggerEl);
-                });
-                
-                // Add listeners for unarchive buttons in the modal
-                $('#version-history-modal .unarchive-version-trigger').on('click', function() {
-                    try {
-                        const versionId = $(this).data('version-id');
-                        // Close the history modal
-                        bootstrap.Modal.getInstance(document.getElementById('version-history-modal')).hide();
-                        // Show unarchive confirmation
-                        showUnarchiveVersionConfirmation(versionId);
-                    } catch (err) {
-                        console.error("Error handling unarchive action:", err);
-                        showNotification("An error occurred. Please try again.", "error");
-                    }
-                });
-                
-                // Show content, hide loading
-                $('#version-history-loading').addClass('d-none');
-                $('#version-history-content').removeClass('d-none');
-            } else {
-                // No versions or error
-                showVersionHistoryError('No version history available for this document.');
-            }
-        },
-        error: function(xhr) {
-            // Handle error
-            const errorMessage = xhr.responseJSON?.error || 'Failed to load version history. Please try again later.';
-            showVersionHistoryError(errorMessage);
-            console.error("Version history error:", xhr);
-        }
-    });
-}
+// showVersionHistory function removed - now handled by version_history.html modal
 
 /**
  * Show error message in the version history modal
