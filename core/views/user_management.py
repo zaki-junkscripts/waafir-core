@@ -96,6 +96,13 @@ def user_list(request):
         expires_at__lt=timezone.now()
     ).order_by('-created_at')
     
+    # Get user counts for stats cards
+    all_users_in_org = UserBusinessProfile.objects.filter(business_profile=business_profile)
+    total_users_count = all_users_in_org.count()
+    owners_count = all_users_in_org.filter(role=UserBusinessProfile.UserRole.OWNER).count()
+    editors_count = all_users_in_org.filter(role=UserBusinessProfile.UserRole.EDITOR).count()
+    viewers_count = all_users_in_org.filter(role=UserBusinessProfile.UserRole.VIEWER).count()
+    
     # Pagination
     page = request.GET.get('page', 1)
     paginator = Paginator(users_query, 10)  # Show 10 users per page
@@ -131,6 +138,11 @@ def user_list(request):
         'show_kyc_edit_buttons': is_owner,       # KYC edit buttons
         'show_personal_edit_buttons': is_owner,  # Personal info edit buttons
         'show_password_edit_buttons': is_owner,  # Password change buttons
+        # User counts for stats cards
+        'total_users_count': total_users_count,
+        'owners_count': owners_count,
+        'editors_count': editors_count,
+        'viewers_count': viewers_count,
     }
     
     # If this is an AJAX request, return only the table content
