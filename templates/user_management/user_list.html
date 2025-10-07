@@ -10,8 +10,8 @@
 {% block content %}
 <div class="page-content" style="padding: 12px 24px 0 24px">
     <!-- Global notification containers -->
-    <div id="modern-toaster" class="modern-toaster position-fixed top-2 end-0 p-3" style="z-index: 1050"></div>
-    <div class="position-fixed top-0 end-0 p-3" style="z-index: 1050">
+    <div id="modern-toaster" class="modern-toaster position-fixed top-2 end-0 p-3" style="z-index: 9999"></div>
+    <div class="position-fixed top-0 end-0 p-3" style="z-index: 9999">
         <div id="toastContainer"></div>
     </div>
     <div class="d-flex align-items-center justify-content-between">
@@ -393,11 +393,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         params.set('ajax', '1');
         
-        // Show loading state
         const container = document.getElementById('usersTableContainer');
-        if (container) {
-            container.innerHTML = '<div class="text-center py-4"><div class="spinner-border" role="status"></div></div>';
-        }
         
         // Fetch filtered content
         fetch(`/users/?${params.toString()}`, {
@@ -498,11 +494,7 @@ document.addEventListener('DOMContentLoaded', function() {
         params.set('page', page);
         params.set('ajax', '1');
         
-        // Show loading state
         const container = document.getElementById('usersTableContainer');
-        if (container) {
-            container.innerHTML = '<div class="text-center py-4"><div class="spinner-border" role="status"></div></div>';
-        }
         
         // Fetch updated content
         fetch(`/users/?${params.toString()}`, {

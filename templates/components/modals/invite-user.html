@@ -223,12 +223,12 @@ function submitInviteUser() {
                 window.location.reload();
             }
         } else {
-            showToast(data.error || 'Failed to send invitation. Please try again.', 'danger');
+            showToast(data.error || 'Failed to send invitation. Please try again.', 'error');
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        showToast('Failed to send invitation. Please try again.', 'danger');
+        showToast('Failed to send invitation. Please try again.', 'error');
     })
     .finally(() => {
         // Reset button state
@@ -252,33 +252,6 @@ function getCookie(name) {
         }
     }
     return cookieValue;
-}
-
-// Toast notification function (if not already defined)
-if (typeof showToast === 'undefined') {
-    function showToast(message, type = 'success') {
-        // Simple toast implementation
-        const toast = document.createElement('div');
-        toast.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: ${type === 'success' ? '#4caf50' : type === 'danger' ? '#f44336' : '#2196f3'};
-            color: white;
-            padding: 12px 24px;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-            z-index: 9999;
-            font-size: 14px;
-            font-weight: 500;
-        `;
-        toast.textContent = message;
-        document.body.appendChild(toast);
-        
-        setTimeout(() => {
-            toast.remove();
-        }, 5000);
-    }
 }
 
 // Dropdown component functionality
