@@ -23,35 +23,6 @@
   color: #5f6368;
 }
 
-.icon-btn {
-  width: 36px;
-  height: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  border: none;
-  background-color: transparent;
-  padding: 0;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-  line-height: 0;
-}
-
-.icon-btn i {
-  font-size: 18px;
-  color: #212529;
-  display: block;
-  text-align: center;
-  line-height: 1;
-  margin-right: 0.05rem !important;
-}
-
-/* Optional: hover effect with light gray circle background */
-.icon-btn:hover {
-  background-color: rgba(33, 37, 41, 0.1); /* light transparent background of #212529 */
-}
-
 /* Header styling to match screenshot */
 .file-list-table {
   border-collapse: separate;
@@ -110,17 +81,25 @@
 <!-- File List Section with Material Design Transactions Table Style -->
 <div>    
     <!-- Bulk Actions Toolbar - Initially Hidden -->
-    <div id="bulk-actions-toolbar" class="card-body border-bottom d-none">
+    <div id="bulk-actions-toolbar" class="card-body border-bottom d-none" style="padding: 8px 16px; border-radius: 12px; background-color: var(--primary-5);">
         <div class="d-flex align-items-center justify-content-between">
-            <div class="me-3 text-muted selected-text">
+            <div class="me-3 text-s font-weight-regular text-secondary-950">
                 <span class="selected-count">0</span> selected
             </div>
             <div class="d-flex gap-2">
-                <button class="icon-btn btn-archive" onclick="bulkArchive()" title="Archive">
-                    <i class="bi bi-trash text-danger"></i>
+                <button onclick="bulkToggleFavorite()" 
+                        class="btn btn-light d-flex align-items-center justify-content-center" 
+                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                        data-bs-toggle="tooltip" 
+                        title="Toggle Favorite">
+                    <img src="{% static 'assets/images/new-icons/star-black.svg' %}" alt="Favorite" style="width: 18px; height: 18px;">
                 </button>
-                <button class="icon-btn btn-favorite" onclick="bulkToggleFavorite()" title="Toggle Favorite">
-                    <i class="bi bi-star"></i>
+                <button onclick="bulkArchive()" 
+                        class="btn btn-light d-flex align-items-center justify-content-center" 
+                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--error-25);"
+                        data-bs-toggle="tooltip" 
+                        title="Archive Selected">
+                    <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 18px; height: 18px;">
                 </button>
             </div>
         </div>
@@ -129,7 +108,7 @@
 
     <div id="file-list-container" class="p-0" style="font-family: var(--font-family-primary)">
         {% if documents %}
-        <div class="table-responsive select-scroll" style="max-height: 700px; overflow-y: auto;">
+        <div class="table-responsive select-scroll" style="max-height: 700px; overflow-y: auto; overflow-x: auto;">
             <table class="table table-hover mb-0 file-list-table">
                 <thead>
                     <tr>

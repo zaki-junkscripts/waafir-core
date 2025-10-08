@@ -313,7 +313,7 @@ Reusable styles for all transaction modals to avoid code duplication
     margin-bottom: 0;
 }
 
-.form-label {
+.custom-modal .form-label {
     display: block;
     margin-bottom: 4px;
     color: var(--text-950);
@@ -324,7 +324,7 @@ Reusable styles for all transaction modals to avoid code duplication
     line-height: var(--text-s-line-height);
 }
 
-.form-label::after {
+.custom-modal .form-label::after {
     content: '*';
     color: #f44336;
     margin-left: 2px;

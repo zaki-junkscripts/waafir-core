@@ -233,8 +233,29 @@ function uploadVersionDirectly(file) {
             // Show success message
             showNotification("New version uploaded successfully", "success");
             
-            // Reload version history to show the new version
-            showVersionHistory(window.state.currentDocumentId);
+            // Close the modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('version-history-modal'));
+            if (modal) {
+                modal.hide();
+            }
+            
+            // Ensure backdrop is removed
+            setTimeout(() => {
+                $('.modal-backdrop').remove();
+                $('body').removeClass('modal-open').css('overflow', '').css('padding-right', '');
+            }, 100);
+            
+            // Refresh the document list
+            if (typeof window.loadDocuments === 'function') {
+                window.loadDocuments();
+            } else if (typeof loadDocuments === 'function') {
+                loadDocuments();
+            } else if (typeof refreshDocumentList === 'function') {
+                refreshDocumentList();
+            } else {
+                // Fallback: reload the page content
+                location.reload();
+            }
         },
         error: function(xhr) {
             // Reset button to original state
