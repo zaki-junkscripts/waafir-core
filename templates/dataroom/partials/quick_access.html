@@ -60,18 +60,24 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                 <!-- Three-dot menu for folder actions -->
                                 <div class="dropdown folder-menu">
                                     <button class="btn btn-sm p-0 folder-menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="opacity: 0;">
-                                        <i class="bi bi-three-dots-vertical" style="font-size: 16px; color: var(--text-500);"></i>
+                                        <i class="bi bi-three-dots-vertical text-s text-secondary-500"></i>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px;">
                                         <li>
-                                            <a class="dropdown-item text-s" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
-                                                <i class="bi bi-pencil me-2"></i>Rename
+                                            <a class="dropdown-item text-l" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                    <span>Rename</span>
+                                                </div>
                                             </a>
                                         </li>
                                         <li><hr class="dropdown-divider my-1"></li>
                                         <li>
-                                            <a class="dropdown-item text-s text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
-                                                <i class="bi bi-archive me-2"></i>Archive
+                                            <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                    <span>Archive</span>
+                                                </div>
                                             </a>
                                         </li>
                                     </ul>
@@ -119,20 +125,27 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
     #folder-explorer .folder-row:hover .folder-menu-btn { opacity: 1 !important; }
     #folder-explorer .folder-menu-btn:hover { background-color: var(--text-light-200); border-radius: 4px; }
     #folder-explorer .dropdown-menu { 
-        border-radius: 8px; 
+        border-radius: 16px; 
         border: 1px solid var(--text-light-975);
         padding: 4px;
     }
     #folder-explorer .dropdown-item { 
-        border-radius: 6px; 
+        border-radius: 12px; 
         padding: 8px 12px;
+        align-items: center;
         transition: background-color 0.2s ease;
     }
+
+    #folder-explorer .dropdown-item.text-danger { 
+        color: var(--error-800) !important;
+    }
+    
     #folder-explorer .dropdown-item:hover { 
         background-color: var(--text-light-200); 
     }
     #folder-explorer .dropdown-item.text-danger:hover { 
         background-color: var(--error-25); 
+        color: var(--error-800) !important;
     }
     #folder-explorer .dropdown-divider {
         margin: 4px 0;
@@ -272,14 +285,20 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px;">
                                         <li>
-                                            <a class="dropdown-item text-s" href="#" onclick="showRenameModal('${f.id}', '${f.name.replace(/'/g, "\\'")}'); return false;">
-                                                <i class="bi bi-pencil me-2"></i>Rename
+                                            <a class="dropdown-item text-l" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                    <span>Rename</span>
+                                                </div>
                                             </a>
                                         </li>
                                         <li><hr class="dropdown-divider my-1"></li>
                                         <li>
-                                            <a class="dropdown-item text-s text-danger" href="#" onclick="archiveFolderFromExplorer('${f.id}', '${f.name.replace(/'/g, "\\'")}'); return false;">
-                                                <i class="bi bi-archive me-2"></i>Archive
+                                            <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                    <span>Archive</span>
+                                                </div>
                                             </a>
                                         </li>
                                     </ul>
@@ -417,8 +436,20 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 120px;">
                                     <li>
-                                        <a class="dropdown-item text-s" href="#" onclick="showRenameModal('${f.id}', '${f.name.replace(/'/g, "\\'")}'); return false;">
-                                            <i class="bi bi-pencil me-2"></i>Rename
+                                        <a class="dropdown-item text-l" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                <span>Rename</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider my-1"></li>
+                                    <li>
+                                        <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                <span>Archive</span>
+                                            </div>
                                         </a>
                                     </li>
                                 </ul>

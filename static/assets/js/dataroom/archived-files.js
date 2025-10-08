@@ -254,28 +254,54 @@ function confirmUnarchive() {
                                     
                                     // Update ONLY the sidebar - stay on archived tab
                                     const img = '/static/assets/images/new-icons/folder-2.svg';
-                                    rootContainer.innerHTML = folders.map(f => `
+                                    rootContainer.innerHTML = folders
+                                      .map(
+                                        (f) => `
                                         <li class="mb-1">
                                             <div class="d-flex align-items-center folder-row">
-                                                <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}">
+                                                <button class="btn btn-sm p-0 me-2 toggle-node ${
+                                                  f.children_count > 0
+                                                    ? ""
+                                                    : "invisible"
+                                                }" data-folder-id="${f.id}">
                                                     <i class="bi bi-chevron-right text-secondary"></i>
                                                 </button>
                                                 <img src="${img}" alt="Folder" style="width: 20px; height: 20px;">
-                                                <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${f.id}">${f.name}</a>
+                                                <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${
+                                                  f.id
+                                                }">${f.name}</a>
                                                 <div class="dropdown folder-menu">
                                                     <button class="btn btn-sm p-0 folder-menu-btn" type="button" data-bs-toggle="dropdown" style="opacity: 0;">
                                                         <i class="bi bi-three-dots-vertical" style="font-size: 16px;"></i>
                                                     </button>
                                                     <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px;">
-                                                        <li><a class="dropdown-item text-s" href="#" onclick="showRenameModal('${f.id}', '${f.name.replace(/'/g, "\\'")}'); return false;"><i class="bi bi-pencil me-2"></i>Rename</a></li>
-                                                        <li><hr class="dropdown-divider my-1"></li>
-                                                        <li><a class="dropdown-item text-s text-danger" href="#" onclick="archiveFolderFromExplorer('${f.id}', '${f.name.replace(/'/g, "\\'")}'); return false;"><i class="bi bi-archive me-2"></i>Archive</a></li>
+                                                    <li>
+                                                        <a class="dropdown-item text-l" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                                <span>Rename</span>
+                                                            </div>
+                                                        </a>
+                                                    </li>
+                                                    <li><hr class="dropdown-divider my-1"></li>
+                                                    <li>
+                                                        <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                                <span>Archive</span>
+                                                            </div>
+                                                        </a>
+                                                    </li>
                                                     </ul>
                                                 </div>
                                             </div>
-                                            <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${f.id}"></ul>
+                                            <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${
+                                              f.id
+                                            }"></ul>
                                         </li>
-                                    `).join('');
+                                    `
+                                      )
+                                      .join("");
                                     rootContainer.dataset.loaded = '1';
                                 })
                                 .catch(err => console.error('Failed to refresh folder explorer:', err));
