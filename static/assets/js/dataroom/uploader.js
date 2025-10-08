@@ -928,7 +928,7 @@ function uploadFilesDirectly(files) {
 
 
 // Function to refresh document list when loadDocuments isn't available
-function refreshDocumentList() {
+window.refreshDocumentList = function() {
     
     // Get the current folder ID from tracked context or URL
     let requestUrl;
@@ -980,7 +980,7 @@ function refreshDocumentList() {
             console.error("[DEBUG] Failed to refresh document list:", error);
         }
     });
-}
+};
 
 // Pin progress container to top-right without changing logic
 function pinProgressContainer(pin) {
@@ -1084,8 +1084,13 @@ function initializeUploader() {
         Promise.all(promises).then(() => {
             
             if (allFiles.length > 0) {
-                // Clear any existing files first
-                selectedFiles.clear();
+                // Check if modal is already open - if so, append files instead of clearing
+                const isModalOpen = $('#upload-modal').hasClass('show');
+                
+                if (!isModalOpen) {
+                    // Clear existing files only if modal is not open
+                    selectedFiles.clear();
+                }
                 
                 // Add each file with unique ID
                 allFiles.forEach(file => {
@@ -1112,8 +1117,13 @@ function initializeUploader() {
             return;
         }
         
-        // Clear any existing files first
-        selectedFiles.clear();
+        // Check if modal is already open - if so, append files instead of clearing
+        const isModalOpen = $('#upload-modal').hasClass('show');
+        
+        if (!isModalOpen) {
+            // Clear existing files only if modal is not open
+            selectedFiles.clear();
+        }
         
         // Add each file with unique ID
         Array.from(files).forEach(file => {
@@ -1132,9 +1142,11 @@ function initializeUploader() {
         const allFiles = [];
         const promises = [];
         
-        // Show loading indicator
+        // Show loading indicator (but keep file preview visible if files already exist)
         uploadLoading.removeClass('d-none');
-        uploadOptions.addClass('d-none');
+        if (selectedFiles.size === 0) {
+            uploadOptions.addClass('d-none');
+        }
         
         for (let i = 0; i < items.length; i++) {
             const item = items[i];
@@ -1163,17 +1175,21 @@ function initializeUploader() {
         Promise.all(promises).then(() => {
             
             if (allFiles.length > 0) {
-                // Hide loading and process files
+                // Hide loading and process files (dragdrop source will append, not replace)
                 uploadLoading.addClass('d-none');
                 processFiles(allFiles, 'dragdrop');
             } else {
                 uploadLoading.addClass('d-none');
-                uploadOptions.removeClass('d-none');
+                if (selectedFiles.size === 0) {
+                    uploadOptions.removeClass('d-none');
+                }
                 showNotification('No files found in the dropped folder', 'warning');
             }
         }).catch((error) => {
             uploadLoading.addClass('d-none');
-            uploadOptions.removeClass('d-none');
+            if (selectedFiles.size === 0) {
+                uploadOptions.removeClass('d-none');
+            }
             showNotification('Error processing dropped items', 'error');
         });
     }
@@ -1296,8 +1312,8 @@ function initializeUploader() {
             if (!$('#global-drag-overlay').length) {
                 $('body').append(`
                     <div id="global-drag-overlay" class="global-drag-overlay text-l font-weight-semibold">
-                        <div class="global-drag-overlay-message d-flex align-items-center justify-content-center gap-1">
-                            <img src="/static/assets/images/new-icons/folder-upload-icon.svg" alt="upload">
+                        <div class="global-drag-overlay-message d-flex align-items-center justify-content-center gap-3">
+                            <img src="/static/assets/images/new-icons/folder-upload.svg" alt="upload">
                             Drop files anywhere to upload
                         </div>
                     </div>
@@ -1402,6 +1418,10 @@ function initializeUploader() {
         $('#global-drag-overlay').remove();
         dragCounter = 0;
         isDraggingFiles = false;
+        
+        // Ensure backdrop is fully removed and body state is restored
+        $('.modal-backdrop').remove();
+        $('body').removeClass('modal-open').css('overflow', '').css('padding-right', '');
     });
 
     // Handle upload button click
@@ -1411,6 +1431,13 @@ function initializeUploader() {
             const modal = bootstrap.Modal.getInstance(uploadModal[0]);
             if (modal) {
                 modal.hide();
+                
+                // Ensure backdrop is removed
+                setTimeout(() => {
+                    $('.modal-backdrop').remove();
+                    $('body').removeClass('modal-open').css('overflow', '').css('padding-right', '');
+                }, 100);
+                
                 // Start upload after modal is hidden
                 setTimeout(() => {
                     uploadFiles(filesToUpload);
@@ -1477,9 +1504,12 @@ $(document).ready(function() {
         $(this).blur();
         const modal = bootstrap.Modal.getInstance($('#upload-modal')[0]);
         if (modal) {
+            modal.hide();
+            // Ensure backdrop is removed
             setTimeout(() => {
-                modal.hide();
-            }, 50);
+                $('.modal-backdrop').remove();
+                $('body').removeClass('modal-open').css('overflow', '').css('padding-right', '');
+            }, 100);
         }
     });
 }); 

@@ -1,20 +1,38 @@
+{% load static %}
+
 <!-- Bulk Favorite Toggle Confirmation Modal -->
-<div class="modal fade" id="bulk-favorite-modal" tabindex="-1" aria-labelledby="bulk-favorite-modal-label" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="bulk-favorite-modal-label">Update Favorites</h5>
+<div class="modal fade" id="bulk-favorite-modal" tabindex="-1" aria-labelledby="bulk-favorite-modal-label" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center gap-3" style="width: 60px; height: 60px; border-radius: 16px; background-color: var(--primary-850);">
+                        <img src="{% static 'assets/images/new-icons/star-black.svg' %}" alt="Favorites" style="width: 32px; height: 32px;">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="bulk-favorite-modal-label">Update Favorites</h5>
+                    </div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
-                <p>Are you sure you want to <span id="favorite-action-text"></span> <span id="bulk-favorite-count"></span> item(s)?</p>
+            <div class="modal-body" style="padding: 0 24px">
+                <hr class="my-3" style="opacity:.1">
+                <div class="text-l text-secondary-500 my-3">
+                    Are you sure you want to <span id="favorite-action-text"></span>?
+                </div>
+                <hr class="my-3" style="opacity:.1">
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="confirm-bulk-favorite">
-                    <i class="bi bi-star-fill me-1"></i>
-                    <span id="favorite-button-text">Update</span>
-                </button>
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" id="confirm-bulk-favorite" class="text-xl form-button d-block w-100 border-0 primary-form-button">
+                            <span style="color: var(--text-light-25);" id="favorite-button-text">Update</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

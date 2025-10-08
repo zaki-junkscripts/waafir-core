@@ -1079,6 +1079,22 @@ $(function () {
     window.location.href = `/dataroom/document/${documentId}/download/${version}`;
   };
 
+  // Archive folder from file explorer
+  window.archiveFolderFromExplorer = function(folderId, folderName) {
+    // Set the item ID for archive confirmation
+    document.getElementById('delete-item-id').value = folderId;
+    
+    // Update modal text to show folder name
+    const modalBody = document.querySelector('#delete-confirmation-modal .modal-body .text-l');
+    if (modalBody) {
+      modalBody.innerHTML = `Please confirm you wish to archive the folder "<strong>${folderName}</strong>". This action will remove the folder and all its contents from the Active view and prevent access to it. You can access and reactivate archived items at any time by selecting the "Archived" tab.`;
+    }
+    
+    // Show the modal
+    const modal = new bootstrap.Modal(document.getElementById('delete-confirmation-modal'));
+    modal.show();
+  };
+
   // Show rename modal
   window.showRenameModal = function (documentId, currentName) {
     // Set the current name in the input field
@@ -1159,11 +1175,28 @@ $(function () {
               'onclick',
               `showRenameModal('${data.id}', '${data.name.replace(/'/g, "\\'")}')`
             );
-          } else {
-            // If row not found, refresh documents via AJAX (no full reload)
-            if (typeof window.loadDocuments === 'function') {
-              window.loadDocuments();
+          }
+          
+          // Update folder name in the file explorer sidebar
+          const folderLink = document.querySelector(`#folder-explorer a.folder-link[data-folder-id='${documentId}']`);
+          if (folderLink) {
+            folderLink.textContent = data.name;
+            
+            // Update the rename onclick handler in the three-dot menu
+            const folderRow = folderLink.closest('.folder-row');
+            if (folderRow) {
+              const renameLink = folderRow.querySelector('.dropdown-item[onclick*="showRenameModal"]');
+              if (renameLink) {
+                renameLink.setAttribute('onclick', `showRenameModal('${data.id}', '${data.name.replace(/'/g, "\\'")}'); return false;`);
+              }
             }
+          }
+          
+          // Refresh the document list to show updated name
+          if (typeof window.refreshDocumentList === 'function') {
+            window.refreshDocumentList();
+          } else if (typeof window.loadDocuments === 'function') {
+            window.loadDocuments();
           }
         } else {
           showNotification(data.error || 'Failed to rename item', 'error');
@@ -1208,10 +1241,12 @@ $(function () {
   };
 
   window.confirmDelete = function () {
-    if (!itemToDelete) return;
+    // Get item ID from hidden field (supports both old and new archive flows)
+    const itemId = itemToDelete || document.getElementById('delete-item-id').value;
+    if (!itemId) return;
 
     $.ajax({
-      url: `/dataroom/document/${itemToDelete}/delete/`,
+      url: `/dataroom/document/${itemId}/delete/`,
       method: "POST",
       headers: {
         "X-CSRFToken": getCookie("csrftoken"),
@@ -1240,8 +1275,21 @@ $(function () {
           $('.modal-backdrop').remove();
           $('body').removeClass('modal-open').css('padding-right', '');
           
-          // Load documents instead of refreshing the page
-          loadDocuments();
+          // Remove folder from the file explorer sidebar if it was archived
+          const folderLink = document.querySelector(`#folder-explorer a.folder-link[data-folder-id='${itemId}']`);
+          if (folderLink) {
+            const folderListItem = folderLink.closest('li');
+            if (folderListItem) {
+              folderListItem.remove();
+            }
+          }
+          
+          // Refresh the document list
+          if (typeof window.refreshDocumentList === 'function') {
+            window.refreshDocumentList();
+          } else if (typeof loadDocuments === 'function') {
+            loadDocuments();
+          }
         } else if (data.error) {
           showNotification(data.error, "error");
         }
