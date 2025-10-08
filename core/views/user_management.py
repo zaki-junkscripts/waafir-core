@@ -69,9 +69,14 @@ def user_list(request):
     
     # Filter by role if specified
     role_filter = request.GET.get('role')
+    show_pending_invites = (role_filter == 'pending')
+    
     if role_filter and role_filter in [r[0] for r in UserBusinessProfile.UserRole.choices]:
         users_query = users_query.filter(role=role_filter)
         logger.debug(f"Filtering users by role: {role_filter}")
+    elif show_pending_invites:
+        # For pending invites, we'll show invitations instead of users
+        users_query = UserBusinessProfile.objects.none()  # Empty queryset
     
     # Search by name or email if specified
     search_query = request.GET.get('q')
@@ -143,6 +148,7 @@ def user_list(request):
         'owners_count': owners_count,
         'editors_count': editors_count,
         'viewers_count': viewers_count,
+        'show_pending_invites': show_pending_invites,
     }
     
     # If this is an AJAX request, return only the table content

@@ -195,6 +195,106 @@
             {% endwith %}
         </div>
         <div class="table-responsive select-scroll" style="max-height: 500px; overflow-y: auto;">
+            {% if show_pending_invites %}
+            {# Pending Invitations Table #}
+            <table id="usersTable" class="table users-table table-hover mb-0 audit-list-table">
+                <thead>
+                    <tr>
+                        <th class="border-0" style="width: 25%;">
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('email', event)">
+                                Email <i class="bi bi-chevron-expand"></i>
+                            </a>
+                        </th>
+                        <th class="border-0" style="width: 15%;">
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('invited_by', event)">
+                                Invited By <i class="bi bi-chevron-expand"></i>
+                            </a>
+                        </th>
+                        <th class="border-0" style="width: 15%;">
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('role', event)">
+                                Role <i class="bi bi-chevron-expand"></i>
+                            </a>
+                        </th>
+                        <th class="border-0" style="width: 15%;">
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('date', event)">
+                                Date Added <i class="bi bi-chevron-expand"></i>
+                            </a>
+                        </th>
+                        <th class="border-0" style="width: 15%;">
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('expires', event)">
+                                Expiry Date <i class="bi bi-chevron-expand"></i>
+                            </a>
+                        </th>
+                        <th class="border-0" style="width: 15%;">
+                            <span class="text-s font-weight-semibold text-decoration-none text-secondary-950">Actions</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for invitation in pending_invitations %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="me-3" style="width:36px;height:36px;min-width:36px;">
+                                    <img src="/static/assets/images/new-icons/dummy_user.svg" alt="user" width="36" height="36" style="display:block;"/>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <span class="text-s font-weight-semibold text-secondary-950 searchable">{{ invitation.email }}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="text-s text-secondary-500">{{ invitation.invited_by.get_full_name }}</span>
+                        </td>
+                         <td>
+                            {% if invitation.role == 'owner' %}
+                                <span class="role-pill-badge">{{ invitation.role }}</span>
+                            {% elif invitation.role == 'editor' %}
+                                <span class="role-pill-badge" style="background-color: var(--secondary-50); color: var(--secondary-800);">{{ invitation.role }}</span>
+                            {% elif invitation.role == 'viewer' %}
+                                <span class="role-pill-badge" style="background-color: var(--violet-50); color: var(--violet-800);">{{ invitation.role }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="text-s text-secondary-500">{{ invitation.created_at|date:"M d, Y" }}</span>
+                        </td>
+                        <td>
+                            <span class="text-s text-secondary-500">{{ invitation.expires_at|date:"M d, Y" }}</span>
+                        </td>
+                        
+                        <td>
+                            <div class="d-flex gap-2">
+                                <button 
+                                        class="btn btn-light d-flex align-items-center justify-content-center resend-invitation"
+                                        type="button"
+                                        data-invitation-id="{{ invitation.id }}" 
+                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                        data-bs-toggle="tooltip" 
+                                        title="Resend Invitation">
+                                        <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="resend" style="width: 18px; height: 18px;">
+                                </button>
+                                <button 
+                                        class="btn btn-light d-flex align-items-center justify-content-center cancel-invitation"
+                                        type="button"
+                                        data-invitation-id="{{ invitation.id }}" 
+                                        data-email="{{ invitation.email }}"
+                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--error-25);"
+                                        data-bs-toggle="tooltip" 
+                                        title="Cancel Invitation">
+                                        <img src="{% static 'assets/images/new-icons/remove-circle.svg' %}" alt="cancel" style="width: 18px; height: 18px;">
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center text-s text-secondary-500">No pending invitations</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            {# Users Table #}
             <table id="usersTable" class="table users-table table-hover mb-0 audit-list-table">
                 <thead>
                     <tr>
@@ -204,24 +304,24 @@
                             </a>
                         </th>
                         <th class="border-0" style="width: 15%;">
-                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortAuditTable('action', event)">
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('role', event)">
                                 Role <i class="bi bi-chevron-expand"></i>
                             </a>
                         </th>
                         <th class="border-0" style="width: 15%;">
-                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortAuditTable('timestamp', event)">
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('status', event)">
                                 Status <i class="bi bi-chevron-expand"></i>
                             </a>
                         </th>
                         <th class="border-0" style="width: 15%;">
-                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortAuditTable('type', event)">
+                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('nda', event)">
                                 NDA Status <i class="bi bi-chevron-expand"></i>
                             </a>
                         </th>
                         <th class="border-0" style="width: 15%;">
-                            <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortAuditTable('description', event)">
-                                Actions <i class="bi bi-chevron-expand"></i>
-                            </a>
+                            <span class="text-s font-weight-semibold text-decoration-none text-secondary-950">
+                                Actions
+                            </span>
                         </th>
                     </tr>
                 </thead>
@@ -286,11 +386,12 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="5" class="text-center">No users found</td>
+                        <td colspan="5" class="text-center text-s text-secondary-500">No users found</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
+            {% endif %}
         </div>
         <div id="noDataMessage" class="text-center py-4" style="display: none;">
             <i class="bi bi-inbox text-muted" style="font-size: 2rem;"></i>

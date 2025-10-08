@@ -28,7 +28,7 @@
     <div>
     <!-- Users Table -->
      <div class="col-12" id="usersTableContainer">
-         {% include "user_management/partials/users_table.html" with users=users role_filter=role_filter search_query=search_query %}
+         {% include "user_management/partials/users_table.html" with users=users role_filter=role_filter search_query=search_query pending_invitations=pending_invitations show_pending_invites=show_pending_invites %}
     </div>
     <div class="row mb-5">
         <div class="col-3">
@@ -131,27 +131,44 @@
     </div>
 
 <!-- Material UI Cancel Invitation Modal -->
-<div id="cancelInvitationModal" class="custom-modal" style="display: none;">
-    <div class="modal-backdrop" onclick="closeCancelInvitationModal()"></div>
-    <div class="modal-container">
-        <div class="modal-paper">
-            <div class="modal-header">
-                <div class="modal-title-section">
-                    <h2 class="modal-title">Confirm Cancellation</h2>
+<!-- Cancel Invitation Modal (Bootstrap) -->
+<div class="modal fade" id="cancel-invitation-modal" tabindex="-1" aria-labelledby="cancelInvitationModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center gap-3" style="width: 60px; height: 60px; border-radius: 16px; background: var(--error-500);">
+                        <img src="{% static 'assets/images/new-icons/x-circle-filled.svg' %}" alt="Cancel">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="cancelInvitationModalLabel">Cancel Invitation</h5>
+                    </div>
                 </div>
-                <button type="button" class="modal-close" onclick="closeCancelInvitationModal()" aria-label="Close">
-                    <i class="bi bi-x-lg"></i>
-                </button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-content">
-                <p>Are you sure you want to cancel the invitation for <span id="cancelInvitationEmail"></span>?</p>
+            <div class="modal-body" style="padding: 0 24px">
+                <hr class="my-3" style="opacity:.1">
+                <div class="text-l text-secondary-500 my-3">
+                    Please confirm you wish to cancel this user's invitation to the transaction.
+                </div>
+                
+                <hr class="my-3" style="opacity:.1">
             </div>
-            <div class="modal-actions">
-                <button type="button" class="btn-text" onclick="closeCancelInvitationModal()">No</button>
-                <button type="button" class="btn-contained" id="confirmCancelBtn" style="background: #f44336;">Yes, Cancel Invitation</button>
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" class="text-xl form-button d-block w-100 border-0 primary-form-button" id="confirmCancelBtn">
+                            <span style="color: var(--text-light-25);">Yes, Cancel</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
+    
 </div>
 {% endblock %}
 
@@ -362,6 +379,10 @@ document.addEventListener('DOMContentLoaded', function() {
         // Handle Deactivate User
         document.querySelectorAll('.deactivate-user').forEach(button => {
             button.addEventListener('click', function() {
+                // Hide tooltip
+                const tooltip = bootstrap.Tooltip.getInstance(this);
+                if (tooltip) tooltip.hide();
+                
                 const userId = this.dataset.userId;
                 const userName = this.dataset.userName;
                 const nameEl = document.getElementById('deactivateUserName');
@@ -535,6 +556,104 @@ document.addEventListener('DOMContentLoaded', function() {
         updateUsersPagination(totalPages, currentPage);
     });
     
+    // Table sorting functionality
+    let currentSort = { field: null, direction: 'asc' };
+    
+    // Inline CSS for tiny circular button spinner (once per page)
+    (function ensureButtonSpinnerStyles(){
+        if (document.getElementById('btn-spinner-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'btn-spinner-styles';
+        style.textContent = `
+        @keyframes btn-spin { to { transform: rotate(360deg); } }
+        .btn-circle-spinner { width:18px; height:18px; }
+        .btn-circle-spinner svg { width:100%; height:100%; display:block; }
+        .btn-circle-spinner .path-bg { stroke: rgba(0,0,0,0.08); }
+        .btn-circle-spinner .path { stroke: var(--primary-800); stroke-linecap: round; animation: btn-spin 0.9s linear infinite; transform-origin: 50% 50%; }
+        `;
+        document.head.appendChild(style);
+    })();
+    
+    window.sortTable = function(field, event) {
+        if (event) event.preventDefault();
+        
+        const table = document.getElementById('usersTable');
+        if (!table) return;
+        
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        
+        // Toggle direction if same field, otherwise default to asc
+        if (currentSort.field === field) {
+            currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            currentSort.field = field;
+            currentSort.direction = 'asc';
+        }
+        
+        // Sort rows based on field
+        rows.sort((a, b) => {
+            let aVal, bVal;
+            
+            switch(field) {
+                case 'user':
+                    aVal = a.querySelector('td:nth-child(1) .searchable')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(1) .searchable')?.textContent.trim() || '';
+                    break;
+                case 'role':
+                    aVal = a.querySelector('td:nth-child(2)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(2)')?.textContent.trim() || '';
+                    break;
+                case 'status':
+                    aVal = a.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+                    break;
+                case 'nda':
+                    aVal = a.querySelector('td:nth-child(4)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(4)')?.textContent.trim() || '';
+                    break;
+                // Pending invitations table fields
+                case 'email':
+                    aVal = a.querySelector('td:nth-child(1) .searchable')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(1) .searchable')?.textContent.trim() || '';
+                    break;
+                case 'invited_by':
+                    aVal = a.querySelector('td:nth-child(2)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(2)')?.textContent.trim() || '';
+                    break;
+                case 'date':
+                    aVal = a.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+                    break;
+                case 'expires':
+                    aVal = a.querySelector('td:nth-child(4)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(4)')?.textContent.trim() || '';
+                    break;
+                default:
+                    return 0;
+            }
+            
+            const comparison = aVal.localeCompare(bVal);
+            return currentSort.direction === 'asc' ? comparison : -comparison;
+        });
+        
+        // Re-append sorted rows
+        rows.forEach(row => tbody.appendChild(row));
+        
+        // Update sort icons
+        table.querySelectorAll('th a i').forEach(icon => {
+            icon.className = 'bi bi-chevron-expand';
+        });
+        
+        const clickedHeader = event?.target.closest('a');
+        if (clickedHeader) {
+            const icon = clickedHeader.querySelector('i');
+            if (icon) {
+                icon.className = currentSort.direction === 'asc' ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
+            }
+        }
+    };
+    
     // Invite functionality is now handled by the invite-user-modal.js
     
     // Handle Deactivate User
@@ -586,7 +705,28 @@ document.addEventListener('DOMContentLoaded', function() {
     // Handle Resend Invitation
     document.querySelectorAll('.resend-invitation').forEach(button => {
         button.addEventListener('click', function() {
+            // Hide tooltip
+            const tooltip = bootstrap.Tooltip.getInstance(this);
+            if (tooltip) tooltip.hide();
+            
             const invitationId = this.dataset.invitationId;
+            const btn = this;
+            
+            // Save original content
+            const originalContent = btn.innerHTML;
+            const originalBackground = btn.style.background;
+            
+            // Disable button and show spinner
+            btn.disabled = true;
+            btn.style.background = 'var(--text-light-400)';
+            btn.innerHTML = `
+                <div class="btn-circle-spinner" aria-hidden="true">
+                    <svg viewBox="0 0 50 50">
+                        <circle class="path-bg" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
+                        <path class="path" d="M25 5 a 20 20 0 0 1 0 40" fill="none" stroke-width="4"></path>
+                    </svg>
+                </div>
+            `;
             
             fetch(`/users/resend-invitation/${invitationId}/`, {
                 method: 'POST',
@@ -606,6 +746,12 @@ document.addEventListener('DOMContentLoaded', function() {
             .catch(error => {
                 console.error('Error:', error);
                 showToast('Failed to resend invitation. Please try again.', 'error');
+            })
+            .finally(() => {
+                // Restore button
+                btn.disabled = false;
+                btn.style.background = originalBackground;
+                btn.innerHTML = originalContent;
             });
         });
     });
@@ -613,10 +759,13 @@ document.addEventListener('DOMContentLoaded', function() {
     // Handle Cancel Invitation
     document.querySelectorAll('.cancel-invitation').forEach(button => {
         button.addEventListener('click', function() {
+            // Hide tooltip
+            const tooltip = bootstrap.Tooltip.getInstance(this);
+            if (tooltip) tooltip.hide();
+            
             const invitationId = this.dataset.invitationId;
             const email = this.dataset.email;
             
-            document.getElementById('cancelInvitationEmail').textContent = email;
             document.getElementById('confirmCancelBtn').dataset.invitationId = invitationId;
             
             openCancelInvitationModal();
@@ -672,19 +821,19 @@ function closeDeactivateUserModal() {
 }
 
 function openCancelInvitationModal() {
-    const modal = document.getElementById('cancelInvitationModal');
-    modal.style.display = 'flex';
-    setTimeout(() => {
-        modal.classList.add('show');
-    }, 10);
+    const modalEl = document.getElementById('cancel-invitation-modal');
+    if (modalEl && window.bootstrap) {
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+    }
 }
 
 function closeCancelInvitationModal() {
-    const modal = document.getElementById('cancelInvitationModal');
-    modal.classList.remove('show');
-    setTimeout(() => {
-        modal.style.display = 'none';
-    }, 300);
+    const modalEl = document.getElementById('cancel-invitation-modal');
+    if (modalEl && window.bootstrap) {
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.hide();
+    }
 }
 </script>
 {% endblock %} 

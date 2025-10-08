@@ -20,7 +20,7 @@ Reusable styles for all transaction modals to avoid code duplication
     display: flex;
 }
 
-.modal-backdrop {
+.custom-modal .modal-backdrop {
     position: fixed;
     top: 0;
     left: 0;
@@ -32,7 +32,7 @@ Reusable styles for all transaction modals to avoid code duplication
     z-index: 1299;
 }
 
-.modal-container {
+.custom-modal .modal-container {
     position: relative;
     z-index: 1300;
     max-width: 800px;
@@ -59,7 +59,7 @@ Reusable styles for all transaction modals to avoid code duplication
 }
 
 /* Dialog Header */
-.modal-header {
+.custom-modal .modal-header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -68,7 +68,7 @@ Reusable styles for all transaction modals to avoid code duplication
     border-bottom: 1px solid var(--text-light-975);
 }
 
-.modal-header-content {
+.custom-modal .modal-header-content {
     display: flex;
     align-items: center;
     gap: 16px;
@@ -144,7 +144,7 @@ Reusable styles for all transaction modals to avoid code duplication
 }
 
 /* Dialog Content */
-.modal-content {
+.custom-modal .modal-content {
     margin: 24px;
     border-bottom: 1px solid var(--text-light-975);
     width: auto;

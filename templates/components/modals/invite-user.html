@@ -218,9 +218,9 @@ function submitInviteUser() {
             closeInviteUserModal();
             form.reset();
             
-            // Reload page to show updated invitation list
+            // Redirect to users list with pending role filter
             if (typeof window.location !== 'undefined') {
-                window.location.reload();
+                window.location.href = '/users/?role=pending';
             }
         } else {
             showToast(data.error || 'Failed to send invitation. Please try again.', 'error');
