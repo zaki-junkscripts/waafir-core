@@ -69,9 +69,14 @@ def user_list(request):
     
     # Filter by role if specified
     role_filter = request.GET.get('role')
+    show_pending_invites = (role_filter == 'pending')
+    
     if role_filter and role_filter in [r[0] for r in UserBusinessProfile.UserRole.choices]:
         users_query = users_query.filter(role=role_filter)
         logger.debug(f"Filtering users by role: {role_filter}")
+    elif show_pending_invites:
+        # For pending invites, we'll show invitations instead of users
+        users_query = UserBusinessProfile.objects.none()  # Empty queryset
     
     # Search by name or email if specified
     search_query = request.GET.get('q')
@@ -95,6 +100,13 @@ def user_list(request):
     ).exclude(
         expires_at__lt=timezone.now()
     ).order_by('-created_at')
+    
+    # Get user counts for stats cards
+    all_users_in_org = UserBusinessProfile.objects.filter(business_profile=business_profile)
+    total_users_count = all_users_in_org.count()
+    owners_count = all_users_in_org.filter(role=UserBusinessProfile.UserRole.OWNER).count()
+    editors_count = all_users_in_org.filter(role=UserBusinessProfile.UserRole.EDITOR).count()
+    viewers_count = all_users_in_org.filter(role=UserBusinessProfile.UserRole.VIEWER).count()
     
     # Pagination
     page = request.GET.get('page', 1)
@@ -131,6 +143,12 @@ def user_list(request):
         'show_kyc_edit_buttons': is_owner,       # KYC edit buttons
         'show_personal_edit_buttons': is_owner,  # Personal info edit buttons
         'show_password_edit_buttons': is_owner,  # Password change buttons
+        # User counts for stats cards
+        'total_users_count': total_users_count,
+        'owners_count': owners_count,
+        'editors_count': editors_count,
+        'viewers_count': viewers_count,
+        'show_pending_invites': show_pending_invites,
     }
     
     # If this is an AJAX request, return only the table content
