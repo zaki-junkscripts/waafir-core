@@ -296,6 +296,7 @@ a:hover {
 .outlined-btn:hover, .outlined-btn:focus {
   color: var(--text-950);
   background-color: var(--acid-green-25);
+  border-color: 1px solid var(--text-950);
 }
 .dropdown-item.active, .dropdown-item:active {
 	color: var(--text-950);
