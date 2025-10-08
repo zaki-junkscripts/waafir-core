@@ -79,11 +79,13 @@
                         if (!hasResults && searchText) {
                             $table.find('tbody').append(`
                             <tr class="empty-state">
-                                <td colspan="4" class="text-center py-5">
-                                    <div class="text-muted">
-                                        <i class="bx bx-search display-4 d-block mb-3"></i>
-                                        <p class="mb-0">No users found matching "${searchText}"</p>
-                                        <small class="text-muted">Try a different search term</small>
+                                <td colspan="5" class="text-center py-5">
+                                    <div class="empty-icon">
+                                        <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="no user" class="empty-icon-img" width="128" height="128">
+                                    </div>
+                                    <div class="empty-state-content">
+                                        <div class="text-l font-weight-bold text-secondary-950">No users found</div>
+                                        <p class="text-xs font-weight-regular text-secondary-500">No users match your search criteria.</p>
                                     </div>
                                 </td>
                             </tr>
