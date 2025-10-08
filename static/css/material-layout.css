@@ -384,6 +384,17 @@ body {
     display: none;
 }
 
+.breadcrumb {
+    --bs-breadcrumb-divider: '>';  /* or '→', '•', etc. */
+}
+
+/* Direct override for breadcrumb divider */
+.breadcrumb-item + .breadcrumb-item::before {
+    content: '>' !important;
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+}
+
 .logo {
     display: flex;
     align-items: center;

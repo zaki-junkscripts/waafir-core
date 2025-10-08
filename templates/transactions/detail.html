@@ -19,7 +19,6 @@
                     <li class="breadcrumb-item">
                         <a href="{% url 'transaction-dashboard' %}" class="breadcrumb-title text-l">Transactions</a>
                     </li>
-                    <li class="breadcrumb-item breadcrumb-subtitle"> > </li>
                     <li class="breadcrumb-item breadcrumb-subtitle active text-l" aria-current="page"> {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
                         {{ transaction.custom_transaction_type }}
                     {% else %}
@@ -145,10 +144,7 @@
             
             <!-- Transaction Documents Tab -->
             <div class="tab-pane" id="transaction-documents">
-                <div class="tab-placeholder">
-                    <h4>Transaction Documents</h4>
-                    <p>This tab will show transaction document details.</p>
-                </div>
+                {% include 'transactions/transaction-detail-tabs/transaction-dataroom.html' %}
             </div>
         </div>
     </div>
