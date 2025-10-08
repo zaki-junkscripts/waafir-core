@@ -1,23 +1,27 @@
 /* 
-Material UI Modal Styles - Shared Components
+Custom Modal Styles - Shared Components
 Reusable styles for all transaction modals to avoid code duplication
 */
 
 /* Base Modal Dialog Styles */
-.mui-dialog {
+.custom-modal {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 1300;
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
 }
 
-.mui-dialog-backdrop {
-    position: absolute;
+.custom-modal.show {
+    display: flex;
+}
+
+.modal-backdrop {
+    position: fixed;
     top: 0;
     left: 0;
     right: 0;
@@ -25,18 +29,19 @@ Reusable styles for all transaction modals to avoid code duplication
     background-color: rgba(0, 0, 0, 0.5);
     opacity: 0;
     transition: opacity 0.3s ease;
+    z-index: 1299;
 }
 
-.mui-dialog-container {
+.modal-container {
     position: relative;
-    z-index: 1;
+    z-index: 1300;
     max-width: 800px;
     width: 90%;
     max-height: 90vh;
     margin: 24px;
 }
 
-.mui-dialog-paper {
+.modal-paper {
     background: white;
     border-radius: 12px;
     box-shadow: 0 11px 15px -7px rgba(0,0,0,0.2), 0 24px 38px 3px rgba(0,0,0,0.14), 0 9px 46px 8px rgba(0,0,0,0.12);
@@ -45,16 +50,16 @@ Reusable styles for all transaction modals to avoid code duplication
     transition: transform 0.3s ease;
 }
 
-.mui-dialog.show .mui-dialog-backdrop {
+.custom-modal.show .modal-backdrop {
     opacity: 1;
 }
 
-.mui-dialog.show .mui-dialog-paper {
+.custom-modal.show .modal-paper {
     transform: scale(1);
 }
 
 /* Dialog Header */
-.mui-dialog-header {
+.modal-header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -63,13 +68,13 @@ Reusable styles for all transaction modals to avoid code duplication
     border-bottom: 1px solid var(--text-light-975);
 }
 
-.mui-dialog-header-content {
+.modal-header-content {
     display: flex;
     align-items: center;
     gap: 16px;
 }
 
-.mui-dialog-icon-background {
+.modal-icon-background {
     width: 60px;
     height: 60px;
     padding: 14px;
@@ -80,7 +85,7 @@ Reusable styles for all transaction modals to avoid code duplication
     justify-content: center;
 }
 
-.mui-dialog-icon-transaction {
+.modal-icon-transaction {
     display: flex;
     width: 32px;
     height: 32px;
@@ -91,8 +96,8 @@ Reusable styles for all transaction modals to avoid code duplication
     filter: brightness(0) invert(1);
 }
 
-.mui-dialog-icon-archive,
-.mui-dialog-icon-unarchive {
+.modal-icon-archive,
+.modal-icon-unarchive {
     display: flex;
     width: 32px;
     height: 32px;
@@ -102,7 +107,7 @@ Reusable styles for all transaction modals to avoid code duplication
     flex-shrink: 0;
 }
 
-.mui-dialog-title {
+.modal-title {
     color: var(--text-950);
     font-family: var(--font-family-primary);
     font-size: var(--headline-xs-font-size-large);
@@ -111,7 +116,7 @@ Reusable styles for all transaction modals to avoid code duplication
     line-height: var(--headline-xs-line-height);
 }
 
-.mui-dialog-description {
+.modal-description {
     color: var(--text-500);
     font-family: var(--font-family-primary);
     font-size: var(--text-l-font-size);
@@ -120,7 +125,7 @@ Reusable styles for all transaction modals to avoid code duplication
     line-height: var(--text-l-line-height);
 }
 
-.mui-dialog-close {
+.modal-close {
     background: none;
     border: none;
     padding: 8px;
@@ -130,29 +135,30 @@ Reusable styles for all transaction modals to avoid code duplication
     transition: background-color 0.2s ease;
 }
 
-.mui-dialog-close:hover {
+.modal-close:hover {
     background-color: #f5f5f5;
 }
 
-.mui-dialog-close .material-icons {
+.modal-close .bi {
     font-size: 24px;
 }
 
 /* Dialog Content */
-.mui-dialog-content {
+.modal-content {
     margin: 24px;
     border-bottom: 1px solid var(--text-light-975);
+    width: auto;
 }
 
 /* Dialog Actions */
-.mui-dialog-actions {
+.modal-actions {
     display: flex;
     gap: 12px;
     padding: 0 24px 24px 24px;
 }
 
 /* Button Styles */
-.mui-button-text {
+.btn-text {
     display: flex;
     cursor: pointer;
     border-radius: 12px;
@@ -169,7 +175,7 @@ Reusable styles for all transaction modals to avoid code duplication
     transition: all 0.2s ease;
 }
 
-.mui-button-text:hover {
+.btn-text:hover {
     background: #f5f5f5;
     transform: translateY(-1px);
 }
@@ -206,7 +212,7 @@ Reusable styles for all transaction modals to avoid code duplication
     transform: translateY(-1px);
   }
 
-.mui-button-content {
+.btn-content {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -214,7 +220,7 @@ Reusable styles for all transaction modals to avoid code duplication
 }
 
 /* Loading Spinner */
-.mui-spinner {
+.spinner {
     width: 16px;
     height: 16px;
     border: 2px solid rgba(255, 255, 255, 0.3);
@@ -230,7 +236,7 @@ Reusable styles for all transaction modals to avoid code duplication
     100% { transform: rotate(360deg); }
 }
 
-.mui-button-loading {
+.btn-loading {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -272,7 +278,7 @@ Reusable styles for all transaction modals to avoid code duplication
     flex-shrink: 0;
 }
 
-.alert-icon .material-icons {
+.alert-icon .bi {
     font-size: 24px;
     color: var(--secondary-500);
 }
@@ -287,27 +293,27 @@ Reusable styles for all transaction modals to avoid code duplication
 }
 
 /* Form Styles */
-.mui-form-group {
+.form-group {
     margin-bottom: 24px;
 }
 
-.mui-form-row {
+.form-row {
     display: flex;
     gap: 16px;
     margin-bottom: 24px;
 }
 
-.mui-form-group-third {
+.form-group-third {
     flex: 1;
     margin-bottom: 0;
 }
 
-.mui-form-group-half {
+.form-group-half {
     flex: 1;
     margin-bottom: 0;
 }
 
-.mui-form-label {
+.form-label {
     display: block;
     margin-bottom: 4px;
     color: var(--text-950);
@@ -318,17 +324,17 @@ Reusable styles for all transaction modals to avoid code duplication
     line-height: var(--text-s-line-height);
 }
 
-.mui-form-label::after {
+.form-label::after {
     content: '*';
     color: #f44336;
     margin-left: 2px;
 }
 
-.mui-input-with-icon {
+.input-with-icon {
     position: relative;
 }
 
-.mui-input-icon {
+.input-icon {
     position: absolute;
     right: 12px;
     top: 50%;
@@ -338,7 +344,7 @@ Reusable styles for all transaction modals to avoid code duplication
     pointer-events: none;
 }
 
-.mui-input-icon-svg {
+.input-icon-svg {
     position: absolute;
     right: 12px;
     top: 50%;
@@ -349,7 +355,7 @@ Reusable styles for all transaction modals to avoid code duplication
     pointer-events: none;
 }
 
-.mui-text-field {
+.text-field {
     width: 100%;
     padding: 12px 16px;
     border: 1px solid #e0e0e0;
@@ -359,17 +365,17 @@ Reusable styles for all transaction modals to avoid code duplication
     background: white;
 }
 
-.mui-input-with-icon .mui-text-field {
+.input-with-icon .text-field {
     padding-right: 44px;
 }
 
-.mui-text-field:focus {
+.text-field:focus {
     outline: none;
     border-color: #4caf50;
     box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
 }
 
-.mui-text-field::placeholder, .placeholder-select {
+.text-field::placeholder, .placeholder-select {
     color: var(--text-25);
     font-family: var(--font-family-primary);
     font-size: var(--text-s-font-size);
@@ -379,35 +385,34 @@ Reusable styles for all transaction modals to avoid code duplication
 }
 
 /* Select field styles */
-.mui-select-container {
+.select-container {
     position: relative;
 }
 
-.mui-custom-select {
+.custom-select {
     width: 100%;
-    padding: 12px 40px 12px 16px;
+    padding: 10px 16px;
     border: 1px solid #e0e0e0;
-    border-radius: 8px;
+    border-radius: 12px;
     background: white;
     cursor: pointer;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 48px;
 }
 
-.mui-custom-select:hover {
+.custom-select:hover {
     border-color: #4caf50;
 }
 
-.mui-custom-select:focus-within {
+.custom-select:focus-within {
     outline: none;
     border-color: #4caf50;
     box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
 }
 
-.mui-select-text {
+.select-text {
     color: var(--text-25);
     font-family: var(--font-family-primary);
     font-size: var(--text-s-font-size);
@@ -416,11 +421,11 @@ Reusable styles for all transaction modals to avoid code duplication
     line-height: var(--text-s-line-height);
 }
 
-.mui-select-text.selected {
+.select-text.selected {
     color: var(--text-950);
 }
 
-.mui-select-hidden {
+.select-hidden {
     position: absolute;
     top: 0;
     left: 0;
@@ -431,18 +436,18 @@ Reusable styles for all transaction modals to avoid code duplication
     z-index: 2;
 }
 
-.mui-select-arrow {
+.select-arrow {
     font-size: 20px;
     color: #666;
     pointer-events: none;
 }
 
 /* Date input styling */
-.mui-date-input-container {
+.date-input-container {
     position: relative;
 }
 
-.mui-date-field-hidden {
+.date-field-hidden {
     position: absolute;
     top: 0;
     left: 0;
@@ -454,7 +459,7 @@ Reusable styles for all transaction modals to avoid code duplication
     pointer-events: none;
 }
 
-.mui-date-field {
+.date-field {
     color: var(--text-950);
     font-family: var(--font-family-primary);
     font-size: var(--text-s-font-size);
@@ -464,42 +469,41 @@ Reusable styles for all transaction modals to avoid code duplication
     cursor: pointer;
 }
 
-.mui-date-picker-icon {
+.date-picker-icon {
     cursor: pointer;
-    z-index: 1;
 }
 
 /* Responsive adjustments */
 @media (max-width: 600px) {
-    .mui-dialog-container {
+    .modal-container {
         width: 95%;
         margin: 16px;
     }
     
-    .mui-dialog-header,
-    .mui-dialog-content,
-    .mui-dialog-actions {
+    .modal-header,
+    .modal-content,
+    .modal-actions {
         padding-left: 16px;
         padding-right: 16px;
     }
     
-    .mui-dialog-actions {
+    .modal-actions {
         flex-direction: column;
         gap: 12px;
     }
     
-    .mui-button-text,
+    .btn-text,
     .modal-primary-btn {
         width: 100%;
     }
     
     /* Stack form fields vertically on mobile */
-    .mui-form-row {
+    .form-row {
         flex-direction: column;
         gap: 0;
     }
     
-    .mui-form-group-third {
+    .form-group-third {
         margin-bottom: 24px;
     }
 }

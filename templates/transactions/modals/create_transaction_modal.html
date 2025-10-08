@@ -2,130 +2,225 @@
 
 
 <!-- Material UI Dialog for Create/Edit Transaction -->
-<div id="createTransactionModal" class="mui-dialog" style="display: none;">
-    <div class="mui-dialog-backdrop" onclick="closeCreateTransactionModal()"></div>
-    <div class="mui-dialog-container">
-        <div class="mui-dialog-paper">
+<div id="createTransactionModal" class="custom-modal">
+    <div class="modal-backdrop" onclick="closeCreateTransactionModal()"></div>
+    <div class="modal-container">
+        <div class="modal-paper">
             <!-- Dialog Header -->
-            <div class="mui-dialog-header">
-                <div class="mui-dialog-header-content">
-                    <div class="mui-dialog-icon">
-                        <div class="mui-dialog-icon-background">
-                            <img src="{% static 'assets/images/new-icons/wallet.svg' %}" alt="Transaction" class="mui-dialog-icon-transaction">
+            <div class="modal-header">
+                <div class="modal-header-content">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background">
+                            <img src="{% static 'assets/images/new-icons/wallet.svg' %}" alt="Transaction" class="modal-icon-transaction">
                         </div>
                     </div>
-                    <div class="mui-dialog-title-section">
-                        <h2 class="mui-dialog-title" id="modalTitle">Create Transaction</h2>
-                        <p class="mui-dialog-description" id="modalDescription">Please fill out the followings to create new transaction.</p>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title" id="modalTitle">Create Transaction</h2>
+                        <p class="modal-description" id="modalDescription">Please fill out the followings to create new transaction.</p>
                     </div>
                 </div>
-                <button type="button" class="mui-dialog-close" onclick="closeCreateTransactionModal()" aria-label="Close">
-                    <span class="material-icons">close</span>
+                <button type="button" class="modal-close" onclick="closeCreateTransactionModal()" aria-label="Close">
+                    <i class="bi bi-x-lg"></i>
                 </button>
             </div>
 
             <!-- Dialog Content -->
-            <div class="mui-dialog-content">
-                <form id="createTransactionForm" class="mui-form">
+            <div class="modal-content">
+                <form id="createTransactionForm" class="custom-form">
                     <!-- Hidden field for transaction ID (for edit mode) -->
                     <input type="hidden" id="transaction_id" name="transaction_id" value="">
 
                     <!-- Transaction Type Field -->
-                    <div class="mui-form-group">
-                        <label for="transaction_type" class="mui-form-label">Transaction Type</label>
-                        <div class="mui-select-container">
-                            <div class="mui-custom-select" id="transaction_type_display">
-                                <span class="mui-select-text">Select your transaction type</span>
-                                <span class="material-icons mui-select-arrow">keyboard_arrow_down</span>
-                            </div>
-                            <select class="mui-select-hidden" id="transaction_type" name="transaction_type" required>
-                                <option value="">Select your transaction type</option>
-                                {% for value, label in transaction_type_choices %}
-                                    <option value="{{ value }}">{{ label }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Custom Transaction Type Field (shown when OTHER is selected) -->
-                    <div class="mui-form-group" id="custom_transaction_type_group" style="display: none;">
-                        <label for="custom_transaction_type" class="mui-form-label">Custom Transaction Type</label>
-                        <div class="mui-input-with-icon">
-                            <input type="text" 
-                                   class="mui-text-field" 
-                                   id="custom_transaction_type" 
-                                   name="custom_transaction_type" 
-                                   placeholder="Enter custom transaction type">
-                            <img src="{% static 'assets/images/new-icons/tag.svg' %}" alt="Tag" class="mui-input-icon-svg">
-                        </div>
-                    </div>
-
-                    <!-- Currency and Target Amount in one row -->
-                    <div class="mui-form-row">
-                        <!-- Currency Field -->
-                        <div class="mui-form-group mui-form-group-half">
-                            <label for="currency" class="mui-form-label">Currency</label>
-                            <div class="mui-select-container">
-                                <div class="mui-custom-select" id="currency_display">
-                                    <span class="mui-select-text">Select currency</span>
-                                    <span class="material-icons mui-select-arrow">keyboard_arrow_down</span>
+                    <div class="form-group">
+                        <label for="transaction_type" class="form-label">Transaction Type</label>
+                        <div class="dropdown-container" 
+                             data-dropdown-id="transaction_type"
+                             data-size="medium"
+                             data-position="left"
+                             data-searchable="false"
+                             data-multiple="false"
+                             data-disabled="false"
+                             data-on-change=""
+                             data-fixed-value=""
+                             style="width: 100%;">
+                            
+                            <!-- Dropdown Trigger -->
+                            <div class="dropdown-trigger" 
+                                 role="button" 
+                                 tabindex="0"
+                                 aria-haspopup="listbox"
+                                 aria-expanded="false"
+                                 aria-label="Select transaction type">
+                                
+                                <div class="dropdown-trigger-content">
+                                    <div class="dropdown-selected-content">
+                                        <div class="dropdown-selected-fixed-content">
+                                            <span class="dropdown-selected-text">Select your transaction type</span>
+                                        </div>
+                                    </div>
+                                    <i class="bi bi-chevron-down dropdown-arrow"></i>
                                 </div>
-                                <select class="mui-select-hidden" id="currency" name="currency" required>
-                                    <option value="">Select currency</option>
-                                    {% for value, label in currency_choices %}
-                                        <option value="{{ value }}">{{ label }}</option>
-                                    {% endfor %}
-                                </select>
                             </div>
+                            
+                            <!-- Dropdown Menu -->
+                            <div class="dropdown-menu" role="listbox" aria-label="Transaction Type" style="display: none;">
+                                <div class="dropdown-options" role="group">
+                                    {% for value, label in transaction_type_choices %}
+                                        <div class="dropdown-option"
+                                             role="option"
+                                             data-value="{{ value }}"
+                                             data-text="{{ label }}"
+                                             aria-selected="false">
+                                            <div class="option-content">
+                                                <div class="option-text-content">
+                                                    <span class="option-text font-weight-regular">{{ label }}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% empty %}
+                                        <div class="dropdown-empty">
+                                            <i class="bi bi-inbox"></i>
+                                            <span>No options available</span>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            
+                            <!-- Hidden input for form submission -->
+                            <input type="hidden" 
+                                   name="transaction_type_value" 
+                                   value=""
+                                   class="dropdown-hidden-input">
+                        </div>
+                        <!-- Additional hidden input for form submission -->
+                        <input type="hidden" id="transaction_type" name="transaction_type" value="" required>
+                    </div>
+                    
+                    <!-- Custom Transaction Type Field (hidden by default) -->
+                    <div class="form-group" id="custom_transaction_type_group" style="display: none;">
+                        <label for="custom_transaction_type" class="form-label">Custom Transaction Type</label>
+                        <input type="text" 
+                               class="text-field" 
+                               id="custom_transaction_type" 
+                               name="custom_transaction_type" 
+                               placeholder="Enter custom transaction type">
+                    </div>
+                    
+                    <!-- Currency and Target Amount in one row -->
+                    <div class="form-row">
+                        <!-- Currency Field -->
+                        <div class="form-group form-group-half">
+                            <label for="currency" class="form-label">Currency</label>
+                            <div class="dropdown-container" 
+                                 data-dropdown-id="currency"
+                                 data-size="medium"
+                                 data-position="left"
+                                 data-searchable="false"
+                                 data-multiple="false"
+                                 data-disabled="false"
+                                 data-on-change=""
+                                 data-fixed-value=""
+                                 style="width: 100%;">
+                                
+                                <!-- Dropdown Trigger -->
+                                <div class="dropdown-trigger" 
+                                     role="button" 
+                                     tabindex="0"
+                                     aria-haspopup="listbox"
+                                     aria-expanded="false"
+                                     aria-label="Select currency">
+                                    
+                                    <div class="dropdown-trigger-content">
+                                        <div class="dropdown-selected-content">
+                                            <div class="dropdown-selected-fixed-content">
+                                                <span class="dropdown-selected-text">Select currency</span>
+                                            </div>
+                                        </div>
+                                        <i class="bi bi-chevron-down dropdown-arrow"></i>
+                                    </div>
+                                </div>
+                                
+                                <!-- Dropdown Menu -->
+                                <div class="dropdown-menu" role="listbox" aria-label="Currency" style="display: none;">
+                                    <div class="dropdown-options" role="group">
+                                        {% for value, label in currency_choices %}
+                                            <div class="dropdown-option"
+                                                 role="option"
+                                                 data-value="{{ value }}"
+                                                 data-text="{{ label }}"
+                                                 aria-selected="false">
+                                                <div class="option-content">
+                                                    <div class="option-text-content">
+                                                        <span class="option-text font-weight-regular">{{ label }}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        {% empty %}
+                                            <div class="dropdown-empty">
+                                                <i class="bi bi-inbox"></i>
+                                                <span>No options available</span>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                
+                                <!-- Hidden input for form submission -->
+                                <input type="hidden" 
+                                       name="currency_value" 
+                                       value=""
+                                       class="dropdown-hidden-input">
+                            </div>
+                            <!-- Additional hidden input for form submission -->
+                            <input type="hidden" id="currency" name="currency" value="" required>
                         </div>
 
                         <!-- Target Size Field -->
-                        <div class="mui-form-group mui-form-group-half">
-                            <label for="target_size" class="mui-form-label">Target Amount</label>
-                            <div class="mui-input-with-icon">
+                        <div class="form-group form-group-half">
+                            <label for="target_size" class="form-label">Target Amount</label>
+                            <div class="input-with-icon">
                                 <input type="number" 
-                                       class="mui-text-field" 
+                                       class="text-field" 
                                        id="target_size" 
                                        name="target_size" 
                                        placeholder="Add your target size"
                                        step="0.01"
                                        min="0"
                                        required>
-                                <img src="{% static 'assets/images/new-icons/money-bag.svg' %}" alt="Money" class="mui-input-icon-svg">
+                                <img src="{% static 'assets/images/new-icons/money-bag.svg' %}" alt="Money" class="input-icon-svg">
                             </div>
                         </div>
                     </div>
 
                     <!-- Target Closing Date Field -->
-                    <div class="mui-form-group">
-                        <label for="target_closing_date" class="mui-form-label">Target Closing Date</label>
-                        <div class="mui-input-with-icon mui-date-input-container">
+                    <div class="form-group">
+                        <label for="target_closing_date" class="form-label">Target Closing Date</label>
+                        <div class="input-with-icon date-input-container">
                             <input type="text" 
-                                   class="mui-text-field mui-date-field" 
+                                   class="text-field date-field" 
                                    id="target_closing_date_display" 
                                    placeholder="Select closing date"
                                    readonly>
                             <input type="date" 
-                                   class="mui-date-field-hidden" 
+                                   class="date-field-hidden" 
                                    id="target_closing_date" 
                                    name="target_closing_date" 
                                    required>
-                            <img src="{% static 'assets/images/new-icons/calendar.svg' %}" alt="Calendar" class="mui-input-icon-svg mui-date-picker-icon">
+                            <img src="{% static 'assets/images/new-icons/calendar.svg' %}" alt="Calendar" class="input-icon-svg date-picker-icon">
                         </div>
                     </div>
                 </form>
             </div>
 
             <!-- Dialog Actions -->
-            <div class="mui-dialog-actions">
-                <button type="button" class="cancel-transaction-button mui-button-text" onclick="closeCreateTransactionModal()">
+            <div class="modal-actions">
+                <button type="button" class="cancel-transaction-button btn-text" onclick="closeCreateTransactionModal()">
                     Cancel
                 </button>
                 <button type="button" class="modal-primary-btn create-transaction-btn" id="createTransactionBtn" onclick="submitCreateTransaction()" disabled>
-                    <span class="mui-button-content">
+                    <span class="btn-content">
                         <span id="submitButtonText">Create Transaction</span>
-                        <span class="mui-button-loading" style="display: none;">
-                            <span class="mui-spinner mr-10"></span>
+                        <span class="btn-loading" style="display: none;">
+                            <span class="spinner mr-10"></span>
                             <span id="loadingText">Creating...</span>
                         </span>
                     </span>
@@ -138,7 +233,7 @@
 <!-- Create Transaction Modal Specific Styles -->
 <style>
     
-@keyframes mui-spin {
+@keyframes spinner-spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
@@ -149,10 +244,7 @@
 // Material UI Dialog Functions
 function openCreateTransactionModal(transactionData = null) {
     const modal = document.getElementById('createTransactionModal');
-    modal.style.display = 'flex';
-    setTimeout(() => {
-        modal.classList.add('show');
-    }, 10);
+    modal.classList.add('show');
     
     // Set mode based on whether transactionData is provided
     const isEditMode = transactionData !== null;
@@ -200,21 +292,27 @@ function openCreateTransactionModal(transactionData = null) {
         setupCustomSelects();
     }
     
-    // Focus first input
-    const firstInput = document.getElementById('transaction_type');
-    if (firstInput) {
-        firstInput.focus();
+    // Initialize dropdowns if not already initialized
+    const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
+    if (transactionTypeDropdown && transactionTypeDropdown.dataset.initialized !== 'true') {
+        if (typeof initializeDropdown === 'function') {
+            initializeDropdown(transactionTypeDropdown);
+        }
+    }
+    
+    const currencyDropdown = document.querySelector('[data-dropdown-id="currency"]');
+    if (currencyDropdown && currencyDropdown.dataset.initialized !== 'true') {
+        if (typeof initializeDropdown === 'function') {
+            initializeDropdown(currencyDropdown);
+        }
     }
 }
 
 function closeCreateTransactionModal() {
     const modal = document.getElementById('createTransactionModal');
     modal.classList.remove('show');
-    setTimeout(() => {
-        modal.style.display = 'none';
-        // Clear form data when closing
-        clearCreateTransactionForm();
-    }, 300);
+    // Clear form data when closing
+    clearCreateTransactionForm();
 }
 
 
@@ -222,7 +320,7 @@ function submitCreateTransaction() {
     const form = document.getElementById('createTransactionForm');
     const submitBtn = document.getElementById('createTransactionBtn');
     const buttonText = submitBtn.querySelector('#submitButtonText');
-    const buttonLoading = submitBtn.querySelector('.mui-button-loading');
+    const buttonLoading = submitBtn.querySelector('.btn-loading');
     
     // Check if this is edit mode
     const transactionId = document.getElementById('transaction_id').value;
@@ -313,6 +411,47 @@ function clearCreateTransactionForm() {
         form.reset();
         // Clear transaction ID
         document.getElementById('transaction_id').value = '';
+        
+        // Clear transaction type dropdown
+        const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
+        if (transactionTypeDropdown) {
+            const dropdownHiddenInput = transactionTypeDropdown.querySelector('.dropdown-hidden-input');
+            const selectedText = transactionTypeDropdown.querySelector('.dropdown-selected-text');
+            const options = transactionTypeDropdown.querySelectorAll('.dropdown-option');
+            
+            if (dropdownHiddenInput) {
+                dropdownHiddenInput.value = '';
+            }
+            
+            if (selectedText) {
+                selectedText.textContent = 'Select your transaction type';
+            }
+            
+            options.forEach(option => {
+                option.classList.remove('selected');
+            });
+        }
+        
+        // Clear currency dropdown
+        const currencyDropdown = document.querySelector('[data-dropdown-id="currency"]');
+        if (currencyDropdown) {
+            const dropdownHiddenInput = currencyDropdown.querySelector('.dropdown-hidden-input');
+            const selectedText = currencyDropdown.querySelector('.dropdown-selected-text');
+            const options = currencyDropdown.querySelectorAll('.dropdown-option');
+            
+            if (dropdownHiddenInput) {
+                dropdownHiddenInput.value = '';
+            }
+            
+            if (selectedText) {
+                selectedText.textContent = 'Select currency';
+            }
+            
+            options.forEach(option => {
+                option.classList.remove('selected');
+            });
+        }
+        
         // Hide custom transaction type field
         document.getElementById('custom_transaction_type_group').style.display = 'none';
         validateCreateTransactionForm();
@@ -323,9 +462,35 @@ function populateTransactionForm(transactionData) {
     // Set transaction ID
     document.getElementById('transaction_id').value = transactionData.id;
     
-    // Populate transaction type
-    document.getElementById('transaction_type').value = transactionData.transaction_type;
-    updateSelectDisplay(document.getElementById('transaction_type'), document.querySelector('#transaction_type_display .mui-select-text'));
+    // Populate transaction type dropdown
+    const transactionTypeHidden = document.getElementById('transaction_type');
+    if (transactionTypeHidden) {
+        transactionTypeHidden.value = transactionData.transaction_type;
+    }
+    
+    // Update dropdown display
+    const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
+    if (transactionTypeDropdown) {
+        const dropdownHiddenInput = transactionTypeDropdown.querySelector('.dropdown-hidden-input');
+        const selectedText = transactionTypeDropdown.querySelector('.dropdown-selected-text');
+        const options = transactionTypeDropdown.querySelectorAll('.dropdown-option');
+        
+        if (dropdownHiddenInput) {
+            dropdownHiddenInput.value = transactionData.transaction_type;
+        }
+        
+        // Update option selection state
+        options.forEach(option => {
+            if (option.dataset.value === transactionData.transaction_type) {
+                option.classList.add('selected');
+                if (selectedText) {
+                    selectedText.textContent = option.dataset.text;
+                }
+            } else {
+                option.classList.remove('selected');
+            }
+        });
+    }
     
     // Show/hide custom transaction type field
     if (transactionData.transaction_type === 'OTHER') {
@@ -336,9 +501,35 @@ function populateTransactionForm(transactionData) {
         document.getElementById('custom_transaction_type').value = '';
     }
     
-    // Populate currency
-    document.getElementById('currency').value = transactionData.currency;
-    updateSelectDisplay(document.getElementById('currency'), document.querySelector('#currency_display .mui-select-text'));
+    // Populate currency dropdown
+    const currencyHidden = document.getElementById('currency');
+    if (currencyHidden) {
+        currencyHidden.value = transactionData.currency;
+    }
+    
+    // Update currency dropdown display
+    const currencyDropdown = document.querySelector('[data-dropdown-id="currency"]');
+    if (currencyDropdown) {
+        const dropdownHiddenInput = currencyDropdown.querySelector('.dropdown-hidden-input');
+        const selectedText = currencyDropdown.querySelector('.dropdown-selected-text');
+        const options = currencyDropdown.querySelectorAll('.dropdown-option');
+        
+        if (dropdownHiddenInput) {
+            dropdownHiddenInput.value = transactionData.currency;
+        }
+        
+        // Update option selection state
+        options.forEach(option => {
+            if (option.dataset.value === transactionData.currency) {
+                option.classList.add('selected');
+                if (selectedText) {
+                    selectedText.textContent = option.dataset.text;
+                }
+            } else {
+                option.classList.remove('selected');
+            }
+        });
+    }
     
     // Populate target size
     document.getElementById('target_size').value = transactionData.target_size;
@@ -476,38 +667,40 @@ if (typeof showToast === 'undefined') {
 
 // Custom select handling
 function setupCustomSelects() {
-    const selects = [
-        { select: 'transaction_type', display: 'transaction_type_display' },
-        { select: 'currency', display: 'currency_display' }
-    ];
-    
-    selects.forEach(({ select, display }) => {
-        const selectElement = document.getElementById(select);
-        const displayElement = document.getElementById(display);
-        const textElement = displayElement?.querySelector('.mui-select-text');
-        
-        if (selectElement && displayElement && textElement) {
-            // Add event listeners
-            selectElement.addEventListener('change', function() {
-                updateSelectDisplay(selectElement, textElement);
-            });
+    // Setup dropdown event listeners for transaction type
+    const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
+    if (transactionTypeDropdown) {
+        transactionTypeDropdown.addEventListener('dropdownChange', function(e) {
+            const hiddenInput = document.getElementById('transaction_type');
+            const dropdownHiddenInput = this.querySelector('.dropdown-hidden-input');
+            if (hiddenInput && dropdownHiddenInput) {
+                hiddenInput.value = dropdownHiddenInput.value;
+            }
             
-            // Click on display to trigger select
-            displayElement.addEventListener('click', function() {
-                selectElement.focus();
-            });
-        }
-    });
-}
-
-function updateSelectDisplay(selectElement, textElement) {
-    const selectedOption = selectElement.options[selectElement.selectedIndex];
-    if (selectElement.value) {
-        textElement.textContent = selectedOption.textContent;
-        textElement.classList.add('selected');
-    } else {
-        textElement.textContent = selectedOption.textContent;
-        textElement.classList.remove('selected');
+            // Show/hide custom transaction type field
+            if (e.detail.value === 'OTHER') {
+                document.getElementById('custom_transaction_type_group').style.display = 'block';
+            } else {
+                document.getElementById('custom_transaction_type_group').style.display = 'none';
+                document.getElementById('custom_transaction_type').value = '';
+            }
+            
+            validateCreateTransactionForm();
+        });
+    }
+    
+    // Setup dropdown event listeners for currency
+    const currencyDropdown = document.querySelector('[data-dropdown-id="currency"]');
+    if (currencyDropdown) {
+        currencyDropdown.addEventListener('dropdownChange', function(e) {
+            const hiddenInput = document.getElementById('currency');
+            const dropdownHiddenInput = this.querySelector('.dropdown-hidden-input');
+            if (hiddenInput && dropdownHiddenInput) {
+                hiddenInput.value = dropdownHiddenInput.value;
+            }
+            
+            validateCreateTransactionForm();
+        });
     }
 }
 
@@ -537,7 +730,7 @@ function setupDateInput() {
         });
         
         // Click on calendar icon to trigger date picker
-        const calendarIcon = document.querySelector('.mui-date-picker-icon');
+        const calendarIcon = document.querySelector('.date-picker-icon');
         if (calendarIcon) {
             calendarIcon.addEventListener('click', function(e) {
                 e.preventDefault();
@@ -553,7 +746,7 @@ function setupDateInput() {
         }
         
         // Also handle the container click
-        const dateContainer = document.querySelector('.mui-date-input-container');
+        const dateContainer = document.querySelector('.date-input-container');
         if (dateContainer) {
             dateContainer.addEventListener('click', function(e) {
                 // Only trigger if clicking on the container itself, not on child elements

@@ -12,30 +12,30 @@ Backend Integration:
 
 
 <!-- Material UI Dialog for Unarchive Transaction -->
-<div id="unarchiveTransactionModal" class="mui-dialog" style="display: none;">
-    <div class="mui-dialog-backdrop" onclick="closeUnarchiveTransactionModal()"></div>
-    <div class="mui-dialog-container">
-        <div class="mui-dialog-paper">
+<div id="unarchiveTransactionModal" class="custom-modal">
+    <div class="modal-backdrop" onclick="closeUnarchiveTransactionModal()"></div>
+    <div class="modal-container">
+        <div class="modal-paper">
             <!-- Dialog Header -->
-            <div class="mui-dialog-header">
-                <div class="mui-dialog-header-content">
-                    <div class="mui-dialog-icon">
-                        <div class="mui-dialog-icon-background unarchive-icon-background">
-                            <img src="{% static 'assets/images/new-icons/archive-solid.svg' %}" alt="unArchive" class="mui-dialog-icon-unarchive">
+            <div class="modal-header">
+                <div class="modal-header-content">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background unarchive-icon-background">
+                            <img src="{% static 'assets/images/new-icons/archive-solid.svg' %}" alt="unArchive" class="modal-icon-unarchive">
                         </div>
                     </div>
-                    <div class="mui-dialog-title-section">
-                        <h2 class="mui-dialog-title">Unarchive Transaction</h2>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title">Unarchive Transaction</h2>
                     </div>
                 </div>
-                <button type="button" class="mui-dialog-close" onclick="closeUnarchiveTransactionModal()" aria-label="Close">
-                    <span class="material-icons">close</span>
+                <button type="button" class="modal-close" onclick="closeUnarchiveTransactionModal()" aria-label="Close">
+                    <i class="bi bi-x-lg"></i>
                 </button>
             </div>
 
             <!-- Dialog Content -->
-            <div class="mui-dialog-content">
-                <p class="mui-dialog-description unarchive-description">
+            <div class="modal-content">
+                <p class="modal-description unarchive-description">
                     Please confirm you wish to unarchive this transaction. This action will make the transaction visible & accessible to invited investors again.
                 </p>
                 
@@ -50,15 +50,15 @@ Backend Integration:
             </div>
 
             <!-- Dialog Actions -->
-            <div class="mui-dialog-actions">
-                <button type="button" class="cancel-unarchive-button mui-button-text" onclick="closeUnarchiveTransactionModal()">
+            <div class="modal-actions">
+                <button type="button" class="cancel-unarchive-button btn-text" onclick="closeUnarchiveTransactionModal()">
                     Cancel
                 </button>
                 <button type="button" class="modal-primary-btn unarchive-transaction-btn" id="unarchiveTransactionBtn" onclick="submitUnarchiveTransaction()">
-                    <span class="mui-button-content">
+                    <span class="btn-content">
                         <span id="unarchiveButtonText">Unarchive</span>
-                        <span class="mui-button-loading" style="display: none;">
-                            <span class="mui-spinner mr-10"></span>
+                        <span class="btn-loading" style="display: none;">
+                            <span class="spinner mr-10"></span>
                             <span id="unarchiveLoadingText">Unarchiving...</span>
                         </span>
                     </span>
@@ -82,8 +82,8 @@ function openUnarchiveTransactionModal(transactionId) {
     const modal = document.getElementById('unarchiveTransactionModal');
     const transactionIdField = document.getElementById('unarchive_transaction_id');
     const submitBtn = document.getElementById('unarchiveTransactionBtn');
-    const buttonText = submitBtn.querySelector('.mui-button-text');
-    const buttonLoading = submitBtn.querySelector('.mui-button-loading');
+    const buttonText = submitBtn.querySelector('.btn-text');
+    const buttonLoading = submitBtn.querySelector('.btn-loading');
     
     // Set the transaction ID
     transactionIdField.value = transactionId;
@@ -96,10 +96,7 @@ function openUnarchiveTransactionModal(transactionId) {
     }
     
     // Show modal
-    modal.style.display = 'flex';
-    setTimeout(() => {
-        modal.classList.add('show');
-    }, 10);
+    modal.classList.add('show');
     
     // Focus the unarchive button for accessibility
     if (submitBtn) {
@@ -110,18 +107,15 @@ function openUnarchiveTransactionModal(transactionId) {
 function closeUnarchiveTransactionModal() {
     const modal = document.getElementById('unarchiveTransactionModal');
     modal.classList.remove('show');
-    setTimeout(() => {
-        modal.style.display = 'none';
-        // Clear transaction ID when closing
-        document.getElementById('unarchive_transaction_id').value = '';
-    }, 300);
+    // Clear transaction ID when closing
+    document.getElementById('unarchive_transaction_id').value = '';
 }
 
 function submitUnarchiveTransaction() {
     const transactionId = document.getElementById('unarchive_transaction_id').value;
     const submitBtn = document.getElementById('unarchiveTransactionBtn');
     const buttonText = submitBtn?.querySelector('#unarchiveButtonText');
-    const buttonLoading = submitBtn?.querySelector('.mui-button-loading');
+    const buttonLoading = submitBtn?.querySelector('.btn-loading');
     
     if (!transactionId) {
         showToast('Transaction ID not found. Please try again.', 'danger');
@@ -184,7 +178,7 @@ function submitUnarchiveTransaction() {
 document.addEventListener('keydown', function(event) {
     if (event.key === 'Escape') {
         const modal = document.getElementById('unarchiveTransactionModal');
-        if (modal && modal.style.display !== 'none') {
+        if (modal && modal.classList.contains('show')) {
             closeUnarchiveTransactionModal();
         }
     }

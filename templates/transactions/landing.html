@@ -28,7 +28,7 @@
         <div class="section-header">
             <div class="section-title">
                 <div class="section-title-icon">
-                    <img src="{% static 'assets/images/new-icons/wallet-arrow-down.svg' %}" alt="transactions" class="chart-icon">
+                    <img src="{% static 'assets/images/new-icons/wallet-arrow-down.svg' %}" alt="transactions" class="stats-icon">
                 </div>
                 <h3 class="section-title-text">All Transactions</h3>
             </div>
@@ -181,26 +181,22 @@
         </div>
     </div>
 
-    <!-- Summary Charts Section -->
+    <!-- Summary stats Section -->
     <div class="stats-grid">
         <!-- Total Active Transactions Card -->
-        {% include 'components/charts-card.html' with card_title="Total Active Transactions" card_value=active_transactions_count card_value_tooltip="Number of currently active transactions" chart_id="active-transactions-chart" update_date=current_date icon_name="wallet" %}
+        {% include 'components/stats-card.html' with card_title="Total Active Transactions" card_value=active_transactions_count card_value_tooltip="Number of currently active transactions" update_date=current_date icon_name="wallet" %}
 
         <!-- Total Transaction Values Card -->
-        {% include 'components/charts-card.html' with card_title="Total Transaction Values" card_value=total_transaction_value card_value_tooltip="Primary currency total (USD preferred if available). Shows largest currency total." chart_id="transaction-values-chart" update_date=current_date icon_name="money-bag-fill" %}
+        {% include 'components/stats-card.html' with card_title="Total Transaction Values" card_value=total_transaction_value card_value_tooltip="Primary currency total (USD preferred if available). Shows largest currency total." update_date=current_date icon_name="money-bag-fill" %}
 
         <!-- Upcoming Closings Card -->
-        {% include 'components/charts-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count card_value_tooltip="Number of transactions closing in the next 30 days" chart_id="upcoming-closings-chart" update_date=current_date icon_name="wallet-check" %}
+        {% include 'components/stats-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count card_value_tooltip="Number of transactions closing in the next 30 days" update_date=current_date icon_name="wallet-check" %}
     </div>
 </div>
 
 {% endblock %} 
 
 {% block extra_head %}
-<!-- Plotly.js for charts -->
-<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
-<!-- Chart Card Component JavaScript -->
-<script src="{% static 'js/chart-card-component.js' %}"></script>
 <!-- Pagination Utilities -->
 <script src="{% static 'js/pagination-utils.js' %}"></script>
 <style>
@@ -955,91 +951,7 @@
     let paginationManager;
     let currentTransactionType = '{{ transaction_type_filter|default:"all" }}';
 
-    // Chart initialization function
-    function initializeCharts() {
-        // Get analytics data from Django context
-        const monthlyAnalytics = {{ monthly_analytics|safe }};
-        
-        // Active Transactions Chart
-        if (monthlyAnalytics && monthlyAnalytics.active_transactions) {
-            const activeData = monthlyAnalytics.active_transactions;
-            const activeTrace = {
-                x: activeData.labels,
-                y: activeData.data,
-                type: 'scatter',
-                mode: 'lines+markers',
-                name: 'Active Transactions',
-                line: { color: '#30b795', width: 3 },
-                marker: { color: '#30b795', size: 6 }
-            };
-            
-            const activeLayout = {
-                title: '',
-                xaxis: { title: 'Month' },
-                yaxis: { title: 'Count' },
-                margin: { t: 20, r: 20, b: 40, l: 40 },
-                showlegend: false,
-                plot_bgcolor: 'rgba(0,0,0,0)',
-                paper_bgcolor: 'rgba(0,0,0,0)'
-            };
-            
-            Plotly.newPlot('active-transactions-chart', [activeTrace], activeLayout, {responsive: true});
-        }
-        
-        // Transaction Values Chart
-        if (monthlyAnalytics && monthlyAnalytics.transaction_values) {
-            const valuesData = monthlyAnalytics.transaction_values;
-            const valuesTrace = {
-                x: valuesData.labels,
-                y: valuesData.data,
-                type: 'bar',
-                name: 'Transaction Values',
-                marker: { color: '#30b795' }
-            };
-            
-            const valuesLayout = {
-                title: '',
-                xaxis: { title: 'Month' },
-                yaxis: { title: 'Value' },
-                margin: { t: 20, r: 20, b: 40, l: 40 },
-                showlegend: false,
-                plot_bgcolor: 'rgba(0,0,0,0)',
-                paper_bgcolor: 'rgba(0,0,0,0)'
-            };
-            
-            Plotly.newPlot('transaction-values-chart', [valuesTrace], valuesLayout, {responsive: true});
-        }
-        
-        // Upcoming Closings Chart
-        if (monthlyAnalytics && monthlyAnalytics.upcoming_closings) {
-            const upcomingData = monthlyAnalytics.upcoming_closings;
-            const upcomingTrace = {
-                x: upcomingData.labels,
-                y: upcomingData.data,
-                type: 'scatter',
-                mode: 'lines+markers',
-                name: 'Upcoming Closings',
-                line: { color: '#f59e0b', width: 3 },
-                marker: { color: '#f59e0b', size: 6 }
-            };
-            
-            const upcomingLayout = {
-                title: '',
-                xaxis: { title: 'Month' },
-                yaxis: { title: 'Count' },
-                margin: { t: 20, r: 20, b: 40, l: 40 },
-                showlegend: false,
-                plot_bgcolor: 'rgba(0,0,0,0)',
-                paper_bgcolor: 'rgba(0,0,0,0)'
-            };
-            
-            Plotly.newPlot('upcoming-closings-chart', [upcomingTrace], upcomingLayout, {responsive: true});
-        }
-    }
-
     document.addEventListener('DOMContentLoaded', function() {
-        // Initialize charts first
-        initializeCharts();
         
         const searchInput = document.getElementById('transactionSearchInput');
         const table = document.getElementById('transactionsTable');

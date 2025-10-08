@@ -1,66 +1,66 @@
 {% load static %}
 
 <!-- Material UI Dialog for Invite User -->
-<div id="inviteUserModal" class="mui-dialog" style="display: none;">
-    <div class="mui-dialog-backdrop" onclick="closeInviteUserModal()"></div>
-    <div class="mui-dialog-container">
-        <div class="mui-dialog-paper">
+<div id="inviteUserModal" class="custom-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeInviteUserModal()"></div>
+    <div class="modal-container">
+        <div class="modal-paper">
             <!-- Dialog Header -->
-            <div class="mui-dialog-header">
-                <div class="mui-dialog-header-content">
-                    <div class="mui-dialog-icon">
-                        <div class="mui-dialog-icon-background">
-                            <img src="{% static 'assets/images/new-icons/user-add.svg' %}" alt="User" class="mui-dialog-icon-user">
+            <div class="modal-header">
+                <div class="modal-header-content">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background">
+                            <img src="{% static 'assets/images/new-icons/user-add.svg' %}" alt="User" class="modal-icon-user">
                         </div>
                     </div>
-                    <div class="mui-dialog-title-section">
-                        <h2 class="mui-dialog-title">Invite User</h2>
-                        <p class="mui-dialog-description">Please fill out the following to add new user.</p>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title">Invite User</h2>
+                        <p class="modal-description">Please fill out the following to add new user.</p>
                     </div>
                 </div>
-                <button type="button" class="mui-dialog-close" onclick="closeInviteUserModal()" aria-label="Close">
-                    <span class="material-icons">close</span>
+                <button type="button" class="modal-close" onclick="closeInviteUserModal()" aria-label="Close">
+                    <i class="bi bi-x-lg"></i>
                 </button>
             </div>
 
             <!-- Dialog Content -->
-            <div class="mui-dialog-content">
-                <form id="inviteUserForm" class="mui-form">
+            <div class="modal-content">
+                <form id="inviteUserForm" class="custom-form">
                     <!-- Email Field -->
-                    <div class="mui-form-group">
-                        <label for="email" class="mui-form-label">Email</label>
-                        <div class="mui-input-with-icon">
+                    <div class="form-group">
+                        <label for="email" class="form-label">Email</label>
+                        <div class="input-with-icon">
                             <input type="email" 
-                                   class="mui-text-field" 
+                                   class="text-field" 
                                    id="email" 
                                    name="email" 
                                    placeholder="Enter user email to invite"
                                    required>
-                            <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="User" class="mui-input-icon-svg">
+                            <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="User" class="input-icon-svg">
                         </div>
-                        <div id="email-error" class="mui-form-error" style="display: none;">
+                        <div id="email-error" class="form-error" style="display: none;">
                             Please enter a valid email address
                         </div>
                     </div>
 
                     <!-- Role Field -->
-                    <div class="mui-form-group">
-                        <label for="role" class="mui-form-label">Role</label>
+                    <div class="form-group">
+                        <label for="role" class="form-label">Role</label>
                         {% include 'components/drop-down.html' with dropdown_id="role" placeholder="Select a role" options=role_options selected_value="" width="100%" %}
                     </div>
                 </form>
             </div>
 
             <!-- Dialog Actions -->
-            <div class="mui-dialog-actions">
-                <button type="button" class="mui-button-text" onclick="closeInviteUserModal()">
+            <div class="modal-actions">
+                <button type="button" class="btn-text" onclick="closeInviteUserModal()">
                     Cancel
                 </button>
                 <button type="button" class="modal-primary-btn" id="inviteUserBtn" onclick="submitInviteUser()">
-                    <span class="mui-button-content">
+                    <span class="btn-content">
                         <span id="sendInvitationText">Send Invitation</span>
-                        <span class="mui-button-loading" style="display: none;">
-                            <span class="mui-spinner"></span>
+                        <span class="btn-loading" style="display: none;">
+                            <span class="spinner"></span>
                             Sending...
                         </span>
                     </span>
@@ -185,7 +185,7 @@ function submitInviteUser() {
     const form = document.getElementById('inviteUserForm');
     const submitBtn = document.getElementById('inviteUserBtn');
     const buttonText = submitBtn.querySelector('#sendInvitationText');
-    const buttonLoading = submitBtn.querySelector('.mui-button-loading');
+    const buttonLoading = submitBtn.querySelector('.btn-loading');
     
     // Get form values
     const email = document.getElementById('email').value.trim();
@@ -401,19 +401,19 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- Additional CSS for form validation -->
 <style>
-.mui-form-error {
+.form-error {
     color: #f44336;
     font-size: 12px;
     margin-top: 4px;
     font-weight: 500;
 }
 
-.mui-text-field.error {
+.text-field.error {
     border-color: #f44336 !important;
     box-shadow: 0 0 0 2px rgba(244, 67, 54, 0.1) !important;
 }
 
-.mui-text-field.error:focus {
+.text-field.error:focus {
     border-color: #f44336 !important;
     box-shadow: 0 0 0 2px rgba(244, 67, 54, 0.2) !important;
 }
