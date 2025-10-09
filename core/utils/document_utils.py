@@ -15,7 +15,7 @@ def get_document_icon_class(is_folder, document_type, document_name):
         'image/': 'assets/images/new-icons/files-icons/image-circle.svg',
         'video/': 'assets/images/new-icons/files-icons/video.svg',
         'audio/': 'assets/images/new-icons/files-icons/audio.svg',
-        'text/plain': 'assets/images/neassets/images/new-icons/files-icons/file-simple.svg',
+        'text/plain': 'assets/images/new-icons/files-icons/file-simple.svg',
         'text/csv': 'assets/images/new-icons/files-icons/file-simple.svg',
         'application/json': 'assets/images/new-icons/files-icons/file-simple.svg',
         'text/html': 'assets/images/new-icons/files-icons/file-simple.svg',

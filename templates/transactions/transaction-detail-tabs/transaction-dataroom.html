@@ -247,6 +247,16 @@
     height: 20px;
 }
 
+.upload-area {
+    display: flex;
+    padding: 24px 16px;
+    flex-direction: column;
+    align-items: center;
+    border-radius: 12px;
+    border: 1.5px dashed var(--primary-850);
+    background: var(--white-100);
+}
+
 /* Folder Explorer Styling */
 #folder-explorer-transaction .folder-row {
     position: relative;
@@ -429,7 +439,7 @@ let modalEventListenerSet = false;
 // Function to open Add Documents Modal
 function openAddDocumentsModal() {
     console.log('openAddDocumentsModal called');
-    const modalElement = document.getElementById('addDocumentsModal');
+    const modalElement = document.getElementById('transactionDataroomModal');
     
     if (!modalElement) {
         console.error('Modal element not found! Tab might not be initialized yet.');
@@ -613,7 +623,7 @@ let modalHiddenListenerSet = false;
 
 // Initialize modal regardless of tab state
 function initializeAddDocumentsModal() {
-    const addDocumentsModal = document.getElementById('addDocumentsModal');
+    const addDocumentsModal = document.getElementById('transactionDataroomModal');
     if (!addDocumentsModal) {
         console.warn('Modal not found, will retry...');
         return false;
@@ -776,7 +786,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <!-- Add Documents Modal -->
-<div class="modal fade" id="addDocumentsModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+<div class="modal fade" id="transactionDataroomModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header gap-3 p-0 pb-4 m-4 mb-0">
@@ -833,9 +843,12 @@ document.addEventListener('DOMContentLoaded', function() {
                                 </div>
                             </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-primary" id="addSelectedBtn" disabled>Add Selected Items</button>
+                        <hr class="my-3" style="opacity:.1">
+                        <div class="modal-actions mt-4">
+                            <button type="button" class="cancel-archive-button btn-text" data-bs-dismiss="modal">
+                                Cancel
+                            </button>
+                            <button type="submit" class="modal-primary-btn archive-transaction-btn" id="addSelectedBtn" disabled>Add Selected Items</button>
                         </div>
                     </form>
                 </div>
@@ -846,49 +859,42 @@ document.addEventListener('DOMContentLoaded', function() {
                         {% csrf_token %}
                         <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
                         <div class="modal-body p-0">
-                            <div class="mb-4">
-                                <p class="text-muted">Files will be uploaded to {{ transaction.startup.company_name }}'s dataroom and added to this transaction.</p>
+                            <div class="mb-2">
+                                <p class="text-s" style="color: var(--text-25)">Files will be uploaded to {{ transaction.startup.company_name }}'s dataroom and added to this transaction.</p>
                             </div>
                             
                             <!-- Folder selection dropdown -->
                             <div class="mb-3">
-                                <label for="target_folder" class="form-label">Upload to folder</label>
-                                <select class="form-select" id="target_folder" name="target_folder">
-                                    <option value="">Root folder</option>
-                                    <!-- We'd need to populate this with all available folders -->
-                                    {% if all_folders %}
-                                        {% for folder in all_folders %}
-                                            <option value="{{ folder.id }}" {% if current_folder and current_folder.id == folder.id %}selected{% endif %}>
-                                                {{ folder.document_name }}
-                                            </option>
-                                        {% endfor %}
-                                    {% endif %}
-                                </select>
+                                <!-- add select input from component form -->
+                                {% include 'components/form/select-input.html' with label='Upload to folder' id='target_folder' name='target_folder' options=all_folders_options value=current_folder.id placeholder='Root folder' %}
                             </div>
                             
                             <!-- File upload area with drag & drop -->
-                            <div class="upload-area p-4 mb-3 border border-dashed rounded-3 text-center" id="uploadArea">
+                            <div class="upload-area text-center" id="dataroomUploadArea">
                                 <div class="upload-icon mb-3">
-                                    <i class="bi bi-cloud-arrow-up" style="font-size: 48px;"></i>
+                                    <img src="{% static 'assets/images/new-icons/select-file.svg' %}" alt="Icon" style="width: 40px; height: 40px;">
                                 </div>
-                                <h6 class="fw-semibold mb-2">Drag & Drop files here</h6>
-                                <p class="text-muted mb-3">or</p>
-                                <label for="fileInput" class="btn btn-outline-primary rounded-3">
+                                <h6 class="text-xs" style="color: var(--text-25)">Drop files or folders here to upload</h6>
+                                <p class="text-xs" style="color: var(--text-25)">or</p>
+                                <label for="dataroomFileInput" class="btn btn-primary rounded-3" style="width: fit-content;">
                                     <i class="bi bi-file-earmark me-1"></i> Browse Files
                                 </label>
-                                <input type="file" id="fileInput" name="files" class="d-none" multiple>
-                                <p class="text-muted mt-2 small">Max file size: 50MB each</p>
+                                <input type="file" id="dataroomFileInput" name="files" class="d-none" multiple>
+                                <p class="text-muted mt-2 text-xs" style="color: var(--text-25)">Max file size: 50MB each</p>
                             </div>
                             
                             <!-- Files to be uploaded list -->
                             <div class="selected-files mt-3" id="selectedFiles">
-                                <div class="fw-medium mb-2" id="fileCountText">0 files selected</div>
-                                <div class="selected-files-list" id="fileList"></div>
+                                <div class="text-s mb-2" style="color: var(--text-25)" id="dataroomFileCountText">0 files selected</div>
+                                <div class="selected-files-list" id="dataroomFileList"></div>
                             </div>
                         </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-primary" id="uploadButton" disabled>
+                        <hr class="my-3" style="opacity:.1">
+                        <div class="modal-actions mt-4">
+                            <button type="button" class="cancel-archive-button btn-text" data-bs-dismiss="modal">
+                                Cancel
+                            </button>
+                            <button type="submit" class="modal-primary-btn archive-transaction-btn" id="dataroomUploadButton" disabled>
                                 <i class="bi bi-upload me-2"></i>Upload & Add to Transaction
                             </button>
                         </div>
@@ -944,7 +950,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     alert(`Successfully added ${data.added_count} document(s) to the transaction.`);
                     
                     // Close modal
-                    const modal = bootstrap.Modal.getInstance(document.getElementById('addDocumentsModal'));
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('transactionDataroomModal'));
                     modal.hide();
                     
                     // Reload the page to show updated documents
@@ -965,66 +971,186 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // File upload handling
-    const fileInput = document.getElementById('fileInput');
-    const uploadArea = document.getElementById('uploadArea');
-    const fileList = document.getElementById('fileList');
-    const fileCountText = document.getElementById('fileCountText');
-    const uploadButton = document.getElementById('uploadButton');
+    const dataroomFileInput = document.getElementById('dataroomFileInput');
+    const dataroomUploadArea = document.getElementById('dataroomUploadArea');
+    const dataroomFileList = document.getElementById('dataroomFileList');
+    const dataroomFileCountText = document.getElementById('dataroomFileCountText');
+    const dataroomUploadButton = document.getElementById('dataroomUploadButton');
 
-    if (fileInput && uploadArea) {
+    if (dataroomFileInput && dataroomUploadArea) {
         // Click to upload
-        fileInput.addEventListener('change', function() {
+        dataroomFileInput.addEventListener('change', function() {
             updateFileList(this.files);
         });
 
         // Drag and drop
-        uploadArea.addEventListener('dragover', function(e) {
+        dataroomUploadArea.addEventListener('dragover', function(e) {
             e.preventDefault();
             e.stopPropagation();
             this.classList.add('border-primary');
         });
 
-        uploadArea.addEventListener('dragleave', function(e) {
+        dataroomUploadArea.addEventListener('dragleave', function(e) {
             e.preventDefault();
             e.stopPropagation();
             this.classList.remove('border-primary');
         });
 
-        uploadArea.addEventListener('drop', function(e) {
+        dataroomUploadArea.addEventListener('drop', function(e) {
             e.preventDefault();
             e.stopPropagation();
             this.classList.remove('border-primary');
             
             const files = e.dataTransfer.files;
-            fileInput.files = files;
+            dataroomFileInput.files = files;
             updateFileList(files);
         });
     }
 
     function updateFileList(files) {
-        if (!fileList || !fileCountText || !uploadButton) return;
+        if (!dataroomFileList || !dataroomFileCountText || !dataroomUploadButton) return;
 
-        fileList.innerHTML = '';
-        fileCountText.textContent = `${files.length} file(s) selected`;
+        dataroomFileList.innerHTML = '';
+        dataroomFileCountText.textContent = `${files.length} file(s) selected`;
         
         if (files.length > 0) {
-            uploadButton.disabled = false;
+            dataroomUploadButton.disabled = false;
             
             Array.from(files).forEach((file, index) => {
+                const maxSize = 50 * 1024 * 1024; // 50MB
+                const isValidSize = file.size <= maxSize;
+                const sizeWarning = !isValidSize ? ' - File too large!' : '';
+                
                 const fileItem = document.createElement('div');
-                fileItem.className = 'd-flex align-items-center justify-content-between p-2 mb-2 border rounded';
                 fileItem.innerHTML = `
-                    <div class="d-flex align-items-center">
-                        <i class="bi bi-file-earmark me-2"></i>
-                        <span class="small">${file.name}</span>
-                        <span class="text-muted small ms-2">(${formatFileSize(file.size)})</span>
+                    <div class="mb-2 ${!isValidSize ? 'border-danger' : ''}" style="border-radius: 12px; border: 1px solid var(--text-light-975);">
+                        <div class="p-3">
+                            <div class="d-flex align-items-centher">
+                                <div class="icon-bg">
+                                    <img src="/static/${getFileIcon(file)}" alt="icon" style="width: 20px; height: 20px;">
+                                </div>
+                                <div class="flex-grow-1 ms-2">
+                                    <div class="text-s font-weight-semibold text-secondary-950 mb-1">${file.webkitRelativePath || file.name}</div>
+                                    <div class="text-xs font-weight-regular text-secondary-500">${formatFileSize(file.size)}${sizeWarning}</div>
+                                </div>
+                                <button type="button" class="btn btn-link p-0 remove-file" data-file-index="${index}" style="color: var(--text-950);">
+                                    <img src="{% static 'assets/images/new-icons/x.svg' %}" alt="delete">
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 `;
-                fileList.appendChild(fileItem);
+                dataroomFileList.appendChild(fileItem);
+            });
+            
+            // Add remove file handlers
+            document.querySelectorAll('.remove-file').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-file-index'));
+                    removeFile(index);
+                });
             });
         } else {
-            uploadButton.disabled = true;
+            dataroomUploadButton.disabled = true;
         }
+    }
+    
+    // Icon mapping that mirrors document_utils.py get_document_icon_class function
+    const documentIconMapping = {
+        // MIME type to icon mapping (matches document_utils.py mime_to_icon)
+        mimeToIcon: {
+            'application/pdf': 'assets/images/new-icons/files-icons/file-pdf.svg',
+            'application/msword': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'application/vnd.ms-excel': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/vnd.ms-powerpoint': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'text/plain': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'text/csv': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/json': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'text/html': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/zip': 'assets/images/new-icons/files-icons/folder.svg',
+            'application/x-rar': 'assets/images/new-icons/files-icons/folder.svg'
+        },
+        
+        // MIME type category prefixes (matches document_utils.py logic)
+        mimeCategoryPrefixes: {
+            'image/': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'video/': 'assets/images/new-icons/files-icons/video.svg',
+            'audio/': 'assets/images/new-icons/files-icons/audio.svg'
+        },
+        
+        // Extension to icon mapping (matches document_utils.py ext_to_icon)
+        extToIcon: {
+            'pdf': 'assets/images/new-icons/files-icons/file-pdf.svg',
+            'doc': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'docx': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'xls': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'xlsx': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'ppt': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'pptx': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'txt': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'png': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'jpg': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'jpeg': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'gif': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'svg': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'csv': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'json': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'html': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'htm': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'zip': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'rar': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'md': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'py': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'js': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'css': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'sql': 'assets/images/new-icons/files-icons/file-simple.svg'
+        }
+    };
+
+    function getFileIcon(file) {
+        // Mirrors the logic from document_utils.py get_document_icon_class function
+        const fileName = file.name.toLowerCase();
+        const extension = fileName.split('.').pop();
+        
+        // Get MIME type from file
+        const mimeType = file.type;
+        
+        // Check for exact MIME type match
+        if (mimeType && documentIconMapping.mimeToIcon[mimeType]) {
+            return documentIconMapping.mimeToIcon[mimeType];
+        }
+        
+        // Check for MIME type category match (e.g., image/, video/, etc.)
+        for (const [prefix, icon] of Object.entries(documentIconMapping.mimeCategoryPrefixes)) {
+            if (mimeType && mimeType.startsWith(prefix)) {
+                return icon;
+            }
+        }
+        
+        // Check file extension for additional matching
+        if (extension && documentIconMapping.extToIcon[extension]) {
+            return documentIconMapping.extToIcon[extension];
+        }
+        
+        // Default icon for unknown types (matches document_utils.py default)
+        return 'assets/images/new-icons/files-icons/file-simple.svg';
+    }
+      
+    function removeFile(indexToRemove) {
+        const dt = new DataTransfer();
+        const { files } = dataroomFileInput;
+        
+        for (let i = 0; i < files.length; i++) {
+            if (i !== indexToRemove) {
+                dt.items.add(files[i]);
+            }
+        }
+        
+        dataroomFileInput.files = dt.files;
+        updateFileList(dataroomFileInput.files);
     }
 
     function formatFileSize(bytes) {

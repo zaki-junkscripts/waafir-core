@@ -403,9 +403,16 @@
   color: var(--color-white);
 }
 
-.btn-primary:hover {
-  background: var(--primary-900);
-  transform: translateY(-1px);
+.btn-primary:hover, .btn-primary:active {
+  background: var(--primary-900) !important;
+  transform: translateY(-1px) !important;
+}
+
+.btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: var(--primary-25);
+    color: var(--text-light-25);
 }
 
 .btn-secondary {

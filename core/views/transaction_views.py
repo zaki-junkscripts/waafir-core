@@ -2785,13 +2785,27 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     'existing_document_ids': existing_document_ids,
                 })
                 
-                # Get all folders for the upload form dropdown
-                all_folders = Document.objects.filter(
-                    dataroom=transaction.startup.dataroom,
+                # Get only folders that are already part of this transaction
+                transaction_folder_ids = set(
+                    doc.document.id for doc in transaction_docs 
+                    if doc.document.is_folder
+                )
+                
+                # Filter to only show transaction-specific folders
+                transaction_folders = Document.objects.filter(
+                    id__in=transaction_folder_ids,
                     is_folder=True
                 ).order_by('document_name')
                 
-                context['all_folders'] = all_folders
+                # Convert to list of tuples [value, label] for select-input component
+                # Only include folders if there are any in the transaction
+                all_folders_options = [
+                    (folder.id, folder.document_name) 
+                    for folder in transaction_folders
+                ]
+                
+                context['all_folders'] = transaction_folders
+                context['all_folders_options'] = all_folders_options
             
         except Exception as e:
             logger.error(f"Error processing documents for transaction {transaction.id}: {str(e)}", exc_info=True)
