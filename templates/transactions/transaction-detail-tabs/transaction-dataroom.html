@@ -822,7 +822,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <form method="POST" action="{% url 'transaction-add-documents' transaction.id %}" id="addDocumentsForm">
                         {% csrf_token %}
                         <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
-                        <div class="modal-body p-0 pt-4">
+                        <div class="modal-body p-0">
                             <div class="dataroom-documents" id="modalDocumentsContainer">
                                 <!-- Content will be loaded here via AJAX -->
                                 <div class="text-center py-4">
@@ -845,7 +845,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <form method="POST" action="{% url 'transaction-upload-documents' transaction.id %}" id="uploadDocumentsForm" enctype="multipart/form-data">
                         {% csrf_token %}
                         <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
-                        <div class="modal-body p-0 pt-4">
+                        <div class="modal-body p-0">
                             <div class="mb-4">
                                 <p class="text-muted">Files will be uploaded to {{ transaction.startup.company_name }}'s dataroom and added to this transaction.</p>
                             </div>
