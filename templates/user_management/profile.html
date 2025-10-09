@@ -1,195 +1,338 @@
-{% extends 'base.html' %}
+{% extends 'base_material.html' %}
 {% load static %}
 
-{% block title %}Profile - Waafir{% endblock %}
+{% block title %}Settings - Waafir{% endblock %}
+{% block extra_head %}
+<link rel="icon" href="{% static 'assets/images/favicon.png' %}" type="image/png" />
+<style>
+    .profile-completion-card {
+        display: flex;
+        padding: 16px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+        align-self: stretch;
+        border-radius: 12px;
+        border: 1px solid var(--secondary-800);
+        background: var(--secondary-25);
+    }
+    
+    .profile-completion-card .card-header {
+        display: flex;
+        gap: 5px;
+        width: 100%;
+        justify-content: space-between;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--text-light-975);
+    }
+    
+    .card-header-left {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .card-header-right {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+    }
+    
+    .profile-completion-card .card-header h3 {
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-xs-font-size);
+        font-style: normal;
+        font-weight: 600;
+        line-height: var(--headline-xs-line-height);
+        margin-bottom: 0;
+    }
+    
+    .profile-completion-btn {
+        width: 152px;
+        height: 54px;
+        flex-shrink: 0;
+        border-radius: 12px;
+        background: var(--secondary-600);
+        border: none;
+        cursor: pointer;
+        color: var(--text-Light-25, #FDFDFE);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-l-line-height);
+    }
+    
+    .profile-completion-btn:hover {
+        background: var(--secondary-700);
+    }
+    
+    .progress-section {
+        width: 100%;
+    }
+    
+    .progress-text {
+        color: var(--text-500, #444C51);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-l-line-height);
+    }
+    
+    .progress-bar-container {
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--text-light-975);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    
+    .progress-bar {
+        width: 97%;
+        height: 8px;
+        background-color: var(--secondary-100);
+        border-radius: 4px;
+    }
+    
+    .progress-fill-text {
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-style: normal;
+        font-weight: 500;
+        line-height: var(--text-l-line-height);
+    }
+    
+    .progress-fill {
+        height: 100%;
+        border-radius: 128px;
+        background: var(--secondary-600);
+        transition: width 0.3s ease;
+    }
+    
+    .progress-note {
+        padding-top: 16px;
+        color: var(--text-500);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-xs-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-xs-line-height);
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="page-content">
+<div class="page-content" style="padding: 24px 24px 0 32px">
     <div class="row">
         <div class="col-12">
-            <div class="card">
-                <div class="card-body">
-                    <div class="d-flex align-items-center justify-content-between mb-4">
-                        <h4 class="mb-0">Profile Information</h4>
-                        <a href="{% url 'update_profile' %}" class="btn btn-primary">
-                            <i class="bx bx-edit me-1"></i> Update Profile
-                        </a>
-                    </div>
-
-                    {% if messages %}
-                    <div class="mb-4">
-                        {% for message in messages %}
-                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-
-                    <!-- Profile Completion -->
-                    <div class="card mb-4">
-                        <div class="card-body">
-                            <h5 class="mb-3">Profile Completion</h5>
-                            <div class="d-flex align-items-center mb-2">
-                                <div class="progress flex-grow-1" style="height: 10px">
-                                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ completion_percentage }}%" 
-                                        aria-valuenow="{{ completion_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
-                                </div>
-                                <span class="ms-2 fw-bold">{{ completion_percentage }}%</span>
-                            </div>
-                            
-                            <div class="mt-3">
-                                <div class="d-flex align-items-center mb-2">
-                                    <i class="bx bx-check-circle text-success me-2"></i>
-                                    <span>Business Profile</span>
-                                </div>
-                                <div class="d-flex align-items-center mb-2">
-                                    <i class="bx bx-check-circle text-success me-2"></i>
-                                    <span>Terms of Use Accepted</span>
-                                </div>
-                                <div class="d-flex align-items-center">
-                                    {% if has_kyc %}
-                                    <i class="bx bx-check-circle text-success me-2"></i>
-                                    <span>KYC/AML Information</span>
-                                    {% else %}
-                                    <i class="bx bx-x-circle text-danger me-2"></i>
-                                    <span>KYC/AML Information</span>
-                                    <a href="{% url 'update_kyc' %}" class="btn btn-sm btn-outline-primary ms-2">Complete Now</a>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Business Profile Information -->
-                    <div class="card mb-4">
-                        <div class="card-body">
-                            <div class="d-flex align-items-center justify-content-between mb-3">
-                                <h5 class="mb-0">Business Profile</h5>
-                                <a href="{% url 'update_business_profile' %}" class="btn btn-sm btn-outline-primary">
-                                    <i class="bx bx-edit me-1"></i> Edit
-                                </a>
-                            </div>
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Company Name</div>
-                                    <div>{{ business_profile.company_name }}</div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Profile Type</div>
-                                    <div>{{ business_profile.get_user_profile_type_display }}</div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Business Segment</div>
-                                    <div>{{ business_profile.business_segment }}</div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Countries Operated</div>
-                                    <div>{{ business_profile.countries_operated }}</div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Team Size</div>
-                                    <div>{{ business_profile.team_size }}</div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Current Stage</div>
-                                    <div>{{ business_profile.current_stage }}</div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Website</div>
-                                    <div>{{ business_profile.website }}</div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Address</div>
-                                    <div>{{ business_profile.address }}</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- KYC/AML Information -->
-                    {% if has_kyc %}
-                    <div class="card mb-4">
-                        <div class="card-body">
-                            <div class="d-flex align-items-center justify-content-between mb-3">
-                                <h5 class="mb-0">KYC/AML Information</h5>
-                                <a href="{% url 'update_kyc' %}" class="btn btn-sm btn-outline-primary">
-                                    <i class="bx bx-edit me-1"></i> Edit
-                                </a>
-                            </div>
-                            <div class="row">
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Registration Country</div>
-                                    <div>{{ kyc_profile.registration_country_id }}</div>
-                                </div>
-                                <div class="col-md-6 mb-3">
-                                    <div class="fw-bold">Registration Number</div>
-                                    <div>{{ kyc_profile.registration_number }}</div>
-                                </div>
-                                <div class="col-12 mb-3">
-                                    <div class="fw-bold">Registration Address</div>
-                                    <div>{{ kyc_profile.registration_address }}</div>
-                                </div>
-                            </div>
-                            
-                            <h6 class="mt-4 mb-3">Invoice Contact</h6>
-                            <div class="row">
-                                <div class="col-md-4 mb-3">
-                                    <div class="fw-bold">Contact Name</div>
-                                    <div>{{ invoice.contact_name }}</div>
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <div class="fw-bold">Contact Email</div>
-                                    <div>{{ invoice.contact_email }}</div>
-                                </div>
-                                <div class="col-md-4 mb-3">
-                                    <div class="fw-bold">Contact Phone</div>
-                                    <div>{{ invoice.contact_phone }}</div>
-                                </div>
-                            </div>
-                            
-                            <h6 class="mt-4 mb-3">Shareholders</h6>
-                            <div class="table-responsive">
-                                <table class="table table-striped">
-                                    <thead>
-                                        <tr>
-                                            <th>Name</th>
-                                            <th>Phone</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {% for shareholder in shareholders %}
-                                        <tr>
-                                            <td>{{ shareholder.shareholder_name }}</td>
-                                            <td>{{ shareholder.shareholder_phone }}</td>
-                                        </tr>
-                                        {% empty %}
-                                        <tr>
-                                            <td colspan="2" class="text-center">No shareholders added</td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                    {% else %}
-                    <div class="card mb-4">
-                        <div class="card-body">
-                            <div class="alert alert-warning">
-                                <h5 class="alert-heading">KYC/AML Information Not Completed</h5>
-                                <p>Complete your KYC/AML information to unlock full platform functionality.</p>
-                                <div class="mt-3">
-                                    <a href="{% url 'update_kyc' %}" class="btn btn-primary">Complete KYC/AML</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    {% endif %}
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="pb-4">
+                    <div class="mb-1 headline-l font-weight-bold">Settings</div>
+                    <div class="text-l font-weight-regular text-secondary-500">Here you can manage all of the organization & Personal Settings.</div>
                 </div>
             </div>
+            {% comment %} <div class="d-flex align-items-center justify-content-between mb-4">
+            <h4 class="mb-0">Profile Information</h4>
+            
+            </div> {% endcomment %}
+            
+            {% comment %} {% if messages %}
+            <div class="mb-4">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %} {% endcomment %}
+            
+            {% if has_kyc %}
+            <div class="profile-completion-card mb-3">
+                <div class="card-header">
+                    <div class="card-header-left">
+                        <h3>Complete Your Profile</h3>
+                        <div class="progress-info">
+                            <span class="progress-text">Currently your profile is {{ profile_completion_percentage }}% complete. Please do remaining to get it
+                                100%.</span>
+                            </div>
+                        </div>
+                        <div class="card-header-right">
+                            <a href="{% url 'update_kyc' %}" class="profile-completion-btn d-flex align-items-center justify-content-center text-decoration-none">Complete KYC</a>
+                        </div>
+                    </div>
+                    <div class="progress-section">
+                        <div class="progress-bar-container">
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: {{ profile_completion_percentage }}%"></div>
+                            </div>
+                            <div class="progress-fill-text">{{ profile_completion_percentage }}%</div>
+                        </div>
+                        <div class="progress-note">
+                            <span>Complete your KYC/AML information to unlock full platform functionality.</span>
+                        </div>
+                    </div>
+                </div>
+            </div> 
+            {% endif %}
+            
+            <!-- Profile Completion -->
+            {% comment %} <div class="card mb-4">
+            <div class="card-body">
+            <h5 class="mb-3">Profile Completion</h5>
+            <div class="d-flex align-items-center mb-2">
+            <div class="progress flex-grow-1" style="height: 10px">
+            <div class="progress-bar bg-success" role="progressbar" style="width: {{ completion_percentage }}%" 
+            aria-valuenow="{{ completion_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+            <span class="ms-2 fw-bold">{{ completion_percentage }}%</span>
+            </div>
+            
+            <div class="mt-3">
+            <div class="d-flex align-items-center mb-2">
+            <i class="bx bx-check-circle text-success me-2"></i>
+            <span>Business Profile</span>
+            </div>
+            <div class="d-flex align-items-center mb-2">
+            <i class="bx bx-check-circle text-success me-2"></i>
+            <span>Terms of Use Accepted</span>
+            </div>
+            <div class="d-flex align-items-center">
+            {% if has_kyc %}
+            <i class="bx bx-check-circle text-success me-2"></i>
+            <span>KYC/AML Information</span>
+            {% else %}
+            <i class="bx bx-x-circle text-danger me-2"></i>
+            <span>KYC/AML Information</span>
+            <a href="{% url 'update_kyc' %}" class="btn btn-sm btn-outline-primary ms-2">Complete Now</a>
+            {% endif %}
+            </div>
+            </div>
+            </div>
+            </div> {% endcomment %}
+            
+            <!-- Business Profile Information -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <a href="{% url 'update_profile' %}" class="btn btn-primary">
+                <i class="bx bx-edit me-1"></i> Update Profile
+            </a>
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="mb-0">Business Profile</h5>
+                        <a href="{% url 'update_business_profile' %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bx bx-edit me-1"></i> Edit
+                        </a>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Company Name</div>
+                            <div>{{ business_profile.company_name }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Profile Type</div>
+                            <div>{{ business_profile.get_user_profile_type_display }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Business Segment</div>
+                            <div>{{ business_profile.business_segment }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Countries Operated</div>
+                            <div>{{ business_profile.countries_operated }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Team Size</div>
+                            <div>{{ business_profile.team_size }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Current Stage</div>
+                            <div>{{ business_profile.current_stage }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Website</div>
+                            <div>{{ business_profile.website }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Address</div>
+                            <div>{{ business_profile.address }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- KYC/AML Information -->
+            {% if has_kyc %}
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <h5 class="mb-0">KYC/AML Information</h5>
+                        <a href="{% url 'update_kyc' %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bx bx-edit me-1"></i> Edit
+                        </a>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Registration Country</div>
+                            <div>{{ kyc_profile.registration_country_id }}</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="fw-bold">Registration Number</div>
+                            <div>{{ kyc_profile.registration_number }}</div>
+                        </div>
+                        <div class="col-12 mb-3">
+                            <div class="fw-bold">Registration Address</div>
+                            <div>{{ kyc_profile.registration_address }}</div>
+                        </div>
+                    </div>
+                    
+                    <h6 class="mt-4 mb-3">Invoice Contact</h6>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <div class="fw-bold">Contact Name</div>
+                            <div>{{ invoice.contact_name }}</div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="fw-bold">Contact Email</div>
+                            <div>{{ invoice.contact_email }}</div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="fw-bold">Contact Phone</div>
+                            <div>{{ invoice.contact_phone }}</div>
+                        </div>
+                    </div>
+                    
+                    <h6 class="mt-4 mb-3">Shareholders</h6>
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Phone</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for shareholder in shareholders %}
+                                <tr>
+                                    <td>{{ shareholder.shareholder_name }}</td>
+                                    <td>{{ shareholder.shareholder_phone }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="2" class="text-center">No shareholders added</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            {% endif %}
         </div>
     </div>
-</div>
-{% endblock %} 
+    {% endblock %} 
