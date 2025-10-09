@@ -570,7 +570,7 @@ function showUploadTransactionDocumentModal() {
             
             <div class="tab-content p-3" id="documentsTabsContent">
                 <!-- Select from Dataroom Tab -->
-                <div class="tab-pane fade show active" id="select-docs" role="tabpanel" aria-labelledby="select-tab">
+                <div class="tab-pane fade show active mt-0" id="select-docs" role="tabpanel" aria-labelledby="select-tab">
                     <div class="input-adornment-wrapper w-100">
                         <div class="input-adornment input-adornment-start">
                             <img src="{% static 'assets/images/new-icons/search.svg' %}" alt="Icon" class="icon-svg">
@@ -728,7 +728,7 @@ function showUploadTransactionDocumentModal() {
                 </div>
                 
                 <!-- Upload New Files Tab -->
-                <div class="tab-pane fade" id="upload-docs" role="tabpanel" aria-labelledby="upload-tab">
+                <div class="tab-pane fade mt-0" id="upload-docs" role="tabpanel" aria-labelledby="upload-tab">
                     <form method="POST" action="{% url 'transaction-upload-documents' transaction.id %}" id="uploadDocumentsForm" enctype="multipart/form-data">
                         {% csrf_token %}
                         <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
