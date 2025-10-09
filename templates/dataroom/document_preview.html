@@ -303,21 +303,6 @@
         
         // Check if it's an Excel file
         if (data.document_type && (data.document_type === 'application/xlsx' || data.document_type === 'application/xls')) {
-            // Check if OnlyOffice API is available
-            if (typeof DocsAPI === 'undefined') {
-                // OnlyOffice not available, show fallback message
-                container.html(`
-                    <div class="d-flex align-items-center justify-content-center h-100">
-                        <div class="text-center text-muted">
-                            <i class="bi bi-file-earmark-excel display-1 mb-3"></i>
-                            <h5>Excel Preview Not Available</h5>
-                            <p class="mb-0">OnlyOffice server is not configured or not accessible</p>
-                            <p class="small mt-2">Please download the file to view it</p>
-                        </div>
-                    </div>
-                `);
-                return;
-            }
 
             // Create a container for OnlyOffice viewer
             container.html(`
