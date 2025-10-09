@@ -583,7 +583,7 @@ def onboarding_step_three(request):
                 if is_update:
                     return redirect('profile_view')
                 else:
-                    return redirect('home')
+                    return redirect('/dashboard')
                 
             except Exception as e:
                 messages.error(request, f'An error occurred while saving your information: {str(e)}')

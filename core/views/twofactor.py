@@ -66,7 +66,7 @@ def send_otp_email(user, otp_code):
 def two_factor_verification(request):
     # Check if request is coming from admin route
     is_admin_route = request.path.startswith('/admin/')
-    redirect_url = 'admin:index' if is_admin_route else 'home'
+    redirect_url = 'admin:index' if is_admin_route else 'dashboard'
     
     # If user is not authenticated, redirect to login
     if not request.user.is_authenticated:
