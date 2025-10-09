@@ -292,16 +292,39 @@ function bulkArchive() {
         })
         .then(data => {
             if (data.success) {
-                window.location.reload();
+                // Show success notification
+                showNotification(`${selectedIds.length} item(s) archived successfully`, 'success');
+                
+                // Hide modal and cleanup backdrop
+                modal.hide();
+                setTimeout(() => {
+                    $('.modal-backdrop').remove();
+                    $('body').removeClass('modal-open').css('overflow', '').css('padding-right', '');
+                }, 100);
+                
+                // Clear selections and hide bulk toolbar
+                document.querySelectorAll('.item-checkbox:checked').forEach(cb => cb.checked = false);
+                document.getElementById('select-all').checked = false;
+                document.getElementById('bulk-actions-toolbar').classList.remove('active');
+                document.getElementById('bulk-actions-toolbar').classList.add('d-none');
+                
+                // Refresh the document list without page reload
+                if (typeof window.refreshDocumentList === 'function') {
+                    window.refreshDocumentList();
+                } else if (typeof window.loadDocuments === 'function') {
+                    window.loadDocuments();
+                } else {
+                    // Fallback to page reload if refresh functions not available
+                    window.location.reload();
+                }
             } else {
-                alert(data.error || 'Failed to archive selected items');
+                showNotification(data.error || 'Failed to archive selected items', 'error');
+                modal.hide();
             }
         })
         .catch(error => {
             console.error('Error:', error);
-            alert('Failed to archive selected items');
-        })
-        .finally(() => {
+            showNotification('Failed to archive selected items', 'error');
             modal.hide();
         });
     };
@@ -330,10 +353,18 @@ function bulkToggleFavorite() {
         .filter(checkbox => checkbox.dataset.isFavorite === 'true').length;
     const shouldAddFavorite = favoriteCount <= selectedIds.length / 2;
 
-    // Update modal text
-    document.getElementById('bulk-favorite-count').textContent = selectedIds.length;
-    document.getElementById('favorite-action-text').textContent = shouldAddFavorite ? 'add to favorites' : 'remove from favorites';
-    document.getElementById('favorite-button-text').textContent = shouldAddFavorite ? 'Add to Favorites' : 'Remove from Favorites';
+    // Update modal text with natural sentence structure
+    const itemText = selectedIds.length === 1 ? 'item' : 'items';
+    const actionText = shouldAddFavorite 
+        ? `add these ${selectedIds.length} ${itemText} to favorites` 
+        : `remove these ${selectedIds.length} ${itemText} from favorites`;
+    
+    document.getElementById('favorite-action-text').textContent = actionText;
+    
+    const buttonText = document.getElementById('favorite-button-text');
+    if (buttonText) {
+        buttonText.textContent = shouldAddFavorite ? 'Add to Favorites' : 'Remove from Favorites';
+    }
     
     // Show the modal
     const modal = new bootstrap.Modal(document.getElementById('bulk-favorite-modal'));
@@ -360,7 +391,32 @@ function bulkToggleFavorite() {
         })
         .then(data => {
             if (data.success) {
-                window.location.reload();
+                // Show success notification
+                const action = shouldAddFavorite ? 'added to' : 'removed from';
+                showNotification(`${selectedIds.length} item(s) ${action} favorites`, 'success');
+                
+                // Hide modal and cleanup backdrop
+                modal.hide();
+                setTimeout(() => {
+                    $('.modal-backdrop').remove();
+                    $('body').removeClass('modal-open').css('overflow', '').css('padding-right', '');
+                }, 100);
+                
+                // Clear selections and hide bulk toolbar
+                document.querySelectorAll('.item-checkbox:checked').forEach(cb => cb.checked = false);
+                document.getElementById('select-all').checked = false;
+                document.getElementById('bulk-actions-toolbar').classList.remove('active');
+                document.getElementById('bulk-actions-toolbar').classList.add('d-none');
+                
+                // Refresh the document list without page reload
+                if (typeof window.refreshDocumentList === 'function') {
+                    window.refreshDocumentList();
+                } else if (typeof window.loadDocuments === 'function') {
+                    window.loadDocuments();
+                } else {
+                    // Fallback to page reload if refresh functions not available
+                    window.location.reload();
+                }
             } else {
                 showNotification(data.error || 'Failed to update favorites', 'error');
                 modal.hide();

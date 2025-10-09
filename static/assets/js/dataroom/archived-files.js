@@ -182,15 +182,130 @@ function confirmUnarchive() {
                     $('.modal-backdrop').remove();
                     $('body').removeClass('modal-open').css('padding-right', '');
                     
-                    // Remove the row from the archived list instead of reloading
+                    // Find the row FIRST before doing anything else
                     const row = $(`.file-list-table tbody tr`).filter(function(){
-                        return $(this).find('button[onclick*="showUnarchiveConfirmation"]').attr('onclick').includes(window.itemToUnarchive);
+                        const button = $(this).find('button[onclick*="showUnarchiveConfirmation"]');
+                        return button.length && button.attr('onclick').includes(window.itemToUnarchive);
                     }).first();
                     
+                    // Check if this is a folder BEFORE removing the row
+                    let isFolder = false;
+                    let folderName = '';
+                    
+                    if (row.length > 0) {
+                        // Try to get the unarchive button from the row
+                        const unarchiveButton = row.find('.unarchive-trigger');
+                        const dataIsFolder = unarchiveButton.attr('data-is-folder');
+                        
+                        if (dataIsFolder === 'true') {
+                            isFolder = true;
+                        } else {
+                            // Fallback: check if row contains folder icon
+                            isFolder = row.find('.bi-folder-fill, .bi-folder2-open').length > 0;
+                        }
+                        
+                        // Get the folder name BEFORE removing the row
+                        if (isFolder) {
+                            const folderNameElement = row.find('.fw-medium, .text-dark, span.text-dark').first();
+                            folderName = folderNameElement.text().trim() || 'Folder';
+                        }
+                    }
+                    
+                    // Now remove the row
                     if (row.length) {
                         row.fadeOut(300, function() {
                             $(this).remove();
                         });
+                    }
+                    
+                    // Refresh the folder explorer if it's a folder being unarchived
+                    if (isFolder) {
+                        // Refresh ONLY the folder explorer sidebar, don't navigate
+                        setTimeout(() => {
+                            const explorer = document.getElementById('folder-explorer');
+                            if (!explorer) return;
+                            
+                            const rootContainer = explorer.querySelector('ul[data-children-of="root"]');
+                            if (!rootContainer) return;
+                            
+                            // Fetch fresh folder list
+                            fetch('/dataroom/', { headers: { 'X-Requested-With': 'XMLHttpRequest' }})
+                                .then(res => res.text())
+                                .then(html => {
+                                    const parser = new DOMParser();
+                                    const doc = parser.parseFromString(html, 'text/html');
+                                    const rows = Array.from(doc.querySelectorAll('.file-list-table tbody tr'));
+                                    const folders = [];
+                                    
+                                    rows.forEach(tr => {
+                                        const link = tr.querySelector('a[href^="/dataroom/folders/"]');
+                                        if (link) {
+                                            const href = link.getAttribute('href');
+                                            const match = href.match(/\/dataroom\/folders\/([0-9a-fA-F-]+)\//);
+                                            const id = match ? match[1] : null;
+                                            const name = link.textContent.trim();
+                                            const subfolderCountAttr = link.getAttribute('data-subfolder-count');
+                                            const childrenCount = subfolderCountAttr ? parseInt(subfolderCountAttr, 10) : 0;
+                                            if (id) {
+                                                folders.push({ id, name, children_count: childrenCount });
+                                            }
+                                        }
+                                    });
+                                    
+                                    // Update ONLY the sidebar - stay on archived tab
+                                    const img = '/static/assets/images/new-icons/folder-2.svg';
+                                    rootContainer.innerHTML = folders
+                                      .map(
+                                        (f) => `
+                                        <li class="mb-1">
+                                            <div class="d-flex align-items-center folder-row">
+                                                <button class="btn btn-sm p-0 me-2 toggle-node ${
+                                                  f.children_count > 0
+                                                    ? ""
+                                                    : "invisible"
+                                                }" data-folder-id="${f.id}">
+                                                    <i class="bi bi-chevron-right text-secondary"></i>
+                                                </button>
+                                                <img src="${img}" alt="Folder" style="width: 20px; height: 20px;">
+                                                <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${
+                                                  f.id
+                                                }">${f.name}</a>
+                                                <div class="dropdown folder-menu">
+                                                    <button class="btn btn-sm p-0 folder-menu-btn" type="button" data-bs-toggle="dropdown" style="opacity: 0;">
+                                                        <i class="bi bi-three-dots-vertical" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px;">
+                                                    <li>
+                                                        <a class="dropdown-item text-l" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                                <span>Rename</span>
+                                                            </div>
+                                                        </a>
+                                                    </li>
+                                                    <li><hr class="dropdown-divider my-1"></li>
+                                                    <li>
+                                                        <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                                <span>Archive</span>
+                                                            </div>
+                                                        </a>
+                                                    </li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                            <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${
+                                              f.id
+                                            }"></ul>
+                                        </li>
+                                    `
+                                      )
+                                      .join("");
+                                    rootContainer.dataset.loaded = '1';
+                                })
+                                .catch(err => console.error('Failed to refresh folder explorer:', err));
+                        }, 400);
                     }
                 } else if (data.error) {
                     // Show error message and re-enable the button

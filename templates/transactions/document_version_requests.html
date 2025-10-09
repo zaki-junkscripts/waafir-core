@@ -84,7 +84,7 @@
                                     <td>
                                         <div class="d-flex align-items-center">
                                             <div class="me-2">
-                                                <i class="{{ request.document.icon_class }} fs-4"></i>
+                                                <img src="{% static request.document.icon_class %}" alt="icon" style="width: 24px; height: 24px;">
                                             </div>
                                             <div>
                                                 <span class="fw-medium">{{ request.document.document_name }}</span>

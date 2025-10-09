@@ -1,3 +1,4 @@
+{% load static %}
 {% load document_filters %}
 {% load humanize %}
 {% load number_filters %}
@@ -437,7 +438,7 @@
                                     <td>
                                         <div class="d-flex align-items-center">
                                             <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                                                <i class="bi {{ doc.document.icon_class }}" style="font-size: 18px;"></i>
+                                                <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 22px; height: 22px;">
                                             </div>
                                             <div>
                                                 <span class="fw-medium">{{ doc.document.document_name }}</span>
@@ -1187,7 +1188,7 @@
                                                         <a href="javascript:void(0);" 
                                                         onclick="navigateFolder('{{ folder.id }}')" 
                                                         class="text-decoration-none">
-                                                            <i class="{{ folder.icon_class }} me-2"></i>
+                                                            <img src="{% static folder.icon_class %}" alt="icon" style="width: 16px; height: 16px;" class="me-2">
                                                             {{ folder.document_name }}
                                                         </a>
                                                     </td>
@@ -1217,7 +1218,7 @@
                                                         </div>
                                                     </td>
                                                     <td>
-                                                        <i class="{{ doc.icon_class }} me-2"></i>
+                                                        <img src="{% static doc.icon_class %}" alt="icon" style="width: 16px; height: 16px;" class="me-2">
                                                         {{ doc.document_name }}
                                                     </td>
                                                     <td>{% if doc.size %}{{ doc.size|filesizeformat }}{% else %}-{% endif %}</td>

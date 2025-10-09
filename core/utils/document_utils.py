@@ -1,26 +1,26 @@
 def get_document_icon_class(is_folder, document_type, document_name):
-    """Returns the appropriate Bootstrap icon class based on document type"""
+    """Returns the appropriate SVG icon path based on document type"""
     if is_folder:
-        return "bi-folder-fill text-warning"
+        return "assets/images/new-icons/folder-upload.svg"
     
     # Map common MIME types and extensions to icons
     mime_to_icon = {
-        'application/pdf': 'bi-file-pdf text-danger',
-        'application/msword': 'bi-file-word text-primary',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'bi-file-word text-primary',
-        'application/vnd.ms-excel': 'bi-file-excel text-success',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'bi-file-excel text-success',
-        'application/vnd.ms-powerpoint': 'bi-file-ppt text-warning',
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'bi-file-ppt text-warning',
-        'image/': 'bi-file-image text-info',
-        'video/': 'bi-file-play text-danger',
-        'audio/': 'bi-file-music text-success',
-        'text/plain': 'bi-file-text text-secondary',
-        'text/csv': 'bi-filetype-csv text-success',
-        'application/json': 'bi-filetype-json text-primary',
-        'text/html': 'bi-filetype-html text-danger',
-        'application/zip': 'bi-file-zip text-primary',
-        'application/x-rar': 'bi-file-zip text-primary'
+        'application/pdf': 'assets/images/new-icons/files-icons/file-pdf.svg',
+        'application/msword': 'assets/images/new-icons/files-icons/file-doc.svg',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'assets/images/new-icons/files-icons/file-doc.svg',
+        'application/vnd.ms-excel': 'assets/images/new-icons/files-icons/file-simple.svg',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'assets/images/new-icons/files-icons/file-simple.svg',
+        'application/vnd.ms-powerpoint': 'assets/images/new-icons/files-icons/file-simple.svg',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'assets/images/new-icons/files-icons/file-simple.svg',
+        'image/': 'assets/images/new-icons/files-icons/image-circle.svg',
+        'video/': 'assets/images/new-icons/files-icons/video.svg',
+        'audio/': 'assets/images/new-icons/files-icons/audio.svg',
+        'text/plain': 'assets/images/neassets/images/new-icons/files-icons/file-simple.svg',
+        'text/csv': 'assets/images/new-icons/files-icons/file-simple.svg',
+        'application/json': 'assets/images/new-icons/files-icons/file-simple.svg',
+        'text/html': 'assets/images/new-icons/files-icons/file-simple.svg',
+        'application/zip': 'assets/images/new-icons/files-icons/folder.svg',
+        'application/x-rar': 'assets/images/new-icons/files-icons/folder.svg'
     }
     
     # Check for exact MIME type match
@@ -36,31 +36,36 @@ def get_document_icon_class(is_folder, document_type, document_name):
     if document_name:
         extension = document_name.lower().split('.')[-1] if '.' in document_name else ''
         ext_to_icon = {
-            'pdf': 'bi-file-pdf text-danger',
-            'doc': 'bi-file-word text-primary',
-            'docx': 'bi-file-word text-primary',
-            'xls': 'bi-file-excel text-success',
-            'xlsx': 'bi-file-excel text-success',
-            'ppt': 'bi-file-ppt text-warning',
-            'pptx': 'bi-file-ppt text-warning',
-            'txt': 'bi-file-text text-secondary',
-            'csv': 'bi-filetype-csv text-success',
-            'json': 'bi-filetype-json text-primary',
-            'html': 'bi-filetype-html text-danger',
-            'htm': 'bi-filetype-html text-danger',
-            'zip': 'bi-file-zip text-primary',
-            'rar': 'bi-file-zip text-primary',
-            'md': 'bi-markdown text-primary',
-            'py': 'bi-filetype-py text-primary',
-            'js': 'bi-filetype-js text-warning',
-            'css': 'bi-filetype-css text-primary',
-            'sql': 'bi-filetype-sql text-info'
+            'pdf': 'assets/images/new-icons/files-icons/file-pdf.svg',
+            'doc': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'docx': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'xls': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'xlsx': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'ppt': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'pptx': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'txt': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'png': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'jpg': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'jpeg': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'gif': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'svg': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'csv': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'json': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'html': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'htm': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'zip': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'rar': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'md': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'py': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'js': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'css': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'sql': 'assets/images/new-icons/files-icons/file-simple.svg'
         }
         if extension in ext_to_icon:
             return ext_to_icon[extension]
     
     # Default icon for unknown types
-    return "bi-file text-secondary" 
+    return "assets/images/new-icons/files-icons/file-simple.svg" 
 
 def get_mime_type_from_file(file_obj, filename=None):
     """

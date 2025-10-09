@@ -42,7 +42,7 @@
         </div>
     </div>
     {% endif %}   
-    {% comment %} <!-- Stats Cards -->
+    <!-- Stats Cards -->
     <div class="stats-grid">
         <!-- Storage Size Card (using reusable chart card component) -->
         {% include 'components/charts-card.html' with card_title="Storage Size" card_value=storage_data.total_storage|default:"0 MB" chart_id="storage-chart" update_date=storage_data.current_date|default:"N/A" icon_name="storage" %}
@@ -52,7 +52,7 @@
 
         <!-- Signed NDAs Card (using reusable chart card component) -->
         {% include 'components/charts-card.html' with card_title="Signed NDAs" card_value=chart_data.ndas_data.total|default:"0" chart_id="ndas-chart" update_date=chart_data.current_date|default:"N/A" icon_name="shield" %}
-    </div> {% endcomment %}
+    </div>
 
     <!-- Users Management Section -->
     <div class="users-section">

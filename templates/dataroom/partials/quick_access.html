@@ -56,6 +56,32 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                     </button>
                                     <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
                                 <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="{{ d.id }}" data-children-count="{{ d.active_children_count|default:0 }}">{{ d.document_name }}</a>
+                                
+                                <!-- Three-dot menu for folder actions -->
+                                <div class="dropdown folder-menu">
+                                    <button class="btn btn-sm p-0 folder-menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="opacity: 0;">
+                                        <i class="bi bi-three-dots-vertical text-s text-secondary-500"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px;">
+                                        <li>
+                                            <a class="dropdown-item text-l" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                    <span>Rename</span>
+                                                </div>
+                                            </a>
+                                        </li>
+                                        <li><hr class="dropdown-divider my-1"></li>
+                                        <li>
+                                            <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                    <span>Archive</span>
+                                                </div>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
                                 </div>
                                 <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="{{ d.id }}"></ul>
                             </li>
@@ -86,8 +112,45 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
     #folder-explorer .toggle-node { width: 18px; height: 18px; line-height: 0; background: transparent; border: 0; }
     #folder-explorer a.folder-link { color: var(--text-950); }
     #folder-explorer a.folder-link:hover { text-decoration: underline; }
-    #folder-explorer .folder-row { border-radius: 0px; padding: 6px 6px; }
+    #folder-explorer .folder-row { border-radius: 0px; padding: 6px 6px; position: relative; }
     #folder-explorer .folder-row.active { background: var(--primary-5); }
+    
+    /* Folder menu (three dots) */
+    #folder-explorer .folder-menu { margin-left: auto; }
+    #folder-explorer .folder-menu-btn { 
+        transition: opacity 0.2s ease; 
+        border: none !important;
+        box-shadow: none !important;
+    }
+    #folder-explorer .folder-row:hover .folder-menu-btn { opacity: 1 !important; }
+    #folder-explorer .folder-menu-btn:hover { background-color: var(--text-light-200); border-radius: 4px; }
+    #folder-explorer .dropdown-menu { 
+        border-radius: 16px; 
+        border: 1px solid var(--text-light-975);
+        padding: 4px;
+    }
+    #folder-explorer .dropdown-item { 
+        border-radius: 12px; 
+        padding: 8px 12px;
+        align-items: center;
+        transition: background-color 0.2s ease;
+    }
+
+    #folder-explorer .dropdown-item.text-danger { 
+        color: var(--error-800) !important;
+    }
+    
+    #folder-explorer .dropdown-item:hover { 
+        background-color: var(--text-light-200); 
+    }
+    #folder-explorer .dropdown-item.text-danger:hover { 
+        background-color: var(--error-25); 
+        color: var(--error-800) !important;
+    }
+    #folder-explorer .dropdown-divider {
+        margin: 4px 0;
+        opacity: 0.1;
+    }
 </style>
 
 <script>
@@ -213,8 +276,33 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                 <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
                                     <i class="bi bi-chevron-right text-secondary"></i>
                                 </button>
-                                    <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
+                                <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
                                 <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${f.id}">${f.name}</a>
+                                
+                                <div class="dropdown folder-menu">
+                                    <button class="btn btn-sm p-0 folder-menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="opacity: 0;">
+                                        <i class="bi bi-three-dots-vertical" style="font-size: 16px; color: var(--text-500);"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px;">
+                                        <li>
+                                            <a class="dropdown-item text-l" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                    <span>Rename</span>
+                                                </div>
+                                            </a>
+                                        </li>
+                                        <li><hr class="dropdown-divider my-1"></li>
+                                        <li>
+                                            <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                    <span>Archive</span>
+                                                </div>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
                             </div>
                             <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${f.id}"></ul>
                         </li>`).join('');
@@ -341,6 +429,31 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                             </button>
                             <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
                             <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${f.id}">${f.name}</a>
+                            
+                            <div class="dropdown folder-menu">
+                                <button class="btn btn-sm p-0 folder-menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="opacity: 0;">
+                                    <i class="bi bi-three-dots-vertical" style="font-size: 16px; color: var(--text-500);"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 120px;">
+                                    <li>
+                                        <a class="dropdown-item text-l" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                <span>Rename</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider my-1"></li>
+                                    <li>
+                                        <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                <span>Archive</span>
+                                            </div>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
                         </div>
                         <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${f.id}"></ul>
                     </li>`).join('');
@@ -479,7 +592,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                 const docs = rows.filter(r => !r.querySelector('a[href^="/dataroom/folders/"]')).map(r => ({
                                     id: r.querySelector('.item-checkbox')?.dataset.id,
                                     document_name: r.querySelector('.file-name')?.textContent?.trim() || 'Document',
-                                    icon_class: r.querySelector('i[class^="bi "]')?.className.replace('bi ', '') || 'bi-file-earmark',
+                                    icon_class: r.querySelector('img[src*="assets/"]')?.src.split('static/')[1] || 'assets/images/new-icons/select-file.svg',
                                     size: r.children[2]?.textContent.trim() || '-',
                                     version: (r.children[3]?.textContent.trim() || '').replace('v','') || 1,
                                     updated_at: r.children[4]?.textContent.trim() || '-',
@@ -507,21 +620,63 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
         }
         
         function updateFileListTable(documents, filterType) {
-            const tableBody = $('.file-list-table tbody');
-            tableBody.empty();
+            const fileListContainer = document.getElementById('file-list-container');
+            
+            // Check if table exists, if not create it (for empty folder state)
+            let tableBody = document.querySelector('.file-list-table tbody');
+            
+            if (!tableBody) {
+                // Create table structure if it doesn't exist
+                fileListContainer.innerHTML = `
+                    <div class="table-responsive select-scroll" style="max-height: 700px; overflow-y: auto;">
+                        <table class="table table-hover mb-0 file-list-table">
+                            <thead>
+                                <tr>
+                                    <th class="border-0 ps-4" style="width: 3%;">
+                                        <input type="checkbox" class="form-check-input" id="select-all">
+                                    </th>
+                                    <th class="border-0" style="width: 35%;">
+                                        <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('name', event)">
+                                            Name <i class="bi bi-chevron-expand"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0" style="width: 15%;">
+                                        <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('size', event)">
+                                            Size <i class="bi bi-chevron-expand"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0" style="width: 12%;">
+                                        <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('version', event)">
+                                            Version <i class="bi bi-chevron-expand"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0" style="width: 20%;">
+                                        <a href="#" class="text-s font-weight-semibold text-decoration-none text-secondary-950" onclick="sortTable('modified', event)">
+                                            Modified <i class="bi bi-chevron-expand"></i>
+                                        </a>
+                                    </th>
+                                    <th class="border-0 text-s font-weight-semibold text-decoration-none text-secondary-950" style="width: 15%;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                `;
+                tableBody = document.querySelector('.file-list-table tbody');
+            }
+            
+            // Clear existing rows
+            $(tableBody).empty();
+            
             // Hide the header checkbox column for list modes (recent/favorites/archived)
             setSelectColumnVisible(false);
-            // Hide the actions column for recent mode
-            if (filterType === 'recent') {
-                setActionsColumnVisible(false);
-            } else {
-                setActionsColumnVisible(true);
-            }
+            // Show actions column for all modes
+            setActionsColumnVisible(true);
             
             if (documents && documents.length > 0) {
                 documents.forEach(doc => {
                     const row = createFileListRow(doc, filterType);
-                    tableBody.append(row);
+                    $(tableBody).append(row);
                 });
                 // Re-init handlers and tooltips after DOM update
                 if (window.reinitializeFileListEventHandlers) {
@@ -542,7 +697,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 }
             } else {
                 // Show empty state
-                tableBody.append(`
+                $(tableBody).append(`
                     <tr>
                         <td colspan="6" class="text-center py-5">
                             <div class="text-muted">
@@ -613,13 +768,16 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 const size = doc.size || doc.file_size || '-';
                 const version = doc.version || 1;
                 const modified = doc.updated_at || doc.modified || '-';
-                const iconClass = doc.icon_class || 'bi-file-earmark';
+                const iconClass = doc.icon_class || 'assets/images/new-icons/select-file.svg';
                 const isFavorite = !!doc.is_favorite;
 
                 // Build actions per mode
                 let actionsHtml = '';
                 if (mode === 'recent') {
-                    actionsHtml = '';
+                    actionsHtml = `
+                        <button onclick="window.open('/dataroom/document/${id}/preview/', '_blank')" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" style="width:34px;height:34px;border-radius:8px;background:var(--text-light-600);" data-bs-toggle="tooltip" title="Open in new page">
+                            <img src="/static/assets/images/new-icons/link.svg" alt="Open" style="width:18px;height:18px;">
+                        </button>`;
                 } else if (mode === 'archived') {
                     actionsHtml = `
                         <button onclick="showUnarchiveConfirmation('${id}')" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" style="width:34px;height:34px;border-radius:8px;background:var(--success-25);" data-bs-toggle="tooltip" title="Unarchive">
@@ -643,7 +801,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                     <td class="ps-4">
                         <div class="d-flex align-items-center">
                             <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                                <i class="bi ${iconClass}" style="font-size:16px;"></i>
+                                <img src="/static/${iconClass}" alt="icon" style="width: 20px; height: 20px;">
                             </div>
                             <div class="ms-2 flex-grow-1 file-name-wrap">
                                 <span class="text-s font-weight-semibold text-secondary-950 file-name truncate" style="max-width: 400px;">${name}</span>

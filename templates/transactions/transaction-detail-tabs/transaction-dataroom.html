@@ -148,7 +148,7 @@
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
                                                 <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                                                    <i class="bi {{ doc.document.icon_class }}" style="font-size: 16px;"></i>
+                                                    <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
                                                 </div>
                                                 <div class="ms-2 flex-grow-1">
                                                     <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ doc.document.document_name }}</span>
@@ -239,6 +239,12 @@
     background: var(--primary-25);
     color: var(--primary-850);
 }
+
+.icon-bg img {
+    width: 20px;
+    height: 20px;
+}
+
 /* Folder Explorer Styling */
 #folder-explorer-transaction .folder-row {
     position: relative;
@@ -659,7 +665,7 @@ function showUploadTransactionDocumentModal() {
                                                                 id="doc-{{ doc.id }}">
                                                             <label class="form-check-label" for="doc-{{ doc.id }}"></label>
                                                         </div>
-                                                        <div class="icon-bg"><i class="{{ doc.icon_class }}"></i></div>
+                                                        <div class="icon-bg"><img src="{% static doc.icon_class %}"></img></div>
                                                         <span class="text-m font-weight-regular text-secondary-950">{{ doc.document_name }}</span>
                                                     </td>
                                                     <td>{% if doc.size %}{{ doc.size|filesizeformat }}{% else %}-{% endif %}</td>

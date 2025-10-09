@@ -140,15 +140,9 @@
                                 <tr {% if not document.is_folder %}ondblclick="window.open('/dataroom/document/{{ document.id }}/preview/', '_blank')"{% endif %} style="height: 60px;{% if not document.is_folder %} cursor: pointer;{% endif %}">
                                     <td class="ps-4">
                                         <div class="d-flex align-items-center">
-                                            {% if document.is_folder %}
-                                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; min-width: 40px;">
-                                                    <i class="bi bi-folder-fill" style="font-size: 18px;"></i>
-                                                </div>
-                                            {% else %}
-                                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; min-width: 40px;">
-                                                    <i class="bi {{ document.icon_class }}" style="font-size: 18px;"></i>
-                                                </div>
-                                            {% endif %}
+                                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; min-width: 40px;">
+                                                <img src="{% static document.icon_class %}" alt="icon" style="width: 22px; height: 22px;">
+                                            </div>
                                             <div>
                                                 {% if document.is_folder %}
                                                     <a href="{% url 'archived_files' %}?folder={{ document.id }}" class="text-decoration-none">
