@@ -106,8 +106,8 @@
                                     <tr class="folder-row" data-folder-url="{% url 'transaction-detail' transaction.id %}?folder={{ doc.document.id }}" style="cursor: pointer;">
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
-                                                <div class="d-flex align-items-center justify-content-center" style="background: var(--warning-50); color: var(--warning-700); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                                                    <i class="bi bi-folder-fill" style="font-size: 16px;"></i>
+                                                <div class="icon-bg">
+                                                    <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" style="width: 20px; height: 20px;" alt="Icon" class="icon-svg">
                                                 </div>
                                                 <div class="ms-2 flex-grow-1">
                                                     <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ doc.document.document_name }}</span>
@@ -147,7 +147,7 @@
                                     <tr class="file-row" data-preview-url="{% url 'transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;">
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
-                                                <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
+                                                <div class="icon-bg">
                                                     <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
                                                 </div>
                                                 <div class="ms-2 flex-grow-1">
@@ -324,7 +324,7 @@
 }
 
 .transaction-file-list-table tbody tr {
-    height: 72px;
+    height: 65px;
     border-bottom: 1px solid var(--text-light-975);
 }
 
@@ -423,13 +423,258 @@
 </style>
 
 <script>
+// Track if modal event listener is set up
+let modalEventListenerSet = false;
+
 // Function to open Add Documents Modal
 function openAddDocumentsModal() {
-    const modal = new bootstrap.Modal(document.getElementById('addDocumentsModal'));
+    console.log('openAddDocumentsModal called');
+    const modalElement = document.getElementById('addDocumentsModal');
+    
+    if (!modalElement) {
+        console.error('Modal element not found! Tab might not be initialized yet.');
+        alert('Please click on the Transaction Documents tab first, then try again.');
+        return;
+    }
+    
+    // Ensure modal is initialized
+    initializeAddDocumentsModal();
+    
+    // Ensure first tab is active before opening
+    const selectTab = document.getElementById('select-tab');
+    const selectDocs = document.getElementById('select-docs');
+    const uploadTab = document.getElementById('upload-tab');
+    const uploadDocs = document.getElementById('upload-docs');
+    
+    if (selectTab && selectDocs && uploadTab && uploadDocs) {
+        // Activate first tab
+        selectTab.classList.add('active');
+        selectTab.setAttribute('aria-selected', 'true');
+        uploadTab.classList.remove('active');
+        uploadTab.setAttribute('aria-selected', 'false');
+        
+        // Show first tab content without fade
+        selectDocs.classList.add('show', 'active');
+        selectDocs.classList.remove('fade');
+        uploadDocs.classList.remove('show', 'active');
+    }
+    
+    // Set up event listener only once
+    if (!modalEventListenerSet) {
+        modalElement.addEventListener('shown.bs.modal', function() {
+            console.log('Modal shown event fired');
+            // Load documents immediately without timeout since we removed fade
+            loadModalDocuments();
+        });
+        modalEventListenerSet = true;
+    }
+    
+    // Get or create modal instance
+    const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
     modal.show();
 }
 
+// Function to load documents in the modal
+function loadModalDocuments(folderId = null) {
+    console.log('loadModalDocuments called with folderId:', folderId);
+    const container = document.getElementById('modalDocumentsContainer');
+    console.log('Container found:', container);
+    
+    if (!container) {
+        console.error('modalDocumentsContainer not found!');
+        return;
+    }
+    
+    // Show loading state
+    container.innerHTML = `
+        <div class="text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 text-muted">Loading documents...</p>
+        </div>
+    `;
+    
+    // Build URL with parameters
+    const url = new URL(window.location.href);
+    url.searchParams.set('modal', 'add_documents');
+    url.searchParams.set('ajax', 'true');
+    if (folderId) {
+        url.searchParams.set('modal_folder', folderId);
+    } else {
+        url.searchParams.delete('modal_folder');
+    }
+    
+    console.log('Fetching URL:', url.toString());
+    
+    // Make AJAX request
+    fetch(url.toString(), {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'text/html',
+        }
+    })
+    .then(response => {
+        console.log('Response received:', response.status);
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.text();
+    })
+    .then(html => {
+        console.log('HTML received, length:', html.length);
+        container.innerHTML = html;
+        console.log('Container updated with new HTML');
+        initializeModalDocumentHandlers();
+    })
+    .catch(error => {
+        console.error('Error loading modal documents:', error);
+        container.innerHTML = `
+            <div class="text-center py-5">
+                <div class="mb-3">
+                    <i class="bi bi-exclamation-triangle text-danger" style="font-size: 48px;"></i>
+                </div>
+                <h6 class="fw-semibold text-danger">Error Loading Documents</h6>
+                <p class="text-muted mb-3">Failed to load documents from dataroom.</p>
+                <button type="button" class="btn btn-outline-primary" onclick="loadModalDocuments()">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Try Again
+                </button>
+            </div>
+        `;
+    });
+}
+
+// Initialize modal document handlers
+function initializeModalDocumentHandlers() {
+    // Select All checkbox functionality
+    const selectAllCheckbox = document.getElementById('selectAllDocuments');
+    if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener('change', function() {
+            const checkboxes = document.querySelectorAll('#modalDocumentsContainer .document-checkbox');
+            checkboxes.forEach(checkbox => {
+                if (!checkbox.disabled) {
+                    checkbox.checked = this.checked;
+                }
+            });
+            updateAddSelectedButton();
+        });
+    }
+    
+    // Individual checkbox handlers
+    document.querySelectorAll('#modalDocumentsContainer .document-checkbox').forEach(checkbox => {
+        checkbox.addEventListener('change', updateAddSelectedButton);
+    });
+    
+    // Search functionality
+    const searchInput = document.getElementById('modal-document-search');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const rows = document.querySelectorAll('#modalDocumentsContainer tbody tr');
+            
+            rows.forEach(row => {
+                const fileName = row.querySelector('.text-m, .text-secondary-950')?.textContent.toLowerCase() || '';
+                const fileType = row.querySelector('.text-xs, .text-secondary-500')?.textContent.toLowerCase() || '';
+                
+                if (fileName.includes(searchTerm) || fileType.includes(searchTerm)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
+}
+
+// Update the Add Selected button state
+function updateAddSelectedButton() {
+    const selectedCheckboxes = document.querySelectorAll('#modalDocumentsContainer .document-checkbox:checked:not([disabled])');
+    const addSelectedBtn = document.getElementById('addSelectedBtn');
+    
+    if (addSelectedBtn) {
+        if (selectedCheckboxes.length > 0) {
+            addSelectedBtn.disabled = false;
+            addSelectedBtn.textContent = `Add Selected Items (${selectedCheckboxes.length})`;
+        } else {
+            addSelectedBtn.disabled = true;
+            addSelectedBtn.textContent = 'Add Selected Items';
+        }
+    }
+}
+
+// Folder navigation function for modal
+function navigateFolder(folderId) {
+    loadModalDocuments(folderId);
+}
+
+// Track if modal hidden event listener is set up
+let modalHiddenListenerSet = false;
+
+// Initialize modal regardless of tab state
+function initializeAddDocumentsModal() {
+    const addDocumentsModal = document.getElementById('addDocumentsModal');
+    if (!addDocumentsModal) {
+        console.warn('Modal not found, will retry...');
+        return false;
+    }
+    
+    // Set up hidden event listener only once
+    if (!modalHiddenListenerSet) {
+        addDocumentsModal.addEventListener('hidden.bs.modal', function() {
+            console.log('Modal hidden, resetting state');
+            // Reset to first tab
+            const selectTab = document.getElementById('select-tab');
+            const uploadTab = document.getElementById('upload-tab');
+            const selectDocs = document.getElementById('select-docs');
+            const uploadDocs = document.getElementById('upload-docs');
+            
+            if (selectTab && uploadTab && selectDocs && uploadDocs) {
+                // Activate first tab
+                selectTab.classList.add('active');
+                selectTab.setAttribute('aria-selected', 'true');
+                uploadTab.classList.remove('active');
+                uploadTab.setAttribute('aria-selected', 'false');
+                
+                // Show first tab content (no fade needed since we removed it)
+                selectDocs.classList.add('show', 'active');
+                uploadDocs.classList.remove('show', 'active');
+            }
+            
+            // Clear modal content
+            const modalContainer = document.getElementById('modalDocumentsContainer');
+            if (modalContainer) {
+                modalContainer.innerHTML = `
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2 text-muted">Loading documents...</p>
+                    </div>
+                `;
+            }
+        });
+        modalHiddenListenerSet = true;
+        console.log('Modal hidden listener initialized');
+    }
+    
+    console.log('Modal initialized successfully');
+    return true;
+}
+
 document.addEventListener('DOMContentLoaded', function() {
+    // Try to initialize modal
+    if (!initializeAddDocumentsModal()) {
+        // If modal not found (tab not active), retry when tab is shown
+        console.log('Waiting for tab activation to initialize modal');
+        const transactionDocsTab = document.querySelector('[data-tab="transaction-documents"]');
+        if (transactionDocsTab) {
+            transactionDocsTab.addEventListener('click', function() {
+                setTimeout(initializeAddDocumentsModal, 100);
+            }, { once: true });
+        }
+    }
+    
     // Folder tree toggle functionality
     const folderExplorer = document.getElementById('folder-explorer-transaction');
     if (folderExplorer) {
@@ -528,13 +773,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
-
-// Upload transaction document modal
-function showUploadTransactionDocumentModal() {
-    // TODO: Implement upload modal for transaction documents
-    console.log('Show upload transaction document modal');
-    alert('Upload functionality will be implemented based on your existing upload system');
-}
 </script>
 
 <!-- Add Documents Modal -->
@@ -570,165 +808,40 @@ function showUploadTransactionDocumentModal() {
             
             <div class="tab-content p-3" id="documentsTabsContent">
                 <!-- Select from Dataroom Tab -->
-                <div class="tab-pane fade show active mt-0" id="select-docs" role="tabpanel" aria-labelledby="select-tab">
-                    <div class="input-adornment-wrapper w-100">
+                <div class="tab-pane show active mt-0" id="select-docs" role="tabpanel" aria-labelledby="select-tab">
+                    <div class="input-adornment-wrapper w-100 mb-3">
                         <div class="input-adornment input-adornment-start">
                             <img src="{% static 'assets/images/new-icons/search.svg' %}" alt="Icon" class="icon-svg">
                         </div>
                         <input type="text"
                                name="search"
                                class="form-control input-adornment-field text-s font-weight-regular"
-                               id="transaction-document-search"
+                               id="modal-document-search"
                                placeholder="Search documents...">
                     </div>
                     <form method="POST" action="{% url 'transaction-add-documents' transaction.id %}" id="addDocumentsForm">
                         {% csrf_token %}
                         <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
-                        <div class="modal-body modal-body p-0 pt-4"">
-                            <div class="dataroom-documents">
-                                {% if transaction.startup.dataroom %}
-                                    <!-- Breadcrumb Navigation -->
-                                    <nav aria-label="Folder navigation" class="mb-3">
-                                        <ol class="breadcrumb mb-0">
-                                            <li class="breadcrumb-item">
-                                                <a href="javascript:void(0);" onclick="navigateFolder(null)" class="text-decoration-none">
-                                                    <i class="bi bi-folder"></i> Root
-                                                </a>
-                                            </li>
-                                            {% for folder in breadcrumbs %}
-                                                <li class="breadcrumb-item {% if folder == current_folder %}active{% endif %}">
-                                                    {% if folder == current_folder %}
-                                                        {{ folder.document_name }}
-                                                    {% else %}
-                                                        <a href="javascript:void(0);" onclick="navigateFolder('{{ folder.id }}')" class="text-decoration-none">
-                                                            {{ folder.document_name }}
-                                                        </a>
-                                                    {% endif %}
-                                                </li>
-                                            {% endfor %}
-                                        </ol>
-                                    </nav>
-
-                                    {% if folders.exists or all_folder_documents %}
-                                    <div class="table-responsive transaction-file-list-table">
-                                        <table class="table align-middle mb-0" style="table-layout: fixed; width: 100%;">
-                                            <thead class="table-light">
-                                                <tr>
-                                                    <th style="width: 40px;">
-                                                        <div class="form-check">
-                                                            <input class="form-check-input" type="checkbox" id="selectAllDocuments">
-                                                        </div>
-                                                    </th>
-                                                    <th style="width: 40%;">Name</th>
-                                                    <th style="width: 20%;">Version</th>
-                                                    <th style="width: 20%;">Last Modified</th>
-                                                    <th style="width: 20%;">Status</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody id="documentsContainer">
-                                                <!-- Folders First -->
-                                                {% for folder in folders %}
-                                                <tr {% if folder.id in existing_document_ids %}class="bg-light"{% endif %}>
-                                                    <td>
-                                                        <div class="form-check">
-                                                            <input class="form-check-input document-checkbox" 
-                                                                type="checkbox" 
-                                                                name="document_ids" 
-                                                                value="{{ folder.id }}"
-                                                                id="folder-{{ folder.id }}"
-                                                                data-is-folder="true"
-                                                                {% if folder.id in existing_document_ids %}disabled checked{% endif %}>
-                                                            <label class="form-check-label" for="folder-{{ folder.id }}"></label>
-                                                        </div>
-                                                    </td>
-                                                    <td class="d-flex gap-2 border-0 px-0">
-                                                        <a href="javascript:void(0);" 
-                                                            onclick="navigateFolder('{{ folder.id }}')" 
-                                                            class="text-decoration-none">
-                                                        <div class="d-flex align-items-center gap-2">
-                                                            <div class="icon-bg">
-                                                                <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" style="width: 20px; height: 20px;" alt="Icon" class="icon-svg">
-                                                            </div>
-                                                            <div class="flex-grow-1">
-                                                                <span class="text-m font-weight-regular text-secondary-950 text-truncate d-block" style="max-width: 300px;" title="{{ folder.document_name }}">{{ folder.document_name }}</span>
-                                                                <span class="text-xs font-weight-regular text-secondary-500">Folder</span>
-                                                            </div>
-                                                        </div>
-                                                        </a>
-                                                    </td>
-                                                    <td>
-                                                        <span class="text-muted">-</span>
-                                                    </td>
-                                                    <td>{{ folder.updated_at|date:"M d, Y" }}</td>
-                                                    <td>
-                                                        {% if folder.id in existing_document_ids %}
-                                                        <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">Already Added</span>
-                                                        {% else %}
-                                                        <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--primary-25); color: var(--primary-800);">Available</span>
-                                                        {% endif %}
-                                                    </td>
-                                                </tr>
-                                                {% endfor %}
-                                            
-                                                <!-- All Documents in Folder -->
-                                                {% for doc in all_folder_documents %}
-                                                <tr class="file-row" {% if doc.id in existing_document_ids %}class="bg-light"{% endif %}>
-                                                    <td>
-                                                        <div class="form-check">
-                                                            <input class="form-check-input document-checkbox" type="checkbox" name="document_ids" value="{{ doc.id }}" data-is-folder="false"
-                                                                   {% if doc.id in existing_document_ids %}disabled checked{% endif %}>
-                                                        </div>
-                                                    </td>
-                                                    <td class="d-flex gap-2 border-0 px-0">
-                                                        <div class="icon-bg">
-                                                            <img src="{% static doc.icon_class %}">
-                                                        </div>
-                                                        <div style="max-width: 300px; overflow: hidden;">
-                                                            <div class="text-m font-weight-regular text-secondary-950 text-truncate" title="{{ doc.document_name }}">{{ doc.document_name }}</div>
-                                                            <div class="text-xs font-weight-regular text-secondary-500 text-truncate">{{ doc.document_type }}</div> 
-                                                        </div>
-                                                    </td>
-                                                    <td>
-                                                        {% if doc.latest_version %}
-                                                            <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">v{{ doc.latest_version.version_number }}</span>
-                                                        {% else %}
-                                                            <span class="text-muted">-</span>
-                                                        {% endif %}
-                                                    </td>
-                                                    <td>{{ doc.updated_at|date:"M d, Y" }}</td>
-                                                    <td>
-                                                        {% if doc.id in existing_document_ids %}
-                                                        <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">Already Added</span>
-                                                        {% else %}
-                                                        <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--primary-25); color: var(--primary-800);">Available</span>
-                                                        {% endif %}
-                                                    </td>
-                                                </tr>
-                                                {% endfor %}
-                                            </tbody>
-                                        </table>
+                        <div class="modal-body p-0 pt-4">
+                            <div class="dataroom-documents" id="modalDocumentsContainer">
+                                <!-- Content will be loaded here via AJAX -->
+                                <div class="text-center py-4">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
                                     </div>
-                                    {% else %}
-                                    <div class="text-center py-5">
-                                        <p class="text-muted">No documents available in this folder.</p>
-                                    </div>
-                                    {% endif %}
-                                {% else %}
-                                    <div class="text-center py-5">
-                                        <p class="text-muted">No dataroom found for this company. Please create a dataroom first.</p>
-                                    </div>
-                                {% endif %}
+                                    <p class="mt-2 text-muted">Loading documents...</p>
+                                </div>
                             </div>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-primary">Add Selected Items</button>
+                            <button type="submit" class="btn btn-primary" id="addSelectedBtn" disabled>Add Selected Items</button>
                         </div>
                     </form>
                 </div>
                 
                 <!-- Upload New Files Tab -->
-                <div class="tab-pane fade mt-0" id="upload-docs" role="tabpanel" aria-labelledby="upload-tab">
+                <div class="tab-pane mt-0" id="upload-docs" role="tabpanel" aria-labelledby="upload-tab">
                     <form method="POST" action="{% url 'transaction-upload-documents' transaction.id %}" id="uploadDocumentsForm" enctype="multipart/form-data">
                         {% csrf_token %}
                         <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
@@ -775,10 +888,9 @@ function showUploadTransactionDocumentModal() {
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                            <!-- <button type="submit" class="btn btn-primary" id="uploadButton" disabled>
-                                Upload & Add to Transaction
-                            </button> -->
-                            {% include 'components/form/primary-action-button.html' with label='Upload & Add to Transaction' icon_src='assets/images/new-icons/add-circle.svg' extra_class='w-100' onclick="openAddDocumentsModal()" %}
+                            <button type="submit" class="btn btn-primary" id="uploadButton" disabled>
+                                <i class="bi bi-upload me-2"></i>Upload & Add to Transaction
+                            </button>
                         </div>
                     </form>
                 </div>
@@ -790,13 +902,64 @@ function showUploadTransactionDocumentModal() {
 <script>
 // Modal-specific JavaScript for handling document selection and upload
 document.addEventListener('DOMContentLoaded', function() {
-    // Select All checkbox functionality
-    const selectAllCheckbox = document.getElementById('selectAllDocuments');
-    if (selectAllCheckbox) {
-        selectAllCheckbox.addEventListener('change', function() {
-            const checkboxes = document.querySelectorAll('.document-checkbox');
-            checkboxes.forEach(checkbox => {
-                checkbox.checked = this.checked;
+    // Form submission handler
+    const addDocumentsForm = document.getElementById('addDocumentsForm');
+    if (addDocumentsForm) {
+        addDocumentsForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const selectedCheckboxes = document.querySelectorAll('#modalDocumentsContainer .document-checkbox:checked:not([disabled])');
+            if (selectedCheckboxes.length === 0) {
+                alert('Please select at least one document to add.');
+                return;
+            }
+            
+            // Show loading state
+            const submitBtn = document.getElementById('addSelectedBtn');
+            const originalText = submitBtn.textContent;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Adding...';
+            
+            // Collect selected document IDs
+            const documentIds = Array.from(selectedCheckboxes).map(checkbox => checkbox.value);
+            
+            // Create form data
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+            formData.append('current_folder', document.querySelector('[name=current_folder]').value);
+            documentIds.forEach(id => formData.append('document_ids', id));
+            
+            // Submit form
+            fetch(this.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Show success message
+                    alert(`Successfully added ${data.added_count} document(s) to the transaction.`);
+                    
+                    // Close modal
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('addDocumentsModal'));
+                    modal.hide();
+                    
+                    // Reload the page to show updated documents
+                    window.location.reload();
+                } else {
+                    throw new Error(data.error || 'Failed to add documents');
+                }
+            })
+            .catch(error => {
+                console.error('Error adding documents:', error);
+                alert(`Error adding documents: ${error.message}`);
+                
+                // Restore button state
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalText;
             });
         });
     }
@@ -873,21 +1036,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 
-// Folder navigation function for modal
-function navigateFolder(folderId) {
-    const currentUrl = window.location.href;
-    const baseUrl = currentUrl.split('?')[0];
-    const params = new URLSearchParams(window.location.search);
-    
-    if (folderId) {
-        params.set('modal_folder', folderId);
-    } else {
-        params.delete('modal_folder');
-    }
-    
-    // Reload the page with new folder parameter
-    window.location.href = baseUrl + '?' + params.toString();
-}
 
 </script>
 

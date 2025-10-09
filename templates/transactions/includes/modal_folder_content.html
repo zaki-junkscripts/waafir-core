@@ -4,7 +4,7 @@
 <style>
 /* Transaction File List Table Styling */
 .transaction-file-list-table {
-    border-collapse: separate;
+    border-collapse: collapse !important;
     border-spacing: 0;
 }
 
@@ -14,7 +14,11 @@
     font-weight: 600;
     font-family: var(--font-family-primary);
     padding: 10px 12px;
-    border: 0 !important;
+    border: none !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
     position: sticky;
     top: 0;
     z-index: 5;
@@ -22,22 +26,40 @@
 
 .transaction-file-list-table thead th:first-child {
     border-top-left-radius: 8px;
-    border-bottom-left-radius: 8px;
 }
 
 .transaction-file-list-table thead th:last-child {
     border-top-right-radius: 8px;
-    border-bottom-right-radius: 8px;
 }
 
 .transaction-file-list-table tbody tr {
-    height: 72px;
-    border-bottom: 1px solid var(--text-light-975);
+    height: 65px;
+    border-bottom: 1px solid var(--text-light-975) !important;
+    border-top: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
 }
 
 .transaction-file-list-table tbody td {
     padding: 12px 12px;
     vertical-align: middle;
+    border: none !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+}
+
+/* Remove all borders from nested elements in table cells */
+.transaction-file-list-table tbody td > *,
+.transaction-file-list-table tbody td > * > *,
+.transaction-file-list-table tbody td a,
+.transaction-file-list-table tbody td div {
+    border: none !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
 }
 
 /* Badge Styles */

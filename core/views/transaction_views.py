@@ -807,27 +807,26 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         
         # Check if user can manage transaction documents (owners, admins, editors)
         if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
-            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.error(request, 'You do not have permission to add documents to this transaction.')
-                return redirect('transaction-detail', pk=transaction.pk)
-            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': 'Permission denied'}, status=403)
+            messages.error(request, 'You do not have permission to add documents to this transaction.')
+            return redirect('transaction-detail', pk=transaction.pk)
         
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
-            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.error(request, 'Cannot add documents to completed transactions.')
-                return redirect('transaction-detail', pk=transaction.pk)
-            return Response({'error': 'Cannot add documents to completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': 'Cannot add documents to completed transactions'}, status=403)
+            messages.error(request, 'Cannot add documents to completed transactions.')
+            return redirect('transaction-detail', pk=transaction.pk)
         
         document_ids = request.POST.getlist('document_ids')
         current_folder = request.POST.get('current_folder')
         
-        
         if not document_ids:
-            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.error(request, 'No items selected.')
-                return redirect('transaction-detail', pk=transaction.pk)
-            return Response({'error': 'No items selected'}, status=status.HTTP_400_BAD_REQUEST)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': 'No items selected'}, status=400)
+            messages.error(request, 'No items selected.')
+            return redirect('transaction-detail', pk=transaction.pk)
         
         # Get documents and folders from general dataroom
         items = Document.objects.filter(
@@ -961,6 +960,22 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     processed_ids.add(item.id)
         
         
+        # Handle AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            if added_count > 0:
+                return JsonResponse({
+                    'success': True,
+                    'message': f'{added_count} item(s) added to transaction successfully.',
+                    'added_count': added_count
+                })
+            else:
+                return JsonResponse({
+                    'success': True,
+                    'message': 'Selected items were already in the transaction.',
+                    'added_count': 0
+                })
+        
+        # Handle regular form submissions
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             if added_count > 0:
                 messages.success(request, f'{added_count} item(s) added to transaction successfully.')
