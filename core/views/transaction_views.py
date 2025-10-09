@@ -2750,18 +2750,18 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 # Get folders first
                 folders = base_query.filter(is_folder=True).order_by('document_name')
                 
-                # Get available documents (not already in transaction)
+                # Get available documents (not already in transaction) with version info
                 available_documents = base_query.filter(
                     is_folder=False,
                     archived=False
                 ).exclude(
                     id__in=existing_document_ids
-                ).order_by('document_name')
+                ).select_related('latest_version').order_by('document_name')
                 
-                # Get all documents in the folder (including those already in transaction)
+                # Get all documents in the folder (including those already in transaction) with version info
                 all_folder_documents = base_query.filter(
                     is_folder=False
-                ).order_by('document_name')
+                ).select_related('latest_version').order_by('document_name')
                 
                 context.update({
                     'folders': folders,

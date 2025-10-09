@@ -3,12 +3,12 @@
 
 <style>
 /* Transaction File List Table Styling */
-.table {
+.transaction-file-list-table {
     border-collapse: separate;
     border-spacing: 0;
 }
 
-.table thead th {
+.transaction-file-list-table thead th {
     background: var(--text-light-400);
     color: var(--text-950);
     font-weight: 600;
@@ -20,22 +20,22 @@
     z-index: 5;
 }
 
-.table thead th:first-child {
+.transaction-file-list-table thead th:first-child {
     border-top-left-radius: 8px;
     border-bottom-left-radius: 8px;
 }
 
-.table thead th:last-child {
+.transaction-file-list-table thead th:last-child {
     border-top-right-radius: 8px;
     border-bottom-right-radius: 8px;
 }
 
-.table tbody tr {
+.transaction-file-list-table tbody tr {
     height: 72px;
     border-bottom: 1px solid var(--text-light-975);
 }
 
-.table tbody td {
+.transaction-file-list-table tbody td {
     padding: 12px 12px;
     vertical-align: middle;
 }
@@ -65,6 +65,25 @@
     background: var(--secondary-50);
     color: var(--secondary-900);
 }
+
+/* Scrollbar styling */
+.select-scroll::-webkit-scrollbar {
+    width: 8px;
+}
+
+.select-scroll::-webkit-scrollbar-track {
+    background: var(--text-light-975);
+    border-radius: 10px;
+}
+
+.select-scroll::-webkit-scrollbar-thumb {
+    background: var(--text-500);
+    border-radius: 10px;
+}
+
+.select-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--text-950);
+}
 </style>
 
 <!-- Breadcrumb Navigation -->
@@ -90,8 +109,8 @@
 </nav>
 
 {% if folders.exists or all_folder_documents %}
-<div class="table-responsive">
-    <table class="table align-middle mb-0">
+<div class="table-responsive select-scroll" style="max-height: 600px; overflow-y: auto;">
+    <table class="table table-hover mb-0 transaction-file-list-table">
         <thead class="table-light">
             <tr>
                 <th style="width: 40px;">
@@ -99,58 +118,56 @@
                         <input class="form-check-input" type="checkbox" id="selectAllDocuments">
                     </div>
                 </th>
-                <th class="border-0 ps-4" style="width: 45%;">
-                    <span class="text-s font-weight-semibold text-secondary-950">Name</span>
-                </th>
-                <th class="border-0" style="width: 15%;">
-                    <span class="text-s font-weight-semibold text-secondary-950">Version</span>
-                </th>
-                <th class="border-0" style="width: 15%;">
-                    <span class="text-s font-weight-semibold text-secondary-950">Uploaded By</span>
-                </th>
-                <th class="border-0" style="width: 15%;">
-                    <span class="text-s font-weight-semibold text-secondary-950">Modified</span>
-                </th>
-                <th class="border-0 text-s font-weight-semibold text-secondary-950" style="width: 10%;">Status</th>
+                <th style="width: 40%;">Name</th>
+                <th style="width: 20%;">Version</th>
+                <th style="width: 20%;">Last Modified</th>
+                <th style="width: 20%;">Status</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="documentsContainer">
             <!-- Folders First -->
             {% for folder in folders %}
-            <tr class="folder-row" style="cursor: pointer;">
+            <tr {% if folder.id in existing_document_ids %}class="bg-light"{% endif %}>
                 <td>
                     <div class="form-check">
-                        <input class="form-check-input document-checkbox" type="checkbox" name="document_ids" value="{{ folder.id }}" data-is-folder="true">
+                        <input class="form-check-input document-checkbox" 
+                            type="checkbox" 
+                            name="document_ids" 
+                            value="{{ folder.id }}"
+                            id="folder-{{ folder.id }}"
+                            data-is-folder="true"
+                            {% if folder.id in existing_document_ids %}disabled checked{% endif %}>
+                        <label class="form-check-label" for="folder-{{ folder.id }}"></label>
                     </div>
                 </td>
-                <td class="ps-4">
-                    <div class="d-flex align-items-center" onclick="navigateFolder('{{ folder.id }}')">
-                        <div class="d-flex align-items-center justify-content-center" style="background: var(--warning-50); color: var(--warning-700); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                            <i class="bi bi-folder-fill" style="font-size: 16px;"></i>
+                <td class="d-flex gap-2 border-0 px-0">
+                    <a href="javascript:void(0);" 
+                    onclick="navigateFolder('{{ folder.id }}')" 
+                    class="text-decoration-none">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="icon-bg">
+                            <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" style="width: 20px; height: 20px;" alt="Icon" class="icon-svg">
                         </div>
-                        <div class="ms-2 flex-grow-1">
-                            <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ folder.document_name }}</span>
+                        <div class="flex-grow-1">
+                            <span class="text-m font-weight-regular text-secondary-950 text-truncate d-block" style="max-width: 300px;" title="{{ folder.document_name }}">{{ folder.document_name }}</span>
                             <span class="text-xs font-weight-regular text-secondary-500">Folder</span>
                         </div>
                     </div>
+                    </a>
                 </td>
                 <td>
                     <span class="text-muted">-</span>
                 </td>
+                <td>{{ folder.updated_at|date:"M d, Y" }}</td>
                 <td>
-                    <span class="text-muted">-</span>
-                </td>
-                <td>
-                    <span class="text-muted" title="{{ folder.updated_at|date:'Y-m-d H:i:s' }}">
-                        {{ folder.updated_at|timesince }} ago
-                    </span>
-                </td>
-                <td>
-                    <span class="text-muted">-</span>
+                    {% if folder.id in existing_document_ids %}
+                    <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">Already Added</span>
+                    {% else %}
+                    <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--primary-25); color: var(--primary-800);">Available</span>
+                    {% endif %}
                 </td>
             </tr>
             {% endfor %}
-
             <!-- All Documents in Folder -->
             {% for doc in all_folder_documents %}
             <tr class="file-row" {% if doc.id in existing_document_ids %}class="bg-light"{% endif %}>
@@ -160,28 +177,23 @@
                                {% if doc.id in existing_document_ids %}disabled checked{% endif %}>
                     </div>
                 </td>
-                <td class="ps-4">
-                    <div class="d-flex align-items-center">
-                        <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                            <img src="{% static doc.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
-                        </div>
-                        <div class="ms-2 flex-grow-1">
-                            <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ doc.document_name }}</span>
-                            <span class="text-xs font-weight-regular text-secondary-500">{{ doc.document_type }}</span>
-                        </div>
+                <td class="d-flex gap-2 border-0 px-0">
+                    <div class="icon-bg">
+                        <img src="{% static doc.icon_class %}">
+                    </div>
+                    <div style="max-width: 300px; overflow: hidden;">
+                        <div class="text-m font-weight-regular text-secondary-950 text-truncate" title="{{ doc.document_name }}">{{ doc.document_name }}</div>
+                        <div class="text-xs font-weight-regular text-secondary-500 text-truncate">{{ doc.document_type }}</div> 
                     </div>
                 </td>
                 <td>
-                    <span class="text-muted">-</span>
+                    {% if doc.latest_version %}
+                        <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">v{{ doc.latest_version.version_number }}</span>
+                    {% else %}
+                        <span class="text-muted">-</span>
+                    {% endif %}
                 </td>
-                <td>
-                    <span class="text-muted">-</span>
-                </td>
-                <td>
-                    <span class="text-muted" title="{{ doc.updated_at|date:'Y-m-d H:i:s' }}">
-                        {{ doc.updated_at|timesince }} ago
-                    </span>
-                </td>
+                <td>{{ doc.updated_at|date:"M d, Y" }}</td>
                 <td>
                     {% if doc.id in existing_document_ids %}
                     <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">Already Added</span>

@@ -56,7 +56,7 @@ def get_document_icon_class(is_folder, document_type, document_name):
             'zip': 'assets/images/new-icons/files-icons/file-simple.svg',
             'rar': 'assets/images/new-icons/files-icons/file-simple.svg',
             'md': 'assets/images/new-icons/files-icons/file-simple.svg',
-            'py': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'py': 'assets/imagegs/new-icons/files-icons/file-simple.svg',
             'js': 'assets/images/new-icons/files-icons/file-simple.svg',
             'css': 'assets/images/new-icons/files-icons/file-simple.svg',
             'sql': 'assets/images/new-icons/files-icons/file-simple.svg'
