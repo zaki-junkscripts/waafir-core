@@ -614,59 +614,50 @@ def resend_invitation(request, invitation_id):
 @login_required(login_url='login')
 def profile_view(request):
     """View user profile information"""
-    # Get the active business profile from session
-    active_profile_id = request.session.get('active_business_profile_id')
-    logger.debug(f"profile_view: Active business profile ID from session: {active_profile_id}")
+    # Get all business profiles for the user
+    all_user_business_profiles = request.user.user_business_profiles.select_related('business_profile').all()
     
-    if active_profile_id:
-        try:
-            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
-                id=active_profile_id,
-                user=request.user
-            ).first()
-            
-            if not user_business_profile:
-                logger.warning(f"Active profile ID {active_profile_id} not found for user {request.user.email}, falling back to first profile")
-                # Clear invalid session data
-                if 'active_business_profile_id' in request.session:
-                    del request.session['active_business_profile_id']
-                # Fall back to first profile
-                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        except Exception as e:
-            logger.error(f"Error retrieving business profile: {str(e)}")
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    else:
-        # Fall back to first profile if no active profile is set
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    
-    if not user_business_profile or not user_business_profile.business_profile:
+    if not all_user_business_profiles.exists():
         logger.warning(f"profile_view: No business profile found for user {request.user.email}")
         messages.error(request, "No business profile found")
         return redirect('home')
     
-    business_profile = user_business_profile.business_profile
+    # Find the profile where user is the owner
+    owner_user_bp = None
+    other_user_bps = []
     
-    # Check if user is the owner of the business profile
-    is_owner = business_profile.owner == request.user
+    for user_bp in all_user_business_profiles:
+        if user_bp.business_profile and user_bp.business_profile.owner == request.user:
+            owner_user_bp = user_bp
+        elif user_bp.business_profile:
+            other_user_bps.append(user_bp)
     
-    if not is_owner:
-        logger.warning(f"profile_view: Permission denied for user {request.user.email} (not owner) to view profile for {business_profile.company_name}")
-        messages.error(request, "You don't have permission to view profile information")
-        return redirect('home')
+    # If no owner profile found, use the first profile as fallback
+    if not owner_user_bp:
+        logger.warning(f"profile_view: No owner profile found for user {request.user.email}, using first profile")
+        owner_user_bp = all_user_business_profiles.first()
+    
+    # Extract business profiles for context
+    owner_profile = owner_user_bp.business_profile if owner_user_bp else None
+    other_profiles = [user_bp.business_profile for user_bp in other_user_bps]
     
     # Check if user has completed KYC
     has_kyc = request.user.has_completed_kyc
     
     context = {
-        'business_profile': business_profile,
+        'user': request.user,               # User object for personal data updates
+        'business_profile': owner_profile,  # The owner profile (always displayed)
+        'owner_user_bp': owner_user_bp,     # Owner UserBusinessProfile for role access
+        'other_profiles': other_profiles,   # Other profiles user is a member of
+        'other_user_bps': other_user_bps,   # Other UserBusinessProfile objects for role access
         'has_kyc': has_kyc,
         'completion_percentage': request.user.profile_completion_percentage
     }
     
-    # Get KYC info if available
-    if has_kyc:
+    # Get KYC info if available (for owner profile)
+    if has_kyc and owner_profile:
         try:
-            kyc_profile = KYC_AML.objects.filter(business_profile=business_profile).first()
+            kyc_profile = KYC_AML.objects.filter(business_profile=owner_profile).first()
             invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
             shareholders = Shareholders.objects.filter(kyc_id=kyc_profile).all()
             
