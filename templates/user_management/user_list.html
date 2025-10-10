@@ -47,9 +47,9 @@
     
 </div>
     
-    <!-- Pending Invitations Card -->
+    {% comment %}
     {% if pending_invitations %}
-    {% comment %} <div class="card mt-4">
+    <div class="card mt-4">
         <div class="card-body">
             <h5 class="mb-3">Pending Invitations</h5>
             <div class="table-responsive">
@@ -84,8 +84,9 @@
                 </table>
             </div>
         </div>
-    </div> {% endcomment %}
+    </div>
     {% endif %}
+    {% endcomment %}
 </div>
 
 <!-- Include Material UI Invite User Modal -->
@@ -139,9 +140,6 @@
 {% block extra_js %}
 <script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
 <style>
-    @import url("https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css");
-    @import url("https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css");
-    @import url("https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css");
     @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css");
     @import url("https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css");
 </style>
@@ -256,7 +254,6 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Handle input changes
     if (searchInput) {
-        console.log('searchInput found');
         searchInput.addEventListener('input', function(e) {
             const query = e.target.value.trim();
             debouncedSearch(query);
@@ -340,7 +337,75 @@ document.addEventListener('DOMContentLoaded', function() {
             select.dataset.originalValue = select.value;
         });
         
-        // Deactivate user functionality is now handled by the deactivate-user-modal.html component
+        // Handle Resend Invitation
+        document.querySelectorAll('.resend-invitation').forEach(button => {
+            button.addEventListener('click', function() {
+                // Hide tooltip
+                const tooltip = bootstrap.Tooltip.getInstance(this);
+                if (tooltip) tooltip.hide();
+                
+                const invitationId = this.dataset.invitationId;
+                const btn = this;
+                
+                // Save original content
+                const originalContent = btn.innerHTML;
+                const originalBackground = btn.style.background;
+                
+                // Disable button and show spinner
+                btn.disabled = true;
+                btn.style.background = 'var(--text-light-400)';
+                btn.innerHTML = `
+                    <div class="btn-circle-spinner" aria-hidden="true">
+                        <svg viewBox="0 0 50 50">
+                            <circle class="path-bg" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
+                            <path class="path" d="M25 5 a 20 20 0 0 1 0 40" fill="none" stroke-width="4"></path>
+                        </svg>
+                    </div>
+                `;
+                
+                fetch(`/users/resend-invitation/${invitationId}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        showToast(data.error, 'error');
+                        return;
+                    }
+                    
+                    showToast('Invitation resent successfully!');
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showToast('Failed to resend invitation. Please try again.', 'error');
+                })
+                .finally(() => {
+                    // Restore button
+                    btn.disabled = false;
+                    btn.style.background = originalBackground;
+                    btn.innerHTML = originalContent;
+                });
+            });
+        });
+        
+        // Handle Cancel Invitation
+        document.querySelectorAll('.cancel-invitation').forEach(button => {
+            button.addEventListener('click', function() {
+                // Hide tooltip
+                const tooltip = bootstrap.Tooltip.getInstance(this);
+                if (tooltip) tooltip.hide();
+                
+                const invitationId = this.dataset.invitationId;
+                const email = this.dataset.email;
+                
+                document.getElementById('confirmCancelBtn').dataset.invitationId = invitationId;
+                
+                openCancelInvitationModal();
+            });
+        });
     }
     
     // Initialize event listeners on page load
@@ -599,91 +664,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     };
     
-    // Invite functionality is now handled by the invite-user-modal.js
-    
-    // Handle user deactivation success - refresh page with current filters
-    document.addEventListener('userDeactivated', function(event) {
-        const currentUrl = new URL(window.location.href);
-        const roleFilter = currentUrl.searchParams.get('role');
-        const q = (document.getElementById('searchInput') || {}).value || '';
-        const params = new URLSearchParams();
-        if (roleFilter) params.set('role', roleFilter);
-        if (q) params.set('q', q);
-        const targetUrl = `/users/${params.toString() ? '?' + params.toString() : ''}`;
-        console.log('targetUrl', targetUrl);
-        window.location.href = targetUrl;
-    });
-    
-    // Handle Resend Invitation
-    document.querySelectorAll('.resend-invitation').forEach(button => {
-        button.addEventListener('click', function() {
-            // Hide tooltip
-            const tooltip = bootstrap.Tooltip.getInstance(this);
-            if (tooltip) tooltip.hide();
-            
-            const invitationId = this.dataset.invitationId;
-            const btn = this;
-            
-            // Save original content
-            const originalContent = btn.innerHTML;
-            const originalBackground = btn.style.background;
-            
-            // Disable button and show spinner
-            btn.disabled = true;
-            btn.style.background = 'var(--text-light-400)';
-            btn.innerHTML = `
-                <div class="btn-circle-spinner" aria-hidden="true">
-                    <svg viewBox="0 0 50 50">
-                        <circle class="path-bg" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
-                        <path class="path" d="M25 5 a 20 20 0 0 1 0 40" fill="none" stroke-width="4"></path>
-                    </svg>
-                </div>
-            `;
-            
-            fetch(`/users/resend-invitation/${invitationId}/`, {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': getCookie('csrftoken')
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.error) {
-                    showToast(data.error, 'error');
-                    return;
-                }
-                
-                showToast('Invitation resent successfully!');
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showToast('Failed to resend invitation. Please try again.', 'error');
-            })
-            .finally(() => {
-                // Restore button
-                btn.disabled = false;
-                btn.style.background = originalBackground;
-                btn.innerHTML = originalContent;
-            });
-        });
-    });
-    
-    // Handle Cancel Invitation
-    document.querySelectorAll('.cancel-invitation').forEach(button => {
-        button.addEventListener('click', function() {
-            // Hide tooltip
-            const tooltip = bootstrap.Tooltip.getInstance(this);
-            if (tooltip) tooltip.hide();
-            
-            const invitationId = this.dataset.invitationId;
-            const email = this.dataset.email;
-            
-            document.getElementById('confirmCancelBtn').dataset.invitationId = invitationId;
-            
-            openCancelInvitationModal();
-        });
-    });
-    
+    // Handle Cancel Invitation confirm button
     document.getElementById('confirmCancelBtn').addEventListener('click', function() {
         const invitationId = this.dataset.invitationId;
         
@@ -714,9 +695,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
-
-// Material UI Modal Functions
-// Deactivate user modal functions are now handled by the deactivate-user-modal.html component
 
 function openCancelInvitationModal() {
     const modalEl = document.getElementById('cancel-invitation-modal');
