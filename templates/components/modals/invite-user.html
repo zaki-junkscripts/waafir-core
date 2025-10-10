@@ -209,13 +209,15 @@ function submitInviteUser() {
     .then(data => {
         if (data.success) {
             showToast('Invitation sent successfully!');
-            closeInviteUserModal();
-            form.reset();
             
-            // Redirect to users list with pending role filter
-            if (typeof window.location !== 'undefined') {
+            // Close modal and redirect after a short delay to ensure toast is shown
+            setTimeout(() => {
+                closeInviteUserModal();
+                form.reset();
+                
+                // Redirect to users list with pending role filter
                 window.location.href = '/users/?role=pending';
-            }
+            }, 1000);
         } else {
             showToast(data.error || 'Failed to send invitation. Please try again.', 'error');
         }
