@@ -396,6 +396,76 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
         });
+        
+        // Handle Resend Invitation
+        document.querySelectorAll('.resend-invitation').forEach(button => {
+            button.addEventListener('click', function() {
+                // Hide tooltip
+                const tooltip = bootstrap.Tooltip.getInstance(this);
+                if (tooltip) tooltip.hide();
+                
+                const invitationId = this.dataset.invitationId;
+                const btn = this;
+                
+                // Save original content
+                const originalContent = btn.innerHTML;
+                const originalBackground = btn.style.background;
+                
+                // Disable button and show spinner
+                btn.disabled = true;
+                btn.style.background = 'var(--text-light-400)';
+                btn.innerHTML = `
+                    <div class="btn-circle-spinner" aria-hidden="true">
+                        <svg viewBox="0 0 50 50">
+                            <circle class="path-bg" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
+                            <path class="path" d="M25 5 a 20 20 0 0 1 0 40" fill="none" stroke-width="4"></path>
+                        </svg>
+                    </div>
+                `;
+                
+                fetch(`/users/resend-invitation/${invitationId}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        showToast(data.error, 'error');
+                        return;
+                    }
+                    
+                    showToast('Invitation resent successfully!');
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showToast('Failed to resend invitation. Please try again.', 'error');
+                })
+                .finally(() => {
+                    // Restore button
+                    btn.disabled = false;
+                    btn.style.background = originalBackground;
+                    btn.innerHTML = originalContent;
+                });
+            });
+        });
+        
+        // Handle Cancel Invitation
+        document.querySelectorAll('.cancel-invitation').forEach(button => {
+            button.addEventListener('click', function() {
+                // Hide tooltip
+                const tooltip = bootstrap.Tooltip.getInstance(this);
+                if (tooltip) tooltip.hide();
+                
+                const invitationId = this.dataset.invitationId;
+                const email = this.dataset.email;
+                
+                document.getElementById('confirmCancelBtn').dataset.invitationId = invitationId;
+                
+                openCancelInvitationModal();
+            });
+        });
     }
     
     // Initialize event listeners on page load
@@ -702,76 +772,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
     
-    // Handle Resend Invitation
-    document.querySelectorAll('.resend-invitation').forEach(button => {
-        button.addEventListener('click', function() {
-            // Hide tooltip
-            const tooltip = bootstrap.Tooltip.getInstance(this);
-            if (tooltip) tooltip.hide();
-            
-            const invitationId = this.dataset.invitationId;
-            const btn = this;
-            
-            // Save original content
-            const originalContent = btn.innerHTML;
-            const originalBackground = btn.style.background;
-            
-            // Disable button and show spinner
-            btn.disabled = true;
-            btn.style.background = 'var(--text-light-400)';
-            btn.innerHTML = `
-                <div class="btn-circle-spinner" aria-hidden="true">
-                    <svg viewBox="0 0 50 50">
-                        <circle class="path-bg" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
-                        <path class="path" d="M25 5 a 20 20 0 0 1 0 40" fill="none" stroke-width="4"></path>
-                    </svg>
-                </div>
-            `;
-            
-            fetch(`/users/resend-invitation/${invitationId}/`, {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': getCookie('csrftoken')
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.error) {
-                    showToast(data.error, 'error');
-                    return;
-                }
-                
-                showToast('Invitation resent successfully!');
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showToast('Failed to resend invitation. Please try again.', 'error');
-            })
-            .finally(() => {
-                // Restore button
-                btn.disabled = false;
-                btn.style.background = originalBackground;
-                btn.innerHTML = originalContent;
-            });
-        });
-    });
-    
-    // Handle Cancel Invitation
-    document.querySelectorAll('.cancel-invitation').forEach(button => {
-        button.addEventListener('click', function() {
-            // Hide tooltip
-            const tooltip = bootstrap.Tooltip.getInstance(this);
-            if (tooltip) tooltip.hide();
-            
-            const invitationId = this.dataset.invitationId;
-            const email = this.dataset.email;
-            
-            document.getElementById('confirmCancelBtn').dataset.invitationId = invitationId;
-            
-            openCancelInvitationModal();
-        });
-    });
-    
+    // Handle Cancel Invitation confirm button
     document.getElementById('confirmCancelBtn').addEventListener('click', function() {
         const invitationId = this.dataset.invitationId;
         
