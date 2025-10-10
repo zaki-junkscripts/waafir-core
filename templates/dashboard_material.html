@@ -1363,7 +1363,7 @@
         currentPage = page;
         paginationManager.toggleLoadingSpinner(true, 'usersLoadingSpinner', 'usersTableContainer');
 
-        const queryParams = paginationManager.buildQueryParams(page);
+        const queryParams = buildQueryParams(page);
         const url = `/api/dashboard/users/?${queryParams}`;
 
         paginationManager.makeRequest(url)
@@ -1387,13 +1387,11 @@
         if (searchInput) {
             // Handle typing with debouncing
             searchInput.addEventListener('input', function() {
-                // Only trigger search if user has actually typed something
-                if (searchInput.value.trim()) {
-                    clearTimeout(searchTimeout);
-                    searchTimeout = setTimeout(function() {
-                        loadUsers(1); // Reset to first page when searching
-                    }, 500); // Wait 500ms after user stops typing
-                }
+                // Trigger search on any input change (including clearing the search)
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function() {
+                    loadUsers(1); // Reset to first page when searching
+                }, 500); // Wait 500ms after user stops typing
             });
             
             // Handle Enter key press for search
@@ -1445,13 +1443,11 @@
     // Global input listener as fallback
     document.addEventListener('input', function(event) {
         if (event.target && event.target.id === 'searchInput') {
-            // Only trigger search if user has actually typed something
-            if (event.target.value.trim()) {
-                clearTimeout(searchTimeout);
-                searchTimeout = setTimeout(function() {
-                    loadUsers(1);
-                }, 500);
-            }
+            // Trigger search on any input change (including clearing the search)
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(function() {
+                loadUsers(1);
+            }, 500);
         }
     });
 
