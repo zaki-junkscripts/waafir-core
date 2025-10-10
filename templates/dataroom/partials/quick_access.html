@@ -592,7 +592,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                 const docs = rows.filter(r => !r.querySelector('a[href^="/dataroom/folders/"]')).map(r => ({
                                     id: r.querySelector('.item-checkbox')?.dataset.id,
                                     document_name: r.querySelector('.file-name')?.textContent?.trim() || 'Document',
-                                    icon_class: r.querySelector('i[class^="bi "]')?.className.replace('bi ', '') || 'bi-file-earmark',
+                                    icon_class: r.querySelector('img[src*="assets/"]')?.src.split('static/')[1] || 'assets/images/new-icons/select-file.svg',
                                     size: r.children[2]?.textContent.trim() || '-',
                                     version: (r.children[3]?.textContent.trim() || '').replace('v','') || 1,
                                     updated_at: r.children[4]?.textContent.trim() || '-',
@@ -768,7 +768,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 const size = doc.size || doc.file_size || '-';
                 const version = doc.version || 1;
                 const modified = doc.updated_at || doc.modified || '-';
-                const iconClass = doc.icon_class || 'bi-file-earmark';
+                const iconClass = doc.icon_class || 'assets/images/new-icons/select-file.svg';
                 const isFavorite = !!doc.is_favorite;
 
                 // Build actions per mode
@@ -801,7 +801,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                     <td class="ps-4">
                         <div class="d-flex align-items-center">
                             <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                                <i class="bi ${iconClass}" style="font-size:16px;"></i>
+                                <img src="/static/${iconClass}" alt="icon" style="width: 20px; height: 20px;">
                             </div>
                             <div class="ms-2 flex-grow-1 file-name-wrap">
                                 <span class="text-s font-weight-semibold text-secondary-950 file-name truncate" style="max-width: 400px;">${name}</span>

@@ -47,9 +47,9 @@
     
 </div>
     
-    <!-- Pending Invitations Card -->
+    {% comment %}
     {% if pending_invitations %}
-    {% comment %} <div class="card mt-4">
+    <div class="card mt-4">
         <div class="card-body">
             <h5 class="mb-3">Pending Invitations</h5>
             <div class="table-responsive">
@@ -84,51 +84,16 @@
                 </table>
             </div>
         </div>
-    </div> {% endcomment %}
+    </div>
     {% endif %}
+    {% endcomment %}
 </div>
 
 <!-- Include Material UI Invite User Modal -->
 {% include 'components/modals/invite-user.html' %}
 
-<!-- Deactivate Confirmation Modal (Bootstrap, matches archive modal design) -->
-<div class="modal fade" id="deactivate-confirmation-modal" tabindex="-1" aria-labelledby="deactivateConfirmationModalLabel" aria-hidden="true" data-bs-backdrop="static">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
-            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="d-flex align-items-center justify-content-center gap-3">
-                        <img src="{% static 'assets/images/new-icons/archive-item-icon.svg' %}" alt="Deactivate">
-                    </div>
-                    <div>
-                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="deactivateConfirmationModalLabel">Deactivate User</h5>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body" style="padding: 0 24px">
-                <hr class="my-3" style="opacity:.1">
-                <div class="text-l text-secondary-500 my-3">
-                    Are you sure you want to deactivate <span class="font-weight-semibold" id="deactivateUserName"></span>? <br> This will remove access immediately. You can invite the user again later if needed.
-                </div>
-                <input type="hidden" id="deactivate-user-id">
-                <hr class="my-3" style="opacity:.1">
-            </div>
-            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
-                <div class="w-100 d-flex justify-content-end gap-2">
-                    <div class="col-auto">
-                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
-                    </div>
-                    <div class="col flex-grow-1">
-                        <button type="button" class="text-xl form-button d-block w-100 border-0 primary-form-button" id="confirmDeactivateBtn">
-                            <span style="color: var(--text-light-25);">Deactivate</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    </div>
+<!-- Include Deactivate User Modal -->
+{% include 'components/modals/deactivate-user-modal.html' %}
 
 <!-- Material UI Cancel Invitation Modal -->
 <!-- Cancel Invitation Modal (Bootstrap) -->
@@ -175,9 +140,6 @@
 {% block extra_js %}
 <script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
 <style>
-    @import url("https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css");
-    @import url("https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css");
-    @import url("https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css");
     @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css");
     @import url("https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css");
 </style>
@@ -292,7 +254,6 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Handle input changes
     if (searchInput) {
-        console.log('searchInput found');
         searchInput.addEventListener('input', function(e) {
             const query = e.target.value.trim();
             debouncedSearch(query);
@@ -374,27 +335,6 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Store original value
             select.dataset.originalValue = select.value;
-        });
-        
-        // Handle Deactivate User
-        document.querySelectorAll('.deactivate-user').forEach(button => {
-            button.addEventListener('click', function() {
-                // Hide tooltip
-                const tooltip = bootstrap.Tooltip.getInstance(this);
-                if (tooltip) tooltip.hide();
-                
-                const userId = this.dataset.userId;
-                const userName = this.dataset.userName;
-                const nameEl = document.getElementById('deactivateUserName');
-                const idEl = document.getElementById('deactivate-user-id');
-                if (nameEl) nameEl.textContent = userName || '';
-                if (idEl) idEl.value = userId || '';
-                const modalEl = document.getElementById('deactivate-confirmation-modal');
-                if (modalEl && window.bootstrap) {
-                    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-                    modal.show();
-                }
-            });
         });
         
         // Handle Resend Invitation
@@ -618,8 +558,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize pagination on page load
     $(document).ready(function() {
         // Calculate pagination from current data
-        const totalUsers = {{ users.paginator.count|default:0 }};
-        const currentPage = {{ users.number|default:1 }};
+        const totalUsers = parseInt('{{ users.paginator.count|default:0 }}') || 0;
+        const currentPage = parseInt('{{ users.number|default:1 }}') || 1;
         const usersPerPage = 10;
         const totalPages = Math.ceil(totalUsers / usersPerPage);
         
@@ -724,54 +664,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     };
     
-    // Invite functionality is now handled by the invite-user-modal.js
-    
-    // Handle Deactivate User
-    document.getElementById('confirmDeactivateBtn').addEventListener('click', function() {
-        const hiddenId = document.getElementById('deactivate-user-id');
-        const userId = hiddenId ? hiddenId.value : this.dataset.userId;
-        
-        fetch(`/users/deactivate/${userId}/`, {
-            method: 'POST',
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken')
-            }
-        })
-        .then(async (response) => {
-            // Try to parse JSON; tolerate empty/no-JSON responses
-            let data = {};
-            try { data = await response.json(); } catch (e) {}
-            if (!response.ok || (data && data.error)) {
-                const msg = (data && data.error) ? data.error : 'Failed to deactivate user';
-                throw new Error(msg);
-            }
-            return data;
-        })
-        .then(() => {
-            showToast('User removed successfully!', 'success');
-            // Close modal
-            const modalEl = document.getElementById('deactivate-confirmation-modal');
-            if (modalEl && window.bootstrap) {
-                const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-                modal.hide();
-            }
-            // After deactivation, refresh the page and use ?role in the URL
-            const currentUrl = new URL(window.location.href);
-            const roleFilter = currentUrl.searchParams.get('role');
-            const q = (document.getElementById('searchInput') || {}).value || '';
-            const params = new URLSearchParams();
-            if (roleFilter) params.set('role', roleFilter);
-            if (q) params.set('q', q);
-            const targetUrl = `/users/${params.toString() ? '?' + params.toString() : ''}`;
-            console.log('targetUrl', targetUrl);
-            window.location.href = targetUrl;
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showToast(error.message || 'Failed to remove user. Please try again.', 'error');
-        });
-    });
-    
     // Handle Cancel Invitation confirm button
     document.getElementById('confirmCancelBtn').addEventListener('click', function() {
         const invitationId = this.dataset.invitationId;
@@ -803,23 +695,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 });
-
-// Material UI Modal Functions
-function openDeactivateUserModal() {
-    const modal = document.getElementById('deactivateUserModal');
-    modal.style.display = 'flex';
-    setTimeout(() => {
-        modal.classList.add('show');
-    }, 10);
-}
-
-function closeDeactivateUserModal() {
-    const modal = document.getElementById('deactivateUserModal');
-    modal.classList.remove('show');
-    setTimeout(() => {
-        modal.style.display = 'none';
-    }, 300);
-}
 
 function openCancelInvitationModal() {
     const modalEl = document.getElementById('cancel-invitation-modal');

@@ -1,8 +1,13 @@
 {% load static %}
 {% load document_filters %}
+{% block extra_js %}
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+{% endblock %}
 
 <!-- Transaction Documents Section -->
-<div class="container-fluid p-0">
+<div class="container-fluid p-0" data-current-folder-id="{% if current_folder %}{{ current_folder.id }}{% endif %}">
     <!-- Main Content Area with Quick Access and File List -->
     <div class="row g-3">
         <!-- Folder Structure (Left Side) -->
@@ -12,7 +17,7 @@
                     <h6 class="text-l font-weight-bold mb-3" style="color: var(--text-950);">Transaction Documents</h6>
                     {% if transaction.status == 'ACTIVE' %}
                         <div class="d-flex">
-                            {% include 'components/form/primary-action-button.html' with label='Add Document' icon_src='assets/images/new-icons/add-circle.svg' extra_class='w-100' %}
+                            {% include 'components/form/primary-action-button.html' with label='Add Document' icon_src='assets/images/new-icons/add-circle.svg' extra_class='w-100' onclick="openAddDocumentsModal()" %}
                         </div>
                     {% endif %}
                     <hr class="my-3" style="opacity: 0.1;">
@@ -29,7 +34,8 @@
                                         </button>
                                         <a href="#" 
                                            class="text-decoration-none text-xs font-weight-semibold text-secondary-950 fw-semibold flex-grow-1 folder-link {% if not current_folder %}active-folder{% endif %}"
-                                           data-folder-id="root">
+                                           data-folder-id="root"
+                                           data-folder-url="{% url 'transaction-detail' transaction.id %}">
                                             Root Directory
                                         </a>
                                     </div>
@@ -95,55 +101,13 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <!-- Display Folders First -->
+                                    <!-- Display Files Only (Folders are in the left panel) -->
                                     {% for doc in current_folder_docs %}
-                                        {% if doc.document.is_folder %}
-                                    <tr class="folder-row" data-folder-url="{% url 'transaction-detail' transaction.id %}?folder={{ doc.document.id }}" style="cursor: pointer;">
+                                    <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" {% if not doc.document.is_folder %}data-preview-url="{% url 'transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;"{% endif %}>
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
-                                                <div class="d-flex align-items-center justify-content-center" style="background: var(--warning-50); color: var(--warning-700); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                                                    <i class="bi bi-folder-fill" style="font-size: 16px;"></i>
-                                                </div>
-                                                <div class="ms-2 flex-grow-1">
-                                                    <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ doc.document.document_name }}</span>
-                                                    <span class="text-xs font-weight-regular text-secondary-500">Folder</span>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span class="text-muted">-</span>
-                                        </td>
-                                        <td>
-                                            <span class="text-muted">{{ doc.uploaded_by.get_full_name|default:"Unknown" }}</span>
-                                        </td>
-                                        <td>
-                                            <span class="text-muted" title="{{ doc.uploaded_at|date:'Y-m-d H:i:s' }}">
-                                                {{ doc.uploaded_at|timesince }} ago
-                                            </span>
-                                        </td>
-                                        <td class="text-end pe-4">
-                                            <div class="btn-group" onclick="event.stopPropagation();">
-                                                <a href="{% url 'transaction-detail' transaction.id %}?folder={{ doc.document.id }}" 
-                                                   class="btn btn-light d-flex align-items-center justify-content-center"
-                                                   style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                   data-bs-toggle="tooltip" 
-                                                   title="Open folder">
-                                                    <i class="bi bi-folder2-open" style="font-size: 16px;"></i>
-                                                </a>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                        {% endif %}
-                                    {% endfor %}
-                                    
-                                    <!-- Display Files -->
-                                    {% for doc in current_folder_docs %}
-                                        {% if not doc.document.is_folder %}
-                                    <tr class="file-row" data-preview-url="{% url 'transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;">
-                                        <td class="ps-4">
-                                            <div class="d-flex align-items-center">
-                                                <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                                                    <i class="bi {{ doc.document.icon_class }}" style="font-size: 16px;"></i>
+                                                <div class="icon-bg">
+                                                    <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
                                                 </div>
                                                 <div class="ms-2 flex-grow-1">
                                                     <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ doc.document.document_name }}</span>
@@ -186,7 +150,6 @@
                                             </div>
                                         </td>
                                     </tr>
-                                        {% endif %}
                                     {% endfor %}
                                 </tbody>
                             </table>
@@ -211,9 +174,7 @@
                                     {% endif %}
                                 </p>
                                 {% if transaction.status == 'ACTIVE' %}
-                                <button type="button" class="btn-primary" data-bs-toggle="modal" data-bs-target="#addDocumentsModal">
-                                    <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="upload" class="btn-icon"> Add Documents
-                                </button>
+                                    {% include 'components/form/primary-action-button.html' with label='Add Document' icon_src='assets/images/new-icons/add-circle.svg' onclick="openAddDocumentsModal()" %}
                                 {% endif %}
                             </div>
                         </div>
@@ -226,10 +187,48 @@
 </div>
 
 <style>
+.icon-bg {
+    display: flex;
+    padding: 8px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 8px;
+    background: var(--primary-25);
+    color: var(--primary-850);
+    min-height: 40px;
+}
+
+.icon-bg img {
+    width: 20px;
+    height: 20px;
+}
+
+.upload-area {
+    display: flex;
+    padding: 24px 16px;
+    flex-direction: column;
+    align-items: center;
+    border-radius: 12px;
+    border: 1.5px dashed var(--primary-850);
+    background: var(--white-100);
+}
+
 /* Folder Explorer Styling */
 #folder-explorer-transaction .folder-row {
     position: relative;
-    padding: 4px 0;
+    padding: 6px 6px;
+    border-radius: 8px;
+    transition: background 0.2s ease;
+}
+
+#folder-explorer-transaction .folder-row:hover {
+    background: var(--text-light-200);
+}
+
+#folder-explorer-transaction .folder-row.active {
+    background: var(--primary-5);
 }
 
 #folder-explorer-transaction .folder-link {
@@ -277,6 +276,7 @@
 .transaction-file-list-table {
     border-collapse: separate;
     border-spacing: 0;
+    max-height: 500px;
 }
 
 .transaction-file-list-table thead th {
@@ -302,13 +302,44 @@
 }
 
 .transaction-file-list-table tbody tr {
-    height: 72px;
+    height: 65px;
     border-bottom: 1px solid var(--text-light-975);
 }
 
 .transaction-file-list-table tbody td {
     padding: 12px 12px;
     vertical-align: middle;
+}
+
+/* Hide folder rows in the table (folders live in the left explorer) */
+.transaction-file-list-table tbody tr.is-folder-row { 
+    display: none; 
+}
+
+/* Badge Styles */
+.type-badge {
+    display: inline-flex;
+    padding: 4px 12px;
+    border-radius: 16px;
+    color: var(--text-950);
+    text-align: center;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xs-font-size);
+    font-style: normal;
+    font-weight: 400;
+    line-height: var(--text-xs-line-height);
+    --override-font-weight: 400;
+}
+
+/* Type Badge Colors */
+.type-active {
+    background: var(--primary-50);
+    color: var(--primary-900);
+}
+
+.type-archived {
+    background: var(--secondary-50);
+    color: var(--secondary-900);
 }
 
 /* Scrollbar styling */
@@ -329,16 +360,418 @@
 .select-scroll::-webkit-scrollbar-thumb:hover {
     background: var(--text-950);
 }
+
+/* Modal Tabs Styling */
+#documentsTabs.nav-tabs {
+    gap: 16px;
+    border: none;
+    padding-left: 1rem;
+    padding-right: 1rem;
+    display: flex;
+    justify-content: flex-start;
+}
+
+#documentsTabs .nav-item {
+    margin-bottom: 0;
+}
+
+#documentsTabs .nav-link {
+    border-radius: 50px;
+    display: flex;
+    width: 375px;
+    padding: 8px 16px;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    flex: 1 0 0;
+    background: var(--text-light-400);
+    border: none;
+    color: var(--text-600);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-weight: var(--text-s-font-weight);
+    padding: 8px 16px;
+    transition: all 0.2s ease;
+}
+
+#documentsTabs .nav-link.active {
+    color: var(--white-100);
+    background: var(--primary-850);
+}
+
+#documentsTabs .nav-link:focus {
+    outline: none;
+    box-shadow: none;
+}
 </style>
 
 <script>
+// Track if modal event listener is set up
+let modalEventListenerSet = false;
+
+// Function to open Add Documents Modal
+function openAddDocumentsModal() {
+    const modalElement = document.getElementById('transactionDataroomModal');
+    
+    if (!modalElement) {
+        console.error('Modal element not found! Tab might not be initialized yet.');
+        alert('Please click on the Transaction Documents tab first, then try again.');
+        return;
+    }
+    
+    // Ensure modal is initialized
+    initializeAddDocumentsModal();
+    
+    // Update the current_folder hidden input and dropdown with the currently selected folder
+    try {
+        const currentFolderInput = document.querySelector('#addDocumentsForm input[name="current_folder"]');
+        const uploadCurrentFolderInput = document.querySelector('#uploadDocumentsForm input[name="current_folder"]');
+        const targetFolderSelect = document.getElementById('target_folder');
+        
+        const folderIdToSet = window.currentFolderId || '';
+        
+        if (currentFolderInput) {
+            currentFolderInput.value = folderIdToSet;
+        }
+        if (uploadCurrentFolderInput) {
+            uploadCurrentFolderInput.value = folderIdToSet;
+        }
+        if (targetFolderSelect && folderIdToSet) {
+            // Check if the folder ID exists in the dropdown options
+            const optionExists = Array.from(targetFolderSelect.options).some(option => option.value === folderIdToSet);
+            
+            if (optionExists) {
+                targetFolderSelect.value = folderIdToSet;
+                targetFolderSelect.dispatchEvent(new Event('change'));
+            }
+        }
+    } catch (error) {
+        console.error('Error updating folder context:', error);
+    }
+    
+    // Ensure first tab is active before opening
+    const selectTab = document.getElementById('select-tab');
+    const selectDocs = document.getElementById('select-docs');
+    const uploadTab = document.getElementById('upload-tab');
+    const uploadDocs = document.getElementById('upload-docs');
+    
+    if (selectTab && selectDocs && uploadTab && uploadDocs) {
+        // Activate first tab
+        selectTab.classList.add('active');
+        selectTab.setAttribute('aria-selected', 'true');
+        uploadTab.classList.remove('active');
+        uploadTab.setAttribute('aria-selected', 'false');
+        
+        // Show first tab content without fade
+        selectDocs.classList.add('show', 'active');
+        selectDocs.classList.remove('fade');
+        uploadDocs.classList.remove('show', 'active');
+    }
+    
+    // Set up event listener only once
+    if (!modalEventListenerSet) {
+        modalElement.addEventListener('shown.bs.modal', function() {
+            console.log('Modal shown event fired');
+            // Load documents immediately without timeout since we removed fade
+            loadModalDocuments();
+        });
+        modalEventListenerSet = true;
+    }
+    
+    // Get or create modal instance and show
+    const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+    modal.show();
+}
+
+// Function to load documents in the modal
+function loadModalDocuments(folderId = null) {
+    console.log('loadModalDocuments called with folderId:', folderId);
+    const container = document.getElementById('modalDocumentsContainer');
+    console.log('Container found:', container);
+    
+    if (!container) {
+        console.error('modalDocumentsContainer not found!');
+        return;
+    }
+    
+    // Show loading state
+    container.innerHTML = `
+        <div class="text-center py-4">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 text-muted">Loading documents...</p>
+        </div>
+    `;
+    
+    // Build URL with parameters
+    // Note: Always load from root for "Select from Dataroom" - remove current folder parameter
+    const url = new URL(window.location.href);
+    // Remove the folder parameter from the transaction URL to start at root
+    url.searchParams.delete('folder');
+    url.searchParams.set('modal', 'add_documents');
+    url.searchParams.set('ajax', 'true');
+    if (folderId) {
+        url.searchParams.set('modal_folder', folderId);
+    } else {
+        url.searchParams.delete('modal_folder');
+    }
+    
+    console.log('Fetching URL:', url.toString());
+    
+    // Make AJAX request
+    fetch(url.toString(), {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'text/html',
+        }
+    })
+    .then(response => {
+        console.log('Response received:', response.status);
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.text();
+    })
+    .then(html => {
+        console.log('HTML received, length:', html.length);
+        container.innerHTML = html;
+        console.log('Container updated with new HTML');
+        initializeModalDocumentHandlers();
+    })
+    .catch(error => {
+        console.error('Error loading modal documents:', error);
+        container.innerHTML = `
+            <div class="text-center py-5">
+                <div class="mb-3">
+                    <i class="bi bi-exclamation-triangle text-danger" style="font-size: 48px;"></i>
+                </div>
+                <h6 class="fw-semibold text-danger">Error Loading Documents</h6>
+                <p class="text-muted mb-3">Failed to load documents from dataroom.</p>
+                <button type="button" class="btn btn-outline-primary" onclick="loadModalDocuments()">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Try Again
+                </button>
+            </div>
+        `;
+    });
+}
+
+// Initialize modal document handlers
+function initializeModalDocumentHandlers() {
+    // Select All checkbox functionality
+    const selectAllCheckbox = document.getElementById('selectAllDocuments');
+    if (selectAllCheckbox) {
+        selectAllCheckbox.addEventListener('change', function() {
+            const checkboxes = document.querySelectorAll('#modalDocumentsContainer .document-checkbox');
+            checkboxes.forEach(checkbox => {
+                if (!checkbox.disabled) {
+                    checkbox.checked = this.checked;
+                }
+            });
+            updateAddSelectedButton();
+        });
+    }
+    
+    // Individual checkbox handlers
+    document.querySelectorAll('#modalDocumentsContainer .document-checkbox').forEach(checkbox => {
+        checkbox.addEventListener('change', updateAddSelectedButton);
+    });
+    
+    // Search functionality
+    const searchInput = document.getElementById('modal-document-search');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const rows = document.querySelectorAll('#modalDocumentsContainer tbody tr');
+            
+            rows.forEach(row => {
+                const fileName = row.querySelector('.text-m, .text-secondary-950')?.textContent.toLowerCase() || '';
+                const fileType = row.querySelector('.text-xs, .text-secondary-500')?.textContent.toLowerCase() || '';
+                
+                if (fileName.includes(searchTerm) || fileType.includes(searchTerm)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
+}
+
+// Update the Add Selected button state
+function updateAddSelectedButton() {
+    const selectedCheckboxes = document.querySelectorAll('#modalDocumentsContainer .document-checkbox:checked:not([disabled])');
+    const addSelectedBtn = document.getElementById('addSelectedBtn');
+    
+    if (addSelectedBtn) {
+        if (selectedCheckboxes.length > 0) {
+            addSelectedBtn.disabled = false;
+            addSelectedBtn.textContent = `Add Selected Items (${selectedCheckboxes.length})`;
+        } else {
+            addSelectedBtn.disabled = true;
+            addSelectedBtn.textContent = 'Add Selected Items';
+        }
+    }
+}
+
+// Folder navigation function for modal
+function navigateFolder(folderId) {
+    loadModalDocuments(folderId);
+}
+
+// Track if modal hidden event listener is set up
+let modalHiddenListenerSet = false;
+
+// Initialize modal regardless of tab state
+function initializeAddDocumentsModal() {
+    const addDocumentsModal = document.getElementById('transactionDataroomModal');
+    if (!addDocumentsModal) {
+        console.warn('Modal not found, will retry...');
+        return false;
+    }
+    
+    // Set up hidden event listener only once
+    if (!modalHiddenListenerSet) {
+        addDocumentsModal.addEventListener('hidden.bs.modal', function() {
+            console.log('Modal hidden, resetting state');
+            // Reset to first tab
+            const selectTab = document.getElementById('select-tab');
+            const uploadTab = document.getElementById('upload-tab');
+            const selectDocs = document.getElementById('select-docs');
+            const uploadDocs = document.getElementById('upload-docs');
+            
+            if (selectTab && uploadTab && selectDocs && uploadDocs) {
+                // Activate first tab
+                selectTab.classList.add('active');
+                selectTab.setAttribute('aria-selected', 'true');
+                uploadTab.classList.remove('active');
+                uploadTab.setAttribute('aria-selected', 'false');
+                
+                // Show first tab content (no fade needed since we removed it)
+                selectDocs.classList.add('show', 'active');
+                uploadDocs.classList.remove('show', 'active');
+            }
+            
+            // Clear modal content
+            const modalContainer = document.getElementById('modalDocumentsContainer');
+            if (modalContainer) {
+                modalContainer.innerHTML = `
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2 text-muted">Loading documents...</p>
+                    </div>
+                `;
+            }
+        });
+        modalHiddenListenerSet = true;
+        console.log('Modal hidden listener initialized');
+    }
+    
+    console.log('Modal initialized successfully');
+    return true;
+}
+
+// Function to fetch folder content via AJAX
+async function fetchFolderContent(folderUrl) {
+    const response = await fetch(folderUrl, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+        }
+    });
+    
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    
+    return await response.text();
+}
+
+// Function to update file list from HTML
+function updateFileListFromHTML(htmlString) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlString, 'text/html');
+    const newContainer = doc.querySelector('#transaction-file-list-container');
+    const currentContainer = document.querySelector('#transaction-file-list-container');
+    
+    if (newContainer && currentContainer) {
+        currentContainer.innerHTML = newContainer.innerHTML;
+        
+        // Re-initialize event handlers for the new content
+        initializeFileRowHandlers();
+        
+        // Re-initialize tooltips
+        if (window.bootstrap && bootstrap.Tooltip) {
+            document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+                new bootstrap.Tooltip(el);
+            });
+        }
+    }
+}
+
+// Function to initialize file row handlers
+function initializeFileRowHandlers() {
+    // File row double-click handler
+    document.querySelectorAll('.file-row').forEach(row => {
+        row.addEventListener('dblclick', function(e) {
+            // Don't open if clicking on action buttons
+            if (e.target.closest('.btn-group')) {
+                return;
+            }
+            const url = this.getAttribute('data-preview-url');
+            if (url) {
+                window.open(url, '_blank');
+            }
+        });
+    });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
+    // Initialize current folder context from data attribute
+    const container = document.querySelector('.container-fluid[data-current-folder-id]');
+    window.currentFolderId = container ? (container.dataset.currentFolderId || null) : null;
+    
+    // Try to initialize modal
+    if (!initializeAddDocumentsModal()) {
+        // If modal not found (tab not active), retry when tab is shown
+        console.log('Waiting for tab activation to initialize modal');
+        const transactionDocsTab = document.querySelector('[data-tab="transaction-documents"]');
+        if (transactionDocsTab) {
+            transactionDocsTab.addEventListener('click', function() {
+                setTimeout(initializeAddDocumentsModal, 100);
+            }, { once: true });
+        }
+    }
+    
     // Folder tree toggle functionality
     const folderExplorer = document.getElementById('folder-explorer-transaction');
     if (folderExplorer) {
-        // Expand parent folders of active folder
+        // Auto-expand root folder on page load (similar to dataroom)
+        const rootToggleBtn = folderExplorer.querySelector('.toggle-node[data-folder-id="root"]');
+        const rootChildrenList = folderExplorer.querySelector('ul[data-children-of="root"]');
+        if (rootToggleBtn && rootChildrenList) {
+            rootChildrenList.classList.remove('d-none');
+            rootToggleBtn.classList.add('expanded');
+            const icon = rootToggleBtn.querySelector('i');
+            if (icon) {
+                icon.classList.remove('bi-chevron-right');
+                icon.classList.add('bi-chevron-down');
+            }
+        }
+        
+        // Expand parent folders of active folder and highlight the row
         const activeFolder = folderExplorer.querySelector('.folder-link.active-folder');
         if (activeFolder) {
+            // Highlight the active folder row
+            const activeFolderRow = activeFolder.closest('.folder-row');
+            if (activeFolderRow) {
+                activeFolderRow.classList.add('active');
+            }
+            
+            // Expand parent folders
             let parent = activeFolder.closest('ul[data-children-of]');
             while (parent) {
                 parent.classList.remove('d-none');
@@ -346,32 +779,124 @@ document.addEventListener('DOMContentLoaded', function() {
                 const toggleBtn = folderExplorer.querySelector(`.toggle-node[data-folder-id="${folderId}"]`);
                 if (toggleBtn) {
                     toggleBtn.classList.add('expanded');
+                    const icon = toggleBtn.querySelector('i');
+                    if (icon) {
+                        icon.classList.remove('bi-chevron-right');
+                        icon.classList.add('bi-chevron-down');
+                    }
                 }
                 parent = parent.parentElement.closest('ul[data-children-of]');
             }
+        } else {
+            // If no specific folder is active, highlight the root
+            const rootFolderRow = rootToggleBtn?.closest('.folder-row');
+            if (rootFolderRow) {
+                rootFolderRow.classList.add('active');
+            }
         }
 
-        // Toggle node click handler
+        // Folder explorer click handler
         folderExplorer.addEventListener('click', function(e) {
+            // Handle toggle button clicks
             const toggleBtn = e.target.closest('.toggle-node');
-            if (!toggleBtn) return;
+            if (toggleBtn) {
+                e.preventDefault();
+                e.stopPropagation();
 
-            e.preventDefault();
-            e.stopPropagation();
-
-            const folderId = toggleBtn.getAttribute('data-folder-id');
-            const childrenList = folderExplorer.querySelector(`ul[data-children-of="${folderId}"]`);
-            
-            if (childrenList) {
-                const isExpanded = !childrenList.classList.contains('d-none');
+                const folderId = toggleBtn.getAttribute('data-folder-id');
+                const childrenList = folderExplorer.querySelector(`ul[data-children-of="${folderId}"]`);
+                const icon = toggleBtn.querySelector('i');
                 
-                if (isExpanded) {
-                    childrenList.classList.add('d-none');
-                    toggleBtn.classList.remove('expanded');
-                } else {
-                    childrenList.classList.remove('d-none');
-                    toggleBtn.classList.add('expanded');
+                if (childrenList) {
+                    const isExpanded = !childrenList.classList.contains('d-none');
+                    
+                    if (isExpanded) {
+                        childrenList.classList.add('d-none');
+                        toggleBtn.classList.remove('expanded');
+                        if (icon) {
+                            icon.classList.remove('bi-chevron-down');
+                            icon.classList.add('bi-chevron-right');
+                        }
+                    } else {
+                        childrenList.classList.remove('d-none');
+                        toggleBtn.classList.add('expanded');
+                        if (icon) {
+                            icon.classList.remove('bi-chevron-right');
+                            icon.classList.add('bi-chevron-down');
+                        }
+                    }
                 }
+                return;
+            }
+            
+            // Handle folder link clicks
+            const folderLink = e.target.closest('.folder-link');
+            if (folderLink) {
+                e.preventDefault();
+                
+                const folderId = folderLink.getAttribute('data-folder-id');
+                const folderUrl = folderLink.getAttribute('data-folder-url');
+                
+                // Clear active state from all folder rows
+                folderExplorer.querySelectorAll('.folder-row').forEach(row => {
+                    row.classList.remove('active');
+                });
+                
+                // Clear active-folder class from all folder links (removes bold text)
+                folderExplorer.querySelectorAll('.folder-link').forEach(link => {
+                    link.classList.remove('active-folder');
+                });
+                
+                // Add active state to clicked folder row
+                const folderRow = folderLink.closest('.folder-row');
+                if (folderRow) {
+                    folderRow.classList.add('active');
+                }
+                
+                // Add active-folder class to clicked folder link (makes text bold)
+                folderLink.classList.add('active-folder');
+                
+                // Update current folder ID
+                window.currentFolderId = folderId === 'root' ? null : folderId;
+                
+                // Show loading state
+                const fileListContainer = document.querySelector('#transaction-file-list-container');
+                if (fileListContainer) {
+                    fileListContainer.innerHTML = `
+                        <div class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2 text-muted">Loading documents...</p>
+                        </div>
+                    `;
+                }
+                
+                // Load folder content via AJAX
+                fetchFolderContent(folderUrl)
+                    .then(html => {
+                        updateFileListFromHTML(html);
+                        // Update URL without page reload
+                        if (folderId === 'root') {
+                            window.history.pushState({folderId: null}, '', folderUrl);
+                        } else {
+                            window.history.pushState({folderId: folderId}, '', folderUrl);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error loading folder:', error);
+                        if (fileListContainer) {
+                            fileListContainer.innerHTML = `
+                                <div class="text-center py-5">
+                                    <div class="mb-3">
+                                        <i class="bi bi-exclamation-triangle text-danger" style="font-size: 48px;"></i>
+                                    </div>
+                                    <h6 class="fw-semibold text-danger">Error Loading Folder</h6>
+                                    <p class="text-muted mb-3">Failed to load folder content. Please try again.</p>
+                                </div>
+                            `;
+                        }
+                    });
             }
         });
     }
@@ -381,7 +906,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (searchInput) {
         searchInput.addEventListener('input', function() {
             const searchTerm = this.value.toLowerCase();
-            const rows = document.querySelectorAll('.transaction-file-list-table tbody tr');
+            const rows = document.querySelectorAll('.transaction-file-list-table tbody tr:not(.is-folder-row)');
             
             rows.forEach(row => {
                 const fileName = row.querySelector('.text-s.font-weight-semibold')?.textContent.toLowerCase() || '';
@@ -403,41 +928,394 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    // Folder row click handler
-    document.querySelectorAll('.folder-row').forEach(row => {
-        row.addEventListener('click', function(e) {
-            // Don't navigate if clicking on action buttons
-            if (e.target.closest('.btn-group')) {
-                return;
-            }
-            const url = this.getAttribute('data-folder-url');
-            if (url) {
-                window.location.href = url;
-            }
-        });
-    });
+    // Initialize file row handlers on page load
+    initializeFileRowHandlers();
     
-    // File row double-click handler
-    document.querySelectorAll('.file-row').forEach(row => {
-        row.addEventListener('dblclick', function(e) {
-            // Don't open if clicking on action buttons
-            if (e.target.closest('.btn-group')) {
-                return;
-            }
-            const url = this.getAttribute('data-preview-url');
-            if (url) {
-                window.open(url, '_blank');
-            }
-        });
+    // Handle browser back/forward buttons
+    window.addEventListener('popstate', function(event) {
+        // Reload the page when using browser navigation
+        window.location.reload();
     });
 });
-
-// Upload transaction document modal
-function showUploadTransactionDocumentModal() {
-    // TODO: Implement upload modal for transaction documents
-    console.log('Show upload transaction document modal');
-    alert('Upload functionality will be implemented based on your existing upload system');
-}
 </script>
 
+<!-- Add Documents Modal -->
+<div class="modal fade" id="transactionDataroomModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header gap-3 p-0 pb-4 m-4 mb-0">
+                <div class="modal-icon">
+                    <div class="modal-icon-background">
+                        <img src="{% static 'assets/images/new-icons/folder-upload.svg' %}" alt="Transaction" class="modal-icon-transaction">
+                    </div>
+                </div>
+                <div class="modal-title-section">
+                    <h5 class="modal-title">Add Document</h5>
+                    <p class="modal-description mb-0">Please select document from data room or add new.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            
+            <!-- Tab navigation --> 
+            <ul class="nav nav-tabs mt-2 px-3" id="documentsTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="select-tab" data-bs-toggle="tab" data-bs-target="#select-docs" type="button" role="tab" aria-controls="select-docs" aria-selected="true">
+                      Select from Dataroom
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="upload-tab" data-bs-toggle="tab" data-bs-target="#upload-docs" type="button" role="tab" aria-controls="upload-docs" aria-selected="false">
+                      Upload New Files
+                    </button>
+                </li>
+            </ul>
+            
+            <div class="tab-content p-3" id="documentsTabsContent">
+                <!-- Select from Dataroom Tab -->
+                <div class="tab-pane show active mt-0" id="select-docs" role="tabpanel" aria-labelledby="select-tab">
+                    <div class="input-adornment-wrapper w-100 mb-3">
+                        <div class="input-adornment input-adornment-start">
+                            <img src="{% static 'assets/images/new-icons/search.svg' %}" alt="Icon" class="icon-svg">
+                        </div>
+                        <input type="text"
+                               name="search"
+                               class="form-control input-adornment-field text-s font-weight-regular"
+                               id="modal-document-search"
+                               placeholder="Search documents...">
+                    </div>
+                    <form method="POST" action="{% url 'transaction-add-documents' transaction.id %}" id="addDocumentsForm">
+                        {% csrf_token %}
+                        <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
+                        <div class="modal-body p-0">
+                            <div class="dataroom-documents" id="modalDocumentsContainer">
+                                <!-- Content will be loaded here via AJAX -->
+                                <div class="text-center py-4">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                    <p class="mt-2 text-muted">Loading documents...</p>
+                                </div>
+                            </div>
+                        </div>
+                        <hr class="my-3" style="opacity:.1">
+                        <div class="modal-actions mt-4">
+                            <button type="button" class="cancel-archive-button btn-text" data-bs-dismiss="modal">
+                                Cancel
+                            </button>
+                            <button type="submit" class="modal-primary-btn archive-transaction-btn" id="addSelectedBtn" disabled>Add Selected Items</button>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- Upload New Files Tab -->
+                <div class="tab-pane mt-0" id="upload-docs" role="tabpanel" aria-labelledby="upload-tab">
+                    <form method="POST" action="{% url 'transaction-upload-documents' transaction.id %}" id="uploadDocumentsForm" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="hidden" name="current_folder" value="{{ current_folder.id|default:'' }}">
+                        <div class="modal-body p-0">
+                            <div class="mb-2">
+                                <p class="text-s" style="color: var(--text-25)">Files will be uploaded to {{ transaction.startup.company_name }}'s dataroom and added to this transaction.</p>
+                            </div>
+                            
+                            <!-- Folder selection dropdown -->
+                            <div class="mb-3">
+                                <!-- add select input from component form -->
+                                {% include 'components/form/select-input.html' with label='Upload to folder' id='target_folder' name='target_folder' options=all_folders_options value=current_folder.id placeholder='Root folder' %}
+                            </div>
+                            
+                            <!-- File upload area with drag & drop -->
+                            <div class="upload-area text-center" id="dataroomUploadArea">
+                                <div class="upload-icon mb-3">
+                                    <img src="{% static 'assets/images/new-icons/select-file.svg' %}" alt="Icon" style="width: 40px; height: 40px;">
+                                </div>
+                                <h6 class="text-xs" style="color: var(--text-25)">Drop files or folders here to upload</h6>
+                                <p class="text-xs" style="color: var(--text-25)">or</p>
+                                <label for="dataroomFileInput" class="btn btn-primary rounded-3" style="width: fit-content;">
+                                    <i class="bi bi-file-earmark me-1"></i> Browse Files
+                                </label>
+                                <input type="file" id="dataroomFileInput" name="files" class="d-none" multiple>
+                                <p class="text-muted mt-2 text-xs" style="color: var(--text-25)">Max file size: 50MB each</p>
+                            </div>
+                            
+                            <!-- Files to be uploaded list -->
+                            <div class="selected-files mt-3" id="selectedFiles">
+                                <div class="text-s mb-2" style="color: var(--text-25)" id="dataroomFileCountText">0 files selected</div>
+                                <div class="selected-files-list" id="dataroomFileList"></div>
+                            </div>
+                        </div>
+                        <hr class="my-3" style="opacity:.1">
+                        <div class="modal-actions mt-4">
+                            <button type="button" class="cancel-archive-button btn-text" data-bs-dismiss="modal">
+                                Cancel
+                            </button>
+                            <button type="submit" class="modal-primary-btn archive-transaction-btn" id="dataroomUploadButton" disabled>
+                                <i class="bi bi-upload me-2"></i>Upload & Add to Transaction
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Modal-specific JavaScript for handling document selection and upload
+document.addEventListener('DOMContentLoaded', function() {
+    // Form submission handler
+    const addDocumentsForm = document.getElementById('addDocumentsForm');
+    if (addDocumentsForm) {
+        addDocumentsForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const selectedCheckboxes = document.querySelectorAll('#modalDocumentsContainer .document-checkbox:checked:not([disabled])');
+            if (selectedCheckboxes.length === 0) {
+                alert('Please select at least one document to add.');
+                return;
+            }
+            
+            // Show loading state
+            const submitBtn = document.getElementById('addSelectedBtn');
+            const originalText = submitBtn.textContent;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Adding...';
+            
+            // Collect selected document IDs
+            const documentIds = Array.from(selectedCheckboxes).map(checkbox => checkbox.value);
+            
+            // Create form data
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+            formData.append('current_folder', document.querySelector('[name=current_folder]').value);
+            documentIds.forEach(id => formData.append('document_ids', id));
+            
+            // Submit form
+            fetch(this.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Show success message
+                    alert(`Successfully added ${data.added_count} document(s) to the transaction.`);
+                    
+                    // Close modal
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('transactionDataroomModal'));
+                    modal.hide();
+                    
+                    // Reload the page to show updated documents
+                    window.location.reload();
+                } else {
+                    throw new Error(data.error || 'Failed to add documents');
+                }
+            })
+            .catch(error => {
+                console.error('Error adding documents:', error);
+                alert(`Error adding documents: ${error.message}`);
+                
+                // Restore button state
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalText;
+            });
+        });
+    }
+
+    // File upload handling
+    const dataroomFileInput = document.getElementById('dataroomFileInput');
+    const dataroomUploadArea = document.getElementById('dataroomUploadArea');
+    const dataroomFileList = document.getElementById('dataroomFileList');
+    const dataroomFileCountText = document.getElementById('dataroomFileCountText');
+    const dataroomUploadButton = document.getElementById('dataroomUploadButton');
+
+    if (dataroomFileInput && dataroomUploadArea) {
+        // Click to upload
+        dataroomFileInput.addEventListener('change', function() {
+            updateFileList(this.files);
+        });
+
+        // Drag and drop
+        dataroomUploadArea.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.classList.add('border-primary');
+        });
+
+        dataroomUploadArea.addEventListener('dragleave', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.classList.remove('border-primary');
+        });
+
+        dataroomUploadArea.addEventListener('drop', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.classList.remove('border-primary');
+            
+            const files = e.dataTransfer.files;
+            dataroomFileInput.files = files;
+            updateFileList(files);
+        });
+    }
+
+    function updateFileList(files) {
+        if (!dataroomFileList || !dataroomFileCountText || !dataroomUploadButton) return;
+
+        dataroomFileList.innerHTML = '';
+        dataroomFileCountText.textContent = `${files.length} file(s) selected`;
+        
+        if (files.length > 0) {
+            dataroomUploadButton.disabled = false;
+            
+            Array.from(files).forEach((file, index) => {
+                const maxSize = 50 * 1024 * 1024; // 50MB
+                const isValidSize = file.size <= maxSize;
+                const sizeWarning = !isValidSize ? ' - File too large!' : '';
+                
+                const fileItem = document.createElement('div');
+                fileItem.innerHTML = `
+                    <div class="mb-2 ${!isValidSize ? 'border-danger' : ''}" style="border-radius: 12px; border: 1px solid var(--text-light-975);">
+                        <div class="p-3">
+                            <div class="d-flex align-items-centher">
+                                <div class="icon-bg">
+                                    <img src="/static/${getFileIcon(file)}" alt="icon" style="width: 20px; height: 20px;">
+                                </div>
+                                <div class="flex-grow-1 ms-2">
+                                    <div class="text-s font-weight-semibold text-secondary-950 mb-1">${file.webkitRelativePath || file.name}</div>
+                                    <div class="text-xs font-weight-regular text-secondary-500">${formatFileSize(file.size)}${sizeWarning}</div>
+                                </div>
+                                <button type="button" class="btn btn-link p-0 remove-file" data-file-index="${index}" style="color: var(--text-950);">
+                                    <img src="{% static 'assets/images/new-icons/x.svg' %}" alt="delete">
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                dataroomFileList.appendChild(fileItem);
+            });
+            
+            // Add remove file handlers
+            document.querySelectorAll('.remove-file').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-file-index'));
+                    removeFile(index);
+                });
+            });
+        } else {
+            dataroomUploadButton.disabled = true;
+        }
+    }
+    
+    // Icon mapping that mirrors document_utils.py get_document_icon_class function
+    const documentIconMapping = {
+        // MIME type to icon mapping (matches document_utils.py mime_to_icon)
+        mimeToIcon: {
+            'application/pdf': 'assets/images/new-icons/files-icons/file-pdf.svg',
+            'application/msword': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'application/vnd.ms-excel': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/vnd.ms-powerpoint': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'text/plain': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'text/csv': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/json': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'text/html': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'application/zip': 'assets/images/new-icons/files-icons/folder.svg',
+            'application/x-rar': 'assets/images/new-icons/files-icons/folder.svg'
+        },
+        
+        // MIME type category prefixes (matches document_utils.py logic)
+        mimeCategoryPrefixes: {
+            'image/': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'video/': 'assets/images/new-icons/files-icons/video.svg',
+            'audio/': 'assets/images/new-icons/files-icons/audio.svg'
+        },
+        
+        // Extension to icon mapping (matches document_utils.py ext_to_icon)
+        extToIcon: {
+            'pdf': 'assets/images/new-icons/files-icons/file-pdf.svg',
+            'doc': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'docx': 'assets/images/new-icons/files-icons/file-doc.svg',
+            'xls': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'xlsx': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'ppt': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'pptx': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'txt': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'png': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'jpg': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'jpeg': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'gif': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'svg': 'assets/images/new-icons/files-icons/image-circle.svg',
+            'csv': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'json': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'html': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'htm': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'zip': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'rar': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'md': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'py': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'js': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'css': 'assets/images/new-icons/files-icons/file-simple.svg',
+            'sql': 'assets/images/new-icons/files-icons/file-simple.svg'
+        }
+    };
+
+    function getFileIcon(file) {
+        // Mirrors the logic from document_utils.py get_document_icon_class function
+        const fileName = file.name.toLowerCase();
+        const extension = fileName.split('.').pop();
+        
+        // Get MIME type from file
+        const mimeType = file.type;
+        
+        // Check for exact MIME type match
+        if (mimeType && documentIconMapping.mimeToIcon[mimeType]) {
+            return documentIconMapping.mimeToIcon[mimeType];
+        }
+        
+        // Check for MIME type category match (e.g., image/, video/, etc.)
+        for (const [prefix, icon] of Object.entries(documentIconMapping.mimeCategoryPrefixes)) {
+            if (mimeType && mimeType.startsWith(prefix)) {
+                return icon;
+            }
+        }
+        
+        // Check file extension for additional matching
+        if (extension && documentIconMapping.extToIcon[extension]) {
+            return documentIconMapping.extToIcon[extension];
+        }
+        
+        // Default icon for unknown types (matches document_utils.py default)
+        return 'assets/images/new-icons/files-icons/file-simple.svg';
+    }
+      
+    function removeFile(indexToRemove) {
+        const dt = new DataTransfer();
+        const { files } = dataroomFileInput;
+        
+        for (let i = 0; i < files.length; i++) {
+            if (i !== indexToRemove) {
+                dt.items.add(files[i]);
+            }
+        }
+        
+        dataroomFileInput.files = dt.files;
+        updateFileList(dataroomFileInput.files);
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+    }
+});
+
+
+</script>
 

@@ -1,0 +1,209 @@
+{% load static %}
+{% block extra_js %}
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+{% endblock %}
+
+<!-- 
+Deactivate User Confirmation Modal
+
+This is a reusable modal component for deactivating users.
+It can be included in any template that needs user deactivation functionality.
+
+Usage:
+1. Include this modal in your template:
+   {# include 'components/modals/deactivate-user-modal.html' #}
+
+2. Add deactivate buttons with the following attributes:
+   <button class="deactivate-user" 
+           data-user-id="123" 
+           data-user-name="John Doe">
+       Deactivate User
+   </button>
+
+3. The modal will automatically handle:
+   - Opening when deactivate buttons are clicked
+   - Showing user confirmation dialog
+   - Making API call to /users/deactivate/{userId}/
+   - Showing success/error messages
+   - Dispatching 'userDeactivated' event for custom handling
+
+4. Listen for the 'userDeactivated' event if you need custom handling:
+   document.addEventListener('userDeactivated', function(event) {
+       // Custom logic after user deactivation
+       console.log('User deactivated:', event.detail.userId);
+   });
+
+Dependencies:
+- Bootstrap 5 (for modal functionality)
+- CSRF token (automatically handled)
+- showToast or showNotification function (for user feedback)
+-->
+
+<!-- Deactivate User Confirmation Modal -->
+<div class="modal fade" id="deactivate-confirmation-modal" tabindex="-1" aria-labelledby="deactivateConfirmationModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center gap-3">
+                        <img src="{% static 'assets/images/new-icons/archive-item-icon.svg' %}" alt="Deactivate">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="deactivateConfirmationModalLabel">Deactivate User</h5>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" style="padding: 0 24px">
+                <hr class="my-3" style="opacity:.1">
+                <div class="text-l text-secondary-500 my-3">
+                    Are you sure you want to deactivate <span class="font-weight-semibold" id="deactivateUserName"></span>? <br> This will remove access immediately. You can invite the user again later if needed.
+                </div>
+                <input type="hidden" id="deactivate-user-id">
+                <hr class="my-3" style="opacity:.1">
+            </div>
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" class="text-xl form-button d-block w-100 border-0 primary-form-button" id="confirmDeactivateBtn" disabled>
+                            <span style="color: var(--text-light-25);">Deactivate</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Deactivate User Modal JavaScript
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize deactivate user modal functionality
+    initializeDeactivateUserModal();
+});
+
+function initializeDeactivateUserModal() {
+    // Handle deactivate user button clicks
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.deactivate-user')) {
+            const button = e.target.closest('.deactivate-user');
+            
+            // Hide tooltip if exists
+            const tooltip = bootstrap.Tooltip.getInstance(button);
+            if (tooltip) tooltip.hide();
+            
+            const userId = button.dataset.userId;
+            const userName = button.dataset.userName;
+            
+            // Set modal content
+            const nameEl = document.getElementById('deactivateUserName');
+            const idEl = document.getElementById('deactivate-user-id');
+            const confirmBtn = document.getElementById('confirmDeactivateBtn');
+            
+            if (nameEl) nameEl.textContent = userName || '';
+            if (idEl) idEl.value = userId || '';
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+                confirmBtn.dataset.userId = userId;
+            }
+            
+            // Show modal
+            const modalEl = document.getElementById('deactivate-confirmation-modal');
+            if (modalEl && window.bootstrap) {
+                const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                modal.show();
+            }
+        }
+    });
+    
+    // Handle confirm deactivate button click
+    const confirmDeactivateBtn = document.getElementById('confirmDeactivateBtn');
+    if (confirmDeactivateBtn) {
+        confirmDeactivateBtn.addEventListener('click', function() {
+            const hiddenId = document.getElementById('deactivate-user-id');
+            const userId = hiddenId ? hiddenId.value : this.dataset.userId;
+            
+            if (!userId) {
+                console.error('No user ID found for deactivation');
+                return;
+            }
+            
+            // Disable button and show loading state
+            this.disabled = true;
+            const originalText = this.innerHTML;
+            this.innerHTML = '<span style="color: var(--text-light-25);">Loading...</span>';
+            
+            fetch(`/users/deactivate/${userId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(async (response) => {
+                // Try to parse JSON; tolerate empty/no-JSON responses
+                let data = {};
+                try { data = await response.json(); } catch (e) {}
+                if (!response.ok || (data && data.error)) {
+                    const msg = (data && data.error) ? data.error : 'Failed to deactivate user';
+                    throw new Error(msg);
+                }
+                return data;
+            })
+            .then(() => {
+                // Show success message
+                if (typeof showToast === 'function') {
+                    showToast('User removed successfully!', 'success');
+                } else if (typeof showNotification === 'function') {
+                    showNotification('User removed successfully!', 'success');
+                }
+                
+                // Close modal
+                const modalEl = document.getElementById('deactivate-confirmation-modal');
+                if (modalEl && window.bootstrap) {
+                    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                    modal.hide();
+                }
+                
+                // Trigger custom event for page-specific handling
+                const event = new CustomEvent('userDeactivated', {
+                    detail: { userId: userId }
+                });
+                document.dispatchEvent(event);
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                if (typeof showToast === 'function') {
+                    showToast(error.message || 'Failed to remove user. Please try again.', 'error');
+                } else if (typeof showNotification === 'function') {
+                    showNotification(error.message || 'Failed to remove user. Please try again.', 'error');
+                }
+            })
+            .finally(() => {
+                // Restore button state
+                this.disabled = false;
+                this.innerHTML = originalText;
+            });
+        });
+    }
+}
+
+// Utility function to get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>

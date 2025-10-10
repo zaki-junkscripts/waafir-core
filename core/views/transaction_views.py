@@ -807,27 +807,26 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         
         # Check if user can manage transaction documents (owners, admins, editors)
         if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
-            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.error(request, 'You do not have permission to add documents to this transaction.')
-                return redirect('transaction-detail', pk=transaction.pk)
-            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': 'Permission denied'}, status=403)
+            messages.error(request, 'You do not have permission to add documents to this transaction.')
+            return redirect('transaction-detail', pk=transaction.pk)
         
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
-            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.error(request, 'Cannot add documents to completed transactions.')
-                return redirect('transaction-detail', pk=transaction.pk)
-            return Response({'error': 'Cannot add documents to completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': 'Cannot add documents to completed transactions'}, status=403)
+            messages.error(request, 'Cannot add documents to completed transactions.')
+            return redirect('transaction-detail', pk=transaction.pk)
         
         document_ids = request.POST.getlist('document_ids')
         current_folder = request.POST.get('current_folder')
         
-        
         if not document_ids:
-            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.error(request, 'No items selected.')
-                return redirect('transaction-detail', pk=transaction.pk)
-            return Response({'error': 'No items selected'}, status=status.HTTP_400_BAD_REQUEST)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': 'No items selected'}, status=400)
+            messages.error(request, 'No items selected.')
+            return redirect('transaction-detail', pk=transaction.pk)
         
         # Get documents and folders from general dataroom
         items = Document.objects.filter(
@@ -961,6 +960,22 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     processed_ids.add(item.id)
         
         
+        # Handle AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            if added_count > 0:
+                return JsonResponse({
+                    'success': True,
+                    'message': f'{added_count} item(s) added to transaction successfully.',
+                    'added_count': added_count
+                })
+            else:
+                return JsonResponse({
+                    'success': True,
+                    'message': 'Selected items were already in the transaction.',
+                    'added_count': 0
+                })
+        
+        # Handle regular form submissions
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             if added_count > 0:
                 messages.success(request, f'{added_count} item(s) added to transaction successfully.')
@@ -2750,18 +2765,18 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 # Get folders first
                 folders = base_query.filter(is_folder=True).order_by('document_name')
                 
-                # Get available documents (not already in transaction)
+                # Get available documents (not already in transaction) with version info
                 available_documents = base_query.filter(
                     is_folder=False,
                     archived=False
                 ).exclude(
                     id__in=existing_document_ids
-                ).order_by('document_name')
+                ).select_related('latest_version').order_by('document_name')
                 
-                # Get all documents in the folder (including those already in transaction)
+                # Get all documents in the folder (including those already in transaction) with version info
                 all_folder_documents = base_query.filter(
                     is_folder=False
-                ).order_by('document_name')
+                ).select_related('latest_version').order_by('document_name')
                 
                 context.update({
                     'folders': folders,
@@ -2770,13 +2785,27 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     'existing_document_ids': existing_document_ids,
                 })
                 
-                # Get all folders for the upload form dropdown
-                all_folders = Document.objects.filter(
-                    dataroom=transaction.startup.dataroom,
+                # Get only folders that are already part of this transaction
+                transaction_folder_ids = set(
+                    doc.document.id for doc in transaction_docs 
+                    if doc.document.is_folder
+                )
+                
+                # Filter to only show transaction-specific folders
+                transaction_folders = Document.objects.filter(
+                    id__in=transaction_folder_ids,
                     is_folder=True
                 ).order_by('document_name')
                 
-                context['all_folders'] = all_folders
+                # Convert to list of tuples [value, label] for select-input component
+                # Only include folders if there are any in the transaction
+                all_folders_options = [
+                    (folder.id, folder.document_name) 
+                    for folder in transaction_folders
+                ]
+                
+                context['all_folders'] = transaction_folders
+                context['all_folders_options'] = all_folders_options
             
         except Exception as e:
             logger.error(f"Error processing documents for transaction {transaction.id}: {str(e)}", exc_info=True)

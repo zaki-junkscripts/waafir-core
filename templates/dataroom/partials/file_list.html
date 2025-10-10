@@ -147,7 +147,7 @@
                         <td class="ps-4">
                             <div class="d-flex align-items-center">
                                 <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                                    <i class="bi {{ doc.icon_class }}" style="font-size: 16px;"></i>
+                                    <img src="{% static doc.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
                                 </div>
                                 {% if doc.is_folder %}
                                 <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-2 flex-grow-1 file-name-wrap" data-children-count="{{ doc.active_children_count|default:0 }}" data-subfolder-count="{{ doc.active_child_folders_count|default:0 }}">

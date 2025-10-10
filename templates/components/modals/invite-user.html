@@ -1,4 +1,18 @@
 {% load static %}
+{% block extra_js %}
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<style>
+    /* Include Select2 CSS directly in the page to ensure it's loaded */
+    @import url("https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css");
+    @import url("https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css");
+    @import url("https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css");
+    @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css");
+    @import url("https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css");
+</style>
+<link rel="stylesheet" href="{% static 'css/select2-custom.css' %}" type="text/css">
+{% endblock %}
 
 <!-- Material UI Dialog for Invite User -->
 <div id="inviteUserModal" class="custom-modal" style="display: none;">
@@ -25,19 +39,10 @@
 
             <!-- Dialog Content -->
             <div class="modal-content">
-                <form id="inviteUserForm" class="custom-form">
+                <form id="inviteUserForm" class="custom-form mb-4">
                     <!-- Email Field -->
                     <div class="form-group">
-                        <label for="email" class="form-label">Email</label>
-                        <div class="input-with-icon">
-                            <input type="email" 
-                                   class="text-field" 
-                                   id="email" 
-                                   name="email" 
-                                   placeholder="Enter user email to invite"
-                                   required>
-                            <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="User" class="input-icon-svg">
-                        </div>
+                        {% include 'components/form/input-icon.html' with id="email" name="email" label="Email" placeholder="Enter user email to invite" icon_src="assets/images/new-icons/gmail.svg" col_classes="col-12" icon_position="end"%}
                         <div id="email-error" class="form-error" style="display: none;">
                             Please enter a valid email address
                         </div>
@@ -45,8 +50,7 @@
 
                     <!-- Role Field -->
                     <div class="form-group">
-                        <label for="role" class="form-label">Role</label>
-                        {% include 'components/drop-down.html' with dropdown_id="role" placeholder="Select a role" options=role_options selected_value="" width="100%" %}
+                        {% include 'components/form/select-input.html' with id="role" name="role" label="Role" placeholder="Select a role" options=role_options value="" %}
                     </div>
                 </form>
             </div>
@@ -80,7 +84,7 @@ function setupFormValidation() {
     
     function validateForm() {
         const email = emailInput.value.trim();
-        const roleInput = document.querySelector('input[name="role_value"]');
+        const roleInput = document.querySelector('input[name="role"]');
         const roleValue = roleInput ? roleInput.value : '';
         const emailError = document.getElementById('email-error');
         
@@ -121,26 +125,16 @@ function setupFormValidation() {
         emailInput.addEventListener('blur', validateForm);
     }
     
-    // Listen for role dropdown changes - check for the actual dropdown implementation
-    const roleDropdown = document.querySelector('[data-dropdown-id="role"]');
-    if (roleDropdown) {
-        // Listen for the custom dropdown change event
-        roleDropdown.addEventListener('dropdownChange', function(e) {
-            console.log('Role dropdown changed:', e.detail);
-            validateForm();
-        });
-        
-        // Also listen for direct input changes
-        const roleInput = roleDropdown.querySelector('input[name="role_value"]');
-        if (roleInput) {
-            roleInput.addEventListener('change', validateForm);
-            roleInput.addEventListener('input', validateForm);
-        }
+    // Listen for role select changes
+    const roleInput = document.querySelector('input[name="role"]');
+    if (roleInput) {
+        roleInput.addEventListener('change', validateForm);
+        roleInput.addEventListener('input', validateForm);
     }
     
-    // Listen for any dropdown changes as fallback
+    // Listen for any select changes as fallback
     document.addEventListener('change', function(e) {
-        if (e.target.name === 'role_value') {
+        if (e.target.name === 'role') {
             console.log('Role input changed via change event');
             validateForm();
         }
@@ -189,7 +183,7 @@ function submitInviteUser() {
     
     // Get form values
     const email = document.getElementById('email').value.trim();
-    const roleInput = document.querySelector('input[name="role_value"]');
+    const roleInput = document.querySelector('input[name="role"]');
     const role = roleInput ? roleInput.value : '';
     
     // Show loading state
@@ -254,122 +248,6 @@ function getCookie(name) {
     return cookieValue;
 }
 
-// Dropdown component functionality
-document.addEventListener('DOMContentLoaded', function() {
-    // Initialize all dropdowns
-    const dropdowns = document.querySelectorAll('.dropdown-container');
-    
-    dropdowns.forEach(dropdown => {
-        const trigger = dropdown.querySelector('.dropdown-trigger');
-        const menu = dropdown.querySelector('.dropdown-menu');
-        const options = dropdown.querySelectorAll('.dropdown-option');
-        const hiddenInput = dropdown.querySelector('.dropdown-hidden-input');
-        const searchInput = dropdown.querySelector('.dropdown-search-input');
-        const clearBtn = dropdown.querySelector('.dropdown-search-clear');
-        
-        if (!trigger || !menu) return;
-        
-        // Toggle dropdown
-        trigger.addEventListener('click', function(e) {
-            e.stopPropagation();
-            if (dropdown.getAttribute('data-disabled') === 'true') return;
-            
-            const isOpen = menu.style.display === 'block';
-            closeAllDropdowns();
-            
-            if (!isOpen) {
-                menu.style.display = 'block';
-                trigger.classList.add('open');
-                menu.classList.add('open');
-                
-                // Focus search input if available
-                if (searchInput) {
-                    setTimeout(() => searchInput.focus(), 100);
-                }
-            }
-        });
-        
-        // Handle option selection
-        options.forEach(option => {
-            option.addEventListener('click', function(e) {
-                e.stopPropagation();
-                if (option.classList.contains('disabled')) return;
-                
-                const value = option.getAttribute('data-value');
-                const text = option.getAttribute('data-text');
-                
-                // Update selected option
-                options.forEach(opt => opt.classList.remove('selected'));
-                option.classList.add('selected');
-                
-                // Update trigger display
-                const selectedText = dropdown.querySelector('.dropdown-selected-text');
-                if (selectedText) {
-                    selectedText.textContent = text;
-                }
-                
-                // Update hidden input
-                if (hiddenInput) {
-                    hiddenInput.value = value;
-                }
-                
-                // Close dropdown
-                menu.style.display = 'none';
-                trigger.classList.remove('open');
-                menu.classList.remove('open');
-                
-                // Trigger change event
-                const onChange = dropdown.getAttribute('data-on-change');
-                if (onChange && typeof window[onChange] === 'function') {
-                    window[onChange](value, text);
-                }
-            });
-        });
-        
-        // Handle search
-        if (searchInput) {
-            searchInput.addEventListener('input', function() {
-                const query = this.value.toLowerCase();
-                options.forEach(option => {
-                    const text = option.getAttribute('data-text').toLowerCase();
-                    if (text.includes(query)) {
-                        option.style.display = 'flex';
-                    } else {
-                        option.style.display = 'none';
-                    }
-                });
-            });
-        }
-        
-        // Clear search
-        if (clearBtn) {
-            clearBtn.addEventListener('click', function() {
-                searchInput.value = '';
-                options.forEach(option => {
-                    option.style.display = 'flex';
-                });
-                searchInput.focus();
-            });
-        }
-    });
-    
-    // Close dropdowns when clicking outside
-    document.addEventListener('click', function() {
-        closeAllDropdowns();
-    });
-    
-    function closeAllDropdowns() {
-        dropdowns.forEach(dropdown => {
-            const trigger = dropdown.querySelector('.dropdown-trigger');
-            const menu = dropdown.querySelector('.dropdown-menu');
-            if (trigger && menu) {
-                menu.style.display = 'none';
-                trigger.classList.remove('open');
-                menu.classList.remove('open');
-            }
-        });
-    }
-});
 </script>
 
 <!-- Additional CSS for form validation -->

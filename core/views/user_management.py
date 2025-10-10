@@ -122,7 +122,7 @@ def user_list(request):
     # Prepare role options for dropdown component
     role_options = []
     for role, name in UserBusinessProfile.UserRole.choices:
-        if role != UserBusinessProfile.UserRole.ADMIN:
+        if role != UserBusinessProfile.UserRole.ADMIN and role != UserBusinessProfile.UserRole.OWNER:
             role_options.append({
                 'value': role,
                 'text': name,

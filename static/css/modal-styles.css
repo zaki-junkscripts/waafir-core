@@ -70,7 +70,6 @@ Reusable styles for all transaction modals to avoid code duplication
 
 .custom-modal .modal-header-content {
     display: flex;
-    align-items: center;
     gap: 16px;
 }
 

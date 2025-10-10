@@ -7,9 +7,10 @@
             <i class="bi bi-chevron-right text-secondary"></i>
         </button>
         <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
-        <a href="{% url 'transaction-detail' transaction.id %}?folder={{ folder.id }}" 
+        <a href="#" 
            class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950 {% if current_folder.id == folder.id %}active-folder{% endif %}" 
-           data-folder-id="{{ folder.id }}">
+           data-folder-id="{{ folder.id }}"
+           data-folder-url="{% url 'transaction-detail' transaction.id %}?folder={{ folder.id }}">
             {{ folder.document_name }}
         </a>
     </div>
