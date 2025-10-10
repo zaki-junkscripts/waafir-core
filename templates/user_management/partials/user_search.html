@@ -77,11 +77,11 @@
                         
                         // Handle empty state
                         if (!hasResults && searchText) {
-                            $table.find('tbody').append(`
+                            const emptyStateHtml = `
                             <tr class="empty-state">
                                 <td colspan="5" class="text-center py-5">
                                     <div class="empty-icon">
-                                        <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="no user" class="empty-icon-img" width="128" height="128">
+                                        <img src="/static/assets/images/illustrations/Illustration.svg" alt="no user" class="empty-icon-img" width="128" height="128">
                                     </div>
                                     <div class="empty-state-content">
                                         <div class="text-l font-weight-bold text-secondary-950">No users found</div>
@@ -89,7 +89,8 @@
                                     </div>
                                 </td>
                             </tr>
-                        `);
+                        `;
+                            $table.find('tbody').append(emptyStateHtml);
                         }
                         
                         // Update pagination visibility

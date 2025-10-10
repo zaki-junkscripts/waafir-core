@@ -123,8 +123,11 @@
                                 </td>
                                 <td class="table-cell actions-cell">
                                     <div class="action-buttons">
-                                        <button class="action-btn delete-btn" title="Delete User">
-                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="delete" class="action-icon">
+                                        <button class="action-btn delete-btn deactivate-user" 
+                                                title="Deactivate User"
+                                                data-user-id="{{ user_profile.user.id }}" 
+                                                data-user-name="{{ user_profile.user.get_full_name }}">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="deactivate" class="action-icon">
                                         </button>
                                     </div>
                                 </td>
@@ -160,6 +163,9 @@
 
 <!-- Include Invite User Modal -->
 {% include 'components/modals/invite-user.html' %}
+
+<!-- Include Deactivate User Modal -->
+{% include 'components/modals/deactivate-user-modal.html' %}
 {% endblock %}
 
 {% block extra_head %}
@@ -1331,8 +1337,11 @@
                         </td>
                         <td class="table-cell actions-cell">
                             <div class="action-buttons">
-                                <button class="action-btn delete-btn" title="Delete User">
-                                    <img src="/static/assets/images/new-icons/archive.svg" alt="delete" class="action-icon">
+                                <button class="action-btn delete-btn deactivate-user" 
+                                        title="Deactivate User"
+                                        data-user-id="${user.id}" 
+                                        data-user-name="${user.name}">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="deactivate" class="action-icon">
                                 </button>
                             </div>
                         </td>
@@ -1765,6 +1774,13 @@
                 }
             });
         }
+    });
+
+    // Handle user deactivation success - refresh dashboard users section
+    document.addEventListener('userDeactivated', function(event) {
+        console.log('User deactivated:', event.detail.userId);
+        // Reload the page to refresh the users section
+        window.location.reload();
     });
 
 </script>
