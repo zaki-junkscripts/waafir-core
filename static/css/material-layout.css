@@ -10,8 +10,7 @@
     position: relative;
     display: flex;
     align-items: center;
-    width: 320px;
-    height: 48px;
+    height: 45px;
     border: 1.5px solid var(--text-light-975);
     border-radius: 12px;
     background: var(--white-100);
@@ -68,7 +67,7 @@
     border: none;
     outline: none;
     background: transparent;
-    padding: 10px 0;
+    padding: 10px 5px;
     font-family: var(--font-family-primary);
     font-size: var(--text-s-font-size);
     line-height: var(--text-s-line-height);

@@ -11,17 +11,17 @@ Props:
   <div class="dropdown w-100">
     <button class="form-control text-start d-flex align-items-center justify-content-between {{ input_class }} select-input-border-padding {% if help_text %}input-border-error{% else %}input-border{% endif %}"
             type="button" data-bs-toggle="dropdown" aria-expanded="false" id="{{ id }}_btn">
-      <span class="selected-text text-s font-weight-regular">{% if value %}{% for opt_val, opt_label in options %}{% if opt_val == value %}{{ opt_label }}{% endif %}{% endfor %}{% else %}{{ placeholder }}{% endif %}</span>
+      <span class="selected-text text-s font-weight-regular">{% if value %}{% for option in options %}{% if option.value == value or option.0 == value %}{{ option.text|default:option.1 }}{% endif %}{% endfor %}{% else %}{{ placeholder }}{% endif %}</span>
       <i class="{{ icon|default:'bx bx-chevron-down' }}"></i>
     </button>
     <ul class="dropdown-menu w-100 p-2 select-scroll" aria-labelledby="{{ id }}_btn" style="border-radius: 12px; max-height: 240px; overflow-y: auto;">
       {% if options %}
-        {% for opt_val, opt_label in options %}
+        {% for option in options %}
         <li>
-          <a href="#" class="text-l font-weight-regular dropdown-item d-flex align-items-center justify-content-between rounded-3 py-2 {% if value == opt_val %}active{% endif %}"
-             data-value="{{ opt_val }}" style="--active-bg: var(--primary-100);">
-            <span>{{ opt_label }}</span>
-            <i class="bx bx-check text-primary-850 {% if value != opt_val %}d-none{% endif %}"></i>
+          <a href="#" class="text-l font-weight-regular dropdown-item d-flex align-items-center justify-content-between rounded-3 py-2 {% if value == option.value or value == option.0 %}active{% endif %}"
+             data-value="{% if option.value %}{{ option.value }}{% else %}{{ option.0 }}{% endif %}" style="--active-bg: var(--primary-100);">
+            <span>{% if option.text %}{{ option.text }}{% else %}{{ option.1 }}{% endif %}</span>
+            <i class="bx bx-check text-primary-850 {% if value != option.value and value != option.0 %}d-none{% endif %}"></i>
           </a>
         </li>
         {% endfor %}
