@@ -916,6 +916,13 @@ body {
     flex-wrap: wrap;
 }
 
+.alert-info {
+    border-radius: 12px;
+    background: var(--text-light-975);  
+    color: var(--text-950);
+    border: none;
+}
+
 .btn-secondary {
     background-color: #6c757d;
     color: white;

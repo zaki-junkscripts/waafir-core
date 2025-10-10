@@ -332,6 +332,19 @@ def transaction_revoke_access(request, pk, access_id):
     view = TransactionViewSet.as_view({'post': 'revoke_access'})
     return view(request, pk=pk, access_id=access_id)
 
+@login_required(login_url='login')
+def transaction_get_investors(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'get_investors'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'get_investors'})
+    return view(request, pk=pk)
+
 urlpatterns = [
     # Organization management
     path('', root_redirect_view, name='root'),
@@ -457,6 +470,7 @@ urlpatterns = [
     path('transactions/<int:pk>/document/<uuid:document_id>/preview/', transaction_preview_document, name='transaction-document-preview'),
     path('transactions/<int:pk>/search_investors/', transaction_search_investors, name='transaction-search-investors'),
     path('transactions/<int:pk>/invite_investors/', transaction_invite_investors, name='transaction-invite-investors'),
+    path('transactions/<int:pk>/investors/', transaction_get_investors, name='transaction-get-investors'),
     path('transactions/<int:pk>/resend-invitation/<int:access_id>/', transaction_resend_invitation, name='transaction-resend-invitation'),
     path('transactions/<int:pk>/revoke-access/<int:access_id>/', transaction_revoke_access, name='transaction-revoke-access'),
     

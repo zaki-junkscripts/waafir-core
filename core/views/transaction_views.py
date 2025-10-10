@@ -1508,6 +1508,13 @@ The Waafir Team
     def resend_invitation(self, request, pk=None, access_id=None):
         """Resend invitation email to a pending user"""
         try:
+            # Validate access_id
+            if not access_id or access_id == '0':
+                return Response(
+                    {'success': False, 'error': 'Invalid access ID'}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
             transaction = self.get_object()
             access = transaction.access_permissions.get(id=access_id)
 
@@ -1522,18 +1529,23 @@ The Waafir Team
                 return redirect('transaction-detail', pk=transaction.pk)
 
             if email_sent:
-                return Response({'message': 'Invitation resent successfully'})
+                return Response({'success': True, 'message': 'Invitation resent successfully'})
             else:
-                return Response({'error': 'Failed to resend invitation'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                return Response({'success': False, 'error': 'Failed to resend invitation'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        except (Transaction.DoesNotExist, TransactionAccess.DoesNotExist):
+        except (Transaction.DoesNotExist, TransactionAccess.DoesNotExist) as e:
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'Unable to resend invitation. Please try again.')
                 return redirect('transaction-detail', pk=transaction.pk)
 
             return Response(
-                {'error': 'Transaction or access permission not found'}, 
+                {'success': False, 'error': 'Transaction or access permission not found'}, 
                 status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'success': False, 'error': str(e)}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
     @action(detail=True, methods=['post'], url_path='revoke-access/(?P<access_id>[^/.]+)')
@@ -1607,6 +1619,105 @@ The Waafir Team
                 return redirect('transaction-detail', pk=transaction.pk)
             return Response(
                 {'error': f'An error occurred: {str(e)}'}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+    
+    @action(detail=True, methods=['get'], url_path='investors')
+    def get_investors(self, request, pk=None):
+        """Get list of investors (accepted and pending) for AJAX pagination"""
+        try:
+            transaction = self.get_object()
+            
+            # Get pagination parameters
+            page = int(request.GET.get('page', 1))
+            per_page = int(request.GET.get('per_page', 10))
+            search_query = request.GET.get('search', '').strip()
+            
+            # Get all access permissions for this transaction
+            access_queryset = transaction.access_permissions.all().select_related(
+                'investor', 'investor__owner', 'granted_by'
+            ).order_by('-created_at')
+            
+            # Apply search filter if provided
+            if search_query:
+                from django.db.models import Q
+                access_queryset = access_queryset.filter(
+                    Q(email__icontains=search_query) |
+                    Q(investor__company_name__icontains=search_query) |
+                    Q(investor__owner__first_name__icontains=search_query) |
+                    Q(investor__owner__last_name__icontains=search_query)
+                )
+            
+            # Paginate
+            from django.core.paginator import Paginator
+            paginator = Paginator(access_queryset, per_page)
+            page_obj = paginator.get_page(page)
+            
+            # Format the investor data
+            investors_data = []
+            for access in page_obj:
+                investor_data = {
+                    'access_id': access.id,
+                    'investor_id': access.investor.id if access.investor else None,
+                    'status': 'accepted' if access.invitation_accepted else 'pending',
+                    'email': access.email,
+                    'name': '',
+                    'company_name': '',
+                    'profile_picture': None,
+                    'invited_by': access.granted_by.get_full_name() if access.granted_by else '',
+                    'created_at': access.created_at.isoformat() if access.created_at else '',
+                    'commitment_amount': None,
+                    'can_download': access.can_download,
+                    'can_edit': access.can_edit,
+                    'can_revoke': transaction.owner == request.user
+                }
+                
+                # Get investor details based on status
+                if access.invitation_accepted and access.investor and access.investor.owner:
+                    # Accepted investor
+                    investor_data['name'] = access.investor.owner.get_full_name()
+                    investor_data['company_name'] = access.investor.company_name
+                    if access.investor.owner.profile_picture:
+                        investor_data['profile_picture'] = access.investor.owner.profile_picture.url
+                    
+                    # Get commitment amount if available
+                    from ..models import InvestorCommitment
+                    commitment = InvestorCommitment.objects.filter(
+                        transaction=transaction,
+                        investor=access.investor
+                    ).first()
+                    if commitment:
+                        investor_data['commitment_amount'] = float(commitment.amount)
+                else:
+                    # Pending invitation
+                    investor_data['name'] = access.investor.company_name if access.investor else 'Pending Registration'
+                    investor_data['company_name'] = access.investor.company_name if access.investor else 'Pending Registration'
+                
+                investors_data.append(investor_data)
+            
+            # Build pagination info
+            pagination_info = {
+                'current_page': page_obj.number,
+                'total_pages': paginator.num_pages,
+                'has_previous': page_obj.has_previous(),
+                'has_next': page_obj.has_next(),
+                'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+                'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+                'start_index': page_obj.start_index(),
+                'end_index': page_obj.end_index(),
+                'total_items': paginator.count,
+                'page_range': list(paginator.page_range)
+            }
+            
+            return Response({
+                'investors': investors_data,
+                'pagination': pagination_info
+            })
+            
+        except Exception as e:
+            logger.exception(f"Error getting investors: {str(e)}")
+            return Response(
+                {'error': str(e)}, 
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 

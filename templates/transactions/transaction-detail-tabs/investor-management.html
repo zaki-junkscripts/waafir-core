@@ -798,36 +798,8 @@
 <!-- Include Invite Investor Modal -->
 {% include 'transactions/modals/invite_investor_modal.html' %}
 
-<!-- Resend Invitation Modal -->
-<div class="modal fade" id="resendInvitationModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Resend Invitation</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form id="resendInvitationForm" method="POST">
-                {% csrf_token %}
-                <div class="modal-body">
-                    <div class="alert alert-info">
-                        <i class="bi bi-info-circle-fill me-2"></i>
-                        <strong>Resend Invitation:</strong> This will send a new invitation email to the investor.
-                    </div>
-                    <p>Are you sure you want to resend the invitation to:</p>
-                    <div class="card border p-3 mb-3">
-                        <p class="mb-1"><strong>Name:</strong> <span id="resendInvestorName"></span></p>
-                        <p class="mb-1"><strong>Email:</strong> <span id="resendInvestorEmail"></span></p>
-                        <p class="mb-0"><strong>Company:</strong> <span id="resendInvestorCompany"></span></p>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Resend Invitation</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+<!-- Include Resend Invitation Modal -->
+{% include 'transactions/modals/resend_invitation_modal.html' %}
 
 <script>
 // Investor management functionality
@@ -901,25 +873,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
-    // Handle resend invitation modal
-    const resendInvitationModal = document.getElementById('resendInvitationModal');
-    if (resendInvitationModal) {
-        resendInvitationModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const accessId = button.getAttribute('data-access-id');
-            const investorName = button.getAttribute('data-investor-name');
-            const investorEmail = button.getAttribute('data-investor-email');
-            const investorCompany = button.getAttribute('data-investor-company');
-            
-            // Populate modal with investor details
-            document.getElementById('resendInvestorName').textContent = investorName || 'Invited User';
-            document.getElementById('resendInvestorEmail').textContent = investorEmail || '';
-            document.getElementById('resendInvestorCompany').textContent = investorCompany || '';
-            
-            // Set form action
-            document.getElementById('resendInvitationForm').action = `/transactions/{{ transaction.id }}/resend-invitation/${accessId}/`;
-        });
-    }
 
     // Handle revoke access modal
     const revokeAccessModal = document.getElementById('revokeAccessModal');
@@ -941,50 +894,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Handle form submissions
-    const resendInvitationForm = document.getElementById('resendInvitationForm');
-    if (resendInvitationForm) {
-        resendInvitationForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const formData = new FormData(this);
-            const submitButton = this.querySelector('button[type="submit"]');
-            const originalText = submitButton.innerHTML;
-            
-            // Show loading state
-            submitButton.disabled = true;
-            submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Resending...';
-            
-            fetch(this.action, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // Show success message
-                    showNotification('Invitation resent successfully!', 'success');
-                    
-                    // Close modal
-                    const modal = bootstrap.Modal.getInstance(resendInvitationModal);
-                    modal.hide();
-                } else {
-                    throw new Error(data.error || 'Failed to resend invitation');
-                }
-            })
-            .catch(error => {
-                showNotification(`Error: ${error.message}`, 'error');
-            })
-            .finally(() => {
-                // Restore button state
-                submitButton.disabled = false;
-                submitButton.innerHTML = originalText;
-            });
-        });
-    }
 
     const revokeAccessForm = document.getElementById('revokeAccessForm');
     if (revokeAccessForm) {
@@ -1308,7 +1217,7 @@ function renderInvestorsTable(data) {
     }
 }
 
-// Function to show notifications
+// Function to show notifications (global function for use across modals)
 function showNotification(message, type = 'info') {
     // Create a Bootstrap alert
     const alertDiv = document.createElement('div');

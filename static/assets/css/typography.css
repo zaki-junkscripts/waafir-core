@@ -161,6 +161,15 @@
   font-weight: var(--override-font-weight, var(--headline-xs-font-weight));
 }
 
+.headline-xs {
+  font-family: var(--font-family-primary);
+  font-size: var(--headline-xs-font-size-large);
+  line-height: var(--headline-xs-line-height);
+  letter-spacing: var(--headline-xs-letter-spacing);
+  font-weight: var(--font-weight-bold);
+
+}
+
 .headline-xxs {
   font-family: var(--font-family-primary);
   font-size: var(--headline-xxs-font-size);
