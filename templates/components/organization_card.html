@@ -23,13 +23,13 @@
             </div>
         </div>
         
-        <div class="mt-auto">
-            <a href="#" class="btn btn-primary d-flex align-items-center justify-content-center" style="background-color: var(--primary-25);">
+        <div>
+            <button onclick="switchToOrganization('{{ user_bp.id }}')" class="btn btn-primary w-100 d-flex align-items-center justify-content-center w-100" style="background-color: var(--primary-25); border: none; cursor: pointer;">
                 <div class="d-flex align-items-center gap-2">
                     <span class="text-l font-weight-regular" style="color: var(--primary-800);">Open</span>
                     <img src="{% static 'assets/images/new-icons/direction-right-rectangle.svg' %}" alt="Arrow Right" style="width: 20px; height: 20px;">
                 </div>
-            </a>
+            </button>
         </div>
     </div>
 </div>

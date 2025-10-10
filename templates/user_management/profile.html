@@ -356,6 +356,21 @@
 
 {% block extra_js %}
 <script>
+// Organization switching function
+function switchToOrganization(userBusinessProfileId) {
+    // Show loading state
+    const button = event.target.closest('button');
+    const originalContent = button.innerHTML;
+    button.innerHTML = '<div class="d-flex align-items-center gap-2"><span class="text-l font-weight-regular" style="color: var(--primary-800);">Switching...</span></div>';
+    button.disabled = true;
+    
+    // Make request to switch organization and redirect to dashboard
+    const url = `/set-active-profile/${userBusinessProfileId}/?next=${encodeURIComponent('/dashboard/')}`;
+    
+    // Redirect to switch organization
+    window.location.href = url;
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const searchInput = document.getElementById('organization-search');
     const organizationsContainer = document.getElementById('organizations-container');
