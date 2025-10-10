@@ -63,12 +63,11 @@
                 </div>
                 <h3 class="section-title-text">Users</h3>
             </div>
-            <div class="section-controls">
-                <div class="filter-form">
-                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" fixed_value="Status: " %}
-                    {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search users" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+            <div class="section-controls d-flex align-items-center justify-content-between">
+                <div class="filter-form d-flex align-items-center gap-3">
+                    {% include 'components/form/select-input.html' with id="statusFilter" name="statusFilter" placeholder="Select Status" options=status_options value=status_filter show_label=False fixed_value="Status: " col_classes="col-auto"%}
+                    {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search users" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" value=search_query col_classes="col-auto"%}
                 </div>
-
                 <button class="btn-primary" onclick="window.location.href='/users/'">Manage Users</button>
             </div>
         </div>
@@ -97,7 +96,7 @@
                             <tr class="table-row">
                                 <td class="table-cell name-email-cell">
                                     <div class="user-info-column">
-                                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--primary-25);">
                                             <img src="{% static 'assets/images/new-icons/user.svg' %}" alt="{{ user_profile.user.get_full_name }}" class="avatar-img">
                                         </div>
                                         <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
@@ -169,12 +168,24 @@
 {% endblock %}
 
 {% block extra_head %}
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <!-- Plotly.js for charts -->
 <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
 <!-- Chart Card Component JavaScript -->
 <script src="{% static 'js/chart-card-component.js' %}"></script>
 <!-- Pagination Utilities -->
 <script src="{% static 'js/pagination-utils.js' %}"></script>
+<style>
+    /* Include Select2 CSS directly in the page to ensure it's loaded */
+    @import url("https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css");
+    @import url("https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css");
+    @import url("https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css");
+    @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css");
+    @import url("https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css");
+</style>
+<link rel="stylesheet" href="{% static 'css/select2-custom.css' %}" type="text/css">
 <style>
     /* Dashboard Specific Styles */
     * {
@@ -385,7 +396,17 @@
         display: flex;
         align-items: center;
         gap: 16px;
-        flex-wrap: wrap;
+    }
+
+    .filter-form .dropdown {
+        min-width: 180px;
+        flex-shrink: 0;
+        width: auto;
+    }
+
+    .filter-form .input-adornment-wrapper {
+        min-width: 250px;
+        flex-shrink: 0;
     }
 
     /* Loading Spinner Styles */
@@ -1241,8 +1262,8 @@
         }
         
         // Add status filter if not 'all'
-        // For dropdown component, get value from hidden input
-        const statusFilterInput = document.querySelector('input[name="statusFilter_value"]');
+        // For select input component, get value from hidden input
+        const statusFilterInput = document.querySelector('input[name="statusFilter"]');
         if (statusFilterInput && statusFilterInput.value && statusFilterInput.value !== 'all') {
             params.append('status', statusFilterInput.value);
         }
@@ -1424,11 +1445,11 @@
             });
         }
 
-        // Status filter functionality for dropdown component
-        const statusFilterContainer = document.querySelector('[data-dropdown-id="statusFilter"]');
-        if (statusFilterContainer) {
-            // Listen for dropdown change events
-            statusFilterContainer.addEventListener('dropdownChange', function(e) {
+        // Status filter functionality for select input component
+        const statusFilterInput = document.querySelector('input[name="statusFilter"]');
+        if (statusFilterInput) {
+            // Listen for change events on the hidden input
+            statusFilterInput.addEventListener('change', function(e) {
                 loadUsers(1); // Reset to first page when filtering
             });
         }
@@ -1474,21 +1495,11 @@
             ensureSpinnerHidden();
             initializePaginationManager();
             initializeSearchAndFilter();
-            initializeDropdowns();
-            // Re-initialize dropdowns after a short delay to ensure they're ready
-            setTimeout(function() {
-                initializeDropdowns();
-            }, 100);
         });
     } else {
         ensureSpinnerHidden();
         initializePaginationManager();
         initializeSearchAndFilter();
-        initializeDropdowns();
-        // Re-initialize dropdowns after a short delay
-        setTimeout(function() {
-            initializeDropdowns();
-        }, 100);
     }
     
     // Handle window resize to ensure charts remain responsive
@@ -1507,274 +1518,9 @@
         }, 250);
     });
 
-    // Dropdown Component JavaScript
-    function initializeDropdowns() {
-        // Initialize all dropdowns
-        const dropdowns = document.querySelectorAll('.dropdown-container');
-        
-        // Ensure all dropdowns start closed
-        dropdowns.forEach(function(dropdown) {
-            const menu = dropdown.querySelector('.dropdown-menu');
-            const trigger = dropdown.querySelector('.dropdown-trigger');
-            if (menu && trigger) {
-                menu.classList.remove('open');
-                menu.style.display = 'none';
-                menu.style.visibility = 'hidden';
-                menu.style.opacity = '0';
-                trigger.classList.remove('open');
-                trigger.setAttribute('aria-expanded', 'false');
-            }
-        });
-        
-        dropdowns.forEach(function(dropdown) {
-            const trigger = dropdown.querySelector('.dropdown-trigger');
-            const menu = dropdown.querySelector('.dropdown-menu');
-            const options = dropdown.querySelectorAll('.dropdown-option');
-            const hiddenInput = dropdown.querySelector('.dropdown-hidden-input');
-            const searchInput = dropdown.querySelector('.dropdown-search-input');
-            const searchClear = dropdown.querySelector('.dropdown-search-clear');
-            const isMultiple = dropdown.dataset.multiple === 'true';
-            const isSearchable = dropdown.dataset.searchable === 'true';
-            
-            if (!trigger || !menu) return;
-            
-            // Toggle dropdown
-            trigger.addEventListener('click', function(e) {
-                e.stopPropagation();
-                if (dropdown.dataset.disabled === 'true') {
-                    return;
-                }
-                
-                const isOpen = menu.classList.contains('open');
-                
-                // Close all other dropdowns first
-                const allDropdowns = document.querySelectorAll('.dropdown-container');
-                allDropdowns.forEach(function(otherDropdown) {
-                    if (otherDropdown !== dropdown) {
-                        const otherMenu = otherDropdown.querySelector('.dropdown-menu');
-                        const otherTrigger = otherDropdown.querySelector('.dropdown-trigger');
-                        if (otherMenu && otherTrigger) {
-                            otherMenu.classList.remove('open');
-                            otherMenu.style.display = 'none';
-                            otherMenu.style.visibility = 'hidden';
-                            otherMenu.style.opacity = '0';
-                            otherTrigger.classList.remove('open');
-                            otherTrigger.setAttribute('aria-expanded', 'false');
-                        }
-                    }
-                });
-                
-                if (!isOpen) {
-                    menu.classList.add('open');
-                    menu.style.display = 'block';
-                    menu.style.visibility = 'visible';
-                    menu.style.opacity = '1';
-                    trigger.classList.add('open');
-                    trigger.setAttribute('aria-expanded', 'true');
-                    
-                    if (isSearchable && searchInput) {
-                        searchInput.focus();
-                    }
-                }
-            });
-            
-            // Handle option selection
-            options.forEach(function(option) {
-                option.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    if (option.classList.contains('disabled')) return;
-                    
-                    const value = option.dataset.value;
-                    const text = option.dataset.text;
-                    
-                    if (isMultiple) {
-                        // Handle multiple selection
-                        const checkbox = option.querySelector('input[type="checkbox"]');
-                        if (checkbox) {
-                            checkbox.checked = !checkbox.checked;
-                            option.classList.toggle('selected', checkbox.checked);
-                        }
-                    } else {
-                        // Handle single selection
-                        options.forEach(function(opt) {
-                            opt.classList.remove('selected');
-                            const checkbox = opt.querySelector('input[type="checkbox"]');
-                            if (checkbox) checkbox.checked = false;
-                        });
-                        
-                        option.classList.add('selected');
-                        const checkbox = option.querySelector('input[type="checkbox"]');
-                        if (checkbox) checkbox.checked = true;
-                        
-                        // Update display
-                        const selectedText = dropdown.querySelector('.dropdown-selected-text');
-                        if (selectedText) {
-                            selectedText.textContent = text;
-                        }
-                        
-                        // Update hidden input
-                        if (hiddenInput) {
-                            hiddenInput.value = value;
-                        }
-                        
-                        // Close dropdown
-                        closeDropdown(dropdown);
-                        
-                        // Trigger change event
-                        const changeEvent = new CustomEvent('dropdownChange', {
-                            detail: { value: value, text: text, dropdown: dropdown }
-                        });
-                        dropdown.dispatchEvent(changeEvent);
-                    }
-                });
-            });
-            
-            // Handle search functionality
-            if (isSearchable && searchInput) {
-                searchInput.addEventListener('input', function() {
-                    const searchTerm = this.value.toLowerCase();
-                    
-                    options.forEach(function(option) {
-                        const text = option.dataset.text.toLowerCase();
-                        if (text.includes(searchTerm)) {
-                            option.style.display = 'flex';
-                        } else {
-                            option.style.display = 'none';
-                        }
-                    });
-                });
-                
-                if (searchClear) {
-                    searchClear.addEventListener('click', function() {
-                        searchInput.value = '';
-                        searchInput.dispatchEvent(new Event('input'));
-                        searchInput.focus();
-                    });
-                }
-            }
-            
-            // Handle multiple selection actions
-            if (isMultiple) {
-                const applyBtn = dropdown.querySelector('[data-action="apply"]');
-                const clearBtn = dropdown.querySelector('[data-action="clear"]');
-                
-                if (applyBtn) {
-                    applyBtn.addEventListener('click', function() {
-                        const selectedValues = [];
-                        const selectedTexts = [];
-                        
-                        options.forEach(function(option) {
-                            const checkbox = option.querySelector('input[type="checkbox"]');
-                            if (checkbox && checkbox.checked) {
-                                selectedValues.push(option.dataset.value);
-                                selectedTexts.push(option.dataset.text);
-                            }
-                        });
-                        
-                        // Update hidden input
-                        if (hiddenInput) {
-                            hiddenInput.value = selectedValues.join(',');
-                        }
-                        
-                        // Update display
-                        const selectedText = dropdown.querySelector('.dropdown-selected-text');
-                        if (selectedText) {
-                            if (selectedTexts.length === 0) {
-                                selectedText.textContent = dropdown.querySelector('.dropdown-trigger').getAttribute('aria-label') || 'Select option';
-                            } else if (selectedTexts.length === 1) {
-                                selectedText.textContent = selectedTexts[0];
-                            } else {
-                                selectedText.textContent = `${selectedTexts.length} selected`;
-                            }
-                        }
-                        
-                        closeDropdown(dropdown);
-                        
-                        // Trigger change event
-                        const changeEvent = new CustomEvent('dropdownChange', {
-                            detail: { value: selectedValues.join(','), text: selectedTexts.join(', '), dropdown: dropdown }
-                        });
-                        dropdown.dispatchEvent(changeEvent);
-                    });
-                }
-                
-                if (clearBtn) {
-                    clearBtn.addEventListener('click', function() {
-                        options.forEach(function(option) {
-                            option.classList.remove('selected');
-                            const checkbox = option.querySelector('input[type="checkbox"]');
-                            if (checkbox) checkbox.checked = false;
-                        });
-                        
-                        if (hiddenInput) {
-                            hiddenInput.value = '';
-                        }
-                        
-                        const selectedText = dropdown.querySelector('.dropdown-selected-text');
-                        if (selectedText) {
-                            selectedText.textContent = dropdown.querySelector('.dropdown-trigger').getAttribute('aria-label') || 'Select option';
-                        }
-                    });
-                }
-            }
-        });
-        
-        
-        function closeDropdown(dropdown) {
-            if (!dropdown) return;
-            
-            const trigger = dropdown.querySelector('.dropdown-trigger');
-            const menu = dropdown.querySelector('.dropdown-menu');
-            
-            if (trigger && menu) {
-                menu.classList.remove('open');
-                menu.style.display = 'none';
-                menu.style.visibility = 'hidden';
-                menu.style.opacity = '0';
-                trigger.classList.remove('open');
-                trigger.setAttribute('aria-expanded', 'false');
-            }
-        }
-    }
+    // No custom dropdown initialization needed - using Bootstrap select inputs
 
-    // Global event listeners for dropdowns (only add once)
-    document.addEventListener('click', function(e) {
-        // Close dropdowns when clicking outside
-        if (!e.target.closest('.dropdown-container')) {
-            const dropdowns = document.querySelectorAll('.dropdown-container');
-            dropdowns.forEach(function(dropdown) {
-                const menu = dropdown.querySelector('.dropdown-menu');
-                const trigger = dropdown.querySelector('.dropdown-trigger');
-                if (menu && trigger && menu.classList.contains('open')) {
-                    menu.classList.remove('open');
-                    menu.style.display = 'none';
-                    menu.style.visibility = 'hidden';
-                    menu.style.opacity = '0';
-                    trigger.classList.remove('open');
-                    trigger.setAttribute('aria-expanded', 'false');
-                }
-            });
-        }
-    });
-    
-    // Close dropdowns on escape key
-    document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            const dropdowns = document.querySelectorAll('.dropdown-container');
-            dropdowns.forEach(function(dropdown) {
-                const menu = dropdown.querySelector('.dropdown-menu');
-                const trigger = dropdown.querySelector('.dropdown-trigger');
-                if (menu && trigger && menu.classList.contains('open')) {
-                    menu.classList.remove('open');
-                    menu.style.display = 'none';
-                    menu.style.visibility = 'hidden';
-                    menu.style.opacity = '0';
-                    trigger.classList.remove('open');
-                    trigger.setAttribute('aria-expanded', 'false');
-                }
-            });
-        }
-    });
+    // No custom dropdown event listeners needed - using Bootstrap select inputs
 
     // Handle user deactivation success - refresh dashboard users section
     document.addEventListener('userDeactivated', function(event) {
