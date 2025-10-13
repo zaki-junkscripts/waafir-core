@@ -801,6 +801,9 @@
 <!-- Include Resend Invitation Modal -->
 {% include 'transactions/modals/resend_invitation_modal.html' %}
 
+<!-- Include Revoke Access Modal -->
+{% include 'transactions/modals/revoke_access_modal.html' %}
+
 <script>
 // Investor management functionality
 let searchTimeout;
@@ -874,75 +877,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Handle revoke access modal
-    const revokeAccessModal = document.getElementById('revokeAccessModal');
-    if (revokeAccessModal) {
-        revokeAccessModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const accessId = button.getAttribute('data-access-id');
-            const investorName = button.getAttribute('data-investor-name');
-            const investorEmail = button.getAttribute('data-investor-email');
-            const investorCompany = button.getAttribute('data-investor-company');
-            
-            // Populate modal with investor details
-            document.getElementById('investorName').textContent = investorName || 'Invited User';
-            document.getElementById('investorEmail').textContent = investorEmail || '';
-            document.getElementById('investorCompany').textContent = investorCompany || '';
-            
-            // Set form action
-            document.getElementById('revokeAccessForm').action = `/transactions/{{ transaction.id }}/revoke-access/${accessId}/`;
-        });
-    }
-
-
-    const revokeAccessForm = document.getElementById('revokeAccessForm');
-    if (revokeAccessForm) {
-        revokeAccessForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const formData = new FormData(this);
-            const submitButton = this.querySelector('button[type="submit"]');
-            const originalText = submitButton.innerHTML;
-            
-            // Show loading state
-            submitButton.disabled = true;
-            submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Revoking...';
-            
-            fetch(this.action, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // Show success message
-                    showNotification('Access revoked successfully!', 'success');
-                    
-                    // Close modal
-                    const modal = bootstrap.Modal.getInstance(revokeAccessModal);
-                    modal.hide();
-                    
-                    // Reload the page to update the investor list
-                    setTimeout(() => {
-                        window.location.reload();
-                    }, 1000);
-                } else {
-                    throw new Error(data.error || 'Failed to revoke access');
-                }
-            })
-            .catch(error => {
-                showNotification(`Error: ${error.message}`, 'error');
-            })
-            .finally(() => {
-                // Restore button state
-                submitButton.disabled = false;
-                submitButton.innerHTML = originalText;
-            });
-        });
-    }
+    // Revoke access modal functionality is now in the included modal file
 
 
     // Handle search functionality (legacy - now handled by pagination manager)

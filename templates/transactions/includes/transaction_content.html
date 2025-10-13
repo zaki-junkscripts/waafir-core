@@ -1377,47 +1377,8 @@
     </div>
 </div>
 
-<!-- Revoke Access Modal -->
-<div class="modal fade" id="revokeAccessModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-semibold text-danger">
-                    <i class="bi bi-person-x me-2"></i>Revoke Access
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body pt-2">
-                <div class="mb-3">
-                    <p class="mb-3">Are you sure you want to revoke access for this investor?</p>
-                    <div class="d-flex align-items-center p-3 bg-light rounded">
-                        <div class="rounded-circle bg-white d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px;">
-                            <i class="bi bi-person text-primary" style="font-size: 18px;"></i>
-                        </div>
-                        <div>
-                            <span class="fw-medium" id="investorName"></span>
-                            <small class="text-muted d-block" id="investorEmail"></small>
-                            <small class="text-muted d-block" id="investorCompany"></small>
-                        </div>
-                    </div>
-                </div>
-                <div class="alert alert-warning">
-                    <i class="bi bi-info-circle me-2"></i>
-                    <strong>Note:</strong> This action cannot be undone. The investor will lose access to this transaction immediately.
-                </div>
-            </div>
-            <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-light px-4 rounded-3" data-bs-dismiss="modal">Cancel</button>
-                <form method="POST" id="revokeAccessForm" class="d-inline">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-danger px-4 rounded-3">
-                        <i class="bi bi-person-x me-1"></i>Revoke Access
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
+<!-- Include Revoke Access Modal -->
+<!-- {% include 'transactions/modals/revoke_access_modal.html' %} -->
 
 <!-- Resend Invitation Modal -->
 <div class="modal fade" id="resendInvitationModal" tabindex="-1" aria-hidden="true">
@@ -2635,26 +2596,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Handle revoke access modal
-    const revokeAccessModal = document.getElementById('revokeAccessModal');
-    if (revokeAccessModal) {
-        revokeAccessModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const accessId = button.getAttribute('data-access-id');
-            const investorName = button.getAttribute('data-investor-name');
-            const investorEmail = button.getAttribute('data-investor-email');
-            const investorCompany = button.getAttribute('data-investor-company');
-            
-            // Update modal content
-            document.getElementById('investorName').textContent = investorName || 'Invited User';
-            document.getElementById('investorEmail').textContent = investorEmail || '';
-            document.getElementById('investorCompany').textContent = investorCompany || '';
-            
-            // Set form action URL
-            const form = document.getElementById('revokeAccessForm');
-            form.action = `{% url 'transaction-revoke-access' transaction.id 0 %}`.replace('0', accessId);
-        });
-    }
+    // Revoke access modal functionality is now in the included modal file
 
     // Handle resend invitation modal
     const resendInvitationModal = document.getElementById('resendInvitationModal');

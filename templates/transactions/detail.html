@@ -869,25 +869,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    // Handle access revocation
-    const revokeAccessModal = document.getElementById('revokeAccessModal');
-    if (revokeAccessModal) {
-        revokeAccessModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const accessId = button.getAttribute('data-access-id');
-            const investorName = button.getAttribute('data-investor-name');
-            const investorEmail = button.getAttribute('data-investor-email');
-            const investorCompany = button.getAttribute('data-investor-company');
-            
-            // Populate modal with investor details
-            document.getElementById('investorName').textContent = investorName || 'Invited User';
-            document.getElementById('investorEmail').textContent = investorEmail || '';
-            document.getElementById('investorCompany').textContent = investorCompany || '';
-            
-            // Set form action
-            document.getElementById('revokeAccessForm').action = `/transactions/{{ transaction.id }}/revoke-access/${accessId}/`;
-        });
-    }
+    // Handle access revocation - moved to revoke_access_modal.html to avoid duplicate event listeners
 
     // PERMISSION MANAGEMENT FUNCTIONALITY
     let currentInvestorAccess = null;

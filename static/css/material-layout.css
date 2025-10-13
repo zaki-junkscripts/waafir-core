@@ -923,6 +923,17 @@ body {
     border: none;
 }
 
+.alert-warning {
+    border-radius: 12px;
+    background: var(--secondary-25);  
+    color: var(--text-950);
+    border: none;
+}
+
+.alert-warning i {
+    color: var(--secondary-500);
+}
+
 .btn-secondary {
     background-color: #6c757d;
     color: white;
