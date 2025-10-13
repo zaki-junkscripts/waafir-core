@@ -93,7 +93,8 @@
                             </td>
                             <td class="table-cell actions-cell">
                                 <div class="action-buttons">
-                                    <button class="action-btn permissions-btn" 
+                                    <!-- Permissions button temporarily disabled - modal not implemented yet -->
+                                    <!-- <button class="action-btn permissions-btn" 
                                             data-bs-toggle="modal" 
                                             data-bs-target="#managePermissionsModal"
                                             data-access-id="{{ investor_data.access.id }}"
@@ -105,7 +106,7 @@
                                             data-can-edit="{{ investor_data.can_edit|yesno:'true,false' }}"
                                             title="Manage permissions for {{ investor_data.user.get_full_name }}">
                                         <img src="{% static 'assets/images/new-icons/shield.svg' %}" alt="permissions" class="action-icon">
-                                    </button>
+                                    </button> -->
                                     {% if transaction.status == 'ACTIVE' and transaction.owner == request.user %}
                                     <button class="action-btn revoke-btn"
                                             data-bs-toggle="modal" 
@@ -203,23 +204,6 @@
     </div>
 </div>
 
-<!-- Investor Details Modal -->
-<div class="modal fade" id="investorDetailsModal" tabindex="-1" aria-labelledby="investorDetailsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="investorDetailsModalLabel">Investor Details</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body" id="investorDetailsContent">
-                <!-- Content will be loaded dynamically -->
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
 
 <style>
 /* Investor Management Styles */
@@ -765,6 +749,24 @@
     background: white !important;
 }
 
+/* Ensure modals are hidden by default */
+.modal {
+    display: none !important;
+}
+
+.modal.show {
+    display: block !important;
+}
+
+.modal.fade {
+    opacity: 0;
+    transition: opacity 0.15s linear;
+}
+
+.modal.fade.show {
+    opacity: 1;
+}
+
 .investors-table-container .table-header-row {
     display: flex !important;
     height: 40px !important;
@@ -947,15 +949,6 @@ function updateClearSearchButton() {
     }
 }
 
-// Function to clear search
-function clearInvestorSearch() {
-    const searchInput = document.getElementById('transactionSearchInput');
-    if (searchInput) {
-        searchInput.value = '';
-        updateClearSearchButton();
-        loadInvestors(1); // Reload with no search filter
-    }
-}
 
 // Function to ensure table styling is applied correctly
 function ensureTableStyling() {
@@ -1017,7 +1010,6 @@ function loadInvestors(page = 1) {
             totalItems: data.pagination?.total_items || 0,
             searchQuery: searchQuery
         });
-        renderInvestorsTable(data);
         paginationManager.toggleLoadingSpinner(false, 'investorsLoadingSpinner', 'investorsTableContainer');
         isLoading = false;
     })
@@ -1027,210 +1019,6 @@ function loadInvestors(page = 1) {
         paginationManager.toggleLoadingSpinner(false, 'investorsLoadingSpinner', 'investorsTableContainer');
         isLoading = false;
     });
-}
-
-function renderInvestorsTable(data) {
-    const tableContainer = document.getElementById('investorsTableContainer');
-    const emptyState = document.getElementById('emptyState');
-    
-    if (!tableContainer) {
-        return;
-    }
-
-    const investors = data.investors;
-    const pagination = data.pagination;
-
-    // Hide empty state if it exists
-    if (emptyState) {
-        emptyState.style.display = 'none';
-    }
-
-    if (investors.length === 0) {
-        // Show empty state
-        if (emptyState) {
-            emptyState.style.display = 'block';
-            
-            // Check if there's an active search query
-            const searchInput = document.getElementById('transactionSearchInput');
-            const hasSearchQuery = searchInput && searchInput.value.trim() !== '';
-            
-            if (hasSearchQuery) {
-                // Show search-specific empty state
-                emptyState.querySelector('h4').textContent = 'No investors found';
-                emptyState.querySelector('p').textContent = `No investors match your search for "${searchInput.value}". Try a different search term.`;
-            } else {
-                // Show default empty state
-                emptyState.querySelector('h4').textContent = 'No investors found';
-                emptyState.querySelector('p').textContent = 'Click "Invite Investor" to add investors to this transaction.';
-            }
-        }
-        tableContainer.style.display = 'none';
-        
-        // Hide pagination when no results
-        const paginationContainer = document.getElementById('investorsPagination');
-        if (paginationContainer) {
-            paginationContainer.style.display = 'none';
-        }
-        return;
-    }
-
-    // Build table HTML
-    let tableHTML = `
-        <div class="investors-table-wrapper">
-            <table class="investors-table" id="investorsTable">
-                <thead>
-                    <tr class="table-header-row">
-                        <th class="table-header">Investor</th>
-                        <th class="table-header">Status</th>
-                        <th class="table-header">Invited By</th>
-                        <th class="table-header">Invited At</th>
-                        <th class="table-header">Commitment</th>
-                        <th class="table-header">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>`;
-
-    investors.forEach(investor => {
-        const statusClass = investor.status === 'accepted' ? 'active' : 'pending';
-        const statusText = investor.status === 'accepted' ? 'Active' : 'Pending';
-        
-        // Format dates to match Django template format (M d, Y)
-        const formatDate = (dateString) => {
-            if (!dateString) return 'N/A';
-            const date = new Date(dateString);
-            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
-                          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
-        };
-        
-        // Format numbers to match Django template (with commas)
-        const formatNumber = (num) => {
-            if (!num) return '0.00';
-            return parseFloat(num).toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
-        };
-        
-        tableHTML += `
-            <tr class="table-row investor-row" data-status="${investor.status}">
-                <td class="table-cell name-email-cell">
-                    <div class="user-info-column">
-                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
-                            ${investor.profile_picture ? 
-                                `<img src="${investor.profile_picture}" alt="${investor.name}" class="avatar-img">` :
-                                `<img src="/static/assets/images/new-icons/user.svg" alt="${investor.name}" class="avatar-img">`
-                            }
-                        </div>
-                        <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
-                            <div class="user-name" style="color: var(--text-950);">${investor.name}</div>
-                            <div class="user-email" style="color: var(--text-500);">${investor.email}</div>
-                        </div>
-                    </div>
-                </td>
-                <td class="table-cell">
-                    <span class="status-badge status-${statusClass}">${statusText}</span>
-                </td>
-                <td class="table-cell">
-                    <small class="text-muted">${investor.invited_by || ''}</small>
-                </td>
-                <td class="table-cell date-text">${formatDate(investor.created_at)}</td>
-                <td class="table-cell">
-                    ${investor.commitment_amount ? 
-                        `<span class="amount-text"><p><sup class="currency-superscript">{{ transaction.currency }}</sup>${formatNumber(investor.commitment_amount)}</p></span>` :
-                        '<span class="text-muted">-</span>'
-                    }
-                </td>
-                <td class="table-cell actions-cell">
-                    <div class="action-buttons">
-                        ${investor.status === 'accepted' ? 
-                            `<button class="action-btn permissions-btn" 
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#managePermissionsModal"
-                                    data-access-id="${investor.access_id}"
-                                    data-investor-id="${investor.investor_id}"
-                                    data-investor-name="${investor.name}"
-                                    data-investor-email="${investor.email}"
-                                    data-investor-company="${investor.company_name || ''}"
-                                    data-can-download="${investor.can_download}"
-                                    data-can-edit="${investor.can_edit}"
-                                    title="Manage permissions for ${investor.name}">
-                                <img src="/static/assets/images/new-icons/shield-check.svg" alt="permissions" class="action-icon">
-                            </button>` : ''
-                        }
-                        ${investor.status === 'accepted' && investor.can_revoke ? 
-                            `<button class="action-btn revoke-btn"
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#revokeAccessModal"
-                                    data-access-id="${investor.access_id}"
-                                    data-investor-id="${investor.investor_id}"
-                                    data-investor-name="${investor.name}"
-                                    data-investor-email="${investor.email}"
-                                    data-investor-company="${investor.company_name || ''}"
-                                    title="Revoke access for ${investor.name}">
-                                <img src="/static/assets/images/new-icons/trash.svg" alt="revoke" class="action-icon">
-                            </button>` : ''
-                        }
-                        ${investor.status === 'pending' ? 
-                            `<button type="button" class="action-btn resend-btn"
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#resendInvitationModal"
-                                    data-access-id="${investor.access_id}"
-                                    data-investor-id="${investor.investor_id || ''}"
-                                    data-investor-name="${investor.name}"
-                                    data-investor-email="${investor.email}"
-                                    data-investor-company="${investor.company_name || ''}"
-                                    title="Resend invitation to ${investor.name}">
-                                <img src="/static/assets/images/new-icons/envelope.svg" alt="resend" class="action-icon">
-                            </button>
-                            <button type="button" class="action-btn revoke-btn"
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#revokeAccessModal"
-                                    data-access-id="${investor.access_id}"
-                                    data-investor-id="${investor.investor_id || ''}"
-                                    data-investor-name="${investor.name}"
-                                    data-investor-email="${investor.email}"
-                                    data-investor-company="${investor.company_name || ''}"
-                                    title="Revoke invitation for ${investor.name}">
-                                <img src="/static/assets/images/new-icons/x-circle.svg" alt="revoke" class="action-icon">
-                            </button>` : ''
-                        }
-                    </div>
-                </td>
-            </tr>`;
-    });
-
-    tableHTML += `
-                </tbody>
-            </table>
-        </div>`;
-
-    // Update the DOM
-    tableContainer.innerHTML = tableHTML;
-    tableContainer.style.display = 'block';
-
-    // Simple approach: Just ensure the table has the correct classes
-    setTimeout(() => {
-        ensureTableStyling();
-    }, 10);
-
-    // Render pagination after updating the table
-    if (pagination) {
-        paginationManager.renderPagination(pagination, 'investorsPagination');
-        
-        // Show pagination when there are results
-        const paginationContainer = document.getElementById('investorsPagination');
-        if (paginationContainer) {
-            paginationContainer.style.display = 'block';
-        }
-        
-        // Ensure pagination styling is applied
-        setTimeout(() => {
-            if (paginationContainer && paginationManager.ensurePaginationStyling) {
-                paginationManager.ensurePaginationStyling(paginationContainer);
-            }
-        }, 50);
-    }
 }
 
 // Function to show notifications (global function for use across modals)
@@ -1260,26 +1048,5 @@ function openInviteInvestorModal(transactionId) {
     modal.show();
 }
 
-// Function to view investor details (placeholder)
-function viewInvestorDetails(investorId) {
-    console.log('Viewing investor details for ID:', investorId);
-    // This would typically make an AJAX call to get investor details
-    document.getElementById('investorDetailsContent').innerHTML = `
-        <div class="text-center p-4">
-            <h5>Investor Details</h5>
-            <p>Details for investor ID: ${investorId}</p>
-            <p class="text-muted">This would typically load detailed investor information.</p>
-        </div>
-    `;
-    new bootstrap.Modal(document.getElementById('investorDetailsModal')).show();
-}
 
-// Function to remove investor (placeholder)
-function removeInvestor(investorId) {
-    if (confirm('Are you sure you want to remove this investor from the transaction?')) {
-        console.log('Removing investor ID:', investorId);
-        // This would typically make an AJAX call to remove the investor
-        showNotification('Investor removal functionality would be implemented here.', 'info');
-    }
-}
 </script>
