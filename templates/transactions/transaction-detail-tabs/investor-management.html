@@ -14,7 +14,19 @@
             <div class="section-controls">
                 <div class="filter-form">
                     <!-- Search Input -->
-                    {% include 'components/form/input-icon.html' with id="transactionSearchInput" name="search" placeholder="Search transaction" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+                    <div class="input-adornment-wrapper" style="height: 44px; width: 300px;">
+                        <div class="input-adornment input-adornment-start">
+                            <img src="{% static 'assets/images/new-icons/search.svg' %}" alt="Icon" class="icon-svg">
+                        </div>
+                        <input type="text"
+                            name="search"
+                            class="form-control input-adornment-field text-s font-weight-regular"
+                            style="border-radius: 12px;"
+                            id="transactionSearchInput"
+                            placeholder="Search investors by name, email, or company"
+                            data-search-target=".investors-table"
+                            data-search-recursive="true">
+                    </div>
                 </div>
                 {% if transaction.status == 'ACTIVE' and has_completed_kyc %}
                 <button type="button" class="btn btn-primary" onclick="openInviteInvestorModal('{{ transaction.id }}')">
@@ -811,14 +823,24 @@ let currentPage = 1;
 let isLoading = false;
 let paginationManager;
 
-document.addEventListener('DOMContentLoaded', function() {
+// Initialize investor management immediately or on DOMContentLoaded
+function initializeInvestorManagement() {
+    console.log('Investor Management: Initializing...');
+    
     // Initialize pagination manager
+    if (typeof PaginationManager === 'undefined') {
+        console.error('PaginationManager is not defined! pagination-utils.js not loaded.');
+        return;
+    }
+    
     paginationManager = new PaginationManager({
         containerId: 'investorsPagination',
         loadFunction: 'loadInvestors',
         currentPage: currentPage,
         searchInputId: 'transactionSearchInput'
     });
+    
+    console.log('PaginationManager initialized:', paginationManager);
     
     // Show table if investors exist
     const tableContainer = document.getElementById('investorsTableContainer');
@@ -858,48 +880,82 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Search functionality with debouncing
     const investorSearchInput = document.getElementById('transactionSearchInput');
+    console.log('Search input element found:', investorSearchInput);
+    
     if (investorSearchInput) {
-        investorSearchInput.addEventListener('input', function() {
+        console.log('Attaching search event listeners...');
+        
+        // Remove any existing listeners by cloning (prevents duplicates)
+        const newSearchInput = investorSearchInput.cloneNode(true);
+        investorSearchInput.parentNode.replaceChild(newSearchInput, investorSearchInput);
+        
+        newSearchInput.addEventListener('input', function(e) {
+            console.log('Search input changed:', e.target.value);
             clearTimeout(searchTimeout);
             searchTimeout = setTimeout(function() {
+                console.log('Triggering search for:', newSearchInput.value);
                 loadInvestors(1); // Reset to first page when searching
             }, 500); // Wait 500ms after user stops typing
         });
         
         // Handle Enter key press for immediate search
-        investorSearchInput.addEventListener('keydown', function(event) {
+        newSearchInput.addEventListener('keydown', function(event) {
             if (event.key === 'Enter' || event.keyCode === 13) {
                 event.preventDefault();
                 event.stopPropagation();
                 clearTimeout(searchTimeout);
+                console.log('Enter key pressed, triggering immediate search');
                 loadInvestors(1);
             }
         });
-    }
-
-    // Revoke access modal functionality is now in the included modal file
-
-
-    // Handle search functionality (legacy - now handled by pagination manager)
-    const legacySearchInput = document.getElementById('transactionSearchInput');
-    if (legacySearchInput) {
-        legacySearchInput.addEventListener('input', function() {
-            const searchTerm = this.value.toLowerCase();
-            const investorRows = document.querySelectorAll('.investor-row');
-            
-            investorRows.forEach(row => {
-                const investorName = row.querySelector('.fw-medium')?.textContent.toLowerCase() || '';
-                const investorEmail = row.querySelector('.text-muted')?.textContent.toLowerCase() || '';
-                
-                if (investorName.includes(searchTerm) || investorEmail.includes(searchTerm)) {
-                    row.style.display = '';
-                } else {
-                    row.style.display = 'none';
-                }
-            });
+        
+        // Add clear search functionality
+        newSearchInput.addEventListener('input', function() {
+            updateClearSearchButton();
         });
+        
+        // Initial state
+        updateClearSearchButton();
+        
+        console.log('Search event listeners attached successfully');
+    } else {
+        console.error('Search input element NOT found! ID: transactionSearchInput');
     }
-});
+}
+
+// Run initialization
+if (document.readyState === 'loading') {
+    // DOM is still loading, wait for DOMContentLoaded
+    document.addEventListener('DOMContentLoaded', initializeInvestorManagement);
+} else {
+    // DOM is already loaded, run immediately
+    console.log('DOM already loaded, initializing immediately...');
+    initializeInvestorManagement();
+}
+
+// Function to update clear search button visibility
+function updateClearSearchButton() {
+    const searchInput = document.getElementById('transactionSearchInput');
+    if (!searchInput) return;
+    
+    const hasValue = searchInput.value.trim() !== '';
+    // You can add visual feedback here if needed
+    if (hasValue) {
+        searchInput.classList.add('has-value');
+    } else {
+        searchInput.classList.remove('has-value');
+    }
+}
+
+// Function to clear search
+function clearInvestorSearch() {
+    const searchInput = document.getElementById('transactionSearchInput');
+    if (searchInput) {
+        searchInput.value = '';
+        updateClearSearchButton();
+        loadInvestors(1); // Reload with no search filter
+    }
+}
 
 // Function to ensure table styling is applied correctly
 function ensureTableStyling() {
@@ -933,6 +989,7 @@ function ensureTableStyling() {
 // AJAX-based pagination functions
 function loadInvestors(page = 1) {
     if (isLoading) {
+        console.log('Already loading investors, skipping...');
         return;
     }
     
@@ -940,14 +997,26 @@ function loadInvestors(page = 1) {
     currentPage = page;
     paginationManager.toggleLoadingSpinner(true, 'investorsLoadingSpinner', 'investorsTableContainer');
 
+    // Get search query for logging
+    const searchInput = document.getElementById('transactionSearchInput');
+    const searchQuery = searchInput ? searchInput.value.trim() : '';
+    
     const queryParams = paginationManager.buildQueryParams(page, {});
     const url = `/transactions/{{ transaction.id }}/investors/?${queryParams}`;
 
-    console.log('Loading investors with URL:', url);
+    console.log('Loading investors:', {
+        page: page,
+        searchQuery: searchQuery,
+        url: url
+    });
 
     paginationManager.makeRequest(url)
     .then(data => {
-        console.log('Received investor data:', data);
+        console.log('Received investor data:', {
+            count: data.investors?.length || 0,
+            totalItems: data.pagination?.total_items || 0,
+            searchQuery: searchQuery
+        });
         renderInvestorsTable(data);
         paginationManager.toggleLoadingSpinner(false, 'investorsLoadingSpinner', 'investorsTableContainer');
         isLoading = false;
@@ -980,8 +1049,20 @@ function renderInvestorsTable(data) {
         // Show empty state
         if (emptyState) {
             emptyState.style.display = 'block';
-            emptyState.querySelector('h4').textContent = 'No Investors Found';
-            emptyState.querySelector('p').textContent = 'No investors match your search criteria.';
+            
+            // Check if there's an active search query
+            const searchInput = document.getElementById('transactionSearchInput');
+            const hasSearchQuery = searchInput && searchInput.value.trim() !== '';
+            
+            if (hasSearchQuery) {
+                // Show search-specific empty state
+                emptyState.querySelector('h4').textContent = 'No investors found';
+                emptyState.querySelector('p').textContent = `No investors match your search for "${searchInput.value}". Try a different search term.`;
+            } else {
+                // Show default empty state
+                emptyState.querySelector('h4').textContent = 'No investors found';
+                emptyState.querySelector('p').textContent = 'Click "Invite Investor" to add investors to this transaction.';
+            }
         }
         tableContainer.style.display = 'none';
         
