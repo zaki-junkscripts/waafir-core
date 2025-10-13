@@ -952,5 +952,116 @@ def update_kyc(request):
         messages.error(request, "You don't have permission to update KYC information")
         return redirect('home')
     
+    # Handle AJAX request from modal
+    if request.method == 'POST' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        try:
+            # Extract form data
+            registration_country_id = request.POST.get('registration_country_id', '').strip()
+            registration_number = request.POST.get('registration_number', '').strip()
+            registration_address = request.POST.get('registration_address', '').strip()
+            invoice_contact_name = request.POST.get('invoice_contact_name', '').strip()
+            invoice_contact_email = request.POST.get('invoice_contact_email', '').strip()
+            invoice_contact_phone = request.POST.get('invoice_contact_phone', '').strip()
+            
+            # S3 keys for files (already uploaded via kyc-form-handler.js)
+            registration_certificate = request.POST.get('registration_certificate', '').strip()
+            group_structure_file = request.POST.get('group_structure_file', '').strip()
+            shareholder_file = request.POST.get('shareholder_file', '').strip()
+            
+            # Validate required fields
+            errors = {}
+            if not registration_country_id:
+                errors['registration_country_id'] = 'Registration country is required.'
+            if not registration_number:
+                errors['registration_number'] = 'Registration number is required.'
+            if not registration_address:
+                errors['registration_address'] = 'Registration address is required.'
+            if not invoice_contact_name:
+                errors['invoice_contact_name'] = 'Contact name is required.'
+            if not invoice_contact_email:
+                errors['invoice_contact_email'] = 'Contact email is required.'
+            if not invoice_contact_phone:
+                errors['invoice_contact_phone'] = 'Contact phone is required.'
+            
+            if errors:
+                return JsonResponse({'success': False, 'errors': errors})
+            
+            # Get or create KYC profile
+            kyc_profile, created = KYC_AML.objects.get_or_create(
+                business_profile=business_profile,
+                defaults={
+                    'registration_country_id': registration_country_id,
+                    'registration_number': registration_number,
+                    'registration_address': registration_address,
+                    'registration_certificate': registration_certificate or '',
+                    'group_structure_file': group_structure_file or '',
+                    'shareholder_file': shareholder_file or '',
+                }
+            )
+            
+            if not created:
+                # Update existing KYC
+                kyc_profile.registration_country_id = registration_country_id
+                kyc_profile.registration_number = registration_number
+                kyc_profile.registration_address = registration_address
+                
+                # Only update file keys if new ones are provided
+                if registration_certificate:
+                    kyc_profile.registration_certificate = registration_certificate
+                if group_structure_file:
+                    kyc_profile.group_structure_file = group_structure_file
+                if shareholder_file:
+                    kyc_profile.shareholder_file = shareholder_file
+                    
+                kyc_profile.save()
+            
+            # Get or create invoice
+            invoice, inv_created = Invoice.objects.get_or_create(
+                kyc_id=kyc_profile,
+                defaults={
+                    'contact_name': invoice_contact_name,
+                    'contact_email': invoice_contact_email,
+                    'contact_phone': invoice_contact_phone,
+                }
+            )
+            
+            if not inv_created:
+                invoice.contact_name = invoice_contact_name
+                invoice.contact_email = invoice_contact_email
+                invoice.contact_phone = invoice_contact_phone
+                invoice.save()
+            
+            # Handle shareholders (S3 keys already uploaded)
+            shareholder_names = request.POST.getlist('shareholder_names[]')
+            shareholder_phones = request.POST.getlist('shareholder_phones[]')
+            shareholder_emails = request.POST.getlist('shareholder_emails[]')
+            shareholder_pictures = request.POST.getlist('shareholder_pictures[]')
+            shareholder_address_proofs = request.POST.getlist('shareholder_address_proofs[]')
+            
+            if shareholder_names:
+                # Delete existing and create new
+                Shareholders.objects.filter(kyc_id=kyc_profile).delete()
+                
+                for idx, (name, phone, email) in enumerate(zip(shareholder_names, shareholder_phones, shareholder_emails)):
+                    if name and phone and email:
+                        pic = shareholder_pictures[idx] if idx < len(shareholder_pictures) else ''
+                        addr = shareholder_address_proofs[idx] if idx < len(shareholder_address_proofs) else ''
+                        
+                        Shareholders.objects.create(
+                            kyc_id=kyc_profile,
+                            shareholder_name=name,
+                            shareholder_phone=phone,
+                            shareholder_email=email,
+                            shareholder_picture=pic,
+                            shareholder_address_proof=addr
+                        )
+            
+            logger.info(f"KYC/AML updated successfully for {business_profile.company_name}")
+            return JsonResponse({'success': True, 'message': 'KYC/AML information updated successfully!'})
+            
+        except Exception as e:
+            logger.error(f"Error updating KYC via AJAX: {str(e)}", exc_info=True)
+            return JsonResponse({'success': False, 'error': f'An error occurred: {str(e)}'})
+    
     # Reuse the existing onboarding step three view but in update mode
     return onboarding_step_three(request) 
