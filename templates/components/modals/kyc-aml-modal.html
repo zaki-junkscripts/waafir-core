@@ -21,9 +21,9 @@
             </div>
 
             <!-- Modal Body -->
-            <div class="modal-body select_scroll" style="padding: 0 24px; max-height: 65vh; overflow-y: auto;">
+            <div class="modal-body" style="padding: 0 6px 0 24px;">
                 <hr class="my-3" style="opacity:.1">
-                
+                <div class="select-scroll" style="max-height: 65vh; overflow-y: auto; padding-right: 24px;">
                 <form id="kycAmlForm" class="kyc-form" method="POST" action="{% url 'update_kyc' %}" enctype="multipart/form-data">
                     {% csrf_token %}
                     
@@ -136,6 +136,7 @@
                         {% include 'components/form/checkbox-input.html' with id='compliance_declaration' name='compliance_declaration' label='I declare that all the information provided is accurate and complete.' required=True checked=True container_classes='d-none' %}
                     </div>
                 </form>
+                </div>
                 <hr class="my-3" style="opacity:.1">
             </div>
 
