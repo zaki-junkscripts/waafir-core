@@ -1,4 +1,17 @@
 {% load static %}
+<style>
+    .org-card-button:hover {
+        background-color: var(--primary-50) !important;
+        border: none !important;
+        cursor: pointer;
+        transform: translateY(-1px);
+        transition: all 0.2s ease;
+    }
+    
+    .org-card-button:active {
+        transform: translateY(0);
+    }
+</style>
 
 <div class="h-100" style="border: 1px solid var(--text-light-975); border-radius: 12px; padding: 16px; width: 300px;" data-organization-name="{{ profile.company_name }}">
     <div class="d-flex flex-column">
@@ -24,7 +37,7 @@
         </div>
         
         <div>
-            <button onclick="switchToOrganization('{{ user_bp.id }}')" class="btn btn-primary w-100 d-flex align-items-center justify-content-center w-100" style="background-color: var(--primary-25); border: none; cursor: pointer;">
+            <button onclick="switchToOrganization('{{ user_bp.id }}')" class="btn btn-primary w-100 d-flex align-items-center justify-content-center w-100 org-card-button" style="background-color: var(--primary-25); border: none; cursor: pointer;">
                 <div class="d-flex align-items-center gap-2">
                     <span class="text-l font-weight-regular" style="color: var(--primary-800);">Open</span>
                     <img src="{% static 'assets/images/new-icons/direction-right-rectangle.svg' %}" alt="Arrow Right" style="width: 20px; height: 20px;">
