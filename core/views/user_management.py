@@ -14,9 +14,19 @@ from ..models import CustomUser, BusinessProfile, UserBusinessProfile, CompanyIn
 from ..utils.theme import ThemeColors
 from .onboarding import onboarding_step_three
 from core.utils.url_utils import get_invitation_url
+from urllib.parse import urlparse
+import pycountry
 
 # Set up logger
 logger = logging.getLogger(__name__)
+
+def isValidURL(url):
+    """Validate URL format"""
+    try:
+        result = urlparse(url)
+        return all([result.scheme, result.netloc])
+    except Exception:
+        return False
 
 @login_required(login_url='login')
 def user_list(request):
@@ -644,6 +654,30 @@ def profile_view(request):
     # Check if user has completed KYC
     has_kyc = request.user.has_completed_kyc
     
+    # Get dropdown options for business profile modal
+    try:
+        countries = []
+        for country in pycountry.countries:
+            try:
+                countries.append((country.alpha_2, country.name))
+            except Exception as e:
+                logger.warning(f"Error processing country {country}: {str(e)}")
+                continue
+        
+        # Sort by country name
+        countries.sort(key=lambda x: x[1])
+        
+    except Exception as e:
+        logger.error(f"Error getting countries: {str(e)}", exc_info=True)
+        countries = []
+    
+    business_stage_options = [
+        ("seed", "Seed"),
+        ("early_stage", "Early Stage"),
+        ("growth_stage", "Growth Stage"),
+        ("expansion_stage", "Expansion Stage"),
+    ]
+    
     context = {
         'user': request.user,               # User object for personal data updates
         'business_profile': owner_profile,  # The owner profile (always displayed)
@@ -651,7 +685,9 @@ def profile_view(request):
         'other_profiles': other_profiles,   # Other profiles user is a member of
         'other_user_bps': other_user_bps,   # Other UserBusinessProfile objects for role access
         'has_kyc': has_kyc,
-        'completion_percentage': request.user.profile_completion_percentage
+        'completion_percentage': request.user.profile_completion_percentage,
+        'business_stage_options': business_stage_options,
+        'countries': countries
     }
     
     # Get KYC info if available (for owner profile)
@@ -764,19 +800,53 @@ def update_business_profile(request):
     
     if request.method == 'POST':
         # Extract form data
-        company_name = request.POST.get('company_name')
-        address = request.POST.get('address')
-        website = request.POST.get('website')
-        business_segment = request.POST.get('business_segment')
-        countries_operated = request.POST.get('countries_operated')
-        team_size = request.POST.get('team_size')
-        founded_date = request.POST.get('founded_date')
-        # current_stage field removed as it's redundant with business_segment
+        company_name = request.POST.get('company_name', '').strip()
+        address = request.POST.get('address', '').strip()
+        website = request.POST.get('website', '').strip()
+        business_segment = request.POST.get('business_segment', '').strip()
+        countries_operated = request.POST.get('countries_operated', '').strip()
+        team_size = request.POST.get('team_size', '').strip()
+        founded_date = request.POST.get('founded_date', '').strip()
         
-        # Basic validation
-        if not all([company_name, address, website, business_segment, countries_operated, 
-                   team_size, founded_date]):
-            messages.error(request, 'All fields are required.')
+        # Dictionary to collect field-specific errors
+        errors = {}
+        
+        # Validate required fields
+        if not company_name:
+            errors['company_name'] = 'Company name is required.'
+        
+        if not website:
+            errors['website'] = 'Company website is required.'
+        elif not isValidURL(website):
+            errors['website'] = 'Please enter a valid website URL.'
+        
+        if not address:
+            errors['address'] = 'Company address is required.'
+        
+        if not business_segment:
+            errors['business_segment'] = 'Business stage is required.'
+        
+        if not team_size:
+            errors['team_size'] = 'Team size is required.'
+        else:
+            try:
+                if int(team_size) <= 0:
+                    errors['team_size'] = 'Team size must be greater than 0'
+            except (TypeError, ValueError):
+                errors['team_size'] = 'Team size must be a number'
+        
+        if not countries_operated:
+            errors['countries_operated'] = 'Country of operation is required.'
+        
+        if not founded_date:
+            errors['founded_date'] = 'Founded date is required.'
+        
+        # If there are validation errors, return them
+        if errors:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'errors': errors})
+            for field, error in errors.items():
+                messages.error(request, error)
         else:
             try:
                 # Update the business profile
@@ -785,24 +855,57 @@ def update_business_profile(request):
                 business_profile.website = website
                 business_profile.business_segment = business_segment
                 business_profile.countries_operated = countries_operated
-                business_profile.team_size = int(team_size)
-                # business_profile.current_stage = current_stage - Removed
+                business_profile.team_size = int(team_size)  # Convert to integer
+                business_profile.founded_date = founded_date
                 business_profile.save()
                 
-                messages.success(request, 'Business profile updated successfully!')
+                success_msg = 'Business profile updated successfully!'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'success': True, 'message': success_msg})
+                
+                messages.success(request, success_msg)
                 return redirect('profile_view')
                 
             except Exception as e:
                 logger.error(f"Error updating business profile: {str(e)}")
-                messages.error(request, f'An error occurred: {str(e)}')
+                error_msg = f'An error occurred: {str(e)}'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'success': False, 'error': error_msg})
+                messages.error(request, error_msg)
     
+    # Get list of countries with their codes and names
+    try:
+        countries = []
+        for country in pycountry.countries:
+            try:
+                countries.append((country.alpha_2, country.name))
+            except Exception as e:
+                logger.warning(f"Error processing country {country}: {str(e)}")
+                continue
+        
+        # Sort by country name
+        countries.sort(key=lambda x: x[1])
+        
+    except Exception as e:
+        logger.error(f"Error getting countries: {str(e)}", exc_info=True)
+        countries = []
+    
+    business_stage_options = [
+        ("seed", "Seed"),
+        ("early_stage", "Early Stage"),
+        ("growth_stage", "Growth Stage"),
+        ("expansion_stage", "Expansion Stage"),
+    ]
+
     # Pre-populate form with existing data
     context = {
         'business_profile': business_profile,
         'valid_types': {
             'investor': BusinessProfile.UserProfileType.INVESTOR.value,
             'startup': BusinessProfile.UserProfileType.STARTUP.value
-        }
+        },
+        'business_stage_options': business_stage_options,
+        'countries': countries
     }
     
     return render(request, 'user_management/update_business_profile.html', context)

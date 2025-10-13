@@ -1,0 +1,585 @@
+{% load static %}
+
+<!-- Business Profile Modal -->
+<div class="modal fade" id="businessProfileModal" tabindex="-1" aria-labelledby="businessProfileModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <!-- Modal Header -->
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; background-color: var(--primary-850); border-radius: 16px;">
+                        <img src="{% static 'assets/images/new-icons/user-filled.svg' %}" alt="Business Profile" style="width: 20px; height: 20px;">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="businessProfileModalLabel">Business Profile</h5>
+                        <p class="text-s font-weight-regular text-secondary-500 mb-0 mt-1">Please edit the following information's to update business profile.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="modal-body" style="padding: 0 24px">
+                <hr class="my-3" style="opacity:.1">
+                <form id="businessProfileForm" method="post" action="{% url 'update_business_profile' %}">
+                    {% csrf_token %}
+                    
+                    <!-- Company Name and Website Row -->
+                    <div class="row mb-3">
+                        <div class="col-6" id="company_name_wrapper">
+                            {% include 'components/form/text-input.html' with id="company_name" name="company_name" label="Company Name" required=True col_classes="col-12" value=business_profile.company_name placeholder="Enter your company name" %}
+                        </div>
+                        <div class="col-6" id="website_wrapper">
+                            {% include 'components/form/url-input.html' with id="website" name="website" label="Company Website" required=True col_classes="col-12" value=business_profile.website placeholder="Enter your company website" %}
+                        </div>
+                    </div>
+
+                    <!-- Company Address Row -->
+                    <div class="row mb-3">
+                        <div class="col-12" id="address_wrapper">
+                            {% include 'components/form/text-input.html' with id="address" name="address" label="Company Address" required=True col_classes="col-12" value=business_profile.address placeholder="Enter your company address" icon="assets/images/new-icons/location-icon.svg" %}
+                        </div>
+                    </div>
+
+                    <!-- Profile Type Row -->
+                    <div class="row mb-3">
+                        <div class="col-12" id="user_profile_type_wrapper">
+                            <label for="user_profile_type" class="form-label text-s font-weight-regular mb-2" style="color: var(--text-950);">Profile Type <span class="text-danger">*</span></label>
+                            <select name="user_profile_type" 
+                                    id="user_profile_type" 
+                                    class="form-select text-s font-weight-regular input-border-padding" 
+                                    required
+                                    disabled
+                                    style="background-color: var(--text-light-400); color: var(--text-50);">
+                                <option value="investor" {% if business_profile.user_profile_type == 'investor' %}selected{% endif %}>Investor</option>
+                                <option value="startup" {% if business_profile.user_profile_type == 'startup' %}selected{% endif %}>Startup</option>
+                            </select>
+                            <div class="form-text text-xs mt-1" style="color: var(--text-550);">Profile type cannot be changed after creation</div>
+                        </div>
+                    </div>
+
+                    <!-- Business Stage and Team Size Row -->
+                    <div class="row mb-3">
+                        <div class="col-6" id="business_segment_wrapper">
+                            {% include 'components/form/select-input.html' with id="business_segment" name="business_segment" label="Business Stage" required=True col_classes="col-12" options=business_stage_options value=business_profile.business_segment placeholder="Select your business stage" %}
+                        </div>
+                        <div class="col-6" id="team_size_wrapper">
+                            {% include 'components/form/text-input.html' with id="team_size" name="team_size" label="Team Size" type="number" required=True col_classes="col-12" value=business_profile.team_size placeholder="Enter team size" %}
+                        </div>
+                    </div>
+
+                    <!-- Country of Operation and Founded Date Row -->
+                    <div class="row mb-3">
+                        <div class="col-6" id="countries_operated_wrapper">
+                            {% include 'components/form/select-input.html' with id="countries_operated" name="countries_operated" label="Country of Operation" required=True col_classes="col-12" options=countries value=business_profile.countries_operated placeholder="Select your country" %}
+                        </div>
+                        <div class="col-6" id="founded_date_wrapper">
+                            {% include 'components/form/month-input.html' with id="founded_date" name="founded_date" label="Founded Date" required=True col_classes="col-12" value=business_profile.founded_date|date:'F Y' placeholder="Select founding date" %}
+                        </div>
+                    </div>
+                </form>
+                <hr class="my-3" style="opacity:.1">
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" id="updateBusinessProfileBtn" class="text-xl form-button d-block w-100 border-0 primary-form-button" onclick="updateBusinessProfile()">
+                            <span style="color: var(--text-light-25);">Update</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Month Picker Styles -->
+<style>
+.month-picker {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: 100%;
+    max-width: 380px;
+    background: var(--white-100);
+    border: 1px solid var(--text-light-200);
+    border-radius: 16px;
+    box-shadow: 0 12px 24px rgba(16, 24, 40, 0.12);
+    z-index: 1000;
+    display: none;
+    padding: 12px;
+}
+
+.month-picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 10px 8px;
+    border-bottom: 1px solid var(--text-light-200);
+}
+
+.month-picker-year {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-950);
+}
+
+.month-picker-nav {
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--text-light-300);
+    background: var(--text-light-50);
+    color: var(--text-800);
+    line-height: 1;
+}
+
+.month-picker-nav:hover {
+    background: var(--text-light-100);
+}
+
+.month-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 12px 8px;
+}
+
+.month-picker-month {
+    padding: 8px 10px;
+    text-align: center;
+    cursor: pointer;
+    border-radius: 12px;
+    border: 1px solid var(--text-light-300);
+    background: var(--white-100);
+    color: var(--text-800);
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.month-picker-month:hover {
+    background: var(--primary-50);
+    border-color: var(--primary-200);
+    color: var(--primary-800);
+}
+
+.month-picker-month.selected {
+    background: var(--primary-100);
+    border-color: var(--primary-300);
+    color: var(--primary-900);
+    font-weight: 600;
+}
+
+.month-picker-month.disabled {
+    color: var(--text-light-700);
+    cursor: not-allowed;
+    background: var(--text-light-50);
+    border-color: var(--text-light-200);
+}
+
+.month-picker-footer {
+    padding: 8px;
+    text-align: right;
+    border-top: 1px solid var(--text-light-200);
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.month-picker-footer button {
+    padding: 6px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--text-light-300);
+    background: var(--white-100);
+    color: var(--text-800);
+    cursor: pointer;
+}
+
+.month-picker-footer button:hover {
+    background: var(--text-light-100);
+}
+
+.month-picker.position-top {
+    top: auto;
+    bottom: calc(100% + 8px);
+}
+</style>
+
+<script>
+// Business Profile Modal Management
+document.addEventListener('DOMContentLoaded', function() {
+    const modalElement = document.getElementById('businessProfileModal');
+    
+    if (modalElement) {
+        // Ensure backdrop is removed when modal is hidden
+        modalElement.addEventListener('hidden.bs.modal', function () {
+            // Remove any remaining backdrops
+            const backdrops = document.querySelectorAll('.modal-backdrop');
+            backdrops.forEach(backdrop => backdrop.remove());
+            
+            // Ensure body classes are cleaned up
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+            
+            // Clear all error messages
+            clearAllBusinessErrors();
+        });
+        
+        // Initialize month picker when modal is shown
+        modalElement.addEventListener('show.bs.modal', function () {
+            initializeMonthPicker();
+        });
+    }
+});
+
+// Clear all error messages
+function clearAllBusinessErrors() {
+    const fieldWrappers = [
+        'company_name_wrapper', 'website_wrapper', 'address_wrapper', 
+        'user_profile_type_wrapper', 'business_segment_wrapper', 
+        'team_size_wrapper', 'countries_operated_wrapper', 'founded_date_wrapper'
+    ];
+    
+    fieldWrappers.forEach(wrapperId => {
+        const wrapper = document.getElementById(wrapperId);
+        if (wrapper) {
+            // Remove existing error message
+            const existingError = wrapper.querySelector('.form-text');
+            if (existingError && existingError.style.color === 'var(--error-500)') {
+                existingError.remove();
+            }
+            
+            // Remove error border class
+            const input = wrapper.querySelector('input, select, textarea');
+            if (input) {
+                input.classList.remove('input-border-error');
+                input.classList.add('input-border');
+            }
+        }
+    });
+}
+
+// Show error for specific field
+function showBusinessFieldError(fieldName, errorMessage) {
+    const wrapper = document.getElementById(fieldName + '_wrapper');
+    const inputElement = document.getElementById(fieldName);
+    
+    if (!wrapper || !errorMessage) return;
+    
+    // Remove existing error if any
+    const existingError = wrapper.querySelector('.form-text');
+    if (existingError && existingError.style.color === 'var(--error-500)') {
+        existingError.remove();
+    }
+    
+    // Create and add error message
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'form-text';
+    errorDiv.style.color = 'var(--error-500)';
+    errorDiv.textContent = errorMessage;
+    wrapper.appendChild(errorDiv);
+    
+    // Add error border class to input
+    if (inputElement) {
+        inputElement.classList.remove('input-border');
+        inputElement.classList.add('input-border-error');
+    }
+}
+
+// Validate URL format
+function isValidURL(url) {
+    if (!url) return true; // URL is optional for validation
+    
+    try {
+        const urlObj = new URL(url);
+        const domain = urlObj.hostname;
+        
+        if (!domain || domain.startsWith('.') || domain.endsWith('.') || 
+            domain.includes('..') || domain.startsWith('-') || domain.endsWith('-')) {
+            return false;
+        }
+        
+        const parts = domain.split('.');
+        if (parts.length < 2) return false;
+        
+        const tld = parts[parts.length - 1].toLowerCase();
+        return /^[a-z]{2,}$/i.test(tld);
+    } catch (e) {
+        return false;
+    }
+}
+
+// Initialize month picker
+function initializeMonthPicker() {
+    const foundedDateInput = document.getElementById('founded_date');
+    if (!foundedDateInput) return;
+    
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    let currentYear = new Date().getFullYear();
+    let currentMonth = new Date().getMonth();
+    let selectedYear = null;
+    let selectedMonth = null;
+
+    // Remove existing picker if any
+    const existingPicker = foundedDateInput.parentNode.querySelector('.month-picker');
+    if (existingPicker) {
+        existingPicker.remove();
+    }
+
+    // Create month picker HTML
+    const monthPicker = document.createElement('div');
+    monthPicker.className = 'month-picker';
+    monthPicker.innerHTML = `
+        <div class="month-picker-header">
+            <button type="button" class="month-picker-nav prev-year">&lt;</button>
+            <span class="month-picker-year"></span>
+            <button type="button" class="month-picker-nav next-year">&gt;</button>
+        </div>
+        <div class="month-picker-grid"></div>
+        <div class="month-picker-footer">
+            <button type="button" class="month-picker-today">Today</button>
+            <button type="button" class="month-picker-clear">Clear</button>
+        </div>
+    `;
+
+    // Insert picker after input
+    foundedDateInput.parentNode.style.position = 'relative';
+    foundedDateInput.parentNode.appendChild(monthPicker);
+
+    function updateMonthGrid(year) {
+        const grid = monthPicker.querySelector('.month-picker-grid');
+        grid.innerHTML = '';
+        
+        months.forEach((month, index) => {
+            const button = document.createElement('button');
+            button.className = 'month-picker-month';
+            button.textContent = month;
+            
+            // Disable future months in current year
+            if (year === currentYear && index > currentMonth) {
+                button.classList.add('disabled');
+            } else if (year === selectedYear && index === selectedMonth) {
+                button.classList.add('selected');
+            }
+            
+            if (!button.classList.contains('disabled')) {
+                button.addEventListener('click', () => selectMonth(index, year));
+            }
+            
+            grid.appendChild(button);
+        });
+        
+        monthPicker.querySelector('.month-picker-year').textContent = year;
+    }
+
+    function selectMonth(month, year) {
+        selectedMonth = month;
+        selectedYear = year;
+        const formattedDate = `${months[month]} ${year}`;
+        foundedDateInput.value = formattedDate;
+        updateMonthGrid(year);
+        monthPicker.style.display = 'none';
+    }
+
+    // Event Listeners
+    foundedDateInput.addEventListener('click', (e) => {
+        e.stopPropagation();
+        monthPicker.style.display = 'block';
+        if (!selectedYear) {
+            selectedYear = currentYear;
+        }
+        updateMonthGrid(selectedYear);
+    });
+
+    monthPicker.querySelector('.prev-year').addEventListener('click', (e) => {
+        e.preventDefault();
+        selectedYear--;
+        updateMonthGrid(selectedYear);
+    });
+
+    monthPicker.querySelector('.next-year').addEventListener('click', (e) => {
+        e.preventDefault();
+        if (selectedYear < currentYear) {
+            selectedYear++;
+            updateMonthGrid(selectedYear);
+        }
+    });
+
+    monthPicker.querySelector('.month-picker-today').addEventListener('click', (e) => {
+        e.preventDefault();
+        selectMonth(currentMonth, currentYear);
+    });
+
+    monthPicker.querySelector('.month-picker-clear').addEventListener('click', (e) => {
+        e.preventDefault();
+        foundedDateInput.value = '';
+        selectedMonth = null;
+        selectedYear = null;
+        monthPicker.style.display = 'none';
+    });
+
+    // Close picker when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!monthPicker.contains(e.target) && e.target !== foundedDateInput) {
+            monthPicker.style.display = 'none';
+        }
+    });
+
+    // Set initial value if exists
+    if (foundedDateInput.value) {
+        const date = new Date(foundedDateInput.value);
+        selectedYear = date.getFullYear();
+        selectedMonth = date.getMonth();
+        foundedDateInput.value = `${months[selectedMonth]} ${selectedYear}`;
+    }
+}
+
+// Update Business Profile Function
+function updateBusinessProfile() {
+    const form = document.getElementById('businessProfileForm');
+    const submitBtn = document.getElementById('updateBusinessProfileBtn');
+    const buttonText = submitBtn.querySelector('span');
+    
+    // Clear previous errors
+    clearAllBusinessErrors();
+    
+    // Client-side validation
+    const companyName = document.getElementById('company_name').value.trim();
+    const website = document.getElementById('website').value.trim();
+    const address = document.getElementById('address').value.trim();
+    const businessSegment = document.getElementById('business_segment').value;
+    const teamSize = document.getElementById('team_size').value;
+    const countriesOperated = document.getElementById('countries_operated').value;
+    const foundedDate = document.getElementById('founded_date').value.trim();
+    
+    let hasErrors = false;
+    
+    // Validate required fields
+    if (!companyName) {
+        showBusinessFieldError('company_name', 'Company name is required.');
+        hasErrors = true;
+    }
+    
+    if (!website) {
+        showBusinessFieldError('website', 'Company website is required.');
+        hasErrors = true;
+    } else if (!isValidURL(website)) {
+        showBusinessFieldError('website', 'Please enter a valid website URL.');
+        hasErrors = true;
+    }
+    
+    if (!address) {
+        showBusinessFieldError('address', 'Company address is required.');
+        hasErrors = true;
+    }
+    
+    if (!businessSegment) {
+        showBusinessFieldError('business_segment', 'Business stage is required.');
+        hasErrors = true;
+    }
+    
+    if (!teamSize) {
+        showBusinessFieldError('team_size', 'Team size is required.');
+        hasErrors = true;
+    } else if (isNaN(teamSize) || parseInt(teamSize) <= 0) {
+        showBusinessFieldError('team_size', 'Team size must be a number greater than 0.');
+        hasErrors = true;
+    }
+    
+    if (!countriesOperated) {
+        showBusinessFieldError('countries_operated', 'Country of operation is required.');
+        hasErrors = true;
+    }
+    
+    if (!foundedDate) {
+        showBusinessFieldError('founded_date', 'Founded date is required.');
+        hasErrors = true;
+    }
+    
+    if (hasErrors) {
+        return;
+    }
+    
+    // Show loading state
+    submitBtn.disabled = true;
+    const originalText = buttonText.textContent;
+    buttonText.textContent = 'Updating...';
+    
+    // Prepare form data
+    const formData = new FormData(form);
+    
+    // Format founded date for backend (YYYY-MM-DD format)
+    if (foundedDate) {
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const [month, year] = foundedDate.split(' ');
+        const monthIndex = months.indexOf(month);
+        if (monthIndex >= 0) {
+            const formattedDate = `${year}-${(monthIndex + 1).toString().padStart(2, '0')}-01`;
+            formData.set('founded_date', formattedDate);
+        }
+    }
+    
+    // Submit form via AJAX
+    fetch(form.action, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Show success notification
+            if (typeof showNotification === 'function') {
+                showNotification(data.message || 'Business profile updated successfully!', 'success');
+            }
+            
+            // Close modal properly
+            const modalElement = document.getElementById('businessProfileModal');
+            if (modalElement) {
+                const modal = bootstrap.Modal.getInstance(modalElement) || new bootstrap.Modal(modalElement);
+                modal.hide();
+            }
+            
+            // Reload page to show updated data
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+        } else {
+            // Handle field-specific errors
+            if (data.errors && typeof data.errors === 'object') {
+                // Show errors under specific fields
+                Object.keys(data.errors).forEach(fieldName => {
+                    showBusinessFieldError(fieldName, data.errors[fieldName]);
+                });
+            } else {
+                // Show general error message
+                if (typeof showNotification === 'function') {
+                    showNotification(data.error || 'Failed to update business profile. Please try again.', 'error');
+                }
+            }
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        // Show general error notification
+        if (typeof showNotification === 'function') {
+            showNotification('An error occurred while updating profile. Please try again.', 'error');
+        }
+    })
+    .finally(() => {
+        // Reset button state
+        submitBtn.disabled = false;
+        buttonText.textContent = originalText;
+    });
+}
+
+</script>

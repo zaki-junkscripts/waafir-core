@@ -594,7 +594,7 @@ a:hover {
 /* Ensure custom upload control height matches other inputs */
 .form-control.input-border,
 .form-control.input-border-padding {
-  max-height: 46px; /* align with text inputs */
+  height: 46px; /* align with text inputs */
 }
 .select-scroll::-webkit-scrollbar { width: 6px; }
 .select-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }

@@ -309,12 +309,12 @@
                             </div>
                             <div class="mb-0 text-s font-weight-bold text-secondary-950">Business Profile</div>
                         </div>
-                        <a href="{% url 'update_business_profile' %}" class="text-l" style="text-decoration: none;">
-                            <div class="d-flex align-items-center gap-2" style="border: none; background: var(--primary-25); height: 40px; border-radius: 12px; padding: 0 16px;">
+                        <button type="button" class="btn text-l border-0" style="background: var(--primary-25); height: 40px; border-radius: 12px; padding: 0 16px;" data-bs-toggle="modal" data-bs-target="#businessProfileModal">
+                            <div class="d-flex align-items-center gap-2">
                                 <img src="{% static 'assets/images/new-icons/pencil-green.svg' %}" alt="Edit" style="width: 20px; height: 20px;">
                                 <span>Edit</span>
                             </div>
-                        </a>
+                        </button>
                     </div>
                     <hr class="my-3" style="opacity:.1">
                     
@@ -488,6 +488,7 @@
         </div>
         {% endif %}
         {% include 'components/modals/personal-profile-modal.html' %}
+        {% include 'components/modals/business-profile-modal.html' %}
         {% comment %}         
             <!-- Business Profile Information -->
             <div class="card mb-4">
