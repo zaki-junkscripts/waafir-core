@@ -1,0 +1,1135 @@
+{% load static %}
+{% load document_filters %}
+{% load custom_filters %}
+
+<!-- KYC/AML Modal -->
+<div class="modal fade" id="kycAmlModal" tabindex="-1" aria-labelledby="kycAmlModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <!-- Modal Header -->
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; background-color: var(--primary-850); border-radius: 16px;">
+                        <img src="{% static 'assets/images/new-icons/user-filled.svg' %}" alt="KYC/AML" style="width: 20px; height: 20px;">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="kycAmlModalLabel">KYC/AML Information</h5>
+                        <p class="text-s font-weight-regular text-secondary-500 mb-0 mt-1">We require this information for compliance reasons.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="modal-body select_scroll" style="padding: 0 24px; max-height: 65vh; overflow-y: auto;">
+                <hr class="my-3" style="opacity:.1">
+                
+                <form id="kycAmlForm" class="kyc-form" method="POST" action="{% url 'update_kyc' %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    
+                    <!-- Hidden fields for existing file URLs (used by kyc-form-handler.js) -->
+                    {% if kyc_profile.registration_certificate %}
+                    <input type="hidden" id="registration_certificate_url" value="{{ kyc_profile.registration_certificate }}">
+                    {% endif %}
+                    {% if kyc_profile.group_structure_file %}
+                    <input type="hidden" id="group_structure_file_url" value="{{ kyc_profile.group_structure_file }}">
+                    {% endif %}
+                    {% if kyc_profile.shareholder_file %}
+                    <input type="hidden" id="shareholder_file_url" value="{{ kyc_profile.shareholder_file }}">
+                    {% endif %}
+                    
+                    <!-- Business Registration Information -->
+                    <div class="section mb-4">
+                        <div class="headline-xxs font-weight-bold text-secondary-950 mb-2">Business Registration Information</div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                {% include 'components/form/select-input.html' with id='registration_country_id' name='registration_country_id' label='Registration Country' placeholder='Enter your registration country' options=countries value=kyc_profile.registration_country_id required=True %}
+                            </div>
+                            
+                            <div class="col-md-6">
+                                {% include 'components/form/text-input.html' with id='registration_number' name='registration_number' label='Registration Number' placeholder='Enter your registration number' value=kyc_profile.registration_number required=True %}
+                            </div>
+                            
+                            <div class="col-12">
+                                {% include 'components/form/text-input.html' with id='registration_address' name='registration_address' label='Registered Address' placeholder='Enter your registered address' value=kyc_profile.registration_address required=True icon='assets/images/new-icons/location-icon.svg' %}
+                            </div>
+
+                            <div class="col-md-4">
+                                {% include 'components/form/file-upload.html' with id='registration_certificate' name='registration_certificate' label='Registration Certificate' required=True accept='.pdf,.jpg,.jpeg,.png' existing_file_name=kyc_profile.registration_certificate %}
+                            </div>
+                            <div class="col-md-4">
+                                {% include 'components/form/file-upload.html' with id='group_structure_file' name='group_structure_file' label='Corporate Structure' required=True accept='.pdf,.jpg,.jpeg,.png' existing_file_name=kyc_profile.group_structure_file %}
+                            </div>
+                            
+                            <div class="col-md-4">
+                                {% include 'components/form/file-upload.html' with id='shareholder_file' name='shareholder_file' label='Shareholder List' required=True accept='.pdf,.doc,.docx,.xls,.xlsx' existing_file_name=kyc_profile.shareholder_file %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Shareholders Section -->
+                    <div class="section mb-4 p-3" style="background: var(--white-100); border: 1px solid var(--text-light-975); border-radius: 12px;">
+                        <div class="d-flex justify-content-between">
+                            <h6 class="text-xl font-weight-bold text-secondary-950 mb-0">Significant Shareholders (>10% ownership)</h6>
+                            {% include 'components/form/primary-add-button.html' with id='add-shareholder' label='Add Shareholder' %}
+                        </div>
+                        <div class="text-s text-secondary-500">Please add details for all shareholders who own more than 10% of the company.</div>
+                        <hr class="my-3" style="opacity:.1">
+                        
+                        <div id="shareholders-list">
+                            {% if shareholders %}
+                                {% for shareholder in shareholders %}
+                                <div class="d-flex justify-content-between align-items-center p-2 mb-2 server-shareholder-row" style="background-color: var(--text-light-200); border: 1px solid var(--text-light-975); border-radius: 12px;">
+                                    <div>
+                                        <div class="text-s font-weight-bold text-secondary-950">{{ shareholder.shareholder_name }}</div>
+                                        <div class="text-xs font-weight-medium text-secondary-500">{{ shareholder.shareholder_email }}</div>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <button type="button" class="btn btn-sm btn-link p-0 edit-shareholder" 
+                                                data-server-shareholder="true"
+                                                data-name="{{ shareholder.shareholder_name }}" 
+                                                data-email="{{ shareholder.shareholder_email }}" 
+                                                data-phone="{{ shareholder.shareholder_phone }}"
+                                                data-picture="{{ shareholder.shareholder_picture }}"
+                                                data-address="{{ shareholder.shareholder_address_proof }}">
+                                            <img src="{% static 'assets/images/new-icons/pen-icon.svg' %}" alt="Edit Shareholder" class="img-fluid">
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-link p-0 text-danger delete-shareholder">
+                                            <img src="{% static 'assets/images/new-icons/trash-icon.svg' %}" alt="Delete Shareholder" class="img-fluid">
+                                        </button>
+                                    </div>
+                                </div>
+                                <!-- Hidden inputs for existing shareholders -->
+                                <input type="hidden" name="shareholder_names[]" value="{{ shareholder.shareholder_name }}">
+                                <input type="hidden" name="shareholder_phones[]" value="{{ shareholder.shareholder_phone }}">
+                                <input type="hidden" name="shareholder_emails[]" value="{{ shareholder.shareholder_email }}">
+                                <input type="hidden" name="shareholder_pictures[]" value="{{ shareholder.shareholder_picture }}">
+                                <input type="hidden" name="shareholder_address_proofs[]" value="{{ shareholder.shareholder_address_proof }}">
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+                        
+                        <!-- Hidden inputs container for dynamic shareholders -->
+                        <div id="shareholder-hidden-inputs"></div>
+                    </div>
+                    
+                    <!-- Invoice Contact Information -->
+                    <div class="section mb-4">
+                        <div class="headline-xxs font-weight-bold text-secondary-950 mb-2">Invoice Contact Information</div>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                {% include 'components/form/text-input.html' with id='invoice_contact_name' name='invoice_contact_name' label='Contact Name' placeholder='Enter contact name' value=invoice.contact_name required=True icon='assets/images/new-icons/user-icon.svg' %}
+                            </div>
+                            
+                            <div class="col-md-4">
+                                {% include 'components/form/email-input.html' with id='invoice_contact_email' name='invoice_contact_email' label='Contact Email' placeholder='Enter contact email' value=invoice.contact_email required=True %}
+                            </div>
+                            
+                            <div class="col-md-4">
+                                {% include 'components/form/text-input.html' with id='invoice_contact_phone' name='invoice_contact_phone' label='Contact Phone' placeholder='Enter contact phone' value=invoice.contact_phone type='tel' required=True icon='assets/images/new-icons/call-icon.svg' %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Compliance Declaration -->
+                    <div class="section mb-4">
+                        {% include 'components/form/checkbox-input.html' with id='compliance_declaration' name='compliance_declaration' label='I declare that all the information provided is accurate and complete.' required=True checked=True container_classes='d-none' %}
+                    </div>
+                </form>
+                <hr class="my-3" style="opacity:.1">
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" id="updateKycAmlBtn" class="text-xl form-button d-block w-100 border-0 primary-form-button">
+                            <span style="color: var(--text-light-25);">Save Changes</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Shareholder Modal (Nested) -->
+<div class="modal fade" id="kycShareholderModal" tabindex="-1" aria-labelledby="kycShareholderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <div class="modal-header align-items-start mb-1" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center">
+                        <img src="{% static 'assets/images/new-icons/add-shareholder-icon.svg' %}" alt="Add Shareholder" class="img-fluid">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="kycShareholderModalLabel">Add Significant Shareholder</h5>
+                        <p class="mb-0 text-s font-weight-regular text-secondary-500">Please fill out the following to add shareholder.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" style="padding: 0 24px;">
+                <hr class="my-3" style="opacity:.1">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        {% include 'components/form/text-input.html' with id='modal_shareholder_name' name='modal_shareholder_name' label='Shareholder Name' placeholder='Enter shareholder name' required=True icon='assets/images/new-icons/user-icon.svg' %}
+                    </div>
+                    <div class="col-md-6">
+                        {% include 'components/form/text-input.html' with id='modal_shareholder_phone' name='modal_shareholder_phone' label='Phone Number' placeholder='Enter phone number' type='tel' required=True icon='assets/images/new-icons/call-icon.svg' %}
+                    </div>
+                    <div class="col-12">
+                        {% include 'components/form/email-input.html' with id='modal_shareholder_email' name='modal_shareholder_email' label='Email Address' placeholder='Enter shareholder email address' required=True %}
+                    </div>
+                    <div class="col-12">
+                        {% include 'components/form/file-upload.html' with id='modal_shareholder_picture' name='modal_shareholder_picture' label="Photo ID (Passport/ID Card/Driver's License)" required=True accept='image/*' %}
+                    </div>
+                    <div class="col-12 mb-1">
+                        {% include 'components/form/file-upload.html' with id='modal_shareholder_address' name='modal_shareholder_address' label='Address Verification Document' required=True accept='.pdf,.jpg,.jpeg,.png' %}
+                    </div>
+                    <hr class="my-3" style="opacity:.1">
+                </div>
+            </div>
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Close</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" id="add-shareholder-btn" class="text-xl form-button d-block w-100 border-0 primary-form-button">
+                            <span style="color: var(--text-light-25);">Add Shareholder</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Include KYC Form Handler JS (handles immediate S3 uploads) -->
+<script src="{% static 'assets/js/kyc-form-handler.js' %}"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const kycModal = document.getElementById('kycAmlModal');
+    const form = document.getElementById('kycAmlForm');
+    const submitBtn = document.getElementById('updateKycAmlBtn');
+    
+    // Shareholder modal elements
+    const shareholderModal = document.getElementById('kycShareholderModal');
+    const addBtn = document.getElementById('add-shareholder-btn');
+    const shareholdersList = document.getElementById('shareholders-list');
+    const hiddenInputsContainer = document.getElementById('shareholder-hidden-inputs');
+    
+    const modalName = document.getElementById('modal_shareholder_name');
+    const modalPhone = document.getElementById('modal_shareholder_phone');
+    const modalEmail = document.getElementById('modal_shareholder_email');
+    const modalPicture = document.getElementById('modal_shareholder_picture');
+    const modalAddress = document.getElementById('modal_shareholder_address');
+    
+    let shareholders = [];
+    let editingIndex = -1;
+    let editingServerRow = null; // Track which server shareholder row is being edited
+    
+    // Disable modal fields initially
+    if (shareholderModal && !shareholderModal.classList.contains('show')) {
+        [modalPicture, modalAddress, modalName, modalPhone, modalEmail].forEach(inp => {
+            if (inp) inp.disabled = true;
+        });
+    }
+    
+    function clearShareholderModal() {
+        if (modalName) modalName.value = '';
+        if (modalPhone) modalPhone.value = '';
+        if (modalEmail) modalEmail.value = '';
+        if (modalPicture) {
+            modalPicture.value = '';
+            delete modalPicture.dataset.fileKey;
+            
+            // Reset UI
+            const pictureLabel = document.getElementById('modal_shareholder_picture_label');
+            const picturePlus = document.getElementById('modal_shareholder_picture_plus');
+            const pictureTrash = document.getElementById('modal_shareholder_picture_trash');
+            if (pictureLabel) pictureLabel.textContent = 'Choose file to upload';
+            if (picturePlus) picturePlus.classList.remove('d-none');
+            if (pictureTrash) pictureTrash.classList.add('d-none');
+        }
+        if (modalAddress) {
+            modalAddress.value = '';
+            delete modalAddress.dataset.fileKey;
+            
+            // Reset UI
+            const addressLabel = document.getElementById('modal_shareholder_address_label');
+            const addressPlus = document.getElementById('modal_shareholder_address_plus');
+            const addressTrash = document.getElementById('modal_shareholder_address_trash');
+            if (addressLabel) addressLabel.textContent = 'Choose file to upload';
+            if (addressPlus) addressPlus.classList.remove('d-none');
+            if (addressTrash) addressTrash.classList.add('d-none');
+        }
+        editingIndex = -1;
+        editingServerRow = null;
+        
+        // Clear any validation errors
+        clearAllShareholderErrors();
+    }
+    
+    function updateShareholdersDisplay() {
+        // Clear existing dynamic shareholders
+        const dynamicShareholders = shareholdersList.querySelectorAll('.dynamic-shareholder');
+        dynamicShareholders.forEach(el => el.remove());
+        
+        if (hiddenInputsContainer) {
+            hiddenInputsContainer.innerHTML = '';
+        }
+        
+        // Add each shareholder
+        shareholders.forEach((shareholder, index) => {
+            const shareholderDiv = document.createElement('div');
+            shareholderDiv.className = 'd-flex align-items-center justify-content-between mb-2 p-2 dynamic-shareholder';
+            shareholderDiv.style.backgroundColor = 'var(--text-light-200)';
+            shareholderDiv.style.border = '1px solid var(--text-light-975)';
+          shareholderDiv.style.borderRadius = '12px';
+            shareholderDiv.innerHTML = `
+                <div>
+                    <div class="text-s font-weight-bold text-secondary-950">${shareholder.name}</div>
+                    <div class="text-xs font-weight-medium text-secondary-500">${shareholder.email}</div>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-link p-0 edit-shareholder" data-index="${index}">
+                        <img src="{% static 'assets/images/new-icons/pen-icon.svg' %}" alt="Edit" class="img-fluid">
+                    </button>
+                    <button type="button" class="btn btn-sm btn-link p-0 text-danger delete-shareholder" data-index="${index}">
+                        <img src="{% static 'assets/images/new-icons/trash-icon.svg' %}" alt="Delete" class="img-fluid">
+                    </button>
+                </div>
+            `;
+            shareholdersList.appendChild(shareholderDiv);
+            
+            // Create hidden inputs
+            hiddenInputsContainer.innerHTML += `
+                <input type="hidden" name="shareholder_names[]" value="${shareholder.name}">
+                <input type="hidden" name="shareholder_phones[]" value="${shareholder.phone}">
+                <input type="hidden" name="shareholder_emails[]" value="${shareholder.email}">
+                <input type="hidden" name="shareholder_pictures[]" value="${shareholder.pictureKey}">
+                <input type="hidden" name="shareholder_address_proofs[]" value="${shareholder.addressKey}">
+            `;
+        });
+    }
+    
+    // Handle the main "Add Shareholder" button that opens the modal
+    const openShareholderModalBtn = document.getElementById('add-shareholder');
+    if (openShareholderModalBtn) {
+        openShareholderModalBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            // Clear modal for new entry
+            editingIndex = -1;
+            clearShareholderModal();
+            
+            // Manually open the shareholder modal
+            const modalInstance = new bootstrap.Modal(shareholderModal);
+            modalInstance.show();
+        });
+    }
+    
+    // Helper function to show error below field using form-text (help_text)
+    function showFieldError(fieldId, message) {
+        const field = document.getElementById(fieldId);
+        if (!field) return;
+        
+        // Find the field container
+        const fieldContainer = field.closest('.mb-3, .col-md-6, .col-12');
+        if (!fieldContainer) return;
+        
+        // Look for existing help text element
+        let helpText = fieldContainer.querySelector('.form-text');
+        
+        if (!helpText) {
+            // Create help text element if it doesn't exist
+            helpText = document.createElement('div');
+            helpText.className = 'form-text';
+            
+            // Insert after the appropriate container
+            const fileContainer = fieldContainer.querySelector('.file-upload-container');
+            const positionRelative = fieldContainer.querySelector('.position-relative');
+            const fileDisplay = fieldContainer.querySelector('[id$="_display"]'); // file upload display element
+            
+            if (fileContainer) {
+                fileContainer.after(helpText);
+            } else if (fileDisplay) {
+                // For file upload fields, insert after the display element (the clickable button)
+                fileDisplay.after(helpText);
+            } else if (positionRelative) {
+                // Insert after position-relative container (which contains input + icon)
+                positionRelative.after(helpText);
+            } else {
+                field.after(helpText);
+            }
+        }
+        
+        // Set error message and styling
+        helpText.textContent = message;
+        helpText.style.color = 'var(--error-500)';
+        helpText.style.display = 'block';
+        helpText.style.marginTop = '0.25rem';
+        helpText.style.fontSize = '0.875em';
+        
+        // Add red border to field (without error icon)
+        // For file upload fields, apply border to the display element instead of the hidden input
+        const fileDisplay = fieldContainer.querySelector('[id$="_display"]');
+        if (fileDisplay) {
+            fileDisplay.style.borderColor = 'var(--error-500)';
+        } else {
+            field.style.borderColor = 'var(--error-500)';
+        }
+    }
+    
+    // Helper function to clear field error
+    function clearFieldError(fieldId) {
+        const field = document.getElementById(fieldId);
+        if (!field) return;
+        
+        // Find the field container
+        const fieldContainer = field.closest('.mb-3, .col-md-6, .col-12');
+        if (!fieldContainer) return;
+        
+        // Find and remove help text
+        const helpText = fieldContainer.querySelector('.form-text');
+        if (helpText) {
+            helpText.remove();
+        }
+        
+        // Remove red border from the correct element
+        const fileDisplay = fieldContainer.querySelector('[id$="_display"]');
+        if (fileDisplay) {
+            fileDisplay.style.borderColor = '';
+        } else {
+            field.style.borderColor = '';
+        }
+    }
+    
+    // Helper function to clear all shareholder modal errors
+    function clearAllShareholderErrors() {
+        clearFieldError('modal_shareholder_name');
+        clearFieldError('modal_shareholder_phone');
+        clearFieldError('modal_shareholder_email');
+        clearFieldError('modal_shareholder_picture');
+        clearFieldError('modal_shareholder_address');
+    }
+    
+    // Helper function to show field error for main KYC modal
+    function showKycFieldError(fieldId, message) {
+        const field = document.getElementById(fieldId);
+        if (!field) return;
+        
+        // Find the field container
+        const fieldContainer = field.closest('.mb-3, .col-md-6, .col-md-4, .col-12');
+        if (!fieldContainer) return;
+        
+        // Look for existing help text element
+        let helpText = fieldContainer.querySelector('.form-text');
+        
+        if (!helpText) {
+            // Create help text element if it doesn't exist
+            helpText = document.createElement('div');
+            helpText.className = 'form-text';
+            
+            // Insert after the appropriate container
+            const fileContainer = fieldContainer.querySelector('.file-upload-container');
+            const positionRelative = fieldContainer.querySelector('.position-relative');
+            const fileDisplay = fieldContainer.querySelector('[id$="_display"]'); // file upload display element
+            
+            if (fileContainer) {
+                fileContainer.after(helpText);
+            } else if (fileDisplay) {
+                // For file upload fields, insert after the display element (the clickable button)
+                fileDisplay.after(helpText);
+            } else if (positionRelative) {
+                // Insert after position-relative container (which contains input + icon)
+                positionRelative.after(helpText);
+            } else {
+                field.after(helpText);
+            }
+        }
+        
+        // Set error message and styling
+        helpText.textContent = message;
+        helpText.style.color = 'var(--error-500)';
+        helpText.style.display = 'block';
+        helpText.style.marginTop = '0.25rem';
+        helpText.style.fontSize = '0.875em';
+        
+        // Add red border to field (without error icon)
+        // For file upload fields, apply border to the display element instead of the hidden input
+        const fileDisplay = fieldContainer.querySelector('[id$="_display"]');
+        if (fileDisplay) {
+            fileDisplay.style.borderColor = 'var(--error-500)';
+        } else {
+            field.style.borderColor = 'var(--error-500)';
+        }
+    }
+    
+    // Helper function to clear field error for main KYC modal
+    function clearKycFieldError(fieldId) {
+        const field = document.getElementById(fieldId);
+        if (!field) return;
+        
+        // Find the field container
+        const fieldContainer = field.closest('.mb-3, .col-md-6, .col-md-4, .col-12');
+        if (!fieldContainer) return;
+        
+        // Find and remove help text
+        const helpText = fieldContainer.querySelector('.form-text');
+        if (helpText) {
+            helpText.remove();
+        }
+        
+        // Remove red border from the correct element
+        const fileDisplay = fieldContainer.querySelector('[id$="_display"]');
+        if (fileDisplay) {
+            fileDisplay.style.borderColor = '';
+        } else {
+            field.style.borderColor = '';
+        }
+    }
+    
+    // Phone number validation function
+    function validatePhoneNumber(phone) {
+        // Remove all non-digit characters except + at the beginning
+        const cleanPhone = phone.replace(/[^\d+]/g, '');
+        // Check if it's a valid phone number (10-15 digits, optionally starting with +)
+        return /^[\+]?[0-9]{10,15}$/.test(cleanPhone);
+    }
+    
+    // Add shareholder button (inside the modal)
+    if (addBtn) {
+        addBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            // Clear previous errors
+            clearAllShareholderErrors();
+            
+            const name = modalName?.value?.trim() || '';
+            const phone = modalPhone?.value?.trim() || '';
+            const email = modalEmail?.value?.trim() || '';
+            const pictureKey = modalPicture?.dataset?.fileKey || '';
+            const addressKey = modalAddress?.dataset?.fileKey || '';
+            
+            let hasErrors = false;
+            
+            // Validate name
+            if (!name) {
+                showFieldError('modal_shareholder_name', 'Shareholder name is required');
+                hasErrors = true;
+            }
+            
+            // Validate phone
+            if (!phone) {
+                showFieldError('modal_shareholder_phone', 'Phone number is required');
+                hasErrors = true;
+            } else {
+                // Phone validation (at least 10 digits)
+                const digitsCount = (phone.match(/\d/g) || []).length;
+                if (digitsCount < 10) {
+                    showFieldError('modal_shareholder_phone', 'Phone number must contain at least 10 digits');
+                    hasErrors = true;
+                }
+            }
+            
+            // Validate email
+            if (!email) {
+                showFieldError('modal_shareholder_email', 'Email address is required');
+                hasErrors = true;
+            } else {
+                // Email format validation
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (!emailRegex.test(email)) {
+                    showFieldError('modal_shareholder_email', 'Please enter a valid email address');
+                    hasErrors = true;
+                }
+            }
+            
+            // Validate photo ID
+            if (!pictureKey) {
+                showFieldError('modal_shareholder_picture', 'Photo ID is required');
+                hasErrors = true;
+            }
+            
+            // Validate address proof
+            if (!addressKey) {
+                showFieldError('modal_shareholder_address', 'Address verification document is required');
+                hasErrors = true;
+            }
+            
+            if (hasErrors) {
+                return;
+            }
+            
+            const shareholder = { name, phone, email, pictureKey, addressKey };
+            
+            if (editingIndex >= 0) {
+                // Editing an existing dynamic shareholder
+                shareholders[editingIndex] = shareholder;
+                updateShareholdersDisplay();
+            } else if (editingIndex === -2 && editingServerRow) {
+                // Editing a server-rendered shareholder - update the row and hidden inputs
+                // Update the display row
+                const nameDiv = editingServerRow.querySelector('.text-s.font-weight-bold');
+                const emailDiv = editingServerRow.querySelector('.text-xs.font-weight-medium');
+                if (nameDiv) nameDiv.textContent = name;
+                if (emailDiv) emailDiv.textContent = email;
+                
+                // Update the data attributes on the edit button
+                const editButton = editingServerRow.querySelector('.edit-shareholder');
+                if (editButton) {
+                    editButton.dataset.name = name;
+                    editButton.dataset.email = email;
+                    editButton.dataset.phone = phone;
+                    editButton.dataset.picture = pictureKey;
+                    editButton.dataset.address = addressKey;
+                }
+                
+                // Update the hidden inputs that follow this row
+                let next = editingServerRow.nextElementSibling;
+                let updated = 0;
+                const values = [name, phone, email, pictureKey, addressKey];
+                
+                while (next && next.tagName === 'INPUT' && next.type === 'hidden' && updated < 5) {
+                    next.value = values[updated];
+                    next = next.nextElementSibling;
+                    updated++;
+                }
+            } else {
+                // Adding new shareholder
+                shareholders.push(shareholder);
+                updateShareholdersDisplay();
+            }
+            
+            // Disable modal inputs
+            [modalPicture, modalAddress, modalName, modalPhone, modalEmail].forEach(inp => {
+                if (inp) inp.disabled = true;
+            });
+            
+            // Close modal
+            const modalInstance = bootstrap.Modal.getInstance(shareholderModal);
+            if (modalInstance) modalInstance.hide();
+        });
+    }
+    
+    // Edit and delete shareholders
+    if (shareholdersList) {
+        shareholdersList.addEventListener('click', function(e) {
+            const editBtn = e.target.closest('.edit-shareholder');
+            const deleteBtn = e.target.closest('.delete-shareholder');
+            
+            if (editBtn) {
+                const isServerShareholder = editBtn.dataset.serverShareholder === 'true';
+                
+                if (isServerShareholder) {
+                    // Edit server-rendered shareholder
+                    const name = editBtn.dataset.name || '';
+                    const email = editBtn.dataset.email || '';
+                    const phone = editBtn.dataset.phone || '';
+                    const picture = editBtn.dataset.picture || '';
+                    const address = editBtn.dataset.address || '';
+                    
+                    modalName.value = name;
+                    modalPhone.value = phone;
+                    modalEmail.value = email;
+                    
+                    // Set file keys and update UI to show existing files
+                    if (modalPicture && picture) {
+                        modalPicture.dataset.fileKey = picture;
+                        // Update UI to show file is uploaded
+                        const pictureLabel = document.getElementById('modal_shareholder_picture_label');
+                        const picturePlus = document.getElementById('modal_shareholder_picture_plus');
+                        const pictureTrash = document.getElementById('modal_shareholder_picture_trash');
+                        if (pictureLabel) {
+                            const fileName = picture.split('/').pop() || 'Uploaded file';
+                            pictureLabel.textContent = fileName;
+                        }
+                        if (picturePlus) picturePlus.classList.add('d-none');
+                        if (pictureTrash) pictureTrash.classList.remove('d-none');
+                    }
+                    
+                    if (modalAddress && address) {
+                        modalAddress.dataset.fileKey = address;
+                        // Update UI to show file is uploaded
+                        const addressLabel = document.getElementById('modal_shareholder_address_label');
+                        const addressPlus = document.getElementById('modal_shareholder_address_plus');
+                        const addressTrash = document.getElementById('modal_shareholder_address_trash');
+                        if (addressLabel) {
+                            const fileName = address.split('/').pop() || 'Uploaded file';
+                            addressLabel.textContent = fileName;
+                        }
+                        if (addressPlus) addressPlus.classList.add('d-none');
+                        if (addressTrash) addressTrash.classList.remove('d-none');
+                    }
+                    
+                    editingIndex = -2; // Special flag for server shareholder
+                    editingServerRow = editBtn.closest('.server-shareholder-row'); // Store reference to the row
+                    
+                    // Clear all errors before opening modal
+                    clearAllShareholderErrors();
+                    
+                    const modalInstance = new bootstrap.Modal(shareholderModal);
+                    modalInstance.show();
+                } else {
+                    // Edit dynamic shareholder
+                    const index = parseInt(editBtn.dataset.index);
+                    if (!isNaN(index) && index >= 0 && index < shareholders.length) {
+                        const shareholder = shareholders[index];
+                        modalName.value = shareholder.name;
+                        modalPhone.value = shareholder.phone;
+                        modalEmail.value = shareholder.email;
+                        
+                        // Set file keys and update UI to show existing files
+                        if (modalPicture && shareholder.pictureKey) {
+                            modalPicture.dataset.fileKey = shareholder.pictureKey;
+                            const pictureLabel = document.getElementById('modal_shareholder_picture_label');
+                            const picturePlus = document.getElementById('modal_shareholder_picture_plus');
+                            const pictureTrash = document.getElementById('modal_shareholder_picture_trash');
+                            if (pictureLabel) {
+                                const fileName = shareholder.pictureKey.split('/').pop() || 'Uploaded file';
+                                pictureLabel.textContent = fileName;
+                            }
+                            if (picturePlus) picturePlus.classList.add('d-none');
+                            if (pictureTrash) pictureTrash.classList.remove('d-none');
+                        }
+                        
+                        if (modalAddress && shareholder.addressKey) {
+                            modalAddress.dataset.fileKey = shareholder.addressKey;
+                            const addressLabel = document.getElementById('modal_shareholder_address_label');
+                            const addressPlus = document.getElementById('modal_shareholder_address_plus');
+                            const addressTrash = document.getElementById('modal_shareholder_address_trash');
+                            if (addressLabel) {
+                                const fileName = shareholder.addressKey.split('/').pop() || 'Uploaded file';
+                                addressLabel.textContent = fileName;
+                            }
+                            if (addressPlus) addressPlus.classList.add('d-none');
+                            if (addressTrash) addressTrash.classList.remove('d-none');
+                        }
+                        
+                        editingIndex = index;
+                        
+                        // Clear all errors before opening modal
+                        clearAllShareholderErrors();
+                        
+                        const modalInstance = new bootstrap.Modal(shareholderModal);
+                        modalInstance.show();
+                    }
+                }
+            }
+            
+            if (deleteBtn) {
+                const index = parseInt(deleteBtn.dataset.index);
+                if (!isNaN(index) && index >= 0) {
+                    // Delete dynamic shareholder
+                    shareholders.splice(index, 1);
+                    updateShareholdersDisplay();
+                } else {
+                    // Delete server-rendered shareholder - find parent container
+                    const row = deleteBtn.closest('.d-flex.justify-content-between');
+                    if (row) {
+                        console.log('Deleting server shareholder row:', row);
+                        // Remove the row and its 5 following hidden inputs
+                        let next = row.nextElementSibling;
+                        let removed = 0;
+                        while (next && next.tagName === 'INPUT' && next.type === 'hidden' && removed < 5) {
+                            console.log('Removing hidden input:', next.name, next.value);
+                            const toRemove = next;
+                            next = next.nextElementSibling;
+                            toRemove.remove();
+                            removed++;
+                        }
+                        row.remove();
+                        console.log('Server shareholder deleted');
+                    }
+                }
+            }
+        });
+    }
+    
+    // Add input listeners to clear errors on change
+    if (modalName) {
+        modalName.addEventListener('input', function() {
+            clearFieldError('modal_shareholder_name');
+        });
+    }
+    if (modalPhone) {
+        modalPhone.addEventListener('input', function() {
+            clearFieldError('modal_shareholder_phone');
+        });
+    }
+    if (modalEmail) {
+        modalEmail.addEventListener('input', function() {
+            clearFieldError('modal_shareholder_email');
+        });
+    }
+    if (modalPicture) {
+        modalPicture.addEventListener('change', function() {
+            clearFieldError('modal_shareholder_picture');
+        });
+    }
+    if (modalAddress) {
+        modalAddress.addEventListener('change', function() {
+            clearFieldError('modal_shareholder_address');
+        });
+    }
+    
+    // Enable/disable modal fields
+    if (shareholderModal) {
+        shareholderModal.addEventListener('show.bs.modal', function(e) {
+            // Clear all errors when modal is opened
+            clearAllShareholderErrors();
+            
+            [modalPicture, modalAddress, modalName, modalPhone, modalEmail].forEach(inp => {
+                if (inp) inp.disabled = false;
+            });
+            if (editingIndex === -1) {
+                clearShareholderModal();
+            }
+            
+            // Prevent parent modal from closing and manage z-index
+            e.stopPropagation();
+            
+            // Ensure proper z-index layering
+            if (kycModal) {
+                kycModal.style.zIndex = '1040';
+                shareholderModal.style.zIndex = '1055';
+            }
+        });
+        
+        // Add backdrop when shareholder modal is shown
+        shareholderModal.addEventListener('shown.bs.modal', function(e) {
+            console.log('Shareholder modal shown - adding nested backdrop');
+            
+            // Remove any existing nested backdrops first
+            document.querySelectorAll('.modal-backdrop[data-nested-backdrop="true"]').forEach(b => b.remove());
+            
+            // Create a second backdrop for the nested modal
+            const nestedBackdrop = document.createElement('div');
+            nestedBackdrop.className = 'modal-backdrop fade show';
+            nestedBackdrop.style.zIndex = '1050'; // Between main modal and shareholder modal
+            nestedBackdrop.setAttribute('data-nested-backdrop', 'true');
+            document.body.appendChild(nestedBackdrop);
+            
+            console.log('Nested backdrop added:', nestedBackdrop);
+        });
+        
+        shareholderModal.addEventListener('hidden.bs.modal', function(e) {
+            editingIndex = -1;
+            editingServerRow = null;
+            [modalPicture, modalAddress, modalName, modalPhone, modalEmail].forEach(inp => {
+                if (inp) inp.disabled = true;
+            });
+            
+            // Prevent parent modal from being affected
+            e.stopPropagation();
+            
+            // Remove nested backdrop
+            const nestedBackdrop = document.querySelector('.modal-backdrop[data-nested-backdrop="true"]');
+            if (nestedBackdrop) {
+                nestedBackdrop.remove();
+            }
+            
+            // Restore main modal z-index and ensure it's accessible
+            if (kycModal) {
+                kycModal.style.zIndex = '1055'; // Restore normal z-index
+                
+                // Ensure parent modal stays visible and accessible
+                if (!kycModal.classList.contains('show')) {
+                    kycModal.classList.add('show');
+                    kycModal.style.display = 'block';
+                    document.body.classList.add('modal-open');
+                    
+                    // Ensure there's a backdrop for the parent modal
+                    const mainBackdrop = document.querySelector('.modal-backdrop:not([data-nested-backdrop])');
+                    if (!mainBackdrop) {
+                        const backdrop = document.createElement('div');
+                        backdrop.className = 'modal-backdrop fade show';
+                        document.body.appendChild(backdrop);
+                    }
+                }
+                
+                // Re-enable main modal close button
+                const mainCloseBtn = kycModal.querySelector('.btn-close');
+                if (mainCloseBtn) {
+                    mainCloseBtn.disabled = false;
+                    mainCloseBtn.style.pointerEvents = 'auto';
+                }
+            }
+        });
+    }
+    
+    // Ensure main modal close buttons always work
+    if (kycModal) {
+        // Handle header close button
+        const mainCloseBtn = kycModal.querySelector('.btn-close');
+        if (mainCloseBtn) {
+            mainCloseBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const modalInstance = bootstrap.Modal.getInstance(kycModal);
+                if (modalInstance) {
+                    modalInstance.hide();
+                }
+            });
+        }
+        
+        // Handle Cancel button in footer
+        const cancelBtn = kycModal.querySelector('.btn-outline-secondary[data-bs-dismiss="modal"]');
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const modalInstance = bootstrap.Modal.getInstance(kycModal);
+                if (modalInstance) {
+                    modalInstance.hide();
+                }
+            });
+        }
+        
+        // Clean up modal on hide
+        kycModal.addEventListener('hidden.bs.modal', function() {
+            const backdrops = document.querySelectorAll('.modal-backdrop');
+            backdrops.forEach(backdrop => backdrop.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+        });
+    }
+    
+    // Form submission handler
+    if (submitBtn && form) {
+        submitBtn.addEventListener('click', async function(e) {
+            e.preventDefault();
+            
+            submitBtn.disabled = true;
+            const buttonText = submitBtn.querySelector('span');
+            const originalText = buttonText.textContent;
+            buttonText.textContent = 'Saving...';
+            
+            try {
+                // Clear all previous error messages
+                form.querySelectorAll('.form-text').forEach(err => {
+                    if (err.style.color === 'var(--error-500)') {
+                        err.remove();
+                    }
+                });
+                
+                // Clear all previous errors
+                const allFieldIds = [
+                    'registration_country_id',
+                    'registration_number', 
+                    'registration_address',
+                    'invoice_contact_name',
+                    'invoice_contact_email',
+                    'invoice_contact_phone',
+                    'compliance_declaration',
+                    'registration_certificate',
+                    'group_structure_file',
+                    'shareholder_file'
+                ];
+                allFieldIds.forEach(fieldId => clearKycFieldError(fieldId));
+                
+                // Validate required fields
+                let hasErrors = false;
+                
+                // Registration country
+                const registrationCountry = document.getElementById('registration_country_id');
+                if (!registrationCountry || !registrationCountry.value.trim()) {
+                    showKycFieldError('registration_country_id', 'Registration country is required');
+                    hasErrors = true;
+                }
+                
+                // Registration number
+                const registrationNumber = document.getElementById('registration_number');
+                if (!registrationNumber || !registrationNumber.value.trim()) {
+                    showKycFieldError('registration_number', 'Registration number is required');
+                    hasErrors = true;
+                }
+                
+                // Registration address
+                const registrationAddress = document.getElementById('registration_address');
+                if (!registrationAddress || !registrationAddress.value.trim()) {
+                    showKycFieldError('registration_address', 'Registration address is required');
+                    hasErrors = true;
+                }
+                
+                // Invoice contact name
+                const invoiceContactName = document.getElementById('invoice_contact_name');
+                if (!invoiceContactName || !invoiceContactName.value.trim()) {
+                    showKycFieldError('invoice_contact_name', 'Contact name is required');
+                    hasErrors = true;
+                }
+                
+                // Invoice contact email
+                const invoiceContactEmail = document.getElementById('invoice_contact_email');
+                if (!invoiceContactEmail || !invoiceContactEmail.value.trim()) {
+                    showKycFieldError('invoice_contact_email', 'Contact email is required');
+                    hasErrors = true;
+                } else {
+                    // Email format validation
+                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                    if (!emailRegex.test(invoiceContactEmail.value.trim())) {
+                        showKycFieldError('invoice_contact_email', 'Please enter a valid email address');
+                        hasErrors = true;
+                    }
+                }
+                
+                // Invoice contact phone
+                const invoiceContactPhone = document.getElementById('invoice_contact_phone');
+                if (!invoiceContactPhone || !invoiceContactPhone.value.trim()) {
+                    showKycFieldError('invoice_contact_phone', 'Contact phone is required');
+                    hasErrors = true;
+                } else if (!validatePhoneNumber(invoiceContactPhone.value.trim())) {
+                    showKycFieldError('invoice_contact_phone', 'Please enter a valid phone number (10-15 digits)');
+                    hasErrors = true;
+                }
+                
+                // Compliance declaration
+                const complianceDeclaration = document.getElementById('compliance_declaration');
+                if (!complianceDeclaration || !complianceDeclaration.checked) {
+                    showKycFieldError('compliance_declaration', 'You must agree to the compliance declaration');
+                    hasErrors = true;
+                }
+                
+                // File uploads validation
+                const registrationCert = document.getElementById('registration_certificate');
+                if (!registrationCert || !registrationCert.dataset.fileKey) {
+                    showKycFieldError('registration_certificate', 'Registration certificate is required');
+                    hasErrors = true;
+                }
+                
+                const groupStructure = document.getElementById('group_structure_file');
+                if (!groupStructure || !groupStructure.dataset.fileKey) {
+                    showKycFieldError('group_structure_file', 'Corporate structure file is required');
+                    hasErrors = true;
+                }
+                
+                const shareholderFile = document.getElementById('shareholder_file');
+                if (!shareholderFile || !shareholderFile.dataset.fileKey) {
+                    showKycFieldError('shareholder_file', 'Shareholder list file is required');
+                    hasErrors = true;
+                }
+                
+                if (hasErrors) {
+                    return;
+                }
+                
+                // Create FormData and replace file inputs with S3 keys
+                const formData = new FormData(form);
+                
+                // Replace file fields with their S3 keys (uploaded via kyc-form-handler.js)
+                const fileFields = ['registration_certificate', 'group_structure_file', 'shareholder_file'];
+                fileFields.forEach(fieldName => {
+                    const input = document.getElementById(fieldName);
+                    if (input && input.dataset.fileKey) {
+                        formData.delete(fieldName);
+                        formData.append(fieldName, input.dataset.fileKey);
+                    }
+                });
+                
+                console.log('Submitting KYC form via AJAX...');
+                
+                // Submit via AJAX
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: formData
+                });
+                
+                const data = await response.json();
+                console.log('KYC Response:', data);
+                
+                if (data.success) {
+                    if (typeof showNotification === 'function') {
+                        showNotification(data.message || 'KYC/AML information updated successfully!', 'success');
+                    }
+                    
+                    // Close modal
+                    const modalInstance = bootstrap.Modal.getInstance(kycModal);
+                    if (modalInstance) modalInstance.hide();
+                    
+                    // Reload page
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                } else {
+                    // Show backend errors
+                    if (data.errors && typeof data.errors === 'object') {
+                        Object.keys(data.errors).forEach(fieldName => {
+                            const field = document.getElementById(fieldName);
+                            const wrapper = field ? (field.closest('.col-md-6') || field.closest('.col-md-4') || field.closest('.col-12')) : null;
+                            if (wrapper) {
+                                const errDiv = document.createElement('div');
+                                errDiv.className = 'form-text';
+                                errDiv.style.color = 'var(--error-500)';
+                                errDiv.textContent = data.errors[fieldName];
+                                wrapper.appendChild(errDiv);
+                            }
+                        });
+                    }
+                    
+                    if (typeof showNotification === 'function') {
+                        showNotification(data.error || 'Failed to update KYC/AML information', 'error');
+                    }
+                }
+            } catch (error) {
+                console.error('KYC Update Error:', error);
+                if (typeof showNotification === 'function') {
+                    showNotification('An error occurred. Please try again.', 'error');
+                }
+            } finally {
+                submitBtn.disabled = false;
+                buttonText.textContent = originalText;
+            }
+        });
+    }
+    
+    // Add input listeners to clear errors on change for main KYC modal
+    const kycInputFields = [
+        'registration_country_id',
+        'registration_number',
+        'registration_address', 
+        'invoice_contact_name',
+        'invoice_contact_email',
+        'invoice_contact_phone',
+        'registration_certificate',
+        'group_structure_file',
+        'shareholder_file'
+    ];
+    
+    kycInputFields.forEach(fieldId => {
+        const field = document.getElementById(fieldId);
+        if (field) {
+            if (field.type === 'file') {
+                field.addEventListener('change', function() {
+                    clearKycFieldError(fieldId);
+                });
+            } else {
+                field.addEventListener('input', function() {
+                    clearKycFieldError(fieldId);
+                });
+            }
+        }
+    });
+    
+    // Compliance declaration checkbox
+    const complianceDeclaration = document.getElementById('compliance_declaration');
+    if (complianceDeclaration) {
+        complianceDeclaration.addEventListener('change', function() {
+            clearKycFieldError('compliance_declaration');
+        });
+    }
+});
+</script>
+

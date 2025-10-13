@@ -46,7 +46,7 @@ def replace(value, arg):
     """Replace all occurrences of the first part with the second part"""
     if not value:
         return value
-    
+
     try:
         # Parse the argument as "old:new"
         if ':' in arg:
@@ -56,3 +56,10 @@ def replace(value, arg):
             return value
     except (ValueError, AttributeError):
         return value 
+
+
+@register.filter
+def underscore_to_space(value):
+    if not value:
+        return ""
+    return value.replace("_", " ").title()
