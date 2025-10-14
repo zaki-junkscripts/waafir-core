@@ -1230,12 +1230,11 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const permissionsHtml = `
             <div class="mb-4">
-                <h6 class="mb-3 fw-semibold">
-                    <i class="bi bi-file-earmark-lock me-2 text-primary"></i>
+                <h6 class="text-s font-weight-semibold">
                     Custom Document Permissions
                 </h6>
-                <p class="text-muted mb-4">Documents with custom permissions that override the default transaction settings.</p>
-                
+                <p class="text-s text-secondary-500">Documents with custom permissions that override the default transaction settings.</p>
+                            
                 <div class="list-group">
                     ${customPermissions.map(doc => {
                         const permissions = doc.permissions || {};
@@ -1246,41 +1245,44 @@ document.addEventListener('DOMContentLoaded', function() {
                         const inheritanceSource = permissionData.inherited_from_name || 'Transaction Default';
                         
                         return `
-                            <div class="list-group-item">
-                                <div class="d-flex align-items-start">
-                                    <div class="me-3">
-                                        <i class="bi ${doc.is_folder ? 'bi-folder-fill' : 'bi-file-earmark-text'} fs-4 text-primary"></i>
+                            <div class="list-group-item" style="background-color: var(--text-light-200);">
+                                <div class="user-info-column">
+                                    <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                        ${doc.is_folder ? `
+                                        <img src="{% static 'assets/images/new-icons/files-icons/folder.svg' %}" alt="Document Name" class="avatar-img">
+                                        ` : `
+                                        <img src="{% static 'assets/images/new-icons/files-icons/file-pdf.svg' %}" alt="Document Name" class="avatar-img">
+                                        `}
                                     </div>
-                                    <div class="flex-grow-1">
-                                        <div class="d-flex align-items-center justify-content-between mb-2">
-                                            <h6 class="mb-0 fw-medium">${doc.name}</h6>
-                                            <span class="badge ${isCustomOverride ? 'bg-warning text-dark' : 'bg-info'} small">
-                                                ${isCustomOverride ? 'Custom Override' : `Inherited from ${inheritanceType === 'folder' ? 'Folder' : 'Transaction'}`}
-                                            </span>
-                                        </div>
-                                        
-                                        <div class="mb-2">
-                                            <small class="text-muted">
-                                                ${isCustomOverride ? 'Custom permissions set specifically for this document' : `Permissions inherited from: ${inheritanceSource}`}
-                                            </small>
-                                        </div>
-                                        
-                                                                <div class="d-flex align-items-center gap-4 mb-2">
-                            <div class="d-flex align-items-center">
-                                <span class="small me-3" style="min-width: 80px;">Download:</span>
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input document-permission-toggle" 
-                                           type="checkbox" 
-                                           id="download_${doc.id}" 
-                                           data-doc-id="${doc.id}"
-                                           data-permission="can_download"
-                                           ${permissionData.can_download ? 'checked' : ''}>
-                                    <label class="form-check-label small text-muted" for="download_${doc.id}">
-                                        ${permissionData.can_download ? 'Allowed' : 'Denied'}
-                                    </label>
+                                    <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                        <div class="user-name" style="color: var(--text-950);">${doc.name}</div>
+                                        <div class="text-xs" style="color: var(--text-500);">${isCustomOverride ? 'Custom permissions set specifically for this document' : `Permissions inherited from: ${inheritanceSource}`}</div>
+                                    </div>
+                                    <div class="mt-1">
+                                        <span class="d-inline-flex text-s p-3 ${isCustomOverride ? 'status-active' : 'bg-info'}" style="border-radius: 12px;">
+                                            ${isCustomOverride ? 'Custom Override' : `Inherited from ${inheritanceType === 'folder' ? 'Folder' : 'Transaction'}`}
+                                        </span>
+                                    </div>
                                 </div>
-                            </div>
-                        </div>
+                                <hr></hr>
+                                <div class="d-flex align-items-start">
+                                        
+                                <div class="d-flex align-items-center gap-4 mb-2">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <span class="text-s font-weight-semibold">Download:</span>
+                                        <div class="form-check mb-0 form-switch">
+                                            <input class="mb-0 form-check-input document-permission-toggle" 
+                                                type="checkbox" 
+                                                id="download_${doc.id}" 
+                                                data-doc-id="${doc.id}"
+                                                data-permission="can_download"
+                                                ${permissionData.can_download ? 'checked' : ''}>
+                                            <label class="mb-0 form-check-label text-xs text-secondary-500" for="download_${doc.id}">
+                                                ${permissionData.can_download ? 'Allowed' : 'Denied'}
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
                         
                         ${doc.is_folder ? `
                             <div class="alert alert-info py-2 mb-0">
@@ -1297,13 +1299,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     }).join('')}
                 </div>
             </div>
-            
             <div class="alert alert-info border-0">
                 <div class="d-flex">
-                    <i class="bi bi-lightbulb-fill me-3 mt-1 text-info"></i>
+                    <i class="bi bi-info-circle-fill me-2 text-info"></i>
                     <div>
-                        <strong>About Custom Permissions:</strong>
-                        <ul class="mb-0 mt-2 small">
+                        <strong class="text-s font-weight-semibold">About Custom Permissions:</strong>
+                        <ul class="mb-0 mt-2 small text-s">
                             <li><strong>Custom Override:</strong> Specific permissions set for individual documents</li>
                             <li><strong>Folder Inheritance:</strong> Permissions inherited from parent folders</li>
                             <li><strong>Transaction Default:</strong> Default permissions for the entire transaction</li>
