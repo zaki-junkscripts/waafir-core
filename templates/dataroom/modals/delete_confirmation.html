@@ -18,9 +18,12 @@
             <div class="modal-body" style="padding: 0 24px">
                 <hr class="my-3" style="opacity:.1">
                 <div class="text-l text-secondary-500 my-3">
-                    Please confirm you wish to archive this item. This action will remove the item from the Active view and prevent access to it. You can access and reactivate archived items at any time by selecting the "Archived" tab.
+                    Please confirm you wish to archive this item. <br>This action will remove the item from the Active view and prevent access to it. You can access and reactivate archived items at any time by selecting the "Archived" tab.
                 </div>
-                
+                <div class="d-flex align-items-center p-2 gap-2 mb-3" style="border-radius: 12px; background-color: var(--secondary-25);">
+                    <img src="{% static 'assets/images/new-icons/info-circle.svg' %}" alt="icon">
+                    <div class="text-s font-weight-regular text-secondary-950">Archived items will also be archived within their corresponding transactions.</div>
+                </div>
                 <input type="hidden" id="delete-item-id">
                 <hr class="my-3" style="opacity:.1">
             </div>
