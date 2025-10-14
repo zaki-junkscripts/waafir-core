@@ -93,8 +93,7 @@
                             </td>
                             <td class="table-cell actions-cell">
                                 <div class="action-buttons">
-                                    <!-- Permissions button temporarily disabled - modal not implemented yet -->
-                                    <!-- <button class="action-btn permissions-btn" 
+                                    <button class="action-btn permissions-btn" 
                                             data-bs-toggle="modal" 
                                             data-bs-target="#managePermissionsModal"
                                             data-access-id="{{ investor_data.access.id }}"
@@ -106,7 +105,7 @@
                                             data-can-edit="{{ investor_data.can_edit|yesno:'true,false' }}"
                                             title="Manage permissions for {{ investor_data.user.get_full_name }}">
                                         <img src="{% static 'assets/images/new-icons/shield.svg' %}" alt="permissions" class="action-icon">
-                                    </button> -->
+                                    </button>
                                     {% if transaction.status == 'ACTIVE' and transaction.owner == request.user %}
                                     <button class="action-btn revoke-btn"
                                             data-bs-toggle="modal" 
@@ -818,6 +817,9 @@
 <!-- Include Revoke Access Modal -->
 {% include 'transactions/modals/revoke_access_modal.html' %}
 
+<!-- Include Manage Permissions Modal -->
+{% include 'transactions/modals/manage_permissions_modal.html' %}
+
 <script>
 // Investor management functionality
 let searchTimeout;
@@ -1048,5 +1050,12 @@ function openInviteInvestorModal(transactionId) {
     modal.show();
 }
 
+// Initialize Permission Manager for investor management
+if (typeof PermissionManager !== 'undefined') {
+    window.permissionManager = new PermissionManager('{{ transaction.id }}');
+    console.log('Permission Manager initialized for investor management');
+} else {
+    console.warn('PermissionManager not available - permission modal may not work properly');
+}
 
 </script>

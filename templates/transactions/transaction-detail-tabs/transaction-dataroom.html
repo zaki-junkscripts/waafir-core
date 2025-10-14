@@ -3,11 +3,13 @@
 {% block extra_js %}
 <!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Permission Management JS -->
+<script src="{% static 'js/permission-management.js' %}"></script>
 
 {% endblock %}
 
 <!-- Transaction Documents Section -->
-<div class="container-fluid p-0" data-current-folder-id="{% if current_folder %}{{ current_folder.id }}{% endif %}">
+<div class="container-fluid p-0" data-current-folder-id="{% if current_folder %}{{ current_folder.id }}{% endif %}" data-transaction-id="{{ transaction.id }}">
     <!-- Main Content Area with Quick Access and File List -->
     <div class="row g-3">
         <!-- Folder Structure (Left Side) -->
@@ -147,6 +149,20 @@
                                                    title="Download">
                                                     <i class="bi bi-download" style="font-size: 16px;"></i>
                                                 </a>
+                                                {% if transaction.status != 'COMPLETED' %}
+                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                        data-bs-toggle="modal" 
+                                                        data-bs-target="#documentPermissionsModal"
+                                                        data-document-id="{{ doc.document.id }}"
+                                                        data-document-name="{{ doc.document.document_name }}"
+                                                        data-document-is-folder="{% if doc.document.is_folder %}true{% else %}false{% endif %}"
+                                                        data-transaction-status="{{ transaction.status }}"
+                                                        data-bs-toggle="tooltip"
+                                                        title="{% if transaction.status == 'COMPLETED' %}View permissions for this {% if doc.document.is_folder %}folder{% else %}document{% endif %}{% else %}View/Manage permissions for this {% if doc.document.is_folder %}folder{% else %}document{% endif %}{% endif %}">
+                                                    <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+                                                </button>
+                                                {% endif %}
                                             </div>
                                         </td>
                                     </tr>
@@ -1318,4 +1334,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
 </script>
+
+<!-- Include Document Permissions Modal -->
+{% include 'transactions/includes/document_permissions_modal.html' %}
 

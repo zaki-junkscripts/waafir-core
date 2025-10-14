@@ -55,13 +55,6 @@
     opacity: 0.6;
 }
 
-.permission-controls-container {
-    border: 1px solid #e9ecef;
-    border-radius: 8px;
-    padding: 12px;
-    background-color: #f8f9fa;
-}
-
 .permission-controls-container .form-select {
     background-color: white;
 }
@@ -2735,6 +2728,41 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
 
+        // Handle styled dropdown for permission mode
+        document.querySelectorAll('.permission-mode-btn').forEach(button => {
+            const dropdown = button.nextElementSibling;
+            const hiddenInput = dropdown.nextElementSibling;
+            const textSpan = button.querySelector('.selected-dynamic-text');
+            
+            dropdown.querySelectorAll('.dropdown-item').forEach(item => {
+                item.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const value = this.getAttribute('data-value');
+                    const text = this.querySelector('span').textContent;
+                    
+                    // Update hidden input
+                    hiddenInput.value = value;
+                    
+                    // Update button text
+                    textSpan.textContent = text;
+                    
+                    // Toggle active states
+                    dropdown.querySelectorAll('.dropdown-item').forEach(i => {
+                        i.classList.remove('active');
+                        const icon = i.querySelector('.bx-check');
+                        if (icon) icon.classList.add('d-none');
+                    });
+                    this.classList.add('active');
+                    const icon = this.querySelector('.bx-check');
+                    if (icon) icon.classList.remove('d-none');
+                    
+                    // Trigger change event on hidden input
+                    const changeEvent = new Event('change', { bubbles: true });
+                    hiddenInput.dispatchEvent(changeEvent);
+                });
+            });
+        });
+
         // Handle permission checkbox changes
         document.querySelectorAll('.permission-checkbox').forEach(checkbox => {
             checkbox.addEventListener('change', function() {
@@ -2973,16 +3001,15 @@ document.addEventListener('DOMContentLoaded', function() {
                      data-investor-company="${cleanCompany}">
                     <div class="card-body">
                         <div class="d-flex align-items-center justify-content-between">
-                            <div class="d-flex align-items-center">
-                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" 
-                                     style="width: 50px; height: 50px;">
-                                    <i class="bi bi-person text-primary" style="font-size: 20px;"></i>
+                            <div class="user-info-column align-items-start">
+                                <div class="user-avatar d-flex p-2 flex-column align-items-start" style="gap: 10px; border-radius: 8px; background-color: var(--primary-25);">
+                                    <img src="{% static 'assets/images/new-icons/user.svg' %}" alt="{{ investor_data.user.get_full_name }}" class="avatar-img">
                                 </div>
-                                <div>
-                                    <div class="fw-medium h6 mb-1">${perm.owner_name}</div>
-                                    <small class="text-muted">${perm.company_name}</small>
+                                <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                    <div class="user-name" style="color: var(--text-950);">${perm.owner_name}</div>
+                                    <div class="user-email" style="color: var(--text-500);">${perm.email}</div>
                                     <div class="mt-1">
-                                        <span class="badge ${isInherited ? 'bg-light text-dark border' : 'bg-warning text-dark'} small">
+                                        <span class="status-badge ${isInherited ? 'bg-light text-dark border' : 'bg-warning text-dark'} small">
                                             <i class="bi ${isInherited ? 'bi-arrow-down-up' : 'bi-gear'} me-1"></i>
                                             ${isInherited ? 'Inherited' : 'Custom'}
                                         </span>
@@ -3013,44 +3040,57 @@ document.addEventListener('DOMContentLoaded', function() {
                                     </div>
                                 ` : `
                                     <!-- Editable controls for active transactions -->
-                                    <div class="alert alert-success p-2 mb-2">
-                                        <small><strong>Edit Mode:</strong> Transaction is ${transactionStatus}</small>
+                                    <div class="status-badge status-active text-xs mb-1">
+                                        Edit Mode: Transaction is ${transactionStatus}
                                     </div>
                                     <div class="permission-controls-container">
-                                        <div class="mb-2">
-                                            <label class="form-label small text-muted mb-1">Permission Mode</label>
-                                            <select class="form-select form-select-sm permission-mode" data-investor-access-id="${accessId}">
-                                                <option value="inherit" ${isInherited ? 'selected' : ''}>🔗 Inherit from Transaction</option>
-                                                <option value="custom" ${!isInherited ? 'selected' : ''}>⚙️ Custom Permissions</option>
-                                            </select>
+                                        <div class="dropdown w-100">
+                                            <button class="form-control text-start d-flex align-items-center justify-content-between select-input-border-padding input-border permission-mode-btn"
+                                                    type="button" data-bs-toggle="dropdown" aria-expanded="false" data-investor-access-id="${accessId}">
+                                                <span class="selected-text text-s font-weight-regular">
+                                                    <span class="selected-dynamic-text">${isInherited ? 'Inherit from Transaction' : 'Custom Permissions'}</span>
+                                                </span>
+                                                <i class="bx bx-chevron-down"></i>
+                                            </button>
+                                            <ul class="dropdown-menu w-100 p-2 select-scroll" style="border-radius: 12px; max-height: 240px; overflow-y: auto;">
+                                                <li>
+                                                    <a href="#" class="text-l font-weight-regular dropdown-item d-flex align-items-center justify-content-between rounded-3 py-2 ${isInherited ? 'active' : ''}"
+                                                       data-value="inherit" style="--active-bg: var(--primary-100);">
+                                                        <span>Inherit from Transaction</span>
+                                                        <i class="bx bx-check text-primary-850 ${!isInherited ? 'd-none' : ''}"></i>
+                                                    </a>
+                                                </li>
+                                                <li>
+                                                    <a href="#" class="text-l font-weight-regular dropdown-item d-flex align-items-center justify-content-between rounded-3 py-2 ${!isInherited ? 'active' : ''}"
+                                                       data-value="custom" style="--active-bg: var(--primary-100);">
+                                                        <span>Custom Permissions</span>
+                                                        <i class="bx bx-check text-primary-850 ${isInherited ? 'd-none' : ''}"></i>
+                                                    </a>
+                                                </li>
+                                            </ul>
+                                            <input type="hidden" class="permission-mode" data-investor-access-id="${accessId}" value="${isInherited ? 'inherit' : 'custom'}">
                                         </div>
                                         
                                         <div class="custom-permissions" style="display: ${!isInherited ? 'block' : 'none'};">
-                                            <label class="form-label small text-muted mb-2">Document Permissions</label>
-                                            <div class="d-flex flex-column gap-2">
+                                            <div class="permission-item mt-1 d-flex align-items-center justify-content-between p-2 border rounded-3 mb-3 bg-light">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="me-2">
+                                                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                                            <img src="{% static 'assets/images/new-icons/download-primary.svg' %}" alt="Download Documents" class="avatar-img">
+                                                        </div>
+                                                    </div>
+                                                    <div class="text-s font-weight-semibold">Download Documents</div>   
+                                                </div>                                             
                                                 <div class="form-check form-switch">
                                                     <input class="form-check-input permission-checkbox" type="checkbox" 
-                                                           id="download_${accessId}" data-permission="can_download" 
-                                                           data-investor-access-id="${accessId}"
-                                                           ${permissionData.can_download ? 'checked' : ''}>
-                                                    <label class="form-check-label small fw-medium" for="download_${accessId}">
-                                                        <i class="bi bi-download me-1 text-info"></i>Allow Download
-                                                    </label>
+                                                       id="download_${accessId}" data-permission="can_download" 
+                                                       data-investor-access-id="${accessId}"
+                                                       ${permissionData.can_download ? 'checked' : ''}>
+                                                    <label class="form-check-label" for="transactionCanDownload"></label>
                                                 </div>
                                             </div>
                                         </div>
-                                        
-                                        <div class="inherited-display" style="display: ${isInherited ? 'block' : 'none'};">
-                                            <div class="alert alert-light border py-2 px-3 mb-0">
-                                                <small class="text-muted d-flex align-items-center">
-                                                    <i class="bi bi-info-circle me-2"></i>
-                                                    <span id="inheritance-message-${accessId}">
-                                                        This document inherits permissions
-                                                    </span>
-                                                </small>
-                                            </div>
-                                        </div>
-                                        
+                                                
                                         ${!isInherited ? `
                                         <div class="mt-2">
                                             <button type="button" class="btn btn-sm btn-outline-secondary reset-permissions" 

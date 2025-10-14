@@ -921,6 +921,11 @@ body {
     background: var(--text-light-975);  
     color: var(--text-950);
     border: none;
+    
+
+    .text-info {
+        color: var(--text-950) !important
+    }
 }
 
 .alert-warning {
