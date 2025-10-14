@@ -14,9 +14,19 @@ from ..models import CustomUser, BusinessProfile, UserBusinessProfile, CompanyIn
 from ..utils.theme import ThemeColors
 from .onboarding import onboarding_step_three
 from core.utils.url_utils import get_invitation_url
+from urllib.parse import urlparse
+import pycountry
 
 # Set up logger
 logger = logging.getLogger(__name__)
+
+def isValidURL(url):
+    """Validate URL format"""
+    try:
+        result = urlparse(url)
+        return all([result.scheme, result.netloc])
+    except Exception:
+        return False
 
 @login_required(login_url='login')
 def user_list(request):
@@ -614,59 +624,76 @@ def resend_invitation(request, invitation_id):
 @login_required(login_url='login')
 def profile_view(request):
     """View user profile information"""
-    # Get the active business profile from session
-    active_profile_id = request.session.get('active_business_profile_id')
-    logger.debug(f"profile_view: Active business profile ID from session: {active_profile_id}")
+    # Get all business profiles for the user
+    all_user_business_profiles = request.user.user_business_profiles.select_related('business_profile').all()
     
-    if active_profile_id:
-        try:
-            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
-                id=active_profile_id,
-                user=request.user
-            ).first()
-            
-            if not user_business_profile:
-                logger.warning(f"Active profile ID {active_profile_id} not found for user {request.user.email}, falling back to first profile")
-                # Clear invalid session data
-                if 'active_business_profile_id' in request.session:
-                    del request.session['active_business_profile_id']
-                # Fall back to first profile
-                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        except Exception as e:
-            logger.error(f"Error retrieving business profile: {str(e)}")
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    else:
-        # Fall back to first profile if no active profile is set
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-    
-    if not user_business_profile or not user_business_profile.business_profile:
+    if not all_user_business_profiles.exists():
         logger.warning(f"profile_view: No business profile found for user {request.user.email}")
         messages.error(request, "No business profile found")
         return redirect('home')
     
-    business_profile = user_business_profile.business_profile
+    # Find the profile where user is the owner
+    owner_user_bp = None
+    other_user_bps = []
     
-    # Check if user is the owner of the business profile
-    is_owner = business_profile.owner == request.user
+    for user_bp in all_user_business_profiles:
+        if user_bp.business_profile and user_bp.business_profile.owner == request.user:
+            owner_user_bp = user_bp
+        elif user_bp.business_profile:
+            other_user_bps.append(user_bp)
     
-    if not is_owner:
-        logger.warning(f"profile_view: Permission denied for user {request.user.email} (not owner) to view profile for {business_profile.company_name}")
-        messages.error(request, "You don't have permission to view profile information")
-        return redirect('home')
+    # If no owner profile found, use the first profile as fallback
+    if not owner_user_bp:
+        logger.warning(f"profile_view: No owner profile found for user {request.user.email}, using first profile")
+        owner_user_bp = all_user_business_profiles.first()
+    
+    # Extract business profiles for context
+    owner_profile = owner_user_bp.business_profile if owner_user_bp else None
+    other_profiles = [user_bp.business_profile for user_bp in other_user_bps]
     
     # Check if user has completed KYC
     has_kyc = request.user.has_completed_kyc
     
+    # Get dropdown options for business profile modal
+    try:
+        countries = []
+        for country in pycountry.countries:
+            try:
+                countries.append((country.alpha_2, country.name))
+            except Exception as e:
+                logger.warning(f"Error processing country {country}: {str(e)}")
+                continue
+        
+        # Sort by country name
+        countries.sort(key=lambda x: x[1])
+        
+    except Exception as e:
+        logger.error(f"Error getting countries: {str(e)}", exc_info=True)
+        countries = []
+    
+    business_stage_options = [
+        ("seed", "Seed"),
+        ("early_stage", "Early Stage"),
+        ("growth_stage", "Growth Stage"),
+        ("expansion_stage", "Expansion Stage"),
+    ]
+    
     context = {
-        'business_profile': business_profile,
+        'user': request.user,               # User object for personal data updates
+        'business_profile': owner_profile,  # The owner profile (always displayed)
+        'owner_user_bp': owner_user_bp,     # Owner UserBusinessProfile for role access
+        'other_profiles': other_profiles,   # Other profiles user is a member of
+        'other_user_bps': other_user_bps,   # Other UserBusinessProfile objects for role access
         'has_kyc': has_kyc,
-        'completion_percentage': request.user.profile_completion_percentage
+        'completion_percentage': request.user.profile_completion_percentage,
+        'business_stage_options': business_stage_options,
+        'countries': countries
     }
     
-    # Get KYC info if available
-    if has_kyc:
+    # Get KYC info if available (for owner profile)
+    if has_kyc and owner_profile:
         try:
-            kyc_profile = KYC_AML.objects.filter(business_profile=business_profile).first()
+            kyc_profile = KYC_AML.objects.filter(business_profile=owner_profile).first()
             invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
             shareholders = Shareholders.objects.filter(kyc_id=kyc_profile).all()
             
@@ -773,19 +800,53 @@ def update_business_profile(request):
     
     if request.method == 'POST':
         # Extract form data
-        company_name = request.POST.get('company_name')
-        address = request.POST.get('address')
-        website = request.POST.get('website')
-        business_segment = request.POST.get('business_segment')
-        countries_operated = request.POST.get('countries_operated')
-        team_size = request.POST.get('team_size')
-        founded_date = request.POST.get('founded_date')
-        # current_stage field removed as it's redundant with business_segment
+        company_name = request.POST.get('company_name', '').strip()
+        address = request.POST.get('address', '').strip()
+        website = request.POST.get('website', '').strip()
+        business_segment = request.POST.get('business_segment', '').strip()
+        countries_operated = request.POST.get('countries_operated', '').strip()
+        team_size = request.POST.get('team_size', '').strip()
+        founded_date = request.POST.get('founded_date', '').strip()
         
-        # Basic validation
-        if not all([company_name, address, website, business_segment, countries_operated, 
-                   team_size, founded_date]):
-            messages.error(request, 'All fields are required.')
+        # Dictionary to collect field-specific errors
+        errors = {}
+        
+        # Validate required fields
+        if not company_name:
+            errors['company_name'] = 'Company name is required.'
+        
+        if not website:
+            errors['website'] = 'Company website is required.'
+        elif not isValidURL(website):
+            errors['website'] = 'Please enter a valid website URL.'
+        
+        if not address:
+            errors['address'] = 'Company address is required.'
+        
+        if not business_segment:
+            errors['business_segment'] = 'Business stage is required.'
+        
+        if not team_size:
+            errors['team_size'] = 'Team size is required.'
+        else:
+            try:
+                if int(team_size) <= 0:
+                    errors['team_size'] = 'Team size must be greater than 0'
+            except (TypeError, ValueError):
+                errors['team_size'] = 'Team size must be a number'
+        
+        if not countries_operated:
+            errors['countries_operated'] = 'Country of operation is required.'
+        
+        if not founded_date:
+            errors['founded_date'] = 'Founded date is required.'
+        
+        # If there are validation errors, return them
+        if errors:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'errors': errors})
+            for field, error in errors.items():
+                messages.error(request, error)
         else:
             try:
                 # Update the business profile
@@ -794,24 +855,57 @@ def update_business_profile(request):
                 business_profile.website = website
                 business_profile.business_segment = business_segment
                 business_profile.countries_operated = countries_operated
-                business_profile.team_size = int(team_size)
-                # business_profile.current_stage = current_stage - Removed
+                business_profile.team_size = int(team_size)  # Convert to integer
+                business_profile.founded_date = founded_date
                 business_profile.save()
                 
-                messages.success(request, 'Business profile updated successfully!')
+                success_msg = 'Business profile updated successfully!'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'success': True, 'message': success_msg})
+                
+                messages.success(request, success_msg)
                 return redirect('profile_view')
                 
             except Exception as e:
                 logger.error(f"Error updating business profile: {str(e)}")
-                messages.error(request, f'An error occurred: {str(e)}')
+                error_msg = f'An error occurred: {str(e)}'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'success': False, 'error': error_msg})
+                messages.error(request, error_msg)
     
+    # Get list of countries with their codes and names
+    try:
+        countries = []
+        for country in pycountry.countries:
+            try:
+                countries.append((country.alpha_2, country.name))
+            except Exception as e:
+                logger.warning(f"Error processing country {country}: {str(e)}")
+                continue
+        
+        # Sort by country name
+        countries.sort(key=lambda x: x[1])
+        
+    except Exception as e:
+        logger.error(f"Error getting countries: {str(e)}", exc_info=True)
+        countries = []
+    
+    business_stage_options = [
+        ("seed", "Seed"),
+        ("early_stage", "Early Stage"),
+        ("growth_stage", "Growth Stage"),
+        ("expansion_stage", "Expansion Stage"),
+    ]
+
     # Pre-populate form with existing data
     context = {
         'business_profile': business_profile,
         'valid_types': {
             'investor': BusinessProfile.UserProfileType.INVESTOR.value,
             'startup': BusinessProfile.UserProfileType.STARTUP.value
-        }
+        },
+        'business_stage_options': business_stage_options,
+        'countries': countries
     }
     
     return render(request, 'user_management/update_business_profile.html', context)
@@ -857,6 +951,117 @@ def update_kyc(request):
         logger.warning(f"update_kyc: Permission denied for user {request.user.email} (not owner) to update KYC for {business_profile.company_name}")
         messages.error(request, "You don't have permission to update KYC information")
         return redirect('home')
+    
+    # Handle AJAX request from modal
+    if request.method == 'POST' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        try:
+            # Extract form data
+            registration_country_id = request.POST.get('registration_country_id', '').strip()
+            registration_number = request.POST.get('registration_number', '').strip()
+            registration_address = request.POST.get('registration_address', '').strip()
+            invoice_contact_name = request.POST.get('invoice_contact_name', '').strip()
+            invoice_contact_email = request.POST.get('invoice_contact_email', '').strip()
+            invoice_contact_phone = request.POST.get('invoice_contact_phone', '').strip()
+            
+            # S3 keys for files (already uploaded via kyc-form-handler.js)
+            registration_certificate = request.POST.get('registration_certificate', '').strip()
+            group_structure_file = request.POST.get('group_structure_file', '').strip()
+            shareholder_file = request.POST.get('shareholder_file', '').strip()
+            
+            # Validate required fields
+            errors = {}
+            if not registration_country_id:
+                errors['registration_country_id'] = 'Registration country is required.'
+            if not registration_number:
+                errors['registration_number'] = 'Registration number is required.'
+            if not registration_address:
+                errors['registration_address'] = 'Registration address is required.'
+            if not invoice_contact_name:
+                errors['invoice_contact_name'] = 'Contact name is required.'
+            if not invoice_contact_email:
+                errors['invoice_contact_email'] = 'Contact email is required.'
+            if not invoice_contact_phone:
+                errors['invoice_contact_phone'] = 'Contact phone is required.'
+            
+            if errors:
+                return JsonResponse({'success': False, 'errors': errors})
+            
+            # Get or create KYC profile
+            kyc_profile, created = KYC_AML.objects.get_or_create(
+                business_profile=business_profile,
+                defaults={
+                    'registration_country_id': registration_country_id,
+                    'registration_number': registration_number,
+                    'registration_address': registration_address,
+                    'registration_certificate': registration_certificate or '',
+                    'group_structure_file': group_structure_file or '',
+                    'shareholder_file': shareholder_file or '',
+                }
+            )
+            
+            if not created:
+                # Update existing KYC
+                kyc_profile.registration_country_id = registration_country_id
+                kyc_profile.registration_number = registration_number
+                kyc_profile.registration_address = registration_address
+                
+                # Only update file keys if new ones are provided
+                if registration_certificate:
+                    kyc_profile.registration_certificate = registration_certificate
+                if group_structure_file:
+                    kyc_profile.group_structure_file = group_structure_file
+                if shareholder_file:
+                    kyc_profile.shareholder_file = shareholder_file
+                    
+                kyc_profile.save()
+            
+            # Get or create invoice
+            invoice, inv_created = Invoice.objects.get_or_create(
+                kyc_id=kyc_profile,
+                defaults={
+                    'contact_name': invoice_contact_name,
+                    'contact_email': invoice_contact_email,
+                    'contact_phone': invoice_contact_phone,
+                }
+            )
+            
+            if not inv_created:
+                invoice.contact_name = invoice_contact_name
+                invoice.contact_email = invoice_contact_email
+                invoice.contact_phone = invoice_contact_phone
+                invoice.save()
+            
+            # Handle shareholders (S3 keys already uploaded)
+            shareholder_names = request.POST.getlist('shareholder_names[]')
+            shareholder_phones = request.POST.getlist('shareholder_phones[]')
+            shareholder_emails = request.POST.getlist('shareholder_emails[]')
+            shareholder_pictures = request.POST.getlist('shareholder_pictures[]')
+            shareholder_address_proofs = request.POST.getlist('shareholder_address_proofs[]')
+            
+            if shareholder_names:
+                # Delete existing and create new
+                Shareholders.objects.filter(kyc_id=kyc_profile).delete()
+                
+                for idx, (name, phone, email) in enumerate(zip(shareholder_names, shareholder_phones, shareholder_emails)):
+                    if name and phone and email:
+                        pic = shareholder_pictures[idx] if idx < len(shareholder_pictures) else ''
+                        addr = shareholder_address_proofs[idx] if idx < len(shareholder_address_proofs) else ''
+                        
+                        Shareholders.objects.create(
+                            kyc_id=kyc_profile,
+                            shareholder_name=name,
+                            shareholder_phone=phone,
+                            shareholder_email=email,
+                            shareholder_picture=pic,
+                            shareholder_address_proof=addr
+                        )
+            
+            logger.info(f"KYC/AML updated successfully for {business_profile.company_name}")
+            return JsonResponse({'success': True, 'message': 'KYC/AML information updated successfully!'})
+            
+        except Exception as e:
+            logger.error(f"Error updating KYC via AJAX: {str(e)}", exc_info=True)
+            return JsonResponse({'success': False, 'error': f'An error occurred: {str(e)}'})
     
     # Reuse the existing onboarding step three view but in update mode
     return onboarding_step_three(request) 

@@ -86,8 +86,8 @@
     <!-- Bottom Navigation -->
     <div class="sidebar-bottom">
         <ul class="nav-list">
-            <li class="nav-item{% if 'settings' in request.resolver_match.url_name or 'profile' in request.resolver_match.url_name %} active{% endif %}">
-                <a href="#" class="nav-link" data-tooltip="Settings">
+            <li class="nav-item{% if 'profile_view' in request.resolver_match.url_name or 'update_profile' in request.resolver_match.url_name %} active{% endif %}">
+                <a href="{% url 'profile_view' %}" class="nav-link" data-tooltip="Settings">
                     <img src="{% static 'assets/images/new-icons/setting.svg' %}" alt="Settings" class="nav-icon">
                     <span class="nav-text">Settings</span>
                 </a>
