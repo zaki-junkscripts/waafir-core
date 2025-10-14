@@ -171,7 +171,8 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         transactions = Transaction.objects.filter(
             startup=startup,
             access_permissions__investor=investor_profile,
-            access_permissions__invitation_accepted=True
+            access_permissions__invitation_accepted=True,
+            id__isnull=False  # Ensure transaction has a valid ID
         ).distinct()
         
         # Get demographic data and create charts
@@ -756,7 +757,8 @@ def investor_transaction_list(request):
     if user_business_profile and user_business_profile.business_profile.is_investor():
         transactions = Transaction.objects.filter(
             access_permissions__investor=user_business_profile.business_profile,
-            access_permissions__invitation_accepted=True
+            access_permissions__invitation_accepted=True,
+            id__isnull=False  # Ensure transaction has a valid ID
         ).distinct()
     else:
         transactions = Transaction.objects.none()

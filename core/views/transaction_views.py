@@ -3099,7 +3099,8 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         if user_business_profile and user_business_profile.business_profile.is_investor():
             return Transaction.objects.filter(
                 access_permissions__investor=user_business_profile.business_profile,
-                access_permissions__invitation_accepted=True
+                access_permissions__invitation_accepted=True,
+                id__isnull=False  # Ensure transaction has a valid ID
             ).distinct()
         return Transaction.objects.none()
     
@@ -3814,8 +3815,10 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
             page_number = request.GET.get('page', 1)
             
             # Base queryset - all transactions the investor has access to
+            # Filter out transactions without valid IDs to prevent URL generation errors
             transactions = Transaction.objects.filter(
-                access_permissions__investor=investor_profile
+                access_permissions__investor=investor_profile,
+                id__isnull=False  # Ensure transaction has a valid ID
             ).distinct().order_by('-created_at')
         except Exception as e:
             logger.error(f"Error in handle_ajax_request - initial query: {str(e)}", exc_info=True)
@@ -3944,8 +3947,10 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
         page_number = self.request.GET.get('page', 1)
         
         # Base queryset - all transactions the investor has access to
+        # Filter out transactions without valid IDs to prevent URL generation errors
         transactions = Transaction.objects.filter(
-            access_permissions__investor=investor_profile
+            access_permissions__investor=investor_profile,
+            id__isnull=False  # Ensure transaction has a valid ID
         ).distinct().order_by('-created_at')
         
         # Apply filters

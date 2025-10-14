@@ -473,7 +473,7 @@
 
 .view-btn:hover {
     background: var(--text-light-700) !important;
-    border-color: var(--text-light-600); !important;
+    border-color: var(--text-light-600) !important;
 }
 
 .accept-btn {

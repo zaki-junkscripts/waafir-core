@@ -78,10 +78,10 @@
                                             <img src="{% static 'assets/images/new-icons/fluent_building-filled-primary.svg' %}" alt="Organizations Icon" style="width: 20px; height: 20px;">
                                         </div>
                                         <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
-                                                <div class="user-name company-name" style="color: var(--text-950); cursor: pointer;" onclick="window.location.href='{% url 'investor-transaction-detail' pk=transaction.id %}';">
+                                                <div class="user-name company-name" style="color: var(--text-950); {% if not transaction.access_permissions.all.0.invitation_accepted %}cursor: not-allowed; opacity: 0.6;{% else %}cursor: pointer;{% endif %}" onclick="handleCompanyNameClick({{ transaction.id }}, {{ transaction.access_permissions.all.0.invitation_accepted|yesno:"true,false" }})">
                                                     {{ transaction.startup.company_name }}
                                                 </div>
-                                            <div class="user-email" style="color: var(--text-500);">{{ transaction.startup.industry|default:"Technology" }}</div>
+                                                <div class="user-email" style="color: var(--text-500);">Startup</div>
                                         </div>
                                     </div>
                                 </td>
@@ -119,11 +119,11 @@
                                 <td class="table-cell actions-cell">
                                     <div class="action-buttons">
                                         {% if transaction.access_permissions.all.0.invitation_accepted %}
-                                            <button type="button" class="action-btn view-btn" onclick="window.location.href='{% url 'investor-transaction-detail' pk=transaction.id %}'">
+                                            <button type="button" class="action-btn view-btn" onclick="{% if transaction.id %}window.location.href='{% url 'investor-transaction-detail' pk=transaction.id %}';{% else %}alert('Transaction ID not available');{% endif %}">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                         {% else %}
-                                            <form action="{% url 'investor-transaction-accept' pk=transaction.id %}" method="post" class="d-inline">
+                                            <form action="{% if transaction.id %}{% url 'investor-transaction-accept' pk=transaction.id %}{% else %}#{% endif %}" method="post" class="d-inline" onsubmit="{% if not transaction.id %}alert('Transaction ID not available'); return false;{% endif %}">
                                                 {% csrf_token %}
                                                 <button type="submit" class="action-btn accept-btn">
                                                     <i class="bi bi-check-circle"></i>
@@ -327,8 +327,8 @@ function createTransactionRow(transaction) {
         actionButton = `
             <form action="/investor/transactions/${transaction.id}/accept-invitation/" method="post" class="d-inline">
                 <input type="hidden" name="csrfmiddlewaretoken" value="${getCSRFToken()}">
-                <button type="submit" class="btn btn-primary-modern btn-sm">
-                    <i class="bi bi-check-circle me-1"></i> Accept
+                <button type="submit" class="action-btn accept-btn">
+                    <i class="bi bi-check-circle"></i>
                 </button>
             </form>
         `;
@@ -337,34 +337,35 @@ function createTransactionRow(transaction) {
                            transaction.status === 'COMPLETED' ? 'status-completed' : 'status-active';
         statusBadge = `<span class="status-badge status-${transaction.status.toLowerCase()}">${transaction.status_display}</span>`;
         actionButton = `
-            <a href="/investor/transactions/${transaction.id}/" class="btn btn-primary-modern btn-sm">
-                <i class="bi bi-eye me-1"></i> View
+            <a href="/investor/transactions/${transaction.id}/" class="action-btn view-btn">
+                <i class="bi bi-eye"></i>
             </a>
         `;
     }
     
     row.innerHTML = `
         <td class="table-cell">
-            <div class="company-info">
-                <div class="company-avatar">
-                    ${transaction.company_name.charAt(0).toUpperCase()}
-                                            </div>
-                                            <div>
-                    <a href="/investor/transactions/${transaction.id}/" class="company-name">
-                        ${transaction.company_name}
-                    </a>
-                    <div class="text-muted small">${transaction.industry}</div>
-                                            </div>
-                                        </div>
-                                    </td>
+            <div class="d-flex align-items-center gap-2">
+                <div class="user-avatar d-flex p-2 flex-column align-items-start" style="gap: 10px; border-radius: 8px; background: var(--primary-25, #C1E9DF)">
+                    <img src="/static/assets/images/new-icons/fluent_building-filled-primary.svg" alt="Organizations Icon" style="width: 20px; height: 20px;">
+                </div>
+                <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                        <div class="user-name company-name" style="color: var(--text-950); ${transaction.is_pending ? 'cursor: not-allowed; opacity: 0.6;' : 'cursor: pointer;'}" onclick="handleCompanyNameClick(${transaction.id}, ${!transaction.is_pending})">
+                            ${transaction.company_name}
+                        </div>
+                    <div class="user-email" style="color: var(--text-500);">Startup</div>
+                </div>
+            </div>
+        </td>
         <td class="table-cell">
-                                        <span class="type-badge type-${transaction.transaction_type.toLowerCase().replace(/_/g, '-')}">
-                ${transaction.transaction_type_display}
-                                        </span>
-                                    </td>
+            <span class="type-badge type-${transaction.transaction_type.toLowerCase().replace(/_/g, '-')}">${transaction.transaction_type_display}
+            </span>
+        </td>
         <td class="table-cell">
-            <span class="currency-amount">${transaction.currency} ${transaction.target_size.toLocaleString()}</span>
-                                    </td>
+            <span class="amount-text">
+                <p><sup class="currency-superscript">${transaction.currency}</sup>${transaction.target_size.toLocaleString()}</p>
+            </span>
+        </td>
         <td class="table-cell date-text">${createdDate}</td>
         <td class="table-cell date-text">${closingDate}</td>
         <td class="table-cell">
@@ -496,6 +497,20 @@ function getCSRFToken() {
     }
     
     return '';
+}
+
+function handleCompanyNameClick(transactionId, invitationAccepted) {
+    if (!invitationAccepted) {
+        alert('Please accept the invitation first to view transaction details');
+        return;
+    }
+    
+    if (!transactionId) {
+        alert('Transaction ID not available');
+        return;
+    }
+    
+    window.location.href = `/investor/transactions/${transactionId}/`;
 }
 </script>
 {% endblock %} 
