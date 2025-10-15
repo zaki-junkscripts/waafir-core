@@ -361,8 +361,10 @@ function createTransactionRow(transaction) {
             </div>
         </td>
         <td class="table-cell">
-            <span class="type-badge type-${transaction.transaction_type.toLowerCase().replace(/_/g, '-')}">${transaction.transaction_type_display}
-            </span>
+            <a href="/investor/transactions/${transaction.id}/" class="type-badge-link">
+                <span class="type-badge type-${transaction.transaction_type.toLowerCase().replace(/_/g, '-')}">${transaction.transaction_type_display}
+                </span>
+            </a>
         </td>
         <td class="table-cell">
             <span class="amount-text">

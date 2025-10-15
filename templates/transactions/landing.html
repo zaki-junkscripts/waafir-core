@@ -632,11 +632,13 @@
             tableHTML += `
                 <tr class="table-row">
                     <td class="table-cell">
-                        <span class="type-badge type-${typeClass}">
-                            ${transaction.transaction_type === 'OTHER' && transaction.custom_transaction_type ? 
-                                transaction.custom_transaction_type : 
-                                transaction.transaction_type_display || 'Unknown Type'}
-                        </span>
+                        <a href="/transactions/detail/${transaction.id}/" class="type-badge-link">
+                            <span class="type-badge type-${typeClass}">
+                                ${transaction.transaction_type === 'OTHER' && transaction.custom_transaction_type ? 
+                                    transaction.custom_transaction_type : 
+                                    transaction.transaction_type_display || 'Unknown Type'}
+                            </span>
+                        </a>
                     </td>
                     <td class="table-cell">
                         <span class="amount-text">
