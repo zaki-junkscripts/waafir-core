@@ -244,6 +244,24 @@ def actual_dashboard_view(request):
                     'text': name,
                 })
 
+        # Fetch pending invitations (same logic as dashboard_view)
+        pending_invitations = []
+        try:
+            pending_invitations = CompanyInvitation.objects.filter(
+                email=request.user.email,
+                is_accepted=False,
+                expires_at__gt=timezone.now()
+            ).select_related('business_profile', 'invited_by')
+            for invitation in pending_invitations:
+                try:
+                    role = request.session.get(f'invitation_role_{invitation.token}', invitation.role or 'viewer')
+                    role_choices = dict(UserBusinessProfile.UserRole.choices)
+                    invitation.role_display = role_choices.get(role, 'Viewer')
+                except Exception:
+                    invitation.role_display = 'Viewer'
+        except Exception:
+            pending_invitations = []
+
         context = {
             'user': request.user,
             'user_business_profile': user_business_profile,
@@ -259,6 +277,7 @@ def actual_dashboard_view(request):
             'status_options': status_options,
             'profile_completion_percentage': profile_completion_percentage,
             'show_profile_completion': show_profile_completion,
+            'pending_invitations': pending_invitations,
             'chart_data': chart_data,
             'storage_data': storage_data,
             'role_options': role_options,
@@ -352,13 +371,13 @@ def accept_invitation(request, invitation_id):
         # Log the error
         print(f"Error in accept_invitation: {str(e)}")
         messages.error(request, "There was an error accepting the invitation. Please try again.")
-        return redirect('home')
+        return redirect('dashboard')
 
 @login_required(login_url='login')
 def reject_invitation(request, invitation_id):
     """Reject a pending invitation"""
     if request.method != 'POST':
-        return redirect('home')
+        return redirect('dashboard')
     
     try:
         # Find the invitation
@@ -381,7 +400,7 @@ def reject_invitation(request, invitation_id):
         print(f"Error in reject_invitation: {str(e)}")
         messages.error(request, "There was an error rejecting the invitation. Please try again.")
     
-    return redirect('home')
+    return redirect('dashboard')
 
 @login_required(login_url='login')
 def get_invitation_notifications(request):
