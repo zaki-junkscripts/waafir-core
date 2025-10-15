@@ -102,6 +102,16 @@ class InvestorStartupDashboardView(LoginRequiredMixin, ListView):
         context['menu_active'] = 'investor_startups'
         return context
 
+    def get(self, request, *args, **kwargs):
+        """Temporary behavior: redirect Analytics to the first accessible startup's graphs page.
+        If none available, fall back to the list view.
+        """
+        queryset = self.get_queryset()
+        first_startup = queryset.first()
+        if first_startup:
+            return redirect('investor-startup-performance', pk=first_startup.id)
+        return super().get(request, *args, **kwargs)
+
 class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
     """Detailed performance dashboard for a specific startup"""
     template_name = 'investor/startup_performance.html'

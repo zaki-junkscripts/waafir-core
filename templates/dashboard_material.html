@@ -42,6 +42,93 @@
         </div>
     </div>
     {% endif %}   
+
+    {% if pending_invitations %}
+    <div class="profile-completion-card" style="margin-top:16px;">
+        <div class="card-header">
+            <div class="card-header-left">
+                <h3>Pending Invitations</h3>
+                <div class="progress-info">
+                    <span class="progress-text">You have {{ pending_invitations|length }} pending {{ pending_invitations|length|pluralize:'invitation,invitations' }}.</span>
+                </div>
+            </div>
+        </div>
+
+        <style>
+            /* Scoped styling aligned with users_table.html */
+            .invites-list-table { border-collapse: separate; border-spacing: 0; width: 100%; }
+            .invites-list-table thead th {
+                background: var(--text-light-400);
+                color: var(--text-950);
+                font-weight: 600;
+                font-family: var(--font-family-primary);
+                padding: 10px 12px;
+                border: 0 !important;
+                position: sticky; top: 0; z-index: 5;
+            }
+            .invites-list-table thead th:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+            .invites-list-table thead th:last-child { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+            .invites-list-table tbody tr { height: 72px; border-bottom: 1px solid var(--text-light-975); }
+            .invites-list-table tbody td { padding: 12px 12px; vertical-align: middle; }
+            .role-pill-badge { display:inline-flex; align-items:center; justify-content:center; background: var(--text-light-600); color: var(--text-950); border-radius:16px; height:22px; padding: 8px 16px !important; font-family: var(--font-family-primary); font-size: var(--text-xs-font-size); font-weight: 400; }
+        </style>
+
+        <div class="table-responsive select-scroll" style="max-height: 400px; overflow-y: auto; width: 100%;">
+            <table class="table users-table table-hover mb-0 invites-list-table w-100" style="width:100% !important;">
+                <thead>
+                    <tr>
+                        <th style="width: 30%;"><span class="text-s font-weight-semibold text-secondary-950">Organization</span></th>
+                        <th style="width: 20%;"><span class="text-s font-weight-semibold text-secondary-950">Invited By</span></th>
+                        <th style="width: 15%;"><span class="text-s font-weight-semibold text-secondary-950">Role</span></th>
+                        <th style="width: 15%;"><span class="text-s font-weight-semibold text-secondary-950">Date</span></th>
+                        <th style="width: 20%;"><span class="text-s font-weight-semibold text-secondary-950">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for invitation in pending_invitations %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="me-3 d-flex align-items-center justify-content-center" style="width:36px;height:36px;min-width:36px; background-color: var(--secondary-500); border-radius: 12px;">
+                                    <img src="{% static 'assets/images/new-icons/fluent_building-filled.svg' %}" alt="org" width="20" height="20" style="display:block;"/>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <span class="text-s font-weight-semibold text-secondary-950">{{ invitation.business_profile.company_name }}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="text-s text-secondary-500">{{ invitation.invited_by.get_full_name }}</span>
+                        </td>
+                        <td>
+                            <span class="role-pill-badge" style="{% if invitation.role_display|lower == 'editor' %}background-color: var(--secondary-50); color: var(--secondary-800);{% elif invitation.role_display|lower == 'viewer' %}background-color: var(--violet-50); color: var(--violet-800);{% endif %}">{{ invitation.role_display }}</span>
+                        </td>
+                        <td>
+                            <span class="text-s text-secondary-500">{{ invitation.created_at|date:"M d, Y" }}</span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <form method="post" action="{% url 'accept_invitation' invitation.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-success" style="border: none; border-radius:99px; padding:6px 10px; background-color: var(--primary-850);">
+                                        <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="Accept Invitation" class="img-fluid">
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'reject_invitation' invitation.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-danger" style="border: none; border-radius:99px; padding:6px 10px; background-color: var(--error-25);">
+                                        <img src="{% static 'assets/images/new-icons/remove-circle.svg' %}" alt="Reject Invitation" class="img-fluid">
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
     <!-- Stats Cards -->
     <div class="stats-grid">
         <!-- Storage Size Card (using reusable chart card component) -->
@@ -129,7 +216,7 @@
                                                 title="Deactivate User"
                                                 data-user-id="{{ user_profile.user.id }}" 
                                                 data-user-name="{{ user_profile.user.get_full_name }}">
-                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="deactivate" class="action-icon">
+                                            <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="deactivate" class="action-icon">
                                         </button>
                                         {% endif %}
                                     </div>
@@ -1372,7 +1459,7 @@
                                         data-user-id="${user.id}" 
                                         data-user-name="${user.name}"
                                         ${canManageUsers ? '' : 'disabled'}>
-                                    <img src="/static/assets/images/new-icons/archive.svg" alt="deactivate" class="action-icon">
+                                    <img src="/static/assets/images/new-icons/trash-icon-field.svg" alt="deactivate" class="action-icon">
                                 </button>
                             </div>
                         </td>

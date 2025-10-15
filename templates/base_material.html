@@ -85,9 +85,15 @@
                     {% endblock %}
                 </main>
             </div>
-        </div>
-        
-        <!-- Footer -->
+</div>
+    
+    <!-- Global Preloader Overlay -->
+    <div id="globalPreloader" style="position:fixed;inset:0;background:#fff;z-index:3000;display:none;align-items:center;justify-content:center;flex-direction:column;">
+        {% include 'components/loading-spinner.html' with size='xl' spinner_color='primary' container_classes='text-center' %}
+        <p class="waafir-loading-text mt-3">Loading...</p>
+    </div>
+
+    <!-- Footer -->
         <footer class="app-footer">
             <div class="footer-content">
             </div>
@@ -95,6 +101,41 @@
     </div>
     
     <!-- Custom JavaScript -->
+    <script>
+        (function(){
+            function showPreloader(){
+                var el = document.getElementById('globalPreloader');
+                var main = document.querySelector('.page-content');
+                if (!el || !main) return;
+                var rect = main.getBoundingClientRect();
+                el.style.left = rect.left + 'px';
+                el.style.top = rect.top + 'px';
+                el.style.width = rect.width + 'px';
+                el.style.height = rect.height + 'px';
+                el.style.display = 'flex';
+            }
+            window.addEventListener('DOMContentLoaded', function(){
+                // Attach to any link that wants preloading
+                document.body.addEventListener('click', function(e){
+                    var link = e.target.closest('a.preload-on-click');
+                    if (link && link.href) {
+                        // Set the clicked link as active before showing preloader
+                        var navItem = link.closest('.nav-item');
+                        if (navItem) {
+                            // Remove active class from all nav items
+                            document.querySelectorAll('.nav-item').forEach(function(item) {
+                                item.classList.remove('active');
+                            });
+                            // Add active class to clicked nav item
+                            navItem.classList.add('active');
+                        }
+                        showPreloader();
+                    }
+                });
+            });
+            window.showGlobalPreloader = showPreloader;
+        })();
+    </script>
     <script src="{% static 'js/material-layout.js' %}"></script>
     
     <!-- Bootstrap JavaScript -->

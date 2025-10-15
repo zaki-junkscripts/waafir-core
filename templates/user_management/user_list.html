@@ -411,50 +411,15 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize event listeners on page load
     initializeEventListeners();
     
-    // Filter users function for filter buttons (AJAX version)
-    window.filterUsers = function(role, searchQuery) {
-        const currentUrl = new URL(window.location.href);
+    // Filter users function for filter buttons (full page reload on tab switch)
+    window.filterUsers = function(role) {
         const params = new URLSearchParams();
-        
         if (role && role !== 'all') {
             params.set('role', role);
         }
-        if (searchQuery) {
-            params.set('q', searchQuery);
-        }
-        params.set('ajax', '1');
-        
-        const container = document.getElementById('usersTableContainer');
-        
-        // Fetch filtered content
-        fetch(`/users/?${params.toString()}`, {
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        })
-        .then(response => response.text())
-        .then(html => {
-            container.innerHTML = html;
-            // Reinitialize event listeners
-            if (typeof initializeEventListeners === 'function') initializeEventListeners();
-            // Reinitialize pagination after content load
-            setTimeout(() => {
-                // Get pagination info from the loaded content
-                const paginationInfo = document.querySelector('[data-pagination-info]');
-                if (paginationInfo) {
-                    const totalUsers = parseInt(paginationInfo.dataset.totalUsers) || 0;
-                    const currentPage = parseInt(paginationInfo.dataset.currentPage) || 1;
-                    const usersPerPage = 10;
-                    const totalPages = Math.ceil(totalUsers / usersPerPage);
-                    updateUsersPagination(totalPages, currentPage);
-                }
-            }, 100);
-            // Update URL without refresh
-            const newUrl = `/users/?${params.toString()}`;
-            window.history.pushState({}, '', newUrl);
-        })
-        .catch(error => {
-            console.error('Error loading users:', error);
-            showToast('Failed to load users. Please try again.', 'error');
-        });
+        // Do not carry over search query when switching tabs
+        const newUrl = params.toString() ? `/users/?${params.toString()}` : '/users/';
+        window.location.href = newUrl;
     };
     
     // Pagination function (similar to audit logs)
