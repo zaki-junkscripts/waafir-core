@@ -464,12 +464,9 @@ window.addEventListener('load', function() {
     }));
     // Get the modal element
     const requestVersionModal = document.getElementById('requestVersionModal');
-    if (!requestVersionModal) {
-        return;
-    }
-    
-    // Listen for the modal's show event
-    requestVersionModal.addEventListener('show.bs.modal', function(event) {
+    if (requestVersionModal) {
+        // Listen for the modal's show event
+        requestVersionModal.addEventListener('show.bs.modal', function(event) {
         // Get the button that triggered the modal
         const button = event.relatedTarget;
         if (!button) {
@@ -566,6 +563,7 @@ window.addEventListener('load', function() {
                 showErrorToast('An error occurred while submitting the request. Please try again.');
             });
         });
+    }
     }
     
     // View toggle functionality
@@ -677,10 +675,15 @@ window.addEventListener('load', function() {
             // Remove active class from all buttons and panes
             tabButtons.forEach(btn => btn.classList.remove('active'));
             tabPanes.forEach(pane => pane.classList.remove('active'));
+
+            console.log('Tab button clicked:', this.getAttribute('data-tab'));
+            console.log('Target tab:', targetTab);
             
             // Add active class to clicked button and corresponding pane
             this.classList.add('active');
             const targetPane = document.getElementById(targetTab);
+            console.log('Target pane:', targetPane);
+
             if (targetPane) {
                 targetPane.classList.add('active');
             }
