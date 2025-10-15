@@ -459,6 +459,95 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         
         return context 
 
+def handle_investor_ajax_folder_request(request, transaction, transaction_access):
+    """
+    Handle AJAX requests for folder navigation in investor transaction detail view
+    """
+    from django.http import HttpResponse
+    from django.template.loader import render_to_string
+    
+    # Get current folder from query params
+    current_folder_id = request.GET.get('folder')
+    current_folder = None
+    breadcrumbs = []
+    
+    if current_folder_id:
+        try:
+            current_folder = Document.objects.get(id=current_folder_id, is_folder=True)
+            # Build breadcrumb trail
+            folder = current_folder
+            while folder:
+                breadcrumbs.insert(0, folder)
+                folder = folder.parent
+        except Document.DoesNotExist:
+            pass
+    
+    # Get transaction documents for current folder only
+    documents = TransactionDocument.objects.filter(
+        transaction=transaction,
+        is_latest=True,  # Only get latest versions
+        document__parent=current_folder  # Filter by current folder
+    ).select_related('document').order_by('document__is_folder', 'document__document_name')
+    
+    # Get document IDs for bulk permission lookup
+    document_ids = [td.document.id for td in documents]
+    
+    # Get effective permissions for each document using the hierarchical model
+    document_permissions = {}
+    
+    for doc_id in document_ids:
+        # Get the document object
+        doc_obj = next((td.document for td in documents if td.document.id == doc_id), None)
+        if doc_obj:
+            try:
+                permissions = transaction_access.get_effective_document_permissions(doc_obj)
+                if permissions:
+                    document_permissions[str(doc_id)] = permissions
+                    # Force boolean conversion
+                    permissions['can_download'] = bool(permissions.get('can_download'))
+                    permissions['can_edit'] = bool(permissions.get('can_edit'))
+            except Exception as e:
+                print(f"ERROR: Exception in get_effective_document_permissions for {doc_obj.document_name}: {str(e)}")
+    
+    # Attach permissions to each document in the documents queryset
+    for doc in documents:
+        doc_id = str(doc.document.id)
+        calc_permissions = document_permissions.get(doc_id)
+        
+        if calc_permissions:
+            doc.effective_permissions = {
+                'can_view': True,
+                'can_download': bool(calc_permissions.get('can_download')),
+                'can_edit': bool(calc_permissions.get('can_edit')),
+                'is_inherited': calc_permissions.get('is_inherited', True),
+                'inherited_from_type': calc_permissions.get('inherited_from_type', 'transaction'),
+                'inherited_from_name': calc_permissions.get('inherited_from_name', 'Transaction Default')
+            }
+        else:
+            # Fallback to transaction defaults if no specific permissions are found
+            doc.effective_permissions = {
+                'can_view': True,
+                'can_download': bool(transaction_access.can_download),
+                'can_edit': bool(transaction_access.can_edit),
+                'is_inherited': True,
+                'inherited_from_type': 'transaction',
+                'inherited_from_name': 'Transaction Default'
+            }
+    
+    # Render the file list container HTML
+    context = {
+        'transaction': transaction,
+        'access': transaction_access,
+        'root_documents': documents,
+        'current_folder': current_folder,
+        'breadcrumbs': breadcrumbs,
+    }
+    
+    # Render only the file list container for AJAX response
+    html_content = render_to_string('transactions/investor/transaction-tabs/investor-dataroom-view.html', context)
+    
+    return HttpResponse(html_content, content_type='text/html')
+
 @login_required(login_url='login')
 def investor_transaction_detail(request, pk):
     """
@@ -487,6 +576,10 @@ def investor_transaction_detail(request, pk):
     if not transaction_access:
         messages.error(request, "You do not have permission to view this transaction.")
         return redirect('investor-transaction-dashboard')
+    
+    # Handle AJAX requests for folder navigation
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return handle_investor_ajax_folder_request(request, transaction, transaction_access)
     
     # Get current folder from query params
     current_folder_id = request.GET.get('folder')
