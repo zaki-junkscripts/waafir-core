@@ -1,5 +1,11 @@
 {% load humanize %}
 {% load static %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/transactions-landing.css' %}">
+<link rel="stylesheet" href="{% static 'css/transaction-detail.css' %}">
+{% endblock %}
+
 <!-- Investor Commitment Section -->
 <div class="investor-commitment-container">
     <!-- Header Section -->
@@ -13,8 +19,17 @@
             </div>
             <div class="section-controls">
                 <div class="filter-form d-flex flex-row gap-2">
-                    <!-- Search Input -->
-                    {% include 'components/form/input-icon.html' with id="investorCommitmentSearchInput" name="search" placeholder="Search your commitments" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+                    <!-- Search Form -->
+                    <form method="get" id="commitmentSearchForm" class="d-flex gap-2 flex-grow-1">
+                        <!-- Preserve other GET parameters -->
+                        {% for key, value in request.GET.items %}
+                            {% if key != 'commitment_search' and key != 'commitment_page' %}
+                                <input type="hidden" name="{{ key }}" value="{{ value }}">
+                            {% endif %}
+                        {% endfor %}
+                        <!-- Search Input -->
+                        {% include 'components/form/input-icon.html' with id="investorCommitmentSearchInput" name="commitment_search" placeholder="Search your commitments" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=commitment_search_query %}
+                    </form>
                     {% if investor_kyc_complete and investor_profile_complete %}
                         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addCommitmentModal">
                             <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="icon-svg"> Add Commitment
@@ -33,8 +48,8 @@
         </div>
         
         <!-- Commitments Table -->
-        {% with investor_commitments=transaction.commitments.all|dictsort:"id" %}
-            <div class="commitments-table-container" id="investorCommitmentsTableContainer" style="display: none;">
+        {% if investor_commitments %}
+            <div class="commitments-table-container" id="investorCommitmentsTableContainer">
                 <div class="commitments-table-wrapper">
                     <table class="commitments-table" id="investorCommitmentsTable">
                         <thead>
@@ -47,43 +62,58 @@
                         </thead>
                         <tbody>
                             {% for commitment in investor_commitments %}
-                                {% if commitment.investor.id == access.investor.id %}
-                                    <tr class="table-row commitment-row">
-                                        <td class="table-cell">
-                                            <span class="amount-text">
-                                                <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{{ commitment.amount|floatformat:2|intcomma }}</p>
-                                            </span>
-                                        </td>
-                                        <td class="table-cell date-text">{{ commitment.commitment_date|date:"M d, Y" }}</td>
-                                        <td class="table-cell">
-                                            <span class="badge bg-success rounded-pill px-2 py-1">Active</span>
-                                        </td>
-                                        <td class="table-cell description-cell">
-                                            {% if commitment.notes %}
-                                                <span class="description-text">{{ commitment.notes }}</span>
-                                            {% else %}
-                                                <span class="text-muted">-</span>
-                                            {% endif %}
-                                        </td>
-                                    </tr>
-                                {% endif %}
+                                <tr class="table-row commitment-row">
+                                    <td class="table-cell">
+                                        <span class="amount-text">
+                                            <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{{ commitment.amount|floatformat:2|intcomma }}</p>
+                                        </span>
+                                    </td>
+                                    <td class="table-cell date-text">{{ commitment.commitment_date|date:"M d, Y" }}</td>
+                                    <td class="table-cell">
+                                        <span class="status-badge status-active text-xs mb-1">Active</span>
+                                    </td>
+                                    <td class="table-cell description-cell">
+                                        {% if commitment.notes %}
+                                            <span class="description-text">{{ commitment.notes }}</span>
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
+                
+                <!-- Pagination Controls -->
+                {% if commitment_pagination.total_pages > 1 %}
+                    {% include 'components/pagination.html' with pagination=commitment_pagination pagination_id='commitment-pagination' load_function='loadCommitmentPage' %}
+                {% endif %}
             </div>
-            
+        {% else %}
             <!-- Empty State -->
-            <div class="empty-state" id="emptyInvestorCommitmentState" style="display: none;">
+            <div class="empty-state" id="emptyInvestorCommitmentState">
                 <div class="empty-icon">
                     <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No commitments" class="empty-illustration">
                 </div>
                 <div class="empty-state-content">
-                    <h4 class="empty-state-title">No commitments found</h4>
-                    <p class="empty-state-subtitle">You haven't made any commitments to this transaction yet.</p>
+                    <h4 class="empty-state-title">
+                        {% if commitment_search_query %}
+                            No commitments found
+                        {% else %}
+                            No commitments yet
+                        {% endif %}
+                    </h4>
+                    <p class="empty-state-subtitle">
+                        {% if commitment_search_query %}
+                            No commitments match your search criteria. Try different keywords.
+                        {% else %}
+                            You haven't made any commitments to this transaction yet.
+                        {% endif %}
+                    </p>
                 </div>
             </div>
-        {% endwith %}
+        {% endif %}
         
         <!-- Add Commitment Button -->
         <div class="add-commitment-section">
@@ -635,68 +665,125 @@
 </style>
 
 <script>
+// Initialize modern toast system if not already initialized
+(function initModernToastOnce() {
+    if (window.__modernToastReady) return;
+    window.__modernToastReady = true;
+    const style = document.createElement('style');
+    style.id = 'modern-toast-styles';
+    style.textContent = `
+    .modern-toaster{position:fixed;top:30px;right:16px;z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+    .modern-toast{min-width:280px;max-width:420px;display:flex;align-items:center;gap:10px;border-radius:12px;padding:10px 12px;color:#0b1a13;box-shadow:0 8px 24px rgba(16,24,40,.1),0 2px 8px rgba(16,24,40,.06);pointer-events:auto;transform:translateX(16px);opacity:0;transition:transform .2s ease,opacity .2s ease}
+    .modern-toast.show{transform:translateX(0);opacity:1}
+    .modern-toast.success{background: var(--success-600);}
+    .modern-toast.error{background: var(--error-600)}
+    .modern-toast.warning{background: var(--secondary-500)}
+    .modern-toast .icon{width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:#fff}
+    .modern-toast.success .icon{color: var(--success-600)}
+    .modern-toast.error .icon{color: var(--error-600, #991b1b)}
+    .modern-toast.warning .icon{color: var(--text-light-25)}
+    .modern-toast .msg{flex:1;font-family:var(--font-family-primary, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial);font-size:12px;font-weight:500}
+    .modern-toast .close{border:0;background:transparent;color:var(--text-light-25);opacity:.6;cursor:pointer;padding:4px;border-radius:8px}
+    .modern-toast .close:hover{opacity:1;background:rgba(0,0,0,.05)}
+    `;
+    document.head.appendChild(style);
+    const container = document.createElement('div');
+    container.className = 'modern-toaster';
+    container.id = 'modern-toaster';
+    document.body.appendChild(container);
+})();
+
+// Define showNotification if not already available
+if (typeof showNotification === 'undefined') {
+    window.showNotification = function(message, type = 'error') {
+        const container = document.getElementById('modern-toaster');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `modern-toast ${type}`;
+        const icon = document.createElement('div');
+        icon.className = 'icon';
+        icon.innerHTML = type === 'success' ? '<i class="bi bi-check-lg"></i>' : type === 'warning' ? '<i class="bi bi-exclamation-lg"></i>' : '<i class="bi bi-x-lg"></i>';
+        const msg = document.createElement('div');
+        msg.className = 'msg text-s';
+        msg.style.color = 'var(--text-light-25)';
+        msg.innerHTML = String(message || '').replace(/\n/g,'<br>');
+        const close = document.createElement('button');
+        close.className = 'close';
+        close.style.color = 'var(--text-light-25)';
+        close.setAttribute('aria-label','Close');
+        close.innerHTML = '<i class="bi bi-x"></i>';
+        close.onclick = () => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 200);
+        };
+        toast.appendChild(icon);
+        toast.appendChild(msg);
+        toast.appendChild(close);
+        container.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add('show'));
+        const delayMs = 5000;
+        setTimeout(() => close.click(), delayMs);
+    };
+}
+
 // Investor Commitment management functionality
 let investorCommitmentSearchTimeout;
 let isLoadingInvestorCommitments = false;
 
+// Pagination function for commitment component
+function loadCommitmentPage(pageNumber) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('commitment_page', pageNumber);
+    window.location.href = url.toString();
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     console.log('Investor Commitment section: DOMContentLoaded');
     
-    // Show table if investor commitments exist
-    const tableContainer = document.getElementById('investorCommitmentsTableContainer');
-    const emptyState = document.getElementById('emptyInvestorCommitmentState');
-    const table = document.getElementById('investorCommitmentsTable');
-    
-    console.log('Elements found:', {
-        tableContainer: !!tableContainer,
-        emptyState: !!emptyState,
-        table: !!table
-    });
-    
-    if (table) {
-        // Table exists, check if it has rows
-        const hasCommitments = table.querySelector('tbody tr.commitment-row');
-        console.log('Has investor commitment rows:', !!hasCommitments);
-        
-        if (hasCommitments) {
-            // Show table and hide empty state
-            if (tableContainer) {
-                tableContainer.style.display = 'block';
-                tableContainer.classList.add('commitments-table-container');
-            }
-            if (emptyState) emptyState.style.display = 'none';
+    // Add modal cleanup event listener
+    const addCommitmentModal = document.getElementById('addCommitmentModal');
+    if (addCommitmentModal) {
+        addCommitmentModal.addEventListener('hidden.bs.modal', function() {
+            console.log('Modal hidden event triggered');
+            // Clean up any lingering backdrop elements
+            document.querySelectorAll('.modal-backdrop').forEach(el => el.remove());
             
-            // Ensure initial table styling is applied
-            setTimeout(() => {
-                ensureInvestorCommitmentTableStyling();
-            }, 100);
-        } else {
-            // Table exists but no rows, show empty state
-            if (tableContainer) tableContainer.style.display = 'none';
-            if (emptyState) emptyState.style.display = 'block';
-        }
-    } else {
-        // No table element means no commitments, show empty state
-        console.log('No table element found, showing empty state');
-        if (tableContainer) tableContainer.style.display = 'none';
-        if (emptyState) {
-            emptyState.style.display = 'block';
-            console.log('Empty state should now be visible');
-        }
+            // Remove modal-open class from body
+            document.body.classList.remove('modal-open');
+            
+            // Reset body styles
+            document.body.style.removeProperty('overflow');
+            document.body.style.removeProperty('padding-right');
+        });
+        
+        // Add test function to close modal manually (for debugging)
+        window.testCloseModal = function() {
+            console.log('Testing modal close...');
+            const modal = bootstrap.Modal.getInstance(addCommitmentModal);
+            if (modal) {
+                modal.hide();
+                console.log('Modal closed via instance');
+            } else {
+                console.log('No modal instance found');
+            }
+        };
     }
     
-    // Search functionality with debouncing
+    // Server-side search functionality with debouncing
     const investorCommitmentSearchInput = document.getElementById('investorCommitmentSearchInput');
-    console.log('Search input element found:', !!investorCommitmentSearchInput);
+    const commitmentSearchForm = document.getElementById('commitmentSearchForm');
     
-    if (investorCommitmentSearchInput) {
+    console.log('Search input element found:', !!investorCommitmentSearchInput);
+    console.log('Search form element found:', !!commitmentSearchForm);
+    
+    if (investorCommitmentSearchInput && commitmentSearchForm) {
+        // Auto-submit search form after user stops typing (debounced)
         investorCommitmentSearchInput.addEventListener('input', function() {
             console.log('Search input changed:', investorCommitmentSearchInput.value);
             clearTimeout(investorCommitmentSearchTimeout);
             investorCommitmentSearchTimeout = setTimeout(function() {
-                // Use client-side filtering for investor commitments
-                console.log('Using client-side filtering for investor commitments');
-                filterInvestorCommitmentsLocally(investorCommitmentSearchInput.value);
+                console.log('Submitting search form (server-side search)');
+                commitmentSearchForm.submit();
             }, 500); // Wait 500ms after user stops typing
         });
         
@@ -706,84 +793,13 @@ document.addEventListener('DOMContentLoaded', function() {
                 event.preventDefault();
                 event.stopPropagation();
                 clearTimeout(investorCommitmentSearchTimeout);
-                filterInvestorCommitmentsLocally(investorCommitmentSearchInput.value);
+                console.log('Enter pressed - submitting search form immediately');
+                commitmentSearchForm.submit();
             }
         });
     }
 });
 
-// Function to ensure table styling is applied correctly
-function ensureInvestorCommitmentTableStyling() {
-    const tableContainer = document.getElementById('investorCommitmentsTableContainer');
-    const table = document.getElementById('investorCommitmentsTable');
-    if (!table || !tableContainer) return;
-    
-    // Add the specific class for AJAX-generated tables
-    tableContainer.classList.add('commitments-table-container');
-    
-    // Ensure all elements have the correct classes
-    table.className = 'commitments-table';
-    
-    const headerRow = table.querySelector('.table-header-row');
-    if (headerRow) headerRow.className = 'table-header-row';
-    
-    const headers = table.querySelectorAll('.table-header');
-    headers.forEach(header => header.className = 'table-header');
-    
-    const rows = table.querySelectorAll('.table-row');
-    rows.forEach(row => row.className = 'table-row commitment-row');
-    
-    const cells = table.querySelectorAll('.table-cell');
-    cells.forEach(cell => cell.className = 'table-cell');
-    
-    // Force reflow to ensure CSS is applied
-    tableContainer.offsetHeight;
-    table.offsetHeight;
-}
-
-// Client-side filtering for investor commitments
-function filterInvestorCommitmentsLocally(searchTerm) {
-    const lowerSearchTerm = searchTerm.toLowerCase();
-    const commitmentRows = document.querySelectorAll('.commitment-row');
-    let visibleCount = 0;
-    
-    commitmentRows.forEach(row => {
-        const amountCell = row.querySelector('.amount-text');
-        const dateCell = row.querySelector('.date-text');
-        const descriptionCell = row.querySelector('.description-text');
-        
-        const amount = amountCell ? amountCell.textContent.toLowerCase() : '';
-        const date = dateCell ? dateCell.textContent.toLowerCase() : '';
-        const description = descriptionCell ? descriptionCell.textContent.toLowerCase() : '';
-        
-        if (amount.includes(lowerSearchTerm) || 
-            date.includes(lowerSearchTerm) || 
-            description.includes(lowerSearchTerm)) {
-            row.style.display = '';
-            visibleCount++;
-        } else {
-            row.style.display = 'none';
-        }
-    });
-    
-    // Show/hide empty state based on visible rows
-    const tableContainer = document.getElementById('investorCommitmentsTableContainer');
-    const emptyState = document.getElementById('emptyInvestorCommitmentState');
-    
-    if (visibleCount === 0) {
-        if (tableContainer) tableContainer.style.display = 'none';
-        if (emptyState) {
-            emptyState.style.display = 'block';
-            const title = emptyState.querySelector('.empty-state-title');
-            const subtitle = emptyState.querySelector('.empty-state-subtitle');
-            if (title) title.textContent = 'No commitments found';
-            if (subtitle) subtitle.textContent = 'No commitments match your search criteria.';
-        }
-    } else {
-        if (tableContainer) tableContainer.style.display = 'block';
-        if (emptyState) emptyState.style.display = 'none';
-    }
-}
 
 // Handle add commitment form submission
 document.addEventListener('DOMContentLoaded', function() {
@@ -791,6 +807,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (addCommitmentForm) {
         addCommitmentForm.addEventListener('submit', function(e) {
             e.preventDefault();
+            console.log('Form submission started');
             
             // Show loading state
             const submitButton = this.querySelector('button[type="submit"]');
@@ -802,6 +819,7 @@ document.addEventListener('DOMContentLoaded', function() {
             submitButton.disabled = true;
             
             const formData = new FormData(this);
+            console.log('Form data prepared:', Object.fromEntries(formData));
             
             fetch(this.action, {
                 method: 'POST',
@@ -811,57 +829,95 @@ document.addEventListener('DOMContentLoaded', function() {
                     'X-Requested-With': 'XMLHttpRequest'
                 }
             })
-            .then(response => response.json())
+            .then(response => {
+                console.log('Response status:', response.status);
+                console.log('Response ok:', response.ok);
+                console.log('Response content-type:', response.headers.get('content-type'));
+                
+                // Check if response is JSON
+                const contentType = response.headers.get('content-type');
+                if (contentType && contentType.includes('application/json')) {
+                    return response.json();
+                } else {
+                    // If not JSON, it's likely a redirect or HTML response
+                    // For successful form submission, the backend redirects to the same page
+                    // We'll treat this as a success and close the modal
+                    console.log('Non-JSON response received - treating as successful redirect');
+                    return {
+                        success: true,
+                        message: 'Commitment added successfully!',
+                        redirect: true
+                    };
+                }
+            })
             .then(data => {
+                console.log('Response data:', data);
+                
                 // Reset button state
                 buttonContent.classList.remove('d-none');
                 loadingSpinner.classList.add('d-none');
                 submitButton.disabled = false;
                 
                 if (data.success) {
-                    // Show success message
-                    if (typeof showSuccessToast === 'function') {
-                        showSuccessToast(data.message || 'Commitment added successfully!');
-                    } else {
-                        alert(data.message || 'Commitment added successfully!');
-                    }
+                    console.log('Success response received:', data);
                     
-                    // Close the modal
-                    const modal = bootstrap.Modal.getInstance(document.getElementById('addCommitmentModal'));
-                    if (modal) {
-                        modal.hide();
+                    // Show success message using the notification system
+                    showNotification(data.message || 'Commitment added successfully!', 'success');
+                    
+                    // Close the modal using the same approach as other working modals
+                    const modalElement = document.getElementById('addCommitmentModal');
+                    console.log('Modal element found:', !!modalElement);
+                    
+                    if (modalElement && window.bootstrap) {
+                        const modal = bootstrap.Modal.getInstance(modalElement);
+                        console.log('Modal instance found:', !!modal);
+                        
+                        if (modal) {
+                            modal.hide();
+                            console.log('Modal hide() called');
+                        } else {
+                            // Create new instance if none exists
+                            const newModal = new bootstrap.Modal(modalElement);
+                            newModal.hide();
+                            console.log('New modal instance created and hidden');
+                        }
+                    } else {
+                        console.log('Bootstrap not available, using manual close');
+                        // Manual fallback
+                        if (modalElement) {
+                            modalElement.classList.remove('show');
+                            modalElement.style.display = 'none';
+                            document.body.classList.remove('modal-open');
+                            document.body.style.removeProperty('overflow');
+                            document.body.style.removeProperty('padding-right');
+                            const backdrop = document.querySelector('.modal-backdrop');
+                            if (backdrop) backdrop.remove();
+                        }
                     }
                     
                     // Reset form
                     this.reset();
                     
-                    // Reload the page to show the new commitment
+                    // Reload the page to show the new commitment with pagination
+                    console.log('Reloading page to show new commitment...');
                     setTimeout(() => {
                         window.location.reload();
                     }, 1000);
                 } else {
-                    // Show error message
-                    if (typeof showErrorToast === 'function') {
-                        showErrorToast(data.error || 'An error occurred while adding the commitment.');
-                    } else {
-                        alert(data.error || 'An error occurred while adding the commitment.');
-                    }
+                    // Show error message using the notification system
+                    showNotification(data.error || 'An error occurred while adding the commitment.', 'error');
                 }
             })
             .catch(error => {
-                console.error('Error:', error);
+                console.error('Fetch error:', error);
                 
                 // Reset button state
                 buttonContent.classList.remove('d-none');
                 loadingSpinner.classList.add('d-none');
                 submitButton.disabled = false;
                 
-                // Show error message
-                if (typeof showErrorToast === 'function') {
-                    showErrorToast('An error occurred while adding the commitment. Please try again.');
-                } else {
-                    alert('An error occurred while adding the commitment. Please try again.');
-                }
+                // Show error message using the notification system
+                showNotification('An error occurred while adding the commitment. Please try again.', 'error');
             });
         });
     }

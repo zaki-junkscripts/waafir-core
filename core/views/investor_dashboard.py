@@ -801,6 +801,33 @@ def investor_transaction_detail(request, pk):
     investor_kyc_complete = getattr(request.user, 'has_completed_kyc', True)
     investor_profile_complete = True
     
+    # --- Commitment Search and Pagination ---
+    commitment_search_query = request.GET.get('commitment_search', '').strip()
+    commitment_page_number = request.GET.get('commitment_page', 1)
+    
+    # Get commitments for this investor only
+    investor_commitments = transaction.commitments.filter(
+        investor=investor_profile
+    ).select_related('investor').order_by('-commitment_date', '-id')
+    
+    # Apply search filter if provided
+    if commitment_search_query:
+        from django.db.models import Q
+        investor_commitments = investor_commitments.filter(
+            Q(amount__icontains=commitment_search_query) |
+            Q(notes__icontains=commitment_search_query) |
+            Q(commitment_date__icontains=commitment_search_query)
+        )
+    
+    # Paginate commitments (10 per page)
+    commitment_paginator = Paginator(investor_commitments, 10)
+    try:
+        commitment_page_obj = commitment_paginator.page(commitment_page_number)
+    except PageNotAnInteger:
+        commitment_page_obj = commitment_paginator.page(1)
+    except EmptyPage:
+        commitment_page_obj = commitment_paginator.page(commitment_paginator.num_pages)
+    
     # Add debug_log to context if user is staff
     context = {
         'transaction': transaction,
@@ -818,6 +845,21 @@ def investor_transaction_detail(request, pk):
         'q': q,
         'page_obj': page_obj,
         'transaction_access': transaction_access,  # Add this for debugging
+        # Commitment pagination
+        'investor_commitments': commitment_page_obj,
+        'commitment_search_query': commitment_search_query,
+        'commitment_pagination': {
+            'current_page': commitment_page_obj.number,
+            'total_pages': commitment_paginator.num_pages,
+            'has_previous': commitment_page_obj.has_previous(),
+            'has_next': commitment_page_obj.has_next(),
+            'previous_page_number': commitment_page_obj.previous_page_number() if commitment_page_obj.has_previous() else None,
+            'next_page_number': commitment_page_obj.next_page_number() if commitment_page_obj.has_next() else None,
+            'start_index': commitment_page_obj.start_index(),
+            'end_index': commitment_page_obj.end_index(),
+            'total_items': commitment_paginator.count,
+            'page_range': commitment_paginator.page_range,
+        },
     }
     
     # Add debug log only for staff users
