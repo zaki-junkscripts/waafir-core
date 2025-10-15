@@ -747,7 +747,7 @@ document.addEventListener('DOMContentLoaded', function() {
             formData.append('message', message);
             
             // Submit request
-            fetch('{% url "request-document-version" transaction.id %}', {
+            fetch('{% url "investor-request-document-version" pk=transaction.id %}', {
                 method: 'POST',
                 body: formData,
                 headers: {
