@@ -170,7 +170,6 @@ def create_demographic_analysis_chart(df, startup_id=None):
         
         # Update layout
         fig.update_layout(
-            title_text="Borrower Demographic Analysis",
             title_x=0.5,
             height=800,
             showlegend=True
@@ -1273,7 +1272,6 @@ def create_pricing_trends_chart(df, startup_id=None):
         
         # Update layout
         fig.update_layout(
-            title_text="Pricing Trends Analysis (2025)",
             title_x=0.5,
             height=800,
             showlegend=True,
