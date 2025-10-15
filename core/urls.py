@@ -144,25 +144,6 @@ def transaction_list(request):
     view = TransactionViewSet.as_view({'get': 'list'})
     return view(request)
 
-@login_required(login_url='login')
-def investor_transaction_detail(request, pk):
-    """
-    Wrapper function for the InvestorTransactionViewSet retrieve action.
-    This ensures proper initialization of the ViewSet.
-    """
-    # Create a function that will initialize the viewset with request
-    def create_view(request, *args, **kwargs):
-        # Instantiate the viewset with the request
-        viewset = InvestorTransactionViewSet(request=request)
-        # Configure the viewset
-        viewset.format_kwarg = None
-        viewset.args = args
-        viewset.kwargs = kwargs
-        # For the 'retrieve' action
-        return viewset.retrieve(request, *args, **kwargs)
-    
-    # Return the view function with the current request and pk
-    return create_view(request, pk=pk)
 
 @login_required(login_url='login')
 def transaction_create(request):
@@ -505,9 +486,9 @@ urlpatterns = [
     # Fix the problematic URL pattern - Use the dedicated function-based view
     path('investor/transactions/list/', investor_dashboard.investor_transaction_list, name='investor-transaction-list'),
     
-    # SECURITY FIX: Use the secure ViewSet with proper wrapper function
+    # SECURITY FIX: Use the secure function-based view directly
     path('investor/transactions/<int:pk>/', 
-         investor_transaction_detail, 
+         investor_dashboard.investor_transaction_detail, 
          name='investor-transaction-detail'),
     
     # Explicitly define as a separate route for clarity - add "accept-invitation" action to improve debugging

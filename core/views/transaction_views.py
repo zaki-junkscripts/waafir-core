@@ -3099,7 +3099,8 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         if user_business_profile and user_business_profile.business_profile.is_investor():
             return Transaction.objects.filter(
                 access_permissions__investor=user_business_profile.business_profile,
-                access_permissions__invitation_accepted=True
+                access_permissions__invitation_accepted=True,
+                id__isnull=False  # Ensure transaction has a valid ID
             ).distinct()
         return Transaction.objects.none()
     
@@ -3771,9 +3772,161 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             return redirect('investor-transaction-detail', pk=transaction.pk)
 
 class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
-    """Dashboard view for investor's transactions"""
+    """Dashboard view for investor's transactions with search, pagination, and filtering"""
     template_name = 'transactions/investor/dashboard.html'
     login_url = 'login'
+    
+    def dispatch(self, request, *args, **kwargs):
+        # Handle AJAX requests for pagination and search
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return self.handle_ajax_request(request)
+        return super().dispatch(request, *args, **kwargs)
+    
+    def handle_ajax_request(self, request):
+        """Handle AJAX requests for pagination and search"""
+        from django.http import JsonResponse
+        from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+        from django.db.models import Q
+        import logging
+        
+        logger = logging.getLogger(__name__)
+        
+        try:
+            user = request.user
+            
+            # Check if user is authenticated
+            if not user.is_authenticated:
+                return JsonResponse({'error': 'User not authenticated'}, status=401)
+            
+            # Check if user has an investor profile
+            user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile or not user_business_profile.business_profile.is_investor():
+                return JsonResponse({'error': 'User is not an investor'}, status=403)
+            
+            investor_profile = user_business_profile.business_profile
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - user profile check: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'User profile error: {str(e)}'}, status=500)
+        
+        try:
+            # Get search and filter parameters
+            search_query = request.GET.get('search', '')
+            status_filter = request.GET.get('status', 'all')
+            page_number = request.GET.get('page', 1)
+            
+            # Base queryset - all transactions the investor has access to
+            # Filter out transactions without valid IDs to prevent URL generation errors
+            transactions = Transaction.objects.filter(
+                access_permissions__investor=investor_profile,
+                id__isnull=False  # Ensure transaction has a valid ID
+            ).distinct().order_by('-created_at')
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - initial query: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'Database query error: {str(e)}'}, status=500)
+        
+        # Apply filters
+        if status_filter == 'active':
+            # Active transactions (accepted invitations with ACTIVE status)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True,
+                status='ACTIVE'
+            ).distinct()
+        elif status_filter == 'pending':
+            # Pending invitations (not yet accepted)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=False
+            ).distinct()
+        elif status_filter == 'completed':
+            # Completed transactions (accepted invitations with COMPLETED status)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True,
+                status='COMPLETED'
+            ).distinct()
+        # 'all' shows everything except archived (investors don't see archived transactions)
+        
+        # Always exclude archived transactions for investors
+        transactions = transactions.exclude(status='ARCHIVED')
+        
+        try:
+            # Apply search filter
+            if search_query:
+                transactions = transactions.filter(
+                    Q(startup__company_name__icontains=search_query) |
+                    Q(transaction_type__icontains=search_query) |
+                    Q(custom_transaction_type__icontains=search_query) |
+                    Q(currency__icontains=search_query) |
+                    Q(startup__business_segment__icontains=search_query)
+                )
+            
+            # Paginate the results
+            paginator = Paginator(transactions, 10)  # 10 items per page
+            try:
+                page_obj = paginator.page(page_number)
+            except PageNotAnInteger:
+                page_obj = paginator.page(1)
+            except EmptyPage:
+                page_obj = paginator.page(paginator.num_pages)
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - filtering/pagination: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'Filtering/pagination error: {str(e)}'}, status=500)
+        
+        try:
+            # Prepare transactions data
+            transactions_data = []
+            for transaction in page_obj:
+                # Get the access permission for this transaction
+                access = transaction.access_permissions.filter(
+                    investor=investor_profile
+                ).first()
+                
+                # Determine if this is a pending invitation
+                is_pending = access and not access.invitation_accepted
+                
+                transactions_data.append({
+                    'id': transaction.id,
+                    'company_name': transaction.startup.company_name,
+                    'industry': transaction.startup.business_segment or 'Technology',
+                    'transaction_type': transaction.transaction_type,
+                    'custom_transaction_type': transaction.custom_transaction_type,
+                    'transaction_type_display': transaction.get_transaction_type_display(),
+                    'target_size': float(transaction.target_size) if transaction.target_size else 0,
+                    'currency': transaction.currency,
+                    'created_at': transaction.created_at.isoformat(),
+                    'target_closing_date': transaction.target_closing_date.isoformat() if transaction.target_closing_date else None,
+                    'status': transaction.status,
+                    'status_display': transaction.get_status_display(),
+                    'is_pending': is_pending,
+                    'invited_by': access.granted_by.get_full_name() if access and access.granted_by else None,
+                    'access_id': access.id if access else None,
+                })
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - data preparation: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'Data preparation error: {str(e)}'}, status=500)
+        
+        try:
+            pagination_data = {
+                'current_page': page_obj.number,
+                'total_pages': paginator.num_pages,
+                'has_previous': page_obj.has_previous(),
+                'has_next': page_obj.has_next(),
+                'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+                'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+                'start_index': page_obj.start_index(),
+                'end_index': page_obj.end_index(),
+                'total_items': paginator.count,
+                'page_range': list(paginator.page_range),
+            }
+            
+            return JsonResponse({
+                'transactions': transactions_data,
+                'pagination': pagination_data
+            })
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - final response: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'Response error: {str(e)}'}, status=500)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -3788,22 +3941,92 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
         context['is_investor'] = True
         investor_profile = user_business_profile.business_profile
         
-        # Get active transactions
-        active_transactions = Transaction.objects.filter(
+        # Get search and filter parameters
+        search_query = self.request.GET.get('search', '')
+        status_filter = self.request.GET.get('status', 'all')
+        page_number = self.request.GET.get('page', 1)
+        
+        # Base queryset - all transactions the investor has access to
+        # Filter out transactions without valid IDs to prevent URL generation errors
+        transactions = Transaction.objects.filter(
             access_permissions__investor=investor_profile,
-            access_permissions__invitation_accepted=True,
-            status='ACTIVE'
-        ).distinct()
+            id__isnull=False  # Ensure transaction has a valid ID
+        ).distinct().order_by('-created_at')
         
-        # Get pending invitations
-        pending_invitations = TransactionAccess.objects.filter(
-            email=user.email,
-            invitation_accepted=False
-        ).select_related('transaction', 'transaction__startup')
+        # Apply filters
+        if status_filter == 'active':
+            # Active transactions (accepted invitations with ACTIVE status)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True,
+                status='ACTIVE'
+            ).distinct()
+        elif status_filter == 'pending':
+            # Pending invitations (not yet accepted)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=False
+            ).distinct()
+        elif status_filter == 'completed':
+            # Completed transactions
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True,
+                status='COMPLETED'
+            ).distinct()
+        # 'all' shows everything except archived (investors don't see archived transactions)
         
-        # Add to context
-        context['active_transactions'] = active_transactions
-        context['pending_invitations'] = pending_invitations
+        # Always exclude archived transactions for investors
+        transactions = transactions.exclude(status='ARCHIVED')
+        
+        # Apply search filter
+        if search_query:
+            from django.db.models import Q
+            transactions = transactions.filter(
+                Q(startup__company_name__icontains=search_query) |
+                Q(transaction_type__icontains=search_query) |
+                Q(custom_transaction_type__icontains=search_query) |
+                Q(currency__icontains=search_query) |
+                Q(startup__industry__icontains=search_query)
+            )
+        
+        # Paginate the results
+        from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+        paginator = Paginator(transactions, 10)  # 10 items per page
+        try:
+            page_obj = paginator.page(page_number)
+        except PageNotAnInteger:
+            page_obj = paginator.page(1)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
+        
+        # Add pagination context
+        context['transactions'] = page_obj
+        context['pagination'] = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
+        
+        # Add search and filter context
+        context['search_query'] = search_query
+        context['status_filter'] = status_filter
+        
+        # Add status options for dropdown
+        context['status_options'] = [
+            {'value': 'all', 'text': 'All Transactions'},
+            {'value': 'active', 'text': 'Active Transactions'},
+            {'value': 'pending', 'text': 'Pending Invitations'},
+            {'value': 'completed', 'text': 'Completed Transactions'},
+        ]
+        
         context['page_title'] = 'Transaction Dashboard'
         context['menu_active'] = 'investor_transactions'
         

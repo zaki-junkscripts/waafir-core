@@ -171,7 +171,8 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         transactions = Transaction.objects.filter(
             startup=startup,
             access_permissions__investor=investor_profile,
-            access_permissions__invitation_accepted=True
+            access_permissions__invitation_accepted=True,
+            id__isnull=False  # Ensure transaction has a valid ID
         ).distinct()
         
         # Get demographic data and create charts
@@ -458,6 +459,95 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         
         return context 
 
+def handle_investor_ajax_folder_request(request, transaction, transaction_access):
+    """
+    Handle AJAX requests for folder navigation in investor transaction detail view
+    """
+    from django.http import HttpResponse
+    from django.template.loader import render_to_string
+    
+    # Get current folder from query params
+    current_folder_id = request.GET.get('folder')
+    current_folder = None
+    breadcrumbs = []
+    
+    if current_folder_id:
+        try:
+            current_folder = Document.objects.get(id=current_folder_id, is_folder=True)
+            # Build breadcrumb trail
+            folder = current_folder
+            while folder:
+                breadcrumbs.insert(0, folder)
+                folder = folder.parent
+        except Document.DoesNotExist:
+            pass
+    
+    # Get transaction documents for current folder only
+    documents = TransactionDocument.objects.filter(
+        transaction=transaction,
+        is_latest=True,  # Only get latest versions
+        document__parent=current_folder  # Filter by current folder
+    ).select_related('document').order_by('document__is_folder', 'document__document_name')
+    
+    # Get document IDs for bulk permission lookup
+    document_ids = [td.document.id for td in documents]
+    
+    # Get effective permissions for each document using the hierarchical model
+    document_permissions = {}
+    
+    for doc_id in document_ids:
+        # Get the document object
+        doc_obj = next((td.document for td in documents if td.document.id == doc_id), None)
+        if doc_obj:
+            try:
+                permissions = transaction_access.get_effective_document_permissions(doc_obj)
+                if permissions:
+                    document_permissions[str(doc_id)] = permissions
+                    # Force boolean conversion
+                    permissions['can_download'] = bool(permissions.get('can_download'))
+                    permissions['can_edit'] = bool(permissions.get('can_edit'))
+            except Exception as e:
+                print(f"ERROR: Exception in get_effective_document_permissions for {doc_obj.document_name}: {str(e)}")
+    
+    # Attach permissions to each document in the documents queryset
+    for doc in documents:
+        doc_id = str(doc.document.id)
+        calc_permissions = document_permissions.get(doc_id)
+        
+        if calc_permissions:
+            doc.effective_permissions = {
+                'can_view': True,
+                'can_download': bool(calc_permissions.get('can_download')),
+                'can_edit': bool(calc_permissions.get('can_edit')),
+                'is_inherited': calc_permissions.get('is_inherited', True),
+                'inherited_from_type': calc_permissions.get('inherited_from_type', 'transaction'),
+                'inherited_from_name': calc_permissions.get('inherited_from_name', 'Transaction Default')
+            }
+        else:
+            # Fallback to transaction defaults if no specific permissions are found
+            doc.effective_permissions = {
+                'can_view': True,
+                'can_download': bool(transaction_access.can_download),
+                'can_edit': bool(transaction_access.can_edit),
+                'is_inherited': True,
+                'inherited_from_type': 'transaction',
+                'inherited_from_name': 'Transaction Default'
+            }
+    
+    # Render the file list container HTML
+    context = {
+        'transaction': transaction,
+        'access': transaction_access,
+        'root_documents': documents,
+        'current_folder': current_folder,
+        'breadcrumbs': breadcrumbs,
+    }
+    
+    # Render only the file list container for AJAX response
+    html_content = render_to_string('transactions/investor/transaction-tabs/investor-dataroom-view.html', context)
+    
+    return HttpResponse(html_content, content_type='text/html')
+
 @login_required(login_url='login')
 def investor_transaction_detail(request, pk):
     """
@@ -486,6 +576,10 @@ def investor_transaction_detail(request, pk):
     if not transaction_access:
         messages.error(request, "You do not have permission to view this transaction.")
         return redirect('investor-transaction-dashboard')
+    
+    # Handle AJAX requests for folder navigation
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return handle_investor_ajax_folder_request(request, transaction, transaction_access)
     
     # Get current folder from query params
     current_folder_id = request.GET.get('folder')
@@ -707,6 +801,33 @@ def investor_transaction_detail(request, pk):
     investor_kyc_complete = getattr(request.user, 'has_completed_kyc', True)
     investor_profile_complete = True
     
+    # --- Commitment Search and Pagination ---
+    commitment_search_query = request.GET.get('commitment_search', '').strip()
+    commitment_page_number = request.GET.get('commitment_page', 1)
+    
+    # Get commitments for this investor only
+    investor_commitments = transaction.commitments.filter(
+        investor=investor_profile
+    ).select_related('investor').order_by('-commitment_date', '-id')
+    
+    # Apply search filter if provided
+    if commitment_search_query:
+        from django.db.models import Q
+        investor_commitments = investor_commitments.filter(
+            Q(amount__icontains=commitment_search_query) |
+            Q(notes__icontains=commitment_search_query) |
+            Q(commitment_date__icontains=commitment_search_query)
+        )
+    
+    # Paginate commitments (10 per page)
+    commitment_paginator = Paginator(investor_commitments, 10)
+    try:
+        commitment_page_obj = commitment_paginator.page(commitment_page_number)
+    except PageNotAnInteger:
+        commitment_page_obj = commitment_paginator.page(1)
+    except EmptyPage:
+        commitment_page_obj = commitment_paginator.page(commitment_paginator.num_pages)
+    
     # Add debug_log to context if user is staff
     context = {
         'transaction': transaction,
@@ -724,6 +845,21 @@ def investor_transaction_detail(request, pk):
         'q': q,
         'page_obj': page_obj,
         'transaction_access': transaction_access,  # Add this for debugging
+        # Commitment pagination
+        'investor_commitments': commitment_page_obj,
+        'commitment_search_query': commitment_search_query,
+        'commitment_pagination': {
+            'current_page': commitment_page_obj.number,
+            'total_pages': commitment_paginator.num_pages,
+            'has_previous': commitment_page_obj.has_previous(),
+            'has_next': commitment_page_obj.has_next(),
+            'previous_page_number': commitment_page_obj.previous_page_number() if commitment_page_obj.has_previous() else None,
+            'next_page_number': commitment_page_obj.next_page_number() if commitment_page_obj.has_next() else None,
+            'start_index': commitment_page_obj.start_index(),
+            'end_index': commitment_page_obj.end_index(),
+            'total_items': commitment_paginator.count,
+            'page_range': commitment_paginator.page_range,
+        },
     }
     
     # Add debug log only for staff users
@@ -756,7 +892,8 @@ def investor_transaction_list(request):
     if user_business_profile and user_business_profile.business_profile.is_investor():
         transactions = Transaction.objects.filter(
             access_permissions__investor=user_business_profile.business_profile,
-            access_permissions__invitation_accepted=True
+            access_permissions__invitation_accepted=True,
+            id__isnull=False  # Ensure transaction has a valid ID
         ).distinct()
     else:
         transactions = Transaction.objects.none()
