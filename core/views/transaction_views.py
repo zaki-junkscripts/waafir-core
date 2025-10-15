@@ -3845,7 +3845,13 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
                 access_permissions__invitation_accepted=True,
                 status='COMPLETED'
             ).distinct()
-        # 'all' shows everything except archived (investors don't see archived transactions)
+        else:
+            # 'all' shows only accepted invitations (both active and completed)
+            # Excludes pending invitations
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True
+            ).distinct()
         
         # Always exclude archived transactions for investors
         transactions = transactions.exclude(status='ARCHIVED')
@@ -3974,7 +3980,13 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
                 access_permissions__invitation_accepted=True,
                 status='COMPLETED'
             ).distinct()
-        # 'all' shows everything except archived (investors don't see archived transactions)
+        else:
+            # 'all' shows only accepted invitations (both active and completed)
+            # Excludes pending invitations
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True
+            ).distinct()
         
         # Always exclude archived transactions for investors
         transactions = transactions.exclude(status='ARCHIVED')

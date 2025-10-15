@@ -176,6 +176,9 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize search and filter functionality
     initializeTransactionSearch();
     initializeTransactionFilters();
+    
+    // Load transactions on page load to ensure consistency with selected filter
+    loadTransactions(1);
 });
 
 function initializeTransactionSearch() {

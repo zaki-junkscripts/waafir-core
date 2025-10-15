@@ -30,7 +30,7 @@
                         <!-- Search Input -->
                         {% include 'components/form/input-icon.html' with id="investorCommitmentSearchInput" name="commitment_search" placeholder="Search your commitments" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=commitment_search_query %}
                     </form>
-                    {% if investor_kyc_complete and investor_profile_complete %}
+                    {% if investor_kyc_complete and investor_profile_complete and transaction.status != 'COMPLETED' %}
                         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addCommitmentModal">
                             <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="icon-svg"> Add Commitment
                         </button>
