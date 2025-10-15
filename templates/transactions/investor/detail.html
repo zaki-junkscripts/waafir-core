@@ -288,7 +288,7 @@
                                                     <a href="{% url 'investor-transaction-document-preview' pk=transaction.id document_id=doc.document.id %}" class="btn btn-sm btn-outline-primary btn-icon w-auto" target="_blank">
                                                         <i class="bi bi-eye"></i>
                                                     </a>
-                                                    {% with doc_permissions=doc.effective_permissions %}
+                                                    {% with doc_permissions=doc.permissions %}
                                                         
                                                         <!-- Use simple equality check for boolean values -->
                                                         {% if doc_permissions.can_download == True %}
@@ -307,7 +307,7 @@
                                                         {% endif %}
                                                     {% endwith %}
                                                     
-                                                    {% with doc_permissions=doc.effective_permissions %}
+                                                    {% with doc_permissions=doc.permissions %}
                                                         {% if transaction.status != 'COMPLETED' and doc_permissions.can_edit == True %}
                                                         <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
                                                                 data-bs-toggle="modal" 
@@ -418,7 +418,7 @@
                                                                 <i class="bi bi-eye"></i>
                                                             </a>
                                                             
-                                                            {% with doc_permissions=doc.effective_permissions %}
+                                                            {% with doc_permissions=doc.permissions %}
                                                                 <!-- Use simple equality check for boolean values -->
                                                                 {% if doc_permissions.can_download == True %}
                                                                     <a href="{% url 'investor-transaction-document-download' pk=transaction.id document_id=doc.document.id %}" 
@@ -435,7 +435,7 @@
                                                                     </a>
                                                                 {% endif %}
                                                             {% endwith %}
-                                                            {% with doc_permissions=doc.effective_permissions %}
+                                                            {% with doc_permissions=doc.permissions %}
                                                                 {% if transaction.status != 'COMPLETED' and doc_permissions.can_edit == True %}
                                                                 <button type="button" class="btn btn-sm btn-outline-primary btn-icon request-version-btn w-auto" 
                                                                         data-bs-toggle="modal" 
@@ -1489,6 +1489,8 @@ function showErrorToast(message) {
 
 {% block extra_js %}
 {{ block.super }}
+<!-- Include shared dataroom utilities -->
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <script>
     // ... existing scripts ...
     

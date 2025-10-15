@@ -168,8 +168,8 @@
                                                         <i class="bi bi-eye" style="font-size: 16px;"></i>
                                                     </a>
                                                     
-                                                    {% with doc_permissions=doc.effective_permissions %}
-                                                        <!-- Use simple equality check for boolean values -->
+                                                    {% with doc_permissions=doc.permissions %}
+                                                        <!-- Download button with permission check -->
                                                         {% if doc_permissions.can_download == True %}
                                                             <a href="{% url 'investor-transaction-document-download' transaction.id doc.document.id %}" 
                                                                class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
@@ -187,9 +187,8 @@
                                                                 {% endif %}
                                                             </a>
                                                         {% endif %}
-                                                    {% endwith %}
-                                                    
-                                                    {% with doc_permissions=doc.effective_permissions %}
+                                                        
+                                                        <!-- Request version button with permission check -->
                                                         {% if transaction.status != 'COMPLETED' and doc_permissions.can_edit == True %}
                                                         <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center request-version-btn" 
                                                                 style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
@@ -676,28 +675,45 @@ document.addEventListener('DOMContentLoaded', function() {
 <!-- Request Version Modal (if needed) -->
 {% if transaction.status != 'COMPLETED' %}
 <div class="modal fade" id="requestVersionModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Request New Version</h5>
+            <div class="modal-header p-0 pb-4 m-4 mb-0">
+                <div class="d-flex gap-3">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background invite-icon-background">
+                            <i class="bi bi-arrow-repeat" style="font-size: 32px; color: var(--white-100);"></i>
+                        </div>
+                    </div>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title"> Request New Version</h2>
+                        <p class="modal-description mb-0">Please fill out the followings to request a new version.</p>
+                    </div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
-                <p>Request a new version of <strong id="requestDocumentName"></strong>?</p>
+            <div class="modal-body p-4">
+                <p class="text-l text-secondary-950">Request a new version of <strong id="requestDocumentName"></strong>?</p>
+                
+                <!-- Error Alert (hidden by default) -->
+                <div id="requestVersionError" class="alert alert-danger d-none" role="alert">
+                    <i class="bi bi-exclamation-circle me-2"></i>
+                    <span id="requestVersionErrorMessage"></span>
+                </div>
+                
                 <form id="requestVersionForm">
                     {% csrf_token %}
                     <input type="hidden" id="requestDocumentId" name="document_id">
-                    <div class="mb-3">
-                        <label for="requestMessage" class="form-label">Message (optional)</label>
-                        <textarea class="form-control" id="requestMessage" name="message" rows="3" placeholder="Add a message explaining what changes you need..."></textarea>
-                    </div>
+                    {% include 'components/form/text-input.html' with col_classes='col-12 mb-3' label='Message' id='requestMessage' name='reason' placeholder='Add a message explaining what changes you need...' required=True %}
                 </form>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="submitRequestBtn">
+            <hr class="m-3"></hr>
+            <div class="modal-actions mt-4">
+                <button type="button" class="cancel-invite-button btn-text" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+                <button type="submit" class="modal-primary-btn" id="submitRequestBtn">
                     <span class="spinner-border spinner-border-sm d-none me-2" role="status" aria-hidden="true"></span>
-                    Send Request
+                    Send Request</span>
                 </button>
             </div>
         </div>
@@ -712,6 +728,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const requestDocumentName = document.getElementById('requestDocumentName');
     const requestDocumentId = document.getElementById('requestDocumentId');
     const requestMessage = document.getElementById('requestMessage');
+    const errorAlert = document.getElementById('requestVersionError');
+    const errorMessage = document.getElementById('requestVersionErrorMessage');
     
     if (requestVersionModal) {
         requestVersionModal.addEventListener('show.bs.modal', function(event) {
@@ -722,6 +740,11 @@ document.addEventListener('DOMContentLoaded', function() {
             requestDocumentId.value = documentId;
             requestDocumentName.textContent = documentName;
             requestMessage.value = '';
+            
+            // Hide error alert when opening modal
+            if (errorAlert) {
+                errorAlert.classList.add('d-none');
+            }
         });
     }
     
@@ -730,8 +753,16 @@ document.addEventListener('DOMContentLoaded', function() {
             const documentId = requestDocumentId.value;
             const message = requestMessage.value;
             
+            // Hide any previous error messages
+            if (errorAlert) {
+                errorAlert.classList.add('d-none');
+            }
+            
             if (!documentId) {
-                alert('Document ID is required');
+                if (errorAlert && errorMessage) {
+                    errorMessage.textContent = 'Document ID is required';
+                    errorAlert.classList.remove('d-none');
+                }
                 return;
             }
             
@@ -744,7 +775,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const formData = new FormData();
             formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
             formData.append('document_id', documentId);
-            formData.append('message', message);
+            formData.append('reason', message);
             
             // Submit request
             fetch('{% url "investor-request-document-version" pk=transaction.id %}', {
@@ -757,16 +788,44 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(response => response.json())
             .then(data => {
                 if (data.success) {
-                    alert('Version request sent successfully!');
+                    // Close modal first
                     const modal = bootstrap.Modal.getInstance(requestVersionModal);
-                    modal.hide();
+                    if (modal) {
+                        modal.hide();
+                    }
+                    
+                    // Clean up backdrop and restore body state
+                    setTimeout(() => {
+                        // Remove any lingering backdrops
+                        document.querySelectorAll('.modal-backdrop').forEach(backdrop => backdrop.remove());
+                        // Remove modal-open class from body
+                        document.body.classList.remove('modal-open');
+                        // Reset body styles
+                        document.body.style.overflow = '';
+                        document.body.style.paddingRight = '';
+                        
+                        // Show success toast after modal is fully closed
+                        showNotification(data.message || 'Version request sent successfully!', 'success');
+                    }, 300);
+                    
+                    // Reset form
+                    requestMessage.value = '';
                 } else {
-                    throw new Error(data.error || 'Failed to send request');
+                    // Show error in modal
+                    if (errorAlert && errorMessage) {
+                        errorMessage.textContent = data.error || 'Failed to send request';
+                        errorAlert.classList.remove('d-none');
+                    }
                 }
             })
             .catch(error => {
                 console.error('Error sending request:', error);
-                alert(`Error sending request: ${error.message}`);
+                
+                // Show error in modal
+                if (errorAlert && errorMessage) {
+                    errorMessage.textContent = error.message || 'An unexpected error occurred. Please try again.';
+                    errorAlert.classList.remove('d-none');
+                }
             })
             .finally(() => {
                 // Restore button state

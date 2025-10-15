@@ -1,4 +1,11 @@
 {% load static %}
+{% block extra_js %}
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Permission Management JS -->
+<script src="{% static 'js/permission-management.js' %}"></script>
+
+{% endblock %}
 <!-- Document Permissions Modal -->
 <div class="modal fade" id="documentPermissionsModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
