@@ -2336,6 +2336,106 @@ The Waafir Team
             logger.exception(f"Error loading commitments: {str(e)}")
             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    @action(detail=True, methods=['get'], url_path='version-requests')
+    def get_version_requests(self, request, pk=None):
+        """
+        Get document version requests for a transaction with pagination and search.
+        """
+        try:
+            transaction = self.get_object()
+            
+            # Check if user has permission to view version requests
+            if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+                return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            # Get search query
+            search_query = request.GET.get('search', '').strip()
+            
+            # Get all version requests for this transaction
+            from ..models.document_version_request import DocumentVersionRequest
+            version_requests = DocumentVersionRequest.objects.filter(
+                transaction=transaction
+            ).select_related(
+                'document', 
+                'requested_by', 
+                'approved_by', 
+                'rejected_by'
+            ).order_by('-created_at')
+            
+            # Apply search filter if provided
+            if search_query:
+                version_requests = version_requests.filter(
+                    Q(document__document_name__icontains=search_query) |
+                    Q(requested_by__first_name__icontains=search_query) |
+                    Q(requested_by__last_name__icontains=search_query) |
+                    Q(requested_by__email__icontains=search_query) |
+                    Q(request_reason__icontains=search_query) |
+                    Q(additional_notes__icontains=search_query)
+                )
+            
+            # Paginate results
+            page_number = request.GET.get('page', 1)
+            paginator = Paginator(version_requests, 10)  # 10 items per page
+            
+            try:
+                page_obj = paginator.page(page_number)
+            except PageNotAnInteger:
+                page_obj = paginator.page(1)
+            except EmptyPage:
+                page_obj = paginator.page(paginator.num_pages)
+            
+            # Prepare version request data
+            version_requests_data = []
+            for version_request in page_obj:
+                # Get profile picture URL
+                profile_picture_url = None
+                if version_request.requested_by.profile_picture:
+                    try:
+                        profile_picture_url = version_request.requested_by.profile_picture.url
+                    except Exception:
+                        profile_picture_url = None
+                
+                version_requests_data.append({
+                    'id': str(version_request.id),
+                    'document_id': str(version_request.document.id),
+                    'document_name': version_request.document.document_name,
+                    'document_icon': version_request.document.icon_class,
+                    'current_version': version_request.document.current_version,
+                    'requester_name': version_request.requested_by.get_full_name(),
+                    'requester_email': version_request.requested_by.email,
+                    'profile_picture': profile_picture_url,
+                    'created_at': version_request.created_at.isoformat(),
+                    'status': version_request.status,
+                    'status_display': version_request.get_status_display(),
+                    'request_reason': version_request.request_reason,
+                    'additional_notes': version_request.additional_notes or '',
+                    'rejection_reason': version_request.rejection_reason or ''
+                })
+            
+            # Prepare pagination data
+            pagination_data = {
+                'current_page': page_obj.number,
+                'total_pages': paginator.num_pages,
+                'has_previous': page_obj.has_previous(),
+                'has_next': page_obj.has_next(),
+                'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+                'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+                'start_index': page_obj.start_index(),
+                'end_index': page_obj.end_index(),
+                'total_items': paginator.count,
+                'page_range': list(paginator.page_range),
+            }
+            
+            return Response({
+                'success': True,
+                'version_requests': version_requests_data,
+                'pagination': pagination_data
+            })
+            
+        except Exception as e:
+            logger.exception(f"Error loading version requests: {str(e)}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
     @action(detail=True, methods=['get'], url_path='permissions/folder')
     def get_folder_permissions(self, request, pk=None):
         """
@@ -2992,6 +3092,37 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             'page_range': list(paginator.page_range),
         }
         context['search_query'] = ''  # Empty for initial load
+        
+        # Add version requests data (for initial page load only)
+        # AJAX pagination will use the API endpoint
+        from ..models.document_version_request import DocumentVersionRequest
+        version_requests = DocumentVersionRequest.objects.filter(
+            transaction=transaction
+        ).select_related(
+            'document', 
+            'requested_by', 
+            'approved_by', 
+            'rejected_by'
+        ).order_by('-created_at')
+        
+        # Paginate version requests
+        version_requests_paginator = Paginator(version_requests, 10)  # 10 items per page
+        version_requests_page_obj = version_requests_paginator.page(1)  # Always show first page on initial load
+        
+        context['version_requests'] = version_requests_page_obj
+        context['version_requests_pagination'] = {
+            'current_page': version_requests_page_obj.number,
+            'total_pages': version_requests_paginator.num_pages,
+            'has_previous': version_requests_page_obj.has_previous(),
+            'has_next': version_requests_page_obj.has_next(),
+            'previous_page_number': version_requests_page_obj.previous_page_number() if version_requests_page_obj.has_previous() else None,
+            'next_page_number': version_requests_page_obj.next_page_number() if version_requests_page_obj.has_next() else None,
+            'start_index': version_requests_page_obj.start_index(),
+            'end_index': version_requests_page_obj.end_index(),
+            'total_items': version_requests_paginator.count,
+            'page_range': list(version_requests_paginator.page_range),
+        }
+        context['version_requests_search_query'] = ''  # Empty for initial load
         
         return context
 

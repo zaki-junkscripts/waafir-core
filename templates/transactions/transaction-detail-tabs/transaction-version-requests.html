@@ -1,0 +1,1487 @@
+{% load humanize %}
+{% load static %}
+{% load document_filters %}
+<!-- {% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/transactions-landing.css' %}">
+<link rel="stylesheet" href="{% static 'css/transaction-detail.css' %}">
+{% endblock %} -->
+
+<!-- Version Requests Section -->
+<div class="version-requests-container">
+    <!-- Header Section -->
+    <div class="version-requests-header">
+        <div class="header-content">
+            <div class="header-title">
+                <div class="section-title-icon">
+                    <img src="{% static 'assets/images/new-icons/file-text.svg' %}" alt="version requests" class="icon-svg">
+                </div>
+                <h3 class="section-title-text">Document Version Requests</h3>
+            </div>
+            <div class="section-controls">
+                <div class="filter-form">
+                    <!-- Search Input -->
+                    {% include 'components/form/input-icon.html' with id="versionRequestSearchInput" name="search" placeholder="Search version requests" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Version Requests List -->
+    <div class="version-requests-content">
+        <!-- Loading Spinner -->
+        <div id="versionRequestsLoadingSpinner" class="loading-spinner-container" style="display: none; min-height: 200px;">
+            {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center' %}
+        </div>
+        
+        <!-- Version Requests Table -->
+        <div class="version-requests-table-container" id="versionRequestsTableContainer" {% if not version_requests or version_requests|length == 0 %}style="display: none;"{% endif %}>
+            {% if version_requests and version_requests|length > 0 %}
+            <div class="version-requests-table-wrapper">
+                <table class="version-requests-table" id="versionRequestsTable">
+                    <thead>
+                        <tr class="table-header-row">
+                            <th class="table-header">Document</th>
+                            <th class="table-header">Requested By</th>
+                            <th class="table-header">Date</th>
+                            <th class="table-header">Status</th>
+                            <th class="table-header">Reason</th>
+                            <th class="table-header">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for request in version_requests %}
+                        <tr class="table-row version-request-row">
+                            <td class="table-cell document-cell">
+                                <div class="document-info-column">
+                                    <div class="document-icon">
+                                        <img src="{% static request.document.icon_class %}" alt="icon" style="width: 24px; height: 24px;">
+                                    </div>
+                                    <div class="document-details">
+                                        <div class="document-name">{{ request.document.document_name }}</div>
+                                        <div class="document-version">Current Version: {{ request.document.current_version }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="table-cell requester-cell">
+                                <div class="user-info-column">
+                                    <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                        {% if request.requested_by.profile_picture %}
+                                            <img src="{{ request.requested_by.profile_picture.url }}" alt="{{ request.requested_by.get_full_name }}" class="avatar-img">
+                                        {% else %}
+                                            <img src="{% static 'assets/images/new-icons/user.svg' %}" alt="{{ request.requested_by.get_full_name }}" class="avatar-img">
+                                        {% endif %}
+                                    </div>
+                                    <div class="user-details">
+                                        <div class="user-name">{{ request.requested_by.get_full_name }}</div>
+                                        <div class="user-email">{{ request.requested_by.email }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="table-cell date-text">{{ request.created_at|date:"M d, Y" }}</td>
+                            <td class="table-cell status-cell">
+                                {% if request.status == 'PENDING' %}
+                                    <span class="status-badge status-pending">Pending</span>
+                                {% elif request.status == 'APPROVED' %}
+                                    <span class="status-badge status-approved">Approved</span>
+                                {% elif request.status == 'REJECTED' %}
+                                    <span class="status-badge status-rejected">Rejected</span>
+                                {% elif request.status == 'COMPLETED' %}
+                                    <span class="status-badge status-completed">Completed</span>
+                                {% endif %}
+                            </td>
+                            <td class="table-cell reason-cell">
+                                <div class="reason-content">
+                                    <span class="reason-text">{{ request.request_reason }}</span>
+                                    {% if request.additional_notes %}
+                                        <button class="btn btn-sm btn-link text-decoration-none p-0 ms-2" 
+                                              data-bs-toggle="tooltip" data-bs-placement="top" 
+                                              title="{{ request.additional_notes }}">
+                                            <i class="bi bi-info-circle-fill text-muted"></i>
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="table-cell actions-cell text-end pe-4">
+                                {% if request.status == 'PENDING' %}
+                                    <div class="btn-group" onclick="event.stopPropagation();">
+                                        <button type="button" class="btn btn-light d-flex align-items-center justify-content-center" 
+                                               style="width: 34px; height: 34px; border-radius: 8px; background: var(--primary-850); color: white;"
+                                               data-bs-toggle="modal" 
+                                               data-bs-target="#uploadVersionModal"
+                                               data-document-id="{{ request.document.id }}"
+                                               data-request-id="{{ request.id }}"
+                                               data-document-name="{{ request.document.document_name }}"
+                                               data-bs-toggle="tooltip"
+                                               title="Upload new version">
+                                            <i class="bi bi-cloud-upload" style="font-size: 16px;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                                               style="width: 34px; height: 34px; border-radius: 8px; background: var(--error-50); color: var(--error-850);"
+                                               data-bs-toggle="modal" 
+                                               data-bs-target="#rejectModal"
+                                               data-request-id="{{ request.id }}"
+                                               data-bs-toggle="tooltip"
+                                               title="Reject request">
+                                            <i class="bi bi-x-lg" style="font-size: 16px;"></i>
+                                        </button>
+                                    </div>
+                                {% elif request.status == 'APPROVED' %}
+                                    <div class="btn-group" onclick="event.stopPropagation();">
+                                        <button type="button" class="btn btn-light d-flex align-items-center justify-content-center" 
+                                               style="width: 34px; height: 34px; border-radius: 8px; background: var(--primary-850); color: white;"
+                                               data-bs-toggle="modal" 
+                                               data-bs-target="#uploadVersionModal"
+                                               data-document-id="{{ request.document.id }}"
+                                               data-request-id="{{ request.id }}"
+                                               data-document-name="{{ request.document.document_name }}"
+                                               data-bs-toggle="tooltip"
+                                               title="Upload new version">
+                                            <i class="bi bi-cloud-upload" style="font-size: 16px;"></i>
+                                        </button>
+                                    </div>
+                                {% elif request.status == 'REJECTED' %}
+                                    {% if request.rejection_reason %}
+                                        <div class="btn-group" onclick="event.stopPropagation();">
+                                            <button class="btn btn-light d-flex align-items-center justify-content-center" 
+                                                  style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                  data-bs-toggle="tooltip" data-bs-placement="top" 
+                                                  title="Rejection reason: {{ request.rejection_reason }}">
+                                                <i class="bi bi-info-circle-fill text-danger" style="font-size: 16px;"></i>
+                                            </button>
+                                        </div>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                {% elif request.status == 'COMPLETED' %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination Component -->
+            {% if pagination %}
+            {% include 'components/pagination.html' with pagination=pagination pagination_id='versionRequestsPagination' load_function='loadVersionRequests' %}
+            {% endif %}
+            {% endif %}
+        </div>
+        
+        <!-- Pagination Container for AJAX (outside table container) -->
+        <div id="versionRequestsPagination"></div>
+        
+        <!-- Empty State -->
+        <div class="empty-state" id="emptyVersionRequestState" {% if version_requests and version_requests|length > 0 %}style="display: none;"{% else %}style="display: block;"{% endif %}>
+            <div class="empty-icon">
+                <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No version requests" class="empty-illustration">
+            </div>
+            <div class="empty-state-content">
+                <h4 class="empty-state-title">No version requests found</h4>
+                <p class="empty-state-subtitle">There are no document version requests for this transaction yet.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Version Requests Styles */
+.version-requests-container {
+    width: 100%;
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.version-requests-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--text-light-975);
+}
+
+.header-content {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.header-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.section-title-text {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size, 18px);
+    font-weight: 600;
+    color: var(--text-950, #121415);
+    margin: 0;
+    line-height: 1.4;
+}
+
+.section-title-icon {
+    display: flex;
+    padding: 10px;
+    flex-direction: column;
+    gap: 10px;
+    border-radius: 8px;
+    background: var(--primary-850);
+}
+
+.icon-svg {
+    width: 20px;
+    height: 20px;
+}
+
+.section-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.search-container {
+    min-width: 300px;
+}
+
+/* Loading Spinner Styles */
+.loading-spinner-container {
+    display: none;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+}
+
+.loading-spinner-container.show {
+    display: flex !important;
+}
+
+/* Version Requests Table Styles */
+.version-requests-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 12px;
+    min-height: 200px;
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.version-requests-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    min-height: auto;
+    height: auto;
+}
+
+.table-header-row {
+    display: flex;
+    height: 40px;
+    align-items: center;
+    align-self: stretch;
+    background: var(--text-light-400);
+    border-radius: 8px;
+}
+
+.table-header {
+    padding: 16px 20px;
+    text-align: left;
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-weight: 600;
+    line-height: var(--text-s-line-height);
+    display: flex;
+    align-items: center;
+}
+
+/* Table column widths */
+.version-requests-table th:nth-child(1),
+.version-requests-table td:nth-child(1) {
+    flex: 2.5;
+    min-width: 280px;
+}
+
+.version-requests-table th:nth-child(2),
+.version-requests-table td:nth-child(2) {
+    flex: 2.5;
+    min-width: 220px;
+}
+
+.version-requests-table th:nth-child(3),
+.version-requests-table td:nth-child(3) {
+    flex: 1;
+    min-width: 120px;
+}
+
+.version-requests-table th:nth-child(4),
+.version-requests-table td:nth-child(4) {
+    flex: 1;
+    min-width: 100px;
+}
+
+.version-requests-table th:nth-child(5),
+.version-requests-table td:nth-child(5) {
+    flex: 2;
+    min-width: 200px;
+}
+
+.version-requests-table th:nth-child(6),
+.version-requests-table td:nth-child(6) {
+    flex: 1.5;
+    min-width: 140px;
+}
+
+.table-row {
+    display: flex;
+    height: 72px;
+    align-items: center;
+    align-self: stretch;
+    border-bottom: 1px solid var(--text-light-975);
+    background: var(--white-100);
+    transition: background-color 0.2s ease;
+}
+
+.table-row:hover {
+    background: #F8F9FB;
+    cursor: pointer;
+}
+
+.table-cell {
+    padding: 16px 20px;
+    vertical-align: middle;
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-m-font-size);
+    line-height: var(--text-m-line-height);
+    display: flex;
+    align-items: center;
+}
+
+/* Document Info Column Styles */
+.document-info-column {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.document-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary-25);
+}
+
+.document-details {
+    flex: 1;
+}
+
+.document-name {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-m-font-size);
+    font-weight: 600;
+    line-height: var(--text-m-line-height);
+    color: var(--text-950);
+}
+
+.document-version {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-weight: 400;
+    line-height: var(--text-s-line-height);
+    color: var(--text-500);
+}
+
+/* User Info Column Styles */
+.user-info-column {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.user-avatar .avatar-img {
+    width: 24px;
+    height: 24px;
+    object-fit: cover;
+}
+
+.user-details {
+    flex: 1;
+}
+
+.user-name {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-m-font-size);
+    font-weight: 600;
+    line-height: var(--text-m-line-height);
+    color: var(--text-950);
+}
+
+.user-email {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-weight: 400;
+    line-height: var(--text-s-line-height);
+    color: var(--text-500);
+}
+
+/* Date Text Styles */
+.date-text {
+    font-weight: 400;
+    color: var(--text-500);
+    font-size: var(--text-m-font-size);
+    line-height: var(--text-m-line-height);
+}
+
+/* Status Badge Styles */
+.status-badge {
+    display: inline-flex;
+    padding: 4px 12px;
+    border-radius: 16px;
+    text-align: center;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xs-font-size);
+    font-style: normal;
+    font-weight: 500;
+    line-height: var(--text-xs-line-height);
+}
+
+.status-pending {
+    background: var(--secondary-50);
+    color: var(--secondary-800);
+}
+
+.status-approved {
+    background: var(--primary-50);
+    color: var(--primary-800);
+}
+
+.status-rejected {
+    background: var(--error-50);
+    color: var(--error-800);
+}
+
+.status-completed {
+    background: var(--success-50);
+    color: var(--success-800);
+}
+
+/* Reason Cell Styles */
+.reason-cell {
+    overflow: hidden;
+}
+
+.reason-content {
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.reason-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-500);
+    font-size: var(--text-s-font-size);
+    line-height: var(--text-s-line-height);
+    flex: 1;
+}
+
+
+/* Empty State Styles */
+.empty-state {
+    text-align: center;
+    padding: 80px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.empty-icon {
+    margin-bottom: 32px;
+}
+
+.empty-state-content {
+    margin-bottom: 32px;
+}
+
+.empty-state-title {
+    font-family: var(--font-family-primary);
+    font-size: var(--headline-m-font-size, 24px);
+    font-weight: 700;
+    color: var(--text-950, #121415);
+    margin: 0 0 8px 0;
+    line-height: 1.3;
+}
+
+.empty-state-subtitle {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size, 18px);
+    font-weight: 400;
+    color: var(--text-500, #6b7280);
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* Responsive Design */
+@media (max-width: 1024px) {
+    .version-requests-table th:nth-child(1),
+    .version-requests-table td:nth-child(1) {
+        flex: 2.5;
+        min-width: 250px;
+    }
+
+    .version-requests-table th:nth-child(2),
+    .version-requests-table td:nth-child(2) {
+        flex: 2.5;
+        min-width: 205px;
+    }
+
+    .version-requests-table th:nth-child(3),
+    .version-requests-table td:nth-child(3) {
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .version-requests-table th:nth-child(4),
+    .version-requests-table td:nth-child(4) {
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .version-requests-table th:nth-child(5),
+    .version-requests-table td:nth-child(5) {
+        flex: 1.5;
+        min-width: 250px;
+    }
+
+    .version-requests-table th:nth-child(6),
+    .version-requests-table td:nth-child(6) {
+        flex: 1;
+        min-width: 100px;
+    }
+}
+
+@media (max-width: 768px) {
+    .header-content {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .search-container {
+        min-width: auto;
+        flex: 1;
+    }
+    
+    .version-requests-table th:nth-child(1),
+    .version-requests-table td:nth-child(1) {
+        flex: 1.5;
+        min-width: 180px;
+    }
+
+    .version-requests-table th:nth-child(2),
+    .version-requests-table td:nth-child(2) {
+        flex: 1.2;
+        min-width: 140px;
+    }
+
+    .version-requests-table th:nth-child(3),
+    .version-requests-table td:nth-child(3) {
+        flex: 1;
+        min-width: 80px;
+    }
+
+    .version-requests-table th:nth-child(4),
+    .version-requests-table td:nth-child(4) {
+        flex: 1;
+        min-width: 70px;
+    }
+
+    .version-requests-table th:nth-child(5),
+    .version-requests-table td:nth-child(5) {
+        flex: 1.2;
+        min-width: 120px;
+    }
+
+    .version-requests-table th:nth-child(6),
+    .version-requests-table td:nth-child(6) {
+        flex: 1;
+        min-width: 100px;
+    }
+}
+
+@media (max-width: 480px) {
+    .version-requests-table-wrapper {
+        overflow-x: auto;
+        min-height: 180px;
+        max-height: 500px;
+    }
+
+    .table-header, .table-cell {
+        padding: 12px 16px;
+    }
+
+    .user-avatar, .document-icon {
+        width: 32px;
+        height: 32px;
+    }
+
+    .user-avatar .avatar-img {
+        width: 16px;
+        height: 16px;
+    }
+
+    .version-requests-table th:nth-child(1),
+    .version-requests-table td:nth-child(1) {
+        flex: 1.2;
+        min-width: 150px;
+    }
+
+    .version-requests-table th:nth-child(2),
+    .version-requests-table td:nth-child(2) {
+        flex: 1;
+        min-width: 120px;
+    }
+
+    .version-requests-table th:nth-child(3),
+    .version-requests-table td:nth-child(3) {
+        flex: 1;
+        min-width: 70px;
+    }
+
+    .version-requests-table th:nth-child(4),
+    .version-requests-table td:nth-child(4) {
+        flex: 1;
+        min-width: 60px;
+    }
+
+    .version-requests-table th:nth-child(5),
+    .version-requests-table td:nth-child(5) {
+        flex: 1.2;
+        min-width: 100px;
+    }
+
+    .version-requests-table th:nth-child(6),
+    .version-requests-table td:nth-child(6) {
+        flex: 1;
+        min-width: 80px;
+    }
+}
+
+/* Force styles for AJAX-generated tables */
+.version-requests-table-container .version-requests-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    background: white !important;
+}
+
+.version-requests-table-container .table-header-row {
+    display: flex !important;
+    height: 40px !important;
+    align-items: center !important;
+    background: var(--text-light-400) !important;
+    border-radius: 8px !important;
+}
+
+.version-requests-table-container .table-header {
+    padding: 16px 20px !important;
+    text-align: left !important;
+    color: var(--text-950) !important;
+    font-family: var(--font-family-primary) !important;
+    font-size: var(--text-s-font-size) !important;
+    font-weight: 600 !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.version-requests-table-container .table-row {
+    display: flex !important;
+    height: 72px !important;
+    align-items: center !important;
+    border-bottom: 1px solid var(--text-light-975) !important;
+    background: var(--white-100) !important;
+    transition: background-color 0.2s ease !important;
+}
+
+.version-requests-table-container .table-cell {
+    padding: 16px 20px !important;
+    color: var(--text-950) !important;
+    font-family: var(--font-family-primary) !important;
+    font-size: var(--text-m-font-size) !important;
+    display: flex !important;
+    align-items: center !important;
+}
+</style>
+
+<script>
+// Version request management functionality
+let versionRequestSearchTimeout;
+let currentVersionRequestPage = 1;
+let isLoadingVersionRequests = false;
+let versionRequestPaginationManager;
+
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Version request section: DOMContentLoaded');
+    console.log('PaginationManager available:', typeof PaginationManager !== 'undefined');
+    
+    // Initialize pagination manager for version requests
+    if (typeof PaginationManager !== 'undefined') {
+        versionRequestPaginationManager = new PaginationManager({
+            containerId: 'versionRequestsPagination',
+            loadFunction: 'loadVersionRequests',
+            currentPage: currentVersionRequestPage,
+            searchInputId: 'versionRequestSearchInput'
+        });
+        console.log('Version Request PaginationManager initialized');
+    } else {
+        console.error('PaginationManager is not defined - pagination-utils.js may not be loaded');
+    }
+    
+    // Show table if version requests exist
+    const tableContainer = document.getElementById('versionRequestsTableContainer');
+    const emptyState = document.getElementById('emptyVersionRequestState');
+    const table = document.getElementById('versionRequestsTable');
+    
+    console.log('Elements found:', {
+        tableContainer: !!tableContainer,
+        emptyState: !!emptyState,
+        table: !!table
+    });
+    
+    if (table) {
+        // Table exists, check if it has rows
+        const hasVersionRequests = table.querySelector('tbody tr');
+        console.log('Has version request rows:', !!hasVersionRequests);
+        
+        if (hasVersionRequests) {
+            // Show table and hide empty state
+            if (tableContainer) {
+                tableContainer.style.display = 'block';
+                tableContainer.classList.add('version-requests-table-container');
+            }
+            if (emptyState) emptyState.style.display = 'none';
+            
+            // Ensure initial table styling is applied
+            setTimeout(() => {
+                ensureVersionRequestTableStyling();
+            }, 100);
+        } else {
+            // Table exists but no rows, show empty state
+            if (tableContainer) tableContainer.style.display = 'none';
+            if (emptyState) emptyState.style.display = 'block';
+        }
+    } else {
+        // No table element means no version requests, show empty state
+        console.log('No table element found, showing empty state');
+        if (tableContainer) tableContainer.style.display = 'none';
+        if (emptyState) {
+            emptyState.style.display = 'block';
+            console.log('Empty state should now be visible');
+        }
+    }
+    
+    // Search functionality with debouncing
+    const versionRequestSearchInput = document.getElementById('versionRequestSearchInput');
+    console.log('Search input element found:', !!versionRequestSearchInput);
+    
+    if (versionRequestSearchInput) {
+        versionRequestSearchInput.addEventListener('input', function() {
+            console.log('Search input changed:', versionRequestSearchInput.value);
+            clearTimeout(versionRequestSearchTimeout);
+            versionRequestSearchTimeout = setTimeout(function() {
+                if (typeof loadVersionRequests === 'function') {
+                    console.log('Calling loadVersionRequests for search');
+                    loadVersionRequests(1); // Reset to first page when searching
+                } else {
+                    // Fallback to client-side filtering
+                    console.log('Using client-side filtering');
+                    filterVersionRequestsLocally(versionRequestSearchInput.value);
+                }
+            }, 500); // Wait 500ms after user stops typing
+        });
+        
+        // Handle Enter key press for immediate search
+        versionRequestSearchInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter' || event.keyCode === 13) {
+                event.preventDefault();
+                event.stopPropagation();
+                clearTimeout(versionRequestSearchTimeout);
+                if (typeof loadVersionRequests === 'function') {
+                    loadVersionRequests(1);
+                } else {
+                    filterVersionRequestsLocally(versionRequestSearchInput.value);
+                }
+            }
+        });
+    }
+    
+    // Initialize tooltips
+    if (window.bootstrap && bootstrap.Tooltip) {
+        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+            new bootstrap.Tooltip(el);
+        });
+    }
+});
+
+// Function to ensure table styling is applied correctly
+function ensureVersionRequestTableStyling() {
+    const tableContainer = document.getElementById('versionRequestsTableContainer');
+    const table = document.getElementById('versionRequestsTable');
+    if (!table || !tableContainer) return;
+    
+    // Add the specific class for AJAX-generated tables
+    tableContainer.classList.add('version-requests-table-container');
+    
+    // Ensure all elements have the correct classes
+    table.className = 'version-requests-table';
+    
+    const headerRow = table.querySelector('.table-header-row');
+    if (headerRow) headerRow.className = 'table-header-row';
+    
+    const headers = table.querySelectorAll('.table-header');
+    headers.forEach(header => header.className = 'table-header');
+    
+    const rows = table.querySelectorAll('.table-row');
+    rows.forEach(row => row.className = 'table-row version-request-row');
+    
+    const cells = table.querySelectorAll('.table-cell');
+    cells.forEach(cell => cell.className = 'table-cell');
+    
+    // Force reflow to ensure CSS is applied
+    tableContainer.offsetHeight;
+    table.offsetHeight;
+}
+
+// Client-side filtering for version requests (fallback when no AJAX)
+function filterVersionRequestsLocally(searchTerm) {
+    const lowerSearchTerm = searchTerm.toLowerCase();
+    const versionRequestRows = document.querySelectorAll('.version-request-row');
+    let visibleCount = 0;
+    
+    versionRequestRows.forEach(row => {
+        const documentName = row.querySelector('.document-name');
+        const userName = row.querySelector('.user-name');
+        const userEmail = row.querySelector('.user-email');
+        const reasonText = row.querySelector('.reason-text');
+        
+        const document = documentName ? documentName.textContent.toLowerCase() : '';
+        const name = userName ? userName.textContent.toLowerCase() : '';
+        const email = userEmail ? userEmail.textContent.toLowerCase() : '';
+        const reason = reasonText ? reasonText.textContent.toLowerCase() : '';
+        
+        if (document.includes(lowerSearchTerm) || 
+            name.includes(lowerSearchTerm) || 
+            email.includes(lowerSearchTerm) || 
+            reason.includes(lowerSearchTerm)) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    
+    // Show/hide empty state based on visible rows
+    const tableContainer = document.getElementById('versionRequestsTableContainer');
+    const emptyState = document.getElementById('emptyVersionRequestState');
+    
+    if (visibleCount === 0) {
+        if (tableContainer) tableContainer.style.display = 'none';
+        if (emptyState) {
+            emptyState.style.display = 'block';
+            const title = emptyState.querySelector('.empty-state-title');
+            const subtitle = emptyState.querySelector('.empty-state-subtitle');
+            if (title) title.textContent = 'No version requests found';
+            if (subtitle) subtitle.textContent = 'No version requests match your search criteria.';
+        }
+    } else {
+        if (tableContainer) tableContainer.style.display = 'block';
+        if (emptyState) emptyState.style.display = 'none';
+    }
+}
+
+// AJAX-based pagination function
+function loadVersionRequests(page = 1) {
+    console.log('loadVersionRequests called with page:', page);
+    
+    if (isLoadingVersionRequests) {
+        console.log('Already loading version requests, skipping');
+        return;
+    }
+    
+    if (!versionRequestPaginationManager) {
+        console.warn('Pagination manager not initialized, using local filtering');
+        return;
+    }
+    
+    console.log('Starting to load version requests...');
+    isLoadingVersionRequests = true;
+    currentVersionRequestPage = page;
+    versionRequestPaginationManager.toggleLoadingSpinner(true, 'versionRequestsLoadingSpinner', 'versionRequestsTableContainer');
+
+    const queryParams = versionRequestPaginationManager.buildQueryParams(page, {});
+    const url = `/transactions/{{ transaction.id }}/version-requests/?${queryParams}`;
+
+    console.log('Loading version requests with URL:', url);
+
+    versionRequestPaginationManager.makeRequest(url)
+    .then(data => {
+        console.log('Received version request data:', data);
+        renderVersionRequestsTable(data);
+        versionRequestPaginationManager.toggleLoadingSpinner(false, 'versionRequestsLoadingSpinner', 'versionRequestsTableContainer');
+        isLoadingVersionRequests = false;
+    })
+    .catch(error => {
+        console.error('Error loading version requests:', error);
+        versionRequestPaginationManager.handleError(error, 'versionRequestsTableContainer', 'loadVersionRequests');
+        versionRequestPaginationManager.toggleLoadingSpinner(false, 'versionRequestsLoadingSpinner', 'versionRequestsTableContainer');
+        isLoadingVersionRequests = false;
+    });
+}
+
+// Render version requests table with AJAX data
+function renderVersionRequestsTable(data) {
+    const tableContainer = document.getElementById('versionRequestsTableContainer');
+    const emptyState = document.getElementById('emptyVersionRequestState');
+    
+    if (!tableContainer) {
+        return;
+    }
+
+    const versionRequests = data.version_requests;
+    const pagination = data.pagination;
+
+    // Hide empty state if it exists
+    if (emptyState) {
+        emptyState.style.display = 'none';
+    }
+
+    if (versionRequests.length === 0) {
+        // Show empty state
+        if (emptyState) {
+            emptyState.style.display = 'block';
+            const title = emptyState.querySelector('.empty-state-title');
+            const subtitle = emptyState.querySelector('.empty-state-subtitle');
+            if (title) title.textContent = 'No Version Requests Found';
+            if (subtitle) subtitle.textContent = 'No version requests match your search criteria.';
+        }
+        tableContainer.style.display = 'none';
+        
+        // Hide pagination when no results
+        const paginationContainer = document.getElementById('versionRequestsPagination');
+        if (paginationContainer) {
+            paginationContainer.style.display = 'none';
+        }
+        return;
+    }
+
+    // Build table HTML
+    let tableHTML = `
+        <div class="version-requests-table-wrapper">
+            <table class="version-requests-table" id="versionRequestsTable">
+                <thead>
+                    <tr class="table-header-row">
+                        <th class="table-header">Document</th>
+                        <th class="table-header">Requested By</th>
+                        <th class="table-header">Date</th>
+                        <th class="table-header">Status</th>
+                        <th class="table-header">Reason</th>
+                        <th class="table-header">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+    versionRequests.forEach(request => {
+        // Format dates to match Django template format (M d, Y)
+        const formatDate = (dateString) => {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+        };
+        
+        // Get status badge class
+        const getStatusBadge = (status) => {
+            switch(status) {
+                case 'PENDING': return 'status-pending';
+                case 'APPROVED': return 'status-approved';
+                case 'REJECTED': return 'status-rejected';
+                case 'COMPLETED': return 'status-completed';
+                default: return 'status-pending';
+            }
+        };
+        
+        // Get action buttons based on status
+        const getActionButtons = (request) => {
+            if (request.status === 'PENDING') {
+                return `
+                    <div class="btn-group" onclick="event.stopPropagation();">
+                        <button type="button" class="btn btn-light d-flex align-items-center justify-content-center" 
+                               style="width: 34px; height: 34px; border-radius: 8px; background: var(--primary-850); color: white;"
+                               data-bs-toggle="modal" 
+                               data-bs-target="#uploadVersionModal"
+                               data-document-id="${request.document_id}"
+                               data-request-id="${request.id}"
+                               data-document-name="${request.document_name}"
+                               data-bs-toggle="tooltip"
+                               title="Upload new version">
+                            <i class="bi bi-cloud-upload" style="font-size: 16px;"></i>
+                        </button>
+                        <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                               style="width: 34px; height: 34px; border-radius: 8px; background: var(--error-50); color: var(--error-850);"
+                               data-bs-toggle="modal" 
+                               data-bs-target="#rejectModal"
+                               data-request-id="${request.id}"
+                               data-bs-toggle="tooltip"
+                               title="Reject request">
+                            <i class="bi bi-x-lg" style="font-size: 16px;"></i>
+                        </button>
+                    </div>`;
+            } else if (request.status === 'APPROVED') {
+                return `
+                    <div class="btn-group" onclick="event.stopPropagation();">
+                        <button type="button" class="btn btn-light d-flex align-items-center justify-content-center" 
+                               style="width: 34px; height: 34px; border-radius: 8px; background: var(--primary-850); color: white;"
+                               data-bs-toggle="modal" 
+                               data-bs-target="#uploadVersionModal"
+                               data-document-id="${request.document_id}"
+                               data-request-id="${request.id}"
+                               data-document-name="${request.document_name}"
+                               data-bs-toggle="tooltip"
+                               title="Upload new version">
+                            <i class="bi bi-cloud-upload" style="font-size: 16px;"></i>
+                        </button>
+                    </div>`;
+            } else if (request.status === 'REJECTED' && request.rejection_reason) {
+                return `
+                    <div class="btn-group" onclick="event.stopPropagation();">
+                        <button class="btn btn-light d-flex align-items-center justify-content-center" 
+                              style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                              data-bs-toggle="tooltip" data-bs-placement="top" 
+                              title="Rejection reason: ${request.rejection_reason}">
+                            <i class="bi bi-info-circle-fill text-danger" style="font-size: 16px;"></i>
+                        </button>
+                    </div>`;
+            } else if (request.status === 'COMPLETED') {
+                return '<span class="text-muted">-</span>';
+            }
+            return '<span class="text-muted">-</span>';
+        };
+        
+        tableHTML += `
+            <tr class="table-row version-request-row">
+                <td class="table-cell document-cell">
+                    <div class="document-info-column">
+                        <div class="document-icon">
+                            <img src="/static/${request.document_icon}" alt="icon" style="width: 24px; height: 24px;">
+                        </div>
+                        <div class="document-details">
+                            <div class="document-name">${request.document_name}</div>
+                            <div class="document-version">Current Version: ${request.current_version}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="table-cell requester-cell">
+                    <div class="user-info-column">
+                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                            ${request.profile_picture ? 
+                                `<img src="${request.profile_picture}" alt="${request.requester_name}" class="avatar-img">` :
+                                `<img src="/static/assets/images/new-icons/user.svg" alt="${request.requester_name}" class="avatar-img">`
+                            }
+                        </div>
+                        <div class="user-details">
+                            <div class="user-name">${request.requester_name}</div>
+                            <div class="user-email">${request.requester_email}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="table-cell date-text">${formatDate(request.created_at)}</td>
+                <td class="table-cell status-cell">
+                    <span class="status-badge ${getStatusBadge(request.status)}">${request.status_display}</span>
+                </td>
+                <td class="table-cell reason-cell">
+                    <div class="reason-content">
+                        <span class="reason-text">${request.request_reason}</span>
+                        ${request.additional_notes ? 
+                            `<button class="btn btn-sm btn-link text-decoration-none p-0 ms-2" 
+                                  data-bs-toggle="tooltip" data-bs-placement="top" 
+                                  title="${request.additional_notes}">
+                                <i class="bi bi-info-circle-fill text-muted"></i>
+                            </button>` : ''
+                        }
+                    </div>
+                </td>
+                <td class="table-cell actions-cell text-end pe-4">
+                    ${getActionButtons(request)}
+                </td>
+            </tr>`;
+    });
+
+    tableHTML += `
+                </tbody>
+            </table>
+        </div>`;
+
+    // Update the DOM
+    tableContainer.innerHTML = tableHTML;
+    tableContainer.style.display = 'block';
+
+    // Ensure table styling is applied
+    setTimeout(() => {
+        ensureVersionRequestTableStyling();
+    }, 10);
+
+    // Re-initialize tooltips for new content
+    if (window.bootstrap && bootstrap.Tooltip) {
+        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+            new bootstrap.Tooltip(el);
+        });
+    }
+
+    // Render pagination after updating the table
+    if (pagination && versionRequestPaginationManager) {
+        versionRequestPaginationManager.renderPagination(pagination, 'versionRequestsPagination');
+        
+        // Show pagination when there are results
+        const paginationContainer = document.getElementById('versionRequestsPagination');
+        if (paginationContainer) {
+            paginationContainer.style.display = 'block';
+        }
+        
+        // Ensure pagination styling is applied
+        setTimeout(() => {
+            if (paginationContainer && versionRequestPaginationManager.ensurePaginationStyling) {
+                versionRequestPaginationManager.ensurePaginationStyling(paginationContainer);
+            }
+        }, 50);
+    }
+}
+</script>
+
+<!-- Upload Version Modal -->
+<div class="modal fade" id="uploadVersionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-3 shadow">
+            <div class="modal-header p-0 pb-4 m-4 mb-0">
+                <div class="d-flex gap-3">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background ">
+                            <img src="{% static 'assets/images/new-icons/folder-upload.svg' %}" alt="Upload" class="modal-icon-invite" height="32" width="32">
+                        </div>
+                    </div>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title">Upload New Version</h2>
+                        <p class="modal-description mb-0">Please select the file and provide details for the new version.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="uploadVersionForm" method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="document_id" id="document_id">
+                <input type="hidden" name="request_id" id="request_id">
+                <div class="modal-body p-3">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label text-s font-weight-regular mb-2" style="color: var(--text-950);">
+                                Document
+                            </label>
+                            <div class="input-adornment-wrapper">
+                                <div class="form-control bg-light text-s font-weight-regular" id="document_name_display" style="border: 1px solid var(--border-200); color: var(--text-600);"></div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            {% include 'components/form/file-upload.html' with id="version_file" name="file" label="File" required=True help_description="The file name must match the original document name." %}
+                        </div>
+                        <div class="col-12">
+                            {% include 'components/form/textarea-input.html' with id="change_description" name="description" label="Change Description" placeholder="Describe what changed in this version" rows=3 %}
+                        </div>
+                    </div>
+                </div>
+                <hr class="m-3"></hr>
+                <div class="modal-actions mt-4">
+                    <button type="button" class="cancel-invite-button btn-text" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="submit" class="modal-primary-btn" id="upload_button">
+                        <span class="button-content">
+                            <i class="bi bi-cloud-upload me-1"></i> Upload Version
+                        </span>
+                        <span class="loading-spinner d-none">
+                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                            <span class="ms-1">Uploading...</span>
+                        </span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Reject Request Modal -->
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-3 shadow">
+            <div class="modal-header p-0 pb-4 m-4 mb-0">
+                <div class="d-flex gap-3">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background" style="background-color: var(--white-100) !important; border: 1px solid var(--error-200) !important;">
+                            <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="Reject" class="modal-icon-invite" height="32" width="32">
+                        </div>
+                    </div>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title">Reject Version Request</h2>
+                        <p class="modal-description mb-0">Please provide a reason for rejecting this version request.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="rejectForm">
+                {% csrf_token %}
+                <div class="modal-body p-3">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            {% include 'components/form/textarea-input.html' with id="rejection_reason" name="rejection_reason" label="Reason for Rejection" placeholder="Please provide a reason for rejecting this request" required=True rows=3 %}
+                        </div>
+                        <div class="col-12">
+                            <div class="alert alert-warning d-flex align-items-start">
+                                <i class="bi bi-exclamation-triangle-fill me-2 mt-1"></i>
+                                <div>
+                                    <strong>Important:</strong> The investor will be notified that their request has been rejected along with the reason you provide.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <hr class="m-3"></hr>
+                <div class="modal-actions mt-4">
+                    <button type="button" class="cancel-invite-button btn-text" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="submit" class="modal-primary-btn" id="reject_button" style="background-color: var(--error-500); border-color: var(--error-500);">
+                        <span class="button-content">
+                            <i class="bi bi-x-lg me-1"></i> Reject Request
+                        </span>
+                        <span class="loading-spinner d-none">
+                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                            <span class="ms-1">Rejecting...</span>
+                        </span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modern toast system is handled by shared.js -->
+
+<script>
+// Modal and form handling for version requests
+document.addEventListener('DOMContentLoaded', function() {
+    // Modern toast functions using shared.js system
+    function showSuccessToast(message) {
+        showNotification(message, 'success');
+    }
+    
+    function showErrorToast(message) {
+        showNotification(message, 'error');
+    }
+    
+    function showRejectSuccessToast(message) {
+        showNotification(message, 'success');
+    }
+    
+    // Get file extension from filename
+    function getFileExtension(filename) {
+        return filename.slice((filename.lastIndexOf(".") - 1 >>> 0) + 2).toLowerCase();
+    }
+    
+    // Handle upload version modal
+    const uploadVersionModal = document.getElementById('uploadVersionModal');
+    if (uploadVersionModal) {
+        uploadVersionModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const documentId = button.getAttribute('data-document-id');
+            const requestId = button.getAttribute('data-request-id');
+            const documentName = button.getAttribute('data-document-name');
+            
+            document.getElementById('document_id').value = documentId;
+            document.getElementById('request_id').value = requestId;
+            document.getElementById('document_name_display').textContent = documentName;
+        });
+    }
+    
+    // Handle reject modal
+    const rejectModal = document.getElementById('rejectModal');
+    let currentRequestId;
+    if (rejectModal) {
+        rejectModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            currentRequestId = button.getAttribute('data-request-id');
+            document.getElementById('rejection_reason').value = '';
+        });
+    }
+    
+    // Handle file uploads
+    const uploadForm = document.getElementById('uploadVersionForm');
+    if (uploadForm) {
+        uploadForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+            
+            const documentId = document.getElementById('document_id').value;
+            const requestId = document.getElementById('request_id').value;
+            const fileInput = document.getElementById('version_file');
+            const documentName = document.getElementById('document_name_display').textContent;
+            
+            if (!fileInput.files || fileInput.files.length === 0) {
+                showErrorToast('Please select a file to upload.');
+                return;
+            }
+            
+            // File type validation
+            const uploadedFile = fileInput.files[0];
+            const documentExt = getFileExtension(documentName);
+            const uploadedExt = getFileExtension(uploadedFile.name);
+            
+            if (documentExt !== uploadedExt) {
+                showErrorToast('New version must be the same file type as the original document.');
+                return;
+            }
+            
+            const formData = new FormData(uploadForm);
+            const uploadButton = document.getElementById('upload_button');
+            uploadButton.disabled = true;
+            uploadButton.innerHTML = '<i class="spinner-border spinner-border-sm me-2"></i> Uploading...';
+            
+            fetch(`/api/document-version-requests/${requestId}/upload/`, {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin'
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.error || 'Failed to upload new version');
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                // Close modal and reload page
+                const modal = bootstrap.Modal.getInstance(uploadVersionModal);
+                modal.hide();
+                
+                // Show success toast notification
+                showSuccessToast('New version uploaded successfully!');
+                
+                // Reload the page after a short delay to let users see the toast
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1500);
+            })
+            .catch(error => {
+                showErrorToast(error.message);
+                uploadButton.disabled = false;
+                uploadButton.innerHTML = '<i class="bi bi-cloud-upload me-1"></i> Upload Version';
+            });
+        });
+    }
+    
+    // Handle reject form submission
+    const rejectForm = document.getElementById('rejectForm');
+    if (rejectForm) {
+        rejectForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+            
+            const rejectionReason = document.getElementById('rejection_reason').value.trim();
+            if (!rejectionReason) {
+                showErrorToast('Please provide a reason for rejection.');
+                return;
+            }
+            
+            const rejectButton = document.getElementById('reject_button');
+            rejectButton.disabled = true;
+            rejectButton.innerHTML = '<i class="spinner-border spinner-border-sm me-2"></i> Rejecting...';
+            
+            // Form data for standard form submission instead of JSON
+            const formData = new FormData();
+            formData.append('rejection_reason', rejectionReason);
+            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+            
+            fetch(`/api/document-version-requests/${currentRequestId}/reject/`, {
+                method: 'POST',
+                body: formData,
+                credentials: 'same-origin'
+            })
+            .then(response => {
+                if (response.redirected) {
+                    // Success - handle redirect
+                    showRejectSuccessToast('Version request rejected successfully!');
+                    
+                    // Reload the page after a short delay
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1500);
+                    return;
+                }
+                
+                if (!response.ok) {
+                    // Try to get text error message
+                    return response.text().then(text => {
+                        throw new Error('Failed to reject version request');
+                    });
+                }
+                
+                // If we get here, it's a success but not a redirect
+                return response.text().then(() => {
+                    showRejectSuccessToast('Version request rejected successfully!');
+                    
+                    // Reload the page after a short delay
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1500);
+                });
+            })
+            .catch(error => {
+                showErrorToast(error.message);
+                rejectButton.disabled = false;
+                rejectButton.innerHTML = '<i class="bi bi-x-lg me-1"></i> Reject';
+            })
+            .finally(() => {
+                // Close modal regardless of success/failure
+                const modal = bootstrap.Modal.getInstance(rejectModal);
+                modal.hide();
+            });
+        });
+    }
+});
+</script>

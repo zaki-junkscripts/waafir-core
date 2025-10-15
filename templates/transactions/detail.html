@@ -126,6 +126,9 @@
             <button class="tab-button" data-tab="transaction-documents">
                 Transaction Documents
             </button>
+            <button class="tab-button" data-tab="transaction-version-requests">
+                Document Version Requests
+            </button>
         </div>
         
         <div class="tabs-content">
@@ -142,6 +145,11 @@
             <!-- Transaction Documents Tab -->
             <div class="tab-pane" id="transaction-documents">
                 {% include 'transactions/transaction-detail-tabs/transaction-dataroom.html' %}
+            </div>
+
+            <!-- Transaction Version Requests Tab -->
+            <div class="tab-pane" id="transaction-version-requests">
+                {% include 'transactions/transaction-detail-tabs/transaction-version-requests.html' %}
             </div>
         </div>
     </div>
