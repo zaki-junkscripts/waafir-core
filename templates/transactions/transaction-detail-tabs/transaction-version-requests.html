@@ -1,10 +1,7 @@
 {% load humanize %}
 {% load static %}
 {% load document_filters %}
-<!-- {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/transactions-landing.css' %}">
-<link rel="stylesheet" href="{% static 'css/transaction-detail.css' %}">
-{% endblock %} -->
+
 
 <!-- Version Requests Section -->
 <div class="version-requests-container">
@@ -13,7 +10,7 @@
         <div class="header-content">
             <div class="header-title">
                 <div class="section-title-icon">
-                    <img src="{% static 'assets/images/new-icons/file-text.svg' %}" alt="version requests" class="icon-svg">
+                    <img src="{% static 'assets/images/new-icons/folder-upload.svg' %}" alt="version requests" class="icon-svg">
                 </div>
                 <h3 class="section-title-text">Document Version Requests</h3>
             </div>
@@ -25,6 +22,16 @@
             </div>
         </div>
     </div>
+
+    <!-- Transaction Completed Notice -->
+    {% if transaction.status == 'COMPLETED' %}
+    <div class="alert alert-info d-flex align-items-center mb-3" role="alert">
+        <i class="bi bi-info-circle-fill me-2"></i>
+        <div>
+            <strong>Transaction Completed:</strong> No new version requests can be created or processed for completed transactions.
+        </div>
+    </div>
+    {% endif %}
 
     <!-- Version Requests List -->
     <div class="version-requests-content">
@@ -102,7 +109,9 @@
                                 </div>
                             </td>
                             <td class="table-cell actions-cell text-end pe-4">
-                                {% if request.status == 'PENDING' %}
+                                {% if transaction.status == 'COMPLETED' %}
+                                    <span class="text-muted">Transaction Completed</span>
+                                {% elif request.status == 'PENDING' %}
                                     <div class="btn-group" onclick="event.stopPropagation();">
                                         <button type="button" class="btn btn-light d-flex align-items-center justify-content-center" 
                                                style="width: 34px; height: 34px; border-radius: 8px; background: var(--primary-850); color: white;"
@@ -162,9 +171,9 @@
                 </table>
             </div>
             
-            <!-- Pagination Component -->
-            {% if pagination %}
-            {% include 'components/pagination.html' with pagination=pagination pagination_id='versionRequestsPagination' load_function='loadVersionRequests' %}
+            <!-- Pagination Component (Initial Load Only) -->
+            {% if version_requests_pagination %}
+            {% include 'components/pagination.html' with pagination=version_requests_pagination pagination_id='versionRequestsPaginationInitial' load_function='loadVersionRequests' %}
             {% endif %}
             {% endif %}
         </div>
@@ -979,6 +988,25 @@ function renderVersionRequestsTable(data) {
     const versionRequests = data.version_requests;
     const pagination = data.pagination;
 
+    // Show/hide transaction completed notice
+    const existingNotice = document.querySelector('.alert-info');
+    if (data.is_completed) {
+        if (!existingNotice) {
+            const notice = document.createElement('div');
+            notice.className = 'alert alert-info d-flex align-items-center mb-3';
+            notice.setAttribute('role', 'alert');
+            notice.innerHTML = `
+                <i class="bi bi-info-circle-fill me-2"></i>
+                <div>
+                    <strong>Transaction Completed:</strong> No new version requests can be created or processed for completed transactions.
+                </div>
+            `;
+            tableContainer.parentNode.insertBefore(notice, tableContainer);
+        }
+    } else if (existingNotice) {
+        existingNotice.remove();
+    }
+
     // Hide empty state if it exists
     if (emptyState) {
         emptyState.style.display = 'none';
@@ -996,7 +1024,12 @@ function renderVersionRequestsTable(data) {
         tableContainer.style.display = 'none';
         
         // Hide pagination when no results
+        const initialPagination = document.getElementById('versionRequestsPaginationInitial');
         const paginationContainer = document.getElementById('versionRequestsPagination');
+        
+        if (initialPagination) {
+            initialPagination.style.display = 'none';
+        }
         if (paginationContainer) {
             paginationContainer.style.display = 'none';
         }
@@ -1041,7 +1074,12 @@ function renderVersionRequestsTable(data) {
         };
         
         // Get action buttons based on status
-        const getActionButtons = (request) => {
+        const getActionButtons = (request, isTransactionCompleted) => {
+            // If transaction is completed, show message instead of action buttons
+            if (isTransactionCompleted) {
+                return '<span class="text-muted">Transaction Completed</span>';
+            }
+            
             if (request.status === 'PENDING') {
                 return `
                     <div class="btn-group" onclick="event.stopPropagation();">
@@ -1141,7 +1179,7 @@ function renderVersionRequestsTable(data) {
                     </div>
                 </td>
                 <td class="table-cell actions-cell text-end pe-4">
-                    ${getActionButtons(request)}
+                    ${getActionButtons(request, data.is_completed)}
                 </td>
             </tr>`;
     });
@@ -1171,8 +1209,14 @@ function renderVersionRequestsTable(data) {
     if (pagination && versionRequestPaginationManager) {
         versionRequestPaginationManager.renderPagination(pagination, 'versionRequestsPagination');
         
-        // Show pagination when there are results
+        // Hide initial pagination and show AJAX pagination
+        const initialPagination = document.getElementById('versionRequestsPaginationInitial');
         const paginationContainer = document.getElementById('versionRequestsPagination');
+        
+        if (initialPagination) {
+            initialPagination.style.display = 'none';
+        }
+        
         if (paginationContainer) {
             paginationContainer.style.display = 'block';
         }

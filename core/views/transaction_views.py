@@ -2429,7 +2429,9 @@ The Waafir Team
             return Response({
                 'success': True,
                 'version_requests': version_requests_data,
-                'pagination': pagination_data
+                'pagination': pagination_data,
+                'transaction_status': transaction.status,
+                'is_completed': transaction.status == 'COMPLETED'
             })
             
         except Exception as e:
@@ -3066,6 +3068,25 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         context['accepted_investors'] = accepted_investors
         context['pending_investors'] = pending_investors
         context['investors'] = accepted_investors  # For backward compatibility
+        
+        # Add investor pagination data (for initial page load only)
+        # AJAX pagination will use the API endpoint
+        all_investors = accepted_investors + pending_investors
+        investor_paginator = Paginator(all_investors, 10)  # 10 items per page
+        investor_page_obj = investor_paginator.page(1)  # Always show first page on initial load
+        
+        context['investor_pagination'] = {
+            'current_page': investor_page_obj.number,
+            'total_pages': investor_paginator.num_pages,
+            'has_previous': investor_page_obj.has_previous(),
+            'has_next': investor_page_obj.has_next(),
+            'previous_page_number': investor_page_obj.previous_page_number() if investor_page_obj.has_previous() else None,
+            'next_page_number': investor_page_obj.next_page_number() if investor_page_obj.has_next() else None,
+            'start_index': investor_page_obj.start_index(),
+            'end_index': investor_page_obj.end_index(),
+            'total_items': investor_paginator.count,
+            'page_range': list(investor_paginator.page_range),
+        }
         
         # Add commitments data (for initial page load only)
         # AJAX pagination will use the API endpoint

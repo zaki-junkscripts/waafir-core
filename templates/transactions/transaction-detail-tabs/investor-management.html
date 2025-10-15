@@ -93,6 +93,18 @@
                             </td>
                             <td class="table-cell actions-cell">
                                 <div class="action-buttons">
+                                    {% if transaction.status == 'COMPLETED' %}
+                                    <button class="action-btn permissions-btn disabled" 
+                                            disabled
+                                            title="Cannot modify permissions - transaction completed">
+                                        <img src="{% static 'assets/images/new-icons/shield.svg' %}" alt="permissions" class="action-icon">
+                                    </button>
+                                    <button class="action-btn revoke-btn disabled"
+                                            disabled
+                                            title="Cannot revoke access - transaction completed">
+                                        <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
+                                    </button>
+                                    {% else %}
                                     <button class="action-btn permissions-btn" 
                                             data-bs-toggle="modal" 
                                             data-bs-target="#managePermissionsModal"
@@ -118,6 +130,7 @@
                                             title="Revoke access for {{ investor_data.user.get_full_name }}">
                                         <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
                                     </button>
+                                    {% endif %}
                                     {% endif %}
                                 </div>
                             </td>
@@ -150,6 +163,18 @@
                             </td>
                             <td class="table-cell actions-cell">
                                 <div class="action-buttons">
+                                    {% if transaction.status == 'COMPLETED' %}
+                                    <button type="button" class="action-btn resend-btn disabled"
+                                            disabled
+                                            title="Cannot resend invitation - transaction completed">
+                                        <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="resend" class="action-icon">
+                                    </button>
+                                    <button type="button" class="action-btn revoke-btn disabled"
+                                            disabled
+                                            title="Cannot revoke invitation - transaction completed">
+                                        <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
+                                    </button>
+                                    {% else %}
                                     <button type="button" class="action-btn resend-btn"
                                             data-bs-toggle="modal" 
                                             data-bs-target="#resendInvitationModal"
@@ -172,6 +197,7 @@
                                             title="Revoke invitation for {{ invitation.company_name }}">
                                         <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
                                     </button>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
@@ -181,8 +207,8 @@
             </div>
             
             <!-- Pagination Component -->
-            {% if pagination %}
-            {% include 'components/pagination.html' with pagination=pagination pagination_id='investorsPagination' load_function='loadInvestors' %}
+            {% if investor_pagination %}
+            {% include 'components/pagination.html' with pagination=investor_pagination pagination_id='investorsPagination' load_function='loadInvestors' %}
             {% endif %}
             {% endif %}
         </div>
@@ -280,6 +306,17 @@
     align-items: center;
     gap: 16px;
     flex-wrap: wrap;
+}
+
+.completed-status-notice {
+    display: flex;
+    align-items: center;
+    padding: 8px 16px;
+    background: var(--secondary-25);
+    border: 1px solid var(--secondary-200);
+    border-radius: 8px;
+    font-size: var(--text-s-font-size);
+    color: var(--text-600);
 }
 
 
@@ -534,6 +571,13 @@
 .action-btn.disabled {
     opacity: 0.5;
     cursor: not-allowed;
+    background: var(--text-light-400) !important;
+    border-color: var(--text-light-400) !important;
+}
+
+.action-btn.disabled:hover {
+    background: var(--text-light-400) !important;
+    border-color: var(--text-light-400) !important;
 }
 
 .action-icon {
