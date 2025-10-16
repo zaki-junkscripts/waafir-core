@@ -18,6 +18,7 @@ class PermissionManager {
 
     init() {
         this.bindEvents();
+        this.bindModalEvents();
     }
 
     // Debounce function to prevent rapid successive API calls
@@ -181,6 +182,180 @@ class PermissionManager {
         }
     }
 
+    // Bind modal-specific events
+    bindModalEvents() {
+        // Handle manage permissions modal form submission
+        const managePermissionsModal = document.getElementById('managePermissionsModal');
+        if (managePermissionsModal) {
+            const form = managePermissionsModal.querySelector('form');
+            if (form && !form.hasAttribute('data-events-bound')) {
+                form.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.handleManagePermissionsSubmit();
+                });
+                form.setAttribute('data-events-bound', 'true');
+            }
+        }
+    }
+
+    // Handle manage permissions modal form submission
+    async handleManagePermissionsSubmit() {
+        const submitButton = document.querySelector('#managePermissionsModal .modal-primary-btn');
+        if (!submitButton) return;
+
+        try {
+            // Set loading state
+            this.setButtonLoadingState(submitButton, true);
+
+            // Get form data
+            const formData = this.getManagePermissionsFormData();
+            
+            // Submit the form
+            await this.submitManagePermissions(formData);
+            
+            // Show success message
+            this.showNotification('Permissions updated successfully!', 'success');
+            
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('managePermissionsModal'));
+            if (modal) {
+                modal.hide();
+            }
+            
+        } catch (error) {
+            console.error('Error updating permissions:', error);
+            this.showNotification(`Error updating permissions: ${error.message}`, 'error');
+        } finally {
+            // Reset button state
+            this.setButtonLoadingState(submitButton, false);
+        }
+    }
+
+    // Get form data from manage permissions modal
+    getManagePermissionsFormData() {
+        const formData = {};
+        
+        // Get the transaction level download permission checkbox
+        const transactionCanDownload = document.getElementById('transactionCanDownload');
+        if (transactionCanDownload) {
+            formData.download_documents = transactionCanDownload.checked;
+            console.log('Transaction download permission:', transactionCanDownload.checked);
+        }
+        
+        // Get any other permission checkboxes from permission items
+        const permissionItems = document.querySelectorAll('#managePermissionsModal .permission-item');
+        console.log('Found permission items:', permissionItems.length);
+        
+        permissionItems.forEach((item, index) => {
+            const checkbox = item.querySelector('input[type="checkbox"]');
+            if (checkbox) {
+                const permissionName = this.getPermissionNameFromItem(item);
+                formData[permissionName] = checkbox.checked;
+                console.log(`Permission: ${permissionName} = ${checkbox.checked}`);
+            }
+        });
+        
+        console.log('Final form data:', formData);
+        return formData;
+    }
+
+    // Extract permission name from permission item
+    getPermissionNameFromItem(item) {
+        const titleElement = item.querySelector('.text-s.font-weight-semibold');
+        if (titleElement) {
+            const title = titleElement.textContent.trim();
+            // Convert title to permission key
+            return title.toLowerCase()
+                .replace(/\s+/g, '_')
+                .replace(/[^a-z0-9_]/g, '');
+        }
+        return 'unknown_permission';
+    }
+
+    // Submit manage permissions data
+    async submitManagePermissions(formData) {
+        if (!this.currentInvestorAccess || !this.currentInvestorAccess.accessId) {
+            throw new Error('No investor access data available');
+        }
+
+        console.log('Current investor access:', this.currentInvestorAccess);
+        console.log('Form data received:', formData);
+
+        const url = `/api/transactions/${this.transactionId}/permissions/set/`;
+        const requestBody = {
+            investor_access_id: this.currentInvestorAccess.accessId,
+            permissions: {
+                can_download: formData.download_documents || false
+            }
+        };
+
+        console.log('Request body:', requestBody);
+
+        const options = {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': this.getCSRFToken()
+            },
+            body: JSON.stringify(requestBody)
+        };
+
+        const response = await fetch(url, options);
+        const data = await response.json();
+
+        console.log('Response status:', response.status);
+        console.log('Response data:', data);
+
+        if (!response.ok) {
+            throw new Error(data.error || `HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        return data;
+    }
+
+    // Get CSRF token from cookies
+    getCSRFToken() {
+        const cookies = document.cookie.split(';');
+        for (let cookie of cookies) {
+            const [name, value] = cookie.trim().split('=');
+            if (name === 'csrftoken') {
+                return value;
+            }
+        }
+        return '';
+    }
+
+    // Set button loading state
+    setButtonLoadingState(button, isLoading) {
+        const buttonText = button.querySelector('#savePermissionsButtonText') || button.querySelector('#resendButtonText');
+        const buttonLoading = button.querySelector('.btn-loading');
+        
+        if (isLoading) {
+            button.disabled = true;
+            button.classList.add('loading');
+            if (buttonText) buttonText.style.display = 'none';
+            if (buttonLoading) buttonLoading.style.display = 'inline-flex';
+        } else {
+            button.disabled = false;
+            button.classList.remove('loading');
+            if (buttonText) buttonText.style.display = 'inline';
+            if (buttonLoading) buttonLoading.style.display = 'none';
+        }
+    }
+
+    // Show notification (if not already defined)
+    showNotification(message, type = 'info') {
+        // Check if there's already a notification system in place
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(message, type);
+        } else if (typeof window.toastr !== 'undefined') {
+            window.toastr[type](message);
+        } else {
+            // Fallback to alert
+            alert(message);
+        }
+    }
+
     handleManagePermissionsModal(event) {
         const button = event.relatedTarget;
         this.currentInvestorAccess = {
@@ -214,6 +389,9 @@ class PermissionManager {
         document.getElementById('docPermissionsName').textContent = documentName;
         document.getElementById('docPermissionsType').textContent = isFolder ? 'Folder' : 'Document';
         document.getElementById('docPermissionsIcon').className = `bi ${isFolder ? 'bi-folder' : 'bi-file-earmark'} fs-4 text-primary`;
+        
+        // Bind search functionality immediately when modal opens
+        this.bindInvestorSearch();
         
         // Load permissions for this specific document
         this.loadSpecificDocumentPermissions(documentId);
@@ -1800,23 +1978,28 @@ class PermissionManager {
         const searchInput = document.getElementById('investorSearchInput');
         
         if (!searchInput) {
+            console.warn('Investor search input not found');
             return;
         }
         
-        // Remove existing event listeners by cloning the element
-        const newSearchInput = searchInput.cloneNode(true);
-        searchInput.parentNode.replaceChild(newSearchInput, searchInput);
+        // Check if already bound to prevent duplicate event listeners
+        if (searchInput.hasAttribute('data-search-bound')) {
+            return;
+        }
         
         // Add new event listener
-        newSearchInput.addEventListener('input', () => {
+        searchInput.addEventListener('input', () => {
             this.handleInvestorSearch();
         });
+        
+        // Mark as bound to prevent duplicate binding
+        searchInput.setAttribute('data-search-bound', 'true');
         
         // Clear search when modal closes
         const modal = document.getElementById('documentPermissionsModal');
         if (modal) {
             modal.addEventListener('hidden.bs.modal', () => {
-                newSearchInput.value = '';
+                searchInput.value = '';
                 this.handleInvestorSearch(); // Reset all cards to visible
             });
         }
@@ -1825,10 +2008,15 @@ class PermissionManager {
     // Handle investor search filtering
     handleInvestorSearch() {
         const searchInput = document.getElementById('investorSearchInput');
-        if (!searchInput) return;
+        if (!searchInput) {
+            console.warn('Search input not found in handleInvestorSearch');
+            return;
+        }
         
         const searchTerm = searchInput.value.toLowerCase().trim();
         const investorCards = document.querySelectorAll('[data-investor-access-id].card');
+        
+        console.log(`Searching for: "${searchTerm}" in ${investorCards.length} investor cards`);
         
         investorCards.forEach(card => {
             const investorName = card.getAttribute('data-investor-name') || '';
@@ -1852,7 +2040,10 @@ class PermissionManager {
         
         // Show "no results" message if no cards are visible
         const container = document.getElementById('documentPermissionsContent');
-        if (!container) return;
+        if (!container) {
+            console.warn('Document permissions content container not found');
+            return;
+        }
         
         const visibleCards = container.querySelectorAll('[data-investor-access-id].card:not(.d-none)');
         

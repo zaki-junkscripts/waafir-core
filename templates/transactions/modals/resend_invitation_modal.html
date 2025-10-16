@@ -1,0 +1,155 @@
+{% load static %}
+
+<!-- Resend Invitation Modal -->
+<div class="modal fade modal-lg" id="resendInvitationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content"><!-- Dialog Header -->
+            <div class="modal-header p-0 pb-4 m-4 mb-0">
+                <div class="d-flex gap-3">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background ">
+                            <img src="{% static 'assets/images/new-icons/user-add.svg' %}" alt="Invite" class="modal-icon-invite">
+                        </div>
+                    </div>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title">Resend Invitation</h2>
+                        <p class="modal-description mb-0">Review and confirm the details below to resend the invitation.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form id="resendInvitationForm" method="POST">
+                {% csrf_token %}
+                <div class="modal-body p-0 pb-4 m-4 mb-0">
+                    <p class="text-m">Are you sure you want to resend the invitation to:</p>
+                    <div class="card border p-3 mb-3 text-s">
+                        <p class="mb-1"><span class="text-primary-850"><strong>Name: </strong></span><span id="resendInvestorName"></span></p>
+                        <p class="mb-1"><span class="text-primary-850"><strong>Email: </strong></span><span id="resendInvestorEmail"></span></p>
+                        <p class="mb-0"><span class="text-primary-850"><strong>Company: </strong></span><span id="resendInvestorCompany"></span></p>
+                    </div>
+                    <div class="alert alert-info text-s">
+                        <i class="bi bi-info-circle-fill me-2"></i>
+                        <strong>Resend Invitation:</strong> This will send a new invitation email to the investor.
+                    </div>
+                </div>
+                 <!-- Dialog Actions -->
+                <div class="modal-actions">
+                    <button type="button" class="cancel-invite-button btn-text" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="submit" class="modal-primary-btn">
+                        <span class="btn-content">
+                            <span id="resendButtonText">Resend Invitation</span>
+                            <span class="btn-loading" style="display: none;">
+                                <span class="spinner mr-10"></span>
+                                <span id="resendLoadingText">Resending...</span>
+                            </span>
+                        </span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Resend Invitation Modal functionality
+document.addEventListener('DOMContentLoaded', function() {
+    // Store current invitation data globally for this modal
+    let currentResendData = {
+        transactionId: null,
+        accessId: null
+    };
+    
+    // Handle resend invitation modal
+    const resendInvitationModal = document.getElementById('resendInvitationModal');
+    if (resendInvitationModal) {
+        resendInvitationModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const accessId = button.getAttribute('data-access-id');
+            const investorName = button.getAttribute('data-investor-name');
+            const investorEmail = button.getAttribute('data-investor-email');
+            const investorCompany = button.getAttribute('data-investor-company');
+            
+            // Validate access_id
+            if (!accessId || accessId === '0' || accessId === 'None' || accessId === '' || accessId === 'null' || accessId === 'undefined') {
+                showNotification('Error: Invalid access ID. Please refresh the page and try again.', 'error');
+                const modal = bootstrap.Modal.getInstance(resendInvitationModal);
+                if (modal) modal.hide();
+                return;
+            }
+            
+            // Populate modal with investor details
+            document.getElementById('resendInvestorName').textContent = investorName || 'Invited User';
+            document.getElementById('resendInvestorEmail').textContent = investorEmail || '';
+            document.getElementById('resendInvestorCompany').textContent = investorCompany || '';
+            
+            // Get transaction ID from current URL (e.g., /transactions/detail/40/)
+            const urlParts = window.location.pathname.split('/');
+            const transactionId = urlParts[urlParts.indexOf('detail') + 1] || urlParts[urlParts.indexOf('transactions') + 1];
+            
+            // Store for submit handler
+            currentResendData.transactionId = transactionId;
+            currentResendData.accessId = accessId;
+            
+            // Also set form action as backup
+            const formActionUrl = `/transactions/${transactionId}/resend-invitation/${accessId}/`;
+            document.getElementById('resendInvitationForm').action = formActionUrl;
+        });
+    }
+
+    // Handle form submissions
+    const resendInvitationForm = document.getElementById('resendInvitationForm');
+    if (resendInvitationForm) {
+        resendInvitationForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const submitButton = this.querySelector('button[type="submit"]');
+            const buttonText = submitButton.querySelector('#resendButtonText');
+            const buttonLoading = submitButton.querySelector('.btn-loading');
+            
+            // Build URL from stored data (more reliable than form action)
+            const formActionUrl = `/transactions/${currentResendData.transactionId}/resend-invitation/${currentResendData.accessId}/`;
+            
+            // Show loading state
+            submitButton.disabled = true;
+            buttonText.style.display = 'none';
+            buttonLoading.style.display = 'flex';
+            
+            fetch(formActionUrl, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Close modal first
+                    const modal = bootstrap.Modal.getInstance(resendInvitationModal);
+                    if (modal) {
+                        modal.hide();
+                    }
+                    
+                    // Show success message using shared notification function
+                    showNotification('Invitation resent successfully!', 'success');
+                } else {
+                    throw new Error(data.error || 'Failed to resend invitation');
+                }
+            })
+            .catch(error => {
+                showNotification(`Error: ${error.message}`, 'error');
+            })
+            .finally(() => {
+                // Restore button state
+                submitButton.disabled = false;
+                buttonText.style.display = 'inline';
+                buttonLoading.style.display = 'none';
+            });
+        });
+    }
+});
+</script>

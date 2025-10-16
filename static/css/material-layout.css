@@ -916,6 +916,29 @@ body {
     flex-wrap: wrap;
 }
 
+.alert-info {
+    border-radius: 12px;
+    background: var(--text-light-975);  
+    color: var(--text-950);
+    border: none;
+    
+
+    .text-info {
+        color: var(--text-950) !important
+    }
+}
+
+.alert-warning {
+    border-radius: 12px;
+    background: var(--secondary-25);  
+    color: var(--text-950);
+    border: none;
+}
+
+.alert-warning i {
+    color: var(--secondary-500);
+}
+
 .btn-secondary {
     background-color: #6c757d;
     color: white;
@@ -1018,7 +1041,6 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5rem;
     flex-wrap: wrap;
     gap: 1rem;
 }

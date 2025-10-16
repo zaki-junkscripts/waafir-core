@@ -144,25 +144,6 @@ def transaction_list(request):
     view = TransactionViewSet.as_view({'get': 'list'})
     return view(request)
 
-@login_required(login_url='login')
-def investor_transaction_detail(request, pk):
-    """
-    Wrapper function for the InvestorTransactionViewSet retrieve action.
-    This ensures proper initialization of the ViewSet.
-    """
-    # Create a function that will initialize the viewset with request
-    def create_view(request, *args, **kwargs):
-        # Instantiate the viewset with the request
-        viewset = InvestorTransactionViewSet(request=request)
-        # Configure the viewset
-        viewset.format_kwarg = None
-        viewset.args = args
-        viewset.kwargs = kwargs
-        # For the 'retrieve' action
-        return viewset.retrieve(request, *args, **kwargs)
-    
-    # Return the view function with the current request and pk
-    return create_view(request, pk=pk)
 
 @login_required(login_url='login')
 def transaction_create(request):
@@ -332,6 +313,19 @@ def transaction_revoke_access(request, pk, access_id):
     view = TransactionViewSet.as_view({'post': 'revoke_access'})
     return view(request, pk=pk, access_id=access_id)
 
+@login_required(login_url='login')
+def transaction_get_investors(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'get_investors'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'get_investors'})
+    return view(request, pk=pk)
+
 urlpatterns = [
     # Organization management
     path('', root_redirect_view, name='root'),
@@ -457,6 +451,7 @@ urlpatterns = [
     path('transactions/<int:pk>/document/<uuid:document_id>/preview/', transaction_preview_document, name='transaction-document-preview'),
     path('transactions/<int:pk>/search_investors/', transaction_search_investors, name='transaction-search-investors'),
     path('transactions/<int:pk>/invite_investors/', transaction_invite_investors, name='transaction-invite-investors'),
+    path('transactions/<int:pk>/investors/', transaction_get_investors, name='transaction-get-investors'),
     path('transactions/<int:pk>/resend-invitation/<int:access_id>/', transaction_resend_invitation, name='transaction-resend-invitation'),
     path('transactions/<int:pk>/revoke-access/<int:access_id>/', transaction_revoke_access, name='transaction-revoke-access'),
     
@@ -491,9 +486,9 @@ urlpatterns = [
     # Fix the problematic URL pattern - Use the dedicated function-based view
     path('investor/transactions/list/', investor_dashboard.investor_transaction_list, name='investor-transaction-list'),
     
-    # SECURITY FIX: Use the secure ViewSet with proper wrapper function
+    # SECURITY FIX: Use the secure function-based view directly
     path('investor/transactions/<int:pk>/', 
-         investor_transaction_detail, 
+         investor_dashboard.investor_transaction_detail, 
          name='investor-transaction-detail'),
     
     # Explicitly define as a separate route for clarity - add "accept-invitation" action to improve debugging
@@ -535,7 +530,7 @@ urlpatterns = [
     path('transactions/api/<int:pk>/', TransactionViewSet.as_view({'get': 'retrieve'}), name='transaction-api-detail'),
     path('transactions/activate/<int:pk>/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
     path('transactions/deactivate/<int:pk>/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
-    path('transactions/<int:pk>/document-version-requests/', TransactionViewSet.as_view({'get': 'document_version_requests'}), name='document_version_requests'),
+    path('transactions/<int:pk>/version-requests/', TransactionViewSet.as_view({'get': 'get_version_requests'}), name='transaction_version_requests_api'),
     path('dataroom/storage-info/', views.get_storage_info, name='dataroom_storage_info'),
 
 ]

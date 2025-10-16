@@ -14,7 +14,19 @@
             <div class="section-controls">
                 <div class="filter-form">
                     <!-- Search Input -->
-                    {% include 'components/form/input-icon.html' with id="transactionSearchInput" name="search" placeholder="Search transaction" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+                    <div class="input-adornment-wrapper" style="height: 44px; width: 300px;">
+                        <div class="input-adornment input-adornment-start">
+                            <img src="{% static 'assets/images/new-icons/search.svg' %}" alt="Icon" class="icon-svg">
+                        </div>
+                        <input type="text"
+                            name="search"
+                            class="form-control input-adornment-field text-s font-weight-regular"
+                            style="border-radius: 12px;"
+                            id="transactionSearchInput"
+                            placeholder="Search investors by name, email, or company"
+                            data-search-target=".investors-table"
+                            data-search-recursive="true">
+                    </div>
                 </div>
                 {% if transaction.status == 'ACTIVE' and has_completed_kyc %}
                 <button type="button" class="btn btn-primary" onclick="openInviteInvestorModal('{{ transaction.id }}')">
@@ -81,6 +93,18 @@
                             </td>
                             <td class="table-cell actions-cell">
                                 <div class="action-buttons">
+                                    {% if transaction.status == 'COMPLETED' %}
+                                    <button class="action-btn permissions-btn disabled" 
+                                            disabled
+                                            title="Cannot modify permissions - transaction completed">
+                                            <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+                                    </button>
+                                    <button class="action-btn revoke-btn disabled"
+                                            disabled
+                                            title="Cannot revoke access - transaction completed">
+                                        <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
+                                    </button>
+                                    {% else %}
                                     <button class="action-btn permissions-btn" 
                                             data-bs-toggle="modal" 
                                             data-bs-target="#managePermissionsModal"
@@ -92,7 +116,7 @@
                                             data-can-download="{{ investor_data.can_download|yesno:'true,false' }}"
                                             data-can-edit="{{ investor_data.can_edit|yesno:'true,false' }}"
                                             title="Manage permissions for {{ investor_data.user.get_full_name }}">
-                                        <img src="{% static 'assets/images/new-icons/shield.svg' %}" alt="permissions" class="action-icon">
+                                            <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
                                     </button>
                                     {% if transaction.status == 'ACTIVE' and transaction.owner == request.user %}
                                     <button class="action-btn revoke-btn"
@@ -106,6 +130,7 @@
                                             title="Revoke access for {{ investor_data.user.get_full_name }}">
                                         <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
                                     </button>
+                                    {% endif %}
                                     {% endif %}
                                 </div>
                             </td>
@@ -138,6 +163,18 @@
                             </td>
                             <td class="table-cell actions-cell">
                                 <div class="action-buttons">
+                                    {% if transaction.status == 'COMPLETED' %}
+                                    <button type="button" class="action-btn resend-btn disabled"
+                                            disabled
+                                            title="Cannot resend invitation - transaction completed">
+                                        <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="resend" class="action-icon">
+                                    </button>
+                                    <button type="button" class="action-btn revoke-btn disabled"
+                                            disabled
+                                            title="Cannot revoke invitation - transaction completed">
+                                        <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
+                                    </button>
+                                    {% else %}
                                     <button type="button" class="action-btn resend-btn"
                                             data-bs-toggle="modal" 
                                             data-bs-target="#resendInvitationModal"
@@ -160,6 +197,7 @@
                                             title="Revoke invitation for {{ invitation.company_name }}">
                                         <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
                                     </button>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
@@ -169,8 +207,8 @@
             </div>
             
             <!-- Pagination Component -->
-            {% if pagination %}
-            {% include 'components/pagination.html' with pagination=pagination pagination_id='investorsPagination' load_function='loadInvestors' %}
+            {% if investor_pagination %}
+            {% include 'components/pagination.html' with pagination=investor_pagination pagination_id='investorsPagination' load_function='loadInvestors' %}
             {% endif %}
             {% endif %}
         </div>
@@ -191,23 +229,6 @@
     </div>
 </div>
 
-<!-- Investor Details Modal -->
-<div class="modal fade" id="investorDetailsModal" tabindex="-1" aria-labelledby="investorDetailsModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="investorDetailsModalLabel">Investor Details</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body" id="investorDetailsContent">
-                <!-- Content will be loaded dynamically -->
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
 
 <style>
 /* Investor Management Styles */
@@ -285,6 +306,17 @@
     align-items: center;
     gap: 16px;
     flex-wrap: wrap;
+}
+
+.completed-status-notice {
+    display: flex;
+    align-items: center;
+    padding: 8px 16px;
+    background: var(--secondary-25);
+    border: 1px solid var(--secondary-200);
+    border-radius: 8px;
+    font-size: var(--text-s-font-size);
+    color: var(--text-600);
 }
 
 
@@ -502,8 +534,8 @@
 }
 
 .status-pending {
-    background: var(--warning-25);
-    color: var(--warning-800);
+    background: var(--secondary-50);
+    color: var(--secondary-800);
 }
 
 /* Action Buttons */
@@ -539,6 +571,13 @@
 .action-btn.disabled {
     opacity: 0.5;
     cursor: not-allowed;
+    background: var(--text-light-400) !important;
+    border-color: var(--text-light-400) !important;
+}
+
+.action-btn.disabled:hover {
+    background: var(--text-light-400) !important;
+    border-color: var(--text-light-400) !important;
 }
 
 .action-icon {
@@ -753,6 +792,24 @@
     background: white !important;
 }
 
+/* Ensure modals are hidden by default */
+.modal {
+    display: none !important;
+}
+
+.modal.show {
+    display: block !important;
+}
+
+.modal.fade {
+    opacity: 0;
+    transition: opacity 0.15s linear;
+}
+
+.modal.fade.show {
+    opacity: 1;
+}
+
 .investors-table-container .table-header-row {
     display: flex !important;
     height: 40px !important;
@@ -798,36 +855,14 @@
 <!-- Include Invite Investor Modal -->
 {% include 'transactions/modals/invite_investor_modal.html' %}
 
-<!-- Resend Invitation Modal -->
-<div class="modal fade" id="resendInvitationModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Resend Invitation</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form id="resendInvitationForm" method="POST">
-                {% csrf_token %}
-                <div class="modal-body">
-                    <div class="alert alert-info">
-                        <i class="bi bi-info-circle-fill me-2"></i>
-                        <strong>Resend Invitation:</strong> This will send a new invitation email to the investor.
-                    </div>
-                    <p>Are you sure you want to resend the invitation to:</p>
-                    <div class="card border p-3 mb-3">
-                        <p class="mb-1"><strong>Name:</strong> <span id="resendInvestorName"></span></p>
-                        <p class="mb-1"><strong>Email:</strong> <span id="resendInvestorEmail"></span></p>
-                        <p class="mb-0"><strong>Company:</strong> <span id="resendInvestorCompany"></span></p>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Resend Invitation</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+<!-- Include Resend Invitation Modal -->
+{% include 'transactions/modals/resend_invitation_modal.html' %}
+
+<!-- Include Revoke Access Modal -->
+{% include 'transactions/modals/revoke_access_modal.html' %}
+
+<!-- Include Manage Permissions Modal -->
+{% include 'transactions/modals/manage_permissions_modal.html' %}
 
 <script>
 // Investor management functionality
@@ -836,14 +871,24 @@ let currentPage = 1;
 let isLoading = false;
 let paginationManager;
 
-document.addEventListener('DOMContentLoaded', function() {
+// Initialize investor management immediately or on DOMContentLoaded
+function initializeInvestorManagement() {
+    console.log('Investor Management: Initializing...');
+    
     // Initialize pagination manager
+    if (typeof PaginationManager === 'undefined') {
+        console.error('PaginationManager is not defined! pagination-utils.js not loaded.');
+        return;
+    }
+    
     paginationManager = new PaginationManager({
         containerId: 'investorsPagination',
         loadFunction: 'loadInvestors',
         currentPage: currentPage,
         searchInputId: 'transactionSearchInput'
     });
+    
+    console.log('PaginationManager initialized:', paginationManager);
     
     // Show table if investors exist
     const tableContainer = document.getElementById('investorsTableContainer');
@@ -883,179 +928,73 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Search functionality with debouncing
     const investorSearchInput = document.getElementById('transactionSearchInput');
+    console.log('Search input element found:', investorSearchInput);
+    
     if (investorSearchInput) {
-        investorSearchInput.addEventListener('input', function() {
+        console.log('Attaching search event listeners...');
+        
+        // Remove any existing listeners by cloning (prevents duplicates)
+        const newSearchInput = investorSearchInput.cloneNode(true);
+        investorSearchInput.parentNode.replaceChild(newSearchInput, investorSearchInput);
+        
+        newSearchInput.addEventListener('input', function(e) {
+            console.log('Search input changed:', e.target.value);
             clearTimeout(searchTimeout);
             searchTimeout = setTimeout(function() {
+                console.log('Triggering search for:', newSearchInput.value);
                 loadInvestors(1); // Reset to first page when searching
             }, 500); // Wait 500ms after user stops typing
         });
         
         // Handle Enter key press for immediate search
-        investorSearchInput.addEventListener('keydown', function(event) {
+        newSearchInput.addEventListener('keydown', function(event) {
             if (event.key === 'Enter' || event.keyCode === 13) {
                 event.preventDefault();
                 event.stopPropagation();
                 clearTimeout(searchTimeout);
+                console.log('Enter key pressed, triggering immediate search');
                 loadInvestors(1);
             }
         });
-    }
-    // Handle resend invitation modal
-    const resendInvitationModal = document.getElementById('resendInvitationModal');
-    if (resendInvitationModal) {
-        resendInvitationModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const accessId = button.getAttribute('data-access-id');
-            const investorName = button.getAttribute('data-investor-name');
-            const investorEmail = button.getAttribute('data-investor-email');
-            const investorCompany = button.getAttribute('data-investor-company');
-            
-            // Populate modal with investor details
-            document.getElementById('resendInvestorName').textContent = investorName || 'Invited User';
-            document.getElementById('resendInvestorEmail').textContent = investorEmail || '';
-            document.getElementById('resendInvestorCompany').textContent = investorCompany || '';
-            
-            // Set form action
-            document.getElementById('resendInvitationForm').action = `/transactions/{{ transaction.id }}/resend-invitation/${accessId}/`;
+        
+        // Add clear search functionality
+        newSearchInput.addEventListener('input', function() {
+            updateClearSearchButton();
         });
+        
+        // Initial state
+        updateClearSearchButton();
+        
+        console.log('Search event listeners attached successfully');
+    } else {
+        console.error('Search input element NOT found! ID: transactionSearchInput');
     }
+}
 
-    // Handle revoke access modal
-    const revokeAccessModal = document.getElementById('revokeAccessModal');
-    if (revokeAccessModal) {
-        revokeAccessModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const accessId = button.getAttribute('data-access-id');
-            const investorName = button.getAttribute('data-investor-name');
-            const investorEmail = button.getAttribute('data-investor-email');
-            const investorCompany = button.getAttribute('data-investor-company');
-            
-            // Populate modal with investor details
-            document.getElementById('investorName').textContent = investorName || 'Invited User';
-            document.getElementById('investorEmail').textContent = investorEmail || '';
-            document.getElementById('investorCompany').textContent = investorCompany || '';
-            
-            // Set form action
-            document.getElementById('revokeAccessForm').action = `/transactions/{{ transaction.id }}/revoke-access/${accessId}/`;
-        });
+// Run initialization
+if (document.readyState === 'loading') {
+    // DOM is still loading, wait for DOMContentLoaded
+    document.addEventListener('DOMContentLoaded', initializeInvestorManagement);
+} else {
+    // DOM is already loaded, run immediately
+    console.log('DOM already loaded, initializing immediately...');
+    initializeInvestorManagement();
+}
+
+// Function to update clear search button visibility
+function updateClearSearchButton() {
+    const searchInput = document.getElementById('transactionSearchInput');
+    if (!searchInput) return;
+    
+    const hasValue = searchInput.value.trim() !== '';
+    // You can add visual feedback here if needed
+    if (hasValue) {
+        searchInput.classList.add('has-value');
+    } else {
+        searchInput.classList.remove('has-value');
     }
+}
 
-    // Handle form submissions
-    const resendInvitationForm = document.getElementById('resendInvitationForm');
-    if (resendInvitationForm) {
-        resendInvitationForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const formData = new FormData(this);
-            const submitButton = this.querySelector('button[type="submit"]');
-            const originalText = submitButton.innerHTML;
-            
-            // Show loading state
-            submitButton.disabled = true;
-            submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Resending...';
-            
-            fetch(this.action, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // Show success message
-                    showNotification('Invitation resent successfully!', 'success');
-                    
-                    // Close modal
-                    const modal = bootstrap.Modal.getInstance(resendInvitationModal);
-                    modal.hide();
-                } else {
-                    throw new Error(data.error || 'Failed to resend invitation');
-                }
-            })
-            .catch(error => {
-                showNotification(`Error: ${error.message}`, 'error');
-            })
-            .finally(() => {
-                // Restore button state
-                submitButton.disabled = false;
-                submitButton.innerHTML = originalText;
-            });
-        });
-    }
-
-    const revokeAccessForm = document.getElementById('revokeAccessForm');
-    if (revokeAccessForm) {
-        revokeAccessForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-            
-            const formData = new FormData(this);
-            const submitButton = this.querySelector('button[type="submit"]');
-            const originalText = submitButton.innerHTML;
-            
-            // Show loading state
-            submitButton.disabled = true;
-            submitButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Revoking...';
-            
-            fetch(this.action, {
-                method: 'POST',
-                body: formData,
-                headers: {
-                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    // Show success message
-                    showNotification('Access revoked successfully!', 'success');
-                    
-                    // Close modal
-                    const modal = bootstrap.Modal.getInstance(revokeAccessModal);
-                    modal.hide();
-                    
-                    // Reload the page to update the investor list
-                    setTimeout(() => {
-                        window.location.reload();
-                    }, 1000);
-                } else {
-                    throw new Error(data.error || 'Failed to revoke access');
-                }
-            })
-            .catch(error => {
-                showNotification(`Error: ${error.message}`, 'error');
-            })
-            .finally(() => {
-                // Restore button state
-                submitButton.disabled = false;
-                submitButton.innerHTML = originalText;
-            });
-        });
-    }
-
-
-    // Handle search functionality (legacy - now handled by pagination manager)
-    const legacySearchInput = document.getElementById('transactionSearchInput');
-    if (legacySearchInput) {
-        legacySearchInput.addEventListener('input', function() {
-            const searchTerm = this.value.toLowerCase();
-            const investorRows = document.querySelectorAll('.investor-row');
-            
-            investorRows.forEach(row => {
-                const investorName = row.querySelector('.fw-medium')?.textContent.toLowerCase() || '';
-                const investorEmail = row.querySelector('.text-muted')?.textContent.toLowerCase() || '';
-                
-                if (investorName.includes(searchTerm) || investorEmail.includes(searchTerm)) {
-                    row.style.display = '';
-                } else {
-                    row.style.display = 'none';
-                }
-            });
-        });
-    }
-});
 
 // Function to ensure table styling is applied correctly
 function ensureTableStyling() {
@@ -1089,6 +1028,7 @@ function ensureTableStyling() {
 // AJAX-based pagination functions
 function loadInvestors(page = 1) {
     if (isLoading) {
+        console.log('Already loading investors, skipping...');
         return;
     }
     
@@ -1096,15 +1036,26 @@ function loadInvestors(page = 1) {
     currentPage = page;
     paginationManager.toggleLoadingSpinner(true, 'investorsLoadingSpinner', 'investorsTableContainer');
 
+    // Get search query for logging
+    const searchInput = document.getElementById('transactionSearchInput');
+    const searchQuery = searchInput ? searchInput.value.trim() : '';
+    
     const queryParams = paginationManager.buildQueryParams(page, {});
     const url = `/transactions/{{ transaction.id }}/investors/?${queryParams}`;
 
-    console.log('Loading investors with URL:', url);
+    console.log('Loading investors:', {
+        page: page,
+        searchQuery: searchQuery,
+        url: url
+    });
 
     paginationManager.makeRequest(url)
     .then(data => {
-        console.log('Received investor data:', data);
-        renderInvestorsTable(data);
+        console.log('Received investor data:', {
+            count: data.investors?.length || 0,
+            totalItems: data.pagination?.total_items || 0,
+            searchQuery: searchQuery
+        });
         paginationManager.toggleLoadingSpinner(false, 'investorsLoadingSpinner', 'investorsTableContainer');
         isLoading = false;
     })
@@ -1116,199 +1067,7 @@ function loadInvestors(page = 1) {
     });
 }
 
-function renderInvestorsTable(data) {
-    const tableContainer = document.getElementById('investorsTableContainer');
-    const emptyState = document.getElementById('emptyState');
-    
-    if (!tableContainer) {
-        return;
-    }
-
-    const investors = data.investors;
-    const pagination = data.pagination;
-
-    // Hide empty state if it exists
-    if (emptyState) {
-        emptyState.style.display = 'none';
-    }
-
-    if (investors.length === 0) {
-        // Show empty state
-        if (emptyState) {
-            emptyState.style.display = 'block';
-            emptyState.querySelector('h4').textContent = 'No Investors Found';
-            emptyState.querySelector('p').textContent = 'No investors match your search criteria.';
-        }
-        tableContainer.style.display = 'none';
-        
-        // Hide pagination when no results
-        const paginationContainer = document.getElementById('investorsPagination');
-        if (paginationContainer) {
-            paginationContainer.style.display = 'none';
-        }
-        return;
-    }
-
-    // Build table HTML
-    let tableHTML = `
-        <div class="investors-table-wrapper">
-            <table class="investors-table" id="investorsTable">
-                <thead>
-                    <tr class="table-header-row">
-                        <th class="table-header">Investor</th>
-                        <th class="table-header">Status</th>
-                        <th class="table-header">Invited By</th>
-                        <th class="table-header">Invited At</th>
-                        <th class="table-header">Commitment</th>
-                        <th class="table-header">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>`;
-
-    investors.forEach(investor => {
-        const statusClass = investor.status === 'accepted' ? 'active' : 'pending';
-        const statusText = investor.status === 'accepted' ? 'Active' : 'Pending';
-        
-        // Format dates to match Django template format (M d, Y)
-        const formatDate = (dateString) => {
-            if (!dateString) return 'N/A';
-            const date = new Date(dateString);
-            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
-                          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
-        };
-        
-        // Format numbers to match Django template (with commas)
-        const formatNumber = (num) => {
-            if (!num) return '0.00';
-            return parseFloat(num).toLocaleString('en-US', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
-        };
-        
-        tableHTML += `
-            <tr class="table-row investor-row" data-status="${investor.status}">
-                <td class="table-cell name-email-cell">
-                    <div class="user-info-column">
-                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
-                            ${investor.profile_picture ? 
-                                `<img src="${investor.profile_picture}" alt="${investor.name}" class="avatar-img">` :
-                                `<img src="/static/assets/images/new-icons/user.svg" alt="${investor.name}" class="avatar-img">`
-                            }
-                        </div>
-                        <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
-                            <div class="user-name" style="color: var(--text-950);">${investor.name}</div>
-                            <div class="user-email" style="color: var(--text-500);">${investor.email}</div>
-                        </div>
-                    </div>
-                </td>
-                <td class="table-cell">
-                    <span class="status-badge status-${statusClass}">${statusText}</span>
-                </td>
-                <td class="table-cell">
-                    <small class="text-muted">${investor.invited_by || ''}</small>
-                </td>
-                <td class="table-cell date-text">${formatDate(investor.created_at)}</td>
-                <td class="table-cell">
-                    ${investor.commitment_amount ? 
-                        `<span class="amount-text"><p><sup class="currency-superscript">{{ transaction.currency }}</sup>${formatNumber(investor.commitment_amount)}</p></span>` :
-                        '<span class="text-muted">-</span>'
-                    }
-                </td>
-                <td class="table-cell actions-cell">
-                    <div class="action-buttons">
-                        ${investor.status === 'accepted' ? 
-                            `<button class="action-btn permissions-btn" 
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#managePermissionsModal"
-                                    data-access-id="${investor.access_id}"
-                                    data-investor-id="${investor.investor_id}"
-                                    data-investor-name="${investor.name}"
-                                    data-investor-email="${investor.email}"
-                                    data-investor-company="${investor.company_name || ''}"
-                                    data-can-download="${investor.can_download}"
-                                    data-can-edit="${investor.can_edit}"
-                                    title="Manage permissions for ${investor.name}">
-                                <img src="/static/assets/images/new-icons/shield-check.svg" alt="permissions" class="action-icon">
-                            </button>` : ''
-                        }
-                        ${investor.status === 'accepted' && investor.can_revoke ? 
-                            `<button class="action-btn revoke-btn"
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#revokeAccessModal"
-                                    data-access-id="${investor.access_id}"
-                                    data-investor-id="${investor.investor_id}"
-                                    data-investor-name="${investor.name}"
-                                    data-investor-email="${investor.email}"
-                                    data-investor-company="${investor.company_name || ''}"
-                                    title="Revoke access for ${investor.name}">
-                                <img src="/static/assets/images/new-icons/trash.svg" alt="revoke" class="action-icon">
-                            </button>` : ''
-                        }
-                        ${investor.status === 'pending' ? 
-                            `<button type="button" class="action-btn resend-btn"
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#resendInvitationModal"
-                                    data-access-id="${investor.access_id}"
-                                    data-investor-id="${investor.investor_id || ''}"
-                                    data-investor-name="${investor.name}"
-                                    data-investor-email="${investor.email}"
-                                    data-investor-company="${investor.company_name || ''}"
-                                    title="Resend invitation to ${investor.name}">
-                                <img src="/static/assets/images/new-icons/envelope.svg" alt="resend" class="action-icon">
-                            </button>
-                            <button type="button" class="action-btn revoke-btn"
-                                    data-bs-toggle="modal" 
-                                    data-bs-target="#revokeAccessModal"
-                                    data-access-id="${investor.access_id}"
-                                    data-investor-id="${investor.investor_id || ''}"
-                                    data-investor-name="${investor.name}"
-                                    data-investor-email="${investor.email}"
-                                    data-investor-company="${investor.company_name || ''}"
-                                    title="Revoke invitation for ${investor.name}">
-                                <img src="/static/assets/images/new-icons/x-circle.svg" alt="revoke" class="action-icon">
-                            </button>` : ''
-                        }
-                    </div>
-                </td>
-            </tr>`;
-    });
-
-    tableHTML += `
-                </tbody>
-            </table>
-        </div>`;
-
-    // Update the DOM
-    tableContainer.innerHTML = tableHTML;
-    tableContainer.style.display = 'block';
-
-    // Simple approach: Just ensure the table has the correct classes
-    setTimeout(() => {
-        ensureTableStyling();
-    }, 10);
-
-    // Render pagination after updating the table
-    if (pagination) {
-        paginationManager.renderPagination(pagination, 'investorsPagination');
-        
-        // Show pagination when there are results
-        const paginationContainer = document.getElementById('investorsPagination');
-        if (paginationContainer) {
-            paginationContainer.style.display = 'block';
-        }
-        
-        // Ensure pagination styling is applied
-        setTimeout(() => {
-            if (paginationContainer && paginationManager.ensurePaginationStyling) {
-                paginationManager.ensurePaginationStyling(paginationContainer);
-            }
-        }, 50);
-    }
-}
-
-// Function to show notifications
+// Function to show notifications (global function for use across modals)
 function showNotification(message, type = 'info') {
     // Create a Bootstrap alert
     const alertDiv = document.createElement('div');
@@ -1335,26 +1094,12 @@ function openInviteInvestorModal(transactionId) {
     modal.show();
 }
 
-// Function to view investor details (placeholder)
-function viewInvestorDetails(investorId) {
-    console.log('Viewing investor details for ID:', investorId);
-    // This would typically make an AJAX call to get investor details
-    document.getElementById('investorDetailsContent').innerHTML = `
-        <div class="text-center p-4">
-            <h5>Investor Details</h5>
-            <p>Details for investor ID: ${investorId}</p>
-            <p class="text-muted">This would typically load detailed investor information.</p>
-        </div>
-    `;
-    new bootstrap.Modal(document.getElementById('investorDetailsModal')).show();
+// Initialize Permission Manager for investor management
+if (typeof PermissionManager !== 'undefined') {
+    window.permissionManager = new PermissionManager('{{ transaction.id }}');
+    console.log('Permission Manager initialized for investor management');
+} else {
+    console.warn('PermissionManager not available - permission modal may not work properly');
 }
 
-// Function to remove investor (placeholder)
-function removeInvestor(investorId) {
-    if (confirm('Are you sure you want to remove this investor from the transaction?')) {
-        console.log('Removing investor ID:', investorId);
-        // This would typically make an AJAX call to remove the investor
-        showNotification('Investor removal functionality would be implemented here.', 'info');
-    }
-}
 </script>

@@ -114,6 +114,15 @@ function showNotification(message, type = 'error') {
     setTimeout(() => close.click(), delayMs);
 }
 
+// Convenience functions for success and error toasts
+function showSuccessToast(message) {
+    showNotification(message, 'success');
+}
+
+function showErrorToast(message) {
+    showNotification(message, 'error');
+}
+
 // Handle invitation acceptance/rejection
 function acceptInvitation(documentId) {
     $.ajax({
