@@ -390,6 +390,9 @@ class PermissionManager {
         document.getElementById('docPermissionsType').textContent = isFolder ? 'Folder' : 'Document';
         document.getElementById('docPermissionsIcon').className = `bi ${isFolder ? 'bi-folder' : 'bi-file-earmark'} fs-4 text-primary`;
         
+        // Bind search functionality immediately when modal opens
+        this.bindInvestorSearch();
+        
         // Load permissions for this specific document
         this.loadSpecificDocumentPermissions(documentId);
     }
@@ -1975,23 +1978,28 @@ class PermissionManager {
         const searchInput = document.getElementById('investorSearchInput');
         
         if (!searchInput) {
+            console.warn('Investor search input not found');
             return;
         }
         
-        // Remove existing event listeners by cloning the element
-        const newSearchInput = searchInput.cloneNode(true);
-        searchInput.parentNode.replaceChild(newSearchInput, searchInput);
+        // Check if already bound to prevent duplicate event listeners
+        if (searchInput.hasAttribute('data-search-bound')) {
+            return;
+        }
         
         // Add new event listener
-        newSearchInput.addEventListener('input', () => {
+        searchInput.addEventListener('input', () => {
             this.handleInvestorSearch();
         });
+        
+        // Mark as bound to prevent duplicate binding
+        searchInput.setAttribute('data-search-bound', 'true');
         
         // Clear search when modal closes
         const modal = document.getElementById('documentPermissionsModal');
         if (modal) {
             modal.addEventListener('hidden.bs.modal', () => {
-                newSearchInput.value = '';
+                searchInput.value = '';
                 this.handleInvestorSearch(); // Reset all cards to visible
             });
         }
@@ -2000,10 +2008,15 @@ class PermissionManager {
     // Handle investor search filtering
     handleInvestorSearch() {
         const searchInput = document.getElementById('investorSearchInput');
-        if (!searchInput) return;
+        if (!searchInput) {
+            console.warn('Search input not found in handleInvestorSearch');
+            return;
+        }
         
         const searchTerm = searchInput.value.toLowerCase().trim();
         const investorCards = document.querySelectorAll('[data-investor-access-id].card');
+        
+        console.log(`Searching for: "${searchTerm}" in ${investorCards.length} investor cards`);
         
         investorCards.forEach(card => {
             const investorName = card.getAttribute('data-investor-name') || '';
@@ -2027,7 +2040,10 @@ class PermissionManager {
         
         // Show "no results" message if no cards are visible
         const container = document.getElementById('documentPermissionsContent');
-        if (!container) return;
+        if (!container) {
+            console.warn('Document permissions content container not found');
+            return;
+        }
         
         const visibleCards = container.querySelectorAll('[data-investor-access-id].card:not(.d-none)');
         

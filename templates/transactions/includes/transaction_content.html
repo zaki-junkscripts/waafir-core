@@ -2638,6 +2638,8 @@ document.addEventListener('DOMContentLoaded', function() {
             documentPermissionsModal.setAttribute('data-document-is-folder', isFolder);
             documentPermissionsModal.setAttribute('data-transaction-status', transactionStatus);
             
+            // Bind search functionality immediately when modal opens
+            bindInvestorSearch();
             
             // Load permissions
             loadDocumentPermissions(documentId);
@@ -2970,11 +2972,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 <div class="text-center py-4 text-muted">
                     <i class="bi bi-person-x fs-4"></i>
                     <p class="mt-2">No investors have been granted access to this transaction yet.</p>
-                    <div class="alert alert-info mt-3">
-                        <strong>Debug Info:</strong><br>
-                        Permissions data: ${JSON.stringify(permissions)}<br>
-                        Permissions length: ${permissions ? permissions.length : 'null/undefined'}
-                    </div>
                 </div>
             `;
             return;
@@ -3142,14 +3139,20 @@ document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('investorSearchInput');
         
         if (!searchInput) {
+            console.warn('Investor search input not found');
             return;
         }
         
-        // Remove existing event listeners
-        searchInput.removeEventListener('input', handleInvestorSearch);
+        // Check if already bound to prevent duplicate event listeners
+        if (searchInput.hasAttribute('data-search-bound')) {
+            return;
+        }
         
         // Add new event listener
         searchInput.addEventListener('input', handleInvestorSearch);
+        
+        // Mark as bound to prevent duplicate binding
+        searchInput.setAttribute('data-search-bound', 'true');
         
         // Clear search when modal closes
         const modal = document.getElementById('documentPermissionsModal');
@@ -3164,8 +3167,15 @@ document.addEventListener('DOMContentLoaded', function() {
     // Handle investor search filtering
     function handleInvestorSearch() {
         const searchInput = document.getElementById('investorSearchInput');
+        if (!searchInput) {
+            console.warn('Search input not found in handleInvestorSearch');
+            return;
+        }
+        
         const searchTerm = searchInput.value.toLowerCase().trim();
         const investorCards = document.querySelectorAll('[data-investor-access-id].card');
+        
+        console.log(`Searching for: "${searchTerm}" in ${investorCards.length} investor cards`);
         
         investorCards.forEach(card => {
             const investorName = card.getAttribute('data-investor-name') || '';
