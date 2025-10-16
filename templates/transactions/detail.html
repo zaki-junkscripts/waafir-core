@@ -2053,6 +2053,8 @@ document.addEventListener('DOMContentLoaded', function() {
     background-color: var(--primary-850);
     border-radius: 50px;
     transition: width 0.6s ease;
+    height: 100%;
+    width: 0%;
 }
 
 .completed-alert {
@@ -2310,10 +2312,13 @@ document.addEventListener('DOMContentLoaded', function() {
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     // Set progress bar width dynamically
-    const progressBar = document.querySelector('.transaction-header .progress-bar[data-width]');
+    const progressBar = document.querySelector('.progress-bar-custom[data-width]');
     if (progressBar) {
         const width = progressBar.getAttribute('data-width');
+        console.log('Setting progress bar width to:', width + '%');
         progressBar.style.width = width + '%';
+    } else {
+        console.log('Progress bar element not found');
     }
 
     // Tab functionality

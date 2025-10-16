@@ -849,67 +849,6 @@
         </div>
     </div>
 
-     <!-- Investor Commitments -->
-     <div class="col-12 mb-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                <h5 class="mb-0 fw-semibold">Investor Commitments</h5>
-            </div>
-            <div class="card-body">
-                {% if transaction.commitments.exists %}
-                    <div class="table-responsive">
-                        <table class="table align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Investor</th>
-                                    <th>Amount</th>
-                                    <th>Date</th>
-                                    <th>Notes</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for commitment in transaction.commitments.all %}
-                                    <tr>
-                                        <td>
-                                            <div class="d-flex align-items-center">
-                                                <div class="rounded-circle bg-primary bg-opacity-10 d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                                                    <i class="bi bi-person text-primary" style="font-size: 18px;"></i>
-                                                </div>
-                                                <div>
-                                                    <span class="fw-medium">{{ commitment.investor.company_name }}</span>
-                                                    <small class="text-muted d-block">{{ commitment.investor.owner.email }}</small>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span class="fw-medium text-success">{{ transaction.currency }} {{ commitment.amount|floatformat:2|intcomma }}</span>
-                                        </td>
-                                        <td>{{ commitment.commitment_date|date:"M d, Y" }}</td>
-                                        <td>
-                                            {% if commitment.notes %}
-                                                <span class="text-muted">{{ commitment.notes }}</span>
-                                            {% else %}
-                                                <span class="text-muted fst-italic">No notes</span>
-                                            {% endif %}
-                                        </td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                {% else %}
-                    <div class="text-center py-4">
-                        <div class="mb-3">
-                            <i class="bi bi-cash-stack text-muted" style="font-size: 48px;"></i>
-                        </div>
-                        <h6 class="fw-semibold">No Commitments Yet</h6>
-                        <p class="text-muted mb-0">There are no investor commitments for this transaction yet.</p>
-                    </div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-
     <!-- Custom Permission Badge Update Script -->
     <script>
         // Function to update custom permission badges in real-time

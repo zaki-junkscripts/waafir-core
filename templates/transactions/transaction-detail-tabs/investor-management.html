@@ -97,7 +97,7 @@
                                     <button class="action-btn permissions-btn disabled" 
                                             disabled
                                             title="Cannot modify permissions - transaction completed">
-                                        <img src="{% static 'assets/images/new-icons/shield.svg' %}" alt="permissions" class="action-icon">
+                                            <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
                                     </button>
                                     <button class="action-btn revoke-btn disabled"
                                             disabled
@@ -116,7 +116,7 @@
                                             data-can-download="{{ investor_data.can_download|yesno:'true,false' }}"
                                             data-can-edit="{{ investor_data.can_edit|yesno:'true,false' }}"
                                             title="Manage permissions for {{ investor_data.user.get_full_name }}">
-                                        <img src="{% static 'assets/images/new-icons/shield.svg' %}" alt="permissions" class="action-icon">
+                                            <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
                                     </button>
                                     {% if transaction.status == 'ACTIVE' and transaction.owner == request.user %}
                                     <button class="action-btn revoke-btn"
