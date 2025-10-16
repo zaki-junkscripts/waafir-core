@@ -172,6 +172,16 @@
                                                     <i class="bi bi-arrow-repeat" style="font-size: 16px;"></i>
                                                 </button>
                                                 {% endif %}
+                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                        data-bs-toggle="modal" 
+                                                        data-bs-target="#removeDocumentModal"
+                                                        data-document-id="{{ doc.document.id }}"
+                                                        data-document-name="{{ doc.document.document_name }}"
+                                                        data-bs-toggle="tooltip"
+                                                        title="Remove document from transaction">
+                                                    <i class="bi bi-trash" style="font-size: 16px;"></i>
+                                                </button>
                                                 {% endif %}
                                             </div>
                                         </td>
@@ -1804,6 +1814,74 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
+    
+    // Handle document removal modal
+    const removeDocumentModal = document.getElementById('removeDocumentModal');
+    if (removeDocumentModal) {
+        removeDocumentModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const documentId = button.getAttribute('data-document-id');
+            const documentName = button.getAttribute('data-document-name');
+            
+            // Update modal content
+            document.getElementById('documentName').textContent = documentName;
+            
+            // Set form action URL
+            const form = document.getElementById('removeDocumentForm');
+            form.action = `{% url 'transaction-remove-document' transaction.id 0 %}`.replace('0', documentId);
+        });
+        
+        // Handle form submission
+        const removeDocumentForm = document.getElementById('removeDocumentForm');
+        if (removeDocumentForm) {
+            removeDocumentForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const submitBtn = document.getElementById('removeDocumentBtn');
+                const originalText = submitBtn.innerHTML;
+                
+                // Show loading state
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Removing...';
+                
+                // Submit form
+                fetch(this.action, {
+                    method: 'POST',
+                    body: new FormData(this),
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    // Check if the response indicates success (either data.success or data.message without error)
+                    if (data.success || (data.message && !data.error)) {
+                        // Close modal immediately
+                        const modal = bootstrap.Modal.getInstance(removeDocumentModal);
+                        modal.hide();
+                        
+                        // Show success message
+                        showToast('success', data.message || 'Document removed successfully from transaction.');
+                        
+                        // Reload the page to show updated documents
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 1000);
+                    } else {
+                        throw new Error(data.error || 'Failed to remove document');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error removing document:', error);
+                    showToast('error', error.message || 'Failed to remove document from transaction.');
+                    
+                    // Restore button state
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalText;
+                });
+            });
+        }
+    }
 });
 
 </script>
@@ -1933,4 +2011,56 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- Include Document Permissions Modal -->
 {% include 'transactions/includes/document_permissions_modal.html' %}
+
+<!-- Remove Document Modal -->
+<div class="modal fade" id="removeDocumentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header gap-3 p-0 pb-4 m-4 mb-0">
+                <div class="modal-icon">
+                    <div class="modal-icon-background">
+                        <img src="{% static 'assets/images/new-icons/x-circle-filled.svg' %}" alt="Remove" class="modal-icon-transaction">
+                    </div>
+                </div>
+                <div class="modal-title-section">
+                    <h5 class="modal-title">Remove Document</h5>
+                    <p class="modal-description mb-0">Are you sure you want to remove this document from the transaction?</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            
+            <div class="modal-body p-0 pb-4 m-4 mb-0">
+                <div class="d-flex align-items-center p-3 rounded-4 mb-3" style="border: 1px solid var(--text-light-975); background-color: var(--bg-50);">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; background-color: var(--Primary-25, #C1E9DF); flex-shrink: 0;">
+                        <img src="{% static 'assets/images/new-icons/files-icons/file-simple.svg' %}" alt="Document" class="modal-icon-invite" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="fw-medium text-s" id="documentName" style="color: var(--text-950);"></div>
+                        <small class="text-muted text-xs">This will only remove it from this transaction, not from the dataroom.</small>
+                    </div>
+                </div>
+                
+                <div class="alert alert-warning d-flex align-items-start" style="border-radius: 12px; border: 1px solid var(--warning-200); background-color: var(--warning-25);">
+                    <i class="bi bi-info-circle me-2 mt-1" style="color: var(--warning-700);"></i>
+                    <div>
+                        <strong style="color: var(--warning-800);">Note:</strong>
+                        <span style="color: var(--warning-700);"> This action cannot be undone. The document will be removed from this transaction but will remain in your dataroom.</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button type="button" class="cancel-archive-button btn-text" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+                <form method="POST" id="removeDocumentForm" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="modal-primary-btn archive-transaction-btn" id="removeDocumentBtn">
+                        <i class="bi bi-trash me-2"></i>Remove Document
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
 

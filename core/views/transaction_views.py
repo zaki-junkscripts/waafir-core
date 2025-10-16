@@ -1170,7 +1170,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         
         try:
             transaction_document = TransactionDocument.objects.get(
-                id=doc_id,
+                document_id=doc_id,
                 transaction=transaction
             )
             transaction_document.delete()
