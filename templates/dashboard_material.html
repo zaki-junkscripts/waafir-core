@@ -26,7 +26,7 @@
                 </div>
             </div>
             <div class="card-header-right">
-                <button href="{% url 'update_kyc' %}" class="profile-completion-btn">Complete KYC</button>
+                <button type="button" class="profile-completion-btn" data-bs-toggle="modal" data-bs-target="#kycAmlModal">Complete KYC</button>
             </div>
         </div>
         <div class="progress-section">
@@ -258,6 +258,9 @@
 
 <!-- Include Deactivate User Modal -->
 {% include 'components/modals/deactivate-user-modal.html' %}
+
+<!-- Include KYC AML Modal -->
+{% include 'components/modals/kyc-aml-modal.html' %}
 {% endblock %}
 
 {% block extra_head %}
@@ -1268,7 +1271,6 @@
     // Listen for chart refresh events from the chart card component
     document.addEventListener('chartRefresh', function(e) {
         const chartId = e.detail.chartId;
-        console.log('Refreshing chart:', chartId);
         
         // Simulate API call delay
         setTimeout(function() {
@@ -1620,7 +1622,6 @@
 
     // Handle user deactivation success - refresh dashboard users section
     document.addEventListener('userDeactivated', function(event) {
-        console.log('User deactivated:', event.detail.userId);
         // Reload the page to refresh the users section
         window.location.reload();
     });

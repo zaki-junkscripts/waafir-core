@@ -157,7 +157,7 @@
                             </div>
                         </div>
                         <div class="card-header-right">
-                            <a href="{% url 'update_kyc' %}" class="profile-completion-btn d-flex align-items-center justify-content-center text-decoration-none">Complete KYC</a>
+                            <button type="button" class="profile-completion-btn d-flex align-items-center justify-content-center text-decoration-none" data-bs-toggle="modal" data-bs-target="#kycAmlModal">Complete KYC</button>
                         </div>
                     </div>
                     <div class="progress-section">
@@ -236,7 +236,7 @@
                             </div>
                             <div class="mb-0 text-s font-weight-bold text-secondary-950">Personal Profile</div>
                         </div>
-                         <button type="button" class="text-l" style="text-decoration: none; border: none; background: none; cursor: pointer;" data-bs-toggle="modal" data-bs-target="#personalProfileModal" onclick="openPersonalProfileModal(); console.log('Button clicked!'); console.log('Modal element:', document.getElementById('personalProfileModal'));">
+                         <button type="button" class="text-l" style="text-decoration: none; border: none; background: none; cursor: pointer;" data-bs-toggle="modal" data-bs-target="#personalProfileModal" onclick="openPersonalProfileModal();">
                              <div class="d-flex align-items-center gap-2" style="border: none; background: var(--primary-25); height: 40px; border-radius: 12px; padding: 0 16px;">
                                  <img src="{% static 'assets/images/new-icons/pencil-green.svg' %}" alt="Edit" style="width: 20px; height: 20px;">
                                  <span>Edit</span>
@@ -611,18 +611,14 @@
 <script>
     // Personal Profile Modal function
     function openPersonalProfileModal() {
-        console.log('Opening personal profile modal...');
         const modal = document.getElementById('personalProfileModal');
         if (modal) {
-            console.log('Modal found, initializing...');
             // Try Bootstrap 5 modal
             if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
                 const bsModal = new bootstrap.Modal(modal);
                 bsModal.show();
-                console.log('Bootstrap modal opened');
             } else {
                 // Fallback for older Bootstrap or if bootstrap is not available
-                console.log('Bootstrap not available, using fallback...');
                 modal.style.display = 'block';
                 modal.classList.add('show');
                 modal.setAttribute('aria-hidden', 'false');
@@ -688,24 +684,6 @@
                     noResultsMessage.remove();
                 }
             });
-         }
-     });
-     
-     // Debug: Check if modal exists when page loads
-     document.addEventListener('DOMContentLoaded', function() {
-         console.log('DOM loaded, checking for modal...');
-         const modal = document.getElementById('personalProfileModal');
-         if (modal) {
-             console.log('✅ Personal profile modal found in DOM');
-         } else {
-             console.error('❌ Personal profile modal NOT found in DOM');
-         }
-         
-         // Check if Bootstrap is available
-         if (typeof bootstrap !== 'undefined') {
-             console.log('✅ Bootstrap is available');
-         } else {
-             console.log('❌ Bootstrap is NOT available');
          }
      });
  </script>

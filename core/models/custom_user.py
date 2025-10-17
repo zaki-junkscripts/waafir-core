@@ -127,7 +127,7 @@ class CustomUser(AbstractUser):
         if self.nda_signed:
             return 'signed'
         else:
-            return 'not_signed'
+            return 'not-signed'
 
     @property
     def current_onboarding_url(self):
