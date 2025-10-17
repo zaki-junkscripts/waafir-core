@@ -7,6 +7,8 @@ from django.utils import timezone
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Q
+import pycountry
+import logging
 
 from ..models import UserBusinessProfile, CompanyInvitation, Document
 
@@ -262,6 +264,34 @@ def actual_dashboard_view(request):
         except Exception:
             pending_invitations = []
 
+        # Get list of countries for KYC modal
+        try:
+            countries = []
+            for country in pycountry.countries:
+                try:
+                    countries.append((country.alpha_2, country.name))
+                except Exception as e:
+                    logging.getLogger(__name__).warning(f"Error processing country {country}: {str(e)}")
+                    continue
+            
+            # Sort by country name
+            countries.sort(key=lambda x: x[1])
+            
+        except Exception as e:
+            logging.getLogger(__name__).error(f"Error getting countries: {str(e)}", exc_info=True)
+            countries = []
+
+        # Get KYC profile data if available (for modal pre-population)
+        kyc_profile = None
+        try:
+            if user_business_profile and user_business_profile.business_profile:
+                from ..models import KYC_AML
+                kyc_profile = KYC_AML.objects.filter(
+                    business_profile=user_business_profile.business_profile
+                ).first()
+        except Exception as e:
+            logging.getLogger(__name__).error(f"Error getting KYC profile: {str(e)}", exc_info=True)
+
         context = {
             'user': request.user,
             'user_business_profile': user_business_profile,
@@ -281,6 +311,7 @@ def actual_dashboard_view(request):
             'chart_data': chart_data,
             'storage_data': storage_data,
             'role_options': role_options,
+            'countries': countries,
         }
     except Exception as e:
         # Log the error
