@@ -1,5 +1,13 @@
 # Waafir
 
+## Features
+
+### Authentication
+- Email/Password authentication with 2FA support
+- Google OAuth authentication (no 2FA required)
+- Invitation-based company access
+- Role-based access control
+
 ## Document Permission Model
 
 ### Transaction Document Permissions Inheritance

@@ -170,5 +170,26 @@ document.querySelectorAll('.password-toggle').forEach(function(toggle) {
         }
     });
 })();
+
+// Handle Google OAuth button loading state
+document.addEventListener('DOMContentLoaded', function() {
+    const googleButton = document.getElementById('google-oauth-button');
+    if (googleButton) {
+        googleButton.addEventListener('click', function(e) {
+            // Show loader
+            const buttonContent = document.getElementById('google-button-content');
+            const buttonLoader = document.getElementById('google-button-loader');
+            
+            if (buttonContent && buttonLoader) {
+                buttonContent.classList.add('d-none');
+                buttonLoader.classList.remove('d-none');
+            }
+            
+            // Disable button to prevent double clicks
+            googleButton.style.pointerEvents = 'none';
+            googleButton.style.opacity = '0.7';
+        });
+    }
+});
 </script>
 {% endblock %}
