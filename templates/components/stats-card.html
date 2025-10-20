@@ -32,14 +32,12 @@ Usage:
         </div> -->
     </div>
 
-    {% if card_value %}
     <div class="stats-card-value">
-        <span class="stats-value-main" {% if card_value_tooltip %}title="{{ card_value_tooltip }}"{% endif %}>{{ card_value }}</span>
+        <span class="stats-value-main" {% if card_value_tooltip %}title="{{ card_value_tooltip }}"{% endif %}>{{ card_value|default:"0" }}</span>
         {% if card_value_subtitle %}
         <span class="stats-value-subtitle">{{ card_value_subtitle }}</span>
         {% endif %}
     </div>
-    {% endif %}
 
     {% if update_date %}
     <div class="divider"></div>
