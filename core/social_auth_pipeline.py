@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.shortcuts import redirect
 from django.contrib import messages
-from core.models import UserBusinessProfile, CompanyInvitation, DocumentAccess, BusinessProfile
+from core.models import UserBusinessProfile, CompanyInvitation, BusinessProfile
 from social_core.exceptions import AuthException, AuthCanceled, AuthForbidden
 import logging
 
@@ -69,6 +69,9 @@ def process_invitation(strategy, details, backend, user=None, *args, **kwargs):
     """
     Process company invitations if available in session.
     This runs after user creation/authentication.
+    
+    Note: Document access is now handled via transactions only.
+    This only processes company/organization invitations.
     """
     if not user:
         return
@@ -81,66 +84,27 @@ def process_invitation(strategy, details, backend, user=None, *args, **kwargs):
     
     try:
         with transaction.atomic():
-            # First check for document access
-            access = DocumentAccess.objects.filter(
-                invitation_token=invitation_token,
+            # Check for company invitation
+            invitation = CompanyInvitation.objects.filter(
+                token=invitation_token,
                 email=user.email,
-                invitation_accepted=False
-            ).select_related('document__owner', 'granted_by').first()
+                is_accepted=False
+            ).first()
             
-            if access:
-                # Update all access permissions for this email
-                DocumentAccess.objects.filter(
-                    invitation_token=invitation_token,
-                    email=user.email,
-                    invitation_accepted=False
-                ).update(
-                    access_granted_user=user,
-                    invitation_accepted=True
+            if invitation:
+                # Create UserBusinessProfile entry if not exists
+                UserBusinessProfile.objects.get_or_create(
+                    user=user,
+                    business_profile=invitation.business_profile,
+                    defaults={'role': invitation.role}
                 )
                 
-                # Get business profile by owner ID
-                business_profile = BusinessProfile.objects.filter(
-                    owner_id=access.granted_by_id
-                ).first()
+                # Mark invitation as accepted
+                invitation.is_accepted = True
+                invitation.accepted_at = timezone.now()
+                invitation.save()
                 
-                if business_profile:
-                    # Get the role from session or fallback to VIEWER
-                    role = request.session.get(
-                        f'invitation_role_{invitation_token}', 
-                        UserBusinessProfile.UserRole.VIEWER
-                    )
-                    
-                    # Create UserBusinessProfile entry if not exists
-                    UserBusinessProfile.objects.get_or_create(
-                        user=user,
-                        business_profile=business_profile,
-                        defaults={'role': role}
-                    )
-                    
-                logger.info(f"Processed document access invitation for {user.email}")
-            else:
-                # Check for company invitation
-                invitation = CompanyInvitation.objects.filter(
-                    token=invitation_token,
-                    email=user.email,
-                    is_accepted=False
-                ).first()
-                
-                if invitation:
-                    # Create UserBusinessProfile entry if not exists
-                    UserBusinessProfile.objects.get_or_create(
-                        user=user,
-                        business_profile=invitation.business_profile,
-                        defaults={'role': invitation.role}
-                    )
-                    
-                    # Mark invitation as accepted
-                    invitation.is_accepted = True
-                    invitation.accepted_at = timezone.now()
-                    invitation.save()
-                    
-                    logger.info(f"Processed company invitation for {user.email}")
+                logger.info(f"Processed company invitation for {user.email}")
             
             # Clear invitation token from session
             request.session.pop('invitation_token', None)
