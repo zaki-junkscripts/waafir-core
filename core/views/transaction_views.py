@@ -552,7 +552,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 transaction.owner = request.user
                 transaction.save()
                 messages.success(request, 'Transaction created successfully.')
-                return redirect('transaction-list')
+                return redirect('transaction-dashboard')
             return render(request, self.template_name, {
                 'form': form,
                 'page_title': 'Create Transaction',
@@ -717,7 +717,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     if form.is_valid():
                         form.save()
                         messages.success(request, 'Transaction updated successfully.')
-                        return redirect('transaction-list')
+                        return redirect('transaction-dashboard')
                     else:
                         messages.error(request, 'Please correct the errors below.')
                 
@@ -729,7 +729,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             except Exception as e:
                 logger.error(f"Error updating transaction: {str(e)}")
                 messages.error(request, 'An error occurred while updating the transaction.')
-                return redirect('transaction-list')
+                return redirect('transaction-dashboard')
         # For API requests, also check if transaction is completed
         transaction = self.get_object()
         if transaction.status == 'COMPLETED':
@@ -745,14 +745,14 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         if transaction.status == 'COMPLETED':
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'Cannot reactivate completed transactions. Completed transactions are permanently closed.')
-                return redirect('transaction-list')
+                return redirect('transaction-dashboard')
             return Response({'error': 'Cannot reactivate completed transactions'}, status=status.HTTP_403_FORBIDDEN)
         
         transaction.status = 'ACTIVE'
         transaction.save()
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             messages.success(request, 'Transaction activated successfully.')
-            return redirect('transaction-list')
+            return redirect('transaction-dashboard')
         return Response({'status': 'transaction activated'})
     
     @action(detail=True, methods=['post'])
@@ -763,14 +763,14 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         if transaction.status == 'COMPLETED':
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'Cannot archive completed transactions. Completed transactions are permanently closed.')
-                return redirect('transaction-list')
+                return redirect('transaction-dashboard')
             return Response({'error': 'Cannot archive completed transactions'}, status=status.HTTP_403_FORBIDDEN)
         
         transaction.status = 'ARCHIVED'
         transaction.save()
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             messages.success(request, 'Transaction deactivated successfully.')
-            return redirect('transaction-list')
+            return redirect('transaction-dashboard')
         return Response({'status': 'transaction deactivated'})
 
     @action(detail=True, methods=['post'])
@@ -1599,7 +1599,7 @@ The Waafir Team
         except Transaction.DoesNotExist:
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'Transaction not found.')
-                return redirect('transaction-list')
+                return redirect('transaction-dashboard')
             return Response(
                 {'error': 'Transaction not found'}, 
                 status=status.HTTP_404_NOT_FOUND
