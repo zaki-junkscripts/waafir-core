@@ -122,6 +122,7 @@ Reusable styles for all transaction modals to avoid code duplication
     font-style: normal;
     font-weight: var(--font-weight-regular);
     line-height: var(--text-l-line-height);
+    margin: 0px;
 }
 
 .modal-close {
@@ -355,10 +356,11 @@ Reusable styles for all transaction modals to avoid code duplication
 }
 
 .text-field {
+    max-height: 44px;
     width: 100%;
-    padding: 12px 16px;
+    padding: 10px 16px;
     border: 1px solid #e0e0e0;
-    border-radius: 8px;
+    border-radius: 12px;
     font-size: 16px;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
     background: white;
@@ -368,7 +370,7 @@ Reusable styles for all transaction modals to avoid code duplication
     padding-right: 44px;
 }
 
-.text-field:focus {
+.text-field:focus, .text-field:hover {
     outline: none;
     border-color: #4caf50;
     box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.2);
