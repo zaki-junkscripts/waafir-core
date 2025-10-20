@@ -361,6 +361,7 @@ SOCIAL_AUTH_BACKEND_ERROR_URL = '/oauth/error/'  # Backend errors
 SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = [
     'https://www.googleapis.com/auth/userinfo.email',
     'https://www.googleapis.com/auth/userinfo.profile',
+    'openid'
 ]
 SOCIAL_AUTH_GOOGLE_OAUTH2_AUTH_EXTRA_ARGUMENTS = {
     'access_type': 'offline',
@@ -373,6 +374,9 @@ SOCIAL_AUTH_USER_MODEL = 'core.CustomUser'
 
 # Clean up associations
 SOCIAL_AUTH_CLEAN_USERNAMES = True
+
+# Use JSONField for social auth (only works with postgres)
+SOCIAL_AUTH_JSONFIELD_ENABLED = True
 
 # Error handling and timeouts
 SOCIAL_AUTH_RAISE_EXCEPTIONS = False  # Don't raise exceptions, redirect to error URL

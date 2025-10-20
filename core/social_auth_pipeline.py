@@ -159,17 +159,3 @@ def skip_two_factor_for_oauth(strategy, details, backend, user=None, *args, **kw
         request.session['2fa_verified'] = True
         request.session.save()
         logger.info(f"Skipped 2FA for Google OAuth user: {user.email}")
-
-
-def handle_auth_errors(backend, details, response, *args, **kwargs):
-    """
-    Custom error handler for OAuth authentication errors.
-    This function catches and logs OAuth errors for better debugging.
-    """
-    try:
-        # This is called early in the pipeline, just return to continue
-        return
-    except Exception as e:
-        logger.error(f"OAuth error in pipeline: {str(e)}")
-        raise
-
