@@ -110,14 +110,16 @@
                             <div class="d-flex gap-2">
                                 <form method="post" action="{% url 'accept_invitation' invitation.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-success" style="border: none; border-radius:99px; padding:6px 10px; background-color: var(--primary-850);">
-                                        <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="Accept Invitation" class="img-fluid">
-                                    </button>
+                                    <button type="submit" 
+                                                class="action-btn accept-btn" 
+                                                title="Accept Invitation">
+                                            <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="accept invitation" class="action-icon">
+                                        </button>
                                 </form>
                                 <form method="post" action="{% url 'reject_invitation' invitation.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-danger" style="border: none; border-radius:99px; padding:6px 10px; background-color: var(--error-25);">
-                                        <img src="{% static 'assets/images/new-icons/remove-circle.svg' %}" alt="Reject Invitation" class="img-fluid">
+                                    <button class="action-btn delete-btn " type="submit" title="Reject Invitation">
+                                            <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="reject invitation" class="action-icon">
                                     </button>
                                 </form>
                             </div>
@@ -901,6 +903,14 @@
     .action-btn:hover {
         background: var(--secondary-50);
         border-color: var(--secondary-200);
+    }
+
+    .accept-btn {
+        background: var(--primary-850);
+    }
+
+    .accept-btn:hover {
+        background: var(--primary-900);
     }
 
     .action-icon {
