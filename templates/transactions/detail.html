@@ -2576,7 +2576,7 @@ function renderInvestorsTable(data) {
                 </td>
                 <td class="table-cell actions-cell">
                     <div class="action-buttons">
-                        ${investor.status === 'accepted' ? 
+                        ${investor.status === 'accepted' && transaction.status !== 'COMPLETED' ? 
                             `<button class="action-btn permissions-btn" 
                                     data-bs-toggle="modal" 
                                     data-bs-target="#managePermissionsModal"
@@ -2588,10 +2588,10 @@ function renderInvestorsTable(data) {
                                     data-can-download="${investor.can_download}"
                                     data-can-edit="${investor.can_edit}"
                                     title="Manage permissions for ${investor.name}">
-                                <img src="/static/assets/images/new-icons/shield.svg" alt="permissions" class="action-icon">
+                                <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
                             </button>` : ''
                         }
-                        ${investor.status === 'accepted' && investor.can_revoke ? 
+                        ${investor.status === 'accepted' && investor.can_revoke && transaction.status !== 'COMPLETED' ? 
                             `<button class="action-btn revoke-btn"
                                     data-bs-toggle="modal" 
                                     data-bs-target="#revokeAccessModal"
@@ -2604,7 +2604,7 @@ function renderInvestorsTable(data) {
                                 <img src="/static/assets/images/new-icons/archive.svg" alt="revoke" class="action-icon">
                             </button>` : ''
                         }
-                        ${investor.status === 'pending' ? 
+                        ${investor.status === 'pending' && transaction.status !== 'COMPLETED' ? 
                             `<button type="button" class="action-btn resend-btn"
                                     data-bs-toggle="modal" 
                                     data-bs-target="#resendInvitationModal"

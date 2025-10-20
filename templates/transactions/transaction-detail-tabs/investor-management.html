@@ -221,10 +221,17 @@
             <div class="empty-icon">
                 <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No investors" class="empty-illustration">
             </div>
+            {% if transaction.status == 'COMPLETED' %}
+                <div class="empty-state-content">
+                    <h4 class="empty-state-title">No investors found</h4>
+                    <p class="empty-state-subtitle">This transaction is completed. You cannot invite or revoke investors.</p>
+                </div>
+            {% else %}
             <div class="empty-state-content">
                 <h4 class="empty-state-title">No investors found</h4>
                 <p class="empty-state-subtitle">Click "Invite Investors" to add investors to this transaction.</p>
             </div>
+            {% endif %}
         </div>
     </div>
 </div>
