@@ -2013,7 +2013,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- Remove Document Modal -->
 <div class="modal fade" id="removeDocumentModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header gap-3 p-0 pb-4 m-4 mb-0">
                 <div class="modal-icon">
@@ -2039,11 +2039,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                 </div>
                 
-                <div class="alert alert-warning d-flex align-items-start" style="border-radius: 12px; border: 1px solid var(--warning-200); background-color: var(--warning-25);">
-                    <i class="bi bi-info-circle me-2 mt-1" style="color: var(--warning-700);"></i>
-                    <div>
-                        <strong style="color: var(--warning-800);">Note:</strong>
-                        <span style="color: var(--warning-700);"> This action cannot be undone. The document will be removed from this transaction but will remain in your dataroom.</span>
+                <div class="remove-info-alert">
+                    <div class="alert-icon">
+                        <i class="bi bi-info-circle"></i>
+                    </div>
+                    <div class="alert-content">
+                        <p>This action cannot be undone. The document will be removed from this transaction but will remain in your dataroom.</p>
                     </div>
                 </div>
             </div>
@@ -2052,10 +2053,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 <button type="button" class="cancel-archive-button btn-text" data-bs-dismiss="modal">
                     Cancel
                 </button>
-                <form method="POST" id="removeDocumentForm" class="d-inline">
+                <form method="POST" id="removeDocumentForm">
                     {% csrf_token %}
                     <button type="submit" class="modal-primary-btn archive-transaction-btn" id="removeDocumentBtn">
-                        <i class="bi bi-trash me-2"></i>Remove Document
+                        <span class="btn-content">Remove Document</span>
+                    </span>
                     </button>
                 </form>
             </div>
@@ -2063,3 +2065,44 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
 </div>
 
+<style>
+    /* Alert Styles */
+.remove-info-alert {
+    margin-top: 24px;
+    margin-bottom: 24px;
+    align-items: flex-start;
+    background: var(--secondary-25);
+    border: none;
+    border-radius: 12px;
+    display: flex;
+    padding: 12px 16px;
+    gap: 8px;
+    align-self: stretch;
+}
+
+.alert-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin: 5px;
+}
+
+.alert-icon .bi {
+    font-size: 24px;
+    color: var(--secondary-500);
+}
+
+.alert-content p {
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+    margin: 0px;
+}
+</style>
