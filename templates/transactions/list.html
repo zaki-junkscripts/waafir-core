@@ -1,0 +1,347 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Transactions{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/transactions.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
+    <div class="breadcrumb-title pe-3 fw-semibold">Transactions</div>
+    <div class="ps-3">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 p-0">
+                <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none"><i class="bx bx-home-alt"></i></a></li>
+                <li class="breadcrumb-item active" aria-current="page">Manage Transactions</li>
+            </ol>
+        </nav>
+    </div>
+    <div class="ms-auto">
+        <div class="btn-group">
+            <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-flex align-items-center gap-2">
+                <i class="bx bx-plus"></i> Create Transaction
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0 pt-4 pb-2">
+                <div class="d-flex align-items-center">
+                    <h5 class="mb-0 fw-semibold">Transaction List</h5>
+                    <form class="ms-auto position-relative" style="max-width: 300px;">
+                        <div class="position-absolute top-50 translate-middle-y search-icon px-3">
+                            <i class="bi bi-search text-muted"></i>
+                        </div>
+                        <input class="form-control ps-5 rounded-pill border-0 bg-light search-input" type="text" id="searchTransactions" placeholder="Search transactions...">
+                    </form>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    {% if transactions %}
+                    <table class="table align-middle table-hover" id="transactionsTable">
+                        <thead>
+                            <tr class="bg-light">
+                                <th class="sortable py-3 text-dark" data-sort="startup">Startup <i class="bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                                <th class="sortable py-3 text-dark" data-sort="type">Type <i class="bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                                <th class="sortable py-3 text-dark" data-sort="amount">Amount <i class="bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                                <th class="sortable py-3 text-dark" data-sort="date">Target Date <i class="bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                                <th class="sortable py-3 text-dark" data-sort="status">Status <i class="bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                                <th class="py-3 text-dark">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="border-top-0">
+                            {% for transaction in transactions %}
+                            <tr class="align-middle">
+                                <td class="py-3">
+                                    <div class="d-flex align-items-center">
+                                        {% if transaction.startup %}
+                                            <a href="{% url 'transaction-detail' transaction.id %}" class="text-decoration-none">
+                                                <span class="fw-semibold text-dark">{{ transaction.startup.company_name }}</span>
+                                            </a>
+                                        {% else %}
+                                            <span class="text-muted">No startup assigned</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td class="py-3">
+                                    <div class="d-flex align-items-center debug-type-cell">
+                                        <!-- Debug Type: {{ transaction.transaction_type }} - {{ transaction.get_transaction_type_display }} -->
+                                        <span class="badge rounded-pill px-3 py-2 bg-primary bg-opacity-10 text-white">
+                                            {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                                                {{ transaction.custom_transaction_type }}
+                                            {% elif transaction.transaction_type %}
+                                                {{ transaction.get_transaction_type_display }}
+                                            {% else %}
+                                                Unknown Type
+                                            {% endif %}
+                                        </span>
+                                    </div>
+                                </td>
+                                <td class="py-3">
+                                    <span class="fw-semibold text-dark transaction-amount">{{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}</span>
+                                </td>
+                                <td class="py-3">{{ transaction.target_closing_date|date:"M d, Y" }}</td>
+                                <td class="py-3">
+                                    <div class="debug-status-cell">
+                                        <span class="rounded-pill px-3 py-2 status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% elif transaction.status == 'COMPLETED' %}status-completed{% else %}status-closed{% endif %}">
+                                            {% if transaction.status %}
+                                                {{ transaction.get_status_display }}
+                                            {% else %}
+                                                Unknown Status
+                                            {% endif %}
+                                        </span>
+                                    </div>
+                                </td>
+                                <td class="py-3">
+                                    <div class="table-actions d-flex align-items-center gap-3">
+                                        {% if transaction.status != 'COMPLETED' %}
+                                        <a href="{% url 'transaction-edit' transaction.id %}" 
+                                           class="text-primary btn btn-sm btn-light rounded-circle" 
+                                           data-bs-toggle="tooltip" 
+                                           data-bs-placement="bottom" 
+                                           title="Edit transaction">
+                                            <i class="bi bi-pencil-fill"></i>
+                                        </a>
+                                        {% else %}
+                                        <span class="btn btn-sm btn-light rounded-circle text-muted" 
+                                              data-bs-toggle="tooltip" 
+                                              data-bs-placement="bottom" 
+                                              title="Cannot edit completed transaction">
+                                            <i class="bi bi-pencil-fill"></i>
+                                        </span>
+                                        {% endif %}
+                                        {% if transaction.status == 'ACTIVE' %}
+                                        <button type="button" 
+                                                class="btn btn-sm btn-light text-danger rounded-circle" 
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#archive-modal-{{ transaction.id }}"
+                                                title="Archive transaction">
+                                            <i class="bi bi-archive-fill"></i>
+                                        </button>
+                                        
+                                        <!-- Per-transaction archive modal -->
+                                        <div class="modal fade" id="archive-modal-{{ transaction.id }}" tabindex="-1" aria-hidden="true">
+                                            <div class="modal-dialog modal-dialog-centered">
+                                                <div class="modal-content">
+                                                    <div class="modal-header">
+                                                        <h5 class="modal-title">Archive Transaction</h5>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        <p class="mb-3">Are you sure you want to archive this transaction? Archived transactions can be accessed in the archived transactions section.</p>
+                                                        
+                                                        <div class="alert alert-warning">
+                                                            <i class="bi bi-exclamation-triangle me-2"></i>
+                                                            <span>Archiving a transaction will prevent investors from accessing it until it's activated again.</span>
+                                                        </div>
+                                                        
+                                                        <div class="alert alert-info">
+                                                            <i class="bi bi-info-circle me-2"></i>
+                                                            <span>You can reactivate archived transactions at any time.</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                        <form method="POST" action="{% url 'transaction-deactivate' transaction.id %}" class="d-inline">
+                                                            {% csrf_token %}
+                                                            <button type="submit" class="btn btn-danger">Archive</button>
+                                                        </form>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {% elif transaction.status == 'ARCHIVED' %}
+                                        <form method="POST" action="{% url 'transaction-activate' transaction.id %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" 
+                                                    class="btn btn-sm btn-light text-success rounded-circle" 
+                                                    data-bs-toggle="tooltip" 
+                                                    data-bs-placement="bottom" 
+                                                    title="Activate transaction"
+                                                    onclick="return confirm('Are you sure you want to activate this transaction?')">
+                                                <i class="bi bi-check-circle-fill"></i>
+                                            </button>
+                                        </form>
+                                        {% elif transaction.status == 'COMPLETED' %}
+                                        <span class="btn btn-sm btn-light rounded-circle text-muted" 
+                                              data-bs-toggle="tooltip" 
+                                              data-bs-placement="bottom" 
+                                              title="Transaction completed - No actions available">
+                                            <i class="bi bi-lock-fill"></i>
+                                        </span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+
+                    {% if is_paginated %}
+                    <nav class="d-flex justify-content-center mt-4" aria-label="Page navigation">
+                        <ul class="pagination">
+                            {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link rounded-start-3 border-0 shadow-none" href="?page={{ page_obj.previous_page_number }}">
+                                    <i class="bi bi-chevron-left"></i> Previous
+                                </a>
+                            </li>
+                            {% endif %}
+                            
+                            {% for num in page_obj.paginator.page_range %}
+                            <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                                <a class="page-link border-0 shadow-none" href="?page={{ num }}">{{ num }}</a>
+                            </li>
+                            {% endfor %}
+                            
+                            {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link rounded-end-3 border-0 shadow-none" href="?page={{ page_obj.next_page_number }}">
+                                    Next <i class="bi bi-chevron-right"></i>
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </nav>
+                    {% endif %}
+
+                    {% else %}
+                    <div class="text-center py-5">
+                        <div class="mb-4">
+                            <div class="empty-state-icon">
+                                <i class="bi bi-file-earmark-text"></i>
+                            </div>
+                        </div>
+                        <h5 class="fw-semibold mb-2">No transactions found</h5>
+                        <p class="text-muted mb-4">Create your first transaction to get started!</p>
+                        <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-inline-flex align-items-center gap-2">
+                            <i class="bx bx-plus"></i> Create Transaction
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Transaction archive functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        let transactionToArchive = null;
+        
+        // Function to show archive confirmation modal
+        window.showArchiveConfirmation = function(transactionId) {
+            transactionToArchive = transactionId;
+            const modal = new bootstrap.Modal(document.getElementById("archive-confirmation-modal"));
+            modal.show();
+        };
+        
+        // Handle archive confirmation button click
+        document.getElementById('confirm-archive-btn').addEventListener('click', function() {
+            if (!transactionToArchive) return;
+            
+            const form = document.getElementById('archive-transaction-form');
+            form.action = `/transactions/${transactionToArchive}/deactivate/`;
+            form.submit();
+        });
+    });
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+<script src="{% static 'js/transactions.js' %}"></script>
+<script>
+    // Debug and test search functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        const searchInput = document.getElementById('searchTransactions');
+        const table = document.getElementById('transactionsTable');
+        
+            if (searchInput && table) {
+                // Manual search implementation as fallback
+                searchInput.addEventListener('input', function(e) {
+                 
+                 const tbody = table.querySelector('tbody');
+                 const rows = tbody.querySelectorAll('tr:not(.search-no-results)');
+                 const term = e.target.value.toLowerCase().trim();
+                 
+                 // Remove existing "no results" message
+                 const existingNoResults = tbody.querySelector('.search-no-results');
+                 if (existingNoResults) {
+                     existingNoResults.remove();
+                 }
+                 
+                 let visibleCount = 0;
+                 rows.forEach(row => {
+                     if (term === '') {
+                         row.style.display = '';
+                         visibleCount++;
+                         return;
+                     }
+                     
+                     // Get text content from relevant cells
+                     const cells = row.querySelectorAll('td');
+                     const searchableText = Array.from(cells).slice(0, 5).map(cell => {
+                         return cell.textContent.toLowerCase().trim();
+                     }).join(' ');
+                     
+                     if (searchableText.includes(term)) {
+                         row.style.display = '';
+                         visibleCount++;
+                     } else {
+                         row.style.display = 'none';
+                     }
+                 });
+                 
+                 // Show "no results found" message if no rows are visible and search term is not empty
+                 if (visibleCount === 0 && term !== '') {
+                     const noResultsRow = document.createElement('tr');
+                     noResultsRow.className = 'search-no-results';
+                     noResultsRow.innerHTML = `
+                         <td colspan="6" class="text-center py-5">
+                             <div class="mb-3">
+                                 <i class="bi bi-search text-muted" style="font-size: 48px;"></i>
+                             </div>
+                             <h6 class="fw-semibold mb-2">No search results found</h6>
+                             <p class="text-muted mb-0">No transactions match your search for "<strong>${term}</strong>". Try different keywords.</p>
+                             <button class="btn btn-sm btn-outline-primary mt-3" onclick="document.getElementById('searchTransactions').value=''; document.getElementById('searchTransactions').dispatchEvent(new Event('input'));">
+                                 <i class="bi bi-x-circle me-1"></i> Clear Search
+                             </button>
+                         </td>
+                     `;
+                     tbody.appendChild(noResultsRow);
+                 }
+             });
+         }
+        
+        // Format transaction amounts with commas
+        const amountElements = document.querySelectorAll('.transaction-amount');
+        
+        amountElements.forEach(function(element) {
+            const text = element.textContent;
+            // Find where the number starts (after the currency symbol)
+            const parts = text.split(' ');
+            if (parts.length >= 2) {
+                const currency = parts[0];
+                const amount = parseFloat(parts[1].replace(/,/g, ''));
+                
+                // Format number with commas
+                const formattedAmount = amount.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                
+                element.textContent = currency + ' ' + formattedAmount;
+            }
+        });
+    });
+</script>
+{% endblock %} 

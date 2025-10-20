@@ -131,7 +131,44 @@ def investor_add_commitment(request, pk):
     # Return the view function with the current request and pk
     return create_view(request, pk=pk)
 
+# Similarly, create wrapper functions for TransactionViewSet
+@login_required(login_url='login')
+def transaction_list(request):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'list'
+    viewset.kwargs = {}
+    viewset.format_kwarg = None
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'list'})
+    return view(request)
 
+
+@login_required(login_url='login')
+def transaction_create(request):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'create'
+    viewset.kwargs = {}
+    viewset.format_kwarg = None
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'create', 'post': 'create'})
+    return view(request)
+
+@login_required(login_url='login')
+def transaction_update(request, pk):
+    viewset = TransactionViewSet()
+    viewset.request = request
+    viewset.action = 'update'
+    viewset.kwargs = {'pk': pk}
+    viewset.format_kwarg = None
+    viewset.pk = pk
+    
+    # Use the proper DRF machinery to handle the rendering
+    view = TransactionViewSet.as_view({'get': 'update', 'post': 'update'})
+    return view(request, pk=pk)
 
 @login_required(login_url='login')
 def transaction_deactivate(request, pk):
@@ -402,6 +439,9 @@ urlpatterns = [
     # Transaction URLs (HTML pages)
     path('transactions/', TransactionDashboardView.as_view(), name='transaction-dashboard'),
     path('transactions/detail/<int:pk>/', TransactionDetailView.as_view(), name='transaction-detail'),
+    path('transactions/list/', transaction_list, name='transaction-list'),
+    path('transactions/create/', transaction_create, name='transaction-create'),
+    path('transactions/<int:pk>/edit/', transaction_update, name='transaction-edit'),
     path('transactions/<int:pk>/deactivate/', transaction_deactivate, name='transaction-deactivate'),
     path('transactions/<int:pk>/activate/', transaction_activate, name='transaction-activate'),
     path('transactions/<int:pk>/complete/', transaction_complete, name='transaction-complete'),
@@ -484,7 +524,9 @@ urlpatterns = [
 
     # Transaction management routes
     path('transactions/', TransactionDashboardView.as_view(), name='transaction-dashboard'),
+    path('transactions/create/', TransactionViewSet.as_view({'get': 'create', 'post': 'create'}), name='transaction-create'),
     path('transactions/detail/<int:pk>/', TransactionDetailView.as_view(), name='transaction-detail'),
+    path('transactions/update/<int:pk>/', TransactionViewSet.as_view({'get': 'update', 'post': 'update'}), name='transaction-update'),
     path('transactions/api/<int:pk>/', TransactionViewSet.as_view({'get': 'retrieve'}), name='transaction-api-detail'),
     path('transactions/activate/<int:pk>/', TransactionViewSet.as_view({'post': 'activate'}), name='transaction-activate'),
     path('transactions/deactivate/<int:pk>/', TransactionViewSet.as_view({'post': 'deactivate'}), name='transaction-deactivate'),
