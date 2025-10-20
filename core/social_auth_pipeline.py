@@ -37,7 +37,7 @@ def create_user_with_profile(strategy, details, backend, user=None, *args, **kwa
         }
     
     # Create new user
-    username = email
+    username = email[:150]  # limit the email to 150 chars to follow database constraints
     first_name = details.get('first_name', '')
     last_name = details.get('last_name', '')
     
@@ -91,6 +91,7 @@ def process_invitation(strategy, details, backend, user=None, *args, **kwargs):
             if access:
                 # Update all access permissions for this email
                 DocumentAccess.objects.filter(
+                    invitation_token=invitation_token,
                     email=user.email,
                     invitation_accepted=False
                 ).update(
