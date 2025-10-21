@@ -54,8 +54,7 @@
             </div>
             
             <!-- Transactions Table -->
-            <div class="transactions-table-container" id="transactionsTableContainer">
-                {% if transactions %}
+            <div class="transactions-table-container" id="transactionsTableContainer" style="{% if not transactions %}display: none;{% endif %}">
                 <div class="transactions-table-wrapper">
                     <table class="transactions-table" id="transactionsTable">
                         <thead>
@@ -142,16 +141,15 @@
                 {% if pagination %}
                 {% include 'components/pagination.html' with pagination=pagination pagination_id='transactionsPagination' load_function='loadTransactions' %}
                 {% endif %}
-                {% endif %}
             </div>
             
             <!-- Pagination Container for AJAX (reuses the same container) -->
             <div id="transactionsPaginationAjax" style="display: none;"></div>
             
             <!-- Empty State -->
-            <div class="empty-state" id="emptyState" {% if transactions %}style="display: none;"{% endif %}>
+            <div class="empty-state" id="emptyState" style="{% if transactions %}display: none;{% else %}display: flex;{% endif %}">
                 <div class="empty-icon">
-                    <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No transactions" class="empty-illustration">
+                    <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No transactions" class="empty-illustration" width="280" height="200">
                 </div>
                 <div class="empty-state-content">
                     <h4 class="empty-state-title">No transactions found</h4>
@@ -177,8 +175,41 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeTransactionSearch();
     initializeTransactionFilters();
     
+    // Check if we have transactions on initial load
+    const tableBody = document.getElementById('transactionsTableBody');
+    const emptyState = document.getElementById('emptyState');
+    const tableContainer = document.getElementById('transactionsTableContainer');
+    
+    // Always check if we should show empty state on initial load
+    const hasTransactions = tableBody && tableBody.children.length > 0;
+    
+    // Show empty state by default, will be updated by AJAX call
+    if (tableContainer) {
+        tableContainer.style.display = 'none';
+    }
+        if (emptyState) {
+            emptyState.style.display = 'flex';
+            updateEmptyStateMessage();
+        }
+    
     // Load transactions on page load to ensure consistency with selected filter
     loadTransactions(1);
+    
+    // Fallback: if no response after 3 seconds, ensure empty state is shown
+    setTimeout(() => {
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        const tableBody = document.getElementById('transactionsTableBody');
+        
+        if (tableBody && tableBody.children.length === 0) {
+            if (tableContainer) {
+                tableContainer.style.display = 'none';
+            }
+            if (emptyState) {
+                emptyState.style.display = 'flex';
+            }
+        }
+    }, 3000);
 });
 
 function initializeTransactionSearch() {
@@ -268,12 +299,41 @@ function loadTransactions(page = 1) {
         }
         updateTransactionsTable(data);
         updatePagination(data.pagination);
+        
+        // Ensure empty state is shown if no transactions after AJAX call
+        setTimeout(() => {
+            const tableBody = document.getElementById('transactionsTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const tableContainer = document.getElementById('transactionsTableContainer');
+            
+            if (tableBody && tableBody.children.length === 0) {
+                if (tableContainer) {
+                    tableContainer.style.display = 'none';
+                }
+                if (emptyState) {
+                    emptyState.style.display = 'flex';
+                    updateEmptyStateMessage();
+                }
+            }
+        }, 100);
     })
     .catch(error => {
         hideLoadingSpinner();
         console.error('Error loading transactions:', error);
         console.error('Error details:', error.message);
         showErrorMessage(`Failed to load transactions: ${error.message}`);
+        
+        // Show empty state on error
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (tableContainer) {
+            tableContainer.style.display = 'none';
+        }
+        if (emptyState) {
+            emptyState.style.display = 'flex';
+            updateEmptyStateMessage();
+        }
     });
 }
 
@@ -282,9 +342,14 @@ function updateTransactionsTable(data) {
     const emptyState = document.getElementById('emptyState');
     const tableContainer = document.getElementById('transactionsTableContainer');
     
-    if (!tableBody) return;
     
-    if (data.transactions && data.transactions.length > 0) {
+    if (!tableBody) {
+        return;
+    }
+    
+    const hasTransactions = data.transactions && data.transactions.length > 0;
+    
+    if (hasTransactions) {
         // Clear existing rows
         tableBody.innerHTML = '';
         
@@ -295,12 +360,24 @@ function updateTransactionsTable(data) {
         });
         
         // Show table, hide empty state
-        if (tableContainer) tableContainer.style.display = 'block';
-        if (emptyState) emptyState.style.display = 'none';
+        if (tableContainer) {
+            tableContainer.style.display = 'block';
+        }
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
     } else {
+        // Clear any existing rows
+        tableBody.innerHTML = '';
+        
         // Show empty state, hide table
-        if (tableContainer) tableContainer.style.display = 'none';
-        if (emptyState) emptyState.style.display = 'block';
+        if (tableContainer) {
+            tableContainer.style.display = 'none';
+        }
+        if (emptyState) {
+            emptyState.style.display = 'flex';
+            updateEmptyStateMessage();
+        }
     }
 }
 
@@ -469,14 +546,22 @@ function showLoadingSpinner() {
     const tableContainer = document.getElementById('transactionsTableContainer');
     const emptyState = document.getElementById('emptyState');
     
-    if (spinner) spinner.style.display = 'block';
-    if (tableContainer) tableContainer.style.display = 'none';
-    if (emptyState) emptyState.style.display = 'none';
+    if (spinner) {
+        spinner.style.display = 'block';
+    }
+    if (tableContainer) {
+        tableContainer.style.display = 'none';
+    }
+    if (emptyState) {
+        emptyState.style.display = 'none';
+    }
 }
 
 function hideLoadingSpinner() {
     const spinner = document.getElementById('transactionsLoadingSpinner');
-    if (spinner) spinner.style.display = 'none';
+    if (spinner) {
+        spinner.style.display = 'none';
+    }
 }
 
 function showErrorMessage(message) {
@@ -516,6 +601,44 @@ function handleCompanyNameClick(transactionId, invitationAccepted) {
     }
     
     window.location.href = `/investor/transactions/${transactionId}/`;
+}
+
+function testEmptyState() {
+    const tableContainer = document.getElementById('transactionsTableContainer');
+    const emptyState = document.getElementById('emptyState');
+    
+    if (tableContainer) {
+        tableContainer.style.display = 'none';
+    }
+    
+        if (emptyState) {
+            emptyState.style.display = 'flex';
+            updateEmptyStateMessage();
+        }
+}
+
+function updateEmptyStateMessage() {
+    const activeFilter = document.querySelector('.filter-btn.active');
+    const searchInput = document.getElementById('transactionSearchInput');
+    const emptyStateTitle = document.querySelector('.empty-state-title');
+    const emptyStateSubtitle = document.querySelector('.empty-state-subtitle');
+    
+    if (!emptyStateTitle || !emptyStateSubtitle) return;
+    
+    const searchQuery = searchInput ? searchInput.value.trim() : '';
+    const statusFilter = activeFilter ? activeFilter.dataset.type : 'all';
+    
+    if (searchQuery) {
+        emptyStateTitle.textContent = 'No transactions found';
+        emptyStateSubtitle.textContent = `No transactions match your search for "${searchQuery}". Try different keywords.`;
+    } else if (statusFilter && statusFilter !== 'all') {
+        const filterText = activeFilter ? activeFilter.textContent : statusFilter;
+        emptyStateTitle.textContent = 'No transactions found';
+        emptyStateSubtitle.textContent = `No ${filterText.toLowerCase()} transactions found. Try a different filter.`;
+    } else {
+        emptyStateTitle.textContent = 'No transactions found';
+        emptyStateSubtitle.textContent = 'Start exploring investment opportunities by accepting transaction invitations';
+    }
 }
 </script>
 {% endblock %} 
