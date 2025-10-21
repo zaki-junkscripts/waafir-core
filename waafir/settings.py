@@ -380,7 +380,7 @@ SOCIAL_AUTH_JSONFIELD_ENABLED = True
 
 # Error handling and timeouts
 SOCIAL_AUTH_RAISE_EXCEPTIONS = False  # Don't raise exceptions, redirect to error URL
-SOCIAL_AUTH_REDIRECT_IS_HTTPS = not DEBUG  # Use HTTPS in production
+SOCIAL_AUTH_REDIRECT_IS_HTTPS = env.bool("SOCIAL_AUTH_REDIRECT_IS_HTTPS", default=True)
 
 # Timeout settings for API requests
 SOCIAL_AUTH_REQUESTS_TIMEOUT = 30  # 30 seconds timeout for OAuth requests
