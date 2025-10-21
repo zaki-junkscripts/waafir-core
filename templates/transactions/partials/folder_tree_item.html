@@ -13,6 +13,29 @@
            data-folder-url="{% url 'transaction-detail' transaction.id %}?folder={{ folder.id }}">
             {{ folder.document_name }}
         </a>
+        {% if transaction.status != 'COMPLETED' %}
+        <div class="dropdown folder-menu">
+            <button class="btn btn-sm p-0 folder-menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="opacity: 0;">
+                <i class="bi bi-three-dots-vertical text-s text-secondary-500"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px;">
+                <li>
+                    <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                        data-bs-toggle="modal" 
+                        data-bs-target="#documentPermissionsModal"
+                        data-document-id="{{ doc.document.id }}"
+                        data-document-name="{{ doc.document.document_name }}"
+                        data-document-is-folder="{% if doc.document.is_folder %}true{% else %}false{% endif %}"
+                        data-transaction-status="{{ transaction.status }}"
+                        data-bs-toggle="tooltip"
+                        title="{% if transaction.status == 'COMPLETED' %}View permissions for this {% if doc.document.is_folder %}folder{% else %}document{% endif %}{% else %}View/Manage permissions for this {% if doc.document.is_folder %}folder{% else %}document{% endif %}{% endif %}">
+                        <i class="bi bi-shield-lock" style="font-size: 16px; margin-right: .5rem"></i>
+                        <span>Permissions</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+        {% endif %}
     </div>
     
     <!-- Recursively render child folders -->
@@ -27,3 +50,17 @@
     {% endwith %}
 </li>
 
+<style>
+    .folder-menu-btn { 
+        transition: opacity 0.2s ease; 
+        border: none !important;
+        box-shadow: none !important;
+    }
+    .folder-row:hover .folder-menu-btn { opacity: 1 !important; }
+    .folder-menu-btn:hover { background-color: var(--text-light-200); border-radius: 4px; }
+    .dropdown-menu { 
+        border-radius: 16px; 
+        border: 1px solid var(--text-light-975);
+        padding: 4px;
+    }
+</style>
