@@ -118,11 +118,11 @@
                                 <td class="table-cell actions-cell">
                                     <div class="action-buttons">
                                         {% if transaction.access_permissions.all.0.invitation_accepted %}
-                                            <button type="button" class="action-btn view-btn" onclick="{% if transaction.id %}window.location.href='{% url 'investor-transaction-detail' pk=transaction.id %}';{% else %}alert('Transaction ID not available');{% endif %}">
+                                            <button type="button" class="action-btn view-btn" onclick="{% if transaction.id %}window.location.href='{% url 'investor-transaction-detail' pk=transaction.id %}';{% else %}showErrorToast('Transaction ID not available');{% endif %}">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                         {% else %}
-                                            <form action="{% if transaction.id %}{% url 'investor-transaction-accept' pk=transaction.id %}{% else %}#{% endif %}" method="post" class="d-inline" onsubmit="{% if not transaction.id %}alert('Transaction ID not available'); return false;{% endif %}">
+                                            <form action="{% if transaction.id %}{% url 'investor-transaction-accept' pk=transaction.id %}{% else %}#{% endif %}" method="post" class="d-inline" onsubmit="{% if not transaction.id %}showErrorToast('Transaction ID not available'); return false;{% endif %}">
                                                 {% csrf_token %}
                                                 <button type="submit" class="action-btn accept-btn">
                                                     <i class="bi bi-check-circle"></i>
@@ -567,7 +567,7 @@ function hideLoadingSpinner() {
 function showErrorMessage(message) {
     // You can implement a toast notification or alert here
     console.error(message);
-    alert(message); // Simple fallback
+    showErrorToast(message); // Simple fallback
 }
 
 function getCSRFToken() {
@@ -591,12 +591,12 @@ function getCSRFToken() {
 
 function handleCompanyNameClick(transactionId, invitationAccepted) {
     if (!invitationAccepted) {
-        alert('Please accept the invitation first to view transaction details');
+        showErrorToast('Please accept the invitation first to view transaction details');
         return;
     }
     
     if (!transactionId) {
-        alert('Transaction ID not available');
+        showErrorToast('Transaction ID not available');
         return;
     }
     

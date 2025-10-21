@@ -465,7 +465,7 @@ function openAddDocumentsModal() {
     
     if (!modalElement) {
         console.error('Modal element not found! Tab might not be initialized yet.');
-        alert('Please click on the Transaction Documents tab first, then try again.');
+        showErrorToast('Please click on the Transaction Documents tab first, then try again.');
         return;
     }
     
@@ -780,11 +780,6 @@ function initializeFileRowHandlers() {
             }
         });
     });
-    
-    // Re-attach version switcher handlers after folder navigation
-    if (typeof window.attachVersionSwitcherHandlers === 'function') {
-        window.attachVersionSwitcherHandlers();
-    }
 }
 
 // Function to check if there are visible files and show/hide empty state
@@ -1191,7 +1186,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const selectedCheckboxes = document.querySelectorAll('#modalDocumentsContainer .document-checkbox:checked:not([disabled])');
             if (selectedCheckboxes.length === 0) {
-                alert('Please select at least one document to add.');
+                showErrorToast('Please select at least one document to add.');
                 return;
             }
             
@@ -1222,7 +1217,7 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(data => {
                 if (data.success) {
                     // Show success message
-                    alert(`Successfully added ${data.added_count} document(s) to the transaction.`);
+                    showSuccessToast(`Successfully added ${data.added_count} document(s) to the transaction.`);
                     
                     // Close modal
                     const modal = bootstrap.Modal.getInstance(document.getElementById('transactionDataroomModal'));
@@ -1236,7 +1231,7 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .catch(error => {
                 console.error('Error adding documents:', error);
-                alert(`Error adding documents: ${error.message}`);
+                showErrorToast(`Error adding documents: ${error.message}`);
                 
                 // Restore button state
                 submitBtn.disabled = false;
@@ -1454,6 +1449,18 @@ function getCookie(name) {
     return cookieValue;
 }
 
+// Helper function to show toast notifications
+function showToast(type, message) {
+    const toastId = type === 'success' ? 'success-toast' : 'error-toast';
+    const messageId = type === 'success' ? 'success-toast-message' : 'error-toast-message';
+    
+    document.getElementById(messageId).textContent = message;
+    
+    const toastElement = document.getElementById(toastId);
+    const toast = new bootstrap.Toast(toastElement);
+    toast.show();
+}
+
 // Version Switcher functionality
 let selectedDocumentId = null;
 let selectedVersionNumber = null;
@@ -1535,7 +1542,7 @@ window.attachVersionSwitcherHandlers = function() {
             
             if (!documentId || !documentName) {
                 console.error('Missing required data attributes');
-                alert('Error: Missing document information. Please refresh the page and try again.');
+                showErrorToast('Error: Missing document information. Please refresh the page and try again.');
                 return;
             }
             
@@ -1590,7 +1597,7 @@ function handleVersionSwitcherClick(e) {
     
     if (!documentId || !documentName) {
         console.error('Missing required data attributes');
-        alert('Error: Missing document information. Please refresh the page and try again.');
+        showErrorToast('Error: Missing document information. Please refresh the page and try again.');
         return;
     }
     
@@ -1647,7 +1654,7 @@ window.openVersionSwitcher = function(documentId, documentName, currentVersion) 
 
     if (!nameDisplay || !versionDisplay || !container || !switchBtn) {
         console.error('Modal elements not found:', { nameDisplay, versionDisplay, container, switchBtn });
-        alert('Modal elements not found. Please refresh the page and try again.');
+        showErrorToast('Modal elements not found. Please refresh the page and try again.');
         return;
     }
 
@@ -1840,7 +1847,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 // Show success message
-                showNotification(data.message || 'Document version switched successfully', 'success');
+                showToast('success', data.message || 'Document version switched successfully');
                 
                 // Close modal
                 const modal = bootstrap.Modal.getInstance(document.getElementById('versionSwitcherModal'));
@@ -1853,7 +1860,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             } catch (error) {
                 console.error('Error switching version:', error);
-                showNotification(error.error || error.message || 'Failed to switch document version', 'error');
+                showToast('error', error.error || error.message || 'Failed to switch document version');
 
             } finally {
                 // Restore button state
@@ -1931,7 +1938,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         modal.hide();
                         
                         // Show success message
-                        showNotification(data.message || 'Document removed successfully from transaction.', 'success');
+                        showToast('success', data.message || 'Document removed successfully from transaction.');
                         
                         // Reload the page to show updated documents
                         setTimeout(() => {
@@ -1943,7 +1950,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 })
                 .catch(error => {
                     console.error('Error removing document:', error);
-                    showNotification(error.message || 'Failed to remove document from transaction.', 'error');
+                    showToast('error', error.message || 'Failed to remove document from transaction.');
                     
                     // Restore button state
                     submitBtn.disabled = false;
@@ -2047,6 +2054,38 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     .version-item-clickable {
+        cursor: pointer;
+    }
+    
+    .version-item-clickable:hover {
+        border-color: var(--primary-500) !important;
+        background-color: var(--bg-50) !important;
+    }
+</style>
+
+<!-- Toast Container -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+    <div id="success-toast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body">
+                <i class="bi bi-check-circle-fill me-2"></i>
+                <span id="success-toast-message">Files uploaded successfully!</span>
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+    
+    <div id="error-toast" class="toast align-items-center text-white bg-danger border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body">
+                <i class="bi bi-exclamation-circle-fill me-2"></i>
+                <span id="error-toast-message">An error occurred.</span>
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+le {
         cursor: pointer;
     }
     

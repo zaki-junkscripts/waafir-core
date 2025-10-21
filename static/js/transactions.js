@@ -48,7 +48,7 @@ window.TransactionDocuments = {
         $('#addDocumentsForm').on('submit', function(e) {
             if ($('.document-checkbox:checked').length === 0) {
                 e.preventDefault();
-                alert('Please select at least one item to add.');
+                showErrorToast('Please select at least one item to add.');
                 return false;
             }
             
@@ -405,7 +405,7 @@ const TransactionForm = {
 
         if (!isValid) {
             e.preventDefault();
-            alert('Please fill in all required fields.');
+            showErrorToast('Please fill in all required fields.');
         }
     }
 };

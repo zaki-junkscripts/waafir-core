@@ -193,7 +193,7 @@ window.uploadNewVersion = function() {
 // Upload version directly without description modal
 function uploadVersionDirectly(file) {
     if (!window.state.currentDocumentId) {
-        alert("Error: Document ID not found. Please try again.");
+        showErrorToast("Error: Document ID not found. Please try again.");
         return;
     }
     

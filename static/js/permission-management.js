@@ -352,7 +352,7 @@ class PermissionManager {
             window.toastr[type](message);
         } else {
             // Fallback to alert
-            alert(message);
+            showErrorToast(message);
         }
     }
 
