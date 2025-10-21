@@ -101,7 +101,7 @@
                                         <th class="border-0 text-s font-weight-semibold text-secondary-950" style="width: 10%;">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody id="transaction-file-list-tbody">
                                     <!-- Display Files Only (Folders are in the left panel) -->
                                     {% for doc in current_folder_docs %}
                                     <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" {% if not doc.document.is_folder %}data-preview-url="{% url 'transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;"{% endif %}>
@@ -188,6 +188,19 @@
                                     {% endfor %}
                                 </tbody>
                             </table>
+                        </div>
+                        <!-- Empty state shown via JS if no visible files -->
+                        <div class="empty-folder-state d-none d-flex align-items-center justify-content-center w-100" id="no-documents-empty-state" style="min-height: 420px;">
+                            <div class="text-center">
+                                <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No documents" class="mb-4" width="280" height="200">
+                                <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">No documents found</h5>
+                                <p class="mb-3 headline-xxs font-weight-regular" style="color: var(--text-25);">
+                                    This folder doesn't contain any documents yet. Add documents from your dataroom.
+                                </p>
+                                {% if transaction.status == 'ACTIVE' %}
+                                    {% include 'components/form/primary-action-button.html' with label='Add Document' icon_src='assets/images/new-icons/add-circle.svg' onclick="openAddDocumentsModal()" %}
+                                {% endif %}
+                            </div>
                         </div>
                         {% else %}
                         <!-- Empty state -->
@@ -738,6 +751,9 @@ function updateFileListFromHTML(htmlString) {
         // Re-initialize event handlers for the new content
         initializeFileRowHandlers();
         
+        // Check for visible files and show/hide empty state
+        checkForVisibleFiles();
+        
         // Re-initialize tooltips
         if (window.bootstrap && bootstrap.Tooltip) {
             document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
@@ -764,6 +780,39 @@ function initializeFileRowHandlers() {
     });
 }
 
+// Function to check if there are visible files and show/hide empty state
+function checkForVisibleFiles() {
+    const tbody = document.getElementById('transaction-file-list-tbody');
+    const emptyState = document.getElementById('no-documents-empty-state');
+    const tableContainer = document.querySelector('.table-responsive.select-scroll');
+    
+    if (!tbody || !emptyState || !tableContainer) {
+        return; // Elements not found, might be on a different view
+    }
+    
+    // Count visible rows (file-row class, not is-folder-row, and not hidden by search)
+    const fileRows = tbody.querySelectorAll('tr.file-row:not(.is-folder-row)');
+    let visibleCount = 0;
+    
+    fileRows.forEach(row => {
+        // Check if row is actually visible (not hidden by search or other filters)
+        const computedStyle = window.getComputedStyle(row);
+        if (computedStyle.display !== 'none') {
+            visibleCount++;
+        }
+    });
+    
+    if (visibleCount === 0) {
+        // No visible files, show empty state and hide table
+        tableContainer.style.display = 'none';
+        emptyState.classList.remove('d-none');
+    } else {
+        // Has visible files, show table and hide empty state
+        tableContainer.style.display = 'block';
+        emptyState.classList.add('d-none');
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize current folder context from data attribute or localStorage
     const container = document.querySelector('.container-fluid[data-current-folder-id]');
@@ -774,6 +823,9 @@ document.addEventListener('DOMContentLoaded', function() {
     // Prefer saved folder from localStorage over initial page load folder
     window.currentFolderId = savedFolderId || (container ? (container.dataset.currentFolderId || null) : null);
     window.folderStorageKey = folderStorageKey; // Make it accessible globally
+    
+    // Check if there are any visible files (not folders) and show/hide empty state
+    checkForVisibleFiles();
     
     // Try to initialize modal
     if (!initializeAddDocumentsModal()) {
@@ -961,6 +1013,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     row.style.display = 'none';
                 }
             });
+            
+            // Check if any files are visible after filtering
+            checkForVisibleFiles();
         });
     }
 
