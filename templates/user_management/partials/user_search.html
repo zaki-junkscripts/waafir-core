@@ -77,15 +77,17 @@
                         
                         // Handle empty state
                         if (!hasResults && searchText) {
+                            // Dynamically determine colspan based on table header columns
+                            const columnCount = $table.find('thead th').length || 5;
                             const emptyStateHtml = `
                             <tr class="empty-state">
-                                <td colspan="5" class="text-center py-5">
+                                <td colspan="${columnCount}" class="text-center pt-5">
                                     <div class="empty-icon">
-                                        <img src="/static/assets/images/illustrations/Illustration.svg" alt="no user" class="empty-icon-img" width="128" height="128">
+                                        <img src="/static/assets/images/illustrations/Illustration.svg" alt="no user" class="empty-icon-img">
                                     </div>
-                                    <div class="empty-state-content">
-                                        <div class="text-l font-weight-bold text-secondary-950">No users found</div>
-                                        <p class="text-xs font-weight-regular text-secondary-500">No users match your search criteria.</p>
+                                    <div class="mt-3">
+                                        <h4 class="headline-m font-weight-bold text-secondary-950">No Users Found</h4>
+                                        <p class="headline-xxs font-weight-regular" style="color: var(--text-25);">No users match your search criteria.</p>
                                     </div>
                                 </td>
                             </tr>
