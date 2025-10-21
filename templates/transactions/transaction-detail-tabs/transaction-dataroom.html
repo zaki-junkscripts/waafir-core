@@ -2,6 +2,8 @@
 {% load document_filters %}
 {% block extra_js %}
 <!-- Bootstrap JS -->
+<!-- Modern Toast System -->
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <!-- Permission Management JS -->
 <script src="{% static 'js/permission-management.js' %}"></script>
 
@@ -1447,18 +1449,6 @@ function getCookie(name) {
     return cookieValue;
 }
 
-// Helper function to show toast notifications
-function showToast(type, message) {
-    const toastId = type === 'success' ? 'success-toast' : 'error-toast';
-    const messageId = type === 'success' ? 'success-toast-message' : 'error-toast-message';
-    
-    document.getElementById(messageId).textContent = message;
-    
-    const toastElement = document.getElementById(toastId);
-    const toast = new bootstrap.Toast(toastElement);
-    toast.show();
-}
-
 // Version Switcher functionality
 let selectedDocumentId = null;
 let selectedVersionNumber = null;
@@ -1845,7 +1835,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 // Show success message
-                showToast('success', data.message || 'Document version switched successfully');
+                showNotification(data.message || 'Document version switched successfully', 'success');
                 
                 // Close modal
                 const modal = bootstrap.Modal.getInstance(document.getElementById('versionSwitcherModal'));
@@ -1858,7 +1848,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
             } catch (error) {
                 console.error('Error switching version:', error);
-                showToast('error', error.error || error.message || 'Failed to switch document version');
+                showNotification(error.error || error.message || 'Failed to switch document version', 'error');
 
             } finally {
                 // Restore button state
@@ -1936,7 +1926,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         modal.hide();
                         
                         // Show success message
-                        showToast('success', data.message || 'Document removed successfully from transaction.');
+                        showNotification(data.message || 'Document removed successfully from transaction.', 'success');
                         
                         // Reload the page to show updated documents
                         setTimeout(() => {
@@ -1948,7 +1938,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 })
                 .catch(error => {
                     console.error('Error removing document:', error);
-                    showToast('error', error.message || 'Failed to remove document from transaction.');
+                    showNotification(error.message || 'Failed to remove document from transaction.', 'error');
                     
                     // Restore button state
                     submitBtn.disabled = false;
@@ -2060,29 +2050,6 @@ document.addEventListener('DOMContentLoaded', function() {
         background-color: var(--bg-50) !important;
     }
 </style>
-
-<!-- Toast Container -->
-<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
-    <div id="success-toast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
-        <div class="d-flex">
-            <div class="toast-body">
-                <i class="bi bi-check-circle-fill me-2"></i>
-                <span id="success-toast-message">Files uploaded successfully!</span>
-            </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-    </div>
-    
-    <div id="error-toast" class="toast align-items-center text-white bg-danger border-0" role="alert" aria-live="assertive" aria-atomic="true">
-        <div class="d-flex">
-            <div class="toast-body">
-                <i class="bi bi-exclamation-circle-fill me-2"></i>
-                <span id="error-toast-message">An error occurred.</span>
-            </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-    </div>
-</div>
 
 <!-- Include Document Permissions Modal -->
 {% include 'transactions/includes/document_permissions_modal.html' %}
