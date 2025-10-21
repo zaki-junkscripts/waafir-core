@@ -998,122 +998,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // function renderVersions(versions, currentVersion) {
-    //     const container = document.getElementById('versionsContainer');
-
-    //     if (versions.length === 0) {
-    //         container.innerHTML = `
-    //             <div class="text-center py-3">
-    //                 <p class="text-muted mb-0">No versions available</p>
-    //             </div>
-    //         `;
-    //         return;
-    //     }
-
-    //     let html = '<div class="version-list">';
-
-    //     versions.forEach(version => {
-    //         const isCurrentInTransaction = version.is_current_in_transaction;
-    //         const isLatestDocument = version.is_latest_document_version;
-    //         const isArchived = version.archived;
-
-    //         html += `
-    //             <div class="version-item border rounded p-3 mb-2 ${isCurrentInTransaction ? 'border-primary bg-light' : ''}" 
-    //                  style="cursor: ${isCurrentInTransaction ? 'default' : 'pointer'};" 
-    //                  ${!isCurrentInTransaction ? `onclick="selectVersion(${version.version_number})"` : ''}>
-    //                 <div class="d-flex align-items-center justify-content-between">
-    //                     <div class="d-flex align-items-center">
-    //                         <div class="form-check me-3">
-    //                             <input class="form-check-input" type="radio" name="versionRadio" 
-    //                                    id="version${version.version_number}" value="${version.version_number}"
-    //                                    ${isCurrentInTransaction ? 'checked disabled' : ''}>
-    //                         </div>
-    //                         <div>
-    //                             <div class="fw-medium">
-    //                                 Version ${version.version_number}
-    //                                 ${isLatestDocument ? '<span class="badge bg-success ms-2">Latest</span>' : ''}
-    //                                 ${isCurrentInTransaction ? '<span class="badge bg-primary ms-2">Current</span>' : ''}
-    //                                 ${isArchived ? '<span class="badge bg-secondary ms-2">Archived</span>' : ''}
-    //                             </div>
-    //                             <div class="small text-muted">
-    //                                 Uploaded by ${version.uploaded_by} on ${new Date(version.upload_timestamp).toLocaleDateString()}
-    //                             </div>
-    //                             ${version.description ? `<div class="small text-muted mt-1">${version.description}</div>` : ''}
-    //                         </div>
-    //                     </div>
-    //                 </div>
-    //             </div>
-    //         `;
-    //     });
-
-    //     html += '</div>';
-    //     container.innerHTML = html;
-    // }
-
-    // window.selectVersion = function(versionNumber) {
-    //     selectedVersionNumber = versionNumber;
-
-    //     // Update radio buttons
-    //     const radios = document.querySelectorAll('input[name="versionRadio"]');
-    //     radios.forEach(radio => {
-    //         radio.checked = (radio.value == versionNumber);
-    //     });
-
-    //     // Enable switch button
-    //     document.getElementById('switchVersionBtn').disabled = false;
-    // }
-
-
-
-    // // Handle switch version button click
-    // document.getElementById('switchVersionBtn').addEventListener('click', async function() {
-    //     if (!selectedVersionNumber || !selectedDocumentId) return;
-
-    //     const button = this;
-    //     const originalText = button.textContent;
-
-    //     try {
-    //         button.disabled = true;
-    //         button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Switching...';
-
-    //         const formData = new FormData();
-    //         formData.append('version_number', selectedVersionNumber);
-
-    //         const response = await fetch(`/api/transactions/{{ transaction.id }}/switch-document-version/${selectedDocumentId}/`, {
-    //             method: 'POST',
-    //             headers: {
-    //                 'X-CSRFToken': getCookie('csrftoken')
-    //             },
-    //             body: formData
-    //         });
-
-    //         const data = await response.json();
-
-    //         if (!response.ok) {
-    //             throw new Error(data.error || 'Failed to switch version');
-    //         }
-
-    //         // Show success message
-    //         showToast('success', data.message || 'Document version switched successfully');
-            
-    //         // Close modal
-    //         const modal = bootstrap.Modal.getInstance(document.getElementById('versionSwitcherModal'));
-    //         modal.hide();
-            
-    //         // Reload the page to show updated version
-    //         setTimeout(() => {
-    //             window.location.reload();
-    //         }, 1000);
-
-    //     } catch (error) {
-    //         console.error('Error switching version:', error);
-    //         showToast('error', error.error || error.message || 'Failed to switch document version');
-
-    //     } finally {
-    //         button.disabled = false;
-    //         button.textContent = originalText;
-    //     }
-    // });
 
     // Helper function to show toast notifications
     function showToast(type, message) {
@@ -1127,6 +1011,12 @@ document.addEventListener('DOMContentLoaded', function() {
         toast.show();
     }
 
+    // ============================================================================================
+    // LEGACY PERMISSION CODE - TO BE DELETED
+    // This code is duplicated in static/js/permission-management.js which is the active version
+    // Commenting out to avoid confusion. Will be removed in future cleanup.
+    // ============================================================================================
+    /*
     // Check if investor has custom document permissions
     async function checkForCustomPermissions(investorAccessId) {
         try {
@@ -2102,5 +1992,9 @@ document.addEventListener('DOMContentLoaded', function() {
             window.pendingModalCloseEvent = null;
         });
     }
+    */
+    // ============================================================================================
+    // END OF LEGACY PERMISSION CODE
+    // ============================================================================================
 });
 </script>
