@@ -46,47 +46,6 @@
     </div>
     
 </div>
-    
-    {% comment %}
-    {% if pending_invitations %}
-    <div class="card mt-4">
-        <div class="card-body">
-            <h5 class="mb-3">Pending Invitations</h5>
-            <div class="table-responsive">
-                <table class="table table-striped table-hover">
-                    <thead>
-                        <tr>
-                            <th>Email</th>
-                            <th>Invited By</th>
-                            <th>Date</th>
-                            <th>Expires</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for invitation in pending_invitations %}
-                        <tr>
-                            <td>{{ invitation.email }}</td>
-                            <td>{{ invitation.invited_by.get_full_name }}</td>
-                            <td>{{ invitation.created_at|date:"M d, Y" }}</td>
-                            <td>{{ invitation.expires_at|date:"M d, Y" }}</td>
-                            <td>
-                                <button type="button" class="btn btn-sm btn-primary resend-invitation" data-invitation-id="{{ invitation.id }}">
-                                    <i class="bx bx-mail-send"></i> Resend
-                                </button>
-                                <button type="button" class="btn btn-sm btn-error cancel-invitation" data-invitation-id="{{ invitation.id }}" data-email="{{ invitation.email }}">
-                                    <i class="bx bx-x"></i> Cancel
-                                </button>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-    {% endif %}
-    {% endcomment %}
 </div>
 
 <!-- Include Material UI Invite User Modal -->
