@@ -765,9 +765,15 @@ function initializeFileRowHandlers() {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize current folder context from data attribute
+    // Initialize current folder context from data attribute or localStorage
     const container = document.querySelector('.container-fluid[data-current-folder-id]');
-    window.currentFolderId = container ? (container.dataset.currentFolderId || null) : null;
+    const transactionId = container?.getAttribute('data-transaction-id');
+    const folderStorageKey = `currentFolder_transaction_${transactionId}`;
+    const savedFolderId = localStorage.getItem(folderStorageKey);
+    
+    // Prefer saved folder from localStorage over initial page load folder
+    window.currentFolderId = savedFolderId || (container ? (container.dataset.currentFolderId || null) : null);
+    window.folderStorageKey = folderStorageKey; // Make it accessible globally
     
     // Try to initialize modal
     if (!initializeAddDocumentsModal()) {
@@ -911,12 +917,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 fetchFolderContent(folderUrl)
                     .then(html => {
                         updateFileListFromHTML(html);
-                        // Update URL without page reload
+                        // Store folder state in localStorage instead of URL (transaction-specific)
+                        const storageKey = window.folderStorageKey || 'currentTransactionFolder';
                         if (folderId === 'root') {
-                            window.history.pushState({folderId: null}, '', folderUrl);
+                            localStorage.setItem(storageKey, '');
                         } else {
-                            window.history.pushState({folderId: folderId}, '', folderUrl);
+                            localStorage.setItem(storageKey, folderId);
                         }
+                        // Don't update URL - navigation happens without route changes
                     })
                     .catch(error => {
                         console.error('Error loading folder:', error);
@@ -969,11 +977,24 @@ document.addEventListener('DOMContentLoaded', function() {
     // Version switcher now uses Bootstrap's native modal system via data-bs-toggle and data-bs-target
     // No need for manual click handlers
     
-    // Handle browser back/forward buttons
-    window.addEventListener('popstate', function(event) {
-        // Reload the page when using browser navigation
-        window.location.reload();
-    });
+    // Restore folder state when Transaction Documents tab is shown
+    const transactionDocsButton = document.querySelector('.tab-button[data-tab="transaction-documents"]');
+    if (transactionDocsButton) {
+        transactionDocsButton.addEventListener('click', function() {
+            // Small delay to ensure tab content is loaded
+            setTimeout(() => {
+                const storageKey = window.folderStorageKey || 'currentTransactionFolder';
+                const savedFolderId = localStorage.getItem(storageKey);
+                if (savedFolderId) {
+                    // Find and click the folder link to restore state
+                    const folderLink = document.querySelector(`.folder-link[data-folder-id="${savedFolderId}"]`);
+                    if (folderLink && !folderLink.classList.contains('active-folder')) {
+                        folderLink.click();
+                    }
+                }
+            }, 100);
+        });
+    }
 });
 </script>
 

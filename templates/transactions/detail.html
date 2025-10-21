@@ -2292,24 +2292,46 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log('Progress bar element not found');
     }
 
-    // Tab functionality
+    // Tab functionality with persistence
     const tabButtons = document.querySelectorAll('.tab-button');
     const tabPanes = document.querySelectorAll('.tab-pane');
+    
+    // Get transaction ID from the page
+    const transactionId = document.querySelector('.app-pages-content')?.getAttribute('data-transaction-id');
+    const tabStorageKey = `activeTab_transaction_${transactionId}`;
+    const folderStorageKey = `currentFolder_transaction_${transactionId}`;
+
+    // Function to switch to a specific tab
+    function switchToTab(targetTab) {
+        // Remove active class from all buttons and panes
+        tabButtons.forEach(btn => btn.classList.remove('active'));
+        tabPanes.forEach(pane => pane.classList.remove('active'));
+        
+        // Add active class to target button and pane
+        const targetButton = document.querySelector(`.tab-button[data-tab="${targetTab}"]`);
+        const targetPane = document.getElementById(targetTab);
+        
+        if (targetButton && targetPane) {
+            targetButton.classList.add('active');
+            targetPane.classList.add('active');
+        }
+    }
+
+    // Restore active tab from localStorage on page load
+    const savedTab = localStorage.getItem(tabStorageKey);
+    if (savedTab) {
+        switchToTab(savedTab);
+    }
 
     tabButtons.forEach(button => {
         button.addEventListener('click', function() {
             const targetTab = this.getAttribute('data-tab');
             
-            // Remove active class from all buttons and panes
-            tabButtons.forEach(btn => btn.classList.remove('active'));
-            tabPanes.forEach(pane => pane.classList.remove('active'));
+            // Switch to tab
+            switchToTab(targetTab);
             
-            // Add active class to clicked button and corresponding pane
-            this.classList.add('active');
-            const targetPane = document.getElementById(targetTab);
-            if (targetPane) {
-                targetPane.classList.add('active');
-            }
+            // Save active tab to localStorage (transaction-specific)
+            localStorage.setItem(tabStorageKey, targetTab);
         });
     });
 
