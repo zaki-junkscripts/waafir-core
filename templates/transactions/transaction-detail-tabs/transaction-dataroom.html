@@ -780,6 +780,11 @@ function initializeFileRowHandlers() {
             }
         });
     });
+    
+    // Re-attach version switcher handlers after folder navigation
+    if (typeof window.attachVersionSwitcherHandlers === 'function') {
+        window.attachVersionSwitcherHandlers();
+    }
 }
 
 // Function to check if there are visible files and show/hide empty state
