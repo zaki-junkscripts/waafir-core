@@ -41,11 +41,13 @@
     <div class="line {% if current_step >= 3 %}active{% endif %}"></div>
   </div>
 
-  <!-- Step 3 -->
+  <!-- Step 3 (only show if KYC is required for this user) -->
+  {% if user.requires_kyc %}
   <div class="d-flex align-items-center">
     <div class="indicator {% if current_step == 3 %}current{% elif current_step > 3 %}completed{% else %}upcoming{% endif %}">{% if current_step > 3 %}<i class="bi bi-check2-all"></i>{% elif current_step == 3 %}<span class="dot"></span>{% else %}3{% endif %}</div>
     <div class="ms-2 label text-s">KYC/AML Info <small class="text-muted">(Optional)</small></div>
   </div>
+  {% endif %}
 </div>
 
 {% block onboarding_content %}{% endblock %}

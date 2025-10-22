@@ -290,8 +290,15 @@ def onboarding_step_two(request):
         if request.session.get('pending_company_join'):
             request.session['pending_company_join'] = False  # Clear the pending flag
             return redirect('join_company')
-        # For regular users, continue to KYC/AML
-        return redirect('onboarding_step_three')
+        
+        # Check if KYC is required for THIS specific user
+        if request.user.requires_kyc:
+            # For users who require KYC, continue to KYC/AML
+            return redirect('onboarding_step_three')
+        else:
+            # If KYC is not required for this user, complete onboarding and go to dashboard
+            request.user.update_onboarding_status()
+            return redirect('home')
     
     if request.method == 'POST':
         accept_nda = request.POST.get('accept_nda') == 'true'
@@ -306,8 +313,14 @@ def onboarding_step_two(request):
                 request.session['pending_company_join'] = False  # Clear the pending flag
                 return redirect('join_company')
             
-            # For regular users, continue to KYC/AML
-            return redirect('onboarding_step_three')
+            # Check if KYC is required for THIS specific user
+            if request.user.requires_kyc:
+                # For users who require KYC, continue to KYC/AML
+                return redirect('onboarding_step_three')
+            else:
+                # If KYC is not required for this user, complete onboarding and go to dashboard
+                request.user.update_onboarding_status()
+                return redirect('home')
         else:
             logger.warning(f"User {request.user.email} did not accept Terms of Use")
             messages.error(request, 'You must accept the Terms of Use to continue.')

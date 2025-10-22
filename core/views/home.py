@@ -215,7 +215,13 @@ def actual_dashboard_view(request):
 
         # Profile completion data
         profile_completion_percentage = request.user.profile_completion_percentage
+        
+        # Check if KYC is required for THIS specific user
+        kyc_required = request.user.requires_kyc
+        
+        # Only show profile completion banner if KYC is required for this user
         show_profile_completion = (
+            kyc_required and
             not request.user.has_completed_kyc and 
             user_business_profile.role == 'owner'
         )
@@ -307,6 +313,7 @@ def actual_dashboard_view(request):
             'status_options': status_options,
             'profile_completion_percentage': profile_completion_percentage,
             'show_profile_completion': show_profile_completion,
+            'kyc_required': kyc_required,
             'pending_invitations': pending_invitations,
             'chart_data': chart_data,
             'storage_data': storage_data,

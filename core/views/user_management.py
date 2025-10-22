@@ -654,6 +654,9 @@ def profile_view(request):
     # Check if user has completed KYC
     has_kyc = request.user.has_completed_kyc
     
+    # Check if KYC is required for THIS specific user
+    kyc_required = request.user.requires_kyc
+    
     # Get dropdown options for business profile modal
     try:
         countries = []
@@ -685,13 +688,14 @@ def profile_view(request):
         'other_profiles': other_profiles,   # Other profiles user is a member of
         'other_user_bps': other_user_bps,   # Other UserBusinessProfile objects for role access
         'has_kyc': has_kyc,
+        'kyc_required': kyc_required,       # Global KYC requirement setting
         'completion_percentage': request.user.profile_completion_percentage,
         'business_stage_options': business_stage_options,
         'countries': countries
     }
     
-    # Get KYC info if available (for owner profile)
-    if has_kyc and owner_profile:
+    # Get KYC info if available (for owner profile) and only if KYC is required
+    if kyc_required and has_kyc and owner_profile:
         try:
             kyc_profile = KYC_AML.objects.filter(business_profile=owner_profile).first()
             invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()

@@ -15,6 +15,12 @@ class CustomUser(AbstractUser):
         default=False,
         verbose_name="Onboarding completed"
     )
+    requires_kyc = models.BooleanField(
+        default=True,
+        verbose_name="Requires KYC",
+        help_text="Whether this user needs to complete KYC/AML verification. "
+                  "Set automatically based on global settings at user creation, but can be manually overridden."
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     profile_picture = models.ImageField(upload_to='profile_pictures/', null=True, blank=True)
@@ -53,16 +59,26 @@ class CustomUser(AbstractUser):
 
     @property
     def profile_completion_percentage(self):
-        """Calculate profile completion percentage"""
+        """Calculate profile completion percentage based on user-specific KYC requirement"""
         completed_items = 0
-        total_items = 3  # Business profile, NDA, KYC/AML
         
-        if self.has_business_profile:
-            completed_items += 1
-        if self.nda_signed:
-            completed_items += 1
-        if self.has_completed_kyc:
-            completed_items += 1
+        # Check if KYC is required for THIS specific user
+        if self.requires_kyc:
+            # When KYC is required: Business profile (33%) + NDA (33%) + KYC (34%) = 100%
+            total_items = 3
+            if self.has_business_profile:
+                completed_items += 1
+            if self.nda_signed:
+                completed_items += 1
+            if self.has_completed_kyc:
+                completed_items += 1
+        else:
+            # When KYC is not required: Business profile (50%) + NDA (50%) = 100%
+            total_items = 2
+            if self.has_business_profile:
+                completed_items += 1
+            if self.nda_signed:
+                completed_items += 1
             
         return int((completed_items / total_items) * 100)
 
@@ -83,9 +99,14 @@ class CustomUser(AbstractUser):
         # Set username to email for compatibility
         self.username = self.email
 
-        # For new instances, just save with default values
+        # For new instances, set KYC requirement based on global settings at creation time
         if not self.pk:
             self.is_onboarding_completed = False
+            # Import here to avoid circular imports
+            from core.utils.settings_helper import is_kyc_required
+            # Set requires_kyc based on current global setting
+            # This "freezes" the requirement for this user at creation time
+            self.requires_kyc = is_kyc_required()
             return super().save(*args, **kwargs)
         
         # Check if NDA was just signed (changed from False to True)

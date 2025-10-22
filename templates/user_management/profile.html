@@ -146,7 +146,7 @@
                 </div>
             </div>
             
-            {% if not has_kyc %}
+            {% if kyc_required and not has_kyc %}
             <div class="profile-completion-card mb-3">
                 <div class="card-header">
                     <div class="card-header-left">
@@ -365,7 +365,7 @@
         </div>
         
         <!-- KYC/AML Information -->
-        {% if has_kyc and kyc_profile %}
+        {% if kyc_required and has_kyc and kyc_profile %}
         <div class="row">
             <div class="col-12">
                 <div style="border: 1px solid var(--text-light-975); border-radius: 12px; padding: 16px;" class="mb-4">

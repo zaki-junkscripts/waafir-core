@@ -15,6 +15,7 @@ from .sharelink import Sharelink
 from .shareholders import Shareholders
 from .user_business_profile import UserBusinessProfile
 from .company_invitation import CompanyInvitation
+from .global_settings import GlobalSettings
 from .transaction.transaction import Transaction
 from .transaction.investor_commitment import InvestorCommitment
 from .transaction.transaction_document import TransactionDocument
@@ -42,6 +43,7 @@ auditlog.register(Dataroom)
 auditlog.register(Favorite)
 auditlog.register(Sharelink)
 auditlog.register(UserBusinessProfile)
+auditlog.register(GlobalSettings)
 auditlog.register(Transaction)
 auditlog.register(InvestorCommitment)
 # auditlog.register(TransactionInvestorDocumentPermission)
