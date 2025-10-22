@@ -54,13 +54,15 @@ JAZZMIN_SETTINGS = {
     "order_with_respect_to": ["core", "auditlog"],
 
     # List of models to base side menu ordering within the core app
-    "order_with_respect_to": ["core", "core.BusinessProfile", "core.CustomUser", "auditlog"],
+    "order_with_respect_to": ["core", "core.BusinessProfile", "core.CustomUser", "core.Dataroom", "core.GlobalSettings", "auditlog"],
     
     # Icons should be a font awesome class
     "icons": {
         "core.CustomUser": "fas fa-user-tie",
         "core.BusinessProfile": "fas fa-building",
         "core.UserBusinessProfile": "fas fa-user-plus",
+        "core.GlobalSettings": "fas fa-cog",
+        "core.Dataroom": "fas fa-folder",
         "auditlog.LogEntry": "fas fa-history",
     },
     # Icons that are used when one is not manually specified
