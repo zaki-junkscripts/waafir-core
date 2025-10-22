@@ -916,6 +916,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 canDownload: button.getAttribute('data-can-download') === 'true',
                 canEdit: button.getAttribute('data-can-edit') === 'true'
             };
+            
+            // Reset tabs to ensure first tab is visible
+            resetPermissionModalTabs();
 
             // Populate investor info
             document.getElementById('permissionInvestorName').textContent = currentInvestorAccess.investorName;
