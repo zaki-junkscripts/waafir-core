@@ -484,7 +484,7 @@ window.hideVersionHistory = function() {
 window.showVersionDescriptionModal = function(file) {
     
     if (!file) {
-        alert("Error: No file selected. Please try again.");
+        showErrorToast("Error: No file selected. Please try again.");
         return;
     }
     
@@ -497,7 +497,7 @@ window.showVersionDescriptionModal = function(file) {
     
     // Check if document ID exists
     if (!window.state.currentDocumentId) {
-        alert("Error: Document ID not found. Please try again.");
+        showErrorToast("Error: Document ID not found. Please try again.");
         return;
     }
     
@@ -588,12 +588,12 @@ window.directUploadVersion = function() {
         errorInfo += `- Upload attempts: ${UPLOAD_ATTEMPTS}\n`;
         errorInfo += `- Errors: ${UPLOAD_ERRORS.length > 0 ? UPLOAD_ERRORS.join(", ") : "none"}`;
         
-        alert("Error: No file selected for upload. Please try again.\n\n" + errorInfo);
+        showErrorToast("Error: No file selected for upload. Please try again.\n\n" + errorInfo);
         return;
     }
     
     if (!window.state.currentDocumentId) {
-        alert("Error: Document ID missing. Please try again.");
+        showErrorToast("Error: Document ID missing. Please try again.");
         return;
     }
     

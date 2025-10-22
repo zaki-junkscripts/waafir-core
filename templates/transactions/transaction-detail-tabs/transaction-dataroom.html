@@ -2,6 +2,8 @@
 {% load document_filters %}
 {% block extra_js %}
 <!-- Bootstrap JS -->
+<!-- Modern Toast System -->
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <!-- Permission Management JS -->
 <script src="{% static 'js/permission-management.js' %}"></script>
 
@@ -74,6 +76,7 @@
                                 <input type="text"
                                        name="search"
                                        class="form-control input-adornment-field text-s font-weight-regular"
+                                       style="border-radius: 12px;"
                                        id="transaction-document-search"
                                        placeholder="Search documents...">
                             </div>
@@ -101,7 +104,7 @@
                                         <th class="border-0 text-s font-weight-semibold text-secondary-950" style="width: 10%;">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody id="transaction-file-list-tbody">
                                     <!-- Display Files Only (Folders are in the left panel) -->
                                     {% for doc in current_folder_docs %}
                                     <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" {% if not doc.document.is_folder %}data-preview-url="{% url 'transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;"{% endif %}>
@@ -188,6 +191,19 @@
                                     {% endfor %}
                                 </tbody>
                             </table>
+                        </div>
+                        <!-- Empty state shown via JS if no visible files -->
+                        <div class="empty-folder-state d-none d-flex align-items-center justify-content-center w-100" id="no-documents-empty-state" style="min-height: 420px;">
+                            <div class="text-center">
+                                <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No documents" class="mb-4" width="280" height="200">
+                                <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">No documents found</h5>
+                                <p class="mb-3 headline-xxs font-weight-regular" style="color: var(--text-25);">
+                                    This folder doesn't contain any documents yet. Add documents from your dataroom.
+                                </p>
+                                {% if transaction.status == 'ACTIVE' %}
+                                    {% include 'components/form/primary-action-button.html' with label='Add Document' icon_src='assets/images/new-icons/add-circle.svg' onclick="openAddDocumentsModal()" %}
+                                {% endif %}
+                            </div>
                         </div>
                         {% else %}
                         <!-- Empty state -->
@@ -450,7 +466,7 @@ function openAddDocumentsModal() {
     
     if (!modalElement) {
         console.error('Modal element not found! Tab might not be initialized yet.');
-        alert('Please click on the Transaction Documents tab first, then try again.');
+        showErrorToast('Please click on the Transaction Documents tab first, then try again.');
         return;
     }
     
@@ -738,6 +754,9 @@ function updateFileListFromHTML(htmlString) {
         // Re-initialize event handlers for the new content
         initializeFileRowHandlers();
         
+        // Check for visible files and show/hide empty state
+        checkForVisibleFiles();
+        
         // Re-initialize tooltips
         if (window.bootstrap && bootstrap.Tooltip) {
             document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
@@ -762,12 +781,60 @@ function initializeFileRowHandlers() {
             }
         });
     });
+    
+    // Re-attach version switcher button handlers after folder navigation
+    if (typeof attachVersionSwitcherHandlers === 'function') {
+        console.log('🔧 Re-attaching version switcher handlers after folder navigation...');
+        attachVersionSwitcherHandlers();
+    }
+}
+
+// Function to check if there are visible files and show/hide empty state
+function checkForVisibleFiles() {
+    const tbody = document.getElementById('transaction-file-list-tbody');
+    const emptyState = document.getElementById('no-documents-empty-state');
+    const tableContainer = document.querySelector('.table-responsive.select-scroll');
+    
+    if (!tbody || !emptyState || !tableContainer) {
+        return; // Elements not found, might be on a different view
+    }
+    
+    // Count visible rows (file-row class, not is-folder-row, and not hidden by search)
+    const fileRows = tbody.querySelectorAll('tr.file-row:not(.is-folder-row)');
+    let visibleCount = 0;
+    
+    fileRows.forEach(row => {
+        // Check if row is actually visible (not hidden by search or other filters)
+        const computedStyle = window.getComputedStyle(row);
+        if (computedStyle.display !== 'none') {
+            visibleCount++;
+        }
+    });
+    
+    if (visibleCount === 0) {
+        // No visible files, show empty state and hide table
+        tableContainer.style.display = 'none';
+        emptyState.classList.remove('d-none');
+    } else {
+        // Has visible files, show table and hide empty state
+        tableContainer.style.display = 'block';
+        emptyState.classList.add('d-none');
+    }
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize current folder context from data attribute
+    // Initialize current folder context from data attribute or localStorage
     const container = document.querySelector('.container-fluid[data-current-folder-id]');
-    window.currentFolderId = container ? (container.dataset.currentFolderId || null) : null;
+    const transactionId = container?.getAttribute('data-transaction-id');
+    const folderStorageKey = `currentFolder_transaction_${transactionId}`;
+    const savedFolderId = localStorage.getItem(folderStorageKey);
+    
+    // Prefer saved folder from localStorage over initial page load folder
+    window.currentFolderId = savedFolderId || (container ? (container.dataset.currentFolderId || null) : null);
+    window.folderStorageKey = folderStorageKey; // Make it accessible globally
+    
+    // Check if there are any visible files (not folders) and show/hide empty state
+    checkForVisibleFiles();
     
     // Try to initialize modal
     if (!initializeAddDocumentsModal()) {
@@ -911,12 +978,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 fetchFolderContent(folderUrl)
                     .then(html => {
                         updateFileListFromHTML(html);
-                        // Update URL without page reload
+                        // Store folder state in localStorage instead of URL (transaction-specific)
+                        const storageKey = window.folderStorageKey || 'currentTransactionFolder';
                         if (folderId === 'root') {
-                            window.history.pushState({folderId: null}, '', folderUrl);
+                            localStorage.setItem(storageKey, '');
                         } else {
-                            window.history.pushState({folderId: folderId}, '', folderUrl);
+                            localStorage.setItem(storageKey, folderId);
                         }
+                        // Don't update URL - navigation happens without route changes
                     })
                     .catch(error => {
                         console.error('Error loading folder:', error);
@@ -953,6 +1022,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     row.style.display = 'none';
                 }
             });
+            
+            // Check if any files are visible after filtering
+            checkForVisibleFiles();
         });
     }
 
@@ -969,11 +1041,24 @@ document.addEventListener('DOMContentLoaded', function() {
     // Version switcher now uses Bootstrap's native modal system via data-bs-toggle and data-bs-target
     // No need for manual click handlers
     
-    // Handle browser back/forward buttons
-    window.addEventListener('popstate', function(event) {
-        // Reload the page when using browser navigation
-        window.location.reload();
-    });
+    // Restore folder state when Transaction Documents tab is shown
+    const transactionDocsButton = document.querySelector('.tab-button[data-tab="transaction-documents"]');
+    if (transactionDocsButton) {
+        transactionDocsButton.addEventListener('click', function() {
+            // Small delay to ensure tab content is loaded
+            setTimeout(() => {
+                const storageKey = window.folderStorageKey || 'currentTransactionFolder';
+                const savedFolderId = localStorage.getItem(storageKey);
+                if (savedFolderId) {
+                    // Find and click the folder link to restore state
+                    const folderLink = document.querySelector(`.folder-link[data-folder-id="${savedFolderId}"]`);
+                    if (folderLink && !folderLink.classList.contains('active-folder')) {
+                        folderLink.click();
+                    }
+                }
+            }, 100);
+        });
+    }
 });
 </script>
 
@@ -1018,6 +1103,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <input type="text"
                                name="search"
                                class="form-control input-adornment-field text-s font-weight-regular"
+                               style="border-radius: 12px;"
                                id="modal-document-search"
                                placeholder="Search documents...">
                     </div>
@@ -1108,7 +1194,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             const selectedCheckboxes = document.querySelectorAll('#modalDocumentsContainer .document-checkbox:checked:not([disabled])');
             if (selectedCheckboxes.length === 0) {
-                alert('Please select at least one document to add.');
+                showErrorToast('Please select at least one document to add.');
                 return;
             }
             
@@ -1139,7 +1225,7 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(data => {
                 if (data.success) {
                     // Show success message
-                    alert(`Successfully added ${data.added_count} document(s) to the transaction.`);
+                    showSuccessToast(`Successfully added ${data.added_count} document(s) to the transaction.`);
                     
                     // Close modal
                     const modal = bootstrap.Modal.getInstance(document.getElementById('transactionDataroomModal'));
@@ -1153,7 +1239,7 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .catch(error => {
                 console.error('Error adding documents:', error);
-                alert(`Error adding documents: ${error.message}`);
+                showErrorToast(`Error adding documents: ${error.message}`);
                 
                 // Restore button state
                 submitBtn.disabled = false;
@@ -1446,7 +1532,19 @@ window.attachVersionSwitcherHandlers = function() {
     const buttons = document.querySelectorAll('.version-switcher-btn');
     console.log(`🔧 Found ${buttons.length} version switcher buttons`);
     
+    // Skip if no buttons found
+    if (buttons.length === 0) {
+        console.log('🔧 No version switcher buttons found, skipping handler attachment');
+        return;
+    }
+    
     buttons.forEach((button, index) => {
+        // Skip if button already has handler (check for data attribute)
+        if (button.hasAttribute('data-handler-attached')) {
+            console.log(`🔧 Button ${index} already has handler, skipping`);
+            return;
+        }
+        
         console.log(`Attaching handler to button ${index}:`, button);
         
         // Remove any existing click handlers
@@ -1464,7 +1562,7 @@ window.attachVersionSwitcherHandlers = function() {
             
             if (!documentId || !documentName) {
                 console.error('Missing required data attributes');
-                alert('Error: Missing document information. Please refresh the page and try again.');
+                showErrorToast('Error: Missing document information. Please refresh the page and try again.');
                 return;
             }
             
@@ -1503,6 +1601,9 @@ window.attachVersionSwitcherHandlers = function() {
             console.log('🚀 Loading versions for document:', documentId);
             loadDocumentVersions(documentId);
         });
+        
+        // Mark button as having handler attached
+        button.setAttribute('data-handler-attached', 'true');
     });
     
     console.log(`Attached handlers to ${buttons.length} buttons`);
@@ -1519,7 +1620,7 @@ function handleVersionSwitcherClick(e) {
     
     if (!documentId || !documentName) {
         console.error('Missing required data attributes');
-        alert('Error: Missing document information. Please refresh the page and try again.');
+        showErrorToast('Error: Missing document information. Please refresh the page and try again.');
         return;
     }
     
@@ -1576,7 +1677,7 @@ window.openVersionSwitcher = function(documentId, documentName, currentVersion) 
 
     if (!nameDisplay || !versionDisplay || !container || !switchBtn) {
         console.error('Modal elements not found:', { nameDisplay, versionDisplay, container, switchBtn });
-        alert('Modal elements not found. Please refresh the page and try again.');
+        showErrorToast('Modal elements not found. Please refresh the page and try again.');
         return;
     }
 
@@ -1801,19 +1902,6 @@ document.addEventListener('DOMContentLoaded', function() {
         console.error('❌ attachVersionSwitcherHandlers function not found!');
     }
     
-    // Also attach handlers when the dataroom tab is shown (in case buttons are loaded dynamically)
-    const dataroomTab = document.querySelector('[data-bs-target="#transaction-dataroom-tab"]');
-    if (dataroomTab) {
-        dataroomTab.addEventListener('shown.bs.tab', function() {
-            console.log('🔧 Dataroom tab shown, re-attaching handlers...');
-            if (typeof attachVersionSwitcherHandlers === 'function') {
-                setTimeout(() => {
-                    attachVersionSwitcherHandlers();
-                }, 200);
-            }
-        });
-    }
-    
     // Handle document removal modal
     const removeDocumentModal = document.getElementById('removeDocumentModal');
     if (removeDocumentModal) {
@@ -2013,7 +2101,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- Remove Document Modal -->
 <div class="modal fade" id="removeDocumentModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header gap-3 p-0 pb-4 m-4 mb-0">
                 <div class="modal-icon">
@@ -2039,11 +2127,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                 </div>
                 
-                <div class="alert alert-warning d-flex align-items-start" style="border-radius: 12px; border: 1px solid var(--warning-200); background-color: var(--warning-25);">
-                    <i class="bi bi-info-circle me-2 mt-1" style="color: var(--warning-700);"></i>
-                    <div>
-                        <strong style="color: var(--warning-800);">Note:</strong>
-                        <span style="color: var(--warning-700);"> This action cannot be undone. The document will be removed from this transaction but will remain in your dataroom.</span>
+                <div class="remove-info-alert">
+                    <div class="alert-icon">
+                        <i class="bi bi-info-circle"></i>
+                    </div>
+                    <div class="alert-content">
+                        <p>This action cannot be undone. The document will be removed from this transaction but will remain in your dataroom.</p>
                     </div>
                 </div>
             </div>
@@ -2052,10 +2141,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 <button type="button" class="cancel-archive-button btn-text" data-bs-dismiss="modal">
                     Cancel
                 </button>
-                <form method="POST" id="removeDocumentForm" class="d-inline">
+                <form method="POST" id="removeDocumentForm">
                     {% csrf_token %}
                     <button type="submit" class="modal-primary-btn archive-transaction-btn" id="removeDocumentBtn">
-                        <i class="bi bi-trash me-2"></i>Remove Document
+                        <span class="btn-content">Remove Document</span>
+                    </span>
                     </button>
                 </form>
             </div>
@@ -2063,3 +2153,44 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
 </div>
 
+<style>
+    /* Alert Styles */
+.remove-info-alert {
+    margin-top: 24px;
+    margin-bottom: 24px;
+    align-items: flex-start;
+    background: var(--secondary-25);
+    border: none;
+    border-radius: 12px;
+    display: flex;
+    padding: 12px 16px;
+    gap: 8px;
+    align-self: stretch;
+}
+
+.alert-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin: 5px;
+}
+
+.alert-icon .bi {
+    font-size: 24px;
+    color: var(--secondary-500);
+}
+
+.alert-content p {
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-style: normal;
+    font-weight: var(--font-weight-regular);
+    line-height: var(--text-s-line-height);
+    margin: 0px;
+}
+</style>

@@ -221,10 +221,17 @@
             <div class="empty-icon">
                 <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No investors" class="empty-illustration">
             </div>
+            {% if transaction.status == 'COMPLETED' %}
+                <div class="empty-state-content">
+                    <h4 class="empty-state-title">No investors found</h4>
+                    <p class="empty-state-subtitle">This transaction is completed. You cannot invite or revoke investors.</p>
+                </div>
+            {% else %}
             <div class="empty-state-content">
                 <h4 class="empty-state-title">No investors found</h4>
                 <p class="empty-state-subtitle">Click "Invite Investors" to add investors to this transaction.</p>
             </div>
+            {% endif %}
         </div>
     </div>
 </div>
@@ -871,6 +878,9 @@ let currentPage = 1;
 let isLoading = false;
 let paginationManager;
 
+// Set global transaction status
+window.transactionStatus = '{{ transaction.status }}';
+
 // Initialize investor management immediately or on DOMContentLoaded
 function initializeInvestorManagement() {
     console.log('Investor Management: Initializing...');
@@ -938,10 +948,8 @@ function initializeInvestorManagement() {
         investorSearchInput.parentNode.replaceChild(newSearchInput, investorSearchInput);
         
         newSearchInput.addEventListener('input', function(e) {
-            console.log('Search input changed:', e.target.value);
             clearTimeout(searchTimeout);
             searchTimeout = setTimeout(function() {
-                console.log('Triggering search for:', newSearchInput.value);
                 loadInvestors(1); // Reset to first page when searching
             }, 500); // Wait 500ms after user stops typing
         });
@@ -952,7 +960,6 @@ function initializeInvestorManagement() {
                 event.preventDefault();
                 event.stopPropagation();
                 clearTimeout(searchTimeout);
-                console.log('Enter key pressed, triggering immediate search');
                 loadInvestors(1);
             }
         });
@@ -1056,6 +1063,27 @@ function loadInvestors(page = 1) {
             totalItems: data.pagination?.total_items || 0,
             searchQuery: searchQuery
         });
+        
+        // Update the table with new data
+        updateInvestorsTable(data.investors || []);
+        
+        // Update pagination
+        if (data.pagination) {
+            paginationManager.renderPagination(data.pagination, 'investorsPagination');
+        }
+        
+        // Show/hide empty state
+        const tableContainer = document.getElementById('investorsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (data.investors && data.investors.length > 0) {
+            tableContainer.style.display = 'block';
+            emptyState.style.display = 'none';
+        } else {
+            tableContainer.style.display = 'none';
+            emptyState.style.display = 'block';
+        }
+        
         paginationManager.toggleLoadingSpinner(false, 'investorsLoadingSpinner', 'investorsTableContainer');
         isLoading = false;
     })
@@ -1065,6 +1093,159 @@ function loadInvestors(page = 1) {
         paginationManager.toggleLoadingSpinner(false, 'investorsLoadingSpinner', 'investorsTableContainer');
         isLoading = false;
     });
+}
+
+// Function to update the investors table with new data
+function updateInvestorsTable(investors) {
+    const table = document.getElementById('investorsTable');
+    if (!table) return;
+    
+    const tbody = table.querySelector('tbody');
+    if (!tbody) return;
+    
+    // Clear existing rows
+    tbody.innerHTML = '';
+    
+    // Add new rows
+    investors.forEach(investor => {
+        const row = createInvestorRow(investor);
+        tbody.appendChild(row);
+    });
+    
+    // Ensure table styling is applied
+    ensureTableStyling();
+}
+
+// Function to create a single investor row
+function createInvestorRow(investor) {
+    const row = document.createElement('tr');
+    row.className = 'table-row investor-row';
+    row.setAttribute('data-status', investor.status);
+    
+    // Determine if transaction is completed
+    const isTransactionCompleted = window.transactionStatus === 'COMPLETED';
+    
+    // Status badge
+    const statusBadge = investor.status === 'accepted' ? 
+        '<span class="status-badge status-active">Active</span>' : 
+        '<span class="status-badge status-pending">Pending</span>';
+    
+    // Profile picture
+    const profilePicture = investor.profile_picture ? 
+        `<img src="${investor.profile_picture}" alt="${investor.name}" class="avatar-img">` :
+        `<img src="/static/assets/images/new-icons/user.svg" alt="${investor.name}" class="avatar-img">`;
+    
+    // Commitment amount
+    const commitmentAmount = investor.commitment_amount ? 
+        `<p><sup class="currency-superscript">USD</sup>${parseFloat(investor.commitment_amount).toLocaleString()}</p>` :
+        '<span class="text-muted">-</span>';
+    
+    // Action buttons
+    let actionButtons = '';
+    if (isTransactionCompleted) {
+        actionButtons = `
+            <button class="action-btn permissions-btn disabled" disabled title="Cannot modify permissions - transaction completed">
+                <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+            </button>
+            <button class="action-btn revoke-btn disabled" disabled title="Cannot revoke access - transaction completed">
+                <img src="/static/assets/images/new-icons/archive.svg" alt="revoke" class="action-icon">
+            </button>
+        `;
+    } else {
+        if (investor.status === 'accepted') {
+            actionButtons = `
+                <button class="action-btn permissions-btn" 
+                        data-bs-toggle="modal" 
+                        data-bs-target="#managePermissionsModal"
+                        data-access-id="${investor.access_id}"
+                        data-investor-id="${investor.investor_id || ''}"
+                        data-investor-name="${investor.name}"
+                        data-investor-email="${investor.email}"
+                        data-investor-company="${investor.company_name}"
+                        data-can-download="${investor.can_download}"
+                        data-can-edit="${investor.can_edit}"
+                        title="Manage permissions for ${investor.name}">
+                    <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+                </button>
+                <button class="action-btn revoke-btn"
+                        data-bs-toggle="modal" 
+                        data-bs-target="#revokeAccessModal"
+                        data-access-id="${investor.access_id}"
+                        data-investor-id="${investor.investor_id || ''}"
+                        data-investor-name="${investor.name}"
+                        data-investor-email="${investor.email}"
+                        data-investor-company="${investor.company_name}"
+                        title="Revoke access for ${investor.name}">
+                    <img src="/static/assets/images/new-icons/archive.svg" alt="revoke" class="action-icon">
+                </button>
+            `;
+        } else {
+            actionButtons = `
+                <button type="button" class="action-btn resend-btn"
+                        data-bs-toggle="modal" 
+                        data-bs-target="#resendInvitationModal"
+                        data-access-id="${investor.access_id}"
+                        data-investor-id="${investor.investor_id || ''}"
+                        data-investor-name="${investor.name}"
+                        data-investor-email="${investor.email}"
+                        data-investor-company="${investor.company_name}"
+                        title="Resend invitation to ${investor.name}">
+                    <img src="/static/assets/images/new-icons/gmail.svg" alt="resend" class="action-icon">
+                </button>
+                <button type="button" class="action-btn revoke-btn"
+                        data-bs-toggle="modal" 
+                        data-bs-target="#revokeAccessModal"
+                        data-access-id="${investor.access_id}"
+                        data-investor-id="${investor.investor_id || ''}"
+                        data-investor-name="${investor.name}"
+                        data-investor-email="${investor.email}"
+                        data-investor-company="${investor.company_name}"
+                        title="Revoke invitation for ${investor.name}">
+                    <img src="/static/assets/images/new-icons/archive.svg" alt="revoke" class="action-icon">
+                </button>
+            `;
+        }
+    }
+    
+    // Format date
+    const createdDate = new Date(investor.created_at).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+    });
+    
+    row.innerHTML = `
+        <td class="table-cell name-email-cell">
+            <div class="user-info-column">
+                <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                    ${profilePicture}
+                </div>
+                <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                    <div class="user-name" style="color: var(--text-950);">${investor.name}</div>
+                    <div class="user-email" style="color: var(--text-500);">${investor.email}</div>
+                </div>
+            </div>
+        </td>
+        <td class="table-cell">
+            ${statusBadge}
+        </td>
+        <td class="table-cell">
+            <small class="text-muted">${investor.invited_by}</small>
+        </td>
+        <td class="table-cell date-text">${createdDate}</td>
+        <td class="table-cell">
+            <span class="amount-text">
+                ${commitmentAmount}
+            </span>
+        </td>
+        <td class="table-cell actions-cell">
+            <div class="action-buttons">
+                ${actionButtons}
+            </div>
+        </td>
+    `;
+    
+    return row;
 }
 
 // Function to show notifications (global function for use across modals)

@@ -168,6 +168,64 @@
     </div>
 </div>
 
+<script>
+// Initialize Bootstrap tabs when modal is shown
+document.addEventListener('DOMContentLoaded', function() {
+    const managePermissionsModal = document.getElementById('managePermissionsModal');
+    if (managePermissionsModal) {
+        // Handle modal show event
+        managePermissionsModal.addEventListener('show.bs.modal', function() {
+            // Ensure the first tab is properly activated when modal opens
+            setTimeout(function() {
+                const transactionTab = document.getElementById('transaction-permissions-tab');
+                const transactionContent = document.getElementById('transaction-permissions');
+                
+                if (transactionTab && transactionContent) {
+                    // Ensure the first tab is properly activated
+                    transactionTab.classList.add('active');
+                    transactionTab.setAttribute('aria-selected', 'true');
+                    transactionContent.classList.add('show', 'active');
+                    
+                    // Remove active class from other tabs
+                    const customTab = document.getElementById('custom-permissions-tab');
+                    const customContent = document.getElementById('custom-permissions');
+                    
+                    if (customTab && customContent) {
+                        customTab.classList.remove('active');
+                        customTab.setAttribute('aria-selected', 'false');
+                        customContent.classList.remove('show', 'active');
+                    }
+                }
+            }, 50); // Small delay to ensure DOM is ready
+        });
+        
+        // Also handle the shown event as backup
+        managePermissionsModal.addEventListener('shown.bs.modal', function() {
+            // Force initialization of the first tab content
+            const transactionTab = document.getElementById('transaction-permissions-tab');
+            const transactionContent = document.getElementById('transaction-permissions');
+            
+            if (transactionTab && transactionContent) {
+                // Ensure the first tab is properly activated
+                transactionTab.classList.add('active');
+                transactionTab.setAttribute('aria-selected', 'true');
+                transactionContent.classList.add('show', 'active');
+                
+                // Remove active class from other tabs
+                const customTab = document.getElementById('custom-permissions-tab');
+                const customContent = document.getElementById('custom-permissions');
+                
+                if (customTab && customContent) {
+                    customTab.classList.remove('active');
+                    customTab.setAttribute('aria-selected', 'false');
+                    customContent.classList.remove('show', 'active');
+                }
+            }
+        });
+    }
+});
+</script>
+
 <style>
     .btn-loading {
         display: none;

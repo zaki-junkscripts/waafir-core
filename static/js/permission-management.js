@@ -310,7 +310,28 @@ class PermissionManager {
             throw new Error(data.error || `HTTP ${response.status}: ${response.statusText}`);
         }
 
+        // Update button data attributes with the updated permissions
+        this.updateButtonDataAttributes(data.permissions || formData);
+
         return data;
+    }
+
+    // Update button data attributes with new permission values
+    updateButtonDataAttributes(permissions) {
+        if (!this.currentInvestorAccess || !this.currentInvestorAccess.accessId) {
+            return;
+        }
+
+        // Find all buttons with the current access ID
+        const buttons = document.querySelectorAll(`[data-access-id="${this.currentInvestorAccess.accessId}"]`);
+        
+        buttons.forEach(button => {
+            // Update the data attributes
+            button.setAttribute('data-can-download', permissions.can_download ? 'true' : 'false');
+            button.setAttribute('data-can-edit', permissions.can_edit ? 'true' : 'false');
+        });
+
+        console.log('Updated button data attributes for access ID:', this.currentInvestorAccess.accessId);
     }
 
     // Get CSRF token from cookies
@@ -352,7 +373,7 @@ class PermissionManager {
             window.toastr[type](message);
         } else {
             // Fallback to alert
-            alert(message);
+            showErrorToast(message);
         }
     }
 
@@ -1819,26 +1840,6 @@ class PermissionManager {
         if (loader && loader.parentNode) {
             loader.parentNode.removeChild(loader);
         }
-    }
-
-    showNotification(message, type = 'info') {
-        // Create notification element
-        const notification = document.createElement('div');
-        notification.className = `alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show position-fixed`;
-        notification.style.cssText = 'top: 20px; right: 20px; z-index: 10000; min-width: 300px;';
-        notification.innerHTML = `
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-        
-        document.body.appendChild(notification);
-        
-        // Auto-remove after 5 seconds
-        setTimeout(() => {
-            if (notification.parentNode) {
-                notification.parentNode.removeChild(notification);
-            }
-        }, 5000);
     }
 
     showCustomModal(title, content, buttons = []) {

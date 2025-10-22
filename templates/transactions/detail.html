@@ -916,6 +916,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 canDownload: button.getAttribute('data-can-download') === 'true',
                 canEdit: button.getAttribute('data-can-edit') === 'true'
             };
+            
+            // Reset tabs to ensure first tab is visible
+            resetPermissionModalTabs();
 
             // Populate investor info
             document.getElementById('permissionInvestorName').textContent = currentInvestorAccess.investorName;
@@ -1554,6 +1557,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Show success message
                 showNotification('Permissions updated successfully!', 'success');
                 
+                // Update button data attributes with the updated permissions
+                const updatedPermissions = data.permissions || permissions;
+                updateInvestorPermissionsInList(currentInvestorAccess.accessId, updatedPermissions);
+                
                 // Trigger a page update to refresh the investor management section
                 window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
                     detail: { accessId: currentInvestorAccess.accessId, isCustomMode: permissions.is_custom_mode }
@@ -1613,6 +1620,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 if (data.success) {
                     showNotification(`Bulk permissions updated for ${data.processed} documents!`, 'success');
+                    
+                    // Update button data attributes with the updated permissions
+                    const updatedPermissions = data.permissions || permissions;
+                    updateInvestorPermissionsInList(currentInvestorAccess.accessId, updatedPermissions);
                     
                     // Clear selections and reload
                     selectedDocuments.clear();
@@ -2282,6 +2293,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Set global transaction status
+    window.transactionStatus = '{{ transaction.status }}';
+    
     // Set progress bar width dynamically
     const progressBar = document.querySelector('.progress-bar-custom[data-width]');
     if (progressBar) {
@@ -2292,24 +2306,46 @@ document.addEventListener('DOMContentLoaded', function() {
         console.log('Progress bar element not found');
     }
 
-    // Tab functionality
+    // Tab functionality with persistence
     const tabButtons = document.querySelectorAll('.tab-button');
     const tabPanes = document.querySelectorAll('.tab-pane');
+    
+    // Get transaction ID from the page
+    const transactionId = document.querySelector('.app-pages-content')?.getAttribute('data-transaction-id');
+    const tabStorageKey = `activeTab_transaction_${transactionId}`;
+    const folderStorageKey = `currentFolder_transaction_${transactionId}`;
+
+    // Function to switch to a specific tab
+    function switchToTab(targetTab) {
+        // Remove active class from all buttons and panes
+        tabButtons.forEach(btn => btn.classList.remove('active'));
+        tabPanes.forEach(pane => pane.classList.remove('active'));
+        
+        // Add active class to target button and pane
+        const targetButton = document.querySelector(`.tab-button[data-tab="${targetTab}"]`);
+        const targetPane = document.getElementById(targetTab);
+        
+        if (targetButton && targetPane) {
+            targetButton.classList.add('active');
+            targetPane.classList.add('active');
+        }
+    }
+
+    // Restore active tab from localStorage on page load
+    const savedTab = localStorage.getItem(tabStorageKey);
+    if (savedTab) {
+        switchToTab(savedTab);
+    }
 
     tabButtons.forEach(button => {
         button.addEventListener('click', function() {
             const targetTab = this.getAttribute('data-tab');
             
-            // Remove active class from all buttons and panes
-            tabButtons.forEach(btn => btn.classList.remove('active'));
-            tabPanes.forEach(pane => pane.classList.remove('active'));
+            // Switch to tab
+            switchToTab(targetTab);
             
-            // Add active class to clicked button and corresponding pane
-            this.classList.add('active');
-            const targetPane = document.getElementById(targetTab);
-            if (targetPane) {
-                targetPane.classList.add('active');
-            }
+            // Save active tab to localStorage (transaction-specific)
+            localStorage.setItem(tabStorageKey, targetTab);
         });
     });
 
@@ -2570,13 +2606,13 @@ function renderInvestorsTable(data) {
                 <td class="table-cell date-text">${formatDate(investor.created_at)}</td>
                 <td class="table-cell">
                     ${investor.commitment_amount ? 
-                        `<span class="amount-text"><p><sup class="currency-superscript">{{ transaction.currency }}</sup>${formatNumber(investor.commitment_amount)}</p></span>` :
+                        `<span class="amount-text"><p><sup class="currency-superscript">USD</sup>${formatNumber(investor.commitment_amount)}</p></span>` :
                         '<span class="text-muted">-</span>'
                     }
                 </td>
                 <td class="table-cell actions-cell">
                     <div class="action-buttons">
-                        ${investor.status === 'accepted' ? 
+                        ${investor.status === 'accepted' && window.transactionStatus !== 'COMPLETED' ? 
                             `<button class="action-btn permissions-btn" 
                                     data-bs-toggle="modal" 
                                     data-bs-target="#managePermissionsModal"
@@ -2588,10 +2624,10 @@ function renderInvestorsTable(data) {
                                     data-can-download="${investor.can_download}"
                                     data-can-edit="${investor.can_edit}"
                                     title="Manage permissions for ${investor.name}">
-                                <img src="/static/assets/images/new-icons/shield.svg" alt="permissions" class="action-icon">
+                                <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
                             </button>` : ''
                         }
-                        ${investor.status === 'accepted' && investor.can_revoke ? 
+                        ${investor.status === 'accepted' && investor.can_revoke && window.transactionStatus !== 'COMPLETED' ? 
                             `<button class="action-btn revoke-btn"
                                     data-bs-toggle="modal" 
                                     data-bs-target="#revokeAccessModal"
@@ -2604,7 +2640,7 @@ function renderInvestorsTable(data) {
                                 <img src="/static/assets/images/new-icons/archive.svg" alt="revoke" class="action-icon">
                             </button>` : ''
                         }
-                        ${investor.status === 'pending' ? 
+                        ${investor.status === 'pending' && window.transactionStatus !== 'COMPLETED' ? 
                             `<button type="button" class="action-btn resend-btn"
                                     data-bs-toggle="modal" 
                                     data-bs-target="#resendInvitationModal"
