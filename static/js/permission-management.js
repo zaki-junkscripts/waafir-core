@@ -310,7 +310,28 @@ class PermissionManager {
             throw new Error(data.error || `HTTP ${response.status}: ${response.statusText}`);
         }
 
+        // Update button data attributes with the updated permissions
+        this.updateButtonDataAttributes(data.permissions || formData);
+
         return data;
+    }
+
+    // Update button data attributes with new permission values
+    updateButtonDataAttributes(permissions) {
+        if (!this.currentInvestorAccess || !this.currentInvestorAccess.accessId) {
+            return;
+        }
+
+        // Find all buttons with the current access ID
+        const buttons = document.querySelectorAll(`[data-access-id="${this.currentInvestorAccess.accessId}"]`);
+        
+        buttons.forEach(button => {
+            // Update the data attributes
+            button.setAttribute('data-can-download', permissions.can_download ? 'true' : 'false');
+            button.setAttribute('data-can-edit', permissions.can_edit ? 'true' : 'false');
+        });
+
+        console.log('Updated button data attributes for access ID:', this.currentInvestorAccess.accessId);
     }
 
     // Get CSRF token from cookies

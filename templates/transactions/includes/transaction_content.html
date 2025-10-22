@@ -1225,8 +1225,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
                 showToast('success', successMessage);
                 
-                // Update the investor list in real-time
-                updateInvestorPermissionsInList(currentInvestorAccess.accessId, permissions);
+                // Update the investor list in real-time with server response data
+                const updatedPermissions = data.permissions || permissions;
+                updateInvestorPermissionsInList(currentInvestorAccess.accessId, updatedPermissions);
                 
                 // Close modal on success
                 const modal = bootstrap.Modal.getInstance(document.getElementById('managePermissionsModal'));

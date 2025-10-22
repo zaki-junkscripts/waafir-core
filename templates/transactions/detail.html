@@ -1557,6 +1557,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Show success message
                 showNotification('Permissions updated successfully!', 'success');
                 
+                // Update button data attributes with the updated permissions
+                const updatedPermissions = data.permissions || permissions;
+                updateInvestorPermissionsInList(currentInvestorAccess.accessId, updatedPermissions);
+                
                 // Trigger a page update to refresh the investor management section
                 window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
                     detail: { accessId: currentInvestorAccess.accessId, isCustomMode: permissions.is_custom_mode }
@@ -1616,6 +1620,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 if (data.success) {
                     showNotification(`Bulk permissions updated for ${data.processed} documents!`, 'success');
+                    
+                    // Update button data attributes with the updated permissions
+                    const updatedPermissions = data.permissions || permissions;
+                    updateInvestorPermissionsInList(currentInvestorAccess.accessId, updatedPermissions);
                     
                     // Clear selections and reload
                     selectedDocuments.clear();
