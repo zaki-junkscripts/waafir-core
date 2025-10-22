@@ -2282,6 +2282,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+    // Set global transaction status
+    window.transactionStatus = '{{ transaction.status }}';
+    
     // Set progress bar width dynamically
     const progressBar = document.querySelector('.progress-bar-custom[data-width]');
     if (progressBar) {
@@ -2592,13 +2595,13 @@ function renderInvestorsTable(data) {
                 <td class="table-cell date-text">${formatDate(investor.created_at)}</td>
                 <td class="table-cell">
                     ${investor.commitment_amount ? 
-                        `<span class="amount-text"><p><sup class="currency-superscript">{{ transaction.currency }}</sup>${formatNumber(investor.commitment_amount)}</p></span>` :
+                        `<span class="amount-text"><p><sup class="currency-superscript">USD</sup>${formatNumber(investor.commitment_amount)}</p></span>` :
                         '<span class="text-muted">-</span>'
                     }
                 </td>
                 <td class="table-cell actions-cell">
                     <div class="action-buttons">
-                        ${investor.status === 'accepted' && transaction.status !== 'COMPLETED' ? 
+                        ${investor.status === 'accepted' && window.transactionStatus !== 'COMPLETED' ? 
                             `<button class="action-btn permissions-btn" 
                                     data-bs-toggle="modal" 
                                     data-bs-target="#managePermissionsModal"
@@ -2613,7 +2616,7 @@ function renderInvestorsTable(data) {
                                 <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
                             </button>` : ''
                         }
-                        ${investor.status === 'accepted' && investor.can_revoke && transaction.status !== 'COMPLETED' ? 
+                        ${investor.status === 'accepted' && investor.can_revoke && window.transactionStatus !== 'COMPLETED' ? 
                             `<button class="action-btn revoke-btn"
                                     data-bs-toggle="modal" 
                                     data-bs-target="#revokeAccessModal"
@@ -2626,7 +2629,7 @@ function renderInvestorsTable(data) {
                                 <img src="/static/assets/images/new-icons/archive.svg" alt="revoke" class="action-icon">
                             </button>` : ''
                         }
-                        ${investor.status === 'pending' && transaction.status !== 'COMPLETED' ? 
+                        ${investor.status === 'pending' && window.transactionStatus !== 'COMPLETED' ? 
                             `<button type="button" class="action-btn resend-btn"
                                     data-bs-toggle="modal" 
                                     data-bs-target="#resendInvitationModal"

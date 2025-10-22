@@ -76,6 +76,7 @@
                                 <input type="text"
                                        name="search"
                                        class="form-control input-adornment-field text-s font-weight-regular"
+                                       style="border-radius: 12px;"
                                        id="transaction-document-search"
                                        placeholder="Search documents...">
                             </div>
@@ -1096,6 +1097,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         <input type="text"
                                name="search"
                                class="form-control input-adornment-field text-s font-weight-regular"
+                               style="border-radius: 12px;"
                                id="modal-document-search"
                                placeholder="Search documents...">
                     </div>
@@ -2085,15 +2087,6 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
     </div>
 </div>
-le {
-        cursor: pointer;
-    }
-    
-    .version-item-clickable:hover {
-        border-color: var(--primary-500) !important;
-        background-color: var(--bg-50) !important;
-    }
-</style>
 
 <!-- Include Document Permissions Modal -->
 {% include 'transactions/includes/document_permissions_modal.html' %}
