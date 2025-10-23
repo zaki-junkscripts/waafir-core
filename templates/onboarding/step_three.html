@@ -55,7 +55,7 @@
                 </div>
 
                 <div class="col-md-6">
-                    {% include 'components/form/file-upload.html' with id='registration_certificate' name='registration_certificate' label='Registration Certificate / Certificate of Incorporation' required=True accept='.pdf,.jpg,.jpeg,.png' help_text=errors.registration_certificate help_description="Please upload your company's registration certificate (PDF or Image format, max 30MB)" existing_file=form_data.registration_certificate_preview_url %}
+                    {% include 'components/form/file-upload.html' with id='registration_certificate' name='registration_certificate' label='Registration Certificate' required=True accept='.pdf,.jpg,.jpeg,.png' help_text=errors.registration_certificate help_description="Please upload your company's registration certificate (PDF or Image format, max 30MB)" existing_file=form_data.registration_certificate_preview_url %}
                 </div>
                 <div class="col-md-6">
                     {% include 'components/form/file-upload.html' with id='group_structure_file' name='group_structure_file' label='Corporate Structure Document' required=True accept='.pdf,.jpg,.jpeg,.png' help_text=errors.group_structure_file help_description="Please upload your company's group structure document (PDF or Image format, max 30MB)" existing_file=form_data.group_structure_file_preview_url %}
