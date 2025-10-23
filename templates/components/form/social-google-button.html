@@ -1,5 +1,5 @@
 {% comment %}
-Simple, non-functional Google continue button
+Google OAuth Continue button
 Props:
 - col_classes: Bootstrap column classes for wrapper (default: col-12)
 - label: Optional text (default: Continue with Google)
@@ -7,12 +7,16 @@ Props:
 {% load static %}
 
 <div class="{{ col_classes|default:'col-12' }}">
-    <button type="button" class="w-100 d-flex align-items-center justify-content-center gap-2 bg-white border social-google-button">
-        <span class="d-inline-flex" aria-hidden="true">
-            <img src="{% static 'assets/images/new-icons/google-logo.svg' %}" alt="Google" width="24" height="24">
+    <a href="{% url 'social:begin' 'google-oauth2' %}" id="google-oauth-button" class="w-100 d-flex align-items-center justify-content-center gap-2 bg-white border social-google-button text-decoration-none position-relative">
+        <span id="google-button-content" class="d-flex align-items-center gap-2">
+            <span class="d-inline-flex" aria-hidden="true">
+                <img src="{% static 'assets/images/new-icons/google-logo.svg' %}" alt="Google" width="24" height="24">
+            </span>
+            <span class="text-xl" style="color: var(--text-950);">{{ label|default:'Continue with Google' }}</span>
         </span>
-        <span class="text-xl" style="color: var(--text-950);">{{ label|default:'Continue with Google' }}</span>
-    </button>
+        <span id="google-button-loader" class="d-none">
+            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="width: 1.2rem; height: 1.2rem; border-width: 2px;"></span>
+            <span class="ms-2 text-xl" style="color: var(--text-950);">Signing in with Google</span>
+        </span>
+    </a>
 </div>
-
-

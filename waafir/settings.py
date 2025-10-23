@@ -83,6 +83,7 @@ INSTALLED_APPS = [
     "auditlog",
     "audit",
     "django.contrib.humanize",
+    "social_django",
 ]
 
 MIDDLEWARE = [
@@ -94,6 +95,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.oauth_exception_middleware.OAuthExceptionMiddleware",
     "core.middleware.TwoFactorMiddleware",
     "core.middleware.OnboardingMiddleware",
     "core.middleware.AdminRestrictionMiddleware",
@@ -118,6 +120,8 @@ TEMPLATES = [
                 'core.context_processors.common_context',
                 'core.context_processors.check_user_permissions',
                 'core.context_processors.organization_context',
+                'social_django.context_processors.backends',
+                'social_django.context_processors.login_redirect',
             ],
         },
     },
@@ -144,6 +148,7 @@ AUTH_USER_MODEL = "core.CustomUser"
 
 # Authentication backends
 AUTHENTICATION_BACKENDS = [
+    'social_core.backends.google.GoogleOAuth2',
     'core.authentication.EmailAuthenticationBackend',
     'django.contrib.auth.backends.ModelBackend',
 ]
@@ -324,3 +329,62 @@ CACHES = {
         }
     }
 }
+
+# Social Authentication (Google OAuth) Configuration
+SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = env('GOOGLE_CLIENT_ID', default='')
+SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = env('GOOGLE_CLIENT_SECRET', default='')
+
+# Social Auth Pipeline - custom pipeline to handle user creation and 2FA
+SOCIAL_AUTH_PIPELINE = (
+    'social_core.pipeline.social_auth.social_details',
+    'social_core.pipeline.social_auth.social_uid',
+    'social_core.pipeline.social_auth.auth_allowed',
+    'social_core.pipeline.social_auth.social_user',
+    'social_core.pipeline.user.get_username',
+    'core.social_auth_pipeline.create_user_with_profile',  # Custom pipeline
+    'social_core.pipeline.social_auth.associate_user',
+    'social_core.pipeline.social_auth.load_extra_data',
+    'social_core.pipeline.user.user_details',
+    'core.social_auth_pipeline.process_invitation',  # Custom pipeline for invitations
+    'core.social_auth_pipeline.skip_two_factor_for_oauth',  # Skip 2FA for OAuth users
+)
+
+# Social Auth URLs
+SOCIAL_AUTH_LOGIN_REDIRECT_URL = '/'
+SOCIAL_AUTH_LOGIN_URL = '/login/'
+SOCIAL_AUTH_LOGIN_ERROR_URL = '/oauth/error/'  # Custom error handler
+SOCIAL_AUTH_NEW_USER_REDIRECT_URL = '/onboarding/step-1/'
+SOCIAL_AUTH_NEW_ASSOCIATION_REDIRECT_URL = '/'
+SOCIAL_AUTH_BACKEND_ERROR_URL = '/oauth/error/'  # Backend errors
+
+# Social Auth - Additional settings
+SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = [
+    'https://www.googleapis.com/auth/userinfo.email',
+    'https://www.googleapis.com/auth/userinfo.profile',
+    'openid'
+]
+SOCIAL_AUTH_GOOGLE_OAUTH2_AUTH_EXTRA_ARGUMENTS = {
+    'access_type': 'offline',
+    'approval_prompt': 'auto',
+}
+
+# Use email as username
+SOCIAL_AUTH_USERNAME_IS_FULL_EMAIL = True
+SOCIAL_AUTH_USER_MODEL = 'core.CustomUser'
+
+# Clean up associations
+SOCIAL_AUTH_CLEAN_USERNAMES = True
+
+# Use JSONField for social auth (only works with postgres)
+SOCIAL_AUTH_JSONFIELD_ENABLED = True
+
+# Error handling and timeouts
+SOCIAL_AUTH_RAISE_EXCEPTIONS = False  # Don't raise exceptions, redirect to error URL
+SOCIAL_AUTH_REDIRECT_IS_HTTPS = env.bool("SOCIAL_AUTH_REDIRECT_IS_HTTPS", default=True)
+
+# Timeout settings for API requests
+SOCIAL_AUTH_REQUESTS_TIMEOUT = 30  # 30 seconds timeout for OAuth requests
+
+# Session settings for OAuth
+SOCIAL_AUTH_IMMUTABLE_USER_FIELDS = ['username', 'email']
+SOCIAL_AUTH_PROTECTED_USER_FIELDS = ['email']

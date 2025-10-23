@@ -7,7 +7,8 @@ from .views import (
     twofactor,
     user_management,
     user_profile,
-    investor_dashboard
+    investor_dashboard,
+    oauth_handlers
 )
 from .views.home import (
     root_redirect_view, dashboard_view, business_dashboard_view, 
@@ -344,6 +345,9 @@ urlpatterns = [
     path('login/', auth.login_view, name='login'),
     path('logout/', auth.logout_view, name='logout'),
     path('register/', auth.register_view, name='register'),
+    
+    # OAuth error handler
+    path('oauth/error/', oauth_handlers.oauth_error_handler, name='oauth_error'),
     
     # Onboarding URLs
     path('onboarding/company-choice/', onboarding.company_choice_view, name='company_choice'),

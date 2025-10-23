@@ -62,6 +62,9 @@ urlpatterns = [
     # Default admin URLs
     path("admin/", admin.site.urls),
     
+    # Social Auth URLs (Google OAuth)
+    path('oauth/', include('social_django.urls', namespace='social')),
+    
     # Other URLs
     path('', include('core.urls')),  # Add the core app URLs here
     path('api/audit/', include('audit.urls')),  # Add the audit app URLs
