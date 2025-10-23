@@ -28,7 +28,8 @@
                             data-search-recursive="true">
                     </div>
                 </div>
-                {% if transaction.status == 'ACTIVE' and has_completed_kyc %}
+
+                {% if transaction.status == 'ACTIVE' and not kyc_required or transaction.status == 'ACTIVE' and kyc_required and has_completed_kyc %}
                 <button type="button" class="btn btn-primary" onclick="openInviteInvestorModal('{{ transaction.id }}')">
                     <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="icon-svg">
                     Invite Investor
