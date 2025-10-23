@@ -11,6 +11,18 @@
 {% block content %}
 <div class="app-pages-content" data-transaction-id="{{ transaction.id }}">
     <!-- Header -->
+    {% if kyc_required and not has_completed_kyc and transaction.status == 'ACTIVE' %}
+    <div class="alert alert-warning mb-4 w-100">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill fs-4 me-3"></i>
+            <div class="text-m">
+                <strong>KYC Verification Required</strong>
+                <p class="mb-0 text-s">You need to complete KYC/AML verification before inviting investors to this transaction.</p>
+            </div>
+            <a href="{% url 'update_kyc' %}" class="btn btn-warning ms-auto text-m">Complete Profile</a>
+        </div>
+    </div>
+    {% endif %}
     <div class="transaction-header">
         <!-- Left side - Breadcrumb -->
         <div>
@@ -153,19 +165,6 @@
             </div>
         </div>
     </div>
-
-    {% if kyc_required and not has_completed_kyc and transaction.status == 'ACTIVE' %}
-    <div class="alert alert-warning mb-4">
-        <div class="d-flex align-items-center">
-            <i class="bi bi-exclamation-triangle-fill fs-4 me-2"></i>
-            <div>
-                <strong>KYC Verification Required</strong>
-                <p class="mb-0">You need to complete KYC/AML verification before inviting investors to this transaction.</p>
-            </div>
-            <a href="{% url 'update_kyc' %}" class="btn btn-warning ms-auto">Complete Profile</a>
-        </div>
-    </div>
-    {% endif %}
 
     {% include "transactions/includes/transaction_content.html" %}
 </div>

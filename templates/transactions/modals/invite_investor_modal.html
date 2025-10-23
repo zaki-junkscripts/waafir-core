@@ -510,12 +510,12 @@ function submitInviteInvestor() {
     const transactionId = document.getElementById('invite_transaction_id').value;
     
     if (selectedInvestorIds.size === 0) {
-        showToast('Please select at least one investor.', 'danger');
+        showNotification('Please select at least one investor.', 'error');
         return;
     }
     
     if (!transactionId) {
-        showToast('Transaction ID not found. Please try again.', 'danger');
+        showNotification('Transaction ID not found. Please try again.', 'error');
         return;
     }
     
@@ -552,7 +552,7 @@ function submitInviteInvestor() {
         console.log('API Response:', data); // Debug log
         // Check for success based on the actual response structure
         if (data.message && data.message.includes('Access granted successfully') && data.invitations && data.invitations.length > 0) {
-            showToast(data.message);
+            showNotification(data.message, 'success');
             form.reset();
             closeInviteInvestorModal();
             
@@ -561,14 +561,14 @@ function submitInviteInvestor() {
                 window.location.reload();
             }
         } else if (data.error) {
-            showToast(data.error, 'danger');
+            showNotification(data.error, 'error');
         } else {
-            showToast('Failed to send invitations. Please try again.', 'danger');
+            showNotification('Failed to send invitations. Please try again.', 'error');
         }
     })
     .catch(error => {
         console.error('Error:', error);
-        showToast('Failed to send invitations. Please try again.', 'danger');
+        showNotification('Failed to send invitations. Please try again.', 'error');
     })
     .finally(() => {
         // Reset button state
@@ -660,32 +660,7 @@ if (typeof getCookie === 'undefined') {
     }
 }
 
-// Toast notification function (if not already defined)
-if (typeof showToast === 'undefined') {
-    function showToast(message, type = 'success') {
-        // Simple toast implementation
-        const toast = document.createElement('div');
-        toast.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: ${type === 'success' ? '#4caf50' : type === 'danger' ? '#f44336' : '#2196f3'};
-            color: white;
-            padding: 12px 24px;
-            border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-            z-index: 9999;
-            font-size: 14px;
-            font-weight: 500;
-        `;
-        toast.textContent = message;
-        document.body.appendChild(toast);
-        
-        setTimeout(() => {
-            toast.remove();
-        }, 5000);
-    }
-}
+// Using shared.js showNotification function for consistent toast notifications
 
 // Close modal on Escape key
 document.addEventListener('keydown', function(event) {
