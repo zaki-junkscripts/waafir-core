@@ -32,57 +32,58 @@ Props:
   position: absolute;
   top: 100%;
   left: 0;
-  right: 0;
-  background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  z-index: 1000;
+  right: auto;
+  background: var(--white-100);
+  border: 1px solid var(--text-light-200);
+  border-radius: 16px;
+  box-shadow: 0 12px 24px rgba(16, 24, 40, 0.12);
+  z-index: 1300;
   display: none;
-  padding: 16px;
-  min-width: 320px;
+  padding: 8px;
+  width: 240px;
+  max-width: 240px;
+  height: 240px;
+  max-height: 240px;
+  overflow: hidden;
 }
 
 .date-picker.position-top {
   top: auto;
-  bottom: 100%;
-  margin-bottom: 4px;
+  bottom: calc(100% + 8px);
 }
 
 .date-picker-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 2px 6px 6px 6px;
+  border-bottom: 1px solid var(--text-light-200);
 }
 
 .date-picker-nav {
-  background: none;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 6px;
   cursor: pointer;
-  font-size: 14px;
-  font-weight: 500;
-  color: #374151;
-  transition: background-color 0.2s;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid var(--text-light-300);
+  background: var(--text-light-50);
+  color: var(--text-800);
+  line-height: 1;
 }
 
 .date-picker-nav:hover {
-  background-color: #f3f4f6;
+  background: var(--text-light-100);
 }
 
 .date-picker-nav:disabled {
-  opacity: 0.5;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
 .date-picker-month-year {
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 600;
-  color: #111827;
+  color: var(--text-950);
   text-align: center;
   flex: 1;
 }
@@ -90,94 +91,100 @@ Props:
 .date-picker-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
-  margin-bottom: 16px;
+  gap: 2px;
+  padding: 4px 2px;
 }
 
 .date-picker-day-header {
   text-align: center;
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 500;
-  color: #6b7280;
-  padding: 8px 4px;
+  color: var(--text-600);
+  padding: 4px 2px;
 }
 
 .date-picker-day {
-  background: none;
-  border: none;
-  padding: 8px 4px;
-  border-radius: 6px;
+  background: var(--white-100);
+  border: 1px solid var(--text-light-300);
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 14px;
-  color: #374151;
-  transition: all 0.2s;
-  min-height: 36px;
+  font-size: 12px;
+  color: var(--text-800);
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+  min-height: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .date-picker-day:hover:not(.disabled):not(.other-month) {
-  background-color: #f3f4f6;
+  background: var(--primary-50);
+  border-color: var(--primary-200);
+  color: var(--primary-800);
 }
 
 .date-picker-day.selected {
-  background-color: #3b82f6;
-  color: white;
-}
-
-.date-picker-day.today {
-  background-color: #dbeafe;
-  color: #1d4ed8;
+  background: var(--primary-100);
+  border-color: var(--primary-300);
+  color: var(--primary-900);
   font-weight: 600;
 }
 
+.date-picker-day.today {
+  background: var(--primary-50);
+  border-color: var(--primary-200);
+  color: var(--primary-800);
+}
+
 .date-picker-day.today.selected {
-  background-color: #3b82f6;
-  color: white;
+  background: var(--primary-100);
+  border-color: var(--primary-300);
+  color: var(--primary-900);
 }
 
 .date-picker-day.disabled {
-  color: #d1d5db;
+  color: var(--text-light-700);
   cursor: not-allowed;
+  background: var(--text-light-50);
+  border-color: var(--text-light-200);
 }
 
 .date-picker-day.other-month {
-  color: #d1d5db;
+  color: var(--text-light-700);
 }
 
 .date-picker-footer {
   display: flex;
   justify-content: space-between;
-  padding-top: 8px;
-  border-top: 1px solid #e5e7eb;
+  padding-top: 6px;
+  border-top: 1px solid var(--text-light-200);
 }
 
 .date-picker-btn {
-  background: none;
-  border: 1px solid #d1d5db;
-  padding: 8px 16px;
-  border-radius: 6px;
+  background: var(--white-100);
+  border: 1px solid var(--text-light-300);
+  padding: 4px 8px;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 14px;
-  color: #374151;
-  transition: all 0.2s;
+  font-size: 12px;
+  color: var(--text-800);
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 }
 
 .date-picker-btn:hover {
-  background-color: #f9fafb;
-  border-color: #9ca3af;
+  background: var(--text-light-100);
+  border-color: var(--text-light-300);
 }
 
 .date-picker-btn.primary {
-  background-color: #3b82f6;
-  border-color: #3b82f6;
-  color: white;
+  background: var(--primary-600);
+  border-color: var(--primary-600);
+  color: var(--white-100);
 }
 
 .date-picker-btn.primary:hover {
-  background-color: #2563eb;
-  border-color: #2563eb;
+  background: var(--primary-700);
+  border-color: var(--primary-700);
 }
 </style>
 
@@ -195,19 +202,59 @@ document.addEventListener('DOMContentLoaded', function() {
     let displayMonth = currentDate.getMonth();
     let displayYear = currentDate.getFullYear();
     
-    // Parse initial value if provided
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function formatDDMMYYYY(d) { return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`; }
+    function parseInputValue(val) {
+        if (!val) return null;
+        const v = String(val).trim();
+        // dd/mm/yyyy
+        let m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (m) {
+            const d = parseInt(m[1], 10);
+            const mo = parseInt(m[2], 10) - 1;
+            const y = parseInt(m[3], 10);
+            const dt = new Date(y, mo, d);
+            return (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) ? dt : null;
+        }
+        // yyyy-mm-dd
+        m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) {
+            const y = parseInt(m[1], 10);
+            const mo = parseInt(m[2], 10) - 1;
+            const d = parseInt(m[3], 10);
+            const dt = new Date(y, mo, d);
+            return (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) ? dt : null;
+        }
+        // Fallback
+        const dt = new Date(v);
+        return isNaN(dt.getTime()) ? null : dt;
+    }
+    
+    // Parse initial value if provided (supports dd/mm/yyyy and yyyy-mm-dd)
     if (dateInput.value) {
-        const parsedDate = new Date(dateInput.value);
-        if (!isNaN(parsedDate.getTime())) {
+        const parsedDate = parseInputValue(dateInput.value);
+        if (parsedDate) {
             selectedDate = parsedDate;
             displayMonth = parsedDate.getMonth();
             displayYear = parsedDate.getFullYear();
         }
     }
     
-    // Get min/max dates from data attributes
-    const minDate = dateInput.dataset.minDate ? new Date(dateInput.dataset.minDate) : null;
-    const maxDate = dateInput.dataset.maxDate ? new Date(dateInput.dataset.maxDate) : null;
+    // Get min/max dates from data attributes (parse as local to avoid UTC shift)
+    function parseYMDLocal(ymd) {
+        if (!ymd) return null;
+        const m = String(ymd).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) {
+            const y = parseInt(m[1], 10);
+            const mo = parseInt(m[2], 10) - 1;
+            const d = parseInt(m[3], 10);
+            return new Date(y, mo, d);
+        }
+        const dt = new Date(ymd);
+        return isNaN(dt.getTime()) ? null : dt;
+    }
+    const minDate = parseYMDLocal(dateInput.dataset.minDate);
+    const maxDate = parseYMDLocal(dateInput.dataset.maxDate);
     
     // Create date picker HTML
     const datePicker = document.createElement('div');
@@ -295,7 +342,8 @@ document.addEventListener('DOMContentLoaded', function() {
     
     function selectDate(day) {
         selectedDate = new Date(displayYear, displayMonth, day);
-        const formattedDate = selectedDate.toISOString().split('T')[0]; // YYYY-MM-DD format
+        // Display in dd/mm/yyyy to match other fields and avoid timezone issues
+        const formattedDate = formatDDMMYYYY(selectedDate);
         dateInput.value = formattedDate;
         updateDateGrid();
         datePicker.style.display = 'none';
@@ -315,13 +363,20 @@ document.addEventListener('DOMContentLoaded', function() {
         datePicker.style.display = 'block';
         updateDateGrid();
         
-        // Position picker
+        // Position picker: prefer top if insufficient space in container (modal) or viewport
         const inputRect = dateInput.getBoundingClientRect();
-        const pickerHeight = 400;
-        const viewportHeight = window.innerHeight;
-        const spaceBelow = viewportHeight - inputRect.bottom;
+        const pickerHeight = 260;
+        // Find nearest modal/container if present
+        const container = dateInput.closest('#createTransactionModal, .custom-modal, .modal-container, .modal-content, .modal-paper, .modal');
+        let spaceBelow;
+        if (container) {
+            const containerRect = container.getBoundingClientRect();
+            spaceBelow = containerRect.bottom - inputRect.bottom;
+        } else {
+            spaceBelow = window.innerHeight - inputRect.bottom;
+        }
         
-        if (spaceBelow < pickerHeight) {
+        if (spaceBelow < pickerHeight + 8) {
             datePicker.classList.add('position-top');
         } else {
             datePicker.classList.remove('position-top');
@@ -355,8 +410,8 @@ document.addEventListener('DOMContentLoaded', function() {
         selectedDate = new Date();
         displayMonth = selectedDate.getMonth();
         displayYear = selectedDate.getFullYear();
-        const formattedDate = selectedDate.toISOString().split('T')[0];
-        dateInput.value = formattedDate;
+        // Display in dd/mm/yyyy to match other fields and avoid timezone issues
+        dateInput.value = formatDDMMYYYY(selectedDate);
         updateDateGrid();
         datePicker.style.display = 'none';
         dateInput.dispatchEvent(new Event('change'));

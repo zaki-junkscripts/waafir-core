@@ -98,10 +98,16 @@ $(document).ready(function() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Initialize a native date picker behind the stylized month-input component
+    // Initialize a native date picker behind the stylized component (skip if custom picker exists)
     function setupTextDatePicker(inputId) {
         const visible = document.getElementById(inputId);
         if (!visible) return;
+
+        // If the custom date picker component has been attached (date-input.html), don't wire native picker
+        const parent = visible.parentNode;
+        if (parent && parent.querySelector('.date-picker')) {
+            return;
+        }
         // Create hidden native input
         const nativeId = `${inputId}__native`;
         let native = document.getElementById(nativeId);
