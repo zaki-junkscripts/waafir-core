@@ -689,6 +689,7 @@ a:hover {
 	border-radius: 12px;
 	border: 1px solid var(--text-light-975);
 	background: #fff;
+	max-height: fit-content;
 	box-shadow: 0 6px 24px rgba(0,0,0,0.08);
 }
 #upload-progress-container.upload-progress-floating #upload-progress-list {

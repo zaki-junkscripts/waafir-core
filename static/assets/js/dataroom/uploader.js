@@ -99,7 +99,7 @@ function updateUploadButton(enabled) {
 
 // File preview update function
 function updateFilePreview() {
-    const filesList = $('.selected-files-list');
+    const filesList = $('#selected-files-list');
     const filePreview = $('#file-preview');
     const uploadOptions = $('#upload-options');
     const uploadModalTitle = $('#upload-modal-title');
