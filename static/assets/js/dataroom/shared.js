@@ -66,6 +66,7 @@ function downloadDocument(documentId) {
     .modern-toast.show{transform:translateX(0);opacity:1}
     .modern-toast.success{background: var(--success-600);}
     .modern-toast.error{background: var(--error-600)}
+    .modern-toast.info {background: var(--blue-900) !important;}
     .modern-toast.warning{background: var(--secondary-500)}
     .modern-toast .icon{width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:#fff}
     .modern-toast.success .icon{color: var(--success-600)}

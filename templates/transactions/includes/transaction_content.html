@@ -451,28 +451,7 @@
     </div>
 </div>
 
-<!-- Add a toast container at the end of the file -->
-<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
-    <div id="success-toast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
-        <div class="d-flex">
-            <div class="toast-body">
-                <i class="bi bi-check-circle-fill me-2"></i>
-                <span id="success-toast-message">Files uploaded successfully!</span>
-            </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-    </div>
-    
-    <div id="error-toast" class="toast align-items-center text-white bg-danger border-0" role="alert" aria-live="assertive" aria-atomic="true">
-        <div class="d-flex">
-            <div class="toast-body">
-                <i class="bi bi-exclamation-circle-fill me-2"></i>
-                <span id="error-toast-message">An error occurred.</span>
-            </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-    </div>
-</div>
+<!-- Modern Toast Container - handled by shared.js -->
 
 
 <script>
@@ -1115,14 +1094,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Helper function to show toast notifications
     function showToast(type, message) {
-        const toastId = type === 'success' ? 'success-toast' : 'error-toast';
-        const messageId = type === 'success' ? 'success-toast-message' : 'error-toast-message';
-        
-        document.getElementById(messageId).textContent = message;
-        
-        const toastElement = document.getElementById(toastId);
-        const toast = new bootstrap.Toast(toastElement);
-        toast.show();
+        // Use the modern toast system from shared.js
+        if (typeof showNotification === 'function') {
+            showNotification(message, type);
+        } else {
+            // Fallback to console if shared.js is not loaded
+            console.log(`${type.toUpperCase()}: ${message}`);
+        }
     }
 
     // Check if investor has custom document permissions
@@ -2075,31 +2053,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Handle unsaved changes confirmation modal
-    const discardChangesBtn = document.getElementById('discardChangesBtn');
-    if (discardChangesBtn) {
-        discardChangesBtn.addEventListener('click', function() {
-            // Clear changes
-            window.unsavedPermissionChanges.clear();
-            
-            // Remove any unsaved indicators
-            document.querySelectorAll('.border-warning').forEach(el => el.classList.remove('border-warning'));
-            document.querySelectorAll('.unsaved-badge').forEach(badge => {
-                const container = badge.closest('.position-absolute');
-                if (container) container.remove();
-            });
-            
-            // Close the confirmation modal
-            const unsavedChangesModal = bootstrap.Modal.getInstance(document.getElementById('unsavedChangesModal'));
-            unsavedChangesModal.hide();
-            
-            // Close the document permissions modal
-            const documentPermissionsModal = bootstrap.Modal.getInstance(document.getElementById('documentPermissionsModal'));
-            documentPermissionsModal.hide();
-            
-            // Clear the pending event
-            window.pendingModalCloseEvent = null;
-        });
-    }
+    // Handle unsaved changes confirmation modal - moved to document_permissions_modal.html to avoid conflicts
 });
 </script>

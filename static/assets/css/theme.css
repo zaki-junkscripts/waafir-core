@@ -371,7 +371,7 @@
 .bg-primary { background-color: var(--color-primary); }
 .bg-secondary { background-color: var(--color-secondary); }
 .bg-success { background-color: var(--color-success); }
-.bg-error { background-color: var(--color-error); }
+.bg-error { background-color: var(--color-error) !important; }
 .bg-light { background-color: var(--color-background-secondary); }
 
 /* Accent Color Background Utilities */

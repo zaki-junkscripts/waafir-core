@@ -6,6 +6,65 @@
 <!-- Permission Management JS -->
 <script src="{% static 'js/permission-management.js' %}"></script>
 
+<script>
+// Handle discard changes button using event delegation
+document.addEventListener('DOMContentLoaded', function() {
+    // Function to handle discard changes
+    function handleDiscardChanges() {        
+        // Clear changes
+        if (window.unsavedPermissionChanges) {
+            window.unsavedPermissionChanges.clear();
+        }
+        
+        // Remove any unsaved indicators
+        const warningElements = document.querySelectorAll('.border-warning');
+        warningElements.forEach(el => el.classList.remove('border-warning'));
+        
+        const unsavedBadges = document.querySelectorAll('.unsaved-badge');
+        unsavedBadges.forEach(badge => {
+            const container = badge.closest('.position-absolute');
+            if (container) container.remove();
+        });
+        
+        // Close the confirmation modal
+        const unsavedChangesModal = bootstrap.Modal.getInstance(document.getElementById('unsavedChangesModal'));
+        if (unsavedChangesModal) {
+            unsavedChangesModal.hide();
+        } else {
+            console.warn('Unsaved changes modal instance not found');
+        }
+        
+        // Close the document permissions modal
+        const documentPermissionsModal = bootstrap.Modal.getInstance(document.getElementById('documentPermissionsModal'));
+        if (documentPermissionsModal) {
+            documentPermissionsModal.hide();
+        } else {
+            console.warn('Document permissions modal instance not found');
+        }
+        
+        // Clear the pending event
+        window.pendingModalCloseEvent = null;
+    }
+    
+    // Use event delegation to handle the button click even if it's added dynamically
+    document.addEventListener('click', function(event) {
+        if (event.target && event.target.id === 'discardChangesBtn') {
+            handleDiscardChanges();
+        }
+    });
+    
+    // Also try direct binding as a fallback
+    const discardChangesBtn = document.getElementById('discardChangesBtn');
+    if (discardChangesBtn) {
+        discardChangesBtn.addEventListener('click', handleDiscardChanges);
+    }
+    
+    // Make the function globally available as a fallback
+    window.handleDiscardChanges = handleDiscardChanges;
+    
+});
+</script>
+
 {% endblock %}
 <!-- Document Permissions Modal -->
 <div class="modal fade" id="documentPermissionsModal" tabindex="-1" aria-hidden="true">
@@ -88,21 +147,13 @@
                     </div>
                 </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-                <div class="d-flex justify-content-between align-items-center w-100">
-                    <div class="text-muted small">
-                        <i class="bi bi-shield-check me-1"></i>
-                        Don't forget to click Save to apply your changes
-                    </div>
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-light px-4" data-bs-dismiss="modal">
-                            Cancel
-                        </button>
-                        <button type="button" class="btn btn-primary px-4" id="savePermissionsBtn">
-                            <i class="bi bi-save me-2"></i>Save Changes
-                        </button>
-                    </div>
-                </div>
+            <div class="modal-footer border-0 pt-0 flex-nowrap">
+                <button type="button" class="cancel-archive-button btn-text" data-bs-dismiss="modal">
+                   Cancel
+                </button>
+                <button type="button" class="modal-primary-btn" id="savePermissionsBtn">
+                    <span class="btn-content">Save Changes</span>
+                </button>  
             </div>
         </div>
     </div>
@@ -112,26 +163,40 @@
 <div class="modal fade" id="unsavedChangesModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-semibold text-warning">
-                    <i class="bi bi-exclamation-triangle me-2"></i>Unsaved Changes
-                </h5>
+            <div class="modal-header p-0 pb-3 m-3 mb-0">
+                <div class="d-flex gap-3">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background bg-error">
+                            <img src="{% static 'assets/images/new-icons/shield-warning.svg' %}" alt="permission" class="modal-icon-invite">
+                        </div>
+                    </div>
+                    <div class="modal-title-section d-flex align-items-center">
+                        <h2 class="modal-title">Unsaved Changes</h2>
+                    </div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body pt-2">
+            <div class="modal-body pt-3">
                 <div class="mb-3">
-                    <p class="mb-3">You have unsaved changes. Are you sure you want to discard them?</p>
-                    <div class="alert alert-warning">
-                        <i class="bi bi-info-circle me-2"></i>
-                        <strong>Warning:</strong> Any unsaved permission changes will be lost.
+                    <p class="text-s">You have unsaved changes. Are you sure you want to discard them?</p>
+
+                    <div class="remove-info-alert align-items-center gap-0 m-0">
+                        <div class="alert-icon">
+                            <i class="bi bi-info-circle" style="font-size: 18px;"></i>
+                        </div>
+                        <div class="alert-content">
+                            <p class="text-s"><strong>Warning: </strong>Any unsaved permission changes will be lost.</p>
+                        </div>
                     </div>
                 </div>
             </div>
-            <div class="modal-footer border-0 pt-0">
-                <button type="button" class="btn btn-light px-4 rounded-3" data-bs-dismiss="modal">Keep Changes</button>
-                <button type="button" class="btn btn-warning px-4 rounded-3" id="discardChangesBtn">
-                    <i class="bi bi-trash me-1"></i>Discard Changes
+            <div class="modal-footer border-0 pt-0 flex-nowrap">
+                <button type="button" class="cancel-archive-button btn-text" data-bs-dismiss="modal">
+                   Cancel
                 </button>
+                <button type="button" class="modal-primary-btn bg-error" id="discardChangesBtn" onclick="if(window.handleDiscardChanges) window.handleDiscardChanges();">
+                    <span class="btn-content">Discard Changes</span>
+                </button>  
             </div>
         </div>
     </div>

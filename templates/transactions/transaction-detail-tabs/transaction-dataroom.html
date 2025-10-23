@@ -1457,16 +1457,15 @@ function getCookie(name) {
     return cookieValue;
 }
 
-// Helper function to show toast notifications
+// Helper function to show toast notifications using modern toast from shared.js
 function showToast(type, message) {
-    const toastId = type === 'success' ? 'success-toast' : 'error-toast';
-    const messageId = type === 'success' ? 'success-toast-message' : 'error-toast-message';
-    
-    document.getElementById(messageId).textContent = message;
-    
-    const toastElement = document.getElementById(toastId);
-    const toast = new bootstrap.Toast(toastElement);
-    toast.show();
+    // Use the modern toast system from shared.js
+    if (typeof showNotification === 'function') {
+        showNotification(message, type);
+    } else {
+        // Fallback to console if shared.js is not loaded
+        console.log(`${type.toUpperCase()}: ${message}`);
+    }
 }
 
 // Version Switcher functionality
@@ -2073,28 +2072,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 </style>
 
-<!-- Toast Container -->
-<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
-    <div id="success-toast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
-        <div class="d-flex">
-            <div class="toast-body">
-                <i class="bi bi-check-circle-fill me-2"></i>
-                <span id="success-toast-message">Files uploaded successfully!</span>
-            </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-    </div>
-    
-    <div id="error-toast" class="toast align-items-center text-white bg-danger border-0" role="alert" aria-live="assertive" aria-atomic="true">
-        <div class="d-flex">
-            <div class="toast-body">
-                <i class="bi bi-exclamation-circle-fill me-2"></i>
-                <span id="error-toast-message">An error occurred.</span>
-            </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-    </div>
-</div>
+<!-- Modern Toast Container - handled by shared.js -->
 
 <!-- Include Document Permissions Modal -->
 {% include 'transactions/includes/document_permissions_modal.html' %}
