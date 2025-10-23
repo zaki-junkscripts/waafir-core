@@ -528,7 +528,7 @@ $(function () {
 
   // Update file preview
   function updateFilePreview() {
-    const $fileList = $(".selected-files-list");
+    const $fileList = $("#selected-files-list");
     $fileList.empty();
 
     if (selectedFiles.size === 0) {

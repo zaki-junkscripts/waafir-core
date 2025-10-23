@@ -23,7 +23,7 @@
             
             <!-- Transactions - Only for non-investors -->
             {% if not active_business_profile.business_profile.is_investor %}
-            <li class="nav-item{% if request.resolver_match.url_name == 'transaction-dashboard' %} active{% endif %}">
+            <li class="nav-item{% if '/transactions/' in request.path %} active{% endif %}">
                 <a href="{% url 'transaction-dashboard' %}" class="nav-link" data-tooltip="Transactions">
                     <img src="{% static 'assets/images/new-icons/wallet-arrow-right.svg' %}" alt="Transactions" class="nav-icon">
                     <span class="nav-text">Transactions</span>
@@ -33,7 +33,7 @@
             
             <!-- Investor Transactions - Only for investors -->
             {% if active_business_profile.business_profile.is_investor %}
-            <li class="nav-item{% if request.resolver_match.url_name == 'investor-transaction-dashboard' %} active{% endif %}">
+            <li class="nav-item{% if request.resolver_match.url_name == 'investor-transaction-dashboard' or '/transactions/' in request.path %} active{% endif %}">
                 <a href="{% url 'investor-transaction-dashboard' %}" class="nav-link" data-tooltip="Investor Transactions">
                     <img src="{% static 'assets/images/new-icons/wallet-arrow-right.svg' %}" alt="Investor Transactions" class="nav-icon">
                     <span class="nav-text">Transactions</span>
