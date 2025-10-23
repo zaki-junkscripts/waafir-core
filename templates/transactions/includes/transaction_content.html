@@ -2053,31 +2053,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Handle unsaved changes confirmation modal
-    const discardChangesBtn = document.getElementById('discardChangesBtn');
-    if (discardChangesBtn) {
-        discardChangesBtn.addEventListener('click', function() {
-            // Clear changes
-            window.unsavedPermissionChanges.clear();
-            
-            // Remove any unsaved indicators
-            document.querySelectorAll('.border-warning').forEach(el => el.classList.remove('border-warning'));
-            document.querySelectorAll('.unsaved-badge').forEach(badge => {
-                const container = badge.closest('.position-absolute');
-                if (container) container.remove();
-            });
-            
-            // Close the confirmation modal
-            const unsavedChangesModal = bootstrap.Modal.getInstance(document.getElementById('unsavedChangesModal'));
-            unsavedChangesModal.hide();
-            
-            // Close the document permissions modal
-            const documentPermissionsModal = bootstrap.Modal.getInstance(document.getElementById('documentPermissionsModal'));
-            documentPermissionsModal.hide();
-            
-            // Clear the pending event
-            window.pendingModalCloseEvent = null;
-        });
-    }
+    // Handle unsaved changes confirmation modal - moved to document_permissions_modal.html to avoid conflicts
 });
 </script>

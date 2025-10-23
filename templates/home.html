@@ -79,6 +79,46 @@
             .invites-list-table tbody tr { height: 72px; border-bottom: 1px solid var(--text-light-975); }
             .invites-list-table tbody td { padding: 12px 12px; vertical-align: middle; }
             .role-pill-badge { display:inline-flex; align-items:center; justify-content:center; background: var(--text-light-600); color: var(--text-950); border-radius:16px; height:22px; padding: 8px 16px !important; font-family: var(--font-family-primary); font-size: var(--text-xs-font-size); font-weight: 400; }
+            .action-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 1px solid var(--text-light-975);
+        background: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .action-btn:hover {
+        background: var(--secondary-50);
+        border-color: var(--secondary-200);
+    }
+
+    .accept-btn {
+        background: var(--primary-850);
+    }
+
+    .accept-btn:hover {
+        background: var(--primary-900);
+    }
+
+    .action-icon {
+        width: 16px;
+        height: 16px;
+    }
+
+    .delete-btn {
+        border-radius: 8px;
+        background: var(--error-25);
+    }
+
+    .delete-btn:hover {
+        background: #FEF3F2;
+        border-color: #FECDCA;
+    }        
         </style>
 
         <div class="table-responsive select-scroll" style="max-height: 400px; overflow-y: auto; width: 100%;">
@@ -118,14 +158,16 @@
                             <div class="d-flex gap-2">
                                 <form method="post" action="{% url 'accept_invitation' invitation.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-success" style="border: none; border-radius:99px; padding:6px 10px; background-color: var(--primary-850);">
-                                        <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="Accept Invitation" class="img-fluid">
-                                    </button>
+                                    <button type="submit" 
+                                                class="action-btn accept-btn" 
+                                                title="Accept Invitation">
+                                            <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="accept invitation" class="action-icon">
+                                        </button>
                                 </form>
                                 <form method="post" action="{% url 'reject_invitation' invitation.id %}">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn btn-sm btn-danger" style="border: none; border-radius:99px; padding:6px 10px; background-color: var(--error-25);">
-                                        <img src="{% static 'assets/images/new-icons/remove-circle.svg' %}" alt="Reject Invitation" class="img-fluid">
+                                    <button class="action-btn delete-btn " type="submit" title="Reject Invitation">
+                                            <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="reject invitation" class="action-icon">
                                     </button>
                                 </form>
                             </div>
