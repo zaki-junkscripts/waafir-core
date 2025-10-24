@@ -15,6 +15,7 @@ from ..utils.theme import ThemeColors
 from .onboarding import onboarding_step_three
 from core.utils.url_utils import get_invitation_url
 from urllib.parse import urlparse
+from core.utils.profile_utils import get_active_business_profile
 import pycountry
 
 # Set up logger
@@ -651,11 +652,28 @@ def profile_view(request):
     owner_profile = owner_user_bp.business_profile if owner_user_bp else None
     other_profiles = [user_bp.business_profile for user_bp in other_user_bps]
     
-    # Check if user has completed KYC
-    has_kyc = request.user.has_completed_kyc
+    # Get the active business profile from session
+    user_business_profile = get_active_business_profile(request)
     
-    # Check if KYC is required for THIS specific user
-    kyc_required = request.user.requires_kyc
+    # If no active profile, fallback to first profile
+    if not user_business_profile:
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    
+    # Check if user has completed KYC for the active business profile
+    has_kyc = (
+        user_business_profile and 
+        request.user.has_completed_kyc_for_business_profile(user_business_profile.business_profile)
+    ) if user_business_profile else False
+    
+    kyc_required = user_business_profile and user_business_profile.business_profile.requires_kyc if user_business_profile else True
+    
+    # Only show KYC banner if user is owner of the active business profile and KYC is required
+    show_kyc_banner = (
+        user_business_profile and
+        user_business_profile.role == 'owner' and
+        user_business_profile.business_profile.requires_kyc and
+        not has_kyc
+    )
     
     # Get dropdown options for business profile modal
     try:
@@ -689,7 +707,11 @@ def profile_view(request):
         'other_user_bps': other_user_bps,   # Other UserBusinessProfile objects for role access
         'has_kyc': has_kyc,
         'kyc_required': kyc_required,       # Global KYC requirement setting
-        'completion_percentage': request.user.profile_completion_percentage,
+        'show_kyc_banner': show_kyc_banner, # Whether to show KYC banner
+        'completion_percentage': (
+            request.user.get_profile_completion_percentage_for_business_profile(user_business_profile.business_profile)
+            if user_business_profile else 0
+        ),
         'business_stage_options': business_stage_options,
         'countries': countries
     }

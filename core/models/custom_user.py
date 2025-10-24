@@ -15,12 +15,6 @@ class CustomUser(AbstractUser):
         default=False,
         verbose_name="Onboarding completed"
     )
-    requires_kyc = models.BooleanField(
-        default=True,
-        verbose_name="Requires KYC",
-        help_text="Whether this user needs to complete KYC/AML verification. "
-                  "Set automatically based on global settings at user creation, but can be manually overridden."
-    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     profile_picture = models.ImageField(upload_to='profile_pictures/', null=True, blank=True)
@@ -49,7 +43,7 @@ class CustomUser(AbstractUser):
 
     @property
     def has_completed_kyc(self):
-        """Check if user has completed step 3 (KYC/AML)"""
+        """Check if user has completed KYC/AML for their active business profile"""
         if not self.pk:  # If instance hasn't been saved yet
             return False
         user_business_profile = self.user_business_profiles.select_related('business_profile').first()
@@ -57,20 +51,33 @@ class CustomUser(AbstractUser):
             return False
         return hasattr(user_business_profile.business_profile, 'kyc_aml_profiles') and user_business_profile.business_profile.kyc_aml_profiles.exists()
 
-    @property
-    def profile_completion_percentage(self):
-        """Calculate profile completion percentage based on user-specific KYC requirement"""
+    def requires_kyc_for_business_profile(self, business_profile):
+        """Check if KYC is required for a specific business profile"""
+        if not business_profile:
+            return False
+        return business_profile.requires_kyc
+
+    def has_completed_kyc_for_business_profile(self, business_profile):
+        """Check if user has completed KYC for a specific business profile"""
+        if not business_profile:
+            return False
+        return hasattr(business_profile, 'kyc_aml_profiles') and business_profile.kyc_aml_profiles.exists()
+
+    def get_profile_completion_percentage_for_business_profile(self, business_profile):
+        """Calculate profile completion percentage for a specific business profile"""
         completed_items = 0
         
-        # Check if KYC is required for THIS specific user
-        if self.requires_kyc:
+        # Check if KYC is required for this specific business profile
+        kyc_required = business_profile.requires_kyc if business_profile else True
+        
+        if kyc_required:
             # When KYC is required: Business profile (33%) + NDA (33%) + KYC (34%) = 100%
             total_items = 3
             if self.has_business_profile:
                 completed_items += 1
             if self.nda_signed:
                 completed_items += 1
-            if self.has_completed_kyc:
+            if self.has_completed_kyc_for_business_profile(business_profile):
                 completed_items += 1
         else:
             # When KYC is not required: Business profile (50%) + NDA (50%) = 100%
@@ -81,6 +88,15 @@ class CustomUser(AbstractUser):
                 completed_items += 1
             
         return int((completed_items / total_items) * 100)
+    
+    @property
+    def profile_completion_percentage(self):
+        """Calculate profile completion percentage based on first business profile (legacy)"""
+        # This is kept for backward compatibility
+        user_business_profile = self.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile:
+            return self.get_profile_completion_percentage_for_business_profile(user_business_profile.business_profile)
+        return 0
 
     def update_onboarding_status(self):
         """Update onboarding completion status"""
@@ -99,16 +115,10 @@ class CustomUser(AbstractUser):
         # Set username to email for compatibility
         self.username = self.email
 
-        # For new instances, set KYC requirement based on global settings at creation time
+        # For new instances, set onboarding status
         if not self.pk:
             self.is_onboarding_completed = False
-            # Import here to avoid circular imports
-            from core.utils.settings_helper import is_kyc_required
-            # Set requires_kyc based on current global setting
-            # This "freezes" the requirement for this user at creation time
-            self.requires_kyc = is_kyc_required()
-            return super().save(*args, **kwargs)
-        
+
         # Check if NDA was just signed (changed from False to True)
         if self.pk:
             try:
@@ -117,11 +127,11 @@ class CustomUser(AbstractUser):
                     self.nda_signed_date = timezone.now()
             except CustomUser.DoesNotExist:
                 pass
-        
+
         # Only update onboarding status if we're not already updating it
         update_fields = kwargs.get('update_fields', None)
         is_admin_save = getattr(self, '_admin_save', False)
-        
+
         if not is_admin_save and (update_fields is None or 'is_onboarding_completed' not in update_fields):
             # Only require business profile and NDA for onboarding completion
             self.is_onboarding_completed = bool(

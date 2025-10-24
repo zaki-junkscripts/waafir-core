@@ -126,6 +126,14 @@ class BusinessProfile(BaseModel):
 
     # Encrypted lender API key returned by external lender service
     lender_api_key_encrypted = models.TextField(null=True, blank=True)
+    
+    # KYC/AML requirement for this business profile
+    requires_kyc = models.BooleanField(
+        default=True,
+        verbose_name="Requires KYC",
+        help_text="Whether this business profile needs KYC/AML verification. "
+                  "Set automatically based on global settings at creation, but can be manually overridden."
+    )
 
     def is_investor(self):
         """Check if business profile is an investor type"""
@@ -137,6 +145,24 @@ class BusinessProfile(BaseModel):
 
     def __str__(self):
         return self.company_name
+    
+    def save(self, *args, **kwargs):
+        """
+        Override save to set requires_kyc based on global settings for new instances.
+        """
+        # For new instances, set KYC requirement based on global settings
+        if not self.pk:
+            try:
+                from core.utils.settings_helper import is_kyc_required
+                self.requires_kyc = is_kyc_required()
+            except Exception as e:
+                # If settings can't be loaded, default to True for safety
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.warning(f"Could not load global KYC settings, defaulting to True: {str(e)}")
+                self.requires_kyc = True
+        
+        super().save(*args, **kwargs)
 
     # Secure storage helpers for lender API key
     def set_lender_api_key(self, api_key: str) -> None:

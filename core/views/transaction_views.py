@@ -2767,8 +2767,8 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         context = super().get_context_data(**kwargs)
         transaction = self.object
         
-        # Check if KYC is required for the startup owner
-        kyc_required = transaction.startup.owner.requires_kyc
+        # Check if KYC is required for the startup business profile
+        kyc_required = transaction.startup.requires_kyc
         context['kyc_required'] = kyc_required
         
         # Check KYC completion status for startup owner

@@ -52,7 +52,6 @@ class CustomUserAdmin(UserAdmin):
         (None, {'fields': ('email', 'password')}),
         ('Personal info', {'fields': ('first_name', 'last_name')}),
         ('Onboarding', {'fields': ('is_onboarding_completed', 'nda_signed', 'two_factor_enabled')}),
-        ('Compliance', {'fields': ('requires_kyc',)}),
         ('Permissions', {'fields': ('is_active', 'is_superuser')}),
         ('Important dates', {'fields': ('last_login', 'date_joined', 'created_at', 'updated_at')}),
     )
@@ -133,6 +132,10 @@ class BusinessProfileAdmin(admin.ModelAdmin):
         }),
         ('Location', {
             'fields': ('address', 'countries_operated')
+        }),
+        ('Compliance', {
+            'fields': ('requires_kyc',),
+            'description': 'Configure KYC/AML verification requirements for this business profile.'
         }),
         ('Timestamps', {
             'fields': ('created_at', 'updated_at')
