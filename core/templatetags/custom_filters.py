@@ -63,3 +63,19 @@ def underscore_to_space(value):
     if not value:
         return ""
     return value.replace("_", " ").title()
+
+
+@register.filter
+def analytics_dashboard_enabled(business_profile):
+    """
+    Check if analytics dashboard is enabled for a business profile.
+    Uses the same logic as the helper function.
+    """
+    if not business_profile:
+        return False
+    
+    try:
+        from core.utils.settings_helper import is_analytics_dashboard_enabled
+        return is_analytics_dashboard_enabled(business_profile)
+    except Exception:
+        return False

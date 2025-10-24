@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email, URLValidator
 from ..utils.s3_utils import upload_file_to_s3, generate_presigned_upload_url, get_presigned_document_url
 from ..utils.file_validators import FileValidators
-from core.utils.settings_helper import is_kyc_required
+from core.utils.settings_helper import is_kyc_required, is_analytics_dashboard_enabled_globally
 import re
 import logging
 from django.db import transaction
@@ -171,7 +171,7 @@ def onboarding_step_one(request):
                 return render(request, 'onboarding/step_one.html', {'current_step': 1, 'errors': {'founded_date': 'Founded date cannot be in the future'}})
             
             # return redirect('onboarding_step_two')
-            # Create business profile with KYC requirement from global settings
+            # Create business profile with KYC requirement and analytics dashboard from global settings
             business_profile = BusinessProfile.objects.create(
                 owner=request.user,  # Only use owner, not user
                 company_name=company_name,
@@ -182,7 +182,8 @@ def onboarding_step_one(request):
                 team_size=team_size,
                 founded_date=founded_date,
                 user_profile_type=user_type,
-                requires_kyc=is_kyc_required()  # Set based on global settings
+                requires_kyc=is_kyc_required(),  # Set based on global settings
+                analytics_dashboard_enabled=is_analytics_dashboard_enabled_globally()  # Set based on global settings
             )
 
             # Create UserBusinessProfile for owner
@@ -305,7 +306,7 @@ def onboarding_step_two(request):
         else:
             # If KYC is not required for this business profile, complete onboarding and go to dashboard
             request.user.update_onboarding_status()
-            return redirect('home')
+            return redirect('dashboard')
     
     if request.method == 'POST':
         accept_nda = request.POST.get('accept_nda') == 'true'
@@ -329,7 +330,7 @@ def onboarding_step_two(request):
             else:
                 # If KYC is not required for this user, complete onboarding and go to dashboard
                 request.user.update_onboarding_status()
-                return redirect('home')
+                return redirect('dashboard')
         else:
             logger.warning(f"User {request.user.email} did not accept Terms of Use")
             messages.error(request, 'You must accept the Terms of Use to continue.')
@@ -757,7 +758,7 @@ def join_company_view(request):
                 if 'pending_company_join' in request.session:
                     del request.session['pending_company_join']
                 messages.info(request, f"You are already a member of {business_profile.company_name}")
-                return redirect('home')
+                return redirect('dashboard')
 
             # Mark NDA as signed for invited users
             request.user.nda_signed = True
@@ -796,7 +797,7 @@ def join_company_view(request):
                 del request.session['pending_company_join']
 
             messages.success(request, f'Welcome to {business_profile.company_name}! You now have access to shared documents.')
-            return redirect('home')
+            return redirect('dashboard')
 
     except Exception as e:
         logger.error(f"Error joining company: {str(e)}", exc_info=True)
@@ -844,7 +845,7 @@ def join_company_with_nda(request):
                 if 'pending_company_join' in request.session:
                     del request.session['pending_company_join']
                 messages.info(request, "You are already a member of this company")
-                return redirect('home')
+                return redirect('dashboard')
             else:
                 messages.error(request, "Invalid or expired invitation")
                 return redirect('company_choice')
@@ -871,7 +872,7 @@ def join_company_with_nda(request):
             if 'pending_company_join' in request.session:
                 del request.session['pending_company_join']
             messages.info(request, f"You are already a member of {business_profile.company_name}")
-            return redirect('home')
+            return redirect('dashboard')
 
         with transaction.atomic():
             # Mark NDA as signed
@@ -912,7 +913,7 @@ def join_company_with_nda(request):
                 del request.session['pending_company_join']
 
             messages.success(request, f"Successfully joined {business_profile.company_name}")
-            return redirect('home')
+            return redirect('dashboard')
 
     except Exception as e:
         logger.error(f"Error joining company: {str(e)}", exc_info=True)

@@ -201,7 +201,7 @@ def resend_otp(request):
         return redirect('login')
     
     if not request.user.two_factor_enabled:
-        return redirect('home')
+        return redirect('dashboard')
     
     try:
         otp = OTPCode.generate_otp(request.user)

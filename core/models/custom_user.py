@@ -167,7 +167,7 @@ class CustomUser(AbstractUser):
             'step_one': 'onboarding_step_one',
             'step_two': 'onboarding_step_two',
             'step_three': 'onboarding_step_three',  # Keep this for profile updates
-            'completed': 'home'
+            'completed': 'dashboard'
         }
         return step_urls.get(self.current_onboarding_step, 'onboarding_step_one')
 

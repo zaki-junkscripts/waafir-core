@@ -3507,7 +3507,7 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 transaction = self.get_object()
             except Exception as e:
                 logger.error(f"Error getting transaction: {str(e)}")
-                return redirect('home')
+                return redirect('dashboard')
             
             # Check if user has access to the transaction as an investor
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()

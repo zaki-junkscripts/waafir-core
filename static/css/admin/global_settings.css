@@ -41,17 +41,6 @@
 }
 
 /* Add visual emphasis to the KYC toggle */
-.model-globalsettings .field-kyc_required_for_new_users {
-    background: #fff;
-    padding: 15px;
-    border: 2px solid #e3e3e3;
-    border-radius: 6px;
-    transition: border-color 0.3s;
-}
-
-.model-globalsettings .field-kyc_required_for_new_users:hover {
-    border-color: #007bff;
-}
 
 /* Label styling */
 .model-globalsettings label {
