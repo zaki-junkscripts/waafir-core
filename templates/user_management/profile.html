@@ -145,13 +145,13 @@
                 </div>
             </div>
             
-            {% if kyc_required and not has_kyc %}
+            {% if show_kyc_banner %}
             <div class="profile-completion-card mb-3">
                 <div class="card-header">
                     <div class="card-header-left">
                         <h3>Complete Your Profile</h3>
                         <div class="progress-info">
-                            <span class="progress-text">Currently your profile is {{ profile_completion_percentage }}% complete. Please do remaining to get it
+                            <span class="progress-text">Currently your profile is {{ completion_percentage }}% complete. Please do remaining to get it
                                 100%.</span>
                             </div>
                         </div>
@@ -162,9 +162,9 @@
                     <div class="progress-section">
                         <div class="progress-bar-container">
                             <div class="progress-bar">
-                                <div class="progress-fill" style="width: {{ profile_completion_percentage }}%"></div>
+                                <div class="progress-fill" style="width: {{ completion_percentage }}%"></div>
                             </div>
-                            <div class="progress-fill-text">{{ profile_completion_percentage }}%</div>
+                            <div class="progress-fill-text">{{ completion_percentage }}%</div>
                         </div>
                         <div class="progress-note">
                             <span>Complete your KYC/AML information to unlock full platform functionality.</span>

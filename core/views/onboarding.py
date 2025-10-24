@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email, URLValidator
 from ..utils.s3_utils import upload_file_to_s3, generate_presigned_upload_url, get_presigned_document_url
 from ..utils.file_validators import FileValidators
+from core.utils.settings_helper import is_kyc_required
 import re
 import logging
 from django.db import transaction
@@ -170,7 +171,7 @@ def onboarding_step_one(request):
                 return render(request, 'onboarding/step_one.html', {'current_step': 1, 'errors': {'founded_date': 'Founded date cannot be in the future'}})
             
             # return redirect('onboarding_step_two')
-            # Create business profile
+            # Create business profile with KYC requirement from global settings
             business_profile = BusinessProfile.objects.create(
                 owner=request.user,  # Only use owner, not user
                 company_name=company_name,
@@ -180,7 +181,8 @@ def onboarding_step_one(request):
                 countries_operated=countries_operated,
                 team_size=team_size,
                 founded_date=founded_date,
-                user_profile_type=user_type
+                user_profile_type=user_type,
+                requires_kyc=is_kyc_required()  # Set based on global settings
             )
 
             # Create UserBusinessProfile for owner
@@ -267,6 +269,9 @@ def onboarding_step_one(request):
         (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
     ]
 
+    # Get global KYC setting for template
+    kyc_required_globally = is_kyc_required()
+    
     context = {
         'valid_types': {
             'investor': BusinessProfile.UserProfileType.INVESTOR.value,
@@ -276,7 +281,8 @@ def onboarding_step_one(request):
         'debug': True,  # Enable debug mode
         'current_step': 1,
         'business_stage_options': business_stage_options,
-        'profile_type_options': profile_type_options
+        'profile_type_options': profile_type_options,
+        'kyc_required_globally': kyc_required_globally
     }
     return render(request, 'onboarding/step_one.html', context)
 
@@ -291,12 +297,13 @@ def onboarding_step_two(request):
             request.session['pending_company_join'] = False  # Clear the pending flag
             return redirect('join_company')
         
-        # Check if KYC is required for THIS specific user
-        if request.user.requires_kyc:
-            # For users who require KYC, continue to KYC/AML
+        # Check if KYC is required for the user's business profile
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile and user_business_profile.business_profile.requires_kyc:
+            # For business profiles that require KYC, continue to KYC/AML
             return redirect('onboarding_step_three')
         else:
-            # If KYC is not required for this user, complete onboarding and go to dashboard
+            # If KYC is not required for this business profile, complete onboarding and go to dashboard
             request.user.update_onboarding_status()
             return redirect('home')
     
@@ -314,7 +321,9 @@ def onboarding_step_two(request):
                 return redirect('join_company')
             
             # Check if KYC is required for THIS specific user
-            if request.user.requires_kyc:
+            # Check if KYC is required for the user's business profile
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if user_business_profile and user_business_profile.business_profile.requires_kyc:
                 # For users who require KYC, continue to KYC/AML
                 return redirect('onboarding_step_three')
             else:
@@ -334,7 +343,14 @@ def onboarding_step_two(request):
     elif request.session.get('invitation_info'):
         company_name = request.session['invitation_info'].get('company_name')
     
-    return render(request, 'onboarding/step_two.html', {'company_name': company_name, 'current_step': 2})
+    # Get global KYC setting for template consistency
+    kyc_required_globally = is_kyc_required()
+    
+    return render(request, 'onboarding/step_two.html', {
+        'company_name': company_name, 
+        'current_step': 2,
+        'kyc_required_globally': kyc_required_globally
+    })
 
 @login_required(login_url='login')
 def onboarding_step_three(request):
@@ -343,11 +359,15 @@ def onboarding_step_three(request):
     if not request.user.has_business_profile or not request.user.nda_signed:
         return redirect(request.user.current_onboarding_url)
     
+    # Get global KYC setting for template consistency
+    kyc_required_globally = is_kyc_required()
+    
     # Initialize context with empty form data
     context = {
         'form_data': {},
         'errors': {},
         'current_step': 3,
+        'kyc_required_globally': kyc_required_globally
     }
 
     # Provide countries list for styled dropdown

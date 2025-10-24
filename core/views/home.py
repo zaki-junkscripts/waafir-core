@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Q
+from core.utils.profile_utils import get_active_business_profile
 import pycountry
 import logging
 
@@ -82,7 +83,7 @@ def dashboard_view(request):
     }
     
     return render(request, 'home.html', context)
-    
+
 @login_required(login_url='login')
 def business_dashboard_view(request, profile_id):
     """
@@ -106,7 +107,7 @@ def business_dashboard_view(request, profile_id):
         print(f"Error in business_dashboard_view: {str(e)}")
         messages.error(request, "There was an error accessing the business dashboard. Please try again.")
         return redirect('home')
-    
+
 @login_required(login_url='login')
 def actual_dashboard_view(request):
     """
@@ -213,19 +214,36 @@ def actual_dashboard_view(request):
         except EmptyPage:
             users = paginator.page(paginator.num_pages)
 
-        # Profile completion data
-        profile_completion_percentage = request.user.profile_completion_percentage
+        # Get the active business profile from session
+        user_business_profile = get_active_business_profile(request)
+        # If no active profile, fallback to first profile
+        if not user_business_profile:
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
         
-        # Check if KYC is required for THIS specific user
-        kyc_required = request.user.requires_kyc
-        
-        # Only show profile completion banner if KYC is required for this user
-        show_profile_completion = (
-            kyc_required and
-            not request.user.has_completed_kyc and 
-            user_business_profile.role == 'owner'
+        # Profile completion data for the active business profile
+        profile_completion_percentage = (
+            request.user.get_profile_completion_percentage_for_business_profile(user_business_profile.business_profile)
+            if user_business_profile else 0
         )
-
+        
+        kyc_required = user_business_profile and user_business_profile.business_profile.requires_kyc if user_business_profile else True
+        print(f"KYC required: {kyc_required}")
+        # Only show profile completion banner if:
+        # 1. User is the owner of the active business profile
+        # 2. KYC is required for that business profile
+        # 3. User hasn't completed KYC for the active business profile yet
+        has_completed_kyc_for_active_profile = (
+            user_business_profile and 
+            request.user.has_completed_kyc_for_business_profile(user_business_profile.business_profile)
+        ) if user_business_profile else False
+        
+        show_profile_completion = (
+            user_business_profile and
+            user_business_profile.role == 'owner' and
+            user_business_profile.business_profile.requires_kyc and
+            not has_completed_kyc_for_active_profile
+        )
+        
         # Import chart data functions from dashboard_utils
         from .dashboard_utils import get_chart_data, get_storage_data
         
@@ -461,4 +479,3 @@ def get_invitation_notifications(request):
             'pending_invitations_count': 0,
             'error': 'Could not retrieve notification counts'
         }, status=500)
-
