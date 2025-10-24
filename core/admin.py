@@ -135,7 +135,11 @@ class BusinessProfileAdmin(admin.ModelAdmin):
         }),
         ('Compliance', {
             'fields': ('requires_kyc',),
-            'description': 'Configure KYC/AML verification requirements for this business profile.'
+            'description': 'Configure KYC/AML verification requirements for this Organization.'
+        }),
+        ('Analytics Dashboard Access', {
+            'fields': ('analytics_dashboard_enabled',),
+            'description': 'Override analytics dashboard access for this Organization.'
         }),
         ('Timestamps', {
             'fields': ('created_at', 'updated_at')
@@ -486,6 +490,10 @@ class GlobalSettingsAdmin(admin.ModelAdmin):
         ('Compliance Settings', {
             'fields': ('kyc_required_for_new_users',),
             'description': 'Configure compliance and regulatory requirements for new users.'
+        }),
+        ('Analytics Dashboard Settings', {
+            'fields': ('analytics_dashboard_enabled',),
+            'description': 'Configure analytics dashboard access for new users.'
         }),
         ('System Information', {
             'fields': ('created_at', 'updated_at'),

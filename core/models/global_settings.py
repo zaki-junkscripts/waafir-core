@@ -16,6 +16,14 @@ class GlobalSettings(BaseModel):
                   "When disabled, KYC step is completely hidden and users can operate without KYC verification."
     )
     
+    # Analytics Dashboard Settings
+    analytics_dashboard_enabled = models.BooleanField(
+        default=True,
+        verbose_name="Enable Analytics Dashboard by Default",
+        help_text="When enabled, new customers will have analytics dashboard access by default. "
+                  "When disabled, analytics dashboards are hidden unless explicitly enabled per customer."
+    )
+    
     # Future settings can be added here
     # maintenance_mode = models.BooleanField(default=False, help_text="Enable maintenance mode")
     # email_notifications_enabled = models.BooleanField(default=True, help_text="Enable email notifications")

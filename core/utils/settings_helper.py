@@ -38,6 +38,42 @@ def is_kyc_required():
         return True
 
 
+def is_analytics_dashboard_enabled_globally():
+    """
+    Check if analytics dashboard is enabled globally for new users.
+    This is the global default setting.
+    
+    Returns:
+        bool: True if analytics dashboard is enabled globally, False otherwise
+    """
+    try:
+        settings = get_global_settings()
+        return settings.analytics_dashboard_enabled
+    except Exception as e:
+        logger.error(f"Error checking global analytics dashboard setting: {str(e)}")
+        # Default to True (enabled) for safety in case of errors
+        return True
+
+
+def is_analytics_dashboard_enabled(business_profile):
+    """
+    Check if analytics dashboard is enabled for a specific business profile.
+    Since we now use direct boolean values, just return the field value.
+    
+    Args:
+        business_profile: BusinessProfile instance to check
+        
+    Returns:
+        bool: True if analytics dashboard is enabled, False otherwise
+    """
+    try:
+        return business_profile.analytics_dashboard_enabled
+    except Exception as e:
+        logger.error(f"Error checking analytics dashboard access for business profile {business_profile.id}: {str(e)}")
+        # Default to True (enabled) for safety in case of errors
+        return True
+
+
 def refresh_global_settings_cache():
     """
     Force refresh the global settings cache.
