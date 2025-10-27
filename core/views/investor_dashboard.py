@@ -94,7 +94,11 @@ class InvestorStartupDashboardView(LoginRequiredMixin, ListView):
             invitation_accepted=True
         ).values_list('transaction__startup_id', flat=True).distinct()
         
-        return BusinessProfile.objects.filter(id__in=startup_ids)
+        # Filter startups to only include those with analytics dashboard enabled
+        return BusinessProfile.objects.filter(
+            id__in=startup_ids,
+            analytics_dashboard_enabled=True
+        )
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -102,15 +106,6 @@ class InvestorStartupDashboardView(LoginRequiredMixin, ListView):
         context['menu_active'] = 'investor_startups'
         return context
 
-    def get(self, request, *args, **kwargs):
-        """Temporary behavior: redirect Analytics to the first accessible startup's graphs page.
-        If none available, fall back to the list view.
-        """
-        queryset = self.get_queryset()
-        first_startup = queryset.first()
-        if first_startup:
-            return redirect('investor-startup-performance', pk=first_startup.id)
-        return super().get(request, *args, **kwargs)
 
 class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
     """Detailed performance dashboard for a specific startup"""

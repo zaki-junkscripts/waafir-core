@@ -49,7 +49,13 @@ JAZZMIN_SETTINGS = {
     # Hide these apps when generating side menu e.g (auth)
     "hide_apps": [],
     # Hide these models when generating side menu (e.g auth.user)
-    "hide_models": ["auth.group", "audit.logentrymaskedemail"],  # Hide the groups model
+    "hide_models": [
+        "auth.group", 
+        "audit.logentrymaskedemail",
+        "social_django.usersocialauth",  # Hide Associations
+        "social_django.nonce",          # Hide Nonces
+        "social_django.association",         # Hide Partial (if exists)
+    ],
    # List of apps (and optionally models) to base side menu ordering off of
     "order_with_respect_to": ["core", "auditlog"],
 

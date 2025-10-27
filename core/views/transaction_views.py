@@ -1341,11 +1341,11 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         transaction = self.get_object()
         
         # Check if startup owner has completed KYC
-        if not transaction.startup.owner.has_completed_kyc:
-            return Response({
-                'error': 'KYC verification must be completed before inviting investors.',
-                'message': 'You need to complete KYC/AML verification before inviting investors to this transaction.'
-            }, status=400)
+        # if not transaction.startup.owner.has_completed_kyc:
+        #     return Response({
+        #         'error': 'KYC verification must be completed before inviting investors.',
+        #         'message': 'You need to complete KYC/AML verification before inviting investors to this transaction.'
+        #     }, status=400)
         
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
