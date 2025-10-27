@@ -186,7 +186,7 @@
                                            placeholder="0.00">
                                 </div>
                             </div>
-                            {% include 'components/form/date-input.html' with col_classes="col-md-6" label="Commitment Date" id="commitmentDate" name="date" placeholder="Select commitment date" required=True %}
+                            {% include 'components/form/date-input.html' with col_classes="col-md-6" label="Commitment Date" id="commitmentDate" name="date" placeholder="Select commitment date" required=True format="yyyy-mm-dd" %}
                             {% include 'components/form/textarea-input.html' with col_classes="col-12" label="Notes (Optional)" id="commitmentNotes" name="notes" placeholder="Add any additional notes or context about your commitment..." rows=3 %}
                         </div>
                     </div>

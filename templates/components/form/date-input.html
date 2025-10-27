@@ -11,13 +11,14 @@ Props:
 - value: initial value (format: YYYY-MM-DD)
 - min_date: minimum selectable date (format: YYYY-MM-DD)
 - max_date: maximum selectable date (format: YYYY-MM-DD)
+- format: output format - 'yyyy-mm-dd' (default) or 'dd/mm/yyyy'
 {% endcomment %}
 {% load static %}
 
 <div class="{{ col_classes|default:'col-md-6' }}">
   <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
   <div class="position-relative">
-    <input type="text" class="form-control text-s font-weight-regular form-control input-border input-border-padding pe-5" style="background-color: var(--white-100);" name="{{ name }}" id="{{ id }}" {% if required %}required{% endif %} readonly {% if placeholder %}placeholder="{{ placeholder }}"{% endif %} {% if value %}value="{{ value }}"{% endif %} {% if min_date %}data-min-date="{{ min_date }}"{% endif %} {% if max_date %}data-max-date="{{ max_date }}"{% endif %}>
+    <input type="text" class="form-control text-s font-weight-regular form-control input-border input-border-padding pe-5" style="background-color: var(--white-100);" name="{{ name }}" id="{{ id }}" {% if required %}required{% endif %} readonly {% if placeholder %}placeholder="{{ placeholder }}"{% endif %} {% if value %}value="{{ value }}"{% endif %} {% if min_date %}data-min-date="{{ min_date }}"{% endif %} {% if max_date %}data-max-date="{{ max_date }}"{% endif %} {% if format %}data-format="{{ format }}"{% endif %}>
     <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
       <img src="{% static 'assets/images/new-icons/calendar-icon.svg' %}" alt="Calendar" width="24" height="24">
     </span>
@@ -204,6 +205,19 @@ document.addEventListener('DOMContentLoaded', function() {
     
     function pad2(n) { return String(n).padStart(2, '0'); }
     function formatDDMMYYYY(d) { return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`; }
+    function formatYYYYMMDD(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+    
+    // Get the format from data attribute, default to 'dd/mm/yyyy' for backward compatibility
+    const outputFormat = dateInput.dataset.format || 'dd/mm/yyyy';
+    
+    function formatDate(date) {
+        if (!date) return '';
+        if (outputFormat === 'yyyy-mm-dd') {
+            return formatYYYYMMDD(date);
+        } else {
+            return formatDDMMYYYY(date);
+        }
+    }
     function parseInputValue(val) {
         if (!val) return null;
         const v = String(val).trim();
@@ -237,6 +251,8 @@ document.addEventListener('DOMContentLoaded', function() {
             selectedDate = parsedDate;
             displayMonth = parsedDate.getMonth();
             displayYear = parsedDate.getFullYear();
+            // Ensure the input value is in the correct format
+            dateInput.value = formatDate(parsedDate);
         }
     }
     
@@ -342,9 +358,8 @@ document.addEventListener('DOMContentLoaded', function() {
     
     function selectDate(day) {
         selectedDate = new Date(displayYear, displayMonth, day);
-        // Display in dd/mm/yyyy to match other fields and avoid timezone issues
-        const formattedDate = formatDDMMYYYY(selectedDate);
-        dateInput.value = formattedDate;
+        // Format according to the specified format
+        dateInput.value = formatDate(selectedDate);
         updateDateGrid();
         datePicker.style.display = 'none';
         
@@ -410,8 +425,8 @@ document.addEventListener('DOMContentLoaded', function() {
         selectedDate = new Date();
         displayMonth = selectedDate.getMonth();
         displayYear = selectedDate.getFullYear();
-        // Display in dd/mm/yyyy to match other fields and avoid timezone issues
-        dateInput.value = formatDDMMYYYY(selectedDate);
+        // Format according to the specified format
+        dateInput.value = formatDate(selectedDate);
         updateDateGrid();
         datePicker.style.display = 'none';
         dateInput.dispatchEvent(new Event('change'));
