@@ -123,28 +123,40 @@ class BusinessProfileAdmin(admin.ModelAdmin):
     inlines = [UserBusinessProfileInline]
     list_per_page = ITEMS_PER_PAGE
     
-    fieldsets = (
-        ('Organization Information', {
-            'fields': ('company_name', 'business_segment', 'user_profile_type', 'owner')
-        }),
-        ('Business Details', {
-            'fields': ('website', 'team_size', 'founded_date')
-        }),
-        ('Location', {
-            'fields': ('address', 'countries_operated')
-        }),
-        ('Compliance', {
-            'fields': ('requires_kyc',),
-            'description': 'Configure KYC/AML verification requirements for this Organization.'
-        }),
-        ('Analytics Dashboard Access', {
-            'fields': ('analytics_dashboard_enabled',),
-            'description': 'Override analytics dashboard access for this Organization.'
-        }),
-        ('Timestamps', {
+    def get_fieldsets(self, request, obj=None):
+        """
+        Dynamically show analytics dashboard field only for startups.
+        """
+        base_fieldsets = (
+            ('Organization Information', {
+                'fields': ('company_name', 'business_segment', 'user_profile_type', 'owner')
+            }),
+            ('Business Details', {
+                'fields': ('website', 'team_size', 'founded_date')
+            }),
+            ('Location', {
+                'fields': ('address', 'countries_operated')
+            }),
+            ('Compliance', {
+                'fields': ('requires_kyc',),
+                'description': 'Configure KYC/AML verification requirements for this Organization.'
+            }),
+        )
+        
+        # Only show analytics dashboard field for startups
+        if obj and obj.user_profile_type == BusinessProfile.UserProfileType.STARTUP.value:
+            analytics_fieldset = ('Analytics Dashboard Access', {
+                'fields': ('analytics_dashboard_enabled',),
+                'description': 'Override analytics dashboard access for this Startup.'
+            })
+            base_fieldsets += (analytics_fieldset,)
+        
+        # Add timestamps fieldset
+        timestamps_fieldset = ('Timestamps', {
             'fields': ('created_at', 'updated_at')
-        }),
-    )
+        })
+        
+        return base_fieldsets + (timestamps_fieldset,)
     
     # Enable autocomplete for the owner field
     autocomplete_fields = ['owner']

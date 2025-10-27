@@ -40,16 +40,13 @@
                 </a>
             </li>
             
-            <!-- Analytics Dashboard - Only for investors with dashboard access -->
-            {% load custom_filters %}
-            {% if active_business_profile.business_profile|analytics_dashboard_enabled %}
+            <!-- Analytics Dashboard - Always show for investors -->
             <li class="nav-item{% if request.resolver_match.url_name == 'investor-startups' or '/investor/startups/' in request.path %} active{% endif %}">
                 <a href="{% url 'investor-startups' %}" class="nav-link preload-on-click" data-tooltip="Analytics">
                     <img src="{% static 'assets/images/new-icons/chart-pie.svg' %}" alt="Analytics" class="nav-icon">
                     <span class="nav-text">Analytics</span>
                 </a>
             </li>
-            {% endif %}
             {% endif %}
             
             <!-- Data Room - Only for non-investors -->
