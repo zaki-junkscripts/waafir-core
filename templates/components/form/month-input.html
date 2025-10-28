@@ -1,0 +1,25 @@
+{% comment %}
+Reusable month input (Founded Date) compatible with existing custom month picker JS
+Props:
+- col_classes: Bootstrap column classes for wrapper (default: col-md-6)
+- label: Field label
+- id: Input id (used by JS: founded_date)
+- name: Input name
+- placeholder: Placeholder text
+- required: truthy to add required attribute
+- help_text: optional error/help text below input
+{% endcomment %}
+{% load static %}
+
+<div class="{{ col_classes|default:'col-md-6' }}">
+  <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
+  <div class="position-relative">
+    <input type="text" class="form-control text-s font-weight-regular form-control input-border input-border-padding pe-5" style="background-color: var(--white-100);" name="{{ name }}" id="{{ id }}" {% if required %}required{% endif %} readonly {% if placeholder %}placeholder="{{ placeholder }}"{% endif %} {% if value %}value="{{ value }}"{% endif %}>
+    <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
+      <img src="{% static 'assets/images/new-icons/calendar-icon.svg' %}" alt="Calendar" width="24" height="24">
+    </span>
+  </div>
+  {% if help_text %}
+  <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>
+  {% endif %}
+</div>

@@ -1,0 +1,56 @@
+/* Global Settings Admin Styling */
+
+.model-globalsettings .form-row {
+    padding: 15px 0;
+}
+
+.model-globalsettings .help {
+    font-size: 13px;
+    color: #666;
+    margin-top: 5px;
+    line-height: 1.5;
+}
+
+.model-globalsettings fieldset.module {
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.model-globalsettings fieldset h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 15px;
+    color: #333;
+}
+
+.model-globalsettings .description {
+    background: #f8f9fa;
+    padding: 12px;
+    border-left: 4px solid #007bff;
+    margin-bottom: 15px;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+/* Checkbox styling for better visibility */
+.model-globalsettings input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+}
+
+/* Add visual emphasis to the KYC toggle */
+
+/* Label styling */
+.model-globalsettings label {
+    font-weight: 600;
+    color: #333;
+    font-size: 14px;
+}
+
+/* Collapsed section styling */
+.model-globalsettings .collapse {
+    margin-top: 20px;
+}
+

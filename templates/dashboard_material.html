@@ -1,0 +1,1684 @@
+{% extends 'base_material.html' %}
+{% load static %}
+
+{% block title %}Dashboard - WAAFIR{% endblock %}
+
+{% block content %}
+<!-- CSRF Token for AJAX requests -->
+{% csrf_token %}
+<div class="dashboard-page-content">
+    <!-- Welcome Section -->
+    <div class="welcome-section">
+        <h1>Welcome, {{ request.user.get_full_name|default:request.user.username }}</h1>
+        <p>Here's an overview of your dataroom, where you can track storage usage, review executed NDAs, and manage
+            users.</p>
+    </div>
+
+    <!-- Profile Completion Card -->
+    {% if show_profile_completion %}
+    <div class="profile-completion-card">
+        <div class="card-header">
+            <div class="card-header-left">
+                <h3>Complete Your Profile</h3>
+                <div class="progress-info">
+                    <span class="progress-text">Currently your profile is {{ profile_completion_percentage }}% complete. Please do remaining to get it
+                        100%.</span>
+                </div>
+            </div>
+            <div class="card-header-right">
+                <button type="button" class="profile-completion-btn" data-bs-toggle="modal" data-bs-target="#kycAmlModal">Complete KYC</button>
+            </div>
+        </div>
+        <div class="progress-section">
+            <div class="progress-bar-container">
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: {{ profile_completion_percentage }}%"></div>
+                </div>
+                <div class="progress-fill-text">{{ profile_completion_percentage }}%</div>
+            </div>
+            <div class="progress-note">
+                <span>Complete your KYC/AML information to unlock full platform functionality.</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}   
+
+    {% if pending_invitations %}
+    <div class="profile-completion-card" style="margin-top:16px;">
+        <div class="card-header">
+            <div class="card-header-left">
+                <h3>Pending Invitations</h3>
+                <div class="progress-info">
+                    <span class="progress-text">You have {{ pending_invitations|length }} pending {{ pending_invitations|length|pluralize:'invitation,invitations' }}.</span>
+                </div>
+            </div>
+        </div>
+
+        <style>
+            /* Scoped styling aligned with users_table.html */
+            .invites-list-table { border-collapse: separate; border-spacing: 0; width: 100%; }
+            .invites-list-table thead th {
+                background: var(--text-light-400);
+                color: var(--text-950);
+                font-weight: 600;
+                font-family: var(--font-family-primary);
+                padding: 10px 12px;
+                border: 0 !important;
+                position: sticky; top: 0; z-index: 5;
+            }
+            .invites-list-table thead th:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+            .invites-list-table thead th:last-child { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+            .invites-list-table tbody tr { height: 72px; border-bottom: 1px solid var(--text-light-975); }
+            .invites-list-table tbody td { padding: 12px 12px; vertical-align: middle; }
+            .role-pill-badge { display:inline-flex; align-items:center; justify-content:center; background: var(--text-light-600); color: var(--text-950); border-radius:16px; height:22px; padding: 8px 16px !important; font-family: var(--font-family-primary); font-size: var(--text-xs-font-size); font-weight: 400; }
+        </style>
+
+        <div class="table-responsive select-scroll" style="max-height: 400px; overflow-y: auto; width: 100%;">
+            <table class="table users-table table-hover mb-0 invites-list-table w-100" style="width:100% !important;">
+                <thead>
+                    <tr>
+                        <th style="width: 30%;"><span class="text-s font-weight-semibold text-secondary-950">Organization</span></th>
+                        <th style="width: 20%;"><span class="text-s font-weight-semibold text-secondary-950">Invited By</span></th>
+                        <th style="width: 15%;"><span class="text-s font-weight-semibold text-secondary-950">Role</span></th>
+                        <th style="width: 15%;"><span class="text-s font-weight-semibold text-secondary-950">Date</span></th>
+                        <th style="width: 20%;"><span class="text-s font-weight-semibold text-secondary-950">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for invitation in pending_invitations %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <div class="me-3 d-flex align-items-center justify-content-center" style="width:36px;height:36px;min-width:36px; background-color: var(--secondary-500); border-radius: 12px;">
+                                    <img src="{% static 'assets/images/new-icons/fluent_building-filled.svg' %}" alt="org" width="20" height="20" style="display:block;"/>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <span class="text-s font-weight-semibold text-secondary-950">{{ invitation.business_profile.company_name }}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="text-s text-secondary-500">{{ invitation.invited_by.get_full_name }}</span>
+                        </td>
+                        <td>
+                            <span class="role-pill-badge" style="{% if invitation.role_display|lower == 'editor' %}background-color: var(--secondary-50); color: var(--secondary-800);{% elif invitation.role_display|lower == 'viewer' %}background-color: var(--violet-50); color: var(--violet-800);{% endif %}">{{ invitation.role_display }}</span>
+                        </td>
+                        <td>
+                            <span class="text-s text-secondary-500">{{ invitation.created_at|date:"M d, Y" }}</span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2">
+                                <form method="post" action="{% url 'accept_invitation' invitation.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" 
+                                                class="action-btn accept-btn" 
+                                                title="Accept Invitation">
+                                            <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="accept invitation" class="action-icon">
+                                        </button>
+                                </form>
+                                <form method="post" action="{% url 'reject_invitation' invitation.id %}">
+                                    {% csrf_token %}
+                                    <button class="action-btn delete-btn " type="submit" title="Reject Invitation">
+                                            <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="reject invitation" class="action-icon">
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <!-- Storage Size Card (using reusable chart card component) -->
+        {% include 'components/charts-card.html' with card_title="Storage Size" card_value=storage_data.total_storage|default:"0 MB" chart_id="storage-chart" update_date=storage_data.current_date|default:"N/A" icon_name="storage" %}
+
+        <!-- Users Card (using reusable chart card component) -->
+        {% include 'components/charts-card.html' with card_title="Users" card_value=chart_data.users_data.total|default:"0" chart_id="users-chart" update_date=chart_data.current_date|default:"N/A" icon_name="user-fill" %}
+
+        <!-- Signed NDAs Card (using reusable chart card component) -->
+        {% include 'components/charts-card.html' with card_title="Signed NDAs" card_value=chart_data.ndas_data.total|default:"0" chart_id="ndas-chart" update_date=chart_data.current_date|default:"N/A" icon_name="shield" %}
+    </div>
+
+    <!-- Users Management Section -->
+    <div class="users-section">
+        <div class="section-header">
+            <div class="section-title">
+                <div class="section-title-icon">
+                    <img src="{% static 'assets/images/new-icons/user-fill.svg' %}" alt="{{ icon_name }}" class="chart-icon">
+                </div>
+                <h3 class="section-title-text">Users</h3>
+            </div>
+            <div class="section-controls d-flex align-items-center justify-content-between">
+                <div class="filter-form d-flex align-items-center gap-3">
+                    {% include 'components/form/select-input.html' with id="statusFilter" name="statusFilter" placeholder="Select Status" options=status_options value=status_filter show_label=False fixed_value="Status: " col_classes="col-auto"%}
+                    {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search users" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" value=search_query col_classes="col-auto"%}
+                </div>
+                {% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+                <button class="btn-primary" onclick="window.location.href='/users/'">Manage Users</button>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="users-content">
+            <!-- Loading Spinner -->
+            <div id="usersLoadingSpinner" class="loading-spinner-container" style="display: none; min-height: 200px;">
+                {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center' %}
+            </div>
+            
+            {% if users %}
+                <!-- Users Table -->
+                <div class="users-table-container" id="usersTableContainer">
+                    <table class="users-table">
+                        <thead>
+                            <tr class="table-header-row">
+                                <th class="table-header">Name & Email</th>
+                                <th class="table-header">Role</th>
+                                <th class="table-header">Status</th>
+                                <th class="table-header">NDA Status</th>
+                                <th class="table-header">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user_profile in users %}
+                            <tr class="table-row">
+                                <td class="table-cell name-email-cell">
+                                    <div class="user-info-column">
+                                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--primary-25);">
+                                            <img src="{% static 'assets/images/new-icons/user.svg' %}" alt="{{ user_profile.user.get_full_name }}" class="avatar-img">
+                                        </div>
+                                        <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                            <div class="user-name" style="color: var(--text-950);">{{ user_profile.user.get_full_name }}</div>
+                                            <div class="user-email" style="color: var(--text-500);">{{ user_profile.user.email }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="role-badge role-{{ user_profile.role|lower }}">
+                                        {{ user_profile.get_role_display }}
+                                    </span>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="status-badge status-{{ user_profile.user.is_active|yesno:'active,inactive' }}">
+                                        {{ user_profile.user.is_active|yesno:'Active,Inactive' }}
+                                    </span>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="nda-status-badge nda-{{ user_profile.user.nda_status|lower }}">
+                                        {{ user_profile.user.nda_signed|yesno:'Signed,Not Signed' }}
+                                    </span>
+                                </td>
+                                <td class="table-cell actions-cell">
+                                    <div class="action-buttons">
+                                        {% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+                                        <button class="action-btn delete-btn deactivate-user" 
+                                                title="Deactivate User"
+                                                data-user-id="{{ user_profile.user.id }}" 
+                                                data-user-name="{{ user_profile.user.get_full_name }}">
+                                            <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="deactivate" class="action-icon">
+                                        </button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Component -->
+                {% if pagination %}
+                {% include 'components/pagination.html' with pagination=pagination pagination_id='usersPagination' load_function='loadUsers' %}
+                {% endif %}
+            {% else %}
+                <!-- Empty State -->
+                <div class="empty-state" id="emptyState">
+                    <div class="empty-icon">
+                        <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="no user" class="empty-icon-img">
+                    </div>
+                    <div class="empty-state-content">
+                        <h4 class="font-weight-bold">No User Found</h4>
+                        <p class="font-weight-regular">You didn't listed any user yet.</p>
+                    </div>
+                    {% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
+                    <button class="btn-primary invite-btn" onclick="openInviteUserModal()">
+                        <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="invite-btn-icon">
+                        Invite User
+                    </button>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Include Invite User Modal -->
+{% include 'components/modals/invite-user.html' %}
+
+<!-- Include Deactivate User Modal -->
+{% include 'components/modals/deactivate-user-modal.html' %}
+
+<!-- Include KYC AML Modal -->
+{% include 'components/modals/kyc-aml-modal.html' %}
+{% endblock %}
+
+{% block extra_head %}
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<!-- Plotly.js for charts -->
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<!-- Chart Card Component JavaScript -->
+<script src="{% static 'js/chart-card-component.js' %}"></script>
+<!-- Pagination Utilities -->
+<script src="{% static 'js/pagination-utils.js' %}"></script>
+<style>
+    /* Include Select2 CSS directly in the page to ensure it's loaded */
+    @import url("https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css");
+    @import url("https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css");
+    @import url("https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css");
+    @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css");
+    @import url("https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css");
+</style>
+<link rel="stylesheet" href="{% static 'css/select2-custom.css' %}" type="text/css">
+<style>
+    /* Dashboard Specific Styles */
+    * {
+        box-sizing: border-box;
+    }
+
+    .profile-completion-card {
+        display: flex;
+        padding: 16px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+        align-self: stretch;
+        border-radius: 12px;
+        border: 1px solid var(--secondary-800);
+        background: var(--secondary-25);
+    }
+
+    .card-header {
+        display: flex;
+        gap: 5px;
+        width: 100%;
+        justify-content: space-between;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--text-light-975);
+    }
+
+    .card-header-left {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .card-header-right {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .card-header h3 {
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-xs-font-size);
+        font-style: normal;
+        font-weight: 600;
+        line-height: var(--headline-xs-line-height);
+        --override-font-weight: 600;
+    }
+
+    .table-header-row {
+        display: flex;
+        height: 40px;
+        align-items: center;
+        align-self: stretch;
+        background: var(--text-light-400);
+        border-radius: 8px;
+    }
+
+    .profile-completion-btn {
+        width: 152px;
+        height: 54px;
+        flex-shrink: 0;
+        border-radius: 12px;
+        background: var(--secondary-600);
+        border: none;
+        cursor: pointer;
+        color: var(--text-Light-25, #FDFDFE);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-l-line-height);
+        --override-font-weight: 400;
+    }
+
+    .profile-completion-btn:hover {
+        background: var(--secondary-700);
+    }
+
+    .progress-section {
+        width: 100%;
+    }
+
+    .progress-text {
+        color: var(--text-500, #444C51);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-l-line-height);
+        --override-font-weight: 400;
+    }
+
+    .progress-bar-container {
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--text-light-975);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px
+    }
+
+    .progress-bar {
+        width: 97%;
+        height: 8px;
+        background-color: var(--secondary-100);
+        border-radius: 4px;
+    }
+
+    .progress-fill-text {
+        color: var(--text-950);;
+        /* Test L/Medium */
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size);
+        font-style: normal;
+        font-weight: 500;
+        line-height: var(--text-l-line-height);
+        --override-font-weight: 500;
+    }
+
+    .progress-fill {
+        height: 100%;
+        border-radius: 128px;
+        background: var(--secondary-600);
+        transition: width 0.3s ease;
+    }
+
+    .progress-note {
+        padding-top: 16px;
+        color: var(--text-500);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-xs-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-xs-line-height);
+        --override-font-weight: 400;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        width: 100%;
+        overflow: hidden;
+    }
+
+    .users-section {
+        width: 100%;
+        background: white;
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 24px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--text-light-975);
+    }
+
+    .section-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .section-title-icon {
+        display: flex;
+        padding: 10px;
+        flex-direction: column;
+        gap: 10px;
+        border-radius: 8px;
+        background: var(--primary-850);
+    }
+
+    .section-title-text {
+        font-family: var(--font-family-primary);
+        font-size: var(--text-l-font-size, 18px);
+        font-weight: 600;
+        color: var(--text-950, #121415);
+        margin: 0;
+        line-height: 1.4;
+    }
+
+    .section-title h3 {
+        font-size: 20px;
+        font-weight: 600;
+        color: #333;
+        margin: 0;
+    }
+
+    .section-controls {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .filter-form {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .filter-form .dropdown {
+        min-width: 180px;
+        flex-shrink: 0;
+        width: auto;
+    }
+
+    .filter-form .input-adornment-wrapper {
+        min-width: 250px;
+        flex-shrink: 0;
+    }
+
+    /* Loading Spinner Styles */
+    .loading-spinner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 40px 20px;
+        color: var(--text-500);
+    }
+
+    /* Loading spinner container styles */
+    .loading-spinner-container {
+        display: none;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .loading-spinner-container.show {
+        display: flex !important;
+    }
+
+    .spinner {
+        width: 40px;
+        height: 40px;
+        border: 4px solid var(--text-light-975);
+        border-top: 4px solid var(--primary-600);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 16px;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .loading-spinner p {
+        margin: 0;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size);
+        color: var(--text-500);
+    }
+
+
+    .search-box {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .search-box .bi {
+        position: absolute;
+        left: 12px;
+        color: #666;
+        font-size: 18px;
+    }
+
+    .search-box .search-input {
+        padding: 8px 12px 8px 40px;
+        border: 1px solid #e0e0e0;
+        border-radius: 6px;
+        width: 200px;
+        font-size: 14px;
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+    }
+
+    .empty-icon {
+        margin-bottom: 24px;
+    }
+
+    .empty-state-content {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        margin: 32px 0px;
+        align-self: stretch;
+    }
+
+    .empty-state h4 {
+        color: var(--text-950);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-m-font-size);
+        font-style: normal;
+        line-height: var(--headline-m-line-height);
+    }
+
+    .empty-state p {
+        color: var(--text-25);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--headline-xxs-font-size);
+        font-style: normal;
+        line-height: var(--headline-xxs-line-height);
+    }
+
+    .invite-btn {
+        color: white;
+        border: none;
+        padding: 12px 24px;
+        border-radius: 6px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .btn-primary {
+        flex-shrink: 0;
+        border-radius: 12px;
+        padding: 11px 18px;
+    }
+
+    /* Responsive Design */
+    @media (max-width: 1024px) {
+        .stats-grid {
+            gap: 12px;
+        }
+    }
+    
+    @media (max-width: 900px) {
+        .stats-grid {
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .stats-grid {
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        
+        .dashboard-page-content {
+            padding: 0 16px;
+        }
+        
+        .section-header {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .section-controls {
+            justify-content: space-between;
+        }
+
+        .filter-form {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 12px;
+        }
+
+        .search-box .search-input {
+            width: 150px;
+        }
+
+        .card-header {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 16px;
+        }
+    }
+
+    /* Users Table Styles */
+    .users-table-container {
+        width: 100%;
+        overflow-x: auto;
+        border-radius: 12px;
+        min-height: 200px;
+        max-height: 600px;
+        overflow-y: auto;
+    }
+
+    .users-table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        min-height: auto;
+        height: auto;
+    }
+
+    .table-header {
+        padding: 16px 20px;
+        text-align: left;
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size);
+        font-weight: 600;
+        line-height: var(--text-s-line-height);
+        display: flex;
+        align-items: center;
+    }
+
+    /* Table column widths - first column larger, rest equal */
+    .users-table th:nth-child(1),
+    .users-table td:nth-child(1) {
+        flex: 2.5;
+        min-width: 250px;
+    }
+
+    .users-table th:nth-child(2),
+    .users-table td:nth-child(2),
+    .users-table th:nth-child(3),
+    .users-table td:nth-child(3),
+    .users-table th:nth-child(4),
+    .users-table td:nth-child(4) {
+        flex: 1;
+        min-width: 120px;
+    }
+
+    .users-table th:nth-child(5),
+    .users-table td:nth-child(5) {
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .table-row {
+        display: flex;
+        height: 72px;
+        align-items: center;
+        align-self: stretch;
+        border-bottom: 1px solid var(--text-light-975);
+        background: var(--white-100);
+        transition: background-color 0.2s ease;
+    }
+
+    .table-row:hover {
+        background: #F8F9FB;
+        cursor: pointer;
+    }
+
+    .table-cell {
+        padding: 16px 20px;
+        vertical-align: middle;
+        color: var(--text-950);
+        font-family: var(--font-family-primary);
+        font-size: var(--text-m-font-size);
+        line-height: var(--text-m-line-height);
+        display: flex;
+        align-items: center;
+    }
+
+    .name-email-cell {
+        min-width: 250px;
+    }
+
+    .user-info {
+        display: flex;
+        justify-content: flex-start;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .user-info-column {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+    }   
+
+    .user-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .avatar-placeholder {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--secondary-600);
+        color: white;
+        font-weight: 600;
+        font-size: 14px;
+    }
+
+    .user-details {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .user-name {
+        font-weight: 600;
+        color: var(--text-950);
+        font-size: var(--text-m-font-size);
+        line-height: var(--text-m-line-height);
+    }
+
+    .user-email {
+        color: var(--text-500);
+        font-size: var(--text-s-font-size);
+        line-height: var(--text-s-line-height);
+    }
+
+    /* Badge Styles */
+    .role-badge, .status-badge, .nda-status-badge {
+        display: inline-flex;
+        padding: 4px 12px;
+        border-radius: 16px;
+        color: var(--text-950);
+        text-align: center;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-xs-font-size);
+        font-style: normal;
+        font-weight: 400;
+        line-height: var(--text-xs-line-height);
+        --override-font-weight: 400;
+    }
+
+    /* Role Badge Colors */
+    .role-owner, .role-admin {
+        background: var(--text-light-600);
+        color: var(--text-950);
+    }
+
+    .role-editor {
+        background: var(--secondary-50);
+        color: var(--secondary-900);
+    }
+
+    .role-viewer {
+        background: var(--violet-50);
+        color: var(--violet-800);
+    }
+
+    /* Status Badge Colors */
+    .status-active {
+        background: #E6F7ED;
+        color: #0D7E2E;
+    }
+
+    .status-inactive {
+        background: #FEF3F2;
+        color: #D92D20;
+    }
+
+    /* NDA Status Badge Colors */
+    .nda-signed {
+        background: #E6F7ED;
+        color: #0D7E2E;
+    }
+
+    .nda-not-signed {
+        background: #FEF3F2;
+        color: #D92D20;
+    }
+
+    .nda-pending {
+        background: #FFF4E6;
+        color: #DC6803;
+    }
+
+    /* Action Buttons */
+    .actions-cell {
+        width: 120px;
+    }
+
+    .action-buttons {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-start;
+    }
+
+    .action-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 1px solid var(--text-light-975);
+        background: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .action-btn:hover {
+        background: var(--secondary-50);
+        border-color: var(--secondary-200);
+    }
+
+    .accept-btn {
+        background: var(--primary-850);
+    }
+
+    .accept-btn:hover {
+        background: var(--primary-900);
+    }
+
+    .action-icon {
+        width: 16px;
+        height: 16px;
+    }
+
+    .delete-btn {
+        border-radius: 8px;
+        background: var(--error-25);
+    }
+
+    .delete-btn:hover {
+        background: #FEF3F2;
+        border-color: #FECDCA;
+    }
+
+    /* Pagination Styles */
+    .table-pagination {
+        display: flex;
+        padding: 16px;
+        justify-content: space-between;
+        align-items: center;
+        align-self: stretch;
+        border: 0 solid var(--text-light-975);
+    }
+
+    .pagination-info {
+        color: var(--text-500);
+        font-size: var(--text-s-font-size);
+        font-family: var(--font-family-primary);
+    }
+
+    .pagination-controls {
+        display: flex;
+        align-items: center;
+        border-radius: 8px;
+        border: 1px solid var(--text-light-975);
+    }
+
+    .pagination-btn {
+        display: flex;
+        width: 40px;
+        padding: 10px;
+        justify-content: center;
+        align-items: center;
+        border: 1px solid var(--text-light-975);
+        background: white;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .pagination-btn:hover:not(:disabled) {
+        background: var(--secondary-50);
+        border-color: var(--secondary-200);
+    }
+
+    .pagination-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .pagination-numbers {
+        display: flex;
+        align-items: center;
+    }
+
+    .pagination-number {
+        display: flex;
+        width: 40px;
+        padding: 10px;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        border: 0;
+        border-right: 1px solid var(--text-light-975);
+        background: var(--white-100);
+        cursor: pointer;
+        font-size: var(--text-s-font-size);
+        font-family: var(--font-family-primary);
+        color: var(--text-500);
+        transition: all 0.2s ease;
+        text-decoration: none;
+    }
+
+    .pagination-number:hover {
+        background: var(--primary-50);
+        color: var(--text-950);
+    }
+
+    .pagination-number.active {
+        background: var(--primary-25);
+    }
+
+    .pagination-dots {
+        color: var(--text-500);
+        padding: 0 4px;
+    }
+
+    /* Responsive table column widths */
+    @media (max-width: 1024px) {
+        .users-table th:nth-child(1),
+        .users-table td:nth-child(1) {
+            flex: 2;
+            min-width: 200px;
+        }
+
+        .users-table th:nth-child(2),
+        .users-table td:nth-child(2),
+        .users-table th:nth-child(3),
+        .users-table td:nth-child(3),
+        .users-table th:nth-child(4),
+        .users-table td:nth-child(4) {
+            flex: 1;
+            min-width: 100px;
+        }
+
+        .users-table th:nth-child(5),
+        .users-table td:nth-child(5) {
+            flex: 1;
+            min-width: 80px;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .users-table th:nth-child(1),
+        .users-table td:nth-child(1) {
+            flex: 1.5;
+            min-width: 180px;
+        }
+
+        .users-table th:nth-child(2),
+        .users-table td:nth-child(2),
+        .users-table th:nth-child(3),
+        .users-table td:nth-child(3),
+        .users-table th:nth-child(4),
+        .users-table td:nth-child(4) {
+            flex: 1;
+            min-width: 90px;
+        }
+
+        .users-table th:nth-child(5),
+        .users-table td:nth-child(5) {
+            flex: 1;
+            min-width: 70px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .section-controls {
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .search-box .search-input {
+            width: 100%;
+        }
+
+        /* Mobile Table Styles */
+        .users-table-container {
+            overflow-x: auto;
+            min-height: 180px;
+            max-height: 500px;
+        }
+
+        .table-header, .table-cell {
+            padding: 12px 16px;
+        }
+
+        .name-email-cell {
+            min-width: 200px;
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+        }
+
+        .avatar-placeholder {
+            font-size: 12px;
+        }
+
+        .table-pagination {
+            flex-direction: column;
+            gap: 12px;
+            align-items: stretch;
+        }
+
+        .pagination-controls {
+            justify-content: center;
+        }
+
+        /* Mobile table column widths */
+        .users-table th:nth-child(1),
+        .users-table td:nth-child(1) {
+            flex: 1.2;
+            min-width: 150px;
+        }
+
+        .users-table th:nth-child(2),
+        .users-table td:nth-child(2),
+        .users-table th:nth-child(3),
+        .users-table td:nth-child(3),
+        .users-table th:nth-child(4),
+        .users-table td:nth-child(4) {
+            flex: 1;
+            min-width: 80px;
+        }
+
+        .users-table th:nth-child(5),
+        .users-table td:nth-child(5) {
+            flex: 1;
+            min-width: 60px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Invite User Modal JavaScript -->
+<!-- Material UI modal functionality is included in the modal component -->
+<script>
+    // User permission variables
+    const canManageUsers = {% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}true{% else %}false{% endif %};
+    
+    // Plotly chart implementation for dashboard
+    document.addEventListener('DOMContentLoaded', function () {
+        
+        // Storage Chart (Line chart showing storage growth over time)
+        if (document.getElementById('storage-chart')) {
+            const storageChartData = {{ storage_data.storage_chart_data|default:"{'labels': [], 'data': []}"|safe }};
+            const storageData = [{
+                x: storageChartData.labels || [],
+                y: storageChartData.data || [],
+                type: 'scatter',
+                mode: 'lines+markers',
+                line: { 
+                    color: '#30b795',
+                    width: 3,
+                    shape: 'spline'
+                },
+                marker: {
+                    color: '#30b795',
+                    size: 6
+                },
+                fill: 'tonexty',
+                fillcolor: 'rgba(48, 183, 149, 0.1)'
+            }];
+
+            const storageLayout = {
+                margin: { t: 10, r: 10, b: 30, l: 40 },
+                showlegend: false,
+                xaxis: { 
+                    showgrid: false,
+                    zeroline: false,
+                    color: '#9ca3af',
+                    tickfont: { size: 10 }
+                },
+                yaxis: { 
+                    showgrid: true,
+                    gridcolor: '#f3f4f6',
+                    zeroline: false,
+                    color: '#9ca3af',
+                    ticksuffix: 'GB',
+                    tickfont: { size: 10 }
+                },
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent',
+                height: 250,
+                autosize: true
+            };
+
+            Plotly.newPlot('storage-chart', storageData, storageLayout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+
+        // Users Chart (Area chart showing user registrations over time)
+        if (document.getElementById('users-chart')) {
+            const usersChartData = {{ chart_data.users_data|default:"{'labels': [], 'data': [], 'total': 0}"|safe }};
+            const usersData = [{
+                x: usersChartData.labels || [],
+                y: usersChartData.data || [],
+                type: 'scatter',
+                mode: 'lines+markers',
+                fill: 'tozeroy',
+                fillcolor: 'rgba(33, 150, 243, 0.2)',
+                line: { 
+                    color: '#2196f3',
+                    width: 3
+                },
+                marker: {
+                    color: '#2196f3',
+                    size: 8
+                }
+            }];
+
+            const usersLayout = {
+                margin: { t: 10, r: 10, b: 30, l: 40 },
+                showlegend: false,
+                xaxis: { 
+                    showgrid: false,
+                    color: '#9ca3af',
+                    tickfont: { size: 10 }
+                },
+                yaxis: { 
+                    showgrid: true,
+                    gridcolor: '#f3f4f6',
+                    color: '#9ca3af',
+                    tickfont: { size: 10 },
+                    range: [0, Math.max(...(usersChartData.data || [0])) * 1.2]
+                },
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent',
+                height: 250,
+                autosize: true
+            };
+
+            Plotly.newPlot('users-chart', usersData, usersLayout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+
+        // NDAs Chart (Bar chart showing monthly NDAs signed)
+        if (document.getElementById('ndas-chart')) {
+            const ndasChartData = {{ chart_data.ndas_data|default:"{'labels': [], 'data': [], 'total': 0}"|safe }};
+            const ndasData = [{
+                x: ndasChartData.labels || [],
+                y: ndasChartData.data || [],
+                type: 'bar',
+                marker: {
+                    color: '#ff9800',
+                    opacity: 0.8
+                }
+            }];
+
+            const ndasLayout = {
+                margin: { t: 10, r: 10, b: 30, l: 40 },
+                showlegend: false,
+                xaxis: { 
+                    showgrid: false,
+                    color: '#9ca3af',
+                    tickfont: { size: 10 }
+                },
+                yaxis: { 
+                    showgrid: true,
+                    gridcolor: '#f3f4f6',
+                    color: '#9ca3af',
+                    tickfont: { size: 10 },
+                    range: [0, Math.max(...(ndasChartData.data || [0])) * 1.2]
+                },
+                plot_bgcolor: 'transparent',
+                paper_bgcolor: 'transparent',
+                height: 250,
+                autosize: true
+            };
+
+            Plotly.newPlot('ndas-chart', ndasData, ndasLayout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+    });
+
+    // Listen for chart refresh events from the chart card component
+    document.addEventListener('chartRefresh', function(e) {
+        const chartId = e.detail.chartId;
+        
+        // Simulate API call delay
+        setTimeout(function() {
+            // Re-render the specific chart with updated data
+            // In a real application, you would fetch new data from your API
+            location.reload(); // For demo purposes, just reload the page
+        }, 1500);
+    });
+
+    // AJAX-based search and filtering functionality
+    let searchTimeout;
+    let currentPage = 1;
+    let isLoading = false;
+    let paginationManager;
+
+    // Function to get CSRF token from cookies
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // Function to show/hide loading spinner
+    function toggleLoadingSpinner(show) {
+        const spinner = document.getElementById('usersLoadingSpinner');
+        const tableContainer = document.getElementById('usersTableContainer');
+                
+        if (show) {
+            spinner.classList.add('show');
+            if (tableContainer) {
+                tableContainer.style.opacity = '0.5';
+            }
+        } else {
+            spinner.classList.remove('show');
+            if (tableContainer) {
+                tableContainer.style.opacity = '1';
+            }
+        }
+    }
+
+    // Initialize pagination manager
+    function initializePaginationManager() {
+        paginationManager = new PaginationManager({
+            containerId: 'usersPagination',
+            loadFunction: 'loadUsers',
+            currentPage: currentPage
+        });
+    }
+
+    // Function to build query parameters
+    function buildQueryParams(page = 1) {
+        const searchInput = document.getElementById('searchInput');
+        // Status filter is now handled by dropdown component
+        
+        const params = new URLSearchParams();
+        
+        // Add search parameter if it exists and is not empty
+        let searchValue = null;
+        
+        // Try to get search value from the main input
+        if (searchInput && searchInput.value && searchInput.value.trim()) {
+            searchValue = searchInput.value.trim();
+        } else {
+            // Try to get search value from any input with name="search"
+            const allSearchInputs = document.querySelectorAll('input[name="search"]');
+            for (let input of allSearchInputs) {
+                if (input.value && input.value.trim()) {
+                    searchValue = input.value.trim();
+                    break;
+                }
+            }
+        }
+        
+        // Add search parameter if we found a value
+        if (searchValue) {
+            params.append('search', searchValue);
+        }
+        
+        // Add status filter if not 'all'
+        // For select input component, get value from hidden input
+        const statusFilterInput = document.querySelector('input[name="statusFilter"]');
+        if (statusFilterInput && statusFilterInput.value && statusFilterInput.value !== 'all') {
+            params.append('status', statusFilterInput.value);
+        }
+        
+        // Always add page
+        params.append('page', page);
+        
+        return params.toString();
+    }
+
+    // Function to render users table
+    function renderUsersTable(data) {
+        const tableContainer = document.getElementById('usersTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (!tableContainer) return;
+
+        const users = data.users;
+        const pagination = data.pagination;
+
+        // Hide empty state if it exists
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+
+        // Build table HTML
+        let tableHTML = `
+            <table class="users-table">
+                <thead>
+                    <tr class="table-header-row">
+                        <th class="table-header">Name & Email</th>
+                        <th class="table-header">Role</th>
+                        <th class="table-header">Status</th>
+                        <th class="table-header">NDA Status</th>
+                        <th class="table-header">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+        if (users.length === 0) {
+            // Show empty state instead of table
+            if (emptyState) {
+                emptyState.style.display = 'block';
+                emptyState.querySelector('h4').textContent = 'No Users Found';
+                emptyState.querySelector('p').textContent = 'No users match your search criteria.';
+            } else {
+                tableContainer.innerHTML = `
+                    <div class="empty-state" id="emptyState">
+                    <div class="empty-icon">
+                        <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="no user" class="empty-icon-img">
+                    </div>
+                    <div class="empty-state-content">
+                        <h4 class="font-weight-bold">No User Found</h4>
+                        <p class="font-weight-regular">No users match your search criteria.</p>
+                    </div>
+                    ${canManageUsers ? `<button class="btn-primary invite-btn" onclick="openInviteUserModal()">
+                        <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="invite-btn-icon">
+                        Invite User
+                    </button>` : ''}
+                </div>`
+            }
+            return;
+        } else {
+            users.forEach(user => {
+                tableHTML += `
+                    <tr class="table-row">
+                        <td class="table-cell name-email-cell">
+                            <div class="user-info-column">
+                                <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                    <img src="/static/assets/images/new-icons/user.svg" alt="${user.name}" class="avatar-img">
+                                </div>
+                                <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                    <div class="user-name" style="color: var(--text-950);">${user.name}</div>
+                                    <div class="user-email" style="color: var(--text-500);">${user.email}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="table-cell">
+                            <span class="role-badge role-${user.role_class}">
+                                ${user.role}
+                            </span>
+                        </td>
+                        <td class="table-cell">
+                            <span class="status-badge status-${user.status_class}">
+                                ${user.status}
+                            </span>
+                        </td>
+                        <td class="table-cell">
+                            <span class="nda-status-badge nda-${user.nda_class}">
+                                ${user.nda_status}
+                            </span>
+                        </td>
+                        <td class="table-cell actions-cell">
+                            <div class="action-buttons">
+                                <button class="action-btn delete-btn deactivate-user" 
+                                        title="Deactivate User"
+                                        data-user-id="${user.id}" 
+                                        data-user-name="${user.name}"
+                                        ${canManageUsers ? '' : 'disabled'}>
+                                    <img src="/static/assets/images/new-icons/trash-icon-field.svg" alt="deactivate" class="action-icon">
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        tableHTML += `
+                </tbody>
+            </table>`;
+
+        // Render pagination using the reusable component
+        if (pagination) {
+            paginationManager.renderPagination(pagination, 'usersPagination');
+        }
+
+        // Update the DOM
+        tableContainer.innerHTML = tableHTML;
+    }
+
+    // Function to load users via AJAX
+    function loadUsers(page = 1) {
+        if (isLoading) {
+            return;
+        }
+        
+        isLoading = true;
+        currentPage = page;
+        paginationManager.toggleLoadingSpinner(true, 'usersLoadingSpinner', 'usersTableContainer');
+
+        const queryParams = buildQueryParams(page);
+        const url = `/api/dashboard/users/?${queryParams}`;
+
+        paginationManager.makeRequest(url)
+        .then(data => {
+            renderUsersTable(data);
+            paginationManager.toggleLoadingSpinner(false, 'usersLoadingSpinner', 'usersTableContainer');
+            isLoading = false;
+        })
+        .catch(error => {
+            paginationManager.handleError(error, 'usersTableContainer', 'loadUsers');
+            paginationManager.toggleLoadingSpinner(false, 'usersLoadingSpinner', 'usersTableContainer');
+            isLoading = false;
+        });
+    }
+
+    // Initialize search and filter functionality after DOM is loaded
+    function initializeSearchAndFilter() {
+        // Search functionality with debouncing
+        const searchInput = document.getElementById('searchInput');
+        
+        if (searchInput) {
+            // Handle typing with debouncing
+            searchInput.addEventListener('input', function() {
+                // Trigger search on any input change (including clearing the search)
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function() {
+                    loadUsers(1); // Reset to first page when searching
+                }, 500); // Wait 500ms after user stops typing
+            });
+            
+            // Handle Enter key press for search
+            searchInput.addEventListener('keydown', function(event) {
+                if (event.key === 'Enter' || event.keyCode === 13) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearTimeout(searchTimeout);
+                    loadUsers(1);
+                }
+            });
+            
+            // Also add keyup as backup
+            searchInput.addEventListener('keyup', function(event) {
+                if (event.key === 'Enter' || event.keyCode === 13) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearTimeout(searchTimeout);
+                    loadUsers(1);
+                }
+            });
+        }
+
+        // Status filter functionality for select input component
+        const statusFilterInput = document.querySelector('input[name="statusFilter"]');
+        if (statusFilterInput) {
+            // Listen for change events on the hidden input
+            statusFilterInput.addEventListener('change', function(e) {
+                loadUsers(1); // Reset to first page when filtering
+            });
+        }
+    }
+
+
+
+    // Global keydown listener as fallback
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' || event.keyCode === 13) {
+            // Fallback: if the target is searchInput and no other handler worked
+            if (event.target && event.target.id === 'searchInput') {
+                event.preventDefault();
+                event.stopPropagation();
+                clearTimeout(searchTimeout);
+                loadUsers(1);
+            }
+        }
+    });
+    
+    // Global input listener as fallback
+    document.addEventListener('input', function(event) {
+        if (event.target && event.target.id === 'searchInput') {
+            // Trigger search on any input change (including clearing the search)
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(function() {
+                loadUsers(1);
+            }, 500);
+        }
+    });
+
+    // Function to ensure loading spinner is hidden on page load
+    function ensureSpinnerHidden() {
+        const spinner = document.getElementById('usersLoadingSpinner');
+        if (spinner) {
+            spinner.classList.remove('show');
+        }
+    }
+
+    // Initialize when DOM is ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            ensureSpinnerHidden();
+            initializePaginationManager();
+            initializeSearchAndFilter();
+        });
+    } else {
+        ensureSpinnerHidden();
+        initializePaginationManager();
+        initializeSearchAndFilter();
+    }
+    
+    // Handle window resize to ensure charts remain responsive
+    window.addEventListener('resize', function() {
+        // Debounce the resize event
+        clearTimeout(window.resizeTimeout);
+        window.resizeTimeout = setTimeout(function() {
+            // Resize all Plotly charts
+            const chartIds = ['storage-chart', 'users-chart', 'ndas-chart'];
+            chartIds.forEach(function(chartId) {
+                const element = document.getElementById(chartId);
+                if (element && element._fullLayout) {
+                    Plotly.Plots.resize(element);
+                }
+            });
+        }, 250);
+    });
+
+    // No custom dropdown initialization needed - using Bootstrap select inputs
+
+    // No custom dropdown event listeners needed - using Bootstrap select inputs
+
+    // Handle user deactivation success - refresh dashboard users section
+    document.addEventListener('userDeactivated', function(event) {
+        // Reload the page to refresh the users section
+        window.location.reload();
+    });
+
+    // Toast notification function for dashboard
+    function showToast(message, type = 'success') {
+        // Create toast element
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: ${type === 'success' ? '#4caf50' : type === 'error' ? '#f44336' : '#2196f3'};
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 9999;
+            font-size: 14px;
+            font-weight: 500;
+            font-family: var(--font-family-primary);
+            max-width: 400px;
+            word-wrap: break-word;
+            opacity: 0;
+            transform: translateX(100%);
+            transition: all 0.3s ease;
+        `;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        // Animate in
+        setTimeout(() => {
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateX(0)';
+        }, 100);
+        
+        // Auto remove after 5 seconds
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(100%)';
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 300);
+        }, 5000);
+    }
+
+</script>
+{% endblock %}

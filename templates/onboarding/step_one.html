@@ -62,172 +62,139 @@
     /* Month Picker Styles */
     .month-picker {
         position: absolute;
-        background: white;
-        border: 1px solid #ddd;
-        border-radius: 4px;
-        box-shadow: 0 2px 5px rgba(0,0,0,0.15);
-        width: 300px;
+        top: calc(100% + 8px);
+        left: 0;
+        width: 100%;
+        max-width: 380px;
+        background: var(--white-100);
+        border: 1px solid var(--text-light-200);
+        border-radius: 16px;
+        box-shadow: 0 12px 24px rgba(16, 24, 40, 0.12);
         z-index: 1000;
         display: none;
+        padding: 12px;
     }
 
     .month-picker-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 10px;
-        border-bottom: 1px solid #ddd;
+        padding: 4px 8px 10px 8px;
+        border-bottom: 1px solid var(--text-light-200);
     }
 
     .month-picker-year {
         font-size: 16px;
-        font-weight: 500;
+        font-weight: 600;
+        color: var(--text-950);
     }
 
     .month-picker-nav {
         cursor: pointer;
-        padding: 5px 10px;
-        background: none;
-        border: none;
-        font-size: 18px;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--text-light-300);
+        background: var(--text-light-50);
+        color: var(--text-800);
+        line-height: 1;
     }
 
     .month-picker-nav:hover {
-        background-color: #f0f0f0;
-        border-radius: 4px;
+        background: var(--text-light-100);
     }
 
     .month-picker-grid {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
-        gap: 5px;
-        padding: 10px;
+        gap: 8px;
+        padding: 12px 8px;
     }
 
     .month-picker-month {
-        padding: 8px;
+        padding: 8px 10px;
         text-align: center;
         cursor: pointer;
-        border-radius: 4px;
-        border: none;
-        background: none;
+        border-radius: 12px;
+        border: 1px solid var(--text-light-300);
+        background: var(--white-100);
+        color: var(--text-800);
+        transition: background-color .15s ease, color .15s ease, border-color .15s ease;
     }
 
     .month-picker-month:hover {
-        background-color: #e9ecef;
+        background: var(--primary-50);
+        border-color: var(--primary-200);
+        color: var(--primary-800);
     }
 
     .month-picker-month.selected {
-        background-color: #0d6efd;
-        color: white;
+        background: var(--primary-100);
+        border-color: var(--primary-300);
+        color: var(--primary-900);
+        font-weight: 600;
     }
 
     .month-picker-month.disabled {
-        color: #ccc;
+        color: var(--text-light-700);
         cursor: not-allowed;
-        background-color: #f8f9fa;
+        background: var(--text-light-50);
+        border-color: var(--text-light-200);
     }
 
     .month-picker-footer {
-        padding: 10px;
+        padding: 8px;
         text-align: right;
-        border-top: 1px solid #ddd;
+        border-top: 1px solid var(--text-light-200);
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
     }
 
     .month-picker-footer button {
-        margin-left: 5px;
-        padding: 5px 10px;
-        border-radius: 4px;
-        border: 1px solid #ddd;
-        background: white;
+        padding: 6px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--text-light-300);
+        background: var(--white-100);
+        color: var(--text-800);
         cursor: pointer;
     }
 
     .month-picker-footer button:hover {
-        background-color: #f0f0f0;
+        background: var(--text-light-100);
+    }
+    
+    .month-picker.position-top {
+        top: auto;
+        bottom: calc(100% + 8px);
     }
 </style>
 {% endblock %}
 
-{% block content %}
-<div class="onboarding-content">
-    <h4 class="mb-4">Company Information</h4>
+{% block onboarding_content %}
+<div class="onboarding-content px-5">
+    <h4 class="mb-2 headline-m font-weight-bold" style="color: var(--text-950);">Company Information</h4>
+    <p class="mb-4 text-l font-weight-regular" style="color: var(--text-500);">Please provide your company details so we can tailor your experience and ensure compliance.</p>
+    <hr class="my-3" style="opacity:.1">
     <form method="POST" enctype="multipart/form-data" id="company-form" novalidate>
         {% csrf_token %}
         <div class="row g-3">
-            <div class="col-12">
-                <label class="form-label">Company Name*</label>
-                <input type="text" class="form-control" name="company_name" placeholder="Enter your company name" required>
-            </div>
+            {% include 'components/form/text-input.html' with col_classes='col-md-6' label='Company Name' id='company_name' name='company_name' placeholder='Enter your company name' required=True help_text=errors.company_name value=values.company_name %}
+            {% include 'components/form/url-input.html' with col_classes='col-md-6' label='Company Website' id='website-input' name='website' placeholder='Enter your company website' required=True icon='bx bx-globe' help_text=errors.website value=values.website %}
+            {% include 'components/form/text-input.html' with col_classes='col-12' label='Company Address' id='address' name='address' placeholder='Enter your company address' required=True icon='assets/images/new-icons/location-icon.svg' help_text=errors.address value=values.address %}
+            {% include 'components/form/select-input.html' with col_classes='col-12' label='Profile Type' id='user_profile_type' name='user_profile_type' required=True placeholder='Select your profile type' options=profile_type_options help_text=errors.user_profile_type value=values.user_profile_type %}
+            {% include 'components/form/select-input.html' with col_classes='col-md-6' label='Business Stage' id='business_segment' name='business_segment' required=True placeholder='Select your business stage' options=business_stage_options help_text=errors.business_segment value=values.business_segment %}
+            {% include 'components/form/text-input.html' with col_classes='col-md-6' label='Team Size' id='team_size' name='team_size' type='number' placeholder='Enter team size' required=True help_text=errors.team_size value=values.team_size %}
+            {% include 'components/form/select-input.html' with col_classes='col-md-6' label='Country of Operation' id='countries_operated' name='countries_operated' required=True placeholder='Select your country' options=countries help_text=errors.countries_operated value=values.countries_operated %}
+            {% include 'components/form/month-input.html' with col_classes='col-md-6' label='Founded Date' id='founded_date' name='founded_date' required=True placeholder='Select founding date' help_text=errors.founded_date value=values.founded_date %}
             
-            <div class="col-12">
-                <label class="form-label">Company Address*</label>
-                <textarea class="form-control" name="address" rows="3" placeholder="Enter your company address" required></textarea>
-            </div>
-            
-            <div class="col-12">
-                <label class="form-label">Company Website*</label>
-                <input type="url" class="form-control" name="website" id="website-input" 
-                       placeholder="https://www.example.com"
-                       pattern="https?://[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z]{2,})+(:[0-9]+)?(/.*)?"
-                       title="Please enter a valid URL with proper domain structure (e.g., https://www.example.com)."
-                       required>
-                <div class="invalid-feedback">Please enter a valid website URL with proper domain structure</div>
-            </div>
-
-            <div class="col-12">
-                <label class="form-label">Profile Type*</label>
-                <select class="form-select" name="user_profile_type" required>
-                    <option value="" selected>Select your profile type</option>
-                    <option value="investor">Investor</option>
-                    <option value="startup">Startup</option>
-                </select>
-            </div>
-            
-            <div class="col-md-6">
-                <label class="form-label">Business Stage*</label>
-                <select class="form-select" name="business_segment" required>
-                    <option value="" selected>Select your business stage</option>
-                    <option value="seed">Seed</option>
-                    <option value="early_stage">Early Stage</option>
-                    <option value="growth_stage">Growth Stage</option>
-                    <option value="expansion_stage">Expansion Stage</option>
-                </select>
-            </div>
-            
-            <div class="col-md-6">
-                <label class="form-label">Team Size*</label>
-                <input type="number" class="form-control" name="team_size" min="1" placeholder="Enter team size" required>
-            </div>
-            
-            <div class="col-12">
-                <label class="form-label">Country of Operation*</label>
-                <select class="form-select" name="countries_operated" required>
-                    <option value="" selected>Select your country of operation</option>
-                    {% if countries %}
-                        {% for code, name in countries %}
-                            <option value="{{ code }}">{{ name }}</option>
-                        {% endfor %}
-                    {% else %}
-                        <option value="" disabled>No countries available</option>
-                    {% endif %}
-                </select>
-                {% if not countries %}
-                    <div class="alert alert-warning mt-2">No countries available</div>
-                {% endif %}
-            </div>
-            
-            <div class="col-md-6">
-                <label class="form-label">Founded Date*</label>
-                <input type="text" class="form-control" name="founded_date" id="founded_date" required readonly placeholder="Select founding month/year">
-                <div class="invalid-feedback">Founded date cannot be in the future.</div>
-            </div>
-            
-            <div class="col-12 mt-4">
-                <button type="submit" class="btn btn-primary float-end" id="submit-btn">
-                    <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true" id="btn-spinner"></span>
-                    <span id="btn-text">Continue to Platform NDA</span>
-                </button>
+            <div class="col-12 mt-5">
+                <div id="cta-disabled-step1">
+                    {% include 'components/form/disabled-form-button.html' with col_classes='col-12' label='Continue to Platform NDA' %}
+                </div>
+                <div id="cta-enabled-step1" class="d-none">
+                    {% include 'components/form/primary-form-button.html' with col_classes='col-12' label='Continue to Platform NDA' %}
+                </div>
             </div>
         </div>
     </form>
@@ -312,6 +279,19 @@
                 selectedYear = currentYear;
             }
             updateMonthGrid(selectedYear);
+            
+            // Check if picker would extend beyond viewport bottom
+            const inputRect = foundedDateInput.getBoundingClientRect();
+            const pickerHeight = 400; // Approximate height of the picker
+            const viewportHeight = window.innerHeight;
+            const spaceBelow = viewportHeight - inputRect.bottom;
+            
+            // Position above if not enough space below
+            if (spaceBelow < pickerHeight) {
+                monthPicker.classList.add('position-top');
+            } else {
+                monthPicker.classList.remove('position-top');
+            }
         });
 
         monthPicker.querySelector('.prev-year').addEventListener('click', (e) => {
@@ -426,23 +406,6 @@
             }
         }
 
-
-        // Debounced validation function
-        const debouncedValidateWebsite = debounce(function(websiteInput) {
-            const url = websiteInput.value.trim();
-            if (url && !isValidURL(url)) {
-                websiteInput.classList.add('is-invalid');
-            } else {
-                websiteInput.classList.remove('is-invalid');
-            }
-            validateForm(); // Trigger form validation after website validation
-        }, 500); // 500ms delay
-                
-        // Real-time website validation with debounce
-        websiteInput.addEventListener('input', function() {
-            debouncedValidateWebsite(this);
-        });
-
         // Form validation events
         form.addEventListener('input', function() {
             validateForm();
@@ -474,28 +437,23 @@
                     return;
                 }
                 
-                if (input.name === 'website' && !isValidURL(value)) {
-                    isValid = false;
-                    return;
-                }
             });
             
-            submitBtn.disabled = !isValid;
+            // Toggle CTA wrappers
+            const ctaDisabled = document.getElementById('cta-disabled-step1');
+            const ctaEnabled = document.getElementById('cta-enabled-step1');
+            if (isValid) {
+                ctaDisabled.classList.add('d-none');
+                ctaEnabled.classList.remove('d-none');
+            } else {
+                ctaEnabled.classList.add('d-none');
+                ctaDisabled.classList.remove('d-none');
+            }
         }
         
         // Form submission
         form.addEventListener('submit', function(event) {
-            let isValid = true;
-            
-            // Validate website
-            if (websiteInput.value && !isValidURL(websiteInput.value)) {
-                websiteInput.classList.add('is-invalid');
-                isValid = false;
-            } else if (!websiteInput.value && websiteInput.hasAttribute('required')) {
-                websiteInput.classList.add('is-invalid');
-                isValid = false;
-            }
-            
+            let isValid = true; 
             // Validate team size
             if (teamSizeInput.value && parseInt(teamSizeInput.value) <= 0) {
                 teamSizeInput.classList.add('is-invalid');
@@ -506,34 +464,57 @@
             
             // Validate founded date
             if (foundedDateInput.value) {
-                const [month, year] = foundedDateInput.value.split(' ');
-                const monthIndex = months.indexOf(month);
-                const formattedDate = `${year}-${(monthIndex + 1).toString().padStart(2, '0')}`;
-                const selectedDate = new Date(formattedDate);
-                const currentDate = new Date();
-                
-                if (selectedDate > currentDate) {
-                    foundedDateInput.classList.add('is-invalid');
-                    foundedDateInput.focus();
-                    isValid = false;
+                const raw = foundedDateInput.value.trim();
+                let formattedDate = '';
+                if (/^\d{4}-\d{2}$/.test(raw)) {
+                    // Already in YYYY-MM (e.g., from server re-render)
+                    formattedDate = raw;
                 } else {
-                    foundedDateInput.classList.remove('is-invalid');
-                    // Update the hidden input with the formatted date
-                    const hiddenInput = document.createElement('input');
-                    hiddenInput.type = 'hidden';
-                    hiddenInput.name = 'founded_date';
-                    hiddenInput.value = formattedDate;
-                    form.appendChild(hiddenInput);
+                    const parts = raw.split(' ');
+                    const month = parts[0];
+                    const year = parts[1];
+                    const monthIndex = months.indexOf(month);
+                    if (!year || monthIndex < 0) {
+                        foundedDateInput.classList.add('is-invalid');
+                        isValid = false;
+                    } else {
+                        formattedDate = `${year}-${(monthIndex + 1).toString().padStart(2, '0')}`;
+                    }
+                }
+                if (formattedDate) {
+                    const selectedDate = new Date(`${formattedDate}-01`);
+                    const currentDate = new Date();
+                    if (selectedDate > currentDate) {
+                        foundedDateInput.classList.add('is-invalid');
+                        foundedDateInput.focus();
+                        isValid = false;
+                    } else {
+                        foundedDateInput.classList.remove('is-invalid');
+                        // Update/append hidden input with the formatted date
+                        let hiddenInput = form.querySelector('input[type="hidden"][name="founded_date"]');
+                        if (!hiddenInput) {
+                            hiddenInput = document.createElement('input');
+                            hiddenInput.type = 'hidden';
+                            hiddenInput.name = 'founded_date';
+                            form.appendChild(hiddenInput);
+                        }
+                        hiddenInput.value = formattedDate;
+                    }
                 }
             }
             
             if (!isValid) {
                 event.preventDefault();
             } else {
-                // Show loading spinner
-                btnSpinner.classList.remove('d-none');
-                btnText.textContent = 'Processing...';
-                submitBtn.disabled = true;
+                // Show loading screen and hide content
+                document.getElementById('onboarding-loader').classList.remove('d-none');
+                document.getElementById('onboarding-content').classList.add('d-none');
+                
+                // Disable submit button to prevent double submission
+                const submitButton = event.submitter;
+                if (submitButton) {
+                    submitButton.disabled = true;
+                }
             }
         });
         

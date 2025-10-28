@@ -1,4 +1,112 @@
+{% load static %}
 {% load document_filters %}
+
+<style>
+/* Transaction File List Table Styling */
+.transaction-file-list-table {
+    border-collapse: collapse !important;
+    border-spacing: 0;
+}
+
+.transaction-file-list-table thead th {
+    background: var(--text-light-400);
+    color: var(--text-950);
+    font-weight: 600;
+    font-family: var(--font-family-primary);
+    padding: 10px 12px;
+    border: none !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+
+.transaction-file-list-table thead th:first-child {
+    border-top-left-radius: 8px;
+}
+
+.transaction-file-list-table thead th:last-child {
+    border-top-right-radius: 8px;
+}
+
+.transaction-file-list-table tbody tr {
+    height: 65px;
+    border-bottom: 1px solid var(--text-light-975) !important;
+    border-top: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+}
+
+.transaction-file-list-table tbody td {
+    padding: 12px 12px;
+    vertical-align: middle;
+    border: none !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+}
+
+/* Remove all borders from nested elements in table cells */
+.transaction-file-list-table tbody td > *,
+.transaction-file-list-table tbody td > * > *,
+.transaction-file-list-table tbody td a,
+.transaction-file-list-table tbody td div {
+    border: none !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+}
+
+/* Badge Styles */
+.type-badge {
+    display: inline-flex;
+    padding: 4px 12px;
+    border-radius: 16px;
+    color: var(--text-950);
+    text-align: center;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xs-font-size);
+    font-style: normal;
+    font-weight: 400;
+    line-height: var(--text-xs-line-height);
+    --override-font-weight: 400;
+}
+
+/* Type Badge Colors */
+.type-active {
+    background: var(--primary-50);
+    color: var(--primary-900);
+}
+
+.type-archived {
+    background: var(--secondary-50);
+    color: var(--secondary-900);
+}
+
+/* Scrollbar styling */
+.select-scroll::-webkit-scrollbar {
+    width: 8px;
+}
+
+.select-scroll::-webkit-scrollbar-track {
+    background: var(--text-light-975);
+    border-radius: 10px;
+}
+
+.select-scroll::-webkit-scrollbar-thumb {
+    background: var(--text-500);
+    border-radius: 10px;
+}
+
+.select-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--text-950);
+}
+</style>
 
 <!-- Breadcrumb Navigation -->
 <nav aria-label="Folder navigation" class="mb-3">
@@ -23,8 +131,8 @@
 </nav>
 
 {% if folders.exists or all_folder_documents %}
-<div class="table-responsive">
-    <table class="table align-middle mb-0">
+<div class="table-responsive select-scroll" style="max-height: 500px; overflow-y: auto;">
+    <table class="table table-hover mb-0 transaction-file-list-table">
         <thead class="table-light">
             <tr>
                 <th style="width: 40px;">
@@ -32,80 +140,87 @@
                         <input class="form-check-input" type="checkbox" id="selectAllDocuments">
                     </div>
                 </th>
-                <th>Name</th>
-                <th>Type</th>
-                <th>Size</th>
-                <th>Last Modified</th>
-                <th>Status</th>
+                <th style="width: 40%;">Name</th>
+                <th style="width: 20%;">Version</th>
+                <th style="width: 20%;">Last Modified</th>
+                <th style="width: 20%;">Status</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="documentsContainer">
             <!-- Folders First -->
             {% for folder in folders %}
-            <tr>
+            <tr {% if folder.id in existing_document_ids %}class="bg-light"{% endif %}>
                 <td>
                     <div class="form-check">
-                        <input class="form-check-input document-checkbox" type="checkbox" name="document_ids" value="{{ folder.id }}" data-is-folder="true">
+                        <input class="form-check-input document-checkbox" 
+                            type="checkbox" 
+                            name="document_ids" 
+                            value="{{ folder.id }}"
+                            id="folder-{{ folder.id }}"
+                            data-is-folder="true"
+                            {% if folder.id in existing_document_ids %}disabled checked{% endif %}>
+                        <label class="form-check-label" for="folder-{{ folder.id }}"></label>
                     </div>
                 </td>
-                <td>
-                    <a href="javascript:void(0);" onclick="navigateFolder('{{ folder.id }}')" class="text-decoration-none text-dark">
-                        <div class="d-flex align-items-center">
-                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                                <i class="bi bi-folder" style="font-size: 18px;"></i>
-                            </div>
-                            <div>
-                                <span class="fw-medium">{{ folder.document_name }}</span>
-                            </div>
+                <td class="d-flex gap-2 border-0 px-0">
+                    <a href="javascript:void(0);" 
+                    onclick="navigateFolder('{{ folder.id }}')" 
+                    class="text-decoration-none">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="icon-bg">
+                            <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" style="width: 20px; height: 20px;" alt="Icon" class="icon-svg">
                         </div>
+                        <div class="flex-grow-1">
+                            <span class="text-m font-weight-regular text-secondary-950 text-truncate d-block" style="max-width: 300px;" title="{{ folder.document_name }}">{{ folder.document_name }}</span>
+                            <span class="text-xs font-weight-regular text-secondary-500">Folder</span>
+                        </div>
+                    </div>
                     </a>
                 </td>
                 <td>
-                    <span class="badge rounded-pill bg-light text-dark border">
-                        Folder
-                    </span>
+                    <span class="text-muted">-</span>
                 </td>
-                <td>-</td>
                 <td>{{ folder.updated_at|date:"M d, Y" }}</td>
-                <td>-</td>
+                <td>
+                    {% if folder.id in existing_document_ids %}
+                    <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">Already Added</span>
+                    {% else %}
+                    <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--primary-25); color: var(--primary-800);">Available</span>
+                    {% endif %}
+                </td>
             </tr>
             {% endfor %}
-
             <!-- All Documents in Folder -->
             {% for doc in all_folder_documents %}
-            <tr {% if doc.id in existing_document_ids %}class="bg-light"{% endif %}>
+            <tr class="file-row" {% if doc.id in existing_document_ids %}class="bg-light"{% endif %}>
                 <td>
                     <div class="form-check">
                         <input class="form-check-input document-checkbox" type="checkbox" name="document_ids" value="{{ doc.id }}" data-is-folder="false"
                                {% if doc.id in existing_document_ids %}disabled checked{% endif %}>
                     </div>
                 </td>
-                <td>
-                    <div class="d-flex align-items-center">
-                        <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-2" style="width: 40px; height: 40px;">
-                            <i class="bi {{ doc.icon_class }}" style="font-size: 18px;"></i>
-                        </div>
-                        <div>
-                            <span class="fw-medium">{{ doc.document_name }}</span>
-                        </div>
+                <td class="d-flex gap-2 border-0 px-0">
+                    <div class="icon-bg">
+                        <img src="{% static doc.icon_class %}">
+                    </div>
+                    <div style="max-width: 300px; overflow: hidden;">
+                        <div class="text-m font-weight-regular text-secondary-950 text-truncate" title="{{ doc.document_name }}">{{ doc.document_name }}</div>
+                        <div class="text-xs font-weight-regular text-secondary-500 text-truncate">{{ doc.document_type }}</div> 
                     </div>
                 </td>
                 <td>
-                    <span class="badge rounded-pill bg-light text-dark border">
-                        {{ doc.document_type }}
-                    </span>
+                    {% if doc.latest_version %}
+                        <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">v{{ doc.latest_version.version_number }}</span>
+                    {% else %}
+                        <span class="text-muted">-</span>
+                    {% endif %}
                 </td>
-                <td>{{ doc.size|filesizeformat }}</td>
                 <td>{{ doc.updated_at|date:"M d, Y" }}</td>
                 <td>
                     {% if doc.id in existing_document_ids %}
-                    <span class="badge rounded-pill bg-success text-white">
-                        Already Added
-                    </span>
+                    <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">Already Added</span>
                     {% else %}
-                    <span class="badge rounded-pill bg-light text-dark border">
-                        Available
-                    </span>
+                    <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--primary-25); color: var(--primary-800);">Available</span>
                     {% endif %}
                 </td>
             </tr>

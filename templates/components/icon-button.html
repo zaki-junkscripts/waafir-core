@@ -1,0 +1,58 @@
+{% load static %}
+<!-- Icon Button Component -->
+<button class="icon-button" {% if onclick %}onclick="{{ onclick }}"{% endif %} {% if disabled %}disabled{% endif %} {% if title %}title="{{ title }}"{% endif %}>
+    {% if icon_src %}
+        <img src="{% static icon_src %}" alt="{{ icon_alt|default:'' }}" class="icon-button__icon">
+    {% endif %}
+    {% if icon_name %}
+        <i class="bi bi-{{ icon_name }} icon-button__icon"></i>
+    {% endif %}
+</button>
+
+<style>
+.icon-button {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    gap: 10px;
+    opacity: 1;
+    border-width: 1px;
+    padding: 12px;
+    background: var(--text-light-200);
+    border: 1px solid var(--text-light-975);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+}
+
+.icon-button:hover {
+    background: var(--text-light-300);
+    border-color: var(--text-light-900);
+}
+
+.icon-button:active {
+    background: var(--text-light-400);
+    border-color: var(--text-light-800);
+}
+
+.icon-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: var(--text-light-100);
+    border-color: var(--text-light-200);
+}
+
+.icon-button__icon {
+    width: 24px;
+    height: 24px;
+    display: block;
+}
+
+.icon-button .bi {
+    font-size: 24px;
+    color: var(--text-500);
+}
+</style>

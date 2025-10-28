@@ -33,3 +33,4 @@ django-auditlog==2.3.0
 django-jazzmin==3.0.1
 pandas==2.3.1
 plotly==6.3.0
+social-auth-app-django==5.6.0

@@ -1,0 +1,152 @@
+{% comment %}
+Reusable Loading Spinner Component
+Props:
+- size: Spinner size ('sm', 'md', 'lg', 'xl') - default: 'md'
+- message: Loading message text (default: 'Loading...')
+- show_message: Whether to show the message (default: true)
+- container_classes: Additional CSS classes for the container (default: 'text-center py-5')
+- spinner_color: Color variant ('primary', 'secondary', 'accent', 'white') - default: 'primary'
+- id: Optional element id for the container
+{% endcomment %}
+
+{% with size=size|default:'md' container_classes=container_classes|default:'text-center py-5' spinner_color=spinner_color|default:'primary' %}
+
+<div{% if id %} id="{{ id }}"{% endif %} class="{{ container_classes }}">
+    <!-- Animated Spinner -->
+    <div class="waafir-spinner waafir-spinner-{{ size }} waafir-spinner-{{ spinner_color }}" role="status" aria-hidden="true">
+        <div class="waafir-spinner-inner"></div>
+        <div class="waafir-spinner-inner waafir-spinner-inner-2"></div>
+        <div class="waafir-spinner-inner waafir-spinner-inner-3"></div>
+    </div>
+</div>
+
+<!-- Inline CSS for the spinner -->
+<style>
+.waafir-spinner {
+    position: relative;
+    display: inline-block;
+    border-radius: 50%;
+}
+
+/* Size variants */
+.waafir-spinner-sm {
+    width: 2rem;
+    height: 2rem;
+}
+
+.waafir-spinner-md {
+    width: 3rem;
+    height: 3rem;
+}
+
+.waafir-spinner-lg {
+    width: 4rem;
+    height: 4rem;
+}
+
+.waafir-spinner-xl {
+    width: 5rem;
+    height: 5rem;
+}
+
+.waafir-spinner-inner {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: 3px solid transparent;
+    border-radius: 50%;
+    animation: waafir-spin 1.2s cubic-bezier(0.4, 0.0, 0.2, 1) infinite;
+}
+
+.waafir-spinner-inner-2 {
+    animation-delay: -0.15s;
+}
+
+.waafir-spinner-inner-3 {
+    animation-delay: -0.3s;
+}
+
+/* Color variants */
+.waafir-spinner-primary .waafir-spinner-inner {
+    border-top-color: var(--primary-900);
+    border-right-color: var(--primary-600);
+}
+
+.waafir-spinner-secondary .waafir-spinner-inner {
+    border-top-color: var(--secondary-500);
+    border-right-color: var(--secondary-300);
+}
+
+.waafir-spinner-accent .waafir-spinner-inner {
+    border-top-color: var(--accent);
+    border-right-color: var(--accent-light);
+}
+
+.waafir-spinner-white .waafir-spinner-inner {
+    border-top-color: var(--white-100);
+    border-right-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Animation */
+@keyframes waafir-spin {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+/* Loading text styling */
+.waafir-loading-text {
+    margin-bottom: 0;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--text-500);
+    letter-spacing: 0.5px;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Responsive adjustments */
+@media (max-width: 576px) {
+    .waafir-spinner-xl {
+        width: 4rem;
+        height: 4rem;
+    }
+    
+    .waafir-spinner-lg {
+        width: 3rem;
+        height: 3rem;
+    }
+    
+    .waafir-loading-text {
+        font-size: 0.9rem;
+    }
+}
+
+/* Enhanced animation for better visual appeal */
+.waafir-spinner {
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+}
+
+.waafir-spinner-inner {
+    opacity: 0.8;
+}
+
+.waafir-spinner-inner-2 {
+    opacity: 0.6;
+}
+
+.waafir-spinner-inner-3 {
+    opacity: 0.4;
+}
+
+/* Hover effect for interactive elements */
+.waafir-spinner:hover {
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.15));
+}
+</style>
+
+{% endwith %}

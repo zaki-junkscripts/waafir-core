@@ -268,6 +268,29 @@ $(function () {
         }
     });
 
+  // Add global tooltip cleanup function
+  window.cleanupTooltips = function() {
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+      const tooltip = bootstrap.Tooltip.getInstance(el);
+      if (tooltip) {
+        tooltip.dispose();
+      }
+    });
+  };
+
+  // Add global tooltip reinitialize function
+  window.reinitializeTooltips = function() {
+    // Clean up existing tooltips first
+    window.cleanupTooltips();
+    
+    // Initialize new tooltips
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+      if (!bootstrap.Tooltip.getInstance(el)) {
+        new bootstrap.Tooltip(el);
+      }
+    });
+  };
+
   // Only initialize toasts that don't already have an instance
   $(".toast").each(function () {
     if (!bootstrap.Toast.getInstance(this)) {
@@ -329,18 +352,27 @@ $(function () {
     const name = $("#folder-name").val();
     if (!name) return;
 
-    // Get the current path or folder ID
-    const currentPath = getCurrentPath();
+    // Get the current folder ID from tracked context or URL
+    let parentFolderId;
+    
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+      parentFolderId = window.currentFolderId;
+    } else {
+      // Fallback to URL detection for direct folder navigation
+      const currentPath = getCurrentPath();
+      parentFolderId = currentPath;
+    }
     
     // Prepare the data object
     const data = {
       folder_name: name,
-      current_path: currentPath,
+      current_path: parentFolderId,
     };
     
     // If the path looks like a UUID (folder ID), send it as folder_id
-    if (currentPath.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
-      data.folder_id = currentPath;
+    if (parentFolderId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)) {
+      data.folder_id = parentFolderId;
     }
 
     $.ajax({
@@ -355,8 +387,14 @@ $(function () {
           showNotification(data.error);
         } else {
           showNotification("Folder created successfully!", "success");
-          // Load documents without refreshing the page
-          loadDocuments();
+          
+          // Auto-expand and select the newly created folder
+          if (data.folder && data.folder.id && typeof window.expandAndSelectFolder === 'function') {
+            window.expandAndSelectFolder(data.folder.id, name);
+          } else {
+            // Fallback: just load documents without refreshing the page
+            loadDocuments();
+          }
         }
       },
       error: function (e) {
@@ -490,7 +528,7 @@ $(function () {
 
   // Update file preview
   function updateFilePreview() {
-    const $fileList = $(".selected-files-list");
+    const $fileList = $("#selected-files-list");
     $fileList.empty();
 
     if (selectedFiles.size === 0) {
@@ -711,19 +749,26 @@ $(function () {
 
   // Function to load documents without page refresh
   function loadDocuments() {
-    // Check if we're in a folder view
-    const url = new URL(window.location.href);
-    const pathname = url.pathname;
-    const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
-    
+    // Get the current folder ID from tracked context or URL
     let requestUrl;
-    if (folderIdMatch && folderIdMatch[1]) {
-      // If we're in a folder view, load documents from that folder
-      const folderId = folderIdMatch[1];
-      requestUrl = `/dataroom/folders/${folderId}/`;  
+    
+    // First check if we have a tracked folder context (from file explorer)
+    if (window.currentFolderId) {
+      requestUrl = `/dataroom/folders/${window.currentFolderId}/`;
     } else {
-      // Otherwise load from the current path (root or path-based)
-      requestUrl = `/dataroom/?path=${encodeURIComponent(getCurrentPath())}`;
+      // Fallback to URL detection for direct folder navigation
+      const url = new URL(window.location.href);
+      const pathname = url.pathname;
+      const folderIdMatch = pathname.match(/\/dataroom\/folders\/([a-f0-9-]+)\//);
+      
+      if (folderIdMatch && folderIdMatch[1]) {
+        // If we're in a folder view, load documents from that folder
+        const folderId = folderIdMatch[1];
+        requestUrl = `/dataroom/folders/${folderId}/`;  
+      } else {
+        // Otherwise load from the current path (root or path-based)
+        requestUrl = `/dataroom/?path=${encodeURIComponent(getCurrentPath())}`;
+      }
     }
     
     // Use a regular page load approach but prevent full page reload
@@ -731,41 +776,64 @@ $(function () {
       url: requestUrl,
       method: "GET",
       success: function(html) {
-        // Extract the document table HTML from the response
+        // Extract container or table HTML from the response
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, 'text/html');
-        const newTbody = $(doc).find('tbody').html();
-        
-        if (newTbody) {
-          // Replace the current table with the new one
-          $('tbody').html(newTbody);
-          
-          // Reinitialize tooltips and event handlers
-          $('[data-bs-toggle="tooltip"]').tooltip();
-          
-          // Reinitialize delete triggers for dynamically added elements
-          $(".delete-trigger").off('click').on("click", function(e) {
-            e.preventDefault();
-            const itemId = $(this).data("item-id");
-            showDeleteConfirmation(itemId);
-          });
-          
-          // Call file-list.js reinitialization if available
-          if (typeof window.reinitializeFileListEventHandlers === 'function') {
-            window.reinitializeFileListEventHandlers();
+        const newContainer = doc.querySelector('#file-list-container');
+        const $container = $('#file-list-container');
+
+        if (newContainer && $container.length) {
+          // Replace entire container content (more robust)
+          $container.html(newContainer.innerHTML);
+
+          // If there are no visible file rows (only folders), show illustrated empty state
+          const $tbody = $container.find('.file-list-table tbody');
+          if ($tbody.length) {
+            const $visibleRows = $tbody.find('tr:not(.is-folder-row)');
+            if ($visibleRows.length === 0) {
+              $container.html(
+                '<div class="empty-folder-state d-flex align-items-center justify-content-center w-100" style="min-height: 520px;">\
+                  <div class="text-center">\
+                    <img src="/static/assets/images/illustrations/Illustration.svg" alt="No documents" class="mb-5" width="384" height="280">\
+                    <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">No document found</h5>\
+                    <p class="mb-0 headline-xxs font-weight-regular" style="color: var(--text-25);">Drag and drop files anywhere or click "Upload Files" to add them to your dataroom.</p>\
+                  </div>\
+                </div>'
+              );
+            }
           }
-          
-          // Hide upload progress container if no active uploads
-          if (uploadQueue.length === 0 && activeUploads === 0) {
-            $("#upload-progress-container").fadeOut(300, function() {
-              $(this).addClass("d-none");
-              $("#upload-progress-list").empty();
-            });
-          }
-          
         } else {
-          console.error("Could not find document table in the response");
-          showNotification("Failed to refresh document list");
+          // Fallback to legacy tbody replacement
+          const newTbody = $(doc).find('tbody').html();
+          if (newTbody) {
+            $('tbody').html(newTbody);
+          } else {
+            console.error("Could not find document table in the response");
+            showNotification("Failed to refresh document list");
+          }
+        }
+
+        // Reinitialize tooltips and event handlers
+        $('[data-bs-toggle="tooltip"]').tooltip();
+
+        // Reinitialize delete triggers for dynamically added elements
+        $(".delete-trigger").off('click').on("click", function(e) {
+          e.preventDefault();
+          const itemId = $(this).data("item-id");
+          showDeleteConfirmation(itemId);
+        });
+
+        // Call file-list.js reinitialization if available
+        if (typeof window.reinitializeFileListEventHandlers === 'function') {
+          window.reinitializeFileListEventHandlers();
+        }
+
+        // Hide upload progress container if no active uploads
+        if (uploadQueue.length === 0 && activeUploads === 0) {
+          $("#upload-progress-container").fadeOut(300, function() {
+            $(this).addClass("d-none");
+            $("#upload-progress-list").empty();
+          });
         }
       },
       error: function() {
@@ -1004,94 +1072,27 @@ $(function () {
    state.currentDocumentId = null;
  });
 
-  // Version handling functions - only define if not already defined in shared.js
-  if (!window.showVersionHistory) {
-
-    window.showVersionHistory = function (documentId) {
-      state.currentDocumentId = documentId;
-      
-      // Reset and show loading state
-      $("#version-loading").removeClass("d-none");
-      $("#version-empty").addClass("d-none");
-      $("#version-list").addClass("d-none").html('');
-      
-      // Show the modal first
-      const modal = new bootstrap.Modal("#version-history-modal");
-      modal.show();
-      
-      $.get(`/dataroom/document/${documentId}/versions/`)
-        .done(function (data) {
-          // Hide loading state
-          $("#version-loading").addClass("d-none");
-          
-          const $versionList = $("#version-list");
-          
-          if (!data.versions || data.versions.length === 0) { 
-            $("#version-empty").removeClass("d-none");
-            $versionList.addClass("d-none");
-            return;
-          }
-          
-          $versionList.html(
-            data.versions
-              .map(
-                (version) => `
-                        <div class="p-3 border-bottom">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <div class="d-flex align-items-center">
-                                        <div class="rounded-circle bg-primary bg-opacity-10 p-2 me-3">
-                                            <i class="bi bi-clock-history text-primary"></i>
-                                        </div>
-                                        <div>
-                                            <span class="fw-semibold">Version ${
-                                              version.version_number
-                                            }</span>
-                                            <div class="text-muted small">by ${
-                                              version.uploaded_by_name || `User #${version.uploaded_by}` || 'Unknown user'
-                                            }</div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="text-muted small">${new Date(
-                                  version.upload_timestamp
-                                ).toLocaleString()}</div>
-                            </div>
-                            ${
-                              version.description
-                                ? `<p class="mt-3 mb-2 text-muted">${version.description}</p>`
-                                : ""
-                            }
-                            <div class="mt-2">
-                                <button onclick="downloadVersion('${
-                                  version.id
-                                }')" class="btn btn-light btn-sm rounded-3">
-                                    <i class="bi bi-download me-2"></i>
-                                    Download
-                                </button>
-                            </div>
-                        </div>
-                    `
-              )
-              .join("")
-          );
-          
-          // Show the version list
-          $versionList.removeClass("d-none");
-        })
-        .fail(function (xhr) {
-          console.error("Failed to load version history:", xhr);
-          $("#version-loading").addClass("d-none");
-          $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading version history</p>');
-          const errorMessage = xhr.responseJSON?.error || "Failed to load version history";
-          showNotification(errorMessage, "error");
-        });
-    };
-  }
+  // Version handling functions - now handled by version_history.html modal
 
   // Document operations
   window.downloadDocument = function (documentId, version) {
     window.location.href = `/dataroom/document/${documentId}/download/${version}`;
+  };
+
+  // Archive folder from file explorer
+  window.archiveFolderFromExplorer = function(folderId, folderName) {
+    // Set the item ID for archive confirmation
+    document.getElementById('delete-item-id').value = folderId;
+    
+    // Update modal text to show folder name
+    const modalBody = document.querySelector('#delete-confirmation-modal .modal-body .text-l');
+    if (modalBody) {
+      modalBody.innerHTML = `Please confirm you wish to archive the folder "<strong>${folderName}</strong>". This action will remove the folder and all its contents from the Active view and prevent access to it. You can access and reactivate archived items at any time by selecting the "Archived" tab.`;
+    }
+    
+    // Show the modal
+    const modal = new bootstrap.Modal(document.getElementById('delete-confirmation-modal'));
+    modal.show();
   };
 
   // Show rename modal
@@ -1158,22 +1159,44 @@ $(function () {
           // Show success notification
           showNotification(`Item renamed to "${data.name}" successfully`, 'success');
           
-          // Update the document name in the UI instead of full page reload
-          const documentRow = $(`tr[data-id="${documentId}"]`);
-          if (documentRow.length) {
-            // Update the name in the document list
-            documentRow.find('.fw-medium.text-dark').text(data.name);
-            
-            // Update any onclick handlers that reference the old name
-            documentRow.find('button[onclick*="showRenameModal"]').attr(
-              'onclick', 
-              `showRenameModal('${data.id}', '${data.name.replace(/'/g, "\\'")}')` 
+          // Update the document name in the UI without full page reload
+          let $documentRow = $(`input.item-checkbox[data-id='${documentId}']`).closest('tr');
+          if ($documentRow.length === 0) {
+            // Fallback selectors in case structure differs
+            $documentRow = $(`tr[data-document-id='${documentId}']`);
+          }
+
+          if ($documentRow.length) {
+            // Update visible filename text in the row
+            $documentRow.find('.file-name').text(data.name);
+
+            // Update any rename button handler carrying the old name
+            $documentRow.find('button[onclick*="showRenameModal"]').attr(
+              'onclick',
+              `showRenameModal('${data.id}', '${data.name.replace(/'/g, "\\'")}')`
             );
           }
           
-          // If we can't find the row, fall back to page reload
-          if (documentRow.length === 0) {
-            setTimeout(() => window.location.reload(), 1000);
+          // Update folder name in the file explorer sidebar
+          const folderLink = document.querySelector(`#folder-explorer a.folder-link[data-folder-id='${documentId}']`);
+          if (folderLink) {
+            folderLink.textContent = data.name;
+            
+            // Update the rename onclick handler in the three-dot menu
+            const folderRow = folderLink.closest('.folder-row');
+            if (folderRow) {
+              const renameLink = folderRow.querySelector('.dropdown-item[onclick*="showRenameModal"]');
+              if (renameLink) {
+                renameLink.setAttribute('onclick', `showRenameModal('${data.id}', '${data.name.replace(/'/g, "\\'")}'); return false;`);
+              }
+            }
+          }
+          
+          // Refresh the document list to show updated name
+          if (typeof window.refreshDocumentList === 'function') {
+            window.refreshDocumentList();
+          } else if (typeof window.loadDocuments === 'function') {
+            window.loadDocuments();
           }
         } else {
           showNotification(data.error || 'Failed to rename item', 'error');
@@ -1218,10 +1241,12 @@ $(function () {
   };
 
   window.confirmDelete = function () {
-    if (!itemToDelete) return;
+    // Get item ID from hidden field (supports both old and new archive flows)
+    const itemId = itemToDelete || document.getElementById('delete-item-id').value;
+    if (!itemId) return;
 
     $.ajax({
-      url: `/dataroom/document/${itemToDelete}/delete/`,
+      url: `/dataroom/document/${itemId}/delete/`,
       method: "POST",
       headers: {
         "X-CSRFToken": getCookie("csrftoken"),
@@ -1250,8 +1275,21 @@ $(function () {
           $('.modal-backdrop').remove();
           $('body').removeClass('modal-open').css('padding-right', '');
           
-          // Load documents instead of refreshing the page
-          loadDocuments();
+          // Remove folder from the file explorer sidebar if it was archived
+          const folderLink = document.querySelector(`#folder-explorer a.folder-link[data-folder-id='${itemId}']`);
+          if (folderLink) {
+            const folderListItem = folderLink.closest('li');
+            if (folderListItem) {
+              folderListItem.remove();
+            }
+          }
+          
+          // Refresh the document list
+          if (typeof window.refreshDocumentList === 'function') {
+            window.refreshDocumentList();
+          } else if (typeof loadDocuments === 'function') {
+            loadDocuments();
+          }
         } else if (data.error) {
           showNotification(data.error, "error");
         }

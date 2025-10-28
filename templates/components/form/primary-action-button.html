@@ -1,0 +1,25 @@
+{% comment %}
+Reusable primary action button component (based on primary-form-button)
+Props:
+- id: Optional element id
+- label: Button text (required)
+- onclick: JavaScript onclick handler (optional)
+- icon_src: Path to icon SVG (optional)
+- type: Button type (default: button)
+- title: Tooltip title (optional)
+- extra_class: Extra classes for the button element
+{% endcomment %}
+
+{% load static %}
+
+<button type="{{ type|default:'button' }}"
+        {% if id %}id="{{ id }}"{% endif %}
+        class="text-s form-button border-0 primary-form-button d-inline-flex align-items-center justify-content-center gap-2 {{ extra_class }}"
+        {% if onclick %}onclick="{{ onclick }}"{% endif %}
+        {% if title %}title="{{ title }}"{% endif %}
+        style="height: 44px">
+    {% if icon_src %}
+        <img src="{% static icon_src %}" alt="{{ label }}" style="width: 24px; height: 24px;">
+    {% endif %}
+    <span style="color: var(--text-light-25);">{{ label }}</span>
+</button>

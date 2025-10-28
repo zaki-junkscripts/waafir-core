@@ -1,4 +1,4 @@
-{% extends 'base.html' %}
+{% extends 'base_material.html' %}
 {% load static %}
 
 {% block title %}{{ document_name }} - Document Preview{% endblock %}
@@ -8,39 +8,46 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-    <div class="row">
+<div class="container-fluid py-2 px-5">
+    <div class="row " style="border-radius: 12px; border: 1px solid var(--text-light-975);">
         <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white border-0 py-3">
+            <div class="border-0">
+                <div class="bg-white border-0 py-3">
                     <div class="d-flex justify-content-between align-items-center">
                         <div>
-                            <h5 class="mb-0 document-name">{{ document_name }}</h5>
-                            <p class="text-muted mb-0 small"><span class="version-number"></span></p>
+                            <h5 class="mb-0 text-l font-weight-bold text-secondary-950">{{ document_name }}</h5>
+                            <p class="text-xs mb-0" style="color: var(--text-25);"><span class="version-number"></span></p>
                         </div>
                         <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-primary download-btn d-none">
-                                <i class="bi bi-download"></i> Download
-                            </button>
+                            {% include 'components/form/primary-action-button.html' with id='download-btn' label='Download Document' onclick='downloadDocument("{{ document.id }}")' extra_class='d-none' %}
                         </div>
                     </div>
                 </div>
+                <hr class="mb-3 mt-0" style="opacity:.1">                    
                 <div class="card-body p-0">
                     <div id="secure-overlay" style="display: none;">
                         Press Esc or click anywhere to return to document
                     </div>
                     <!-- Excel Watermark Overlay -->
-                    <div id="excel-watermark-overlay" style="display: none;">
+                    
+                    <div class="document-preview-container bg-white" style="height: 73vh; min-height: 500px; position: relative;">
+                        <div id="excel-watermark-overlay" style="display: none;">
                         <div class="watermark-content">
                             <div class="watermark-text"></div>
                         </div>
                     </div>
-                    <div class="document-preview-container bg-light" style="height: 85vh; min-height: 600px;">
-                        <!-- Document preview will be loaded here -->
+                        <!-- Loading Spinner (shown initially) -->
+                        <div id="document-loading-spinner" class="d-flex align-items-center justify-content-center" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; background: white;">
+                            {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' %}
+                        </div>
+                        <!-- Document Preview Content (hidden initially) -->
+                        <div id="document-preview-content" style="width: 100%; height: 100%; display: none;">
+                            <!-- Document preview will be loaded here -->
+                        </div>
                     </div>
                 </div>
                 <div class="card-footer bg-white border-0">
-                    <div class="text-muted small">
+                    <div class="text-secondary-950 text-xs">
                         Last modified: <span class="last-modified"></span>
                     </div>
                 </div>
@@ -145,7 +152,9 @@
 {% block extra_js %}
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
 <script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
+{% if onlyoffice_api_url %}
 <script type="text/javascript" src="{{ onlyoffice_api_url }}"></script>
+{% endif %}
 <script>
     // Initialize state object
     const state = {
@@ -161,6 +170,18 @@
         const doc_version_number = "{{ version_number }}";
         
         if (!documentId || documentId === 'null') {
+            // Hide spinner and show error
+            $('#document-loading-spinner').hide();
+            $('#document-preview-content').show().html(`
+                <div class="d-flex align-items-center justify-content-center h-100">
+                    <div class="text-center text-muted">
+                        <i class="bi bi-exclamation-triangle display-1 mb-3 text-warning"></i>
+                        <h5>Invalid document ID</h5>
+                        <p class="mb-0">Redirecting to dataroom...</p>
+                    </div>
+                </div>
+            `);
+            
             showNotification('Invalid document ID', 'error');
             setTimeout(() => {
                 window.location.href = '/dataroom/';  // Redirect to dataroom after 2 seconds
@@ -186,6 +207,17 @@
         $.get(detailsUrl)
             .done(function(data) {
                 if (!data || !data.name) {
+                    // Hide spinner and show error
+                    $('#document-loading-spinner').hide();
+                    $('#document-preview-content').show().html(`
+                        <div class="d-flex align-items-center justify-content-center h-100">
+                            <div class="text-center text-muted">
+                                <i class="bi bi-exclamation-triangle display-1 mb-3 text-warning"></i>
+                                <h5>Invalid Document Data</h5>
+                                <p class="mb-0">Could not load document information.</p>
+                            </div>
+                        </div>
+                    `);
                     showNotification('Invalid document data received', 'error');
                     return;
                 }
@@ -246,7 +278,7 @@
                 
                 // Show/hide buttons based on permissions
                 if (data.can_download) {
-                    $('.download-btn').removeClass('d-none');
+                    $('#download-btn').removeClass('d-none');
                 }
 
                 // Store print permission in state
@@ -266,6 +298,19 @@
                 const errorMessage = jqXHR.status === 404 ? 'Document not found' : 
                                    jqXHR.status === 403 ? 'Access denied' : 
                                    'Failed to load document details';
+                
+                // Hide spinner and show error
+                $('#document-loading-spinner').hide();
+                $('#document-preview-content').show().html(`
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center text-muted">
+                            <i class="bi bi-exclamation-triangle display-1 mb-3 text-warning"></i>
+                            <h5>${errorMessage}</h5>
+                            <p class="mb-0">Redirecting to dataroom...</p>
+                        </div>
+                    </div>
+                `);
+                
                 showNotification(errorMessage, 'error');
                 
                 // Redirect to dataroom after error
@@ -275,7 +320,7 @@
             });
 
         // Handle download button click
-        $('.download-btn').click(function() {
+        $('#download-btn').click(function() {
             if (!documentId || documentId === 'null') {
                 showNotification('Invalid document ID', 'error');
                 return;
@@ -293,15 +338,47 @@
 
     // Function to load preview
     function loadPreview(data, documentId) {
-        const container = $('.document-preview-container');
+        console.log('loadPreview called with:', { documentType: data.document_type, documentId });
+        
+        // Hide spinner and show content container (using multiple methods to ensure it works)
+        const spinner = document.getElementById('document-loading-spinner');
+        const content = document.getElementById('document-preview-content');
+        
+        if (spinner) {
+            spinner.style.display = 'none';
+            spinner.style.visibility = 'hidden';
+            spinner.style.opacity = '0';
+        }
+        
+        if (content) {
+            content.style.display = 'block';
+            content.style.visibility = 'visible';
+            content.style.opacity = '1';
+        }
+        
+        const container = $('#document-preview-content');
         
         // Check if it's an Excel file
         if (data.document_type && (data.document_type === 'application/xlsx' || data.document_type === 'application/xls')) {
+
+            if (typeof DocsAPI === 'undefined') {
+                container.html(`
+                    <div class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center text-muted">
+                            <i class="bi bi-exclamation-triangle display-1 mb-3"></i>
+                            <div class="headline-s text-secondary-950 font-weight-bold mb-2">OnlyOffice Viewer Unavailable</div>
+                            <p class="text-l text-secondary-500 mb-0">The document viewer is not responding. Please try again later.</p>
+                            <p class="text-s text-secondary-500">Please contact your administrator if the problem persists.</p>
+                        </div>
+                    </div>
+                `);
+                return;
+            }
             // Create a container for OnlyOffice viewer
             container.html(`
                 <style>
-                    .document-preview-container {
-                        height: 73vh !important;
+                    #document-preview-content {
+                        height: 100% !important;
                         position: relative;
                     }
                     .logo-cover {
@@ -315,11 +392,11 @@
                     }
                     ${!state.documentPermissions[documentId]?.canPrint ? `
                         @media print {
-                            .document-preview-container { display: none !important; }
+                            #document-preview-content { display: none !important; }
                         }
                     ` : ''}
                 </style>
-                <div id="onlyoffice-viewer"></div>
+                <div id="onlyoffice-viewer" style="height: 100%;"></div>
                 <div class="logo-cover"></div>
             `);
 
@@ -404,7 +481,7 @@
                 <style>
                     ${!state.documentPermissions[documentId]?.canPrint ? `
                         @media print {
-                            .document-preview-container { display: none !important; }
+                            #document-preview-content { display: none !important; }
                         }
                     ` : ''}
                 </style>
@@ -433,7 +510,7 @@
                 <style>
                     ${!state.documentPermissions[documentId]?.canPrint ? `
                         @media print {
-                            .document-preview-container { display: none !important; }
+                            #document-preview-content { display: none !important; }
                         }
                     ` : ''}
                 </style>
@@ -449,6 +526,18 @@
             // Hide Excel watermark overlay for non-Excel files
             if (window.SecureViewer) {
                 window.SecureViewer.hideExcelWatermark();
+            }
+            
+            // Show content container even for unsupported files
+            const spinner = document.getElementById('document-loading-spinner');
+            const content = document.getElementById('document-preview-content');
+            if (spinner) {
+                spinner.style.display = 'none';
+                spinner.style.visibility = 'hidden';
+            }
+            if (content) {
+                content.style.display = 'block';
+                content.style.visibility = 'visible';
             }
             
             container.html(`

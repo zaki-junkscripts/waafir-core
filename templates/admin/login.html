@@ -1,64 +1,105 @@
-{% extends 'auth/base_auth.html' %}
 {% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{% static 'assets/images/favicon.png' %}" type="image/png" />
+  <link href="{% static 'assets/css/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'assets/css/bootstrap-extended.css' %}" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="{% static 'assets/css/app.css' %}" rel="stylesheet">
+  <link href="{% static 'assets/css/icons.css' %}" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'assets/css/typography.css' %}" />
+  <link rel="stylesheet" href="{% static 'assets/css/theme.css' %}" />
+  <title>Login - Waafir Admin</title>
+</head>
+<body>
+  <div class="container-fluid bg-base-auth min-vh-100 d-flex align-items-center justify-content-center py-5">
+    <div class="w-100 px-3 px-md-4" style="max-width: 560px;">
+      <div class="mb-3" id="admin-login-logo">
+        <img src="{% static 'assets/images/waafir-logo.png' %}" alt="Waafir" height="32" />
+      </div>
+      <div class="mb-3" id="admin-login-content">
+        <h5 class="mb-2 headline-m font-weight-bold" style="color: var(--text-950);">Welcome to Waafir Admin</h5>
+        <p class="mb-0 text-l" style="color: var(--text-500);">Please sign in to your admin account.</p>
+      </div>
 
-{% block title %}Login - Waafir Admin{% endblock %}
+      <div id="admin-login-loader" class="d-none">
+        {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center py-5' %}
+      </div>
 
-{% block content %}
-<div class="section-authentication-signin d-flex align-items-center justify-content-center my-5 my-lg-4">
-    <div class="container">
-        <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3">
-            <div class="col mx-auto">
-                <div class="card mb-0">
-                    <div class="card-body">
-                        <div class="p-4">
-                            <div class="mb-4 text-center">
-                                <img src="{% static 'assets/images/waafir-logo.png' %}" class="logo-icon" alt="logo icon">
-                            </div>
-                            <div class="text-center mb-4">
-                                <h5 class="mb-2">Welcome to Waafir Admin</h5>
-                                <p class="mb-0">Please sign in to your admin account</p>
-                            </div>
-                            <div class="form-body">
-                                {% if messages %}
-                                <div class="messages mb-3">
-                                    {% for message in messages %}
-                                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
-                                        {{ message }}
-                                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                                    </div>
-                                    {% endfor %}
-                                </div>
-                                {% endif %}
-                                <form class="row g-3" method="post" action="{% url 'admin:login' %}">
-                                    {% csrf_token %}
-                                    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-                                    <div class="col-12">
-                                        <label for="id_username" class="form-label">Username</label>
-                                        <input type="text" name="username" class="form-control" id="id_username" placeholder="Enter your username" value="{{ username }}">
-                                    </div>
-                                    <div class="col-12">
-                                        <label for="id_password" class="form-label">Password</label>
-                                        <div class="input-group">
-                                            <input type="password" name="password" class="form-control" id="id_password" placeholder="Enter Password">
-                                            <span class="input-group-text"><i class="bx bx-hide"></i></span>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-12 text-end">
-                                        <a href="{% url 'admin_password_reset' %}">Reset password?</a>
-                                    </div>
-                                    <div class="col-12">
-                                        <div class="d-grid">
-                                            <button type="submit" class="btn btn-primary">Sign in</button>
-                                        </div>
-                                    </div>
-                                    
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+      <div id="admin-login-form-container">
+        <form id="admin-login-form" class="row g-3" method="post" action="{% url 'admin:login' %}">
+          {% csrf_token %}
+          {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+          {% include 'components/form/text-input.html' with col_classes='col-12' label='Username' id='id_username' name='username' placeholder='Enter your username' required=True value=username %}
+
+          {% include 'components/form/password-input.html' with label='Password' id='id_password' name='password' required=True placeholder='Enter your password' %}
+
+          <div class="col-md-12 text-end">
+            <a class="text-s" style="color: var(--secondary-600);" href="{% url 'admin_password_reset' %}">Reset password?</a>
+          </div>
+          {% if messages %}
+            <div class="messages" id="admin-login-messages">
+                {% for message in messages %}
+                {% include 'components/alert-banner.html' with message=message variant=message.tags %}
+                {% endfor %}
             </div>
-        </div>
+          {% endif %}
+          <div class="col-12">
+            {% include 'components/form/disabled-form-button.html' with col_classes='col-12' id='submitDisabled' label='Sign In' %}
+            {% include 'components/form/primary-form-button.html' with col_classes='col-12' id='submitEnabled' label='Sign In' %}
+          </div>
+        </form>
+      </div>
     </div>
-</div>
-{% endblock %}
+  </div>
+
+  <script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'assets/js/jquery.min.js' %}"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      var form = document.getElementById('admin-login-form');
+      var enabledBtn = document.getElementById('submitEnabled');
+      var disabledBtn = document.getElementById('submitDisabled');
+      var formContainer = document.getElementById('admin-login-form-container');
+      var contentDiv = document.getElementById('admin-login-content');
+      var loader = document.getElementById('admin-login-loader');
+      var logo = document.getElementById('admin-login-logo');
+      var messages = document.getElementById('admin-login-messages');
+      var username = document.getElementById('id_username');
+      var password = document.getElementById('id_password');
+
+      function updateButtons() {
+        var valid = (username.value || '').trim().length > 0 && (password.value || '').trim().length > 0;
+        if (valid) {
+          enabledBtn.classList.remove('d-none');
+          disabledBtn.classList.add('d-none');
+        } else {
+          enabledBtn.classList.add('d-none');
+          disabledBtn.classList.remove('d-none');
+        }
+      }
+
+      if (username) username.addEventListener('input', updateButtons);
+      if (password) password.addEventListener('input', updateButtons);
+      updateButtons();
+
+      if (form) {
+        form.addEventListener('submit', function() {
+          if (formContainer && loader && contentDiv) {
+            formContainer.classList.add('d-none');
+            contentDiv.classList.add('d-none');
+            loader.classList.remove('d-none');
+          }
+          if (logo) { logo.classList.add('d-none'); }
+          if (messages) { messages.classList.add('d-none'); }
+        });
+      }
+    });
+  </script>
+</body>
+</html>

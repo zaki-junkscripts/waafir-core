@@ -1,0 +1,28 @@
+{% comment %}
+Reusable textarea input field component
+Props:
+- col_classes: Bootstrap column classes for wrapper (default: col-12)
+- label: Field label
+- id: Input id
+- name: Input name
+- value: Prefilled value (optional)
+- placeholder: Placeholder (optional)
+- required: truthy to add required attribute
+- input_class: extra classes for textarea (optional)
+- help_text: optional small help text below input
+- rows: number of rows (default: 3)
+{% endcomment %}
+{% load static %}
+
+<div class="{{ col_classes|default:'col-12' }}">
+    <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
+    <textarea name="{{ name }}"
+              class="form-control {{ input_class }} text-s font-weight-regular input-border-padding {% if help_text %}input-border-error{% else %}input-border{% endif %}"
+              id="{{ id }}"
+              rows="{{ rows|default:3 }}"
+              {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+              {% if required %}required{% endif %}>{{ value|default:'' }}</textarea>
+    {% if help_text %}
+    <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>
+    {% endif %}
+</div>

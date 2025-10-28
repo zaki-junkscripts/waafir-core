@@ -1,0 +1,781 @@
+{% load static %}
+
+
+<!-- Material UI Dialog for Create/Edit Transaction -->
+<div id="createTransactionModal" class="custom-modal">
+    <div class="modal-backdrop" onclick="closeCreateTransactionModal()"></div>
+    <div class="modal-container">
+        <div class="modal-paper">
+            <!-- Dialog Header -->
+            <div class="modal-header">
+                <div class="modal-header-content">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background">
+                            <img src="{% static 'assets/images/new-icons/wallet.svg' %}" alt="Transaction" class="modal-icon-transaction">
+                        </div>
+                    </div>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title" id="modalTitle">Create Transaction</h2>
+                        <p class="modal-description" id="modalDescription">Please fill out the followings to create new transaction.</p>
+                    </div>
+                </div>
+                <button type="button" class="modal-close" onclick="closeCreateTransactionModal()" aria-label="Close">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+
+            <!-- Dialog Content -->
+            <div class="modal-content">
+                <form id="createTransactionForm" class="custom-form">
+                    <!-- Hidden field for transaction ID (for edit mode) -->
+                    <input type="hidden" id="transaction_id" name="transaction_id" value="">
+
+                    <!-- Transaction Type Field -->
+                    <div class="form-group">
+                        <label for="transaction_type" class="form-label">Transaction Type</label>
+                        <div class="dropdown-container" 
+                             data-dropdown-id="transaction_type"
+                             data-size="medium"
+                             data-position="left"
+                             data-searchable="false"
+                             data-multiple="false"
+                             data-disabled="false"
+                             data-on-change=""
+                             data-fixed-value=""
+                             style="width: 100%;">
+                            
+                            <!-- Dropdown Trigger -->
+                            <div class="dropdown-trigger" 
+                                 role="button" 
+                                 tabindex="0"
+                                 aria-haspopup="listbox"
+                                 aria-expanded="false"
+                                 aria-label="Select transaction type">
+                                
+                                <div class="dropdown-trigger-content">
+                                    <div class="dropdown-selected-content">
+                                        <div class="dropdown-selected-fixed-content">
+                                            <span class="dropdown-selected-text">Select your transaction type</span>
+                                        </div>
+                                    </div>
+                                    <i class="bi bi-chevron-down dropdown-arrow"></i>
+                                </div>
+                            </div>
+                            
+                            <!-- Dropdown Menu -->
+                            <div class="dropdown-menu" role="listbox" aria-label="Transaction Type" style="display: none;">
+                                <div class="dropdown-options" role="group">
+                                    {% for value, label in transaction_type_choices %}
+                                        <div class="dropdown-option"
+                                             role="option"
+                                             data-value="{{ value }}"
+                                             data-text="{{ label }}"
+                                             aria-selected="false">
+                                            <div class="option-content">
+                                                <div class="option-text-content">
+                                                    <span class="option-text font-weight-regular">{{ label }}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% empty %}
+                                        <div class="dropdown-empty">
+                                            <i class="bi bi-inbox"></i>
+                                            <span>No options available</span>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            
+                            <!-- Hidden input for form submission -->
+                            <input type="hidden" 
+                                   name="transaction_type_value" 
+                                   value=""
+                                   class="dropdown-hidden-input">
+                        </div>
+                        <!-- Additional hidden input for form submission -->
+                        <input type="hidden" id="transaction_type" name="transaction_type" value="" required>
+                    </div>
+                    
+                    <!-- Custom Transaction Type Field (hidden by default) -->
+                    <div class="form-group" id="custom_transaction_type_group" style="display: none;">
+                        <label for="custom_transaction_type" class="form-label">Custom Transaction Type</label>
+                        <input type="text" 
+                               class="text-field" 
+                               id="custom_transaction_type" 
+                               name="custom_transaction_type" 
+                               placeholder="Enter custom transaction type">
+                    </div>
+                    
+                    <!-- Currency and Target Amount in one row -->
+                    <div class="form-row">
+                        <!-- Currency Field -->
+                        <div class="form-group form-group-half">
+                            <label for="currency" class="form-label">Currency</label>
+                            <div class="dropdown-container" 
+                                 data-dropdown-id="currency"
+                                 data-size="medium"
+                                 data-position="left"
+                                 data-searchable="false"
+                                 data-multiple="false"
+                                 data-disabled="false"
+                                 data-on-change=""
+                                 data-fixed-value=""
+                                 style="width: 100%;">
+                                
+                                <!-- Dropdown Trigger -->
+                                <div class="dropdown-trigger" 
+                                     role="button" 
+                                     tabindex="0"
+                                     aria-haspopup="listbox"
+                                     aria-expanded="false"
+                                     aria-label="Select currency">
+                                    
+                                    <div class="dropdown-trigger-content">
+                                        <div class="dropdown-selected-content">
+                                            <div class="dropdown-selected-fixed-content">
+                                                <span class="dropdown-selected-text">Select currency</span>
+                                            </div>
+                                        </div>
+                                        <i class="bi bi-chevron-down dropdown-arrow"></i>
+                                    </div>
+                                </div>
+                                
+                                <!-- Dropdown Menu -->
+                                <div class="dropdown-menu" role="listbox" aria-label="Currency" style="display: none;">
+                                    <div class="dropdown-options" role="group">
+                                        {% for value, label in currency_choices %}
+                                            <div class="dropdown-option"
+                                                 role="option"
+                                                 data-value="{{ value }}"
+                                                 data-text="{{ label }}"
+                                                 aria-selected="false">
+                                                <div class="option-content">
+                                                    <div class="option-text-content">
+                                                        <span class="option-text font-weight-regular">{{ label }}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        {% empty %}
+                                            <div class="dropdown-empty">
+                                                <i class="bi bi-inbox"></i>
+                                                <span>No options available</span>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                
+                                <!-- Hidden input for form submission -->
+                                <input type="hidden" 
+                                       name="currency_value" 
+                                       value=""
+                                       class="dropdown-hidden-input">
+                            </div>
+                            <!-- Additional hidden input for form submission -->
+                            <input type="hidden" id="currency" name="currency" value="" required>
+                        </div>
+
+                        <!-- Target Size Field -->
+                        <div class="form-group form-group-half">
+                            <label for="target_size" class="form-label">Target Amount</label>
+                            <div class="input-with-icon">
+                                <input type="number" 
+                                       class="text-field" 
+                                       id="target_size" 
+                                       name="target_size" 
+                                       placeholder="Add your target size"
+                                       step="0.01"
+                                       min="0"
+                                       required>
+                                <img src="{% static 'assets/images/new-icons/money-bag.svg' %}" alt="Money" class="input-icon-svg">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Target Closing Date Field -->
+                    <div class="form-group">
+                        {% include 'components/form/date-input.html' with col_classes='col-12' label='Target Closing Date' id='target_closing_date_display' name='target_closing_date_display' placeholder='Select closing date' %}
+                        <input type="hidden" id="target_closing_date" name="target_closing_date" required>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Dialog Actions -->
+            <div class="modal-actions">
+                <button type="button" class="cancel-transaction-button btn-text" onclick="closeCreateTransactionModal()">
+                    Cancel
+                </button>
+                <button type="button" class="modal-primary-btn create-transaction-btn" id="createTransactionBtn" onclick="submitCreateTransaction()" disabled>
+                    <span class="btn-content">
+                        <span id="submitButtonText">Create Transaction</span>
+                        <span class="btn-loading" style="display: none;">
+                            <span class="spinner mr-10"></span>
+                            <span id="loadingText">Creating...</span>
+                        </span>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Transaction Modal Specific Styles -->
+<style>
+    
+@keyframes spinner-spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+</style>
+
+<!-- Material UI Dialog JavaScript -->
+<script>
+// Material UI Dialog Functions
+function openCreateTransactionModal(transactionData = null) {
+    const modal = document.getElementById('createTransactionModal');
+    modal.classList.add('show');
+    
+    // Set mode based on whether transactionData is provided
+    const isEditMode = transactionData !== null;
+    
+    // Update modal title and description
+    const modalTitle = document.getElementById('modalTitle');
+    const modalDescription = document.getElementById('modalDescription');
+    const submitButtonText = document.getElementById('submitButtonText');
+    const loadingText = document.getElementById('loadingText');
+    
+    if (isEditMode) {
+        modalTitle.textContent = 'Edit Transaction';
+        modalDescription.textContent = 'Please edit out the followings to update transaction.';
+        submitButtonText.textContent = 'Update Transaction';
+        loadingText.textContent = 'Updating...';
+        
+        // No startup field to hide - uses active business profile
+        
+        // Populate form with existing data
+        populateTransactionForm(transactionData);
+    } else {
+        modalTitle.textContent = 'Create Transaction';
+        modalDescription.textContent = 'Please fill out the followings to create new transaction.';
+        submitButtonText.textContent = 'Create Transaction';
+        loadingText.textContent = 'Creating...';
+        
+        // No startup field needed - uses active business profile
+        
+        // Clear form data
+        clearCreateTransactionForm();
+    }
+    
+    // Initialize form validation
+    if (typeof setupFormValidation === 'function') {
+        setupFormValidation();
+    }
+    
+    // Initialize date input setup
+    if (typeof setupDateInput === 'function') {
+        setupDateInput();
+    }
+    
+    // Initialize custom selects
+    if (typeof setupCustomSelects === 'function') {
+        setupCustomSelects();
+    }
+    
+    // Initialize dropdowns if not already initialized
+    const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
+    if (transactionTypeDropdown && transactionTypeDropdown.dataset.initialized !== 'true') {
+        if (typeof initializeDropdown === 'function') {
+            initializeDropdown(transactionTypeDropdown);
+        }
+    }
+    
+    const currencyDropdown = document.querySelector('[data-dropdown-id="currency"]');
+    if (currencyDropdown && currencyDropdown.dataset.initialized !== 'true') {
+        if (typeof initializeDropdown === 'function') {
+            initializeDropdown(currencyDropdown);
+        }
+    }
+}
+
+function closeCreateTransactionModal() {
+    const modal = document.getElementById('createTransactionModal');
+    modal.classList.remove('show');
+    // Clear form data when closing
+    clearCreateTransactionForm();
+}
+
+
+function submitCreateTransaction() {
+    const form = document.getElementById('createTransactionForm');
+    const submitBtn = document.getElementById('createTransactionBtn');
+    const buttonText = submitBtn.querySelector('#submitButtonText');
+    const buttonLoading = submitBtn.querySelector('.btn-loading');
+    
+    // Check if this is edit mode
+    const transactionId = document.getElementById('transaction_id').value;
+    const isEditMode = transactionId !== '';
+    
+    // Validate form
+    const transactionType = document.getElementById('transaction_type').value;
+    const currency = document.getElementById('currency').value;
+    const targetSize = document.getElementById('target_size').value;
+    const targetClosingDate = document.getElementById('target_closing_date').value;
+    
+    // Validate required fields (startup is determined by active business profile)
+    if (!transactionType || !currency || !targetSize || !targetClosingDate) {
+        showToast('Please fill in all required fields.', 'danger');
+        return;
+    }
+    
+    // Show loading state
+    submitBtn.disabled = true;
+    buttonText.style.display = 'none';
+    buttonLoading.style.display = 'flex';
+    
+    // Prepare form data
+    const formData = new FormData();
+    formData.append('transaction_type', transactionType);
+    formData.append('currency', currency);
+    formData.append('target_size', targetSize);
+    formData.append('target_closing_date', targetClosingDate);
+    
+    // Add custom transaction type if provided
+    const customTransactionType = document.getElementById('custom_transaction_type').value;
+    if (customTransactionType) {
+        formData.append('custom_transaction_type', customTransactionType);
+    }
+    
+    // Startup is determined by active business profile, no need to send it
+    
+    // Add transaction ID for edit mode
+    if (isEditMode) {
+        formData.append('transaction_id', transactionId);
+    }
+    
+    formData.append('csrfmiddlewaretoken', getCookie('csrftoken'));
+    
+    // Determine endpoint and success message
+    const endpoint = isEditMode ? `/transactions/update/${transactionId}/` : '/transactions/create/';
+    const successMessage = isEditMode ? 'Transaction updated successfully!' : 'Transaction created successfully!';
+    
+    // Submit transaction
+    fetch(endpoint, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast(successMessage);
+            form.reset();
+            closeCreateTransactionModal();
+            
+            // Reload page to show updated transaction list
+            if (typeof window.location !== 'undefined') {
+                window.location.reload();
+            }
+        } else {
+            showToast(data.error || `Failed to ${isEditMode ? 'update' : 'create'} transaction. Please try again.`, 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast(`Failed to ${isEditMode ? 'update' : 'create'} transaction. Please try again.`, 'danger');
+    })
+    .finally(() => {
+        // Reset button state
+        submitBtn.disabled = false;
+        buttonText.style.display = 'inline';
+        buttonLoading.style.display = 'none';
+    });
+}
+
+// Form validation and management functions
+function clearCreateTransactionForm() {
+    const form = document.getElementById('createTransactionForm');
+    if (form) {
+        form.reset();
+        // Clear transaction ID
+        document.getElementById('transaction_id').value = '';
+        
+        // Clear transaction type dropdown
+        const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
+        if (transactionTypeDropdown) {
+            const dropdownHiddenInput = transactionTypeDropdown.querySelector('.dropdown-hidden-input');
+            const selectedText = transactionTypeDropdown.querySelector('.dropdown-selected-text');
+            const options = transactionTypeDropdown.querySelectorAll('.dropdown-option');
+            
+            if (dropdownHiddenInput) {
+                dropdownHiddenInput.value = '';
+            }
+            
+            if (selectedText) {
+                selectedText.textContent = 'Select your transaction type';
+            }
+            
+            options.forEach(option => {
+                option.classList.remove('selected');
+            });
+        }
+        
+        // Clear currency dropdown
+        const currencyDropdown = document.querySelector('[data-dropdown-id="currency"]');
+        if (currencyDropdown) {
+            const dropdownHiddenInput = currencyDropdown.querySelector('.dropdown-hidden-input');
+            const selectedText = currencyDropdown.querySelector('.dropdown-selected-text');
+            const options = currencyDropdown.querySelectorAll('.dropdown-option');
+            
+            if (dropdownHiddenInput) {
+                dropdownHiddenInput.value = '';
+            }
+            
+            if (selectedText) {
+                selectedText.textContent = 'Select currency';
+            }
+            
+            options.forEach(option => {
+                option.classList.remove('selected');
+            });
+        }
+        
+        // Hide custom transaction type field
+        document.getElementById('custom_transaction_type_group').style.display = 'none';
+        validateCreateTransactionForm();
+    }
+}
+
+function populateTransactionForm(transactionData) {
+    // Set transaction ID
+    document.getElementById('transaction_id').value = transactionData.id;
+    
+    // Populate transaction type dropdown
+    const transactionTypeHidden = document.getElementById('transaction_type');
+    if (transactionTypeHidden) {
+        transactionTypeHidden.value = transactionData.transaction_type;
+    }
+    
+    // Update dropdown display
+    const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
+    if (transactionTypeDropdown) {
+        const dropdownHiddenInput = transactionTypeDropdown.querySelector('.dropdown-hidden-input');
+        const selectedText = transactionTypeDropdown.querySelector('.dropdown-selected-text');
+        const options = transactionTypeDropdown.querySelectorAll('.dropdown-option');
+        
+        if (dropdownHiddenInput) {
+            dropdownHiddenInput.value = transactionData.transaction_type;
+        }
+        
+        // Update option selection state
+        options.forEach(option => {
+            if (option.dataset.value === transactionData.transaction_type) {
+                option.classList.add('selected');
+                if (selectedText) {
+                    selectedText.textContent = option.dataset.text;
+                }
+            } else {
+                option.classList.remove('selected');
+            }
+        });
+    }
+    
+    // Show/hide custom transaction type field
+    if (transactionData.transaction_type === 'OTHER') {
+        document.getElementById('custom_transaction_type_group').style.display = 'block';
+        document.getElementById('custom_transaction_type').value = transactionData.custom_transaction_type || '';
+    } else {
+        document.getElementById('custom_transaction_type_group').style.display = 'none';
+        document.getElementById('custom_transaction_type').value = '';
+    }
+    
+    // Populate currency dropdown
+    const currencyHidden = document.getElementById('currency');
+    if (currencyHidden) {
+        currencyHidden.value = transactionData.currency;
+    }
+    
+    // Update currency dropdown display
+    const currencyDropdown = document.querySelector('[data-dropdown-id="currency"]');
+    if (currencyDropdown) {
+        const dropdownHiddenInput = currencyDropdown.querySelector('.dropdown-hidden-input');
+        const selectedText = currencyDropdown.querySelector('.dropdown-selected-text');
+        const options = currencyDropdown.querySelectorAll('.dropdown-option');
+        
+        if (dropdownHiddenInput) {
+            dropdownHiddenInput.value = transactionData.currency;
+        }
+        
+        // Update option selection state
+        options.forEach(option => {
+            if (option.dataset.value === transactionData.currency) {
+                option.classList.add('selected');
+                if (selectedText) {
+                    selectedText.textContent = option.dataset.text;
+                }
+            } else {
+                option.classList.remove('selected');
+            }
+        });
+    }
+    
+    // Populate target size
+    document.getElementById('target_size').value = transactionData.target_size;
+    
+    // Populate target closing date
+    document.getElementById('target_closing_date').value = transactionData.target_closing_date;
+    console.log('Target closing date:', document.getElementById('target_closing_date').value);
+    
+    updateDateDisplay(document.getElementById('target_closing_date'), document.getElementById('target_closing_date_display'));
+}
+
+function validateCreateTransactionForm() {
+    const transactionType = document.getElementById('transaction_type');
+    const currency = document.getElementById('currency');
+    const targetSize = document.getElementById('target_size');
+    const targetClosingDate = document.getElementById('target_closing_date');
+    const startup = document.getElementById('startup');
+    const submitBtn = document.getElementById('createTransactionBtn');
+    
+    // Check if all elements exist
+    if (!transactionType || !currency || !targetSize || !targetClosingDate || !submitBtn) {
+        console.log('Form elements not found');
+        return false;
+    }
+    
+    // Check if this is edit mode
+    const transactionId = document.getElementById('transaction_id').value;
+    const isEditMode = transactionId !== '';
+    
+    // Check if all required fields are filled and not empty
+    let isValid = transactionType.value.trim() !== '' && 
+                  currency.value.trim() !== '' && 
+                  targetSize.value.trim() !== '' && 
+                  targetClosingDate.value.trim() !== '';
+    
+    // Update button state
+    submitBtn.disabled = !isValid;
+    
+    console.log('Form validation:', {
+        transactionType: transactionType.value,
+        currency: currency.value,
+        targetSize: targetSize.value,
+        targetClosingDate: targetClosingDate.value,
+        isEditMode: isEditMode,
+        isValid: isValid,
+        buttonDisabled: submitBtn.disabled
+    });
+    
+    return isValid;
+}
+
+function setupFormValidation() {
+    // Get all form inputs
+    const inputs = [
+        'transaction_type',
+        'currency', 
+        'target_size',
+        'target_closing_date',
+        'custom_transaction_type'
+    ];
+    
+    // Add event listeners to all inputs
+    inputs.forEach(inputId => {
+        const input = document.getElementById(inputId);
+        if (input) {
+            input.addEventListener('input', validateCreateTransactionForm);
+            input.addEventListener('change', validateCreateTransactionForm);
+            console.log('Added validation listener to:', inputId);
+        } else {
+            console.log('Input not found:', inputId);
+        }
+    });
+    
+    // Add special handling for transaction type to show/hide custom field
+    const transactionTypeSelect = document.getElementById('transaction_type');
+    if (transactionTypeSelect) {
+        transactionTypeSelect.addEventListener('change', function() {
+            const customField = document.getElementById('custom_transaction_type_group');
+            if (this.value === 'OTHER') {
+                customField.style.display = 'block';
+            } else {
+                customField.style.display = 'none';
+                document.getElementById('custom_transaction_type').value = '';
+            }
+            validateCreateTransactionForm();
+        });
+    }
+    
+    // Initial validation
+    setTimeout(() => {
+        validateCreateTransactionForm();
+    }, 100);
+}
+
+// Utility function to get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Toast notification function (if not already defined)
+if (typeof showToast === 'undefined') {
+    function showToast(message, type = 'success') {
+        // Simple toast implementation
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: ${type === 'success' ? '#4caf50' : type === 'danger' ? '#f44336' : '#2196f3'};
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 9999;
+            font-size: 14px;
+            font-weight: 500;
+        `;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.remove();
+        }, 5000);
+    }
+}
+
+// Custom select handling
+function setupCustomSelects() {
+    // Setup dropdown event listeners for transaction type
+    const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
+    if (transactionTypeDropdown) {
+        transactionTypeDropdown.addEventListener('dropdownChange', function(e) {
+            const hiddenInput = document.getElementById('transaction_type');
+            const dropdownHiddenInput = this.querySelector('.dropdown-hidden-input');
+            if (hiddenInput && dropdownHiddenInput) {
+                hiddenInput.value = dropdownHiddenInput.value;
+            }
+            
+            // Show/hide custom transaction type field
+            if (e.detail.value === 'OTHER') {
+                document.getElementById('custom_transaction_type_group').style.display = 'block';
+            } else {
+                document.getElementById('custom_transaction_type_group').style.display = 'none';
+                document.getElementById('custom_transaction_type').value = '';
+            }
+            
+            validateCreateTransactionForm();
+        });
+    }
+    
+    // Setup dropdown event listeners for currency
+    const currencyDropdown = document.querySelector('[data-dropdown-id="currency"]');
+    if (currencyDropdown) {
+        currencyDropdown.addEventListener('dropdownChange', function(e) {
+            const hiddenInput = document.getElementById('currency');
+            const dropdownHiddenInput = this.querySelector('.dropdown-hidden-input');
+            if (hiddenInput && dropdownHiddenInput) {
+                hiddenInput.value = dropdownHiddenInput.value;
+            }
+            
+            validateCreateTransactionForm();
+        });
+    }
+}
+
+// Date input handling
+function setupDateInput() {
+    const visible = document.getElementById('target_closing_date_display');
+    const hidden = document.getElementById('target_closing_date');
+    if (!visible || !hidden) return;
+
+    function pad2(n){ return String(n).padStart(2, '0'); }
+    function toYMD(date){ return `${date.getFullYear()}-${pad2(date.getMonth()+1)}-${pad2(date.getDate())}`; }
+    function parseDDMMYYYY(val){
+        if (!val) return null;
+        const m = String(val).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (!m) return null;
+        const d = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10) - 1;
+        const y = parseInt(m[3], 10);
+        const dt = new Date(y, mo, d);
+        return (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) ? dt : null;
+    }
+
+    visible.addEventListener('change', function(){
+        const dt = parseDDMMYYYY(visible.value);
+        hidden.value = dt ? toYMD(dt) : '';
+        validateCreateTransactionForm();
+    });
+}
+
+function updateDateDisplay(dateInput, dateDisplay) {
+    if (!dateInput.value) {
+        dateDisplay.value = '';
+        return;
+    }
+    // Parse YYYY-MM-DD as local date to avoid timezone shifts
+    const m = String(dateInput.value).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) {
+        dateDisplay.value = '';
+        return;
+    }
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    const d = parseInt(m[3], 10);
+    const dd = String(d).padStart(2, '0');
+    const mm = String(mo).padStart(2, '0');
+    // Display as dd/mm/yyyy to match shared date-input component
+    dateDisplay.value = `${dd}/${mm}/${y}`;
+}
+
+// Initialize form validation when the page loads
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOM loaded, setting up form validation');
+    setupFormValidation();
+    setupCustomSelects();
+    setupDateInput();
+});
+
+// Also try to initialize when the window loads (fallback)
+window.addEventListener('load', function() {
+    console.log('Window loaded, setting up form validation');
+    setupFormValidation();
+    setupCustomSelects();
+    setupDateInput();
+});
+
+// Global function to open modal in edit mode
+function openEditTransactionModal(transactionId) {
+    // Fetch transaction data
+    fetch(`/transactions/api/${transactionId}/`, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            openCreateTransactionModal(data.transaction);
+        } else {
+            showToast('Failed to load transaction data.', 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Failed to load transaction data.', 'danger');
+    });
+}
+</script>

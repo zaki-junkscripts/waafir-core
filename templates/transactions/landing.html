@@ -1,243 +1,843 @@
-{% extends 'base.html' %}
+{% extends 'base_material.html' %}
 {% load static %}
 {% load humanize %}
-
-{% block title %}Transaction Dashboard{% endblock %}
-
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/transactions.css' %}">
-<style>
-    .currency-values-container {
-        max-height: 120px;
-        overflow-y: auto;
-        padding-right: 8px;
-        margin-top: 10px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar {
-        width: 4px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar-track {
-        background: #f1f1f1;
-        border-radius: 10px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar-thumb {
-        background: #ddd;
-        border-radius: 10px;
-    }
-    
-    .currency-values-container::-webkit-scrollbar-thumb:hover {
-        background: #ccc;
-    }
-    
-    .currency-code {
-        font-size: 16px;
-        color: #444;
-        min-width: 45px;
-        font-weight: 500;
-    }
-    
-    .currency-amount {
-        font-size: 17px;
-        font-weight: 600;
-    }
-    
-    .currency-row {
-        padding: 8px 0;
-        border-bottom: 1px solid rgba(0,0,0,0.05);
-    }
-    
-    .currency-row:last-child {
-        border-bottom: none;
-        padding-bottom: 0;
-    }
-    
-    .currency-row:first-child {
-        padding-top: 0;
-    }
-    
-    .card {
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-    
-    .card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
-    }
-</style>
-{% endblock %}
-
+{% load custom_filters %}
+{% block title %}Transactions - WAAFIR{% endblock %}
 {% block content %}
-<div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
-    <div class="breadcrumb-title pe-3 fw-semibold">Transactions</div>
-    <div class="ps-3">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-0 p-0">
-                <li class="breadcrumb-item"><a href="{% url 'home' %}" class="text-decoration-none"><i class="bx bx-home-alt"></i></a></li>
-                <li class="breadcrumb-item active" aria-current="page">Transaction Dashboard</li>
-            </ol>
-        </nav>
-    </div>
-    <div class="ms-auto">
-        <div class="btn-group">
-            <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-flex align-items-center gap-2">
-                <i class="bx bx-plus"></i> Create Transaction
-            </a>
-        </div>
-    </div>
-</div>
-
-<div class="row">
-    <!-- Transaction Summary Cards -->
-    <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-briefcase text-primary me-2 fs-4"></i>
-                        <h6 class="card-subtitle text-muted mb-0">Total Active Transactions</h6>
-                    </div>
-                    <h3 class="fw-bold text-primary mb-0">{{ active_transactions_count }}</h3>
-                </div>
+<!-- CSRF Token for AJAX requests -->
+{% csrf_token %}
+<div class="dashboard-page-content">
+    <!-- Page Header Section -->
+    <div class="page-header-section">
+        <div class="page-header-content">
+            <div class="page-title-section">
+                <h1 class="headline-l page-title">Transactions</h1>
+                <p class="page-description">Here's an overview of your transactions, where you can track activity, commitments and upcoming events.</p>
             </div>
-        </div>
-    </div>
-    
-    <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-line-chart text-success me-2 fs-4"></i>
-                        <h6 class="card-subtitle text-muted mb-0">Total Transaction Values</h6>
-                    </div>
-                    {% if transaction_values_by_currency %}
-                        <div class="currency-values-container">
-                            {% for currency, amount in transaction_values_by_currency.items %}
-                                <div class="d-flex justify-content-between align-items-center currency-row">
-                                    <span class="currency-code fw-medium">{{ currency }}</span>
-                                    <span class="currency-amount fw-bold text-success">{{ amount|floatformat:2|intcomma }}</span>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <h5 class="mb-0 fw-bold">No transactions</h5>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm h-100">
-            <div class="card-body p-4">
-                <div class="d-flex flex-column">
-                    <div class="d-flex align-items-center mb-2">
-                        <i class="bx bx-calendar-check text-warning me-2 fs-4"></i>
-                        <h6 class="card-subtitle text-muted mb-0">Upcoming Closings</h6>
-                    </div>
-                    <h3 class="fw-bold text-warning mb-0">{{ upcoming_closings_count }}</h3>
-                </div>
+            <div class="page-header-actions">
+                <button type="button" onclick="openCreateTransactionModal()" class="btn-primary">
+                    <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="btn-icon">
+                    Create Transaction
+                </button>
             </div>
         </div>
     </div>
 
-    <!-- Recent Transactions -->
-    <div class="col-12 col-lg-8 mb-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                <div class="d-flex align-items-center justify-content-between">
-                    <h5 class="mb-0 fw-semibold">Recent Transactions</h5>
-                    <a href="{% url 'transaction-list' %}" class="btn btn-link text-decoration-none">View All</a>
+    <!-- Transaction Filters Section -->
+    <div class="transactions-section">
+        <div class="section-header">
+            <div class="section-title">
+                <div class="section-title-icon">
+                    <img src="{% static 'assets/images/new-icons/wallet-arrow-down.svg' %}" alt="transactions" class="stats-icon">
+                </div>
+                <h3 class="section-title-text">All Transactions</h3>
+            </div>
+            <div class="section-controls">
+                <div class="filter-form">
+                    <!-- Status Filter Dropdown -->
+                    {% include 'components/drop-down.html' with dropdown_id="statusFilter" header_text="Status Filter" options=status_options selected_value=status_filter placeholder="Select Status" fixed_value="Status: " %}
+                    
+                    <!-- Search Input -->
+                    {% include 'components/form/input-icon.html' with id="transactionSearchInput" name="search" placeholder="Search transaction" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
                 </div>
             </div>
-            <div class="card-body">
-                {% if recent_transactions %}
-                <div class="table-responsive">
-                    <table class="table align-middle">
+        </div>
+
+        <div class="transactions-content">
+            <!-- Transaction Type Filters -->
+            <div class="transaction-type-filters">
+                <button class="filter-btn active" data-type="all">All</button>
+                <button class="filter-btn" data-type="equity">Equity</button>
+                <button class="filter-btn" data-type="convertible-debt">Convertible Debt</button>
+                <button class="filter-btn" data-type="venture-debt">Venture Debt</button>
+                <button class="filter-btn" data-type="senior-debt">Senior Debt</button>
+                <button class="filter-btn" data-type="others">Others</button>
+            </div>
+            <!-- Loading Spinner -->
+            <div id="transactionsLoadingSpinner" class="loading-spinner-container" style="display: none; min-height: 200px;">
+                {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center' %}
+            </div>
+            
+            <!-- Transactions Table -->
+            <div class="transactions-table-container" id="transactionsTableContainer" style="display: none;">
+                {% if transactions %}
+                <div class="transactions-table-wrapper">
+                    <table class="transactions-table" id="transactionsTable">
                         <thead>
-                            <tr class="bg-light">
-                                <th class="py-3 text-dark">Startup</th>
-                                <th class="py-3 text-dark">Type</th>
-                                <th class="py-3 text-dark">Amount</th>
-                                <th class="py-3 text-dark">Status</th>
+                            <tr class="table-header-row">
+                                <th class="table-header">Type</th>
+                                <th class="table-header">Target Amount</th>
+                                <th class="table-header">Commitment Amount</th>
+                                <th class="table-header">Creation Date</th>
+                                <th class="table-header">Closing Date</th>
+                                <th class="table-header">Status</th>
+                                <th class="table-header">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for transaction in recent_transactions %}
-                            <tr>
-                                <td>
-                                    <a href="{% url 'transaction-detail' transaction.id %}" class="text-decoration-none">
-                                        {{ transaction.startup.company_name }}
+                            {% for transaction in transactions %}
+                            <tr class="table-row">
+                                <td class="table-cell">
+                                    <a href="{% url 'transaction-detail' transaction.id %}" class="type-badge-link">
+                                        <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
+                                            {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                                                {{ transaction.custom_transaction_type }}
+                                            {% elif transaction.transaction_type %}
+                                                {{ transaction.get_transaction_type_display }}
+                                            {% else %}
+                                                Unknown Type
+                                            {% endif %}
+                                        </span>
                                     </a>
                                 </td>
-                                <td>
-                                    <span class="badge transaction-type-badge">
-                                        {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
-                                            {{ transaction.custom_transaction_type }}
+                                <td class="table-cell">
+                                    <span class="amount-text">
+                                        <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{% if transaction.target_size %}{{ transaction.target_size|floatformat:2|intcomma }}{% else %}0.00{% endif %}</p>
+                                    </span>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="amount-text">
+                                        <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{% if transaction.total_commitment_size %}{{ transaction.total_commitment_size|floatformat:2|intcomma }}{% else %}0.00{% endif %}</p>
+                                    </span>
+                                </td>
+                                <td class="table-cell date-text">{{ transaction.created_at|date:"M d, Y" }}</td>
+                                <td class="table-cell date-text">{{ transaction.target_closing_date|date:"M d, Y" }}</td>
+                                <td class="table-cell">
+                                    <span class="status-badge status-{{ transaction.status|lower|default:'unknown' }}">
+                                        {% if transaction.status %}
+                                            {{ transaction.get_status_display }}
                                         {% else %}
-                                            {{ transaction.get_transaction_type_display }}
+                                            Unknown Status
                                         {% endif %}
                                     </span>
                                 </td>
-                                <td>{{ transaction.currency }} {{ transaction.target_size|floatformat:2|intcomma }}</td>
-                                <td>
-                                    <span class="badge status-badge {% if transaction.status == 'ACTIVE' %}status-active{% elif transaction.status == 'ARCHIVED' %}status-archived{% elif transaction.status == 'COMPLETED' %}status-completed{% else %}status-closed{% endif %}">
-                                        {{ transaction.get_status_display }}
-                                    </span>
+                                <td class="table-cell actions-cell">
+                                    <div class="action-buttons">
+                                        {% if transaction.status != 'COMPLETED' %}
+                                        <button type="button" 
+                                                class="action-btn edit-btn" 
+                                                onclick="openEditTransactionModal({{ transaction.id }})"
+                                                title="Edit transaction">
+                                            <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
+                                        </button>
+                                        {% else %}
+                                        <span class="action-btn edit-btn disabled" 
+                                              title="Cannot edit completed transaction">
+                                            <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
+                                        </span>
+                                        {% endif %}
+                                        {% if transaction.status == 'ACTIVE' %}
+                                        <button type="button" 
+                                                class="action-btn archive-btn" 
+                                                onclick="openArchiveTransactionModal({{ transaction.id }})"
+                                                title="Archive transaction">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="archive" class="action-icon">
+                                        </button>
+                                        {% elif transaction.status == 'ARCHIVED' %}
+                                        <button type="button" 
+                                                class="action-btn activate-btn" 
+                                                title="Activate transaction"
+                                                onclick="openUnarchiveTransactionModal({{ transaction.id }})">
+                                            <img src="{% static 'assets/images/new-icons/archive-blue.svg' %}" alt="activate" class="action-icon">
+                                        </button>
+                                        {% elif transaction.status == 'COMPLETED' %}
+                                        <span class="action-btn lock-btn disabled" 
+                                              title="Transaction completed - No actions available">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="locked" class="action-icon">
+                                        </span>
+                                        {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-                {% else %}
-                <div class="text-center py-5">
-                    <div class="mb-4">
-                        <div class="empty-state-icon">
-                            <i class="bi bi-file-earmark-text"></i>
-                        </div>
-                    </div>
-                    <h5 class="fw-semibold mb-2">No transactions found</h5>
-                    <p class="text-muted mb-4">Create your first transaction to get started!</p>
-                    <a href="{% url 'transaction-create' %}" class="btn btn-primary px-4 rounded-3 d-inline-flex align-items-center gap-2">
-                        <i class="bx bx-plus"></i> Create Transaction
-                    </a>
-                </div>
+                
+                <!-- Pagination Component -->
+                {% if pagination %}
+                {% include 'components/pagination.html' with pagination=pagination pagination_id='transactionsPagination' load_function='loadTransactions' %}
                 {% endif %}
+                {% endif %}
+            </div>
+            
+            <!-- Pagination Container for AJAX (outside table container) -->
+            <div id="transactionsPagination"></div>
+            
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState" style="display: block;">
+                <div class="empty-icon">
+                    <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No transactions" class="empty-illustration">
+                </div>
+                <div class="empty-state-content">
+                    <h4 class="empty-state-title">No transactions found</h4>
+                    <p class="empty-state-subtitle">Create your first transaction to get started!</p>
+                </div>
+                <button type="button" onclick="openCreateTransactionModal()" class="btn-primary">
+                    <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="btn-icon">
+                    Create Transaction
+                </button>
             </div>
         </div>
     </div>
 
-    <!-- Transaction Types Distribution -->
-    <div class="col-12 col-lg-4 mb-4">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                <h5 class="mb-0 fw-semibold">Transaction Types</h5>
-            </div>
-            <div class="card-body">
-                {% if transaction_types %}
-                <div class="list-group list-group-flush">
-                    {% for type, count in transaction_types.items %}
-                    <div class="list-group-item border-0 d-flex align-items-center justify-content-between px-0">
-                        <div class="d-flex align-items-center">
-                            <span class="badge transaction-type-badge me-2">
-                                {{ type }}
-                            </span>
-                        </div>
-                        <span class="badge bg-light text-dark">{{ count }}</span>
-                    </div>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div class="text-center py-4">
-                    <p class="text-muted mb-0">No transaction data available</p>
-                </div>
-                {% endif %}
-            </div>
-        </div>
+    <!-- Summary stats Section -->
+    <div class="stats-grid">
+        <!-- Total Active Transactions Card -->
+        {% include 'components/stats-card.html' with card_title="Total Active Transactions" card_value=active_transactions_count card_value_tooltip="Number of currently active transactions" update_date=current_date icon_name="wallet" %}
+
+        <!-- Total Transaction Values Card -->
+        {% include 'components/stats-card.html' with card_title="Total Transaction Values" card_value=total_transaction_value card_value_tooltip="Primary currency total (USD preferred if available). Shows largest currency total." update_date=current_date icon_name="money-bag-fill" %}
+
+        <!-- Upcoming Closings Card -->
+        {% include 'components/stats-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count card_value_tooltip="Number of transactions closing in the next 30 days" update_date=current_date icon_name="wallet-check" %}
     </div>
 </div>
+
 {% endblock %} 
+
+{% block extra_head %}
+<!-- Transaction Landing Page Styles -->
+<link rel="stylesheet" href="{% static 'css/transactions-landing.css' %}">
+<!-- Shared utilities for notifications -->
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+<!-- Pagination Utilities -->
+<script src="{% static 'js/pagination-utils.js' %}"></script>
+
+<script>
+    // Transaction functionality for landing page
+    let searchTimeout;
+    let currentPage = 1;
+    let isLoading = false;
+    let paginationManager;
+    let currentTransactionType = '{{ transaction_type_filter|default:"all" }}';
+
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        const searchInput = document.getElementById('transactionSearchInput');
+        const table = document.getElementById('transactionsTable');
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        const loadingSpinner = document.getElementById('transactionsLoadingSpinner');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const statusDropdown = document.querySelector('[data-dropdown-id="statusFilter"]');
+        
+        // Initialize pagination manager
+        paginationManager = new PaginationManager({
+            containerId: 'transactionsPagination',
+            loadFunction: 'loadTransactions',
+            currentPage: currentPage,
+            searchInputId: 'transactionSearchInput'
+        });
+        
+        // Show table if transactions exist
+        if (table && tableContainer && emptyState) {
+            const hasTransactions = table.querySelector('tbody tr');
+            if (hasTransactions) {
+                tableContainer.style.display = 'block';
+                emptyState.style.display = 'none';
+                // Ensure initial table styling is applied
+                setTimeout(() => {
+                    ensureTableStyling();
+                }, 100);
+                
+                // Also apply the class immediately
+                const initialTableContainer = document.getElementById('transactionsTableContainer');
+                if (initialTableContainer) {
+                    initialTableContainer.classList.add('transactions-table-container');
+                }
+            } else {
+                // If no transactions, show empty state but keep table container ready for AJAX
+                tableContainer.style.display = 'none';
+                emptyState.style.display = 'block';
+            }
+        }
+        
+        // Search functionality with debouncing
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function() {
+                    loadTransactions(1); // Reset to first page when searching
+                }, 500); // Wait 500ms after user stops typing
+            });
+            
+            // Handle Enter key press for immediate search
+            searchInput.addEventListener('keydown', function(event) {
+                if (event.key === 'Enter' || event.keyCode === 13) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearTimeout(searchTimeout);
+                    loadTransactions(1);
+                }
+            });
+        }
+        
+        // Status dropdown functionality
+        if (statusDropdown) {
+            initializeDropdown(statusDropdown);
+            
+            // Listen for dropdown changes
+            statusDropdown.addEventListener('dropdownChange', function(event) {
+                if (isLoading) {
+                    return;
+                }
+                
+                const newStatusFilter = event.detail.value || 'all';
+                console.log('Status filter changed:', newStatusFilter);
+                
+                // Reset to first page when filtering
+                loadTransactions(1);
+            });
+        }
+        
+        // Set initial active filter button based on current transaction type
+        filterButtons.forEach(button => {
+            const filterType = button.getAttribute('data-type');
+            if (filterType === currentTransactionType) {
+                button.classList.add('active');
+            } else {
+                button.classList.remove('active');
+            }
+        });
+        
+        // Filter button functionality
+        filterButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                // Prevent multiple clicks while loading
+                if (isLoading) {
+                    return;
+                }
+                
+                // Remove active class from all buttons
+                filterButtons.forEach(btn => btn.classList.remove('active'));
+                // Add active class to clicked button
+                this.classList.add('active');
+                
+                const filterType = this.getAttribute('data-type');
+                console.log('Filter button clicked:', filterType); // Debug log
+                currentTransactionType = filterType;
+                // Reset to first page when filtering
+                loadTransactions(1);
+            });
+        });
+        
+        
+        // Format transaction amounts with commas
+        const amountElements = document.querySelectorAll('.transaction-amount');
+        amountElements.forEach(function(element) {
+            const text = element.textContent;
+            // Find where the number starts (after the currency symbol)
+            const parts = text.split(' ');
+            if (parts.length >= 2) {
+                const currency = parts[0];
+                const amount = parseFloat(parts[1].replace(/,/g, ''));
+                
+                // Format number with commas
+                const formattedAmount = amount.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                
+                element.textContent = currency + ' ' + formattedAmount;
+            }
+        });
+        
+        // Initialize tooltips
+        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    });
+
+    // Helper function to update transaction row after archive/unarchive
+    function updateTransactionRow(transactionId, newStatus) {
+        const table = document.getElementById('transactionsTable');
+        if (!table) return;
+        
+        const tbody = table.querySelector('tbody');
+        const rows = tbody.querySelectorAll('tr');
+        
+        rows.forEach(row => {
+            // Find the row with the matching transaction ID
+            const editBtn = row.querySelector('.edit-btn[onclick*="' + transactionId + '"]');
+            if (editBtn) {
+                const statusCell = row.querySelector('td:nth-child(6)'); // Status column
+                const actionsCell = row.querySelector('td:nth-child(7)'); // Actions column
+                
+                if (statusCell && actionsCell) {
+                    // Update status badge
+                    const statusBadge = statusCell.querySelector('.status-badge');
+                    if (statusBadge) {
+                        // Remove old status classes
+                        statusBadge.className = 'status-badge';
+                        statusBadge.classList.add('status-' + newStatus.toLowerCase());
+                        
+                        // Update status text
+                        const statusText = newStatus === 'ACTIVE' ? 'Active' : 
+                                         newStatus === 'ARCHIVED' ? 'Archived' : 
+                                         newStatus === 'COMPLETED' ? 'Completed' : 'Unknown';
+                        statusBadge.textContent = statusText;
+                    }
+                    
+                    // Update action buttons
+                    const actionButtons = actionsCell.querySelector('.action-buttons');
+                    if (actionButtons) {
+                        if (newStatus === 'ACTIVE') {
+                            // Show archive button, hide activate button
+                            actionButtons.innerHTML = `
+                                <button type="button" 
+                                        class="action-btn edit-btn" 
+                                        onclick="openEditTransactionModal(${transactionId})"
+                                        title="Edit transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </button>
+                                <button type="button" 
+                                        class="action-btn archive-btn" 
+                                        onclick="openArchiveTransactionModal(${transactionId})"
+                                        title="Archive transaction">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="archive" class="action-icon">
+                                </button>
+                            `;
+                        } else if (newStatus === 'ARCHIVED') {
+                            // Show activate button, hide archive button
+                            actionButtons.innerHTML = `
+                                <button type="button" 
+                                        class="action-btn edit-btn" 
+                                        onclick="openEditTransactionModal(${transactionId})"
+                                        title="Edit transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </button>
+                                <button type="button" 
+                                        class="action-btn activate-btn" 
+                                        title="Activate transaction"
+                                        onclick="openUnarchiveTransactionModal(${transactionId})">
+                                    <img src="/static/assets/images/new-icons/archive-blue.svg" alt="activate" class="action-icon">
+                                </button>
+                            `;
+                        } else if (newStatus === 'COMPLETED') {
+                            // Show disabled buttons for completed transactions
+                            actionButtons.innerHTML = `
+                                <span class="action-btn edit-btn disabled" 
+                                      title="Cannot edit completed transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </span>
+                                <span class="action-btn lock-btn disabled" 
+                                      title="Transaction completed - No actions available">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="locked" class="action-icon">
+                                </span>
+                            `;
+                        }
+                    }
+                }
+                return; // Exit the loop once we find and update the row
+            }
+        });
+    }
+
+    // Helper function to update transaction counts (if needed)
+    function updateTransactionCounts() {
+        // This function can be expanded to update any summary statistics
+        // For now, we'll just refresh the page data if needed
+        // You can add specific count updates here based on your requirements
+        console.log('Transaction counts updated');
+    }
+
+    // Global toast notification function
+    function showToast(message, type = 'success') {
+        // Create toast element
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: ${type === 'success' ? '#4caf50' : type === 'danger' ? '#f44336' : '#2196f3'};
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 9999;
+            font-size: 14px;
+            font-weight: 500;
+            font-family: var(--font-family-primary);
+            max-width: 400px;
+            word-wrap: break-word;
+            opacity: 0;
+            transform: translateX(100%);
+            transition: all 0.3s ease;
+        `;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        // Animate in
+        setTimeout(() => {
+            toast.style.opacity = '1';
+            toast.style.transform = 'translateX(0)';
+        }, 100);
+        
+        // Auto remove after 5 seconds
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(100%)';
+            setTimeout(() => {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 300);
+        }, 5000);
+    }
+
+    // Function to ensure table styling is applied correctly
+    function ensureTableStyling() {
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const table = document.getElementById('transactionsTable');
+        if (!table || !tableContainer) return;
+        
+        // Add the specific class for AJAX-generated tables
+        tableContainer.classList.add('transactions-table-container');
+        
+        // Ensure all elements have the correct classes
+        table.className = 'transactions-table';
+        
+        const headerRow = table.querySelector('.table-header-row');
+        if (headerRow) headerRow.className = 'table-header-row';
+        
+        const headers = table.querySelectorAll('.table-header');
+        headers.forEach(header => header.className = 'table-header');
+        
+        const rows = table.querySelectorAll('.table-row');
+        rows.forEach(row => row.className = 'table-row');
+        
+        const cells = table.querySelectorAll('.table-cell');
+        cells.forEach(cell => cell.className = 'table-cell');
+        
+        // Force reflow to ensure CSS is applied
+        tableContainer.offsetHeight;
+        table.offsetHeight;
+    }
+
+    // AJAX-based pagination functions
+    function loadTransactions(page = 1) {
+        if (isLoading) {
+            return;
+        }
+        
+        isLoading = true;
+        currentPage = page;
+        paginationManager.toggleLoadingSpinner(true, 'transactionsLoadingSpinner', 'transactionsTableContainer');
+
+        // Build additional params only for transaction type (search and status are handled by pagination manager)
+        const additionalParams = {};
+        
+        // Add transaction type filter (this is not handled by pagination manager)
+        if (currentTransactionType && currentTransactionType !== 'all') {
+            additionalParams.transaction_type = currentTransactionType;
+        }
+        
+        const queryParams = paginationManager.buildQueryParams(page, additionalParams);
+        const url = `/transactions/?${queryParams}`;
+
+        console.log('Loading transactions with URL:', url); // Debug log
+
+        paginationManager.makeRequest(url)
+        .then(data => {
+            console.log('Received transaction data:', data); // Debug log
+            renderTransactionsTable(data);
+            paginationManager.toggleLoadingSpinner(false, 'transactionsLoadingSpinner', 'transactionsTableContainer');
+            isLoading = false;
+        })
+        .catch(error => {
+            console.error('Error loading transactions:', error); // Debug log
+            paginationManager.handleError(error, 'transactionsTableContainer', 'loadTransactions');
+            paginationManager.toggleLoadingSpinner(false, 'transactionsLoadingSpinner', 'transactionsTableContainer');
+            isLoading = false;
+        });
+    }
+
+    function renderTransactionsTable(data) {
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (!tableContainer) {
+            return;
+        }
+
+        const transactions = data.transactions;
+        const pagination = data.pagination;
+
+        // Hide empty state if it exists
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+
+        if (transactions.length === 0) {
+            // Show empty state
+            if (emptyState) {
+                emptyState.style.display = 'block';
+                emptyState.querySelector('h4').textContent = 'No Transactions Found';
+                emptyState.querySelector('p').textContent = 'No transactions match your search criteria.';
+            }
+            tableContainer.style.display = 'none';
+            
+            // Hide pagination when no results
+            const paginationContainer = document.getElementById('transactionsPagination');
+            if (paginationContainer) {
+                paginationContainer.style.display = 'none';
+            }
+            return;
+        }
+
+        // Build table HTML
+        let tableHTML = `
+            <div class="transactions-table-wrapper">
+                <table class="transactions-table" id="transactionsTable">
+                    <thead>
+                        <tr class="table-header-row">
+                            <th class="table-header">Type</th>
+                            <th class="table-header">Target Amount</th>
+                            <th class="table-header">Commitment Amount</th>
+                            <th class="table-header">Creation Date</th>
+                            <th class="table-header">Closing Date</th>
+                            <th class="table-header">Status</th>
+                            <th class="table-header">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>`;
+
+        transactions.forEach(transaction => {
+            // Match Django template logic exactly
+            const typeClass = transaction.transaction_type ? 
+                transaction.transaction_type.toLowerCase().replace('_', '-') : 'other';
+            const statusClass = transaction.status ? 
+                transaction.status.toLowerCase() : 'unknown';
+            
+            // Format dates to match Django template format (M d, Y)
+            const formatDate = (dateString) => {
+                if (!dateString) return 'N/A';
+                const date = new Date(dateString);
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                              'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+            };
+            
+            // Format numbers to match Django template (with commas)
+            const formatNumber = (num) => {
+                if (!num) return '0.00';
+                return parseFloat(num).toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+            };
+            
+            tableHTML += `
+                <tr class="table-row">
+                    <td class="table-cell">
+                        <a href="/transactions/detail/${transaction.id}/" class="type-badge-link">
+                            <span class="type-badge type-${typeClass}">
+                                ${transaction.transaction_type === 'OTHER' && transaction.custom_transaction_type ? 
+                                    transaction.custom_transaction_type : 
+                                    transaction.transaction_type_display || 'Unknown Type'}
+                            </span>
+                        </a>
+                    </td>
+                    <td class="table-cell">
+                        <span class="amount-text">
+                            <p><sup class="currency-superscript">${transaction.currency}</sup>${formatNumber(transaction.target_size)}</p>
+                        </span>
+                    </td>
+                    <td class="table-cell">
+                        <span class="amount-text">
+                            <p><sup class="currency-superscript">${transaction.currency}</sup>${formatNumber(transaction.total_commitment_size)}</p>
+                        </span>
+                    </td>
+                    <td class="table-cell date-text">${formatDate(transaction.created_at)}</td>
+                    <td class="table-cell date-text">${formatDate(transaction.target_closing_date)}</td>
+                    <td class="table-cell">
+                        <span class="status-badge status-${statusClass}">
+                            ${transaction.status_display || 'Unknown Status'}
+                        </span>
+                    </td>
+                    <td class="table-cell actions-cell">
+                        <div class="action-buttons">
+                            ${transaction.status !== 'COMPLETED' ? 
+                                `<button type="button" class="action-btn edit-btn" onclick="openEditTransactionModal(${transaction.id})" title="Edit transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </button>` :
+                                `<span class="action-btn edit-btn disabled" title="Cannot edit completed transaction">
+                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                </span>`
+                            }
+                            ${transaction.status === 'ACTIVE' ? 
+                                `<button type="button" class="action-btn archive-btn" onclick="openArchiveTransactionModal(${transaction.id})" title="Archive transaction">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="archive" class="action-icon">
+                                </button>` :
+                                transaction.status === 'ARCHIVED' ?
+                                `<button type="button" class="action-btn activate-btn" title="Activate transaction" onclick="openUnarchiveTransactionModal(${transaction.id})">
+                                    <img src="/static/assets/images/new-icons/archive-blue.svg" alt="activate" class="action-icon">
+                                </button>` :
+                                transaction.status === 'COMPLETED' ?
+                                `<span class="action-btn lock-btn disabled" title="Transaction completed - No actions available">
+                                    <img src="/static/assets/images/new-icons/archive.svg" alt="locked" class="action-icon">
+                                </span>` : ''
+                            }
+                        </div>
+                    </td>
+                </tr>`;
+        });
+
+        tableHTML += `
+                    </tbody>
+                </table>
+            </div>`;
+
+        // Update the DOM
+        tableContainer.innerHTML = tableHTML;
+        tableContainer.style.display = 'block';
+
+        // Simple approach: Just ensure the table has the correct classes
+        setTimeout(() => {
+            ensureTableStyling();
+        }, 10);
+
+        // Render pagination after updating the table
+        if (pagination) {
+            paginationManager.renderPagination(pagination, 'transactionsPagination');
+            
+            // Show pagination when there are results
+            const paginationContainer = document.getElementById('transactionsPagination');
+            if (paginationContainer) {
+                paginationContainer.style.display = 'block';
+            }
+            
+            // Ensure pagination styling is applied
+            setTimeout(() => {
+                if (paginationContainer && paginationManager.ensurePaginationStyling) {
+                    paginationManager.ensurePaginationStyling(paginationContainer);
+                }
+            }, 50);
+        }
+    }
+
+    // Dropdown initialization function
+    function initializeDropdown(dropdownElement) {
+        const trigger = dropdownElement.querySelector('.dropdown-trigger');
+        const menu = dropdownElement.querySelector('.dropdown-menu');
+        const hiddenInput = dropdownElement.querySelector('.dropdown-hidden-input');
+        const selectedText = dropdownElement.querySelector('.dropdown-selected-text');
+        const options = dropdownElement.querySelectorAll('.dropdown-option');
+        const arrow = dropdownElement.querySelector('.dropdown-arrow');
+        
+        if (!trigger || !menu || !options.length) {
+            console.warn('Dropdown elements not found:', dropdownElement);
+            return;
+        }
+
+        let isOpen = false;
+
+        // Toggle dropdown
+        function toggleDropdown() {
+            isOpen = !isOpen;
+            if (isOpen) {
+                menu.style.display = 'block';
+                menu.classList.add('open');
+                trigger.classList.add('open');
+                trigger.setAttribute('aria-expanded', 'true');
+            } else {
+                menu.style.display = 'none';
+                menu.classList.remove('open');
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        // Close dropdown
+        function closeDropdown() {
+            if (isOpen) {
+                isOpen = false;
+                menu.style.display = 'none';
+                menu.classList.remove('open');
+                trigger.classList.remove('open');
+                trigger.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        // Select option
+        function selectOption(optionElement) {
+            const value = optionElement.getAttribute('data-value');
+            const text = optionElement.getAttribute('data-text');
+            
+            // Update selected state
+            options.forEach(opt => {
+                opt.classList.remove('selected');
+                opt.setAttribute('aria-selected', 'false');
+            });
+            
+            optionElement.classList.add('selected');
+            optionElement.setAttribute('aria-selected', 'true');
+            
+            // Update display
+            selectedText.textContent = text;
+            
+            // Update hidden input
+            if (hiddenInput) {
+                hiddenInput.value = value;
+            }
+            
+            // The hidden input is automatically updated by the dropdown component
+            
+            // Dispatch custom event
+            const changeEvent = new CustomEvent('dropdownChange', {
+                detail: { value: value, text: text },
+                bubbles: true
+            });
+            dropdownElement.dispatchEvent(changeEvent);
+            
+            closeDropdown();
+        }
+
+        // Event listeners
+        trigger.addEventListener('click', toggleDropdown);
+        
+        options.forEach(option => {
+            option.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!option.classList.contains('disabled')) {
+                    selectOption(option);
+                }
+            });
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!dropdownElement.contains(e.target)) {
+                closeDropdown();
+            }
+        });
+
+        // Keyboard navigation
+        trigger.addEventListener('keydown', (e) => {
+            switch(e.key) {
+                case 'Enter':
+                case ' ':
+                    e.preventDefault();
+                    toggleDropdown();
+                    break;
+                case 'Escape':
+                    closeDropdown();
+                    break;
+            }
+        });
+    }
+</script>
+
+<!-- Include Create Transaction Modal -->
+{% include 'transactions/modals/create_transaction_modal.html' %}
+
+<!-- Include Archive Transaction Modal -->
+{% include 'transactions/modals/archive_transaction_modal.html' %}
+
+<!-- Include Unarchive Transaction Modal -->
+{% include 'transactions/modals/unarchive_transaction_modal.html' %}
+
+{% endblock %}

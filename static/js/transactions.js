@@ -23,29 +23,32 @@ window.TransactionDocuments = {
     },
 
     initializeModals() {
-        // Add Documents Modal
-        const addDocumentsModal = new bootstrap.Modal(document.getElementById('addDocumentsModal'), {
-            backdrop: 'static',
-            keyboard: false
-        });
+        // Add Documents Modal - only initialize if it exists
+        const addDocumentsModalElement = document.getElementById('addDocumentsModal');
+        if (addDocumentsModalElement) {
+            const addDocumentsModal = new bootstrap.Modal(addDocumentsModalElement, {
+                backdrop: 'static',
+                keyboard: false
+            });
 
-        $('#addDocumentsModal').on('show.bs.modal', () => {
-            // Always start from root
-            this.navigateFolder(null);
-        });
+            $('#addDocumentsModal').on('show.bs.modal', () => {
+                // Always start from root
+                this.navigateFolder(null);
+            });
 
-        $('#addDocumentsModal').on('hidden.bs.modal', () => {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('folder');
-            window.history.replaceState({}, '', url);
-        });
+            $('#addDocumentsModal').on('hidden.bs.modal', () => {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('folder');
+                window.history.replaceState({}, '', url);
+            });
+        }
     },
 
     bindFormValidation() {
         $('#addDocumentsForm').on('submit', function(e) {
             if ($('.document-checkbox:checked').length === 0) {
                 e.preventDefault();
-                alert('Please select at least one item to add.');
+                showErrorToast('Please select at least one item to add.');
                 return false;
             }
             
@@ -402,7 +405,7 @@ const TransactionForm = {
 
         if (!isValid) {
             e.preventDefault();
-            alert('Please fill in all required fields.');
+            showErrorToast('Please fill in all required fields.');
         }
     }
 };

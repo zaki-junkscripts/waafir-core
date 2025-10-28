@@ -1,0 +1,840 @@
+{% load static %}
+{% load document_filters %}
+{% block extra_js %}
+<!-- Bootstrap JS -->
+<!-- Modern Toast System -->
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+<!-- Permission Management JS -->
+<script src="{% static 'js/permission-management.js' %}"></script>
+
+{% endblock %}
+
+<!-- Investor Transaction Documents Section -->
+<div class="container-fluid p-0" data-current-folder-id="{% if current_folder %}{{ current_folder.id }}{% endif %}" data-transaction-id="{{ transaction.id }}">
+    <!-- Main Content Area with Quick Access and File List -->
+    <div class="row g-3">
+        <!-- Folder Structure (Left Side) -->
+        <div class="col-md-3">
+            <div class="card shadow-sm" style="border-radius: 12px; border: 1px solid var(--text-light-975);">
+                <div class="card-body p-3">
+                    <h6 class="text-l font-weight-bold mb-3" style="color: var(--text-950);">Transaction Documents</h6>
+                    <hr class="my-3" style="opacity: 0.1;">
+
+                    <!-- Folder Tree Structure -->
+                    <div class="mt-4">
+                        <div class="select-scroll" style="max-height: 480px; overflow-y: auto; overflow-x: hidden;">
+                            <ul id="folder-explorer-investor" class="list-unstyled mb-0">
+                                <!-- Root Folder -->
+                                <li class="mb-1">
+                                    <div class="d-flex align-items-center folder-row">
+                                        <button class="btn btn-sm p-0 me-2 toggle-node" data-folder-id="root" aria-label="Toggle Root" title="Toggle">
+                                            <i class="bi bi-chevron-right text-secondary"></i>
+                                        </button>
+                                        <a href="#" 
+                                           class="text-decoration-none text-xs font-weight-semibold text-secondary-950 fw-semibold flex-grow-1 folder-link {% if not current_folder %}active-folder{% endif %}"
+                                           data-folder-id="root">
+                                            Root Directory
+                                        </a>
+                                    </div>
+                                    
+                                    <!-- Render child folders recursively -->
+                                    {% if root_documents %}
+                                        <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="root">
+                                            {% for doc in root_documents %}
+                                                {% if doc.document.is_folder and not doc.document.parent %}
+                                                    {% include 'transactions/partials/investor_folder_tree_item.html' with folder=doc.document level=1 %}
+                                                {% endif %}
+                                            {% endfor %}
+                                        </ul>
+                                    {% endif %}
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- File List (Right Side) -->
+        <div class="col-md-9">
+            <div class="card shadow-sm" style="border-radius: 12px; border: 1px solid var(--text-light-975);">
+                <div class="card-body p-3">
+                    <!-- Header with Search -->
+                    <div class="d-flex justify-content-end align-items-center">
+                        <div class="d-flex gap-2 mb-1">
+                            <!-- Search Input -->
+                            <div class="input-adornment-wrapper" style="height: 40px; width: 280px;">
+                                <div class="input-adornment input-adornment-start">
+                                    <img src="{% static 'assets/images/new-icons/search.svg' %}" alt="Icon" class="icon-svg">
+                                </div>
+                                <input type="text"
+                                       name="search"
+                                       class="form-control input-adornment-field text-s font-weight-regular"
+                                       id="investor-document-search"
+                                       placeholder="Search documents...">
+                            </div>
+                        </div>
+                    </div>
+                    <!-- File List Table -->
+                    <div id="investor-file-list-container" class="p-0" style="font-family: var(--font-family-primary)">
+                        {% if root_documents %}
+                        <div class="table-responsive select-scroll" style="max-height: 600px; overflow-y: auto;">
+                            <table class="table table-hover mb-0 investor-file-list-table">
+                                <thead>
+                                    <tr>
+                                        <th class="border-0 ps-4" style="width: 45%;">
+                                            <span class="text-s font-weight-semibold text-secondary-950">Name</span>
+                                        </th>
+                                        <th class="border-0" style="width: 15%;">
+                                            <span class="text-s font-weight-semibold text-secondary-950">Size</span>
+                                        </th>
+                                        <th class="border-0" style="width: 15%;">
+                                            <span class="text-s font-weight-semibold text-secondary-950">Type</span>
+                                        </th>
+                                        <th class="border-0" style="width: 15%;">
+                                            <span class="text-s font-weight-semibold text-secondary-950">Modified</span>
+                                        </th>
+                                        <th class="border-0 text-s font-weight-semibold text-secondary-950" style="width: 10%;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Display Files Only (Folders are in the left panel) -->
+                                    {% for doc in root_documents %}
+                                    <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" {% if not doc.document.is_folder %}data-preview-url="{% url 'investor-transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;"{% endif %}>
+                                        <td class="ps-4">
+                                            <div class="d-flex align-items-center">
+                                                <div class="icon-bg">
+                                                    <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
+                                                </div>
+                                                <div class="ms-2 flex-grow-1">
+                                                    <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ doc.document.document_name }}</span>
+                                                    <span class="text-xs font-weight-regular text-secondary-500">
+                                                        {% if doc.document.is_folder %}
+                                                            Folder
+                                                        {% else %}
+                                                            {% if doc.document.document_type == 'application/pdf' %}
+                                                                PDF Document
+                                                            {% elif 'application/xlsx' in doc.document.document_type or 'application/vnd.ms-excel' in doc.document.document_type %}
+                                                                Excel Spreadsheet
+                                                            {% elif 'application/docx' in doc.document.document_type or 'application/msword' in doc.document.document_type %}
+                                                                Word Document
+                                                            {% elif 'image/' in doc.document.document_type %}
+                                                                Image File
+                                                            {% else %}
+                                                                Document
+                                                            {% endif %}
+                                                        {% endif %}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="text-muted">
+                                                {% if doc.document.is_folder %}—{% else %}{{ doc.document.size|filesizeformat }}{% endif %}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if doc.document.is_folder %}
+                                                <span class="badge bg-warning text-dark rounded-pill">Folder</span>
+                                            {% else %}
+                                                <small class="text-muted">
+                                                    {% if doc.document.document_type == 'application/pdf' %}
+                                                        PDF
+                                                    {% elif 'application/xlsx' in doc.document.document_type or 'application/vnd.ms-excel' in doc.document.document_type %}
+                                                        Excel
+                                                    {% elif 'application/docx' in doc.document.document_type or 'application/msword' in doc.document.document_type %}
+                                                        Word
+                                                    {% elif 'image/' in doc.document.document_type %}
+                                                        Image
+                                                    {% else %}
+                                                        Document
+                                                    {% endif %}
+                                                </small>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="text-muted" title="{{ doc.document.updated_at|date:'Y-m-d H:i:s' }}">
+                                                {{ doc.document.updated_at|timesince }} ago
+                                            </span>
+                                        </td>
+                                        <td class="text-end pe-4">
+                                            {% if not doc.document.is_folder %}
+                                                <div class="btn-group" onclick="event.stopPropagation();">
+                                                    <a href="{% url 'investor-transaction-document-preview' transaction.id doc.document.id %}" 
+                                                       target="_blank"
+                                                       class="btn btn-light d-flex align-items-center justify-content-center"
+                                                       style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                       data-bs-toggle="tooltip"
+                                                       title="Open in new page">
+                                                        <i class="bi bi-eye" style="font-size: 16px;"></i>
+                                                    </a>
+                                                    
+                                                    {% with doc_permissions=doc.permissions %}
+                                                        <!-- Download button with permission check -->
+                                                        {% if doc_permissions.can_download == True %}
+                                                            <a href="{% url 'investor-transaction-document-download' transaction.id doc.document.id %}" 
+                                                               class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                               style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                               data-bs-toggle="tooltip" 
+                                                               title="Download">
+                                                                <i class="bi bi-download" style="font-size: 16px;"></i>
+                                                                {% if doc_permissions.is_inherited == False or doc_permissions.inherited_from_type != 'transaction' %}
+                                                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success custom-permission-badge" 
+                                                                      data-bs-toggle="tooltip" 
+                                                                      data-bs-placement="top" 
+                                                                      title="Custom permissions applied">
+                                                                    <i class="bi bi-asterisk mr-0"></i>
+                                                                </span>
+                                                                {% endif %}
+                                                            </a>
+                                                        {% endif %}
+                                                        
+                                                        <!-- Request version button with permission check -->
+                                                        {% if transaction.status != 'COMPLETED' and doc_permissions.can_edit == True %}
+                                                        <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center request-version-btn" 
+                                                                style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                                data-bs-toggle="modal" 
+                                                                data-bs-target="#requestVersionModal"
+                                                                data-document-id="{{ doc.document.id }}"
+                                                                data-document-name="{{ doc.document.document_name }}"
+                                                                data-bs-toggle="tooltip"
+                                                                title="Request new version">
+                                                            <i class="bi bi-arrow-repeat" style="font-size: 16px;"></i>
+                                                        </button>
+                                                        {% endif %}
+                                                    {% endwith %}
+                                                </div>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <!-- Empty state -->
+                        <div class="empty-folder-state d-flex align-items-center justify-content-center w-100" style="min-height: 420px;">
+                            <div class="text-center">
+                                <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No documents" class="mb-4" width="280" height="200">
+                                <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">
+                                    {% if current_folder %}
+                                        This folder is empty
+                                    {% else %}
+                                        No documents in this transaction
+                                    {% endif %}
+                                </h5>
+                                <p class="mb-3 headline-xxs font-weight-regular" style="color: var(--text-25);">
+                                    {% if current_folder %}
+                                        This folder doesn't contain any documents yet.
+                                    {% else %}
+                                        This transaction doesn't have any documents yet.
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.icon-bg {
+    display: flex;
+    padding: 8px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 8px;
+    background: var(--primary-25);
+    color: var(--primary-850);
+    min-height: 40px;
+}
+
+.icon-bg i {
+    font-size: 20px;
+}
+
+/* Folder Explorer Styling */
+#folder-explorer-investor .folder-row {
+    position: relative;
+    padding: 6px 6px;
+    border-radius: 8px;
+    transition: background 0.2s ease;
+}
+
+#folder-explorer-investor .folder-row:hover {
+    background: var(--text-light-200);
+}
+
+#folder-explorer-investor .folder-row.active {
+    background: var(--primary-5);
+}
+
+#folder-explorer-investor .folder-link {
+    color: var(--text-950);
+    transition: color 0.2s ease;
+}
+
+#folder-explorer-investor .folder-link:hover {
+    color: var(--primary-700);
+}
+
+#folder-explorer-investor .folder-link.active-folder {
+    color: var(--primary-850);
+    font-weight: 600 !important;
+}
+
+#folder-explorer-investor .toggle-node {
+    border: none;
+    background: transparent;
+    transition: transform 0.2s ease;
+}
+
+#folder-explorer-investor .toggle-node.expanded i {
+    transform: rotate(90deg);
+}
+
+#folder-explorer-investor .toggle-node i {
+    font-size: 14px;
+    transition: transform 0.2s ease;
+}
+
+#folder-explorer-investor .toggle-node.expanded i {
+    transform: rotate(90deg);
+}
+
+#folder-explorer-investor ul[data-children-of] {
+    transition: all 0.3s ease;
+}
+
+#folder-explorer-investor .folder-count {
+    font-size: 0.75rem;
+    color: var(--text-500);
+}
+
+/* Investor File List Table Styling */
+.investor-file-list-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    max-height: 500px;
+}
+
+.investor-file-list-table thead th {
+    background: var(--text-light-400);
+    color: var(--text-950);
+    font-weight: 600;
+    font-family: var(--font-family-primary);
+    padding: 10px 12px;
+    border: 0 !important;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+
+.investor-file-list-table thead th:first-child {
+    border-top-left-radius: 8px;
+    border-bottom-left-radius: 8px;
+}
+
+.investor-file-list-table thead th:last-child {
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+}
+
+.investor-file-list-table tbody tr {
+    height: 65px;
+    border-bottom: 1px solid var(--text-light-975);
+}
+
+.investor-file-list-table tbody td {
+    padding: 12px 12px;
+    vertical-align: middle;
+}
+
+/* Hide folder rows in the table (folders live in the left explorer) */
+.investor-file-list-table tbody tr.is-folder-row { 
+    display: none; 
+}
+
+/* Badge Styles */
+.type-badge {
+    display: inline-flex;
+    padding: 4px 12px;
+    border-radius: 16px;
+    color: var(--text-950);
+    text-align: center;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-xs-font-size);
+    font-style: normal;
+    font-weight: 400;
+    line-height: var(--text-xs-line-height);
+    --override-font-weight: 400;
+}
+
+/* Type Badge Colors */
+.type-active {
+    background: var(--primary-50);
+    color: var(--primary-900);
+}
+
+.type-archived {
+    background: var(--secondary-50);
+    color: var(--secondary-900);
+}
+
+/* Scrollbar styling */
+.select-scroll::-webkit-scrollbar {
+    width: 8px;
+}
+
+.select-scroll::-webkit-scrollbar-track {
+    background: var(--text-light-975);
+    border-radius: 10px;
+}
+
+.select-scroll::-webkit-scrollbar-thumb {
+    background: var(--text-500);
+    border-radius: 10px;
+}
+
+.select-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--text-950);
+}
+
+/* Custom permission badge styling */
+.custom-permission-badge {
+    font-size: 0.6rem;
+    padding: 0.2rem 0.3rem;
+}
+</style>
+
+<script>
+// Function to load folder content via AJAX (no URL change)
+async function loadFolderContentAjax(folderId) {
+    // Get current transaction ID from the page
+    const container = document.querySelector('.container-fluid[data-transaction-id]');
+    const transactionId = container ? container.dataset.transactionId : null;
+    
+    if (!transactionId) {
+        throw new Error('Transaction ID not found');
+    }
+    
+    // Build AJAX URL with folder parameter
+    let ajaxUrl = `/investor/transactions/${transactionId}/`;
+    if (folderId && folderId !== 'root') {
+        ajaxUrl += `?folder=${folderId}`;
+    }
+    
+    console.log('Loading folder content via AJAX:', ajaxUrl, 'Folder ID:', folderId);
+    
+    const response = await fetch(ajaxUrl, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'text/html',
+        }
+    });
+    
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    
+    return await response.text();
+}
+
+// Function to update file list from HTML
+function updateInvestorFileListFromHTML(htmlString) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(htmlString, 'text/html');
+    const newContainer = doc.querySelector('#investor-file-list-container');
+    const currentContainer = document.querySelector('#investor-file-list-container');
+    
+    if (newContainer && currentContainer) {
+        currentContainer.innerHTML = newContainer.innerHTML;
+        
+        // Re-initialize event handlers for the new content
+        initializeInvestorFileRowHandlers();
+        
+        // Re-initialize tooltips
+        if (window.bootstrap && bootstrap.Tooltip) {
+            document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+                new bootstrap.Tooltip(el);
+            });
+        }
+    } else {
+        console.error('Could not find investor-file-list-container in response');
+        console.log('Response HTML:', htmlString);
+    }
+}
+
+// Function to initialize file row handlers
+function initializeInvestorFileRowHandlers() {
+    // File row double-click handler
+    document.querySelectorAll('.file-row').forEach(row => {
+        row.addEventListener('dblclick', function(e) {
+            // Don't open if clicking on action buttons
+            if (e.target.closest('.btn-group')) {
+                return;
+            }
+            const url = this.getAttribute('data-preview-url');
+            if (url) {
+                window.open(url, '_blank');
+            }
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize current folder context from data attribute
+    const container = document.querySelector('.container-fluid[data-current-folder-id]');
+    window.currentFolderId = container ? (container.dataset.currentFolderId || null) : null;
+    
+    // Folder tree toggle functionality
+    const folderExplorer = document.getElementById('folder-explorer-investor');
+    if (folderExplorer) {
+        // Auto-expand root folder on page load
+        const rootToggleBtn = folderExplorer.querySelector('.toggle-node[data-folder-id="root"]');
+        const rootChildrenList = folderExplorer.querySelector('ul[data-children-of="root"]');
+        if (rootToggleBtn && rootChildrenList) {
+            rootChildrenList.classList.remove('d-none');
+            rootToggleBtn.classList.add('expanded');
+            const icon = rootToggleBtn.querySelector('i');
+            if (icon) {
+                icon.classList.remove('bi-chevron-right');
+                icon.classList.add('bi-chevron-down');
+            }
+        }
+        
+        // Expand parent folders of active folder and highlight the row
+        const activeFolder = folderExplorer.querySelector('.folder-link.active-folder');
+        if (activeFolder) {
+            // Highlight the active folder row
+            const activeFolderRow = activeFolder.closest('.folder-row');
+            if (activeFolderRow) {
+                activeFolderRow.classList.add('active');
+            }
+            
+            // Expand parent folders
+            let parent = activeFolder.closest('ul[data-children-of]');
+            while (parent) {
+                parent.classList.remove('d-none');
+                const folderId = parent.getAttribute('data-children-of');
+                const toggleBtn = folderExplorer.querySelector(`.toggle-node[data-folder-id="${folderId}"]`);
+                if (toggleBtn) {
+                    toggleBtn.classList.add('expanded');
+                    const icon = toggleBtn.querySelector('i');
+                    if (icon) {
+                        icon.classList.remove('bi-chevron-right');
+                        icon.classList.add('bi-chevron-down');
+                    }
+                }
+                parent = parent.parentElement.closest('ul[data-children-of]');
+            }
+        } else {
+            // If no specific folder is active, highlight the root
+            const rootFolderRow = rootToggleBtn?.closest('.folder-row');
+            if (rootFolderRow) {
+                rootFolderRow.classList.add('active');
+            }
+        }
+
+        // Folder explorer click handler
+        folderExplorer.addEventListener('click', function(e) {
+            // Handle toggle button clicks
+            const toggleBtn = e.target.closest('.toggle-node');
+            if (toggleBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const folderId = toggleBtn.getAttribute('data-folder-id');
+                const childrenList = folderExplorer.querySelector(`ul[data-children-of="${folderId}"]`);
+                const icon = toggleBtn.querySelector('i');
+                
+                if (childrenList) {
+                    const isExpanded = !childrenList.classList.contains('d-none');
+                    
+                    if (isExpanded) {
+                        childrenList.classList.add('d-none');
+                        toggleBtn.classList.remove('expanded');
+                        if (icon) {
+                            icon.classList.remove('bi-chevron-down');
+                            icon.classList.add('bi-chevron-right');
+                        }
+                    } else {
+                        childrenList.classList.remove('d-none');
+                        toggleBtn.classList.add('expanded');
+                        if (icon) {
+                            icon.classList.remove('bi-chevron-right');
+                            icon.classList.add('bi-chevron-down');
+                        }
+                    }
+                }
+                return;
+            }
+            
+            // Handle folder link clicks
+            const folderLink = e.target.closest('.folder-link');
+            if (folderLink) {
+                e.preventDefault();
+                
+                const folderId = folderLink.getAttribute('data-folder-id');
+                
+                // Clear active state from all folder rows
+                folderExplorer.querySelectorAll('.folder-row').forEach(row => {
+                    row.classList.remove('active');
+                });
+                
+                // Clear active-folder class from all folder links (removes bold text)
+                folderExplorer.querySelectorAll('.folder-link').forEach(link => {
+                    link.classList.remove('active-folder');
+                });
+                
+                // Add active state to clicked folder row
+                const folderRow = folderLink.closest('.folder-row');
+                if (folderRow) {
+                    folderRow.classList.add('active');
+                }
+                
+                // Add active-folder class to clicked folder link (makes text bold)
+                folderLink.classList.add('active-folder');
+                
+                // Update current folder ID
+                window.currentFolderId = folderId === 'root' ? null : folderId;
+                
+                // Show loading state
+                const fileListContainer = document.querySelector('#investor-file-list-container');
+                if (fileListContainer) {
+                    fileListContainer.innerHTML = `
+                        <div class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2 text-muted">Loading documents...</p>
+                        </div>
+                    `;
+                }
+                
+                // Load folder content via AJAX (no URL change)
+                loadFolderContentAjax(folderId)
+                    .then(html => {
+                        updateInvestorFileListFromHTML(html);
+                    })
+                    .catch(error => {
+                        console.error('Error loading folder:', error);
+                        if (fileListContainer) {
+                            fileListContainer.innerHTML = `
+                                <div class="text-center py-5">
+                                    <div class="mb-3">
+                                        <i class="bi bi-exclamation-triangle text-danger" style="font-size: 48px;"></i>
+                                    </div>
+                                    <h6 class="fw-semibold text-danger">Error Loading Folder</h6>
+                                    <p class="text-muted mb-3">Failed to load folder content. Please try again.</p>
+                                </div>
+                            `;
+                        }
+                    });
+            }
+        });
+    }
+
+    // Search functionality
+    const searchInput = document.getElementById('investor-document-search');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const rows = document.querySelectorAll('.investor-file-list-table tbody tr:not(.is-folder-row)');
+            
+            rows.forEach(row => {
+                const fileName = row.querySelector('.text-s.font-weight-semibold')?.textContent.toLowerCase() || '';
+                const fileType = row.querySelector('.text-xs.font-weight-regular')?.textContent.toLowerCase() || '';
+                
+                if (fileName.includes(searchTerm) || fileType.includes(searchTerm)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
+
+    // Initialize tooltips
+    if (window.bootstrap && bootstrap.Tooltip) {
+        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+            new bootstrap.Tooltip(el);
+        });
+    }
+    
+    // Initialize file row handlers on page load
+    initializeInvestorFileRowHandlers();
+});
+</script>
+
+<!-- Request Version Modal (if needed) -->
+{% if transaction.status != 'COMPLETED' %}
+<div class="modal fade" id="requestVersionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header p-0 pb-4 m-4 mb-0">
+                <div class="d-flex gap-3">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background ">
+                            <i class="bi bi-arrow-repeat" style="font-size: 32px; color: var(--white-100);"></i>
+                        </div>
+                    </div>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title"> Request New Version</h2>
+                        <p class="modal-description mb-0">Please fill out the followings to request a new version.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-l text-secondary-950">Request a new version of <strong id="requestDocumentName"></strong>?</p>
+                
+                <!-- Error Alert (hidden by default) -->
+                <div id="requestVersionError" class="alert alert-danger d-none" role="alert">
+                    <i class="bi bi-exclamation-circle me-2"></i>
+                    <span id="requestVersionErrorMessage"></span>
+                </div>
+                
+                <form id="requestVersionForm">
+                    {% csrf_token %}
+                    <input type="hidden" id="requestDocumentId" name="document_id">
+                    {% include 'components/form/text-input.html' with col_classes='col-12 mb-3' label='Message' id='requestMessage' name='reason' placeholder='Add a message explaining what changes you need...' required=True %}
+                </form>
+            </div>
+            <hr class="m-3"></hr>
+            <div class="modal-actions mt-4">
+                <button type="button" class="cancel-invite-button btn-text" data-bs-dismiss="modal">
+                    Cancel
+                </button>
+                <button type="submit" class="modal-primary-btn" id="submitRequestBtn">
+                    <span class="spinner-border spinner-border-sm d-none me-2" role="status" aria-hidden="true"></span>
+                    Send Request</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Request version modal functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const requestVersionModal = document.getElementById('requestVersionModal');
+    const submitRequestBtn = document.getElementById('submitRequestBtn');
+    const requestDocumentName = document.getElementById('requestDocumentName');
+    const requestDocumentId = document.getElementById('requestDocumentId');
+    const requestMessage = document.getElementById('requestMessage');
+    const errorAlert = document.getElementById('requestVersionError');
+    const errorMessage = document.getElementById('requestVersionErrorMessage');
+    
+    if (requestVersionModal) {
+        requestVersionModal.addEventListener('show.bs.modal', function(event) {
+            const button = event.relatedTarget;
+            const documentId = button.getAttribute('data-document-id');
+            const documentName = button.getAttribute('data-document-name');
+            
+            requestDocumentId.value = documentId;
+            requestDocumentName.textContent = documentName;
+            requestMessage.value = '';
+            
+            // Hide error alert when opening modal
+            if (errorAlert) {
+                errorAlert.classList.add('d-none');
+            }
+        });
+    }
+    
+    if (submitRequestBtn) {
+        submitRequestBtn.addEventListener('click', function() {
+            const documentId = requestDocumentId.value;
+            const message = requestMessage.value;
+            
+            // Hide any previous error messages
+            if (errorAlert) {
+                errorAlert.classList.add('d-none');
+            }
+            
+            if (!documentId) {
+                if (errorAlert && errorMessage) {
+                    errorMessage.textContent = 'Document ID is required';
+                    errorAlert.classList.remove('d-none');
+                }
+                return;
+            }
+            
+            // Show loading state
+            const spinner = submitRequestBtn.querySelector('.spinner-border');
+            spinner.classList.remove('d-none');
+            submitRequestBtn.disabled = true;
+            
+            // Create form data
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+            formData.append('document_id', documentId);
+            formData.append('reason', message);
+            
+            // Submit request
+            fetch('{% url "investor-request-document-version" pk=transaction.id %}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Close modal first
+                    const modal = bootstrap.Modal.getInstance(requestVersionModal);
+                    if (modal) {
+                        modal.hide();
+                    }
+                    
+                    // Clean up backdrop and restore body state
+                    setTimeout(() => {
+                        // Remove any lingering backdrops
+                        document.querySelectorAll('.modal-backdrop').forEach(backdrop => backdrop.remove());
+                        // Remove modal-open class from body
+                        document.body.classList.remove('modal-open');
+                        // Reset body styles
+                        document.body.style.overflow = '';
+                        document.body.style.paddingRight = '';
+                        
+                        // Show success toast after modal is fully closed
+                        showNotification(data.message || 'Version request sent successfully!', 'success');
+                    }, 300);
+                    
+                    // Reset form
+                    requestMessage.value = '';
+                } else {
+                    // Show error in modal
+                    if (errorAlert && errorMessage) {
+                        errorMessage.textContent = data.error || 'Failed to send request';
+                        errorAlert.classList.remove('d-none');
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error sending request:', error);
+                
+                // Show error in modal
+                if (errorAlert && errorMessage) {
+                    errorMessage.textContent = error.message || 'An unexpected error occurred. Please try again.';
+                    errorAlert.classList.remove('d-none');
+                }
+            })
+            .finally(() => {
+                // Restore button state
+                spinner.classList.add('d-none');
+                submitRequestBtn.disabled = false;
+            });
+        });
+    }
+});
+</script>
+{% endif %}

@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
 from ..models import CustomUser, DocumentAccess, UserBusinessProfile
 from ..utils.error_handlers import handle_exception, add_validation_errors_to_messages
+from ..utils.validators import validate_email_address
 from ..utils.messages import ErrorMessages, SuccessMessages
 from ..middleware.rate_limit import login_rate_limit
 from ..utils.ip_utils import get_client_ip
@@ -28,13 +29,13 @@ User = get_user_model()
 
 @login_rate_limit
 def login_view(request):
-    # If the user is already authenticated, redirect them to home page
+    # If the user is already authenticated, redirect them to dashboard
     if request.user.is_authenticated:
         # Check if this is an admin login
         next_url = request.GET.get('next', None)
         if next_url and next_url.startswith('/admin/'):
             return redirect(next_url)
-        return redirect('home')
+        return redirect('dashboard')
     
     # Clear any stale messages from previous sessions on GET request only
     # Don't clear messages on POST requests as they might contain important feedback
@@ -48,6 +49,7 @@ def login_view(request):
     next_url = '/'
     login_failed = False
     email = ''  # Initialize email to preserve it on form errors
+    field_errors = {}  # Initialize field errors
     
     if request.method == 'POST':
         email = request.POST.get('email', '').strip()
@@ -105,38 +107,42 @@ def login_view(request):
             
             if next_url:
                 return redirect(next_url)
-            return redirect('home')
+            return redirect('dashboard')
         else:
             login_failed = True
             # Log failed authentication attempt for debugging
             logger.warning(f"Failed login attempt for email: {email} from IP: {get_client_ip(request)}")
             
-            # Check if user exists to provide better debugging
+            # Initialize field errors
+            field_errors = {}
+            
+            # Check if user exists to provide specific field errors
             try:
                 existing_user = CustomUser.objects.get(email=email)
                 logger.warning(f"User exists but authentication failed: email={email}, username={existing_user.username}, is_active={existing_user.is_active}")
                 if not existing_user.is_active:
-                    error_msg = 'Your account has been deactivated. Please contact support.'
-                    messages.error(request, error_msg)
+                    field_errors['email'] = 'Your account has been deactivated. Please contact support.'
+                    messages.error(request, 'Your account has been deactivated. Please contact support.')
                 else:
-                    error_msg = 'Invalid email or password. Please check your credentials and try again.'
-                    messages.error(request, error_msg)
+                    # User exists but password is incorrect
+                    field_errors['password'] = 'Incorrect password. Please try again.'
+                    messages.error(request, 'Invalid login credentials. Please check your email and password.')
             except CustomUser.DoesNotExist:
                 logger.warning(f"Login failed - user does not exist: {email}")
-                error_msg = 'Invalid email or password. Please check your credentials and try again.'
-                messages.error(request, error_msg)
+                # Email doesn't exist in our system
+                field_errors['email'] = 'Please enter correct email address.'
+                messages.error(request, 'Invalid login credentials. Please check your email and password.')
             except Exception as e:
                 logger.error(f"Error checking user existence during login: {str(e)}")
-                error_msg = 'Invalid email or password. Please check your credentials and try again.'
-                messages.error(request, error_msg)
-            
-            # Ensure we have an error message set for the template
-            pass
+                # Generic error for any unexpected issues
+                field_errors['email'] = 'Unable to verify email address. Please try again.'
+                messages.error(request, 'Login error. Please try again.')
     
     return render(request, 'auth/login.html', {
         'login_failed': login_failed,
         'email': email,
-        'next': next_url
+        'next': next_url,
+        'field_errors': field_errors
     })
 
 def register_view(request):
@@ -149,7 +155,8 @@ def register_view(request):
             'first_name': '',
             'last_name': '',
             'email': ''
-        }
+        },
+        'field_errors': {}
     }
     
     # If there's an invitation token, get company info
@@ -182,23 +189,44 @@ def register_view(request):
                 'last_name': last_name,
                 'email': email
             })
+            context['field_errors'] = {}
 
-            # Validation checks
-            if not all([first_name, last_name, email, password1, password2]):
-                raise ValidationError(ErrorMessages.ALL_FIELDS_REQUIRED)
+            # Validation checks (populate per-field helper text)
+            required_fields = {
+                'first_name': first_name,
+                'last_name': last_name,
+                'email': email,
+                'password1': password1,
+                'password2': password2,
+            }
+            for field_name, field_value in required_fields.items():
+                if not field_value:
+                    context['field_errors'][field_name] = 'This field is required.'
+            if context['field_errors']:
+                return render(request, 'auth/register.html', context)
+
+            # Email format validation
+            try:
+                validate_email_address(email)
+            except ValidationError as e:
+                context['field_errors']['email'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+                return render(request, 'auth/register.html', context)
 
             if password1 != password2:
-                raise ValidationError(ErrorMessages.PASSWORDS_MISMATCH)
+                context['field_errors']['password1'] = 'Passwords do not match.'
+                context['field_errors']['password2'] = 'Passwords do not match.'
+                return render(request, 'auth/register.html', context)
 
             if CustomUser.objects.filter(email=email).exists():
-                raise ValidationError(ErrorMessages.EMAIL_EXISTS)
+                context['field_errors']['email'] = ErrorMessages.EMAIL_EXISTS
+                return render(request, 'auth/register.html', context)
                 
             # Validate password against all validators
             try:
                 validate_password(password1)
             except ValidationError as e:
-                # Use our custom validation error handler
-                add_validation_errors_to_messages(request, e)
+                # Show password validation errors under password helper text
+                context['field_errors']['password1'] = ' '.join(e.messages)
                 return render(request, 'auth/register.html', context)
 
             # Create user with email as username
@@ -287,9 +315,6 @@ def register_view(request):
 @csrf_protect
 @never_cache
 def logout_view(request):
-    if request.method != 'POST':
-        return redirect('home')
-        
     try:
         # Clear any existing messages before logout
         storage = messages.get_messages(request)

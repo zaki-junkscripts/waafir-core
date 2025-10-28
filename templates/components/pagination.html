@@ -1,0 +1,43 @@
+{% load static %}
+
+<!-- Reusable Pagination Component -->
+<div class="table-pagination" id="{{ pagination_id|default:'pagination' }}">
+    <div class="pagination-info">
+        <span>Show {{ pagination.start_index|default:1 }}-{{ pagination.end_index|default:1 }} of {{ pagination.total_items|default:0 }} entries</span>
+    </div>
+    <div class="pagination-controls">
+        <!-- Previous button -->
+        {% if pagination.has_previous %}
+            <a href="#" class="pagination-btn" onclick="{{ load_function|default:'loadPage' }}({{ pagination.previous_page_number }}); return false;">
+                <img src="{% static 'assets/images/new-icons/arrow-left.svg' %}" alt="previous">
+            </a>
+        {% else %}
+            <button class="pagination-btn" disabled>
+                <img src="{% static 'assets/images/new-icons/arrow-left.svg' %}" alt="previous">
+            </button>
+        {% endif %}
+
+        <!-- Page numbers -->
+        <span class="pagination-numbers">
+            {% for page_num in pagination.page_range %}
+                {% if page_num == pagination.current_page %}
+                    <button class="pagination-number active">{{ page_num }}</button>
+                {% else %}
+                    <a href="#" class="pagination-number" onclick="{{ load_function|default:'loadPage' }}({{ page_num }}); return false;">{{ page_num }}</a>
+                {% endif %}
+            {% endfor %}
+        </span>
+
+        <!-- Next button -->
+        {% if pagination.has_next %}
+            <a href="#" class="pagination-btn" onclick="{{ load_function|default:'loadPage' }}({{ pagination.next_page_number }}); return false;">
+                <img src="{% static 'assets/images/new-icons/arrow-right.svg' %}" alt="next">
+            </a>
+        {% else %}
+            <button class="pagination-btn" disabled>
+                <img src="{% static 'assets/images/new-icons/arrow-right.svg' %}" alt="next">
+            </button>
+        {% endif %}
+    </div>
+</div>
+

@@ -45,7 +45,7 @@ class StartupOwnerRequiredMixin(AccessMixin):
         
         if not is_owner:
             messages.error(request, "You must be a startup owner to access audit logs.")
-            return HttpResponseRedirect(reverse('home'))
+            return HttpResponseRedirect(reverse('dashboard'))
         
         return super().dispatch(request, *args, **kwargs)
 
@@ -393,10 +393,10 @@ class AuditLogView(LoginRequiredMixin, TemplateView):
                 # Check if user is owner of the active business profile
                 if active_business_profile.role != UserBusinessProfile.UserRole.OWNER:
                     messages.error(request, "You must be a startup owner to access audit logs for this organization.")
-                    return HttpResponseRedirect(reverse('home'))
+                    return HttpResponseRedirect(reverse('dashboard'))
             except UserBusinessProfile.DoesNotExist:
                 messages.error(request, "Active business profile not found.")
-                return HttpResponseRedirect(reverse('home'))
+                return HttpResponseRedirect(reverse('dashboard'))
         else:
             # Check if user is a startup owner of any business
             is_owner = UserBusinessProfile.objects.filter(
@@ -406,7 +406,7 @@ class AuditLogView(LoginRequiredMixin, TemplateView):
             
             if not is_owner:
                 messages.error(request, "You must be a startup owner to access audit logs.")
-                return HttpResponseRedirect(reverse('home'))
+                return HttpResponseRedirect(reverse('dashboard'))
         
         return super().dispatch(request, *args, **kwargs)
     

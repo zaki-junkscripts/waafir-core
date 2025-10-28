@@ -14,11 +14,11 @@
 }
 
 a {
-    color: var(--accent);
+    color: var(--primary-850);
 }
 
 a:hover {
-    color: var(--accent-dark);
+    color: var(--primary-900);
 }
 
 .table-responsive {
@@ -279,13 +279,29 @@ a:hover {
 }
 
 .dropdown-item:focus, .dropdown-item:hover {
-	color: #1e2125;
-	background-color: #f8f9fa
+	color: var(--text-950);
+	background-color: var(--acid-green-25)
+}
+
+/* Outlined button component */
+.outlined-btn {
+  border: 1px solid var(--text-950);
+  border-radius: 12px;
+  max-height: 52px;
+  padding: 12px;
+  color: var(--text-950);
+  background: white;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.outlined-btn:hover, .outlined-btn:focus {
+  color: var(--text-950);
+  background-color: var(--acid-green-25);
+  border-color: 1px solid var(--text-950);
 }
 .dropdown-item.active, .dropdown-item:active {
-	color: #fff;
+	color: var(--text-950);
 	text-decoration: none;
-	background-color: var(--primary)
+	background-color: var(--primary-25)
 }
 .dropdown-item.disabled, .dropdown-item:disabled {
 	color: #6c757d;
@@ -305,7 +321,7 @@ a:hover {
 
 /* Update progress bars */
 .progress-bar {
-    background-color: var(--primary);
+    background-color: var(--primary-850);
 }
 
 /* Update list groups */
@@ -325,7 +341,7 @@ a:hover {
 }
 
 .border-danger {
-	border-color: #fd3550!important
+	border-color: var(--error-500) !important
 }
 
 
@@ -475,7 +491,7 @@ a:hover {
     width: 100%;
     height: 100%;
     background: rgba(1, 43, 40, 0.1);
-    border: 3px dashed rgba(1, 43, 40, 0.5);
+    border: 3px dashed var(--primary-850);
     z-index: 9999;
     pointer-events: none;
     display: flex;
@@ -484,7 +500,7 @@ a:hover {
 }
 
 .global-drag-overlay-message {
-    background: var(--primary);
+    background: var(--primary-850);
     color: white;
     padding: 20px 40px;
     border-radius: 10px;
@@ -502,4 +518,181 @@ a:hover {
 
 .global-drag-overlay-message i {
     margin-right: 8px;
+}
+
+.input-border {
+  border: 1.5px solid var(--text-light-975);
+  border-radius: 12px;
+}
+
+.input-border-error {
+  border: 1.5px solid var(--error-500);
+  border-radius: 12px;
+}
+
+.input-border-padding {
+  padding: 12px
+}
+
+.select-input-border-padding {
+  padding: 10px
+}
+
+
+.form-control:focus {
+  border: 1.5px solid var(--text-light-975);
+  outline: 0;
+  background-color: unset;
+  box-shadow: none;
+}
+
+.disabled-form-button {
+  background-color: var(--primary-25);
+  border-radius: 12px;
+  padding: 12px;
+  cursor: not-allowed;
+}
+
+.primary-form-button {
+  background-color: var(--primary-850);
+  border-radius: 12px;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.primary-form-button:hover {
+  background-color: var(--primary-900);
+}
+
+.reg-divider-left {
+  height: 1px;
+  background: linear-gradient(89.99deg, rgba(113, 113, 113, 0) 0%, rgba(75, 75, 75, 0.75) 105.61%);
+}
+
+.reg-divider-right {
+  height: 1px;
+  background: linear-gradient(269.99deg, rgba(113, 113, 113, 0) 0%, rgba(75, 75, 75, 0.75) 105.61%);
+}
+
+.social-google-button {
+  border-radius: 12px;
+  padding: 12px;
+  cursor: pointer;
+  border: 1px solid var(--text-950);
+}
+
+.w-60 {
+  width: 60% !important;
+}
+
+.select-scroll {
+  scrollbar-width: auto;
+  overflow-y: auto;
+  overflow-x: hidden; /* prevent horizontal scroll */
+  max-width: 100%;
+}
+
+/* Ensure custom upload control height matches other inputs */
+.form-control.input-border,
+.form-control.input-border-padding {
+  height: 46px; /* align with text inputs */
+}
+.select-scroll::-webkit-scrollbar { width: 6px; }
+.select-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.select-scroll::-webkit-scrollbar-button:start:decrement,
+.select-scroll::-webkit-scrollbar-button:end:increment,
+.select-scroll::-webkit-scrollbar-button:single-button,
+.select-scroll::-webkit-scrollbar-button:vertical:increment,
+.select-scroll::-webkit-scrollbar-button:vertical:decrement { display: none; width: 0; height: 0; }
+.select-scroll::-webkit-scrollbar-track { border-radius: 12px; }
+.select-scroll::-webkit-scrollbar-thumb { background-color: var(--primary-850); border-radius: 12px; }
+
+.custom-checkbox-container {
+    position: relative;
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.custom-checkbox-container input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    cursor: pointer;
+    height: 0;
+    width: 0;
+}
+
+.custom-checkmark {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 20px;
+    width: 20px;
+    background-color: transparent;
+    border: 1px solid var(--text-800);
+    border-radius: 6px;
+    transition: all 0.2s ease;
+}
+
+.custom-checkbox-container:hover input ~ .custom-checkmark {
+    border-color: var(--primary-850);
+}
+
+.custom-checkbox-container input:checked ~ .custom-checkmark {
+    background-color: var(--text-light-25);
+    border-color: var(--primary-850);
+}
+
+.custom-checkmark:after {
+    content: "";
+    position: absolute;
+    display: none;
+    left: 6px;
+    top: 2px;
+    width: 5px;
+    height: 10px;
+    border-radius: 12px;
+    border: solid var(--primary-850);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.custom-checkbox-container input:checked ~ .custom-checkmark:after {
+    display: block;
+}
+
+/* Primary addition pill button */
+.primary-add-btn {
+  border: 1px solid var(--primary-25);
+  background: var(--primary-25);
+  color: var(--primary-850);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+.primary-add-btn:hover, .primary-add-btn:focus {
+  background: var(--primary-100);
+  border-color: var(--primary-100);
+  color: var(--primary-850);
+}
+
+/* Floating upload progress container (top-right) */
+#upload-progress-container.upload-progress-floating {
+	position: fixed;
+	right: 16px;
+	top: 16px;
+	z-index: 2000;
+	width: 360px;
+	max-width: calc(100vw - 32px);
+	border-radius: 12px;
+	border: 1px solid var(--text-light-975);
+	background: #fff;
+	max-height: fit-content;
+	box-shadow: 0 6px 24px rgba(0,0,0,0.08);
+}
+#upload-progress-container.upload-progress-floating #upload-progress-list {
+	max-height: 300px;
+	overflow-y: auto;
 }
