@@ -3673,18 +3673,23 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         from django.template.loader import render_to_string
         from django.conf import settings
         from django.urls import reverse
+        from django.http import JsonResponse
         
         logger = logging.getLogger(__name__)
         
         try:
             transaction = self.get_object()
+            is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
             
             # Get user's business profile
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             
             # Check if user has access to the transaction
             if not user_business_profile or not user_business_profile.business_profile:
-                messages.error(request, 'You need a business profile to make commitments.')
+                error_msg = 'You need a business profile to make commitments.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=403)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             transaction_access = TransactionAccess.objects.filter(
@@ -3694,18 +3699,28 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             ).first()
             
             if not transaction_access:
-                messages.error(request, 'You do not have access to this transaction.')
+                error_msg = 'You do not have access to this transaction.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=403)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Check if transaction is completed
             if transaction.status == 'COMPLETED':
-                messages.error(request, 'Cannot make commitments to completed transactions.')
+                error_msg = 'Cannot make commitments to completed transactions.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
-            # Check if user's profile is complete
-            if not request.user.has_completed_kyc:
-                messages.error(request, 'You must complete your KYC verification before making a commitment.')
-                return redirect('investor-transaction-detail', pk=transaction.pk)
+            #---- removed KYC restriction on commitment ----
+            # Check if user's profile is complete 
+            # if not request.user.has_completed_kyc:
+            #     error_msg = 'You must complete your KYC verification before making a commitment.'
+            #     if is_ajax:
+            #         return JsonResponse({'success': False, 'error': error_msg}, status=403)
+            #     messages.error(request, error_msg)
+            #     return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Get form data
             amount = request.POST.get('amount')
@@ -3713,17 +3728,26 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             notes = request.POST.get('notes', '')
             
             if not amount or not date:
-                messages.error(request, 'Amount and date are required.')
+                error_msg = 'Amount and date are required.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Validate amount
             try:
                 amount = Decimal(amount)
                 if amount <= 0:
-                    messages.error(request, 'Commitment amount must be greater than zero.')
+                    error_msg = 'Commitment amount must be greater than zero.'
+                    if is_ajax:
+                        return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                    messages.error(request, error_msg)
                     return redirect('investor-transaction-detail', pk=transaction.pk)
             except (ValueError, InvalidOperation, TypeError):
-                messages.error(request, 'Invalid commitment amount.')
+                error_msg = 'Invalid commitment amount.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Validate date
@@ -3731,7 +3755,10 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 from datetime import datetime
                 commitment_date = datetime.strptime(date, '%Y-%m-%d').date()
             except ValueError:
-                messages.error(request, 'Invalid date format. Please use YYYY-MM-DD.')
+                error_msg = 'Invalid date format. Please use YYYY-MM-DD.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Create the commitment
@@ -3772,14 +3799,18 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 logger.error(f"Error sending commitment notification email: {str(e)}")
                 # Continue even if email fails
             
-            messages.success(
-                request, 
+            success_message = (
                 f'Your commitment of {transaction.currency} {amount:,.2f} has been successfully submitted.'
             )
+            if is_ajax:
+                return JsonResponse({'success': True, 'message': success_message}, status=201)
+            messages.success(request, success_message)
             return redirect('investor-transaction-detail', pk=transaction.pk)
             
         except Exception as e:
             logger.exception(f"Error adding commitment: {str(e)}")
+            if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'error': f'An error occurred: {str(e)}'}, status=500)
             messages.error(request, f'An error occurred: {str(e)}')
             return redirect('investor-transaction-detail', pk=transaction.pk)
 
