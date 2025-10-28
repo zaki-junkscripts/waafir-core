@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends 'base_material.html' %}
 {% load static %}
 {% load humanize %}
 
@@ -9,72 +9,162 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4" data-transaction-id="{{ transaction.id }}">
+<div class="app-pages-content" data-transaction-id="{{ transaction.id }}">
     <!-- Header -->
-    <div class="d-flex align-items-center justify-content-between mb-4">
+    {% comment %} {% if kyc_required and not has_completed_kyc and transaction.status == 'ACTIVE' %}
+    <div class="alert alert-warning mb-4 w-100">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill fs-4 me-3"></i>
+            <div class="text-m">
+                <strong>KYC Verification Required</strong>
+                <p class="mb-0 text-s">You need to complete KYC/AML verification before inviting investors to this transaction.</p>
+            </div>
+            <a href="{% url 'update_kyc' %}" class="btn btn-warning ms-auto text-m">Complete Profile</a>
+        </div>
+    </div>
+    {% endif %} {% endcomment %}
+    <div class="transaction-header">
+        <!-- Left side - Breadcrumb -->
         <div>
             <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-2">
+                <ul class="breadcrumb-style">
                     <li class="breadcrumb-item">
-                        <a href="{% url 'transaction-list' %}" class="text-decoration-none">Transactions</a>
+                        <a href="{% url 'transaction-dashboard' %}" class="breadcrumb-title text-l">Transactions</a>
                     </li>
-                    <li class="breadcrumb-item active" aria-current="page">{{ transaction.startup.company_name }}</li>
+                    <li class="breadcrumb-item breadcrumb-subtitle active text-l" aria-current="page"> {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                        {{ transaction.custom_transaction_type }}
+                    {% else %}
+                        {{ transaction.get_transaction_type_display }}
+                    {% endif %}</li>
                 </ol>
             </nav>
         </div>
-        <div class="d-flex gap-2">
+        
+        <!-- Right side - Progress and Mark as Completed -->
+        <div class="header-right-section">
+            <!-- Progress Bar -->
             {% if transaction.status == 'ACTIVE' %}
-            {% if has_completed_kyc %}
-            <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#inviteInvestorModal">
-                <i class="bi bi-person-plus me-2"></i> Invite Investor
-            </button>
-            {% else %}
-            <button type="button" class="btn btn-secondary rounded-3" data-bs-toggle="tooltip" data-bs-placement="top" 
-                   title="Complete KYC verification to invite investors" disabled>
-                <i class="bi bi-person-plus me-2"></i> Invite Investor
-            </button>
+            <div class="progress-section">
+                <div class="progress-text text-xs">
+                    <small><sup>{{ transaction.currency }}</sup> {{ transaction.total_commitment_size|floatformat:2|intcomma }} of <sup>{{ transaction.currency }}</sup> {{ transaction.target_size|floatformat:2|intcomma }}</small>
+                    <div class="progress-container">
+                        <div class="progress-bar-custom" role="progressbar" aria-valuenow="{{ progress_percentage|default:0 }}" aria-valuemin="0" aria-valuemax="100" data-width="{{ progress_percentage|default:0 }}"></div>
+                    </div>
+                </div>
+            </div>
             {% endif %}
             
-            <a href="{% url 'document_version_requests' transaction.id %}" class="btn btn-primary rounded-3 position-relative">
-                <i class="bi bi-clock-history me-2"></i> Version Requests
-                {% if pending_version_requests_count > 0 %}
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                    {{ pending_version_requests_count }}
-                    <span class="visually-hidden">pending requests</span>
-                </span>
-                {% endif %}
-            </a>
-            
-            <button type="button" class="btn btn-primary rounded-3" data-bs-toggle="modal" data-bs-target="#addDocumentsModal">
-                <i class="bi bi-plus-lg me-2"></i> Add Documents
+            <!-- Mark as Completed Button -->
+            {% if transaction.status == 'ACTIVE' and transaction.owner == request.user %}
+            <button type="button" class="btn-primary" data-bs-toggle="modal" data-bs-target="#completeTransactionModal">
+                <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="check-circle" class="btn-icon"> Mark as Completed
             </button>
-            
-            {% if transaction.owner == request.user %}
-            <button type="button" class="btn btn-success rounded-3" data-bs-toggle="modal" data-bs-target="#completeTransactionModal">
-                <i class="bi bi-check-circle me-2"></i> Mark as Completed
-            </button>
-            {% endif %}
             {% elif transaction.status == 'COMPLETED' %}
-            <div class="alert alert-success mb-0 py-2 px-3">
-                <i class="bi bi-check-circle-fill me-2"></i>
+            <div class="completed-alert">
+                <i class="bi bi-check-circle-fill"></i>
                 <strong>Transaction Completed</strong>
             </div>
             {% endif %}
         </div>
     </div>
 
-    {% if not has_completed_kyc and transaction.status == 'ACTIVE' %}
-    <div class="alert alert-warning mb-4">
-        <div class="d-flex align-items-center">
-            <i class="bi bi-exclamation-triangle-fill fs-4 me-2"></i>
-            <div>
-                <strong>KYC Verification Required</strong>
-                <p class="mb-0">You need to complete KYC/AML verification before inviting investors to this transaction.</p>
+    <div class="transaction-tiles">
+        <div class="transaction-cards-grid">
+            <!-- Transaction Type Card -->
+            <div class="transaction-card">
+                <div class="card-icon">
+                    <div class="icon-circle">
+                    </div>
+                </div>
+                <div class="card-content">
+                    <div class="card-label text-s">Transaction Type</div>
+                    <div class="card-value text-l">
+                        {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                            {{ transaction.custom_transaction_type }}
+                        {% else %}
+                            {{ transaction.get_transaction_type_display }}
+                        {% endif %}
+                    </div>
+                </div>
             </div>
-            <a href="{% url 'update_kyc' %}" class="btn btn-warning ms-auto">Complete Profile</a>
+            
+            <!-- Target Size Card -->
+            <div class="transaction-card">
+                <div class="card-icon">
+                    <div class="icon-circle">
+                    </div>
+                </div>
+                <div class="card-content">
+                    <div class="card-label text-s">Target Size</div>
+                    <div class="card-value text-l"><sup>{{ transaction.currency }}</sup> {{ transaction.target_size|floatformat:2|intcomma }}</div>
+                </div>
+            </div>
+            
+            <!-- Closing Date Card -->
+            <div class="transaction-card">
+                <div class="card-icon">
+                    <div class="icon-circle">
+                    </div>
+                </div>
+                <div class="card-content">
+                    <div class="card-label text-s">Closing Date</div>
+                    <div class="card-value text-l">{{ transaction.target_closing_date|date:"m/d/y" }}</div>
+                </div>
+            </div>
+            
+            <!-- Total Commitment Card -->
+            <div class="transaction-card">
+                <div class="card-icon">
+                    <div class="icon-circle">
+                    </div>
+                </div>
+                <div class="card-content">
+                    <div class="card-label text-s">Total Commitment</div>
+                    <div class="card-value text-l"><sup>{{ transaction.currency }}</sup> {{ transaction.total_commitment_size|floatformat:2|intcomma }}</div>
+                </div>
+            </div>
         </div>
     </div>
-    {% endif %}
+
+    <!-- Transaction Tabs -->
+    <div class="tabs-container">
+        <div class="tabs-navigation">
+            <button class="tab-button active" data-tab="investor-management">
+                Investor Management
+            </button>
+            <button class="tab-button" data-tab="investor-commitments">
+                Investor Commitments
+            </button>
+            <button class="tab-button" data-tab="transaction-documents">
+                Transaction Documents
+            </button>
+            <button class="tab-button" data-tab="transaction-version-requests">
+                Document Version Requests
+            </button>
+        </div>
+        
+        <div class="tabs-content">
+            <!-- Investor Management Tab -->
+            <div class="tab-pane active" id="investor-management">
+                {% include 'transactions/transaction-detail-tabs/investor-management.html' %}
+            </div>
+            
+            <!-- Investor Commitments Tab -->
+            <div class="tab-pane" id="investor-commitments">
+                {% include 'transactions/transaction-detail-tabs/investor-commitment-section.html' %}
+            </div>
+            
+            <!-- Transaction Documents Tab -->
+            <div class="tab-pane" id="transaction-documents">
+                {% include 'transactions/transaction-detail-tabs/transaction-dataroom.html' %}
+            </div>
+
+            <!-- Transaction Version Requests Tab -->
+            <div class="tab-pane" id="transaction-version-requests">
+                {% include 'transactions/transaction-detail-tabs/transaction-version-requests.html' %}
+            </div>
+        </div>
+    </div>
 
     {% include "transactions/includes/transaction_content.html" %}
 </div>
@@ -167,33 +257,75 @@
 
 <!-- Complete Transaction Modal -->
 <div class="modal fade" id="completeTransactionModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Complete Transaction</h5>
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-3 shadow">
+            <div class="modal-header p-0 pb-4 m-4 mb-0">
+                <div class="d-flex gap-3">
+                    <div class="modal-icon">
+                        <div class="modal-icon-background">
+                            <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="Complete" class="modal-icon-invite" height="32" width="32">
+                        </div>
+                    </div>
+                    <div class="modal-title-section">
+                        <h2 class="modal-title">Complete Transaction</h2>
+                        <p class="modal-description mb-0">This action will finalize the transaction and cannot be undone.</p>
+                    </div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
-                <div class="alert alert-warning">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                    <strong>Warning:</strong> This action cannot be undone.
+            <form method="POST" action="{% url 'transaction-complete' transaction.id %}">
+                {% csrf_token %}
+                <div class="modal-body p-3">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <div class="alert alert-warning d-flex align-items-start">
+                                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                                <div>
+                                    <strong>Warning:</strong> This action cannot be undone. Please review the consequences below before proceeding.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="completion-consequences">
+                                <h6 class="text-s font-weight-semibold mb-3" style="color: var(--text-950);">Once completed:</h6>
+                                <ul class="consequences-list">
+                                    <li class="consequence-item">
+                                        <i class="bi bi-x-circle-fill me-2 text-muted"></i>
+                                        <span>Investors will no longer be able to make new commitments</span>
+                                    </li>
+                                    <li class="consequence-item">
+                                        <i class="bi bi-x-circle-fill me-2 text-muted"></i>
+                                        <span>You will not be able to upload additional files</span>
+                                    </li>
+                                    <li class="consequence-item">
+                                        <i class="bi bi-x-circle-fill me-2 text-muted"></i>
+                                        <span>No new investors can be invited</span>
+                                    </li>
+                                    <li class="consequence-item">
+                                        <i class="bi bi-x-circle-fill me-2 text-muted"></i>
+                                        <span>Transaction information cannot be modified</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <p>Are you sure you want to mark this transaction as completed?</p>
-                <p><strong>Once completed:</strong></p>
-                <ul>
-                    <li>Investors will no longer be able to make new commitments</li>
-                    <li>You will not be able to upload additional files</li>
-                    <li>No new investors can be invited</li>
-                    <li>Transaction information cannot be modified</li>
-                </ul>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <form method="POST" action="{% url 'transaction-complete' transaction.id %}" class="d-inline">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-success">Complete Transaction</button>
-                </form>
-            </div>
+                <hr class="m-3"></hr>
+                <div class="modal-actions mt-4">
+                    <button type="button" class="cancel-invite-button btn-text" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="submit" class="modal-primary-btn" id="complete_transaction_button">
+                        <span class="button-content">
+                            <i class="bi bi-check-circle me-1"></i> Complete Transaction
+                        </span>
+                        <span class="loading-spinner d-none">
+                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                            <span class="ms-1">Completing...</span>
+                        </span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -353,6 +485,8 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+<script src="{% static 'js/pagination-utils.js' %}"></script>
 <script src="{% static 'js/permission-management.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -755,25 +889,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    // Handle access revocation
-    const revokeAccessModal = document.getElementById('revokeAccessModal');
-    if (revokeAccessModal) {
-        revokeAccessModal.addEventListener('show.bs.modal', function(event) {
-            const button = event.relatedTarget;
-            const accessId = button.getAttribute('data-access-id');
-            const investorName = button.getAttribute('data-investor-name');
-            const investorEmail = button.getAttribute('data-investor-email');
-            const investorCompany = button.getAttribute('data-investor-company');
-            
-            // Populate modal with investor details
-            document.getElementById('investorName').textContent = investorName || 'Invited User';
-            document.getElementById('investorEmail').textContent = investorEmail || '';
-            document.getElementById('investorCompany').textContent = investorCompany || '';
-            
-            // Set form action
-            document.getElementById('revokeAccessForm').action = `/transactions/{{ transaction.id }}/revoke-access/${accessId}/`;
-        });
-    }
+    // Handle access revocation - moved to revoke_access_modal.html to avoid duplicate event listeners
 
     // PERMISSION MANAGEMENT FUNCTIONALITY
     let currentInvestorAccess = null;
@@ -799,6 +915,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 canDownload: button.getAttribute('data-can-download') === 'true',
                 canEdit: button.getAttribute('data-can-edit') === 'true'
             };
+            
+            // Reset tabs to ensure first tab is visible
+            resetPermissionModalTabs();
 
             // Populate investor info
             document.getElementById('permissionInvestorName').textContent = currentInvestorAccess.investorName;
@@ -1134,12 +1253,11 @@ document.addEventListener('DOMContentLoaded', function() {
         
         const permissionsHtml = `
             <div class="mb-4">
-                <h6 class="mb-3 fw-semibold">
-                    <i class="bi bi-file-earmark-lock me-2 text-primary"></i>
+                <h6 class="text-s font-weight-semibold">
                     Custom Document Permissions
                 </h6>
-                <p class="text-muted mb-4">Documents with custom permissions that override the default transaction settings.</p>
-                
+                <p class="text-s text-secondary-500">Documents with custom permissions that override the default transaction settings.</p>
+                            
                 <div class="list-group">
                     ${customPermissions.map(doc => {
                         const permissions = doc.permissions || {};
@@ -1150,41 +1268,44 @@ document.addEventListener('DOMContentLoaded', function() {
                         const inheritanceSource = permissionData.inherited_from_name || 'Transaction Default';
                         
                         return `
-                            <div class="list-group-item">
-                                <div class="d-flex align-items-start">
-                                    <div class="me-3">
-                                        <i class="bi ${doc.is_folder ? 'bi-folder-fill' : 'bi-file-earmark-text'} fs-4 text-primary"></i>
+                            <div class="list-group-item" style="background-color: var(--text-light-200);">
+                                <div class="user-info-column">
+                                    <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                        ${doc.is_folder ? `
+                                        <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Document Name" class="avatar-img">
+                                        ` : `
+                                        <img src="{% static 'assets/images/new-icons/files-icons/file-pdf.svg' %}" alt="Document Name" class="avatar-img">
+                                        `}
                                     </div>
-                                    <div class="flex-grow-1">
-                                        <div class="d-flex align-items-center justify-content-between mb-2">
-                                            <h6 class="mb-0 fw-medium">${doc.name}</h6>
-                                            <span class="badge ${isCustomOverride ? 'bg-warning text-dark' : 'bg-info'} small">
-                                                ${isCustomOverride ? 'Custom Override' : `Inherited from ${inheritanceType === 'folder' ? 'Folder' : 'Transaction'}`}
-                                            </span>
-                                        </div>
-                                        
-                                        <div class="mb-2">
-                                            <small class="text-muted">
-                                                ${isCustomOverride ? 'Custom permissions set specifically for this document' : `Permissions inherited from: ${inheritanceSource}`}
-                                            </small>
-                                        </div>
-                                        
-                                                                <div class="d-flex align-items-center gap-4 mb-2">
-                            <div class="d-flex align-items-center">
-                                <span class="small me-3" style="min-width: 80px;">Download:</span>
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input document-permission-toggle" 
-                                           type="checkbox" 
-                                           id="download_${doc.id}" 
-                                           data-doc-id="${doc.id}"
-                                           data-permission="can_download"
-                                           ${permissionData.can_download ? 'checked' : ''}>
-                                    <label class="form-check-label small text-muted" for="download_${doc.id}">
-                                        ${permissionData.can_download ? 'Allowed' : 'Denied'}
-                                    </label>
+                                    <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                        <div class="user-name" style="color: var(--text-950);">${doc.name}</div>
+                                        <div class="text-xs" style="color: var(--text-500);">${isCustomOverride ? 'Custom permissions set specifically for this document' : `Permissions inherited from: ${inheritanceSource}`}</div>
+                                    </div>
+                                    <div class="mt-1">
+                                        <span class="d-inline-flex text-s p-3 ${isCustomOverride ? 'status-active' : 'bg-info'}" style="border-radius: 12px;">
+                                            ${isCustomOverride ? 'Custom Override' : `Inherited from ${inheritanceType === 'folder' ? 'Folder' : 'Transaction'}`}
+                                        </span>
+                                    </div>
                                 </div>
-                            </div>
-                        </div>
+                                <hr></hr>
+                                <div class="d-flex align-items-start flex-column">
+                                        
+                                <div class="d-flex align-items-center gap-4 mb-2">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <span class="text-s font-weight-semibold">Download:</span>
+                                        <div class="form-check mb-0 form-switch">
+                                            <input class="mb-0 form-check-input document-permission-toggle" 
+                                                type="checkbox" 
+                                                id="download_${doc.id}" 
+                                                data-doc-id="${doc.id}"
+                                                data-permission="can_download"
+                                                ${permissionData.can_download ? 'checked' : ''}>
+                                            <label class="mb-0 form-check-label text-xs text-secondary-500" for="download_${doc.id}">
+                                                ${permissionData.can_download ? 'Allowed' : 'Denied'}
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
                         
                         ${doc.is_folder ? `
                             <div class="alert alert-info py-2 mb-0">
@@ -1201,13 +1322,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     }).join('')}
                 </div>
             </div>
-            
             <div class="alert alert-info border-0">
                 <div class="d-flex">
-                    <i class="bi bi-lightbulb-fill me-3 mt-1 text-info"></i>
+                    <i class="bi bi-info-circle-fill me-2 text-info"></i>
                     <div>
-                        <strong>About Custom Permissions:</strong>
-                        <ul class="mb-0 mt-2 small">
+                        <strong class="text-s font-weight-semibold">About Custom Permissions:</strong>
+                        <ul class="mb-0 mt-2 small text-s">
                             <li><strong>Custom Override:</strong> Specific permissions set for individual documents</li>
                             <li><strong>Folder Inheritance:</strong> Permissions inherited from parent folders</li>
                             <li><strong>Transaction Default:</strong> Default permissions for the entire transaction</li>
@@ -1436,6 +1556,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Show success message
                 showNotification('Permissions updated successfully!', 'success');
                 
+                // Update button data attributes with the updated permissions
+                const updatedPermissions = data.permissions || permissions;
+                updateInvestorPermissionsInList(currentInvestorAccess.accessId, updatedPermissions);
+                
                 // Trigger a page update to refresh the investor management section
                 window.dispatchEvent(new CustomEvent('documentPermissionUpdated', {
                     detail: { accessId: currentInvestorAccess.accessId, isCustomMode: permissions.is_custom_mode }
@@ -1495,6 +1619,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 if (data.success) {
                     showNotification(`Bulk permissions updated for ${data.processed} documents!`, 'success');
+                    
+                    // Update button data attributes with the updated permissions
+                    const updatedPermissions = data.permissions || permissions;
+                    updateInvestorPermissionsInList(currentInvestorAccess.accessId, updatedPermissions);
                     
                     // Clear selections and reload
                     selectedDocuments.clear();
@@ -1798,6 +1926,30 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <style>
+
+.breadcrumb-title {
+    text-decoration: none;
+    color: var(--text-25);
+    font-weight: 400;
+}
+
+.breadcrumb-subtitle {
+    text-decoration: none;
+    color: var(--text-500);
+    font-weight: 400;
+}
+
+.breadcrumb-style {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    /* justify-content: space-between; */
+    margin-bottom: 0.5rem;
+}
+
 .investor-result:hover {
     background-color: #f8f9fa;
 }
@@ -1846,5 +1998,695 @@ document.addEventListener('DOMContentLoaded', function() {
     width: 2rem;
     height: 2rem;
 }
+
+/* Header layout styles */
+.header-right-section {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.progress-section {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.progress-text {
+    text-align: right;
+}
+
+.progress-text small {
+    color: var(--text-500);
+    display: block;
+    margin-bottom: 4px;
+}
+
+.progress-container {
+    width: 200px;
+    height: 8px;
+    background-color: var(--primary-25);
+    border-radius: 50px;
+    overflow: hidden;
+}
+
+.progress-bar-custom {
+    background-color: var(--primary-850);
+    border-radius: 50px;
+    transition: width 0.6s ease;
+    height: 100%;
+    width: 0%;
+}
+
+.completed-alert {
+    background-color: #d4edda;
+    border: 1px solid #c3e6cb;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #155724;
+}
+
+.other-action-buttons {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.transaction-header {
+    width: 100%;
+    align-items: end;
+}
+
+.transaction-tiles {
+    display: flex;
+    width: 100%;
+}
+
+/* Transaction Cards Styling */
+.transaction-cards-grid {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    width: 100%;
+}
+
+.transaction-card {
+    background: var(--white-100);
+    border: 1px solid var(--text-light-975);
+    border-radius: 12px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1 0 0;
+}
+
+.card-icon {
+    display: flex;
+    padding: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    border-radius: 8px;
+    background: var(--primary-25);
+}
+
+.icon-circle {
+    width: 12px;
+    height: 12px;
+    border-radius: 50px;
+    background: var(--primary-850);
+}
+
+.card-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.card-label {
+    color: var(--text-500);
+}
+
+.card-value {
+    color: var(--text-950);
+    word-break: break-word;
+    font-weight: 600 !important;
+}
+
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+    .transaction-cards-grid {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    
+    .transaction-card {
+        flex: 1 1 calc(50% - 6px);
+        min-width: 250px;
+    }
+}
+
+@media (max-width: 768px) {
+    .transaction-cards-grid {
+        flex-direction: column;
+        gap: 12px;
+    }
+    
+    .transaction-card {
+        flex: 1;
+        width: 100%;
+        padding: 16px;
+        gap: 12px;
+    }
+    
+    .icon-circle {
+        width: 40px;
+        height: 40px;
+    }
+    
+    .icon-circle .bi {
+        font-size: 20px;
+    }
+    
+    .card-value {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .transaction-card {
+        padding: 12px;
+        gap: 10px;
+    }
+    
+    .icon-circle {
+        width: 36px;
+        height: 36px;
+    }
+    
+    .icon-circle .bi {
+        font-size: 18px;
+    }
+}
+
+/* Transaction Tabs Styles */
+.transaction-tabs {
+    width: 100%;
+}
+
+.tabs-container {
+    width: 100%;
+}
+
+.tabs-navigation {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+}
+
+.tab-button {
+    display: flex;
+    padding: 8px 16px;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    flex: 1 0 0;
+    border-radius: 50px;
+    border: none;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size);
+    font-weight: var(--text-l-font-weight);
+    line-height: var(--text-l-line-height);
+    background: var(--text-light-400);
+    color: var(--text-600);
+    cursor: pointer;
+}
+
+.tab-button.active {
+    background: var(--primary-850);
+    color: var(--text-light-25);
+
+}
+
+.tabs-content {
+    min-height: 400px;
+}
+
+.tab-pane {
+    margin-top: 16px;
+    display: none;
+    padding: 0;
+}
+
+.tab-pane.active {
+    display: block;
+}
+
+.tab-placeholder {
+    padding: 60px 24px;
+    text-align: center;
+    color: #666;
+}
+
+.tab-placeholder h4 {
+    margin-bottom: 8px;
+    color: #333;
+}
+
+/* Responsive tab navigation */
+@media (max-width: 768px) {
+    .tabs-navigation {
+        flex-direction: column;
+    }
+    
+    .tab-button {
+        justify-content: flex-start;
+        border-bottom: 1px solid #e0e0e0;
+        border-right: none;
+    }
+    
+    .tab-button.active {
+        border-bottom-color: #e0e0e0;
+        border-right: 3px solid #30b795;
+    }
+}
+
+.completion-consequences {
+    background: var(--text-light-975);
+    border-radius: 8px;
+    padding: 16px;
+}
+
+.consequences-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.consequence-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 0;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-m-font-size);
+    color: var(--text-700);
+    line-height: 1.5;
+}
+
+.consequence-item:not(:last-child) {
+    border-bottom: 1px solid var(--text-light-975);
+}
+
+.consequence-item i {
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Set global transaction status
+    window.transactionStatus = '{{ transaction.status }}';
+    
+    // Set progress bar width dynamically
+    const progressBar = document.querySelector('.progress-bar-custom[data-width]');
+    if (progressBar) {
+        const width = progressBar.getAttribute('data-width');
+        console.log('Setting progress bar width to:', width + '%');
+        progressBar.style.width = width + '%';
+    } else {
+        console.log('Progress bar element not found');
+    }
+
+    // Tab functionality with persistence
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const tabPanes = document.querySelectorAll('.tab-pane');
+    
+    // Get transaction ID from the page
+    const transactionId = document.querySelector('.app-pages-content')?.getAttribute('data-transaction-id');
+    const tabStorageKey = `activeTab_transaction_${transactionId}`;
+    const folderStorageKey = `currentFolder_transaction_${transactionId}`;
+
+    // Function to switch to a specific tab
+    function switchToTab(targetTab) {
+        // Remove active class from all buttons and panes
+        tabButtons.forEach(btn => btn.classList.remove('active'));
+        tabPanes.forEach(pane => pane.classList.remove('active'));
+        
+        // Add active class to target button and pane
+        const targetButton = document.querySelector(`.tab-button[data-tab="${targetTab}"]`);
+        const targetPane = document.getElementById(targetTab);
+        
+        if (targetButton && targetPane) {
+            targetButton.classList.add('active');
+            targetPane.classList.add('active');
+        }
+    }
+
+    // Restore active tab from localStorage on page load
+    const savedTab = localStorage.getItem(tabStorageKey);
+    if (savedTab) {
+        switchToTab(savedTab);
+    }
+
+    tabButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const targetTab = this.getAttribute('data-tab');
+            
+            // Switch to tab
+            switchToTab(targetTab);
+            
+            // Save active tab to localStorage (transaction-specific)
+            localStorage.setItem(tabStorageKey, targetTab);
+        });
+    });
+
+    // Investor search functionality
+    const investorSearch = document.getElementById('investorSearch');
+    if (investorSearch) {
+        investorSearch.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const investorCards = document.querySelectorAll('.investor-card');
+            
+            investorCards.forEach(card => {
+                const investorName = card.querySelector('.investor-name').textContent.toLowerCase();
+                const investorEmail = card.querySelector('.investor-email').textContent.toLowerCase();
+                
+                if (investorName.includes(searchTerm) || investorEmail.includes(searchTerm)) {
+                    card.style.display = 'flex';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+    }
+    
+    // Initialize Investor Management Tab Search
+    if (typeof PaginationManager !== 'undefined') {
+        investorPaginationManager = new PaginationManager({
+            containerId: 'investorsPagination',
+            loadFunction: 'loadInvestors',
+            currentPage: investorCurrentPage,
+            searchInputId: 'transactionSearchInput'
+        });
+    }
+    
+    const transactionSearchInput = document.getElementById('transactionSearchInput');
+    
+    if (transactionSearchInput) {
+        transactionSearchInput.addEventListener('input', function(e) {
+            clearTimeout(investorSearchTimeout);
+            investorSearchTimeout = setTimeout(function() {
+                loadInvestors(1);
+            }, 500);
+        });
+        
+        transactionSearchInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter' || event.keyCode === 13) {
+                event.preventDefault();
+                event.stopPropagation();
+                clearTimeout(investorSearchTimeout);
+                loadInvestors(1);
+            }
+        });
+    }
+
+    // Complete Transaction Modal functionality
+    const completeTransactionForm = document.querySelector('form[action*="transaction-complete"]');
+    if (completeTransactionForm) {
+        completeTransactionForm.addEventListener('submit', function(event) {
+            const submitButton = document.getElementById('complete_transaction_button');
+            if (submitButton) {
+                // Show loading state
+                submitButton.disabled = true;
+                const buttonContent = submitButton.querySelector('.button-content');
+                const loadingSpinner = submitButton.querySelector('.loading-spinner');
+                
+                if (buttonContent) buttonContent.classList.add('d-none');
+                if (loadingSpinner) loadingSpinner.classList.remove('d-none');
+            }
+        });
+    }
+});
+
+// Global investor management variables
+let investorSearchTimeout;
+let investorCurrentPage = 1;
+let investorIsLoading = false;
+let investorPaginationManager;
+
+// Investor management functions
+function viewInvestorDetails(investorId) {
+    // This would typically make an AJAX call to get investor details
+    console.log('Viewing investor details for ID:', investorId);
+    // For now, just show a placeholder
+    document.getElementById('investorDetailsContent').innerHTML = `
+        <div class="text-center p-4">
+            <h5>Investor Details</h5>
+            <p>Details for investor ID: ${investorId}</p>
+            <p class="text-muted">This would typically load detailed investor information.</p>
+        </div>
+    `;
+    new bootstrap.Modal(document.getElementById('investorDetailsModal')).show();
+}
+
+function removeInvestor(investorId) {
+    if (confirm('Are you sure you want to remove this investor from the transaction?')) {
+        // This would typically make an AJAX call to remove the investor
+        console.log('Removing investor ID:', investorId);
+        // For now, just show an alert
+        alert('Investor removal functionality would be implemented here.');
+    }
+}
+
+// AJAX-based investor loading function
+function loadInvestors(page = 1) {
+    if (investorIsLoading) {
+        return;
+    }
+    
+    investorIsLoading = true;
+    investorCurrentPage = page;
+    
+    if (investorPaginationManager) {
+        investorPaginationManager.toggleLoadingSpinner(true, 'investorsLoadingSpinner', 'investorsTableContainer');
+    }
+
+    // Get search query
+    const searchInput = document.getElementById('transactionSearchInput');
+    const searchQuery = searchInput ? searchInput.value.trim() : '';
+    
+    const queryParams = investorPaginationManager ? investorPaginationManager.buildQueryParams(page, {}) : `page=${page}&search=${encodeURIComponent(searchQuery)}`;
+    const url = `/transactions/{{ transaction.id }}/investors/?${queryParams}`;
+
+    fetch(url, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'application/json',
+        },
+        credentials: 'same-origin'
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        renderInvestorsTable(data);
+        if (investorPaginationManager) {
+            investorPaginationManager.toggleLoadingSpinner(false, 'investorsLoadingSpinner', 'investorsTableContainer');
+        }
+        investorIsLoading = false;
+    })
+    .catch(error => {
+        console.error('Error loading investors:', error);
+        if (investorPaginationManager) {
+            investorPaginationManager.toggleLoadingSpinner(false, 'investorsLoadingSpinner', 'investorsTableContainer');
+        }
+        investorIsLoading = false;
+    });
+}
+
+// Render investors table
+function renderInvestorsTable(data) {
+    const tableContainer = document.getElementById('investorsTableContainer');
+    const emptyState = document.getElementById('emptyState');
+    
+    if (!tableContainer) {
+        return;
+    }
+
+    const investors = data.investors;
+    const pagination = data.pagination;
+
+    // Hide empty state if it exists
+    if (emptyState) {
+        emptyState.style.display = 'none';
+    }
+
+    if (investors.length === 0) {
+        // Show empty state
+        if (emptyState) {
+            emptyState.style.display = 'block';
+            
+            // Check if there's an active search query
+            const searchInput = document.getElementById('transactionSearchInput');
+            const hasSearchQuery = searchInput && searchInput.value.trim() !== '';
+            
+            if (hasSearchQuery) {
+                // Show search-specific empty state
+                emptyState.querySelector('h4').textContent = 'No investors found';
+                emptyState.querySelector('p').textContent = `No investors match your search for "${searchInput.value}". Try a different search term.`;
+            } else {
+                // Show default empty state
+                emptyState.querySelector('h4').textContent = 'No investors found';
+                emptyState.querySelector('p').textContent = 'Click "Invite Investor" to add investors to this transaction.';
+            }
+        }
+        tableContainer.style.display = 'none';
+        
+        // Hide pagination when no results
+        const paginationContainer = document.getElementById('investorsPagination');
+        if (paginationContainer) {
+            paginationContainer.style.display = 'none';
+        }
+        return;
+    }
+
+    // Build table HTML
+    let tableHTML = `
+        <div class="investors-table-wrapper">
+            <table class="investors-table" id="investorsTable">
+                <thead>
+                    <tr class="table-header-row">
+                        <th class="table-header">Investor</th>
+                        <th class="table-header">Status</th>
+                        <th class="table-header">Invited By</th>
+                        <th class="table-header">Invited At</th>
+                        <th class="table-header">Commitment</th>
+                        <th class="table-header">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+    investors.forEach(investor => {
+        const statusClass = investor.status === 'accepted' ? 'active' : 'pending';
+        const statusText = investor.status === 'accepted' ? 'Active' : 'Pending';
+        
+        // Format dates to match Django template format (M d, Y)
+        const formatDate = (dateString) => {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+        };
+        
+        // Format numbers to match Django template (with commas)
+        const formatNumber = (num) => {
+            if (!num) return '0.00';
+            return parseFloat(num).toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        };
+        
+        tableHTML += `
+            <tr class="table-row investor-row" data-status="${investor.status}">
+                <td class="table-cell name-email-cell">
+                    <div class="user-info-column">
+                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                            ${investor.profile_picture ? 
+                                `<img src="${investor.profile_picture}" alt="${investor.name}" class="avatar-img">` :
+                                `<img src="/static/assets/images/new-icons/user.svg" alt="${investor.name}" class="avatar-img">`
+                            }
+                        </div>
+                        <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                            <div class="user-name" style="color: var(--text-950);">${investor.name}</div>
+                            <div class="user-email" style="color: var(--text-500);">${investor.email}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="table-cell">
+                    <span class="status-badge status-${statusClass}">${statusText}</span>
+                </td>
+                <td class="table-cell">
+                    <small class="text-muted">${investor.invited_by || ''}</small>
+                </td>
+                <td class="table-cell date-text">${formatDate(investor.created_at)}</td>
+                <td class="table-cell">
+                    ${investor.commitment_amount ? 
+                        `<span class="amount-text"><p><sup class="currency-superscript">USD</sup>${formatNumber(investor.commitment_amount)}</p></span>` :
+                        '<span class="text-muted">-</span>'
+                    }
+                </td>
+                <td class="table-cell actions-cell">
+                    <div class="action-buttons">
+                        ${investor.status === 'accepted' && window.transactionStatus !== 'COMPLETED' ? 
+                            `<button class="action-btn permissions-btn" 
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#managePermissionsModal"
+                                    data-access-id="${investor.access_id}"
+                                    data-investor-id="${investor.investor_id}"
+                                    data-investor-name="${investor.name}"
+                                    data-investor-email="${investor.email}"
+                                    data-investor-company="${investor.company_name || ''}"
+                                    data-can-download="${investor.can_download}"
+                                    data-can-edit="${investor.can_edit}"
+                                    title="Manage permissions for ${investor.name}">
+                                <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+                            </button>` : ''
+                        }
+                        ${investor.status === 'accepted' && investor.can_revoke && window.transactionStatus !== 'COMPLETED' ? 
+                            `<button class="action-btn revoke-btn"
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#revokeAccessModal"
+                                    data-access-id="${investor.access_id}"
+                                    data-investor-id="${investor.investor_id}"
+                                    data-investor-name="${investor.name}"
+                                    data-investor-email="${investor.email}"
+                                    data-investor-company="${investor.company_name || ''}"
+                                    title="Revoke access for ${investor.name}">
+                                <img src="/static/assets/images/new-icons/archive.svg" alt="revoke" class="action-icon">
+                            </button>` : ''
+                        }
+                        ${investor.status === 'pending' && window.transactionStatus !== 'COMPLETED' ? 
+                            `<button type="button" class="action-btn resend-btn"
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#resendInvitationModal"
+                                    data-access-id="${investor.access_id}"
+                                    data-investor-id="${investor.investor_id || ''}"
+                                    data-investor-name="${investor.name}"
+                                    data-investor-email="${investor.email}"
+                                    data-investor-company="${investor.company_name || ''}"
+                                    title="Resend invitation to ${investor.name}">
+                                <img src="/static/assets/images/new-icons/gmail.svg" alt="resend" class="action-icon">
+                            </button>
+                            <button type="button" class="action-btn revoke-btn"
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#revokeAccessModal"
+                                    data-access-id="${investor.access_id}"
+                                    data-investor-id="${investor.investor_id || ''}"
+                                    data-investor-name="${investor.name}"
+                                    data-investor-email="${investor.email}"
+                                    data-investor-company="${investor.company_name || ''}"
+                                    title="Revoke invitation for ${investor.name}">
+                                <img src="/static/assets/images/new-icons/archive.svg" alt="revoke" class="action-icon">
+                            </button>` : ''
+                        }
+                    </div>
+                </td>
+            </tr>`;
+    });
+
+    tableHTML += `
+                </tbody>
+            </table>
+        </div>`;
+
+    // Update the DOM
+    tableContainer.innerHTML = tableHTML;
+    tableContainer.style.display = 'block';
+
+    // Render pagination after updating the table
+    if (pagination && investorPaginationManager) {
+        investorPaginationManager.renderPagination(pagination, 'investorsPagination');
+        
+        // Show pagination when there are results
+        const paginationContainer = document.getElementById('investorsPagination');
+        if (paginationContainer) {
+            paginationContainer.style.display = 'block';
+        }
+    }
+}
+</script>
 {% endblock %} 

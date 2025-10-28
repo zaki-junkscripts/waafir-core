@@ -4,76 +4,61 @@
 {% block title %}Login - Waafir{% endblock %}
 
 {% block content %}
-<div class="section-authentication-signin d-flex align-items-center justify-content-center my-5 my-lg-4">
-    <div class="container">
-        <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3">
-            <div class="col mx-auto">
-                <div class="card mb-0">
-                    <div class="card-body">
-                        <div class="p-4">
-                            <div class="mb-4 text-center">
-                                <img src="{% static 'assets/images/waafir-logo.png' %}" class="logo-icon" alt="logo icon">
-                            </div>
-                            <div class="text-center mb-4">
-                                <h5 class="mb-0">Welcome Back</h5>
-                                <p class="mb-0">Please sign in to your account</p>
-                            </div>
-                            <div class="form-body">
-                                {% if messages %}
-                                <div class="messages mb-3">
-                                    {% for message in messages %}
-                                    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
-                                        {{ message }}
-                                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                                    </div>
-                                    {% endfor %}
-                                </div>
-                                {% endif %}
-                                {% if is_locked %}
-                                <div class="alert alert-warning mb-3">
-                                    <h6 class="mb-2">Account Temporarily Locked</h6>
-                                    <p class="mb-0">For security reasons, login has been disabled for {{ remaining_time }} minutes.</p>
-                                    <p class="mb-0">Please try again later or contact support if you need immediate assistance.</p>
-                                </div>
-                                {% endif %}
-                                <form class="row g-3" method="post">
-                                    {% csrf_token %}
-                                    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-                                    <div class="col-12">
-                                        <label for="id_email" class="form-label">Email</label>
-                                        <input type="email" name="email" class="form-control{% if login_failed %} is-invalid{% endif %}" id="id_email" placeholder="Enter your email" value="{{ email }}" required>
-                                    </div>
-                                    <div class="col-12">
-                                        <label for="id_password" class="form-label">Password</label>
-                                        <div class="input-group">
-                                            <input type="password" name="password" class="form-control{% if login_failed %} is-invalid{% endif %}" id="id_password" placeholder="Enter Password" required>
-                                            <span class="input-group-text"><i class="bx bx-hide"></i></span>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-check form-switch">
-                                            <input class="form-check-input" type="checkbox" id="remember_me" name="remember_me">
-                                            <label class="form-check-label" for="remember_me">Remember Me</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6 text-end">
-                                        <a href="{% url 'password_reset' %}">Forgot Password?</a>
-                                    </div>
-                                    <div class="col-12">
-                                        <div class="d-grid">
-                                            <button type="submit" class="btn btn-primary">Sign in</button>
-                                        </div>
-                                    </div>
-                                    <div class="col-12 text-center">
-                                        <p class="mb-0">Don't have an account yet? <a href="{% url 'register' %}">Sign up here</a></p>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
+<div class="w-60 mx-auto" style="max-width: 560px;">
+    <div id="login-content" class="mb-4">
+        <h2 class="headline-m font-weight-bold mb-1" style="color: var(--text-950);">Welcome to Waafir</h2>
+        <p class="text-l font-weight-regular mb-2" style="color: var(--text-500);">Infrastructure. Analytics. Data. Everything deals run on -- done better.</p>
+    </div>
+
+    <div class="form-body">
+        {% if is_locked %}
+        <div class="alert alert-warning mb-3">
+            <h6 class="mb-2">Account Temporarily Locked</h6>
+            <p class="mb-0">For security reasons, login has been disabled for {{ remaining_time }} minutes.</p>
+            <p class="mb-0">Please try again later or contact support if you need immediate assistance.</p>
+        </div>
+        {% endif %}
+
+        <!-- Loading spinner container (hidden by default) -->
+        <div id="login-loader" class="d-none">
+            {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center py-5' %}
+        </div>
+
+        <form id="login-form" class="row g-3" method="post">
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+            {% include 'components/form/email-input.html' with col_classes='col-12' label='Email' id='id_email' name='email' required=True value=email placeholder='Enter your email address' help_text=field_errors.email %}
+
+            {% include 'components/form/password-input.html' with label='Password' id='id_password' name='password' required=True placeholder='Enter your password' help_text=field_errors.password %}
+
+            <div class="col-12 d-flex align-items-center justify-content-between">
+                {% include 'components/form/toggle-switch.html' with id='remember_me' name='remember_me' label='Remember Me' %}
+                <a class="text-s" style="color: var(--secondary-600);" href="{% url 'password_reset' %}">Forget Password?</a>
+            </div>
+            <p></p>
+            <div id="cta-disabled">
+                {% include 'components/form/disabled-form-button.html' with label='Sign In' %}
+            </div>
+
+            <div id="cta-enabled" class="d-none">
+                {% include 'components/form/primary-form-button.html' with label='Sign In' %}
+            </div>
+
+            <div class="col-12 ">
+                <div class="d-flex align-items-center my-2">
+                    <div class="flex-grow-1 reg-divider-left"></div>
+                    <span class="mx-2 text-xs" style="color: var(--text-950);">Or continue with</span>
+                    <div class="flex-grow-1 reg-divider-right"></div>
                 </div>
             </div>
-        </div>
+
+            {% include 'components/form/social-google-button.html' %}
+
+            <div class="col-12 text-center">
+                <p class="mb-5 text-s" style="color: var(--text-950);">Don't have an account yet? <a href="{% url 'register' %}" class="font-weight-bold">Sign Up</a></p>
+            </div>
+        </form>
     </div>
 </div>
 {% endblock %}
@@ -123,5 +108,67 @@ document.addEventListener('DOMContentLoaded', function() {
         // Don't auto-dismiss error messages
     });
 });
+
+// Toggle password visibility for password field
+document.querySelectorAll('.password-toggle').forEach(function(toggle) {
+    toggle.addEventListener('click', function() {
+        const passwordInput = this.previousElementSibling;
+        const icon = this.querySelector('i');
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            icon.classList.remove('bx-hide');
+            icon.classList.add('bx-show');
+        } else {
+            passwordInput.type = 'password';
+            icon.classList.remove('bx-show');
+            icon.classList.add('bx-hide');
+        }
+    });
+});
+
+// Toggle CTA buttons based on form validity
+(function() {
+    const form = document.querySelector('form');
+    if (!form) return;
+    const disabledWrap = document.getElementById('cta-disabled');
+    const enabledWrap = document.getElementById('cta-enabled');
+
+    function updateButtons() {
+        const formIsValid = form.checkValidity();
+        if (formIsValid) {
+            disabledWrap.classList.add('d-none');
+            enabledWrap.classList.remove('d-none');
+        } else {
+            enabledWrap.classList.add('d-none');
+            disabledWrap.classList.remove('d-none');
+        }
+    }
+
+    form.addEventListener('input', updateButtons, true);
+    updateButtons();
+
+    form.addEventListener('submit', function() {
+        // Hide the login form and show the loader
+        const loginForm = document.getElementById('login-form');
+        const loginLoader = document.getElementById('login-loader');
+        const loginContent = document.getElementById('login-content');
+        
+        if (loginForm && loginLoader) {
+            loginForm.classList.add('d-none');
+            loginContent.classList.add('d-none');
+            loginLoader.classList.remove('d-none');
+        }
+        
+        // Keep the original button loading state as backup
+        const submitButton = this.querySelector('#cta-enabled button[type="submit"]');
+        if (submitButton) {
+            const buttonContent = submitButton.querySelector('.button-content');
+            const loadingSpinner = submitButton.querySelector('.loading-spinner');
+            if (buttonContent) buttonContent.classList.add('d-none');
+            if (loadingSpinner) loadingSpinner.classList.remove('d-none');
+            submitButton.disabled = true;
+        }
+    });
+})();
 </script>
 {% endblock %}

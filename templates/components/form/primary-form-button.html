@@ -1,0 +1,21 @@
+{% comment %}
+Reusable enabled submit button component
+Props:
+- col_classes: Bootstrap column classes for wrapper (default: col-12)
+- id: Optional element id
+- label: Button text (default: Get Started)
+- height: Optional height (default: 44px)
+- extra_class: Extra classes for the button element
+{% endcomment %}
+
+<div class="{{ col_classes|default:'col-12' }}">
+    <button type="submit"
+            {% if id %}id="{{ id }}"{% endif %}
+            class="text-xl form-button d-block w-100 border-0 primary-form-button {{ extra_class }}">
+        {% if label %}
+            <span style="color: var(--text-light-25);">{{ label }}</span>
+        {% endif %}
+    </button>
+</div>
+
+

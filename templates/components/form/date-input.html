@@ -1,0 +1,453 @@
+{% comment %}
+Reusable date input (Day, Month, Year) compatible with custom date picker JS
+Props:
+- col_classes: Bootstrap column classes for wrapper (default: col-md-6)
+- label: Field label
+- id: Input id (used by JS: date_picker)
+- name: Input name
+- placeholder: Placeholder text
+- required: truthy to add required attribute
+- help_text: optional error/help text below input
+- value: initial value (format: YYYY-MM-DD)
+- min_date: minimum selectable date (format: YYYY-MM-DD)
+- max_date: maximum selectable date (format: YYYY-MM-DD)
+- format: output format - 'yyyy-mm-dd' (default) or 'dd/mm/yyyy'
+{% endcomment %}
+{% load static %}
+
+<div class="{{ col_classes|default:'col-md-6' }}">
+  <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
+  <div class="position-relative">
+    <input type="text" class="form-control text-s font-weight-regular form-control input-border input-border-padding pe-5" style="background-color: var(--white-100);" name="{{ name }}" id="{{ id }}" {% if required %}required{% endif %} readonly {% if placeholder %}placeholder="{{ placeholder }}"{% endif %} {% if value %}value="{{ value }}"{% endif %} {% if min_date %}data-min-date="{{ min_date }}"{% endif %} {% if max_date %}data-max-date="{{ max_date }}"{% endif %} {% if format %}data-format="{{ format }}"{% endif %}>
+    <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
+      <img src="{% static 'assets/images/new-icons/calendar-icon.svg' %}" alt="Calendar" width="24" height="24">
+    </span>
+  </div>
+  {% if help_text %}
+  <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>
+  {% endif %}
+</div>
+
+<style>
+.date-picker {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: auto;
+  background: var(--white-100);
+  border: 1px solid var(--text-light-200);
+  border-radius: 16px;
+  box-shadow: 0 12px 24px rgba(16, 24, 40, 0.12);
+  z-index: 1300;
+  display: none;
+  padding: 8px;
+  width: 240px;
+  max-width: 240px;
+  height: 240px;
+  max-height: 240px;
+  overflow: hidden;
+}
+
+.date-picker.position-top {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.date-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 6px 6px;
+  border-bottom: 1px solid var(--text-light-200);
+}
+
+.date-picker-nav {
+  cursor: pointer;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid var(--text-light-300);
+  background: var(--text-light-50);
+  color: var(--text-800);
+  line-height: 1;
+}
+
+.date-picker-nav:hover {
+  background: var(--text-light-100);
+}
+
+.date-picker-nav:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.date-picker-month-year {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-950);
+  text-align: center;
+  flex: 1;
+}
+
+.date-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  padding: 4px 2px;
+}
+
+.date-picker-day-header {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-600);
+  padding: 4px 2px;
+}
+
+.date-picker-day {
+  background: var(--white-100);
+  border: 1px solid var(--text-light-300);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-800);
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+  min-height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.date-picker-day:hover:not(.disabled):not(.other-month) {
+  background: var(--primary-50);
+  border-color: var(--primary-200);
+  color: var(--primary-800);
+}
+
+.date-picker-day.selected {
+  background: var(--primary-100);
+  border-color: var(--primary-300);
+  color: var(--primary-900);
+  font-weight: 600;
+}
+
+.date-picker-day.today {
+  background: var(--primary-50);
+  border-color: var(--primary-200);
+  color: var(--primary-800);
+}
+
+.date-picker-day.today.selected {
+  background: var(--primary-100);
+  border-color: var(--primary-300);
+  color: var(--primary-900);
+}
+
+.date-picker-day.disabled {
+  color: var(--text-light-700);
+  cursor: not-allowed;
+  background: var(--text-light-50);
+  border-color: var(--text-light-200);
+}
+
+.date-picker-day.other-month {
+  color: var(--text-light-700);
+}
+
+.date-picker-footer {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid var(--text-light-200);
+}
+
+.date-picker-btn {
+  background: var(--white-100);
+  border: 1px solid var(--text-light-300);
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-800);
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.date-picker-btn:hover {
+  background: var(--text-light-100);
+  border-color: var(--text-light-300);
+}
+
+.date-picker-btn.primary {
+  background: var(--primary-600);
+  border-color: var(--primary-600);
+  color: var(--white-100);
+}
+
+.date-picker-btn.primary:hover {
+  background: var(--primary-700);
+  border-color: var(--primary-700);
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const dateInput = document.getElementById('{{ id }}');
+    if (!dateInput) return;
+    
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    
+    let currentDate = new Date();
+    let selectedDate = null;
+    let displayMonth = currentDate.getMonth();
+    let displayYear = currentDate.getFullYear();
+    
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function formatDDMMYYYY(d) { return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`; }
+    function formatYYYYMMDD(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+    
+    // Get the format from data attribute, default to 'dd/mm/yyyy' for backward compatibility
+    const outputFormat = dateInput.dataset.format || 'dd/mm/yyyy';
+    
+    function formatDate(date) {
+        if (!date) return '';
+        if (outputFormat === 'yyyy-mm-dd') {
+            return formatYYYYMMDD(date);
+        } else {
+            return formatDDMMYYYY(date);
+        }
+    }
+    function parseInputValue(val) {
+        if (!val) return null;
+        const v = String(val).trim();
+        // dd/mm/yyyy
+        let m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (m) {
+            const d = parseInt(m[1], 10);
+            const mo = parseInt(m[2], 10) - 1;
+            const y = parseInt(m[3], 10);
+            const dt = new Date(y, mo, d);
+            return (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) ? dt : null;
+        }
+        // yyyy-mm-dd
+        m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) {
+            const y = parseInt(m[1], 10);
+            const mo = parseInt(m[2], 10) - 1;
+            const d = parseInt(m[3], 10);
+            const dt = new Date(y, mo, d);
+            return (dt.getFullYear() === y && dt.getMonth() === mo && dt.getDate() === d) ? dt : null;
+        }
+        // Fallback
+        const dt = new Date(v);
+        return isNaN(dt.getTime()) ? null : dt;
+    }
+    
+    // Parse initial value if provided (supports dd/mm/yyyy and yyyy-mm-dd)
+    if (dateInput.value) {
+        const parsedDate = parseInputValue(dateInput.value);
+        if (parsedDate) {
+            selectedDate = parsedDate;
+            displayMonth = parsedDate.getMonth();
+            displayYear = parsedDate.getFullYear();
+            // Ensure the input value is in the correct format
+            dateInput.value = formatDate(parsedDate);
+        }
+    }
+    
+    // Get min/max dates from data attributes (parse as local to avoid UTC shift)
+    function parseYMDLocal(ymd) {
+        if (!ymd) return null;
+        const m = String(ymd).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) {
+            const y = parseInt(m[1], 10);
+            const mo = parseInt(m[2], 10) - 1;
+            const d = parseInt(m[3], 10);
+            return new Date(y, mo, d);
+        }
+        const dt = new Date(ymd);
+        return isNaN(dt.getTime()) ? null : dt;
+    }
+    const minDate = parseYMDLocal(dateInput.dataset.minDate);
+    const maxDate = parseYMDLocal(dateInput.dataset.maxDate);
+    
+    // Create date picker HTML
+    const datePicker = document.createElement('div');
+    datePicker.className = 'date-picker';
+    datePicker.innerHTML = `
+        <div class="date-picker-header">
+            <button type="button" class="date-picker-nav prev-month">&lt;</button>
+            <span class="date-picker-month-year"></span>
+            <button type="button" class="date-picker-nav next-month">&gt;</button>
+        </div>
+        <div class="date-picker-grid">
+            ${dayNames.map(day => `<div class="date-picker-day-header">${day}</div>`).join('')}
+        </div>
+        <div class="date-picker-footer">
+            <button type="button" class="date-picker-btn clear">Clear</button>
+            <button type="button" class="date-picker-btn primary today">Today</button>
+        </div>
+    `;
+    
+    // Insert picker after input
+    dateInput.parentNode.style.position = 'relative';
+    dateInput.parentNode.appendChild(datePicker);
+    
+    function updateDateGrid() {
+        const grid = datePicker.querySelector('.date-picker-grid');
+        const monthYear = datePicker.querySelector('.date-picker-month-year');
+        
+        // Clear existing days (keep day headers)
+        const dayHeaders = grid.querySelectorAll('.date-picker-day-header');
+        grid.innerHTML = '';
+        dayHeaders.forEach(header => grid.appendChild(header));
+        
+        // Update month/year display
+        monthYear.textContent = `${monthNames[displayMonth]} ${displayYear}`;
+        
+        // Get first day of month and number of days
+        const firstDay = new Date(displayYear, displayMonth, 1);
+        const lastDay = new Date(displayYear, displayMonth + 1, 0);
+        const daysInMonth = lastDay.getDate();
+        const startDay = firstDay.getDay();
+        
+        // Add empty cells for days before month starts
+        for (let i = 0; i < startDay; i++) {
+            const emptyDay = document.createElement('div');
+            emptyDay.className = 'date-picker-day other-month';
+            emptyDay.textContent = '';
+            grid.appendChild(emptyDay);
+        }
+        
+        // Add days of the month
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dayButton = document.createElement('button');
+            dayButton.className = 'date-picker-day';
+            dayButton.textContent = day;
+            
+            const cellDate = new Date(displayYear, displayMonth, day);
+            
+            // Check if this is today
+            if (cellDate.toDateString() === currentDate.toDateString()) {
+                dayButton.classList.add('today');
+            }
+            
+            // Check if this is selected date
+            if (selectedDate && cellDate.toDateString() === selectedDate.toDateString()) {
+                dayButton.classList.add('selected');
+            }
+            
+            // Check if date is disabled (outside min/max range)
+            if ((minDate && cellDate < minDate) || (maxDate && cellDate > maxDate)) {
+                dayButton.classList.add('disabled');
+            } else {
+                dayButton.addEventListener('click', () => selectDate(day));
+            }
+            
+            grid.appendChild(dayButton);
+        }
+        
+        // Update navigation buttons
+        const prevBtn = datePicker.querySelector('.prev-month');
+        const nextBtn = datePicker.querySelector('.next-month');
+        
+        prevBtn.disabled = minDate && new Date(displayYear, displayMonth - 1, 1) < minDate;
+        nextBtn.disabled = maxDate && new Date(displayYear, displayMonth + 1, 1) > maxDate;
+    }
+    
+    function selectDate(day) {
+        selectedDate = new Date(displayYear, displayMonth, day);
+        // Format according to the specified format
+        dateInput.value = formatDate(selectedDate);
+        updateDateGrid();
+        datePicker.style.display = 'none';
+        
+        // Trigger change event
+        dateInput.dispatchEvent(new Event('change'));
+    }
+    
+    function formatDisplayDate(date) {
+        if (!date) return '';
+        return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+    }
+    
+    // Event Listeners
+    dateInput.addEventListener('click', (e) => {
+        e.stopPropagation();
+        datePicker.style.display = 'block';
+        updateDateGrid();
+        
+        // Position picker: prefer top if insufficient space in container (modal) or viewport
+        const inputRect = dateInput.getBoundingClientRect();
+        const pickerHeight = 260;
+        // Find nearest modal/container if present
+        const container = dateInput.closest('#createTransactionModal, .custom-modal, .modal-container, .modal-content, .modal-paper, .modal');
+        let spaceBelow;
+        if (container) {
+            const containerRect = container.getBoundingClientRect();
+            spaceBelow = containerRect.bottom - inputRect.bottom;
+        } else {
+            spaceBelow = window.innerHeight - inputRect.bottom;
+        }
+        
+        if (spaceBelow < pickerHeight + 8) {
+            datePicker.classList.add('position-top');
+        } else {
+            datePicker.classList.remove('position-top');
+        }
+    });
+    
+    datePicker.querySelector('.prev-month').addEventListener('click', (e) => {
+        e.preventDefault();
+        if (displayMonth === 0) {
+            displayMonth = 11;
+            displayYear--;
+        } else {
+            displayMonth--;
+        }
+        updateDateGrid();
+    });
+    
+    datePicker.querySelector('.next-month').addEventListener('click', (e) => {
+        e.preventDefault();
+        if (displayMonth === 11) {
+            displayMonth = 0;
+            displayYear++;
+        } else {
+            displayMonth++;
+        }
+        updateDateGrid();
+    });
+    
+    datePicker.querySelector('.today').addEventListener('click', (e) => {
+        e.preventDefault();
+        selectedDate = new Date();
+        displayMonth = selectedDate.getMonth();
+        displayYear = selectedDate.getFullYear();
+        // Format according to the specified format
+        dateInput.value = formatDate(selectedDate);
+        updateDateGrid();
+        datePicker.style.display = 'none';
+        dateInput.dispatchEvent(new Event('change'));
+    });
+    
+    datePicker.querySelector('.clear').addEventListener('click', (e) => {
+        e.preventDefault();
+        dateInput.value = '';
+        selectedDate = null;
+        datePicker.style.display = 'none';
+        dateInput.dispatchEvent(new Event('change'));
+    });
+    
+    // Close picker when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!dateInput.contains(e.target) && !datePicker.contains(e.target)) {
+            datePicker.style.display = 'none';
+        }
+    });
+    
+    // Initialize display
+    updateDateGrid();
+});
+</script>

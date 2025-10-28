@@ -201,6 +201,11 @@ def approve_document_version_request(request, request_id):
     try:
         version_request = get_object_or_404(DocumentVersionRequest, id=request_id)
         
+        # Check if transaction is completed
+        if version_request.transaction.status == 'COMPLETED':
+            messages.error(request, 'Cannot approve version requests for completed transactions.')
+            return redirect('transaction-detail', pk=version_request.transaction.pk)
+            
         # Validate user has permission to approve
         if not is_startup_owner_or_editor(request.user):
             messages.error(request, 'You do not have permission to approve version requests.')
@@ -261,6 +266,11 @@ def reject_document_version_request(request, request_id):
         
         if not rejection_reason:
             messages.error(request, 'Please provide a reason for rejecting the request.')
+            return redirect('transaction-detail', pk=version_request.transaction.pk)
+            
+        # Check if transaction is completed
+        if version_request.transaction.status == 'COMPLETED':
+            messages.error(request, 'Cannot reject version requests for completed transactions.')
             return redirect('transaction-detail', pk=version_request.transaction.pk)
             
         # Validate user has permission to reject
@@ -382,6 +392,12 @@ def upload_new_version_for_request(request, request_id):
         document = version_request.document
         transaction = version_request.transaction
 
+        # Check if transaction is completed
+        if transaction.status == 'COMPLETED':
+            return JsonResponse({
+                'error': 'Cannot upload new versions for completed transactions.'
+            }, status=400)
+            
         # Validate user has permission to upload new versions
         if not is_startup_owner_or_editor(request.user):
             return JsonResponse({

@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.http import JsonResponse
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
 from PIL import Image
@@ -8,6 +9,7 @@ import os
 import io
 import logging
 import uuid
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -30,18 +32,39 @@ def update_user_profile(request):
     
     if request.method == 'POST':
         # Extract form data
-        first_name = request.POST.get('first_name')
-        last_name = request.POST.get('last_name')
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
         email = request.POST.get('email')
-        phone_number = request.POST.get('phone_number')
-        bio = request.POST.get('bio')
+        phone_number = request.POST.get('phone_number', '').strip()
+        bio = request.POST.get('bio', '').strip()
         
         # Handle profile picture upload
         profile_picture = request.FILES.get('profile_picture')
         
-        # Basic validation
-        if not all([first_name, last_name, email]):
-            messages.error(request, 'Name and email are required fields.')
+        # Dictionary to collect field-specific errors
+        errors = {}
+        
+        # Validate required fields
+        if not first_name:
+            errors['first_name'] = 'First name is required.'
+        
+        if not last_name:
+            errors['last_name'] = 'Last name is required.'
+        
+        # Validate phone number format if provided
+        if phone_number:
+            # Remove spaces and dashes for validation
+            clean_phone = re.sub(r'[\s\-]', '', phone_number)
+            # Check format: optional +, then 10-15 digits
+            if not re.match(r'^[\+]?[0-9]{10,15}$', clean_phone):
+                errors['phone_number'] = 'Phone number must be 10-15 digits, optionally starting with +'
+        
+        # If there are validation errors, return them
+        if errors:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'errors': errors})
+            for field, error in errors.items():
+                messages.error(request, error)
         else:
             try:
                 # Update user profile information
@@ -89,12 +112,19 @@ def update_user_profile(request):
                 # Save the user object
                 user.save()
                 
-                messages.success(request, 'Profile updated successfully!')
+                success_msg = 'Profile updated successfully!'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'success': True, 'message': success_msg})
+                
+                messages.success(request, success_msg)
                 return redirect('user_profile_view')
                 
             except Exception as e:
                 logger.error(f"Error updating user profile: {str(e)}")
-                messages.error(request, f'An error occurred: {str(e)}')
+                error_msg = f'An error occurred: {str(e)}'
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'success': False, 'error': error_msg})
+                messages.error(request, error_msg)
     
     context = {
         'user': user,

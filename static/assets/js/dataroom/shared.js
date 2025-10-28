@@ -54,24 +54,74 @@ function downloadDocument(documentId) {
         });
 }
 
+// Lightweight modern toast (top-right) keeping the same API
+(function initModernToastOnce() {
+    if (window.__modernToastReady) return;
+    window.__modernToastReady = true;
+    const style = document.createElement('style');
+    style.id = 'modern-toast-styles';
+    style.textContent = `
+    .modern-toaster{position:fixed;top:30px;right:16px;z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+    .modern-toast{min-width:280px;max-width:420px;display:flex;align-items:center;gap:10px;border-radius:12px;padding:10px 12px;color:#0b1a13;box-shadow:0 8px 24px rgba(16,24,40,.1),0 2px 8px rgba(16,24,40,.06);pointer-events:auto;transform:translateX(16px);opacity:0;transition:transform .2s ease,opacity .2s ease}
+    .modern-toast.show{transform:translateX(0);opacity:1}
+    .modern-toast.success{background: var(--success-600);}
+    .modern-toast.error{background: var(--error-600)}
+    .modern-toast.info {background: var(--blue-900) !important;}
+    .modern-toast.warning{background: var(--secondary-500)}
+    .modern-toast .icon{width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:#fff}
+    .modern-toast.success .icon{color: var(--success-600)}
+    .modern-toast.error .icon{color: var(--error-600, #991b1b)}
+    .modern-toast.warning .icon{color: var(--text-light-25)}
+    .modern-toast .msg{flex:1;font-family:var(--font-family-primary, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial);font-size:12px;font-weight:500}
+    .modern-toast .close{border:0;background:transparent;color:var(--text-light-25);opacity:.6;cursor:pointer;padding:4px;border-radius:8px}
+    .modern-toast .close:hover{opacity:1;background:rgba(0,0,0,.05)}
+    `;
+    document.head.appendChild(style);
+    const container = document.createElement('div');
+    container.className = 'modern-toaster';
+    container.id = 'modern-toaster';
+    document.body.appendChild(container);
+})();
+
 function showNotification(message, type = 'error') {
-    const toast = $('#notification-toast');
-    const toastBody = toast.find('.toast-body');
-    const icon = toastBody.find('i');
-    toastBody.find("#toast-message").html(message.replace(/\n/g, "<br>"));
-    
-    // Update icon and color based on type
-    if (type === 'success') {
-        icon.removeClass('bi-exclamation-circle text-danger')
-            .addClass('bi-check-circle text-success');
-    } else {
-        icon.removeClass('bi-check-circle text-success')
-            .addClass('bi-exclamation-circle text-danger');
-    }
-    
-    // Show the toast
-    const bsToast = new bootstrap.Toast(toast);
-    bsToast.show();
+    const container = document.getElementById('modern-toaster');
+    if (!container) return; // safety
+    const toast = document.createElement('div');
+    toast.className = `modern-toast ${type}`;
+    const icon = document.createElement('div');
+    icon.className = 'icon';
+    icon.innerHTML = type === 'success' ? '<i class="bi bi-check-lg"></i>' : type === 'warning' ? '<i class="bi bi-exclamation-lg"></i>' : '<i class="bi bi-x-lg"></i>';
+    const msg = document.createElement('div');
+    msg.className = 'msg text-s';
+    msg.style.color = 'var(--text-light-25)';
+    msg.innerHTML = String(message || '').replace(/\n/g,'<br>');
+    const close = document.createElement('button');
+    close.className = 'close';
+    close.style.color = 'var(--text-light-25)';
+    close.setAttribute('aria-label','Close');
+    close.innerHTML = '<i class="bi bi-x"></i>';
+    close.onclick = () => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 200);
+    };
+    toast.appendChild(icon);
+    toast.appendChild(msg);
+    toast.appendChild(close);
+    container.appendChild(toast);
+    // trigger animation
+    requestAnimationFrame(() => toast.classList.add('show'));
+    // auto-hide after delay
+    const delayMs = 5000;
+    setTimeout(() => close.click(), delayMs);
+}
+
+// Convenience functions for success and error toasts
+function showSuccessToast(message) {
+    showNotification(message, 'success');
+}
+
+function showErrorToast(message) {
+    showNotification(message, 'error');
 }
 
 // Handle invitation acceptance/rejection
@@ -119,18 +169,40 @@ function toggleFavorite(documentId) {
         },
         success: function(response) {
             const btn = $(`.favorite-btn[data-document-id="${documentId}"]`);
-            const icon = btn.find('i');
-            
-            if (response.is_favorite) {
-                icon.removeClass('bi-star').addClass('bi-star-fill text-warning');
-                btn.attr('title', 'Remove from favorites');
-            } else {
-                icon.removeClass('bi-star-fill text-warning').addClass('bi-star');
-                btn.attr('title', 'Add to favorites');
+            const iconI = btn.find('i');
+            const iconImg = btn.find('img');
+
+            // Update icon based on element type (<i> or <img>)
+            if (iconImg.length) {
+                const filled = '/static/assets/images/new-icons/star-filled.svg';
+                const empty = '/static/assets/images/new-icons/star-black.svg';
+                iconImg.attr('src', response.is_favorite ? filled : empty);
+                iconImg.attr('alt', response.is_favorite ? 'Remove from favorites' : 'Add to favorites');
+            } else if (iconI.length) {
+                if (response.is_favorite) {
+                    iconI.removeClass('bi-star').addClass('bi-star-fill text-warning');
+                } else {
+                    iconI.removeClass('bi-star-fill text-warning').addClass('bi-star');
+                }
             }
-            
-            // Reinitialize tooltips
-            $('[data-bs-toggle="tooltip"]').tooltip();
+
+            // Update tooltip title immediately
+            const newTitle = response.is_favorite ? 'Remove from favorites' : 'Add to favorites';
+            btn.attr('title', newTitle).attr('data-bs-original-title', newTitle);
+
+            // Refresh tooltip instance (Bootstrap 5)
+            try {
+                if (window.bootstrap && bootstrap.Tooltip) {
+                    const instance = bootstrap.Tooltip.getInstance(btn[0]);
+                    if (instance) instance.dispose();
+                    new bootstrap.Tooltip(btn[0]);
+                } else if ($.fn.tooltip) {
+                    // Fallback if jQuery plugin is present
+                    btn.tooltip('dispose').tooltip();
+                }
+            } catch (e) {
+                // no-op if tooltip library not available
+            }
         },
         error: function() {
             showNotification('Failed to update favorite status');
@@ -295,64 +367,7 @@ window.showShareModal = function(documentId, documentName) {
         });
 };
 
-// Version history functionality
-window.showVersionHistory = function(documentId) {
-    
-    // Save the current file reference if it exists
-    const previousFileReference = currentFileToUpload;
-    
-    window.state.currentDocumentId = documentId;
-    
-    // Reset and show loading state
-    $("#version-loading").removeClass("d-none");
-    $("#version-empty").addClass("d-none");
-    $("#version-list").addClass("d-none").html('');
-    
-    // Show the modal first
-    const modal = new bootstrap.Modal("#version-history-modal");
-    modal.show();
-    
-    // Get document details first to check permissions and set name
-    $.get(`/dataroom/document/${documentId}/details/`)
-        .done(function(details) {
-            // Set document details in state
-            window.state.currentDocumentName = details.name;
-            
-            // Set permissions with defaults if not provided
-            window.state.documentPermissions = {
-                can_edit: details.can_edit || false,
-                can_download: details.can_download || false,
-                can_share: details.can_share || false,
-                can_print: details.can_print || false,
-                is_owner: String(details.owner_id) === String(window.state.currentUserId)
-            };
-            
-            // Update document name in modals
-            $(".document-name").text(details.name);
-            
-            // Show/hide upload button based on edit permission or ownership
-            if (window.state.documentPermissions.can_edit || window.state.documentPermissions.is_owner) {
-                $(".upload-version-btn").removeClass("d-none");
-            } else {
-                $(".upload-version-btn").addClass("d-none");
-            }
-            
-            // Restore file reference if it was saved
-            if (previousFileReference) {
-                currentFileToUpload = previousFileReference;
-                window.state.versionFileToUpload = previousFileReference;
-            }
-            
-            // Load versions
-            loadVersionHistory(documentId);
-        })
-        .fail(function(xhr) {
-            $("#version-loading").addClass("d-none");
-            $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading document details</p>');
-            const errorMessage = xhr.responseJSON?.error || "Failed to load document details";
-            showNotification(errorMessage, "error");
-        });
-};
+// Version history functionality - now handled by version_history.html modal
 
 function loadVersionHistory(documentId) {
     $.get(`/dataroom/document/${documentId}/versions/`)
@@ -470,7 +485,7 @@ window.hideVersionHistory = function() {
 window.showVersionDescriptionModal = function(file) {
     
     if (!file) {
-        alert("Error: No file selected. Please try again.");
+        showErrorToast("Error: No file selected. Please try again.");
         return;
     }
     
@@ -483,7 +498,7 @@ window.showVersionDescriptionModal = function(file) {
     
     // Check if document ID exists
     if (!window.state.currentDocumentId) {
-        alert("Error: Document ID not found. Please try again.");
+        showErrorToast("Error: Document ID not found. Please try again.");
         return;
     }
     
@@ -574,12 +589,12 @@ window.directUploadVersion = function() {
         errorInfo += `- Upload attempts: ${UPLOAD_ATTEMPTS}\n`;
         errorInfo += `- Errors: ${UPLOAD_ERRORS.length > 0 ? UPLOAD_ERRORS.join(", ") : "none"}`;
         
-        alert("Error: No file selected for upload. Please try again.\n\n" + errorInfo);
+        showErrorToast("Error: No file selected for upload. Please try again.\n\n" + errorInfo);
         return;
     }
     
     if (!window.state.currentDocumentId) {
-        alert("Error: Document ID missing. Please try again.");
+        showErrorToast("Error: Document ID missing. Please try again.");
         return;
     }
     
@@ -665,7 +680,6 @@ window.directUploadVersion = function() {
         }
     });
 };
-
 window.downloadVersion = function(versionId) {
     window.location.href = `/dataroom/version/${versionId}/download/`;
 };

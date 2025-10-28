@@ -1,38 +1,43 @@
+{% load static %}
+
 <!-- Archive Confirmation Modal -->
-<div class="modal fade" id="delete-confirmation-modal" tabindex="-1" aria-labelledby="deleteConfirmationModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteConfirmationModalLabel">Archive Item</h5>
+<div class="modal fade" id="delete-confirmation-modal" tabindex="-1" aria-labelledby="deleteConfirmationModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center gap-3">
+                        <img src="{% static 'assets/images/new-icons/archive-item-icon.svg' %}" alt="Archive">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="deleteConfirmationModalLabel">Archive Item</h5>
+                    </div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
-                <p class="mb-3">Are you sure you want to archive this item? Archived items can be accessed in the Archive section.</p>
-                
-                <div class="alert alert-warning">
-                    <i class="bi bi-exclamation-triangle me-2"></i>
-                    <span id="delete-warning-message">Archiving a folder will archive all files and subfolders inside it.</span>
+            <div class="modal-body" style="padding: 0 24px">
+                <hr class="my-3" style="opacity:.1">
+                <div class="text-l text-secondary-500 my-3">
+                    Please confirm you wish to archive this item. <br>This action will remove the item from the Active view and prevent access to it. You can access and reactivate archived items at any time by selecting the "Archived" tab.
                 </div>
-                
-                <div id="transaction-links-warning" class="alert alert-danger d-none">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                    <strong>Warning:</strong> This document is linked to the following transactions:
-                    <ul id="transaction-list" class="mt-2">
-                        <!-- Transaction items will be added here dynamically -->
-                    </ul>
-                    <p class="mt-2 mb-0">Archiving this document may affect access from linked transactions. Click Archive again to confirm.</p>
+                <div class="d-flex align-items-center p-2 gap-2 mb-3" style="border-radius: 12px; background-color: var(--secondary-25);">
+                    <img src="{% static 'assets/images/new-icons/info-circle.svg' %}" alt="icon">
+                    <div class="text-s font-weight-regular text-secondary-950">Archived items will also be archived within their corresponding transactions.</div>
                 </div>
-                
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle me-2"></i>
-                    Only Owners, Admins, and Editors can archive files and folders.
-                </div>
-                
                 <input type="hidden" id="delete-item-id">
+                <hr class="my-3" style="opacity:.1">
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-warning" onclick="confirmDelete()">Archive</button>
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" onclick="confirmDelete()" class="text-xl form-button d-block w-100 border-0 primary-form-button">
+                            <span style="color: var(--text-light-25);">Archive</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

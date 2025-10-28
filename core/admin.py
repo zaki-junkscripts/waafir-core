@@ -6,6 +6,7 @@ from django.utils.html import format_html
 from .models.custom_user import CustomUser
 from .models.business_profile import BusinessProfile
 from .models.user_business_profile import UserBusinessProfile
+from .models.global_settings import GlobalSettings
 from django.apps import apps
 from django.contrib.admin.sites import AdminSite
 from django.db.models import Sum
@@ -122,20 +123,40 @@ class BusinessProfileAdmin(admin.ModelAdmin):
     inlines = [UserBusinessProfileInline]
     list_per_page = ITEMS_PER_PAGE
     
-    fieldsets = (
-        ('Organization Information', {
-            'fields': ('company_name', 'business_segment', 'user_profile_type', 'owner')
-        }),
-        ('Business Details', {
-            'fields': ('website', 'team_size', 'founded_date')
-        }),
-        ('Location', {
-            'fields': ('address', 'countries_operated')
-        }),
-        ('Timestamps', {
+    def get_fieldsets(self, request, obj=None):
+        """
+        Dynamically show analytics dashboard field only for startups.
+        """
+        base_fieldsets = (
+            ('Organization Information', {
+                'fields': ('company_name', 'business_segment', 'user_profile_type', 'owner')
+            }),
+            ('Business Details', {
+                'fields': ('website', 'team_size', 'founded_date')
+            }),
+            ('Location', {
+                'fields': ('address', 'countries_operated')
+            }),
+            ('Compliance', {
+                'fields': ('requires_kyc',),
+                'description': 'Configure KYC/AML verification requirements for this Organization.'
+            }),
+        )
+        
+        # Only show analytics dashboard field for startups
+        if obj and obj.user_profile_type == BusinessProfile.UserProfileType.STARTUP.value:
+            analytics_fieldset = ('Analytics Dashboard Access', {
+                'fields': ('analytics_dashboard_enabled',),
+                'description': 'Override analytics dashboard access for this Startup.'
+            })
+            base_fieldsets += (analytics_fieldset,)
+        
+        # Add timestamps fieldset
+        timestamps_fieldset = ('Timestamps', {
             'fields': ('created_at', 'updated_at')
-        }),
-    )
+        })
+        
+        return base_fieldsets + (timestamps_fieldset,)
     
     # Enable autocomplete for the owner field
     autocomplete_fields = ['owner']
@@ -469,6 +490,67 @@ class DataroomAdmin(admin.ModelAdmin):
 
 # Register Dataroom with the admin site
 admin.site.register(Dataroom, DataroomAdmin)
+
+# Global Settings Admin
+class GlobalSettingsAdmin(admin.ModelAdmin):
+    """
+    Admin interface for Global Settings.
+    This is a singleton model, so we customize the admin to reflect that.
+    """
+    
+    fieldsets = (
+        ('Compliance Settings', {
+            'fields': ('kyc_required_for_new_users',),
+            'description': 'Configure compliance and regulatory requirements for new users.'
+        }),
+        ('Analytics Dashboard Settings', {
+            'fields': ('analytics_dashboard_enabled',),
+            'description': 'Configure analytics dashboard access for new users.'
+        }),
+        ('System Information', {
+            'fields': ('created_at', 'updated_at'),
+            'classes': ('collapse',),
+        }),
+    )
+    
+    readonly_fields = ('created_at', 'updated_at')
+    
+    def has_add_permission(self, request):
+        """
+        Disable the 'Add' button since only one instance should exist.
+        """
+        # If settings already exist, don't allow adding more
+        return not GlobalSettings.objects.exists()
+    
+    def has_delete_permission(self, request, obj=None):
+        """
+        Prevent deletion of the settings instance.
+        """
+        return False
+    
+    def changelist_view(self, request, extra_context=None):
+        """
+        Redirect to the change view if settings exist, otherwise show the add form.
+        """
+        if GlobalSettings.objects.exists():
+            obj = GlobalSettings.objects.first()
+            return self.change_view(request, str(obj.pk), '', extra_context)
+        return super().changelist_view(request, extra_context)
+    
+    def save_model(self, request, obj, form, change):
+        """
+        Override save to ensure singleton pattern and clear cache.
+        """
+        super().save_model(request, obj, form, change)
+        # Cache is automatically cleared in the model's save method
+    
+    class Media:
+        css = {
+            'all': ('css/admin/global_settings.css',)
+        }
+
+# Register Global Settings
+admin.site.register(GlobalSettings, GlobalSettingsAdmin)
 
 # Also update the app label
 core_app = apps.get_app_config('core')

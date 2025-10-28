@@ -6,7 +6,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib import messages
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.db.models import Q, Count
-from django.http import HttpResponse, Http404
+from django.http import HttpResponse, Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.urls import reverse, resolve
@@ -97,60 +97,198 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
             except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
                 # If there's an error fetching the profile, continue to the view
                 pass
+        
+        # Handle AJAX requests for pagination
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return self.handle_ajax_request(request)
                 
         return super().dispatch(request, *args, **kwargs)
+    
+    def handle_ajax_request(self, request):
+        """Handle AJAX requests for pagination"""
+        from django.http import JsonResponse
+        from django.core.paginator import Paginator
+        from django.db.models import Q
+        
+        user = request.user
+        transactions = Transaction.objects.filter(startup__owner=user)
+        
+        # Get search and filter parameters
+        search_query = request.GET.get('search', '')
+        status_filter = request.GET.get('status', '')
+        transaction_type_filter = request.GET.get('transaction_type', '')
+        page_number = request.GET.get('page', 1)
+        
+        # Filter transactions based on search and status
+        filtered_transactions = transactions.order_by('-created_at')
+        
+        if search_query:
+            filtered_transactions = filtered_transactions.filter(
+                Q(startup__company_name__icontains=search_query) |
+                Q(transaction_type__icontains=search_query) |
+                Q(custom_transaction_type__icontains=search_query) |
+                Q(currency__icontains=search_query)
+            )
+        
+        if status_filter and status_filter != 'all':
+            filtered_transactions = filtered_transactions.filter(status=status_filter)
+            
+        # Filter by transaction type
+        if transaction_type_filter and transaction_type_filter != 'all':
+            if transaction_type_filter == 'others':
+                # For "others", include OTHER type and any custom types
+                filtered_transactions = filtered_transactions.filter(transaction_type='OTHER')
+            elif transaction_type_filter == 'equity':
+                filtered_transactions = filtered_transactions.filter(transaction_type='EQUITY')
+            elif transaction_type_filter == 'convertible-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='CONVERTIBLE_DEBT')
+            elif transaction_type_filter == 'venture-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='VENTURE_DEBT')
+            elif transaction_type_filter == 'senior-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='SENIOR_DEBT')
+        
+        # Paginate the results
+        paginator = Paginator(filtered_transactions, 10)  # 10 items per page
+        page_obj = paginator.get_page(page_number)
+        
+        # Prepare transactions data
+        transactions_data = []
+        for transaction in page_obj:
+            transactions_data.append({
+                'id': transaction.id,
+                'transaction_type': transaction.transaction_type,
+                'custom_transaction_type': transaction.custom_transaction_type,
+                'transaction_type_display': transaction.get_transaction_type_display(),
+                'target_size': float(transaction.target_size) if transaction.target_size else 0,
+                'total_commitment_size': float(transaction.total_commitment_size) if transaction.total_commitment_size else 0,
+                'currency': transaction.currency,
+                'created_at': transaction.created_at.isoformat(),
+                'target_closing_date': transaction.target_closing_date.isoformat() if transaction.target_closing_date else None,
+                'status': transaction.status,
+                'status_display': transaction.get_status_display(),
+            })
+        
+        pagination_data = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
+        
+        return JsonResponse({
+            'transactions': transactions_data,
+            'pagination': pagination_data
+        })
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         
-        # Get user's transactions
+        # Import analytics utilities
+        from core.utils.analytics import get_monthly_transaction_analytics, get_transaction_analytics_summary, format_large_number
+        
+        # Get current summary statistics
+        summary_data = get_transaction_analytics_summary(user)
+        context.update(summary_data)
+        
+        # Calculate total transaction value from all currencies and format it
+        transaction_values_by_currency = summary_data.get('transaction_values_by_currency', {})
+        
+        # For now, we'll show a breakdown instead of a misleading total
+        # This avoids the issue of summing different currencies without conversion
+        if transaction_values_by_currency:
+            # Show the primary currency total (USD first, then others)
+            if 'USD' in transaction_values_by_currency:
+                primary_value = transaction_values_by_currency['USD']
+                primary_currency = 'USD'
+            else:
+                # Get the first available currency
+                primary_currency = list(transaction_values_by_currency.keys())[0]
+                primary_value = transaction_values_by_currency[primary_currency]
+            
+            context['total_transaction_value'] = f"{format_large_number(primary_value)} {primary_currency}"
+            context['has_multiple_currencies'] = len(transaction_values_by_currency) > 1
+            context['transaction_values_by_currency'] = transaction_values_by_currency
+        else:
+            context['total_transaction_value'] = "0"
+            context['has_multiple_currencies'] = False
+        
+        # Get monthly analytics data for charts
+        monthly_analytics = get_monthly_transaction_analytics(user, months=12)
+        context['monthly_analytics'] = monthly_analytics
+        
+        # Add current date for template
+        from django.utils import timezone
+        context['current_date'] = timezone.now().strftime('%b %d, %Y')
+        
+        # Get user's transactions for other context data
         transactions = Transaction.objects.filter(startup__owner=user)
-        
-        # Active transactions count
-        context['active_transactions_count'] = transactions.filter(status='ACTIVE').count()
-        
-        # Total transaction values by currency
-        from django.db.models import Sum
-        from collections import OrderedDict
-        transaction_values_by_currency = {}
-        
-        # Get distinct currencies used in transactions
-        currencies = list(transactions.values_list('currency', flat=True).distinct())
-        
-        # Common major currencies to prioritize in display order if present
-        prioritized_currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'AED']
-        
-        # Sort currencies with prioritized ones first, then alphabetically
-        def get_currency_priority(currency):
-            if currency in prioritized_currencies:
-                return prioritized_currencies.index(currency)
-            return len(prioritized_currencies) + currency  # Alphabetically after prioritized ones
-        
-        currencies.sort(key=get_currency_priority)
-        
-        # Now aggregate the totals in the sorted order
-        for currency in currencies:
-            currency_total = transactions.filter(currency=currency).aggregate(total=Sum('target_size'))['total'] or 0
-            if currency_total > 0:
-                transaction_values_by_currency[currency] = currency_total
-        
-        # Store in ordered dict to preserve display order
-        context['transaction_values_by_currency'] = OrderedDict(
-            [(currency, transaction_values_by_currency[currency]) 
-             for currency in currencies if currency in transaction_values_by_currency]
-        )
-        
-        # Upcoming closings (next 30 days)
-        thirty_days = timezone.now().date() + timedelta(days=30)
-        context['upcoming_closings_count'] = transactions.filter(
-            status='ACTIVE',
-            target_closing_date__lte=thirty_days,
-            target_closing_date__gte=timezone.now().date()
-        ).count()
         
         # Recent transactions
         context['recent_transactions'] = transactions.order_by('-created_at')[:5]
+        
+        # Implement pagination for the main transactions table
+        from django.core.paginator import Paginator
+        from django.db.models import Q
+        
+        # Get search and filter parameters
+        search_query = self.request.GET.get('search', '')
+        status_filter = self.request.GET.get('status', '')
+        transaction_type_filter = self.request.GET.get('transaction_type', '')
+        page_number = self.request.GET.get('page', 1)
+        
+        # Filter transactions based on search and status
+        filtered_transactions = transactions.order_by('-created_at')
+        
+        if search_query:
+            filtered_transactions = filtered_transactions.filter(
+                Q(startup__company_name__icontains=search_query) |
+                Q(transaction_type__icontains=search_query) |
+                Q(custom_transaction_type__icontains=search_query) |
+                Q(currency__icontains=search_query)
+            )
+        
+        if status_filter and status_filter != 'all':
+            filtered_transactions = filtered_transactions.filter(status=status_filter)
+            
+        # Filter by transaction type
+        if transaction_type_filter and transaction_type_filter != 'all':
+            if transaction_type_filter == 'others':
+                # For "others", include OTHER type and any custom types
+                filtered_transactions = filtered_transactions.filter(transaction_type='OTHER')
+            elif transaction_type_filter == 'equity':
+                filtered_transactions = filtered_transactions.filter(transaction_type='EQUITY')
+            elif transaction_type_filter == 'convertible-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='CONVERTIBLE_DEBT')
+            elif transaction_type_filter == 'venture-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='VENTURE_DEBT')
+            elif transaction_type_filter == 'senior-debt':
+                filtered_transactions = filtered_transactions.filter(transaction_type='SENIOR_DEBT')
+        
+        # Paginate the results
+        paginator = Paginator(filtered_transactions, 10)  # 10 items per page
+        page_obj = paginator.get_page(page_number)
+        
+        # For regular page requests, add pagination context
+        context['transactions'] = page_obj
+        context['pagination'] = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
         
         # Transaction types distribution
         type_counts = transactions.values('transaction_type').annotate(count=Count('id'))
@@ -166,6 +304,23 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
                 type_display = dict(Transaction.TRANSACTION_TYPE_CHOICES)[item['transaction_type']]
                 transaction_types[type_display] = item['count']
         context['transaction_types'] = transaction_types
+        
+        # Add transaction choices for the modal
+        context['transaction_type_choices'] = Transaction.TRANSACTION_TYPE_CHOICES
+        context['currency_choices'] = Transaction.CURRENCY_CHOICES
+        
+        # Add search and filter context
+        context['search_query'] = search_query
+        context['status_filter'] = status_filter
+        context['transaction_type_filter'] = transaction_type_filter
+        
+        # Add status options for dropdown
+        context['status_options'] = [
+            {'value': 'all', 'text': 'All Status'},
+            {'value': 'ACTIVE', 'text': 'Active'},
+            {'value': 'ARCHIVED', 'text': 'Archived'},
+            {'value': 'COMPLETED', 'text': 'Completed'},
+        ]
         
         return context
 
@@ -281,13 +436,115 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             context = {
                 'transactions': transactions,
                 'page_title': 'Transactions',
-                'menu_active': 'transactions'
+                'menu_active': 'transactions',
+                'transaction_type_choices': Transaction.TRANSACTION_TYPE_CHOICES,
+                'currency_choices': Transaction.CURRENCY_CHOICES,
             }
 
             return render(request, self.list_template_name, context)
         return super().list(request, *args, **kwargs)
     
     def create(self, request, *args, **kwargs):
+        # Handle AJAX requests from the modal
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            try:
+                # Validate required fields
+                required_fields = ['transaction_type', 'currency', 'target_size', 'target_closing_date']
+                missing_fields = []
+                
+                for field in required_fields:
+                    if not request.POST.get(field):
+                        missing_fields.append(field.replace('_', ' ').title())
+                
+                if missing_fields:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': f'Missing required fields: {", ".join(missing_fields)}'
+                    })
+                
+                # Validate transaction type
+                valid_transaction_types = [choice[0] for choice in Transaction.TRANSACTION_TYPE_CHOICES]
+                if request.POST.get('transaction_type') not in valid_transaction_types:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid transaction type selected'
+                    })
+                
+                # Validate currency
+                valid_currencies = [choice[0] for choice in Transaction.CURRENCY_CHOICES]
+                if request.POST.get('currency') not in valid_currencies:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid currency selected'
+                    })
+                
+                # Validate numeric fields
+                try:
+                    target_size = float(request.POST.get('target_size'))
+                    
+                    if target_size <= 0:
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target size must be greater than zero'
+                        })
+                        
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid numeric value for target size'
+                    })
+                
+                # Validate date
+                from datetime import date
+                try:
+                    target_closing_date = date.fromisoformat(request.POST.get('target_closing_date'))
+                    if target_closing_date < date.today():
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target closing date cannot be in the past'
+                        })
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid date format for target closing date'
+                    })
+                
+                # Get user's active business profile (startup)
+                from ..models import UserBusinessProfile
+                active_profile_id = request.session.get('active_business_profile_id')
+                
+                if not active_profile_id:
+                    return JsonResponse({'success': False, 'error': 'No active business profile found. Please select a startup profile.'})
+                
+                try:
+                    active_business_profile = UserBusinessProfile.objects.select_related(
+                        'business_profile'
+                    ).get(
+                        id=active_profile_id,
+                        user=request.user
+                    )
+                    startup = active_business_profile.business_profile
+                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                    return JsonResponse({'success': False, 'error': 'Invalid business profile. Please select a valid startup profile.'})
+                
+                # Create transaction with form data
+                transaction = Transaction.objects.create(
+                    owner=request.user,
+                    startup=startup,
+                    transaction_type=request.POST.get('transaction_type'),
+                    custom_transaction_type=request.POST.get('custom_transaction_type', ''),
+                    currency=request.POST.get('currency'),
+                    target_size=target_size,
+                    target_closing_date=target_closing_date,
+                    status='ACTIVE'
+                )
+                
+                return JsonResponse({'success': True, 'message': 'Transaction created successfully!'})
+                
+            except Exception as e:
+                return JsonResponse({'success': False, 'error': f'Failed to create transaction: {str(e)}'})
+        
+        # Handle HTML form requests
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             form = TransactionForm(request.POST or None, user=request.user)
             if request.method == 'POST' and form.is_valid():
@@ -299,11 +556,143 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             return render(request, self.template_name, {
                 'form': form,
                 'page_title': 'Create Transaction',
-                'menu_active': 'transactions'
+                'menu_active': 'transactions',
+                'transaction_type_choices': Transaction.TRANSACTION_TYPE_CHOICES,
+                'currency_choices': Transaction.CURRENCY_CHOICES,
             })
         return super().create(request, *args, **kwargs)
     
+    
+    def retrieve(self, request, *args, **kwargs):
+        """Override retrieve to handle AJAX requests for getting transaction data"""
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            try:
+                transaction = self.get_object()
+                
+                # Check if user has permission to view this transaction
+                has_permission = (
+                    transaction.owner == request.user or
+                    can_modify_transaction_attributes(request.user, transaction.startup)
+                )
+                
+                if not has_permission:
+                    return JsonResponse({'success': False, 'error': 'You do not have permission to view this transaction.'}, status=403)
+                
+                # Return transaction data in the format expected by the modal
+                transaction_data = {
+                    'id': transaction.id,
+                    'transaction_type': transaction.transaction_type,
+                    'custom_transaction_type': transaction.custom_transaction_type or '',
+                    'currency': transaction.currency,
+                    'target_size': float(transaction.target_size),
+                    'target_closing_date': transaction.target_closing_date.strftime('%Y-%m-%d'),
+                    'startup': {
+                        'id': transaction.startup.id,
+                        'company_name': transaction.startup.company_name
+                    }
+                }
+                
+                return JsonResponse({'success': True, 'transaction': transaction_data})
+                
+            except Exception as e:
+                return JsonResponse({'success': False, 'error': f'Failed to retrieve transaction: {str(e)}'}, status=500)
+        
+        return super().retrieve(request, *args, **kwargs)
+    
     def update(self, request, *args, **kwargs):
+        """Override update to handle AJAX requests from the modal"""
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            try:
+                transaction = self.get_object()
+                
+                # Check if transaction is completed
+                if transaction.status == 'COMPLETED':
+                    return JsonResponse({'success': False, 'error': 'Cannot edit completed transactions. Completed transactions are locked and cannot be modified.'}, status=403)
+                
+                # Check if user can modify transaction attributes (owner or admin)
+                has_permission = (
+                    transaction.owner == request.user or
+                    can_modify_transaction_attributes(request.user, transaction.startup)
+                )
+                
+                if not has_permission:
+                    return JsonResponse({'success': False, 'error': 'You do not have permission to edit transaction attributes. Only owners and admins can modify transaction details.'}, status=403)
+                
+                # Validate required fields
+                required_fields = ['transaction_type', 'currency', 'target_size', 'target_closing_date']
+                missing_fields = []
+                
+                for field in required_fields:
+                    if not request.POST.get(field):
+                        missing_fields.append(field.replace('_', ' ').title())
+                
+                if missing_fields:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': f'Missing required fields: {", ".join(missing_fields)}'
+                    })
+                
+                # Validate transaction type
+                valid_transaction_types = [choice[0] for choice in Transaction.TRANSACTION_TYPE_CHOICES]
+                if request.POST.get('transaction_type') not in valid_transaction_types:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid transaction type selected'
+                    })
+                
+                # Validate currency
+                valid_currencies = [choice[0] for choice in Transaction.CURRENCY_CHOICES]
+                if request.POST.get('currency') not in valid_currencies:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid currency selected'
+                    })
+                
+                # Validate numeric fields
+                try:
+                    target_size = float(request.POST.get('target_size'))
+                    
+                    if target_size <= 0:
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target size must be greater than zero'
+                        })
+                        
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid numeric value for target size'
+                    })
+                
+                # Validate date
+                from datetime import date
+                try:
+                    target_closing_date = date.fromisoformat(request.POST.get('target_closing_date'))
+                    if target_closing_date < date.today():
+                        return JsonResponse({
+                            'success': False, 
+                            'error': 'Target closing date cannot be in the past'
+                        })
+                except (ValueError, TypeError):
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'Invalid date format for target closing date'
+                    })
+                
+                # Update transaction
+                transaction.transaction_type = request.POST.get('transaction_type')
+                transaction.custom_transaction_type = request.POST.get('custom_transaction_type', '')
+                transaction.currency = request.POST.get('currency')
+                transaction.target_size = target_size
+                transaction.target_closing_date = target_closing_date
+                transaction.save()
+                
+                return JsonResponse({'success': True, 'message': 'Transaction updated successfully!'})
+                
+            except Exception as e:
+                return JsonResponse({'success': False, 'error': f'Failed to update transaction: {str(e)}'}, status=500)
+        
+        # Handle HTML form requests
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             try:
                 transaction = self.get_object()
@@ -418,27 +807,26 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         
         # Check if user can manage transaction documents (owners, admins, editors)
         if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
-            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.error(request, 'You do not have permission to add documents to this transaction.')
-                return redirect('transaction-detail', pk=transaction.pk)
-            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': 'Permission denied'}, status=403)
+            messages.error(request, 'You do not have permission to add documents to this transaction.')
+            return redirect('transaction-detail', pk=transaction.pk)
         
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
-            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.error(request, 'Cannot add documents to completed transactions.')
-                return redirect('transaction-detail', pk=transaction.pk)
-            return Response({'error': 'Cannot add documents to completed transactions'}, status=status.HTTP_403_FORBIDDEN)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': 'Cannot add documents to completed transactions'}, status=403)
+            messages.error(request, 'Cannot add documents to completed transactions.')
+            return redirect('transaction-detail', pk=transaction.pk)
         
         document_ids = request.POST.getlist('document_ids')
         current_folder = request.POST.get('current_folder')
         
-        
         if not document_ids:
-            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                messages.error(request, 'No items selected.')
-                return redirect('transaction-detail', pk=transaction.pk)
-            return Response({'error': 'No items selected'}, status=status.HTTP_400_BAD_REQUEST)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error': 'No items selected'}, status=400)
+            messages.error(request, 'No items selected.')
+            return redirect('transaction-detail', pk=transaction.pk)
         
         # Get documents and folders from general dataroom
         items = Document.objects.filter(
@@ -572,6 +960,22 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     processed_ids.add(item.id)
         
         
+        # Handle AJAX requests
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            if added_count > 0:
+                return JsonResponse({
+                    'success': True,
+                    'message': f'{added_count} item(s) added to transaction successfully.',
+                    'added_count': added_count
+                })
+            else:
+                return JsonResponse({
+                    'success': True,
+                    'message': 'Selected items were already in the transaction.',
+                    'added_count': 0
+                })
+        
+        # Handle regular form submissions
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             if added_count > 0:
                 messages.success(request, f'{added_count} item(s) added to transaction successfully.')
@@ -766,7 +1170,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         
         try:
             transaction_document = TransactionDocument.objects.get(
-                id=doc_id,
+                document_id=doc_id,
                 transaction=transaction
             )
             transaction_document.delete()
@@ -937,11 +1341,11 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         transaction = self.get_object()
         
         # Check if startup owner has completed KYC
-        if not transaction.startup.owner.has_completed_kyc:
-            return Response({
-                'error': 'KYC verification must be completed before inviting investors.',
-                'message': 'You need to complete KYC/AML verification before inviting investors to this transaction.'
-            }, status=400)
+        # if not transaction.startup.owner.has_completed_kyc:
+        #     return Response({
+        #         'error': 'KYC verification must be completed before inviting investors.',
+        #         'message': 'You need to complete KYC/AML verification before inviting investors to this transaction.'
+        #     }, status=400)
         
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
@@ -1104,6 +1508,13 @@ The Waafir Team
     def resend_invitation(self, request, pk=None, access_id=None):
         """Resend invitation email to a pending user"""
         try:
+            # Validate access_id
+            if not access_id or access_id == '0':
+                return Response(
+                    {'success': False, 'error': 'Invalid access ID'}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
             transaction = self.get_object()
             access = transaction.access_permissions.get(id=access_id)
 
@@ -1118,18 +1529,23 @@ The Waafir Team
                 return redirect('transaction-detail', pk=transaction.pk)
 
             if email_sent:
-                return Response({'message': 'Invitation resent successfully'})
+                return Response({'success': True, 'message': 'Invitation resent successfully'})
             else:
-                return Response({'error': 'Failed to resend invitation'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                return Response({'success': False, 'error': 'Failed to resend invitation'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        except (Transaction.DoesNotExist, TransactionAccess.DoesNotExist):
+        except (Transaction.DoesNotExist, TransactionAccess.DoesNotExist) as e:
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
                 messages.error(request, 'Unable to resend invitation. Please try again.')
                 return redirect('transaction-detail', pk=transaction.pk)
 
             return Response(
-                {'error': 'Transaction or access permission not found'}, 
+                {'success': False, 'error': 'Transaction or access permission not found'}, 
                 status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'success': False, 'error': str(e)}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
     @action(detail=True, methods=['post'], url_path='revoke-access/(?P<access_id>[^/.]+)')
@@ -1205,44 +1621,106 @@ The Waafir Team
                 {'error': f'An error occurred: {str(e)}'}, 
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
-
-    @action(detail=True, methods=['get'])
-    def document_version_requests(self, request, pk=None):
-        """View for managing document version requests in a transaction"""
+    
+    @action(detail=True, methods=['get'], url_path='investors')
+    def get_investors(self, request, pk=None):
+        """Get list of investors (accepted and pending) for AJAX pagination"""
         try:
             transaction = self.get_object()
             
-            # Check if user has permission
-            if not (transaction.owner == request.user or 
-                    request.user.user_business_profiles.filter(
-                        business_profile__user_profile_type='STARTUP',
-                        role__in=['owner', 'editor']
-                    ).exists()):
-                messages.error(request, 'You do not have permission to view version requests for this transaction.')
-                return redirect('transaction-detail', pk=transaction.pk)
+            # Get pagination parameters
+            page = int(request.GET.get('page', 1))
+            per_page = int(request.GET.get('per_page', 10))
+            search_query = request.GET.get('search', '').strip()
             
-            # Get all version requests for this transaction
-            version_requests = DocumentVersionRequest.objects.filter(
-                transaction=transaction
-            ).select_related(
-                'document',
-                'requested_by',
-                'approved_by',
-                'rejected_by'
+            # Get all access permissions for this transaction
+            access_queryset = transaction.access_permissions.all().select_related(
+                'investor', 'investor__owner', 'granted_by'
             ).order_by('-created_at')
             
-            context = {
-                'transaction': transaction,
-                'version_requests': version_requests,
-                'can_approve': True,  # Since we already checked permissions
+            # Apply search filter if provided
+            if search_query:
+                from django.db.models import Q
+                access_queryset = access_queryset.filter(
+                    Q(email__icontains=search_query) |
+                    Q(investor__company_name__icontains=search_query) |
+                    Q(investor__owner__first_name__icontains=search_query) |
+                    Q(investor__owner__last_name__icontains=search_query)
+                )
+            
+            # Paginate
+            from django.core.paginator import Paginator
+            paginator = Paginator(access_queryset, per_page)
+            page_obj = paginator.get_page(page)
+            
+            # Format the investor data
+            investors_data = []
+            for access in page_obj:
+                investor_data = {
+                    'access_id': access.id,
+                    'investor_id': access.investor.id if access.investor else None,
+                    'status': 'accepted' if access.invitation_accepted else 'pending',
+                    'email': access.email,
+                    'name': '',
+                    'company_name': '',
+                    'profile_picture': None,
+                    'invited_by': access.granted_by.get_full_name() if access.granted_by else '',
+                    'created_at': access.created_at.isoformat() if access.created_at else '',
+                    'commitment_amount': None,
+                    'can_download': access.can_download,
+                    'can_edit': access.can_edit,
+                    'can_revoke': transaction.owner == request.user
+                }
+                
+                # Get investor details based on status
+                if access.invitation_accepted and access.investor and access.investor.owner:
+                    # Accepted investor
+                    investor_data['name'] = access.investor.owner.get_full_name()
+                    investor_data['company_name'] = access.investor.company_name
+                    if access.investor.owner.profile_picture:
+                        investor_data['profile_picture'] = access.investor.owner.profile_picture.url
+                    
+                    # Get commitment amount if available
+                    from ..models import InvestorCommitment
+                    commitment = InvestorCommitment.objects.filter(
+                        transaction=transaction,
+                        investor=access.investor
+                    ).first()
+                    if commitment:
+                        investor_data['commitment_amount'] = float(commitment.amount)
+                else:
+                    # Pending invitation
+                    investor_data['name'] = access.investor.company_name if access.investor else 'Pending Registration'
+                    investor_data['company_name'] = access.investor.company_name if access.investor else 'Pending Registration'
+                
+                investors_data.append(investor_data)
+            
+            # Build pagination info
+            pagination_info = {
+                'current_page': page_obj.number,
+                'total_pages': paginator.num_pages,
+                'has_previous': page_obj.has_previous(),
+                'has_next': page_obj.has_next(),
+                'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+                'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+                'start_index': page_obj.start_index(),
+                'end_index': page_obj.end_index(),
+                'total_items': paginator.count,
+                'page_range': list(paginator.page_range)
             }
             
-            return render(request, 'transactions/document_version_requests.html', context)
+            return Response({
+                'investors': investors_data,
+                'pagination': pagination_info
+            })
             
         except Exception as e:
-            logger.exception(f"Error viewing document version requests: {str(e)}")
-            messages.error(request, f'An error occurred: {str(e)}')
-            return redirect('transaction-detail', pk=transaction.pk)
+            logger.exception(f"Error getting investors: {str(e)}")
+            return Response(
+                {'error': str(e)}, 
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
 
     @action(detail=True, methods=['get'], url_path='document-versions/(?P<doc_id>[^/.]+)')
     def get_document_versions(self, request, pk=None, doc_id=None):
@@ -1733,6 +2211,196 @@ The Waafir Team
             logger.exception(f"Error getting folder child count: {str(e)}")
             return Response({'error': 'Internal server error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+    @action(detail=True, methods=['get'], url_path='commitments')
+    def get_commitments(self, request, pk=None):
+        """
+        Get investor commitments for a transaction with pagination and search.
+        """
+        try:
+            transaction = self.get_object()
+            
+            # Check if user has permission to view commitments
+            if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+                return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            # Get search query
+            search_query = request.GET.get('search', '').strip()
+            
+            # Get all commitments for this transaction
+            from ..models import InvestorCommitment
+            commitments = InvestorCommitment.objects.filter(
+                transaction=transaction
+            ).select_related('investor', 'investor__owner').order_by('-commitment_date', '-created_at')
+            
+            # Apply search filter if provided
+            if search_query:
+                commitments = commitments.filter(
+                    Q(investor__owner__first_name__icontains=search_query) |
+                    Q(investor__owner__last_name__icontains=search_query) |
+                    Q(investor__owner__email__icontains=search_query) |
+                    Q(investor__company_name__icontains=search_query) |
+                    Q(notes__icontains=search_query)
+                )
+            
+            # Paginate results
+            page_number = request.GET.get('page', 1)
+            paginator = Paginator(commitments, 10)  # 10 items per page
+            
+            try:
+                page_obj = paginator.page(page_number)
+            except PageNotAnInteger:
+                page_obj = paginator.page(1)
+            except EmptyPage:
+                page_obj = paginator.page(paginator.num_pages)
+            
+            # Prepare commitment data
+            commitments_data = []
+            for commitment in page_obj:
+                # Get profile picture URL
+                profile_picture_url = None
+                if commitment.investor.owner.profile_picture:
+                    try:
+                        profile_picture_url = commitment.investor.owner.profile_picture.url
+                    except Exception:
+                        profile_picture_url = None
+                
+                commitments_data.append({
+                    'id': str(commitment.id),
+                    'name': commitment.investor.owner.get_full_name(),
+                    'email': commitment.investor.owner.email,
+                    'profile_picture': profile_picture_url,
+                    'amount': float(commitment.amount),
+                    'currency': transaction.currency,
+                    'date': commitment.commitment_date.isoformat() if commitment.commitment_date else None,
+                    'description': commitment.notes or ''
+                })
+            
+            # Prepare pagination data
+            pagination_data = {
+                'current_page': page_obj.number,
+                'total_pages': paginator.num_pages,
+                'has_previous': page_obj.has_previous(),
+                'has_next': page_obj.has_next(),
+                'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+                'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+                'start_index': page_obj.start_index(),
+                'end_index': page_obj.end_index(),
+                'total_items': paginator.count,
+                'page_range': list(paginator.page_range),
+            }
+            
+            return Response({
+                'success': True,
+                'commitments': commitments_data,
+                'pagination': pagination_data
+            })
+            
+        except Exception as e:
+            logger.exception(f"Error loading commitments: {str(e)}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    @action(detail=True, methods=['get'], url_path='version-requests')
+    def get_version_requests(self, request, pk=None):
+        """
+        Get document version requests for a transaction with pagination and search.
+        """
+        try:
+            transaction = self.get_object()
+            
+            # Check if user has permission to view version requests
+            if not (transaction.owner == request.user or can_manage_transaction_documents(request.user, transaction.startup)):
+                return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+            
+            # Get search query
+            search_query = request.GET.get('search', '').strip()
+            
+            # Get all version requests for this transaction
+            from ..models.document_version_request import DocumentVersionRequest
+            version_requests = DocumentVersionRequest.objects.filter(
+                transaction=transaction
+            ).select_related(
+                'document', 
+                'requested_by', 
+                'approved_by', 
+                'rejected_by'
+            ).order_by('-created_at')
+            
+            # Apply search filter if provided
+            if search_query:
+                version_requests = version_requests.filter(
+                    Q(document__document_name__icontains=search_query) |
+                    Q(requested_by__first_name__icontains=search_query) |
+                    Q(requested_by__last_name__icontains=search_query) |
+                    Q(requested_by__email__icontains=search_query) |
+                    Q(request_reason__icontains=search_query) |
+                    Q(additional_notes__icontains=search_query)
+                )
+            
+            # Paginate results
+            page_number = request.GET.get('page', 1)
+            paginator = Paginator(version_requests, 10)  # 10 items per page
+            
+            try:
+                page_obj = paginator.page(page_number)
+            except PageNotAnInteger:
+                page_obj = paginator.page(1)
+            except EmptyPage:
+                page_obj = paginator.page(paginator.num_pages)
+            
+            # Prepare version request data
+            version_requests_data = []
+            for version_request in page_obj:
+                # Get profile picture URL
+                profile_picture_url = None
+                if version_request.requested_by.profile_picture:
+                    try:
+                        profile_picture_url = version_request.requested_by.profile_picture.url
+                    except Exception:
+                        profile_picture_url = None
+                
+                version_requests_data.append({
+                    'id': str(version_request.id),
+                    'document_id': str(version_request.document.id),
+                    'document_name': version_request.document.document_name,
+                    'document_icon': version_request.document.icon_class,
+                    'current_version': version_request.document.current_version,
+                    'requester_name': version_request.requested_by.get_full_name(),
+                    'requester_email': version_request.requested_by.email,
+                    'profile_picture': profile_picture_url,
+                    'created_at': version_request.created_at.isoformat(),
+                    'status': version_request.status,
+                    'status_display': version_request.get_status_display(),
+                    'request_reason': version_request.request_reason,
+                    'additional_notes': version_request.additional_notes or '',
+                    'rejection_reason': version_request.rejection_reason or ''
+                })
+            
+            # Prepare pagination data
+            pagination_data = {
+                'current_page': page_obj.number,
+                'total_pages': paginator.num_pages,
+                'has_previous': page_obj.has_previous(),
+                'has_next': page_obj.has_next(),
+                'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+                'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+                'start_index': page_obj.start_index(),
+                'end_index': page_obj.end_index(),
+                'total_items': paginator.count,
+                'page_range': list(paginator.page_range),
+            }
+            
+            return Response({
+                'success': True,
+                'version_requests': version_requests_data,
+                'pagination': pagination_data,
+                'transaction_status': transaction.status,
+                'is_completed': transaction.status == 'COMPLETED'
+            })
+            
+        except Exception as e:
+            logger.exception(f"Error loading version requests: {str(e)}")
+            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
     @action(detail=True, methods=['get'], url_path='permissions/folder')
     def get_folder_permissions(self, request, pk=None):
         """
@@ -2022,6 +2690,8 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
             raise Http404(f"No Transaction found matching the ID '{pk}'")
 
     def dispatch(self, request, *args, **kwargs):
+        from django.http import Http404
+        
         try:
             # First, check if user is authenticated - if not, let LoginRequiredMixin handle it
             if not request.user.is_authenticated:
@@ -2075,7 +2745,6 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     transaction = self.get_queryset().get(pk=pk)
                 except (Transaction.DoesNotExist, ValueError):
                     # If transaction doesn't exist or ID is invalid, raise 404
-                    from django.http import Http404
                     raise Http404(f"No Transaction found matching the ID '{pk}'")
                     
             return super().dispatch(request, *args, **kwargs)
@@ -2098,17 +2767,14 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         context = super().get_context_data(**kwargs)
         transaction = self.object
         
+        # Check if KYC is required for the startup business profile
+        kyc_required = transaction.startup.requires_kyc
+        context['kyc_required'] = kyc_required
+        
         # Check KYC completion status for startup owner
         has_completed_kyc = transaction.startup.owner.has_completed_kyc
         context['has_completed_kyc'] = has_completed_kyc
         
-        # Get count of pending document version requests
-        from ..models import DocumentVersionRequest
-        pending_version_requests_count = DocumentVersionRequest.objects.filter(
-            transaction=transaction,
-            status='PENDING'
-        ).count()
-        context['pending_version_requests_count'] = pending_version_requests_count
         
         # Calculate progress percentage
         if transaction.target_size and transaction.target_size > 0:
@@ -2272,18 +2938,18 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 # Get folders first
                 folders = base_query.filter(is_folder=True).order_by('document_name')
                 
-                # Get available documents (not already in transaction)
+                # Get available documents (not already in transaction) with version info
                 available_documents = base_query.filter(
                     is_folder=False,
                     archived=False
                 ).exclude(
                     id__in=existing_document_ids
-                ).order_by('document_name')
+                ).select_related('latest_version').order_by('document_name')
                 
-                # Get all documents in the folder (including those already in transaction)
+                # Get all documents in the folder (including those already in transaction) with version info
                 all_folder_documents = base_query.filter(
                     is_folder=False
-                ).order_by('document_name')
+                ).select_related('latest_version').order_by('document_name')
                 
                 context.update({
                     'folders': folders,
@@ -2292,13 +2958,27 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     'existing_document_ids': existing_document_ids,
                 })
                 
-                # Get all folders for the upload form dropdown
-                all_folders = Document.objects.filter(
-                    dataroom=transaction.startup.dataroom,
+                # Get only folders that are already part of this transaction
+                transaction_folder_ids = set(
+                    doc.document.id for doc in transaction_docs 
+                    if doc.document.is_folder
+                )
+                
+                # Filter to only show transaction-specific folders
+                transaction_folders = Document.objects.filter(
+                    id__in=transaction_folder_ids,
                     is_folder=True
                 ).order_by('document_name')
                 
-                context['all_folders'] = all_folders
+                # Convert to list of tuples [value, label] for select-input component
+                # Only include folders if there are any in the transaction
+                all_folders_options = [
+                    (folder.id, folder.document_name) 
+                    for folder in transaction_folders
+                ]
+                
+                context['all_folders'] = transaction_folders
+                context['all_folders_options'] = all_folders_options
             
         except Exception as e:
             logger.error(f"Error processing documents for transaction {transaction.id}: {str(e)}", exc_info=True)
@@ -2314,6 +2994,116 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         
         # Add this after context is built and transaction is available
         context['has_accepted_investor'] = transaction.access_permissions.filter(invitation_accepted=True).exists()
+        
+        # Add investor data for the investor management tab
+        accepted_investors = []
+        pending_investors = []
+        
+        for access in transaction.access_permissions.all():
+            if access.invitation_accepted:
+                # For accepted investors, get the user data
+                if access.investor and access.investor.owner:
+                    accepted_investors.append({
+                        'access': access,
+                        'user': access.investor.owner,
+                        'investor': access.investor,
+                        'commitment_amount': getattr(access, 'commitment_amount', 0),
+                        'can_download': access.can_download,
+                        'can_edit': access.can_edit,
+                        'invited_by': access.granted_by,
+                        'created_at': access.created_at
+                    })
+            else:
+                # For pending invitations
+                pending_investors.append({
+                    'access': access,
+                    'email': access.email,
+                    'company_name': access.investor.company_name if access.investor else 'Pending Registration',
+                    'owner_name': access.investor.owner.get_full_name() if access.investor and access.investor.owner else 'Pending Registration',
+                    'phone': access.investor.owner.phone_number if access.investor and access.investor.owner else None,
+                    'invited_by': access.granted_by,
+                    'created_at': access.created_at
+                })
+        
+        context['accepted_investors'] = accepted_investors
+        context['pending_investors'] = pending_investors
+        context['investors'] = accepted_investors  # For backward compatibility
+        
+        # Add investor pagination data (for initial page load only)
+        # AJAX pagination will use the API endpoint
+        all_investors = accepted_investors + pending_investors
+        investor_paginator = Paginator(all_investors, 10)  # 10 items per page
+        investor_page_obj = investor_paginator.page(1)  # Always show first page on initial load
+        
+        context['investor_pagination'] = {
+            'current_page': investor_page_obj.number,
+            'total_pages': investor_paginator.num_pages,
+            'has_previous': investor_page_obj.has_previous(),
+            'has_next': investor_page_obj.has_next(),
+            'previous_page_number': investor_page_obj.previous_page_number() if investor_page_obj.has_previous() else None,
+            'next_page_number': investor_page_obj.next_page_number() if investor_page_obj.has_next() else None,
+            'start_index': investor_page_obj.start_index(),
+            'end_index': investor_page_obj.end_index(),
+            'total_items': investor_paginator.count,
+            'page_range': list(investor_paginator.page_range),
+        }
+        
+        # Add commitments data (for initial page load only)
+        # AJAX pagination will use the API endpoint
+        from ..models import InvestorCommitment
+        commitments = InvestorCommitment.objects.filter(
+            transaction=transaction
+        ).select_related('investor', 'investor__owner').order_by('-commitment_date', '-created_at')
+        
+        # Paginate commitments
+        paginator = Paginator(commitments, 10)  # 10 items per page
+        page_obj = paginator.page(1)  # Always show first page on initial load
+        
+        context['commitments'] = page_obj
+        context['pagination'] = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
+        context['search_query'] = ''  # Empty for initial load
+        
+        # Add version requests data (for initial page load only)
+        # AJAX pagination will use the API endpoint
+        from ..models.document_version_request import DocumentVersionRequest
+        version_requests = DocumentVersionRequest.objects.filter(
+            transaction=transaction
+        ).select_related(
+            'document', 
+            'requested_by', 
+            'approved_by', 
+            'rejected_by'
+        ).order_by('-created_at')
+        
+        # Paginate version requests
+        version_requests_paginator = Paginator(version_requests, 10)  # 10 items per page
+        version_requests_page_obj = version_requests_paginator.page(1)  # Always show first page on initial load
+        
+        context['version_requests'] = version_requests_page_obj
+        context['version_requests_pagination'] = {
+            'current_page': version_requests_page_obj.number,
+            'total_pages': version_requests_paginator.num_pages,
+            'has_previous': version_requests_page_obj.has_previous(),
+            'has_next': version_requests_page_obj.has_next(),
+            'previous_page_number': version_requests_page_obj.previous_page_number() if version_requests_page_obj.has_previous() else None,
+            'next_page_number': version_requests_page_obj.next_page_number() if version_requests_page_obj.has_next() else None,
+            'start_index': version_requests_page_obj.start_index(),
+            'end_index': version_requests_page_obj.end_index(),
+            'total_items': version_requests_paginator.count,
+            'page_range': list(version_requests_paginator.page_range),
+        }
+        context['version_requests_search_query'] = ''  # Empty for initial load
         
         return context
 
@@ -2421,7 +3211,8 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         if user_business_profile and user_business_profile.business_profile.is_investor():
             return Transaction.objects.filter(
                 access_permissions__investor=user_business_profile.business_profile,
-                access_permissions__invitation_accepted=True
+                access_permissions__invitation_accepted=True,
+                id__isnull=False  # Ensure transaction has a valid ID
             ).distinct()
         return Transaction.objects.none()
     
@@ -2716,7 +3507,7 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 transaction = self.get_object()
             except Exception as e:
                 logger.error(f"Error getting transaction: {str(e)}")
-                return redirect('home')
+                return redirect('dashboard')
             
             # Check if user has access to the transaction as an investor
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
@@ -2882,18 +3673,23 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         from django.template.loader import render_to_string
         from django.conf import settings
         from django.urls import reverse
+        from django.http import JsonResponse
         
         logger = logging.getLogger(__name__)
         
         try:
             transaction = self.get_object()
+            is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
             
             # Get user's business profile
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             
             # Check if user has access to the transaction
             if not user_business_profile or not user_business_profile.business_profile:
-                messages.error(request, 'You need a business profile to make commitments.')
+                error_msg = 'You need a business profile to make commitments.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=403)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             transaction_access = TransactionAccess.objects.filter(
@@ -2903,18 +3699,28 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             ).first()
             
             if not transaction_access:
-                messages.error(request, 'You do not have access to this transaction.')
+                error_msg = 'You do not have access to this transaction.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=403)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Check if transaction is completed
             if transaction.status == 'COMPLETED':
-                messages.error(request, 'Cannot make commitments to completed transactions.')
+                error_msg = 'Cannot make commitments to completed transactions.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
-            # Check if user's profile is complete
-            if not request.user.has_completed_kyc:
-                messages.error(request, 'You must complete your KYC verification before making a commitment.')
-                return redirect('investor-transaction-detail', pk=transaction.pk)
+            #---- removed KYC restriction on commitment ----
+            # Check if user's profile is complete 
+            # if not request.user.has_completed_kyc:
+            #     error_msg = 'You must complete your KYC verification before making a commitment.'
+            #     if is_ajax:
+            #         return JsonResponse({'success': False, 'error': error_msg}, status=403)
+            #     messages.error(request, error_msg)
+            #     return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Get form data
             amount = request.POST.get('amount')
@@ -2922,17 +3728,26 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             notes = request.POST.get('notes', '')
             
             if not amount or not date:
-                messages.error(request, 'Amount and date are required.')
+                error_msg = 'Amount and date are required.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Validate amount
             try:
                 amount = Decimal(amount)
                 if amount <= 0:
-                    messages.error(request, 'Commitment amount must be greater than zero.')
+                    error_msg = 'Commitment amount must be greater than zero.'
+                    if is_ajax:
+                        return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                    messages.error(request, error_msg)
                     return redirect('investor-transaction-detail', pk=transaction.pk)
             except (ValueError, InvalidOperation, TypeError):
-                messages.error(request, 'Invalid commitment amount.')
+                error_msg = 'Invalid commitment amount.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Validate date
@@ -2940,7 +3755,10 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 from datetime import datetime
                 commitment_date = datetime.strptime(date, '%Y-%m-%d').date()
             except ValueError:
-                messages.error(request, 'Invalid date format. Please use YYYY-MM-DD.')
+                error_msg = 'Invalid date format. Please use YYYY-MM-DD.'
+                if is_ajax:
+                    return JsonResponse({'success': False, 'error': error_msg}, status=400)
+                messages.error(request, error_msg)
                 return redirect('investor-transaction-detail', pk=transaction.pk)
             
             # Create the commitment
@@ -2981,14 +3799,18 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 logger.error(f"Error sending commitment notification email: {str(e)}")
                 # Continue even if email fails
             
-            messages.success(
-                request, 
+            success_message = (
                 f'Your commitment of {transaction.currency} {amount:,.2f} has been successfully submitted.'
             )
+            if is_ajax:
+                return JsonResponse({'success': True, 'message': success_message}, status=201)
+            messages.success(request, success_message)
             return redirect('investor-transaction-detail', pk=transaction.pk)
             
         except Exception as e:
             logger.exception(f"Error adding commitment: {str(e)}")
+            if request.headers.get('x-requested-with') == 'XMLHttpRequest':
+                return JsonResponse({'success': False, 'error': f'An error occurred: {str(e)}'}, status=500)
             messages.error(request, f'An error occurred: {str(e)}')
             return redirect('investor-transaction-detail', pk=transaction.pk)
 
@@ -3093,9 +3915,167 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             return redirect('investor-transaction-detail', pk=transaction.pk)
 
 class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
-    """Dashboard view for investor's transactions"""
+    """Dashboard view for investor's transactions with search, pagination, and filtering"""
     template_name = 'transactions/investor/dashboard.html'
     login_url = 'login'
+    
+    def dispatch(self, request, *args, **kwargs):
+        # Handle AJAX requests for pagination and search
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return self.handle_ajax_request(request)
+        return super().dispatch(request, *args, **kwargs)
+    
+    def handle_ajax_request(self, request):
+        """Handle AJAX requests for pagination and search"""
+        from django.http import JsonResponse
+        from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+        from django.db.models import Q
+        import logging
+        
+        logger = logging.getLogger(__name__)
+        
+        try:
+            user = request.user
+            
+            # Check if user is authenticated
+            if not user.is_authenticated:
+                return JsonResponse({'error': 'User not authenticated'}, status=401)
+            
+            # Check if user has an investor profile
+            user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+            if not user_business_profile or not user_business_profile.business_profile.is_investor():
+                return JsonResponse({'error': 'User is not an investor'}, status=403)
+            
+            investor_profile = user_business_profile.business_profile
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - user profile check: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'User profile error: {str(e)}'}, status=500)
+        
+        try:
+            # Get search and filter parameters
+            search_query = request.GET.get('search', '')
+            status_filter = request.GET.get('status', 'all')
+            page_number = request.GET.get('page', 1)
+            
+            # Base queryset - all transactions the investor has access to
+            # Filter out transactions without valid IDs to prevent URL generation errors
+            transactions = Transaction.objects.filter(
+                access_permissions__investor=investor_profile,
+                id__isnull=False  # Ensure transaction has a valid ID
+            ).distinct().order_by('-created_at')
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - initial query: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'Database query error: {str(e)}'}, status=500)
+        
+        # Apply filters
+        if status_filter == 'active':
+            # Active transactions (accepted invitations with ACTIVE status)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True,
+                status='ACTIVE'
+            ).distinct()
+        elif status_filter == 'pending':
+            # Pending invitations (not yet accepted)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=False
+            ).distinct()
+        elif status_filter == 'completed':
+            # Completed transactions (accepted invitations with COMPLETED status)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True,
+                status='COMPLETED'
+            ).distinct()
+        else:
+            # 'all' shows only accepted invitations (both active and completed)
+            # Excludes pending invitations
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True
+            ).distinct()
+        
+        # Always exclude archived transactions for investors
+        transactions = transactions.exclude(status='ARCHIVED')
+        
+        try:
+            # Apply search filter
+            if search_query:
+                transactions = transactions.filter(
+                    Q(startup__company_name__icontains=search_query) |
+                    Q(transaction_type__icontains=search_query) |
+                    Q(custom_transaction_type__icontains=search_query) |
+                    Q(currency__icontains=search_query) |
+                    Q(startup__business_segment__icontains=search_query)
+                )
+            
+            # Paginate the results
+            paginator = Paginator(transactions, 10)  # 10 items per page
+            try:
+                page_obj = paginator.page(page_number)
+            except PageNotAnInteger:
+                page_obj = paginator.page(1)
+            except EmptyPage:
+                page_obj = paginator.page(paginator.num_pages)
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - filtering/pagination: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'Filtering/pagination error: {str(e)}'}, status=500)
+        
+        try:
+            # Prepare transactions data
+            transactions_data = []
+            for transaction in page_obj:
+                # Get the access permission for this transaction
+                access = transaction.access_permissions.filter(
+                    investor=investor_profile
+                ).first()
+                
+                # Determine if this is a pending invitation
+                is_pending = access and not access.invitation_accepted
+                
+                transactions_data.append({
+                    'id': transaction.id,
+                    'company_name': transaction.startup.company_name,
+                    'industry': transaction.startup.business_segment or 'Technology',
+                    'transaction_type': transaction.transaction_type,
+                    'custom_transaction_type': transaction.custom_transaction_type,
+                    'transaction_type_display': transaction.get_transaction_type_display(),
+                    'target_size': float(transaction.target_size) if transaction.target_size else 0,
+                    'currency': transaction.currency,
+                    'created_at': transaction.created_at.isoformat(),
+                    'target_closing_date': transaction.target_closing_date.isoformat() if transaction.target_closing_date else None,
+                    'status': transaction.status,
+                    'status_display': transaction.get_status_display(),
+                    'is_pending': is_pending,
+                    'invited_by': access.granted_by.get_full_name() if access and access.granted_by else None,
+                    'access_id': access.id if access else None,
+                })
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - data preparation: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'Data preparation error: {str(e)}'}, status=500)
+        
+        try:
+            pagination_data = {
+                'current_page': page_obj.number,
+                'total_pages': paginator.num_pages,
+                'has_previous': page_obj.has_previous(),
+                'has_next': page_obj.has_next(),
+                'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+                'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+                'start_index': page_obj.start_index(),
+                'end_index': page_obj.end_index(),
+                'total_items': paginator.count,
+                'page_range': list(paginator.page_range),
+            }
+            
+            return JsonResponse({
+                'transactions': transactions_data,
+                'pagination': pagination_data
+            })
+        except Exception as e:
+            logger.error(f"Error in handle_ajax_request - final response: {str(e)}", exc_info=True)
+            return JsonResponse({'error': f'Response error: {str(e)}'}, status=500)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -3110,22 +4090,98 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
         context['is_investor'] = True
         investor_profile = user_business_profile.business_profile
         
-        # Get active transactions
-        active_transactions = Transaction.objects.filter(
+        # Get search and filter parameters
+        search_query = self.request.GET.get('search', '')
+        status_filter = self.request.GET.get('status', 'all')
+        page_number = self.request.GET.get('page', 1)
+        
+        # Base queryset - all transactions the investor has access to
+        # Filter out transactions without valid IDs to prevent URL generation errors
+        transactions = Transaction.objects.filter(
             access_permissions__investor=investor_profile,
-            access_permissions__invitation_accepted=True,
-            status='ACTIVE'
-        ).distinct()
+            id__isnull=False  # Ensure transaction has a valid ID
+        ).distinct().order_by('-created_at')
         
-        # Get pending invitations
-        pending_invitations = TransactionAccess.objects.filter(
-            email=user.email,
-            invitation_accepted=False
-        ).select_related('transaction', 'transaction__startup')
+        # Apply filters
+        if status_filter == 'active':
+            # Active transactions (accepted invitations with ACTIVE status)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True,
+                status='ACTIVE'
+            ).distinct()
+        elif status_filter == 'pending':
+            # Pending invitations (not yet accepted)
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=False
+            ).distinct()
+        elif status_filter == 'completed':
+            # Completed transactions
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True,
+                status='COMPLETED'
+            ).distinct()
+        else:
+            # 'all' shows only accepted invitations (both active and completed)
+            # Excludes pending invitations
+            transactions = transactions.filter(
+                access_permissions__investor=investor_profile,
+                access_permissions__invitation_accepted=True
+            ).distinct()
         
-        # Add to context
-        context['active_transactions'] = active_transactions
-        context['pending_invitations'] = pending_invitations
+        # Always exclude archived transactions for investors
+        transactions = transactions.exclude(status='ARCHIVED')
+        
+        # Apply search filter
+        if search_query:
+            from django.db.models import Q
+            transactions = transactions.filter(
+                Q(startup__company_name__icontains=search_query) |
+                Q(transaction_type__icontains=search_query) |
+                Q(custom_transaction_type__icontains=search_query) |
+                Q(currency__icontains=search_query) |
+                Q(startup__industry__icontains=search_query)
+            )
+        
+        # Paginate the results
+        from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+        paginator = Paginator(transactions, 10)  # 10 items per page
+        try:
+            page_obj = paginator.page(page_number)
+        except PageNotAnInteger:
+            page_obj = paginator.page(1)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
+        
+        # Add pagination context
+        context['transactions'] = page_obj
+        context['pagination'] = {
+            'current_page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
+            'previous_page_number': page_obj.previous_page_number() if page_obj.has_previous() else None,
+            'next_page_number': page_obj.next_page_number() if page_obj.has_next() else None,
+            'start_index': page_obj.start_index(),
+            'end_index': page_obj.end_index(),
+            'total_items': paginator.count,
+            'page_range': list(paginator.page_range),
+        }
+        
+        # Add search and filter context
+        context['search_query'] = search_query
+        context['status_filter'] = status_filter
+        
+        # Add status options for dropdown
+        context['status_options'] = [
+            {'value': 'all', 'text': 'All Transactions'},
+            {'value': 'active', 'text': 'Active Transactions'},
+            {'value': 'pending', 'text': 'Pending Invitations'},
+            {'value': 'completed', 'text': 'Completed Transactions'},
+        ]
+        
         context['page_title'] = 'Transaction Dashboard'
         context['menu_active'] = 'investor_transactions'
         

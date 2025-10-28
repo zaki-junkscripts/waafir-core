@@ -1,363 +1,644 @@
-{% extends 'base.html' %}
+{% extends 'base_material.html' %}
 {% load static %}
-
-{% block title %}Transaction Dashboard | Waafir{% endblock %}
+{% load humanize %}
+{% load custom_filters %}
+{% block title %}Transactions - WAAFIR{% endblock %}
 
 {% block extra_head %}
-<style>
-    .modern-card {
-        border: none;
-        border-radius: 20px;
-        box-shadow: 0 8px 30px rgba(0,0,0,0.08);
-        transition: all 0.3s ease;
-        background: #ffffff;
-    }
-    
-    .modern-card:hover {
-        box-shadow: 0 15px 40px rgba(0,0,0,0.12);
-        transform: translateY(-2px);
-    }
-    
-    .table-modern {
-        border-collapse: separate;
-        border-spacing: 0;
-    }
-    
-    .table-modern th {
-        background: #f8f9ff;
-        font-weight: 600;
-        color: #4a5568;
-        padding: 1rem 1.25rem;
-        border: none;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-    
-    .table-modern td {
-        padding: 1.25rem;
-        border: none;
-        border-bottom: 1px solid #f1f5f9;
-        vertical-align: middle;
-    }
-    
-    .table-modern tbody tr:hover {
-        background-color: #f8fafc;
-    }
-    
-    .company-info {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-    }
-    
-    .company-avatar {
-        width: 48px;
-        height: 48px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: white;
-        font-weight: 600;
-    }
-    
-    .company-name {
-        font-weight: 600;
-        color: #1a202c;
-        text-decoration: none;
-    }
-    
-    .company-name:hover {
-        color: #667eea;
-    }
-    
-    .status-badge-modern {
-        padding: 0.5rem 1rem;
-        border-radius: 25px;
-        font-size: 0.875rem;
-        font-weight: 500;
-        border: none;
-        text-transform: capitalize;
-    }
-    
-    .status-active {
-        background: linear-gradient(135deg, #48bb78, #38a169);
-        color: white;
-    }
-    
-    .status-pending {
-        background: linear-gradient(135deg, #ed8936, #dd6b20);
-        color: white;
-    }
-    
-    .btn-modern {
-        border-radius: 12px;
-        padding: 0.65rem 1.25rem;
-        font-weight: 500;
-        transition: all 0.3s ease;
-        border: none;
-    }
-    
-    .btn-primary-modern {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-    }
-    
-    .btn-primary-modern:hover {
-        background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
-        transform: translateY(-1px);
-        box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
-    }
-    
-    .btn-outline-modern {
-        background: transparent;
-        border: 2px solid #e2e8f0;
-        color: #4a5568;
-    }
-    
-    .btn-outline-modern:hover {
-        background: #f7fafc;
-        border-color: #cbd5e0;
-    }
-    
-    .empty-state-modern {
-        text-align: center;
-        padding: 4rem 2rem;
-    }
-    
-    .empty-state-icon {
-        width: 120px;
-        height: 120px;
-        margin: 0 auto 2rem;
-        opacity: 0.8;
-    }
-    
-    .page-header {
-        margin-bottom: 2.5rem;
-    }
-    
-    .page-subtitle {
-        color: #718096;
-    }
-    
-    .section-title {
-        font-weight: 600;
-        color: #2d3748;
-        margin-bottom: 1.5rem;
-    }
-    
-    .warning-card {
-        background: linear-gradient(135deg, #fed7d7 0%, #feb2b2 100%);
-        border: none;
-        border-radius: 16px;
-        color: #742a2a;
-    }
-    
-    .currency-amount {
-        font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
-        font-weight: 600;
-        color: #2d3748;
-    }
-</style>
+<!-- Transaction Landing Page Styles -->
+<link rel="stylesheet" href="{% static 'css/transactions-landing.css' %}">
 {% endblock %}
 
 {% block content %}
-<div class="container-xl">
-    <!-- Enhanced Header -->
-    <div class="page-header">
-        <div class="d-flex justify-content-between align-items-center">
-            <div>
-                <h3 class="page-title">Transaction Dashboard</h3>
-                <p class="page-subtitle">Manage your investment opportunities and track transaction progress</p>
+<div class="dashboard-page-content">
+    <!-- Page Header Section -->
+    <div class="page-header-section">
+        <div class="page-header-content">
+            <div class="page-title-section">
+                <h1 class="headline-l page-title">Transactions Dashboard</h1>
+                <p class="page-description">Manage your investment opportunities and track transaction progress</p>
             </div>
         </div>
     </div>
-    
-    <!-- Active Transactions -->
-    <div class="row">
-        <div class="col-12">
-            <div class="card modern-card">
-                <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="section-title mb-0">
-                            <i class="bi bi-graph-up me-2 text-success"></i>Active Transactions
-                        </h5>
-                        <div class="d-flex gap-2">
-                            <a href="{% url 'investor-transaction-list' %}" class="btn btn-outline-modern btn-sm">
-                                <i class="bi bi-list me-1"></i> View All
-                            </a>
-                        </div>
-                    </div>
+
+    <!-- Transaction Filters Section -->
+    <div class="transactions-section">
+        <div class="section-header">
+            <div class="section-title">
+                <div class="section-title-icon">
+                    <img src="{% static 'assets/images/new-icons/wallet-arrow-down.svg' %}" alt="transactions" class="stats-icon">
                 </div>
-                <div class="card-body pt-2">
-                    {% if active_transactions %}
-                    <div class="table-responsive">
-                        <table class="table table-modern">
-                            <thead>
-                                <tr>
-                                    <th>Company</th>
-                                    <th>Transaction Type</th>
-                                    <th>Target Size</th>
-                                    <th>Closing Date</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for transaction in active_transactions %}
-                                <tr>
-                                    <td>
-                                        <div class="company-info">
-                                            <div class="company-avatar">
-                                                {{ transaction.startup.company_name|first|upper }}
-                                            </div>
-                                            <div>
-                                                <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="company-name">
-                                                    {{ transaction.startup.company_name }}
-                                                </a>
-                                                <div class="text-muted small">{{ transaction.startup.industry|default:"Technology" }}</div>
-                                            </div>
+                <h3 class="section-title-text">All Transactions</h3>
+            </div>
+            <div class="section-controls">
+                <!-- Search Input -->
+                {% include 'components/form/input-icon.html' with id="transactionSearchInput" name="search" placeholder="Search transactions..." input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+            </div>
+        </div>
+
+        <div class="transactions-content">
+            <!-- Transaction Status Filters -->
+            <div class="transaction-type-filters">
+                {% for option in status_options %}
+                <button class="filter-btn {% if status_filter == option.value %}active{% endif %}" 
+                        data-type="{{ option.value }}"
+                        onclick="filterTransactions('{{ option.value }}')">
+                    {{ option.text }}
+                </button>
+                {% endfor %}
+            </div>
+            
+            <!-- Loading Spinner -->
+            <div id="transactionsLoadingSpinner" class="loading-spinner-container" style="display: none; min-height: 200px;">
+                {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center' %}
+            </div>
+            
+            <!-- Transactions Table -->
+            <div class="transactions-table-container" id="transactionsTableContainer" style="{% if not transactions %}display: none;{% endif %}">
+                <div class="transactions-table-wrapper">
+                    <table class="transactions-table" id="transactionsTable">
+                        <thead>
+                            <tr class="table-header-row">
+                                <th class="table-header">Company</th>
+                                <th class="table-header">Transaction Type</th>
+                                <th class="table-header">Target Amount</th>
+                                <th class="table-header">Creation Date</th>
+                                <th class="table-header">Closing Date</th>
+                                <th class="table-header">Status</th>
+                                <th class="table-header">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactionsTableBody">
+                            {% for transaction in transactions %}
+                            <tr class="table-row">
+                                <td class="table-cell">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="user-avatar d-flex p-2 flex-column align-items-start" style="gap: 10px; border-radius: 8px; background: var(--primary-25, #C1E9DF)">
+                                            <img src="{% static 'assets/images/new-icons/fluent_building-filled-primary.svg' %}" alt="Organizations Icon" style="width: 20px; height: 20px;">
                                         </div>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
-                                            {% if transaction.transaction_type == 'OTHER' %}
+                                        <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                                <div class="user-name company-name" style="color: var(--text-950); {% if not transaction.access_permissions.all.0.invitation_accepted %}cursor: not-allowed; opacity: 0.6;{% else %}cursor: pointer;{% endif %}" onclick="handleCompanyNameClick({{ transaction.id }}, {{ transaction.access_permissions.all.0.invitation_accepted|yesno:"true,false" }})">
+                                                    {{ transaction.startup.company_name }}
+                                                </div>
+                                                <div class="user-email" style="color: var(--text-500);">Startup</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="table-cell">
+                                    <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
+                                            {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
                                                 {{ transaction.custom_transaction_type }}
-                                            {% else %}
+                                            {% elif transaction.transaction_type %}
                                                 {{ transaction.get_transaction_type_display }}
+                                            {% else %}
+                                                Unknown Type
                                             {% endif %}
                                         </span>
-                                    </td>
-                                    <td>
-                                        <span class="currency-amount">{{ transaction.currency }} {{ transaction.target_size|floatformat:0 }}</span>
-                                    </td>
-                                    <td>
-                                        <div class="d-flex flex-column">
-                                            <span class="fw-medium">{{ transaction.target_closing_date|date:"M d, Y" }}</span>
-                                            <small class="text-muted">{{ transaction.target_closing_date|timeuntil }} remaining</small>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <span class="status-badge-modern status-active">{{ transaction.get_status_display }}</span>
-                                    </td>
-                                    <td>
-                                        <div class="d-flex gap-2">
-                                            <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="btn btn-primary-modern btn-sm">
-                                                <i class="bi bi-eye me-1"></i> View
-                                            </a>
-                                        </div>
-                                    </td>              
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <div class="empty-state-modern">
-                        <img src="{% static 'assets/images/illustrations/empty-folder.svg' %}" alt="No active transactions" class="empty-state-icon">
-                        <h4 class="mb-2">No Active Transactions</h4>
-                        <p class="text-muted mb-4">Start exploring investment opportunities by accepting transaction invitations</p>
-                    </div>
-                    {% endif %}
+                                </td>
+                                <td class="table-cell">
+                                    <span class="amount-text">
+                                        <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{% if transaction.target_size %}{{ transaction.target_size|floatformat:2|intcomma }}{% else %}0.00{% endif %}</p>
+                                    </span>
+                                </td>
+                                <td class="table-cell date-text">{{ transaction.created_at|date:"M d, Y" }}</td>
+                                <td class="table-cell date-text">{{ transaction.target_closing_date|date:"M d, Y" }}</td>
+                                <td class="table-cell">
+                                    {% if transaction.access_permissions.all.0.invitation_accepted %}
+                                        <span class="status-badge status-{{ transaction.status|lower|default:'unknown' }}">
+                                            {% if transaction.status %}
+                                                {{ transaction.get_status_display }}
+                                            {% else %}
+                                                Unknown Status
+                                            {% endif %}
+                                        </span>
+                                        {% else %}
+                                        <span class="status-badge status-pending">Pending Invitation</span>
+                                    {% endif %}
+                                </td>
+                                <td class="table-cell actions-cell">
+                                    <div class="action-buttons">
+                                        {% if transaction.access_permissions.all.0.invitation_accepted %}
+                                            <button type="button" class="action-btn view-btn" onclick="{% if transaction.id %}window.location.href='{% url 'investor-transaction-detail' pk=transaction.id %}';{% else %}showErrorToast('Transaction ID not available');{% endif %}">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                        {% else %}
+                                            <form action="{% if transaction.id %}{% url 'investor-transaction-accept' pk=transaction.id %}{% else %}#{% endif %}" method="post" class="d-inline" onsubmit="{% if not transaction.id %}showErrorToast('Transaction ID not available'); return false;{% endif %}">
+                                                {% csrf_token %}
+                                                <button type="submit" class="action-btn accept-btn">
+                                                    <i class="bi bi-check-circle"></i>
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Pagination Component -->
+                {% if pagination %}
+                {% include 'components/pagination.html' with pagination=pagination pagination_id='transactionsPagination' load_function='loadTransactions' %}
+                {% endif %}
+            </div>
+            
+            <!-- Pagination Container for AJAX (reuses the same container) -->
+            <div id="transactionsPaginationAjax" style="display: none;"></div>
+            
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState" style="{% if transactions %}display: none;{% else %}display: flex;{% endif %}">
+                <div class="empty-icon">
+                    <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No transactions" class="empty-illustration" width="280" height="200">
+                </div>
+                <div class="empty-state-content">
+                    <h4 class="empty-state-title">No transactions found</h4>
+                    <p class="empty-state-subtitle">Start exploring investment opportunities by accepting transaction invitations</p>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Pending Invitations -->
-    <div class="row mb-5">
-        <div class="col-12">
-            <div class="card modern-card">
-                <div class="card-header bg-transparent border-0 pt-4 pb-2">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <h5 class="section-title mb-0">
-                            <i class="bi bi-envelope-heart me-2 text-primary"></i>Pending Invitations
-                        </h5>
-                        {% if pending_invitations %}
-                        <span class="badge bg-warning rounded-pill px-3 py-2">{{ pending_invitations|length }} pending</span>
-                        {% endif %}
-                    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Static URLs for pagination icons
+const STATIC_URLS = {
+    arrowLeft: "{% static 'assets/images/new-icons/arrow-left.svg' %}",
+    arrowRight: "{% static 'assets/images/new-icons/arrow-right.svg' %}"
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize search and filter functionality
+    initializeTransactionSearch();
+    initializeTransactionFilters();
+    
+    // Check if we have transactions on initial load
+    const tableBody = document.getElementById('transactionsTableBody');
+    const emptyState = document.getElementById('emptyState');
+    const tableContainer = document.getElementById('transactionsTableContainer');
+    
+    // Always check if we should show empty state on initial load
+    const hasTransactions = tableBody && tableBody.children.length > 0;
+    
+    // Show empty state by default, will be updated by AJAX call
+    if (tableContainer) {
+        tableContainer.style.display = 'none';
+    }
+        if (emptyState) {
+            emptyState.style.display = 'flex';
+            updateEmptyStateMessage();
+        }
+    
+    // Load transactions on page load to ensure consistency with selected filter
+    loadTransactions(1);
+    
+    // Fallback: if no response after 3 seconds, ensure empty state is shown
+    setTimeout(() => {
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        const tableBody = document.getElementById('transactionsTableBody');
+        
+        if (tableBody && tableBody.children.length === 0) {
+            if (tableContainer) {
+                tableContainer.style.display = 'none';
+            }
+            if (emptyState) {
+                emptyState.style.display = 'flex';
+            }
+        }
+    }, 3000);
+});
+
+function initializeTransactionSearch() {
+    const searchInput = document.getElementById('transactionSearchInput');
+    if (searchInput) {
+        let searchTimeout;
+        
+        searchInput.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                loadTransactions();
+            }, 500); // Debounce search by 500ms
+        });
+    }
+}
+
+function initializeTransactionFilters() {
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    filterButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            // Remove active class from all buttons
+            filterButtons.forEach(btn => btn.classList.remove('active'));
+            // Add active class to clicked button
+            this.classList.add('active');
+            
+            // Load transactions with new filter
+            loadTransactions();
+        });
+    });
+}
+
+function filterTransactions(status) {
+    // Update active filter button
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    filterButtons.forEach(btn => {
+        btn.classList.remove('active');
+        if (btn.dataset.type === status) {
+            btn.classList.add('active');
+        }
+    });
+    
+    // Load transactions
+    loadTransactions();
+}
+
+function loadTransactions(page = 1) {
+    const searchInput = document.getElementById('transactionSearchInput');
+    const activeFilter = document.querySelector('.filter-btn.active');
+    
+    const searchQuery = searchInput ? searchInput.value.trim() : '';
+    const statusFilter = activeFilter ? activeFilter.dataset.type : 'all';
+    
+    // Show loading spinner
+    showLoadingSpinner();
+    
+    // Build URL with parameters
+    const params = new URLSearchParams({
+        search: searchQuery,
+        status: statusFilter,
+        page: page
+    });
+    
+    // Make AJAX request
+    fetch(`/investor/transactions/?${params.toString()}`, {
+        method: 'GET',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => {
+        if (!response.ok) {
+            if (response.status === 401) {
+                // User not authenticated - redirect to login
+                window.location.href = '/login/';
+                return;
+            }
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        hideLoadingSpinner();
+        if (data.error) {
+            showErrorMessage(data.error);
+            return;
+        }
+        updateTransactionsTable(data);
+        updatePagination(data.pagination);
+        
+        // Ensure empty state is shown if no transactions after AJAX call
+        setTimeout(() => {
+            const tableBody = document.getElementById('transactionsTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const tableContainer = document.getElementById('transactionsTableContainer');
+            
+            if (tableBody && tableBody.children.length === 0) {
+                if (tableContainer) {
+                    tableContainer.style.display = 'none';
+                }
+                if (emptyState) {
+                    emptyState.style.display = 'flex';
+                    updateEmptyStateMessage();
+                }
+            }
+        }, 100);
+    })
+    .catch(error => {
+        hideLoadingSpinner();
+        console.error('Error loading transactions:', error);
+        console.error('Error details:', error.message);
+        showErrorMessage(`Failed to load transactions: ${error.message}`);
+        
+        // Show empty state on error
+        const tableContainer = document.getElementById('transactionsTableContainer');
+        const emptyState = document.getElementById('emptyState');
+        
+        if (tableContainer) {
+            tableContainer.style.display = 'none';
+        }
+        if (emptyState) {
+            emptyState.style.display = 'flex';
+            updateEmptyStateMessage();
+        }
+    });
+}
+
+function updateTransactionsTable(data) {
+    const tableBody = document.getElementById('transactionsTableBody');
+    const emptyState = document.getElementById('emptyState');
+    const tableContainer = document.getElementById('transactionsTableContainer');
+    
+    
+    if (!tableBody) {
+        return;
+    }
+    
+    const hasTransactions = data.transactions && data.transactions.length > 0;
+    
+    if (hasTransactions) {
+        // Clear existing rows
+        tableBody.innerHTML = '';
+        
+        // Add new rows
+        data.transactions.forEach(transaction => {
+            const row = createTransactionRow(transaction);
+            tableBody.appendChild(row);
+        });
+        
+        // Show table, hide empty state
+        if (tableContainer) {
+            tableContainer.style.display = 'block';
+        }
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+    } else {
+        // Clear any existing rows
+        tableBody.innerHTML = '';
+        
+        // Show empty state, hide table
+        if (tableContainer) {
+            tableContainer.style.display = 'none';
+        }
+        if (emptyState) {
+            emptyState.style.display = 'flex';
+            updateEmptyStateMessage();
+        }
+    }
+}
+
+function createTransactionRow(transaction) {
+    const row = document.createElement('tr');
+    row.className = 'table-row';
+    
+    // Format dates
+    const createdDate = new Date(transaction.created_at).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+    });
+    
+    const closingDate = transaction.target_closing_date ? 
+        new Date(transaction.target_closing_date).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+        }) : 'N/A';
+    
+    // Determine status and action
+    let statusBadge, actionButton;
+    
+    if (transaction.is_pending) {
+        statusBadge = `<span class="status-badge status-pending">Pending Invitation</span>`;
+        actionButton = `
+            <form action="/investor/transactions/${transaction.id}/accept-invitation/" method="post" class="d-inline">
+                <input type="hidden" name="csrfmiddlewaretoken" value="${getCSRFToken()}">
+                <button type="submit" class="action-btn accept-btn">
+                    <i class="bi bi-check-circle"></i>
+                </button>
+            </form>
+        `;
+    } else {
+        const statusClass = transaction.status === 'ACTIVE' ? 'status-active' : 
+                           transaction.status === 'COMPLETED' ? 'status-completed' : 'status-active';
+        statusBadge = `<span class="status-badge status-${transaction.status.toLowerCase()}">${transaction.status_display}</span>`;
+        actionButton = `
+            <a href="/investor/transactions/${transaction.id}/" class="action-btn view-btn">
+                <i class="bi bi-eye"></i>
+            </a>
+        `;
+    }
+    
+    row.innerHTML = `
+        <td class="table-cell">
+            <div class="d-flex align-items-center gap-2">
+                <div class="user-avatar d-flex p-2 flex-column align-items-start" style="gap: 10px; border-radius: 8px; background: var(--primary-25, #C1E9DF)">
+                    <img src="/static/assets/images/new-icons/fluent_building-filled-primary.svg" alt="Organizations Icon" style="width: 20px; height: 20px;">
                 </div>
-                <div class="card-body pt-2">
-                    {% if pending_invitations %}
-                    <div class="table-responsive">
-                        <table class="table table-modern">
-                            <thead>
-                                <tr>
-                                    <th>Company</th>
-                                    <th>Transaction Type</th>
-                                    <th>Target Size</th>
-                                    <th>Closing Date</th>
-                                    <th>Invited By</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for invitation in pending_invitations %}
-                                <tr>
-                                    <td>
-                                        <div class="company-info">
-                                            <div class="company-avatar">
-                                                {{ invitation.transaction.startup.company_name|first|upper }}
-                                            </div>
-                                            <div>
-                                                <a href="{% url 'investor-transaction-detail' pk=invitation.transaction.id %}" class="company-name">
-                                                    {{ invitation.transaction.startup.company_name }}
-                                                </a>
-                                                <div class="text-muted small">{{ invitation.transaction.startup.industry|default:"Technology" }}</div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <span class="badge bg-light text-dark border rounded-pill px-3 py-2">
-                                            {% if invitation.transaction.transaction_type == 'OTHER' %}
-                                                {{ invitation.transaction.custom_transaction_type }}
-                                            {% else %}
-                                                {{ invitation.transaction.get_transaction_type_display }}
-                                            {% endif %}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span class="currency-amount">{{ invitation.transaction.currency }} {{ invitation.transaction.target_size|floatformat:0 }}</span>
-                                    </td>
-                                    <td>
-                                        <div class="d-flex flex-column">
-                                            <span class="fw-medium">{{ invitation.transaction.target_closing_date|date:"M d, Y" }}</span>
-                                            <small class="text-muted">{{ invitation.transaction.target_closing_date|timeuntil }} remaining</small>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="d-flex align-items-center">
-                                            <div class="rounded-circle bg-primary d-flex align-items-center justify-content-center me-2" style="width: 32px; height: 32px;">
-                                                <span class="text-white small fw-bold">{{ invitation.granted_by.get_full_name|first|upper }}</span>
-                                            </div>
-                                            <span class="fw-medium">{{ invitation.granted_by.get_full_name }}</span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <form action="{% url 'investor-transaction-accept' pk=invitation.transaction.id %}" method="post" class="d-inline">
-                                            {% csrf_token %}
-                                            <button type="submit" class="btn btn-primary-modern btn-sm">
-                                                <i class="bi bi-check-circle me-1"></i> Accept
-                                            </button>
-                                        </form>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <div class="empty-state-modern">
-                        <img src="{% static 'assets/images/illustrations/empty-inbox.svg' %}" alt="No pending invitations" class="empty-state-icon">
-                        <h4 class="mb-2">No Pending Invitations</h4>
-                        <p class="text-muted mb-4">You're all caught up! New transaction invitations will appear here when they arrive.</p>
-                    </div>
-                    {% endif %}
+                <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                        <div class="user-name company-name" style="color: var(--text-950); ${transaction.is_pending ? 'cursor: not-allowed; opacity: 0.6;' : 'cursor: pointer;'}" onclick="handleCompanyNameClick(${transaction.id}, ${!transaction.is_pending})">
+                            ${transaction.company_name}
+                        </div>
+                    <div class="user-email" style="color: var(--text-500);">Startup</div>
                 </div>
             </div>
-        </div>
-    </div>
-</div>
+        </td>
+        <td class="table-cell">
+            <a href="/investor/transactions/${transaction.id}/" class="type-badge-link">
+                <span class="type-badge type-${transaction.transaction_type.toLowerCase().replace(/_/g, '-')}">${transaction.transaction_type_display}
+                </span>
+            </a>
+        </td>
+        <td class="table-cell">
+            <span class="amount-text">
+                <p><sup class="currency-superscript">${transaction.currency}</sup>${transaction.target_size.toLocaleString()}</p>
+            </span>
+        </td>
+        <td class="table-cell date-text">${createdDate}</td>
+        <td class="table-cell date-text">${closingDate}</td>
+        <td class="table-cell">
+            ${statusBadge}
+                                    </td>
+        <td class="table-cell actions-cell">
+            <div class="action-buttons">
+                ${actionButton}
+            </div>
+        </td>
+    `;
+    
+    return row;
+}
+
+function updatePagination(pagination) {
+    const paginationContainer = document.getElementById('transactionsPagination');
+    const ajaxPaginationContainer = document.getElementById('transactionsPaginationAjax');
+    if (!pagination || !paginationContainer) return;
+    
+    // Always show pagination if there are results (even for single page)
+    if (pagination.total_pages > 0) {
+        // Generate pagination HTML using the same structure as the component
+        let paginationHTML = `
+            <div class="table-pagination" id="transactionsPagination">
+                <div class="pagination-info">
+                    <span>Show ${pagination.start_index || 1}-${pagination.end_index || 1} of ${pagination.total_items || 0} entries</span>
+                </div>
+                <div class="pagination-controls">
+        `;
+        
+        // Previous button
+        if (pagination.has_previous) {
+            paginationHTML += `
+                <a href="#" class="pagination-btn" onclick="loadTransactions(${pagination.previous_page_number}); return false;">
+                    <img src="${STATIC_URLS.arrowLeft}" alt="previous">
+                </a>
+            `;
+        } else {
+            paginationHTML += `
+                <button class="pagination-btn" disabled>
+                    <img src="${STATIC_URLS.arrowLeft}" alt="previous">
+                </button>
+            `;
+        }
+        
+        // Page numbers
+        paginationHTML += '<span class="pagination-numbers">';
+        pagination.page_range.forEach(pageNum => {
+            const isActive = pageNum === pagination.current_page;
+            if (isActive) {
+                paginationHTML += `<button class="pagination-number active">${pageNum}</button>`;
+            } else {
+                paginationHTML += `<a href="#" class="pagination-number" onclick="loadTransactions(${pageNum}); return false;">${pageNum}</a>`;
+            }
+        });
+        paginationHTML += '</span>';
+        
+        // Next button
+        if (pagination.has_next) {
+            paginationHTML += `
+                <a href="#" class="pagination-btn" onclick="loadTransactions(${pagination.next_page_number}); return false;">
+                    <img src="${STATIC_URLS.arrowRight}" alt="next">
+                </a>
+            `;
+        } else {
+            paginationHTML += `
+                <button class="pagination-btn" disabled>
+                    <img src="${STATIC_URLS.arrowRight}" alt="next">
+                </button>
+            `;
+        }
+        
+        paginationHTML += `
+                </div>
+            </div>
+        `;
+        
+        paginationContainer.innerHTML = paginationHTML;
+        paginationContainer.style.display = 'block';
+        
+        // Hide the AJAX container
+        if (ajaxPaginationContainer) {
+            ajaxPaginationContainer.style.display = 'none';
+        }
+    } else {
+        paginationContainer.style.display = 'none';
+        if (ajaxPaginationContainer) {
+            ajaxPaginationContainer.style.display = 'none';
+        }
+    }
+}
+
+function showLoadingSpinner() {
+    const spinner = document.getElementById('transactionsLoadingSpinner');
+    const tableContainer = document.getElementById('transactionsTableContainer');
+    const emptyState = document.getElementById('emptyState');
+    
+    if (spinner) {
+        spinner.style.display = 'block';
+    }
+    if (tableContainer) {
+        tableContainer.style.display = 'none';
+    }
+    if (emptyState) {
+        emptyState.style.display = 'none';
+    }
+}
+
+function hideLoadingSpinner() {
+    const spinner = document.getElementById('transactionsLoadingSpinner');
+    if (spinner) {
+        spinner.style.display = 'none';
+    }
+}
+
+function showErrorMessage(message) {
+    // You can implement a toast notification or alert here
+    console.error(message);
+    showErrorToast(message); // Simple fallback
+}
+
+function getCSRFToken() {
+    // Get CSRF token from cookies or meta tag
+    const token = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (token) {
+        return token.value;
+    }
+    
+    // Fallback: get from cookies
+    const cookies = document.cookie.split(';');
+    for (let cookie of cookies) {
+        const [name, value] = cookie.trim().split('=');
+        if (name === 'csrftoken') {
+            return value;
+        }
+    }
+    
+    return '';
+}
+
+function handleCompanyNameClick(transactionId, invitationAccepted) {
+    if (!invitationAccepted) {
+        showErrorToast('Please accept the invitation first to view transaction details');
+        return;
+    }
+    
+    if (!transactionId) {
+        showErrorToast('Transaction ID not available');
+        return;
+    }
+    
+    window.location.href = `/investor/transactions/${transactionId}/`;
+}
+
+function testEmptyState() {
+    const tableContainer = document.getElementById('transactionsTableContainer');
+    const emptyState = document.getElementById('emptyState');
+    
+    if (tableContainer) {
+        tableContainer.style.display = 'none';
+    }
+    
+        if (emptyState) {
+            emptyState.style.display = 'flex';
+            updateEmptyStateMessage();
+        }
+}
+
+function updateEmptyStateMessage() {
+    const activeFilter = document.querySelector('.filter-btn.active');
+    const searchInput = document.getElementById('transactionSearchInput');
+    const emptyStateTitle = document.querySelector('.empty-state-title');
+    const emptyStateSubtitle = document.querySelector('.empty-state-subtitle');
+    
+    if (!emptyStateTitle || !emptyStateSubtitle) return;
+    
+    const searchQuery = searchInput ? searchInput.value.trim() : '';
+    const statusFilter = activeFilter ? activeFilter.dataset.type : 'all';
+    
+    if (searchQuery) {
+        emptyStateTitle.textContent = 'No transactions found';
+        emptyStateSubtitle.textContent = `No transactions match your search for "${searchQuery}". Try different keywords.`;
+    } else if (statusFilter && statusFilter !== 'all') {
+        const filterText = activeFilter ? activeFilter.textContent : statusFilter;
+        emptyStateTitle.textContent = 'No transactions found';
+        emptyStateSubtitle.textContent = `No ${filterText.toLowerCase()} transactions found. Try a different filter.`;
+    } else {
+        emptyStateTitle.textContent = 'No transactions found';
+        emptyStateSubtitle.textContent = 'Start exploring investment opportunities by accepting transaction invitations';
+    }
+}
+</script>
 {% endblock %} 

@@ -1,80 +1,181 @@
-{% extends 'base.html' %}
+{% extends 'base_material.html' %}
 {% load static %}
 
 {% block title %}{{ page_title }} | Waafir{% endblock %}
 
 {% block extra_head %}
 <style>
-    .chart-container {
-        position: relative;
-        height: 250px;
-        width: 100%;
+    .filter-btn {
+        padding: 8px 16px;
+        border-radius: 50px;
+        background: var(--text-light-400);
+        color: var(--text-500);
+        border: none;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size, 14px);
+        font-weight: var(--text-s-font-weight);
+        line-height: 1.2;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        white-space: nowrap;
+        margin-right: 5px;
+        margin-bottom: 8px;
     }
-    .chart-placeholder {
-        display: flex;
-        height: 100%;
-        justify-content: center;
-        align-items: center;
-        background-color: #f8f9fa;
-        border-radius: 4px;
+
+    .filter-btn:hover {
+        background: var(--text-light-975, #f9fafb);
+        border-color: var(--text-light-900, #d1d5db);
+        color: var(--text-700, #374151);
     }
-    .chart-loading {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        color: #6c757d;
+
+    .filter-btn.active {
+        background: var(--primary-850);
+        border-color: var(--primary-850);
+        color: var(--text-light-25);
     }
-    .chart-loading i {
-        font-size: 2rem;
-        margin-bottom: 0.5rem;
+
+    .filter-btn.active:hover {
+        background: var(--primary-800);
+        border-color: var(--primary-800);
+    }
+
+    .performance-section {
+        transition: opacity 0.3s ease;
+    }
+    /* Make all Plotly graphs use full available width */
+    .plotly-graph-div, .js-plotly-plot, .plot-container {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+    .demographic-chart-container > div {
+        width: 100% !important;
+        max-width: 100% !important;
     }
     .demographic-chart-container {
         width: 100%;
         height: auto;
         overflow-x: auto;
+        border: 1px solid var(--text-light-950);
+        border-radius: 12px;
+        padding: 16px;
         margin-bottom: 0.5rem;
     }
     .nav-tabs .nav-link {
-        color: #495057;
-        border: 1px solid transparent;
+        background: var(--text-light-400);
+        color: var(--text-500);
+        border: none;
+        border-radius: 50px;
+        padding: 8px 16px;
+        font-family: var(--font-family-primary);
+        font-size: var(--text-s-font-size);
+        font-weight: var(--text-s-font-weight);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+    .nav-tabs .nav-item { margin-right: 12px; margin-bottom: 12px; }
+    .nav-tabs .nav-item:last-child { margin-right: 0; }
+    .nav-tabs .nav-link:hover {
+        background: var(--text-light-975, #f9fafb);
+        border-color: var(--text-light-900, #d1d5db);
+        color: var(--text-700, #374151);
     }
     .nav-tabs .nav-link.active {
-        color: #007bff;
-        background-color: #fff;
-        border-color: #dee2e6 #dee2e6 #fff;
-    }
-    .plotly-graph-div {
-        width: 100% !important;
-        height: 800px !important;
-    }
-    
-    /* Optimize card spacing */
-    .card-body {
-        padding: 1rem;
-    }
-    
-    .card-header {
-        padding: 0.75rem 1rem;
-    }
-    
-    /* Reduce spacing between chart elements */
-    .alert {
-        margin-bottom: 0.75rem;
-    }
-    
-    /* Optimize tab spacing */
-    .nav-tabs {
-        margin-bottom: 0.75rem;
+        background: var(--primary-850);
+        border-color: var(--primary-850);
+        color: var(--text-light-25);
     }
 </style>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const pills = document.querySelectorAll('.filter-btn');
+        const sections = {
+            pricing_trends: document.getElementById('pricing-trends-section'),
+            loan_status: document.getElementById('loan-status-section'),
+            vintage_curves: document.getElementById('vintage-curves-section'),
+            risk_analysis: document.getElementById('risk-analysis-section'),
+            borrower_demographics: document.getElementById('borrower-demographics-section'),
+            pricing_comparison: document.getElementById('pricing-comparison-section'),
+            default_rate_analysis: document.getElementById('default-rate-analysis-section'),
+            secured_vs_unsecured: document.getElementById('secured-vs-unsecured-section'),
+            collateral_analysis: document.getElementById('collateral-analysis-section'),
+            ltv_analysis: document.getElementById('ltv-analysis-section'),
+        };
+
+        function setActivePill(type) {
+            pills.forEach(btn => btn.classList.toggle('active', btn.dataset.type === type));
+        }
+
+        function showSection(type) {
+            Object.entries(sections).forEach(([key, el]) => {
+                if (!el) return;
+                if (type === 'all') {
+                    el.classList.remove('d-none');
+                } else {
+                    if (key === type) {
+                        el.classList.remove('d-none');
+                        // Ensure Plotly recalculates sizes when container becomes visible
+                        requestAnimationFrame(() => {
+                            const plots = el.querySelectorAll('.js-plotly-plot');
+                            if (window.Plotly && plots.length) {
+                                plots.forEach(p => window.Plotly.Plots.resize(p));
+                            }
+                        });
+                    } else {
+                        el.classList.add('d-none');
+                    }
+                }
+            });
+        }
+
+        function updateUrl(type) {
+            const url = new URL(window.location.href);
+            if (type === 'all') {
+                url.searchParams.delete('section_filter');
+            } else {
+                url.searchParams.set('section_filter', type);
+            }
+            window.history.replaceState({}, '', url.toString());
+        }
+
+        function applySelection(type, update = true) {
+            setActivePill(type);
+            showSection(type);
+            if (update) updateUrl(type);
+        }
+
+        // Initial selection: from URL ?section_filter=..., else 'pricing_trends'
+        const url = new URL(window.location.href);
+        const initial = url.searchParams.get('section_filter') || 'pricing_trends';
+        applySelection(initial, false);
+
+        // Bind events
+        pills.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const type = btn.dataset.type;
+                applySelection(type, true);
+            });
+        });
+
+        // Resize charts on initial load for visible section
+        const initialEl = sections[initial];
+        if (initialEl && window.Plotly) {
+            requestAnimationFrame(() => {
+                const plots = initialEl.querySelectorAll('.js-plotly-plot');
+                plots.forEach(p => window.Plotly.Plots.resize(p));
+            });
+        }
+    });
+    </script>
 <!-- Plotly.js for demographic charts -->
 <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-    <!-- Page header -->
-    <div class="row mb-3">
+<div class="page-content" style="padding: 24px 24px 0 32px">
+     <!-- Page header -->
+    {% comment %} <div class="row mb-3">
         <div class="col">
             <div class="d-flex justify-content-between">
                 <div>
@@ -88,74 +189,90 @@
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- Company Overview -->
-    <div class="row mb-3">
+    </div> {% endcomment %}
+    <div class="row">
         <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Company Overview</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-3">
-                            <div class="text-center">
-                                <div style="width: 100px; height: 100px; background-color: #f5f5f5; border-radius: 50%; display: flex; justify-content: center; align-items: center; margin: 0 auto;">
-                                    <span style="font-size: 2.5rem; color: #6c757d;">{{ startup.company_name|first }}</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-md-9">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <p><strong>Company Name:</strong> {{ startup.company_name }}</p>
-                                    <p><strong>Business Stage:</strong> {{ startup.get_business_segment_display }}</p>
-                                    <p><strong>Founded:</strong> {{ startup.founded_date|date:"M d, Y" }}</p>
-                                </div>
-                                <div class="col-md-6">
-                                    <p><strong>Team Size:</strong> {{ startup.team_size }}</p>
-                                    <p><strong>Countries Operated:</strong> {{ startup.countries_operated }}</p>
-                                    <p><strong>Website:</strong> <a href="{{ startup.website }}" target="_blank">{{ startup.website }}</a></p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+            <div class="d-flex align-items-center justify-content-between">
+                <div class="pb-4">
+                    <div class="mb-1 headline-l font-weight-bold">Analytics</div>
+                    <div class="text-l font-weight-regular text-secondary-500">Monitor user activity across your data room to ensure compliance.</div>
                 </div>
             </div>
         </div>
     </div>
+    <!-- Performance Section Pills -->
+    <div class="d-flex align-items-center gap-2 flex-wrap mb-4">
+        <button class="filter-btn" data-type="pricing_trends">Pricing Trends</button>
+        <button class="filter-btn" data-type="borrower_demographics">Borrower Demographics</button>
+        <button class="filter-btn" data-type="loan_status">Loan Status Evolution</button>
+        <button class="filter-btn" data-type="vintage_curves">Vintage Curves</button>
+        <button class="filter-btn" data-type="pricing_comparison">Pricing Comparison</button>
+        <button class="filter-btn" data-type="risk_analysis">Risk Comparison</button>
+        <button class="filter-btn" data-type="default_rate_analysis">Default Rate</button>
+        <button class="filter-btn" data-type="secured_vs_unsecured">Secured vs Unsecured</button>
+        <button class="filter-btn" data-type="collateral_analysis">Collateral Analysis</button>
+        <button class="filter-btn" data-type="ltv_analysis">LTV Ratio</button>
+    </div>
 
-
-
-    <!-- Demographic Analysis Charts -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Borrower Demographics Analysis</h5>
-                </div>
-                <div class="card-body">
-                    {% if demographic_error %}
-                        <div class="alert alert-warning">
-                            <strong>Warning:</strong> {{ demographic_error }}
+    <!-- Performance Sections -->
+    <div id="performance-sections">
+        <!-- Pricing Trends Analysis -->
+        <div id="pricing-trends-section" class="performance-section">
+            <div class="row mb-3">
+                <div class="col-12">
+                    {% if pricing_error %}
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Pricing Trends Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="alert alert-warning text-l">
+                                <strong>Warning:</strong> {{ pricing_error }}
+                            </div>
+                        </div>
+                    {% elif pricing_trends_chart %}
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Pricing Trends Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            {{ pricing_trends_chart|safe }}
                         </div>
                     {% else %}
+                        <div class="alert alert-info">
+                            No pricing trends data available for this startup.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div id="borrower-demographics-section" class="performance-section d-none">
+            <!-- Demographic Analysis Charts -->
+            <div class="row mb-3">
+                <div class="col-12">
+                    {% if demographic_error %}
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Borrower Demographics Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="alert alert-warning text-l">
+                                <strong>Warning:</strong> {{ demographic_error }}
+                            </div>
+                        </div>
+                    {% else %}
+                    <div class="demographic-chart-container">
+                        <div class="headline-xs font-weight-bold">Borrower Demographics Analysis</div>
+                        <hr class="my-3" opacity="0.1">
                         <!-- Demographic Charts Tabs -->
                         <ul class="nav nav-tabs" id="demographicTabs" role="tablist">
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link active" id="pie-tab" data-bs-toggle="tab" data-bs-target="#pie-charts" type="button" role="tab" aria-controls="pie-charts" aria-selected="true">
-                                    <i class="mdi mdi-chart-pie"></i> Distribution Analysis
+                                    Distribution Analysis
                                 </button>
                             </li>
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link" id="bar-tab" data-bs-toggle="tab" data-bs-target="#bar-charts" type="button" role="tab" aria-controls="bar-charts" aria-selected="false">
-                                    <i class="mdi mdi-chart-bar"></i> Statistical Overview
+                                    Statistical Overview
                                 </button>
                             </li>
                             <li class="nav-item" role="presentation">
                                 <button class="nav-link" id="geo-tab" data-bs-toggle="tab" data-bs-target="#geo-charts" type="button" role="tab" aria-controls="geo-charts" aria-selected="false">
-                                    <i class="mdi mdi-map-marker"></i> Geographic Distribution
+                                    Geographic Distribution
                                 </button>
                             </li>
                         </ul>
@@ -164,9 +281,8 @@
                             <!-- Pie Charts Tab -->
                             <div class="tab-pane fade show active" id="pie-charts" role="tabpanel" aria-labelledby="pie-tab">
                                 {% if demographic_pie_chart %}
-                                    <div class="demographic-chart-container">
                                         {{ demographic_pie_chart|safe }}
-                                    </div>
+                                    
                                 {% else %}
                                     <div class="alert alert-info">
                                         No demographic distribution data available for this startup.
@@ -198,8 +314,7 @@
                                         {{ geographic_chart|safe }}
                                     </div>
                                     <div class="mt-2">
-                                        <p class="text-muted">
-                                            <i class="mdi mdi-information"></i>
+                                        <p class="text-l text-secondary-500">
                                             <strong>Geographic insights:</strong> This visualization shows the distribution of borrowers across different countries and urban vs rural areas, helping understand market penetration and geographic risk concentration.
                                         </p>
                                     </div>
@@ -208,98 +323,78 @@
                                         No geographic distribution data available for this startup.
                                     </div>
                                 {% endif %}
+                                </div>
                             </div>
                         </div>
                     {% endif %}
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- Pricing Trends Analysis -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Pricing & Loan Trends Analysis</h5>
-                </div>
-                <div class="card-body">
-                    {% if pricing_error %}
-                        <div class="alert alert-warning">
-                            <strong>Warning:</strong> {{ pricing_error }}
-                        </div>
-                    {% elif pricing_trends_chart %}
-                        <div class="demographic-chart-container">
-                            {{ pricing_trends_chart|safe }}
-                        </div>
-                    {% else %}
-                        <div class="alert alert-info">
-                            No pricing trends data available for this startup.
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Loan Status Evolution -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Loan Status Evolution</h5>
-                </div>
-                <div class="card-body">
+        <!-- Loan Status Evolution -->
+        <div id="loan-status-section" class="performance-section d-none">
+            <div class="row mb-3">
+                <div class="col-12">
                     {% if loan_status_error %}
-                        <div class="alert alert-warning">{{ loan_status_error }}</div>
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Loan Status Evolution Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="alert alert-warning text-l">
+                                <strong>Warning:</strong> {{ loan_status_error }}
+                            </div>
+                        </div>
                     {% else %}
                         <div class="demographic-chart-container mb-3">
+                            <div class="headline-xs font-weight-bold">Loan Status Evolution Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="mb-3">
                             {{ loan_status_chart|safe }}
-                        </div>
-                        <div class="demographic-chart-container">
+                            </div>
+                            <div class="mb-3">
                             {{ loan_status_pct_chart|safe }}
+                            </div>
                         </div>
                     {% endif %}
                 </div>
             </div>
         </div>
-    </div>
 
-    <!-- Vintage Curves Analysis -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Vintage Curves Analysis</h5>
-                </div>
-                <div class="card-body">
+        <!-- Vintage Curves Analysis -->
+        <div id="vintage-curves-section" class="performance-section d-none">
+            <div class="row mb-3">
+                <div class="col-12 demographic-chart-container">
                     {% if vintage_curves_error %}
-                        <div class="alert alert-warning">
-                            <strong>Warning:</strong> {{ vintage_curves_error }}
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Vintage Curves Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="alert alert-warning text-l">
+                                <strong>Warning:</strong> {{ vintage_curves_error }}
+                            </div>
                         </div>
                     {% elif vintage_curves_chart %}
-                        <div class="demographic-chart-container mb-3">
+                        <div class="mb-3">
+                            <div class="headline-xs font-weight-bold">Vintage Curves Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="mb-3">
                             {{ vintage_curves_chart|safe }}
+                            </div>
                         </div>
                         <div class="mt-2 mb-3">
-                            <p class="text-muted">
-                                <i class="mdi mdi-information"></i>
+                            <p class="text-l text-secondary-500">
                                 <strong>Analysis insights:</strong> This chart shows how different loan vintages (quarters) perform over time in terms of cumulative default rates. Each line represents loans originated in a specific quarter, tracking their default rate as they age.
                             </p>
                         </div>
-                        
+                        <hr class="my-3" opacity="0.1">
                         <!-- Vintage Performance Analysis -->
                         {% if vintage_performance_error %}
                             <div class="alert alert-warning">
                                 <strong>Warning:</strong> {{ vintage_performance_error }}
                             </div>
                         {% elif vintage_performance_chart %}
-                            <div class="demographic-chart-container">
+                            <div class="mb-3">
                                 {{ vintage_performance_chart|safe }}
                             </div>
                             <div class="mt-2">
-                                <p class="text-muted">
-                                    <i class="mdi mdi-information"></i>
+                                <p class="text-l text-secondary-500">
                                     <strong>Performance insights:</strong> This comprehensive analysis shows default rates, paid-off rates, total loan volumes, and product performance by vintage quarter, providing a complete view of portfolio health and trends.
                                 </p>
                             </div>
@@ -312,33 +407,31 @@
                         <div class="alert alert-info">
                             No vintage curves data available for this startup.
                         </div>
-                    {% endif %}
+                    {% endif %}    
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- Pricing Comparison Analysis -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Pricing Comparison Analysis</h5>
-                </div>
-                <div class="card-body">
+        <div id="pricing-comparison-section" class="performance-section d-none">
+            <div class="row mb-3">
+                <div class="col-12">
                     {% if pricing_comparison_error %}
-                        <div class="alert alert-warning">
-                            <strong>Warning:</strong> {{ pricing_comparison_error }}
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Pricing Comparison Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="alert alert-warning text-l">
+                                <strong>Warning:</strong> {{ pricing_comparison_error }}
+                            </div>
                         </div>
                     {% elif pricing_comparison_chart %}
                         <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Pricing Comparison Analysis</div>
+                            <hr class="my-3" opacity="0.1">
                             {{ pricing_comparison_chart|safe }}
-                        </div>
-                        <div class="mt-2">
-                            <p class="text-muted">
-                                <i class="mdi mdi-information"></i>
-                                <strong>Pricing insights:</strong> This analysis shows how interest rates vary across different customer segments, product types, and loan grades, helping identify pricing patterns and opportunities for optimization.
-                            </p>
+                            <div class="mt-2">
+                                <p class="text-l text-secondary-500">
+                                    <strong>Pricing insights:</strong> This analysis shows how interest rates vary across different customer segments, product types, and loan grades, helping identify pricing patterns and opportunities for optimization.
+                                </p>
+                            </div>
                         </div>
                     {% else %}
                         <div class="alert alert-info">
@@ -348,61 +441,59 @@
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- Risk Comparison Analysis -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Risk Comparison Analysis</h5>
-                </div>
-                <div class="card-body">
+        <!-- Risk Comparison Analysis -->
+        <div id="risk-analysis-section" class="performance-section d-none">
+            <div class="row mb-3">
+                <div class="col-12">
                     {% if risk_comparison_error %}
-                        <div class="alert alert-warning">
-                            <strong>Warning:</strong> {{ risk_comparison_error }}
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Risk Comparison Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="alert alert-warning text-l">
+                                <strong>Warning:</strong> {{ risk_comparison_error }}
+                            </div>
                         </div>
                     {% elif risk_comparison_chart %}
                         <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Risk Comparison Analysis</div>
+                            <hr class="my-3" opacity="0.1">
                             {{ risk_comparison_chart|safe }}
-                        </div>
-                        <div class="mt-2">
-                            <p class="text-muted">
-                                <i class="mdi mdi-information"></i>
-                                <strong>Risk insights:</strong> This analysis shows portfolio performance across different segments, highlighting active rates at 30+, 60+, and 90+ days to identify risk patterns and portfolio health.
-                            </p>
+                            <div class="mt-2">
+                                <p class="text-l text-secondary-500">
+                                    <strong>Risk insights:</strong> This analysis shows portfolio performance across different segments, highlighting active rates at 30+, 60+, and 90+ days to identify risk patterns and portfolio health.
+                                </p>
+                            </div>
                         </div>
                     {% else %}
                         <div class="alert alert-info">
                             No risk comparison data available for this startup.
                         </div>
                     {% endif %}
-                </div>
+                </div>   
             </div>
         </div>
-    </div>
 
-    <!-- Default Rate Analysis -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Default Rate Analysis</h5>
-                </div>
-                <div class="card-body">
+        <div id="default-rate-analysis-section" class="performance-section d-none">
+            <div class="row mb-3">
+                <div class="col-12">
                     {% if default_rate_error %}
-                        <div class="alert alert-warning">
-                            <strong>Warning:</strong> {{ default_rate_error }}
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Default Rate Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="alert alert-warning text-l">
+                                <strong>Warning:</strong> {{ default_rate_error }}
+                            </div>
                         </div>
                     {% elif default_rate_chart %}
                         <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Default Rate Analysis</div>
+                            <hr class="my-3" opacity="0.1">
                             {{ default_rate_chart|safe }}
-                        </div>
-                        <div class="text-muted">
-                            <p class="text-muted">
-                                <i class="mdi mdi-information"></i>
-                                <strong>Default insights:</strong> This analysis shows default rates across different customer segments, helping identify high-risk groups and inform credit policy decisions.
-                            </p>
+                            <div class="mt-2">
+                                <p class="text-l text-secondary-500">
+                                    <strong>Default insights:</strong> This analysis shows default rates across different customer segments, helping identify high-risk groups and inform credit policy decisions.
+                                </p>
+                            </div>
                         </div>
                     {% else %}
                         <div class="alert alert-info">
@@ -412,149 +503,92 @@
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- Secured vs Unsecured Loans Analysis -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Secured vs Unsecured Loans Analysis</h5>
-                </div>
-                <div class="card-body">
+        <div id="secured-vs-unsecured-section" class="performance-section d-none">
+            <div class="row mb-3">
+                <div class="col-12">
                     {% if secured_vs_unsecured_error %}
-                        <div class="alert alert-warning">
-                            <strong>Warning:</strong> {{ secured_vs_unsecured_error }}
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Secured vs Unsecured Loans Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="alert alert-warning text-l">
+                                <strong>Warning:</strong> {{ secured_vs_unsecured_error }}
+                            </div>
                         </div>
                     {% elif secured_vs_unsecured_chart %}
                         <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Secured vs Unsecured Loans Analysis</div>
+                            <hr class="my-3" opacity="0.1">
                             {{ secured_vs_unsecured_chart|safe }}
-                        </div>
-                        <div class="mt-2">
-                            <p class="text-muted">
-                                <i class="mdi mdi-information"></i>
-                                <strong>Security insights:</strong> This analysis compares the performance of secured vs unsecured loans, helping understand risk-return trade-offs and portfolio optimization opportunities.
-                            </p>
+                            <div class="mt-2">
+                                <p class="text-l text-secondary-500">
+                                    <strong>Security insights:</strong> This analysis compares the performance of secured vs unsecured loans, helping understand risk-return trade-offs and portfolio optimization opportunities.
+                                </p>
+                            </div>
                         </div>
                     {% else %}
                         <div class="alert alert-info">
                             No secured vs unsecured loans data available for this startup.
                         </div>
                     {% endif %}
-                </div>
+                </div> 
             </div>
         </div>
-    </div>
-
-    <!-- Collateral Effectiveness Analysis -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Collateral Effectiveness Analysis</h5>
-                </div>
-                <div class="card-body">
+        <div id="collateral-analysis-section" class="performance-section d-none">
+            <div class="row mb-3">
+                <div class="col-12">
                     {% if collateral_error %}
-                        <div class="alert alert-warning">
-                            <strong>Warning:</strong> {{ collateral_error }}
+                        <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Collateral Effectiveness Analysis</div>
+                            <hr class="my-3" opacity="0.1">
+                            <div class="alert alert-warning text-l">
+                                <strong>Warning:</strong> {{ collateral_error }}
+                            </div>
                         </div>
                     {% elif collateral_chart %}
                         <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">Collateral Effectiveness Analysis</div>
+                            <hr class="my-3" opacity="0.1">
                             {{ collateral_chart|safe }}
-                        </div>
-                        <div class="mt-2">
-                            <p class="text-muted">
-                                <i class="mdi mdi-information"></i>
-                                <strong>Collateral insights:</strong> This analysis examines how different collateral types affect default rates, LTV ratios, interest rates, and loan volumes, helping optimize collateral requirements and risk assessment.
-                            </p>
+                            <div class="mt-2">
+                                <p class="text-l text-secondary-500">
+                                    <strong>Collateral insights:</strong> This analysis examines how different collateral types affect default rates, LTV ratios, interest rates, and loan volumes, helping optimize collateral requirements and risk assessment.
+                                </p>
+                            </div>
                         </div>
                     {% else %}
                         <div class="alert alert-info">
                             No collateral analysis data available for this startup.
                         </div>
                     {% endif %}
-                </div>
+                </div>            
             </div>
         </div>
-    </div>
-
-    <!-- LTV Analysis -->
-    <div class="row mb-3">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">LTV Ratio Analysis</h5>
-                </div>
-                <div class="card-body">
+        <div id="ltv-analysis-section" class="performance-section d-none">
+            <!-- LTV Analysis -->
+            <div class="row mb-3">
+                <div class="col-12">
                     {% if ltv_error %}
-                        <div class="alert alert-warning">
+                    <div class="demographic-chart-container">
+                        <div class="headline-xs font-weight-bold">LTV Ratio Analysis</div>
+                        <hr class="my-3" opacity="0.1">
+                        <div class="alert alert-warning text-l">
                             <strong>Warning:</strong> {{ ltv_error }}
                         </div>
+                    </div>
                     {% elif ltv_chart %}
                         <div class="demographic-chart-container">
+                            <div class="headline-xs font-weight-bold">LTV Ratio Analysis</div>
+                            <hr class="my-3" opacity="0.1">
                             {{ ltv_chart|safe }}
-                        </div>
-                        <div class="mt-2">
-                            <p class="text-muted">
-                                <i class="mdi mdi-information"></i>
-                                <strong>LTV insights:</strong> This analysis shows how different loan-to-value ratio buckets correlate with default rates and loan volumes, helping assess risk exposure and optimize lending strategies.
+                            <div class="mt-2">
+                                <p class="text-l text-secondary-500">
+                                    <strong>LTV insights:</strong> This analysis shows how different loan-to-value ratio buckets correlate with default rates and loan volumes, helping assess risk exposure and optimize lending strategies.
+                                </p>
                             </div>
+                        </div>
                     {% else %}
                         <div class="alert alert-info">
                             No LTV analysis data available for this startup.
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Transactions with this startup -->
-    <div class="row mt-2">
-        <div class="col-12">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title">Transactions</h5>
-                </div>
-                <div class="card-body">
-                    {% if transactions %}
-                        <div class="table-responsive">
-                            <table class="table table-striped table-hover">
-                                <thead>
-                                    <tr>
-                                        <th>Type</th>
-                                        <th>Target Size</th>
-                                        <th>Currency</th>
-                                        <th>Target Closing Date</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for transaction in transactions %}
-                                    <tr>
-                                        <td>{{ transaction.get_transaction_type_display }}</td>
-                                        <td>{{ transaction.target_size }}</td>
-                                        <td>{{ transaction.currency }}</td>
-                                        <td>{{ transaction.target_closing_date|date:"M d, Y" }}</td>
-                                        <td>
-                                            <span class="badge bg-{% if transaction.status == 'ACTIVE' %}success{% elif transaction.status == 'ARCHIVED' %}warning{% else %}secondary{% endif %}">
-                                                {{ transaction.get_status_display }}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="btn btn-sm btn-primary">
-                                                <i class="mdi mdi-eye"></i> View Details
-                                            </a>
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    {% else %}
-                        <div class="alert alert-info">
-                            No active transactions found with this startup.
                         </div>
                     {% endif %}
                 </div>

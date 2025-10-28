@@ -140,15 +140,9 @@
                                 <tr {% if not document.is_folder %}ondblclick="window.open('/dataroom/document/{{ document.id }}/preview/', '_blank')"{% endif %} style="height: 60px;{% if not document.is_folder %} cursor: pointer;{% endif %}">
                                     <td class="ps-4">
                                         <div class="d-flex align-items-center">
-                                            {% if document.is_folder %}
-                                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; min-width: 40px;">
-                                                    <i class="bi bi-folder-fill" style="font-size: 18px;"></i>
-                                                </div>
-                                            {% else %}
-                                                <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; min-width: 40px;">
-                                                    <i class="bi {{ document.icon_class }}" style="font-size: 18px;"></i>
-                                                </div>
-                                            {% endif %}
+                                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center me-3" style="width: 40px; height: 40px; min-width: 40px;">
+                                                <img src="{% static document.icon_class %}" alt="icon" style="width: 22px; height: 22px;">
+                                            </div>
                                             <div>
                                                 {% if document.is_folder %}
                                                     <a href="{% url 'archived_files' %}?folder={{ document.id }}" class="text-decoration-none">
@@ -269,40 +263,45 @@
 </div>
 
 <!-- Include Unarchive Confirmation Modal -->
-<div class="modal fade" id="unarchive-confirmation-modal" tabindex="-1" aria-labelledby="unarchiveConfirmationModalLabel" aria-hidden="true">
+<div class="modal fade" id="unarchive-confirmation-modal" tabindex="-1" aria-labelledby="unarchiveConfirmationModalLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="unarchiveConfirmationModalLabel">Unarchive Item</h5>
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; background: #4A90E2; border-radius: 8px;">
+                        <img src="{% static 'assets/images/new-icons/archive-blue.svg' %}" alt="Unarchive" style="width: 24px; height: 24px; filter: brightness(0) invert(1);">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="unarchiveConfirmationModalLabel">Unarchive Files</h5>
+                    </div>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
-                <p class="mb-3">Are you sure you want to unarchive this item? It will be restored to its original location in the dataroom.</p>
-                
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle me-2"></i>
-                    Only Owners, Admins, and Editors can unarchive files and folders.
+            <div class="modal-body" style="padding: 0 24px">
+                <hr class="my-3" style="opacity:.1">
+                <div class="text-l text-secondary-500 mb-3">
+                    Please confirm you wish to unarchive this item. This action will make the item visible & accessible again.
                 </div>
                 
                 <!-- Restoration location options -->
                 <div id="restoration-options" class="mt-3">
-                    <h6>Restoration Location:</h6>
-                    <div class="form-check">
+                    <h6 class="text-s font-weight-semibold text-secondary-950 mb-3">Restoration Location:</h6>
+                    <div class="form-check mb-2">
                         <input class="form-check-input" type="radio" name="restore_location" id="restore-original" value="original" checked>
-                        <label class="form-check-label" for="restore-original">
+                        <label class="form-check-label text-s text-secondary-500" for="restore-original">
                             Restore to original location
                             <div class="small text-muted">File will be restored to its original folder if it still exists</div>
                         </label>
                     </div>
-                    <div class="form-check">
+                    <div class="form-check mb-3">
                         <input class="form-check-input" type="radio" name="restore_location" id="restore-root" value="root">
-                        <label class="form-check-label" for="restore-root">
+                        <label class="form-check-label text-s text-secondary-500" for="restore-root">
                             Restore to root folder
                             <div class="small text-muted">File will be placed in the main dataroom folder</div>
                         </label>
                     </div>
                     
-                    <div id="parent-folder-warning" class="alert alert-warning mt-2 d-none">
+                    <div id="parent-folder-warning" class="alert alert-warning mt-2 d-none" style="background: #FFF3CD; border: 1px solid #FFEAA7; border-radius: 8px; padding: 12px;">
                         <i class="bi bi-exclamation-triangle me-2"></i>
                         <strong>Warning:</strong> The original parent folder is archived or no longer exists. This file will be restored to the root folder unless you specify a different location.
                     </div>
@@ -312,7 +311,7 @@
                 <div id="unarchive-options" class="mt-3">
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="unarchive-all-versions" checked>
-                        <label class="form-check-label" for="unarchive-all-versions">
+                        <label class="form-check-label text-s text-secondary-500" for="unarchive-all-versions">
                             Also unarchive all versions of this document
                         </label>
                     </div>
@@ -320,10 +319,19 @@
                 
                 <input type="hidden" id="unarchive-item-id">
                 <input type="hidden" id="unarchive-is-folder">
+                <hr class="my-3" style="opacity:.1">
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="confirmUnarchive()">Unarchive</button>
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" onclick="confirmUnarchive()" class="text-xl form-button d-block w-100 border-0 primary-form-button">
+                            <span style="color: var(--text-light-25);">Unarchive</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

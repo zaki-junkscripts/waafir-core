@@ -1,0 +1,427 @@
+{% load static %}
+
+<!-- 
+Reusable Chart Card Component
+Usage:
+{% include 'components/charts-card.html' with 
+    card_title="Storage Size"
+    card_value="1.0GB" 
+    chart_id="storage-chart"
+    chart_html=chart_html_content
+    update_date="Aug 05, 2025"
+    icon_class="material-icons"
+    icon_name="storage"
+    card_class="chart-card"
+%}
+-->
+
+<div class="chart-card {{ card_class|default:'' }}">
+    <div class="chart-card-header">
+        <div class="chart-card-title-section">
+            {% if icon_name %}
+            <div class="chart-card-icon">
+                <img src="{% static 'assets/images/new-icons/'|add:icon_name|add:'.svg' %}" alt="{{ icon_name }}" class="chart-icon">
+            </div>
+            {% endif %}
+            <h3 class="chart-card-title">{{ card_title|default:"Chart" }}</h3>
+        </div>
+        <!-- <div class="chart-card-menu-btn">
+            <a href="#" class="chart-menu-btn" onclick="">
+                <img src="{% static 'assets/images/new-icons/direction-down.svg' %}" alt="more" class="chart-icon">
+            </a>
+        </div> -->
+    </div>
+
+    {% if card_value %}
+    <div class="chart-card-value">
+        <span class="chart-value-main" {% if card_value_tooltip %}title="{{ card_value_tooltip }}"{% endif %}>{{ card_value }}</span>
+        {% if card_value_subtitle %}
+        <span class="chart-value-subtitle">{{ card_value_subtitle }}</span>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="chart-card-content">
+        <div class="chart-container" id="{{ chart_id|default:'default-chart' }}">
+            {% if chart_html %}
+                {{ chart_html|safe }}
+            {% elif chart_loading %}
+                <div class="chart-loading">
+                    <div class="loading-spinner"></div>
+                    <span>Loading chart...</span>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if update_date %}
+    <div class="divider"></div>
+    <div class="chart-card-footer">
+        <span class="text-xs">Update: {{ update_date }}</span>
+        {% if data_source %}
+        <span class="chart-data-source">{{ data_source }}</span>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<!-- Note: Plotly.js should be included in the parent template, not here -->
+
+<style>
+/* Chart Card Component Styles */
+.chart-card {
+    display: flex;
+    padding: 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    border-radius: 12px;
+    border: 1px solid var(--text-light-975);
+    background: var(--white-100);
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    height: 100%;
+    min-height: 400px;
+}
+
+.chart-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    width: 100%;
+}
+
+.chart-card-title-section {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.chart-card-icon {
+    display: flex;
+    padding: 10px;
+    flex-direction: column;
+    gap: 10px;
+    border-radius: 8px;
+    background: var(--primary-850);
+}
+
+.chart-card-title {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size, 18px);
+    font-weight: 600;
+    color: var(--text-950, #121415);
+    margin: 0;
+    line-height: 1.4;
+}
+
+.chart-card-menu-btn {
+    display: flex;
+}
+
+.chart-menu-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 6px;
+    color: var(--text-400, #9ca3af);
+    transition: all 0.2s ease;
+}
+
+.chart-menu-btn:hover {
+    background: var(--text-light-975, #f5f5f5);
+    color: var(--text-600, #6b7280);
+}
+
+.chart-menu-dropdown {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    background: var(--white-100);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border: 1px solid var(--text-light-950, #e5e7eb);
+    min-width: 150px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: all 0.2s ease;
+    z-index: 1000;
+}
+
+.chart-menu-dropdown.show {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+}
+
+.chart-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    color: var(--text-700, #374151);
+    text-decoration: none;
+    font-size: var(--text-s-font-size, 14px);
+    transition: background-color 0.2s ease;
+}
+
+.chart-menu-item:hover {
+    background: var(--text-light-975, #f9fafb);
+    color: var(--text-900, #111827);
+    text-decoration: none;
+}
+
+.chart-menu-item i {
+    font-size: 18px;
+    opacity: 0.7;
+}
+
+.chart-value-main {
+    font-family: var(--font-family-primary);
+    font-size: var(--headline-l-font-size, 36px);
+    font-weight: 700;
+    color: var(--text-950, #121415);
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.chart-value-subtitle {
+    display: block;
+    font-size: var(--text-s-font-size, 14px);
+    color: var(--text-500, #6b7280);
+    font-weight: 400;
+    margin-top: 4px;
+}
+
+.chart-container {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    min-height: 200px;
+    flex-grow: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.chart-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 200px;
+    color: var(--text-400, #9ca3af);
+    gap: 12px;
+}
+
+.loading-spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--text-light-950, #e5e7eb);
+    border-top: 3px solid var(--color-primary, #30b795);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.chart-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 200px;
+    background: var(--text-light-990, #f9fafb);
+    border: 2px dashed var(--text-light-900, #d1d5db);
+    border-radius: 8px;
+}
+
+.chart-placeholder-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: var(--text-400, #9ca3af);
+}
+
+.chart-placeholder-content i {
+    font-size: 48px;
+    opacity: 0.5;
+}
+
+.chart-placeholder-content span {
+    font-size: var(--text-s-font-size, 14px);
+    font-weight: 500;
+}
+
+.chart-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+}
+
+.divider {
+    width: 100%;
+    height: 1px;
+    background: var(--text-light-975, #f5f5f5);
+}
+
+.chart-update-text {
+    font-size: var(--text-xs-font-size, 12px);
+    color: var(--text-400, #9ca3af);
+    font-weight: 400;
+}
+
+.chart-data-source {
+    font-size: var(--text-xs-font-size, 12px);
+    color: var(--text-500, #6b7280);
+    font-weight: 500;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .chart-card {
+        padding: 16px;
+        min-height: 350px;
+    }
+    
+    .chart-card-header {
+        flex-direction: column;
+        gap: 12px;
+        align-items: flex-start;
+    }
+    
+    .chart-card-title-section {
+        width: 100%;
+    }
+    
+    .chart-value-main {
+        font-size: var(--headline-s-font-size, 28px);
+    }
+    
+    .chart-container {
+        min-height: 180px;
+    }
+    
+    .chart-placeholder {
+        height: 180px;
+    }
+    
+    .chart-loading {
+        height: 180px;
+    }
+    
+    .chart-card-footer {
+        flex-direction: column;
+        gap: 8px;
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 480px) {
+    .chart-card {
+        padding: 12px;
+        min-height: 320px;
+    }
+    
+    .chart-card-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 18px;
+    }
+    
+    .chart-card-title {
+        font-size: var(--text-m-font-size, 16px);
+    }
+    
+    .chart-value-main {
+        font-size: var(--headline-xs-font-size, 24px);
+    }
+    
+    .chart-container {
+        min-height: 160px;
+    }
+    
+    .chart-placeholder,
+    .chart-loading {
+        height: 160px;
+    }
+}
+
+/* Fullscreen mode */
+.chart-card.fullscreen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 9999;
+    border-radius: 0;
+    padding: 32px;
+    background: var(--white-100);
+}
+
+.chart-card.fullscreen .chart-container {
+    min-height: calc(100vh - 200px);
+}
+
+.chart-card.fullscreen .chart-placeholder,
+.chart-card.fullscreen .chart-loading {
+    height: calc(100vh - 200px);
+}
+
+/* Plotly integration */
+.chart-card .plotly-graph-div {
+    border-radius: 8px;
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+.chart-card .plotly-graph-div .plotly {
+    width: 100% !important;
+    height: auto !important;
+}
+
+.chart-card .js-plotly-plot {
+    width: 100% !important;
+}
+
+.chart-card .js-plotly-plot .svg-container {
+    width: 490px !important;
+}
+
+/* Custom scrollbar for chart overflow */
+.chart-container::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.chart-container::-webkit-scrollbar-track {
+    background: var(--text-light-975, #f5f5f5);
+    border-radius: 3px;
+}
+
+.chart-container::-webkit-scrollbar-thumb {
+    background: var(--text-light-900, #d1d5db);
+    border-radius: 3px;
+}
+
+.chart-container::-webkit-scrollbar-thumb:hover {
+    background: var(--text-light-850, #9ca3af);
+}
+
+.chart-icon {
+    width: 20px;
+    height: 20px;
+}
+</style>
+
+<!-- JavaScript functions should be included in the parent template -->

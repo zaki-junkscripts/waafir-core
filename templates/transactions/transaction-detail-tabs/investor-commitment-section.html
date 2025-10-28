@@ -1,0 +1,891 @@
+{% load humanize %}
+{% load static %}
+<!-- Investor Commitment Section -->
+<div class="investor-commitment-container">
+    <!-- Header Section -->
+    <div class="investor-commitment-header">
+        <div class="header-content">
+            <div class="header-title">
+                <div class="section-title-icon">
+                    <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="commitments" class="icon-svg">
+                </div>
+                <h3 class="section-title-text">Investor Commitments</h3>
+            </div>
+            <div class="section-controls">
+                <div class="filter-form">
+                    <!-- Search Input -->
+                    {% include 'components/form/input-icon.html' with id="commitmentSearchInput" name="search" placeholder="Search commitments" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True value=search_query %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Commitments List -->
+    <div class="commitments-content">
+        <!-- Loading Spinner -->
+        <div id="commitmentsLoadingSpinner" class="loading-spinner-container" style="display: none; min-height: 200px;">
+            {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center' %}
+        </div>
+        
+        <!-- Commitments Table -->
+        <div class="commitments-table-container" id="commitmentsTableContainer" {% if not commitments or commitments|length == 0 %}style="display: none;"{% endif %}>
+            {% if commitments and commitments|length > 0 %}
+            <div class="commitments-table-wrapper">
+                <table class="commitments-table" id="commitmentsTable">
+                    <thead>
+                        <tr class="table-header-row">
+                            <th class="table-header">Investor</th>
+                            <th class="table-header">Amount</th>
+                            <th class="table-header">Date</th>
+                            <th class="table-header">Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for commitment in commitments %}
+                        <tr class="table-row commitment-row">
+                            <td class="table-cell name-email-cell">
+                                <div class="user-info-column">
+                                    <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                                        {% if commitment.investor.owner.profile_picture %}
+                                            <img src="{{ commitment.investor.owner.profile_picture.url }}" alt="{{ commitment.investor.owner.get_full_name }}" class="avatar-img">
+                                        {% else %}
+                                            <img src="{% static 'assets/images/new-icons/user.svg' %}" alt="{{ commitment.investor.owner.get_full_name }}" class="avatar-img">
+                                        {% endif %}
+                                    </div>
+                                    <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                                        <div class="user-name" style="color: var(--text-950);">{{ commitment.investor.owner.get_full_name }}</div>
+                                        <div class="user-email" style="color: var(--text-500);">{{ commitment.investor.owner.email }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="table-cell">
+                                <span class="amount-text">
+                                    <p><sup class="currency-superscript">{{ transaction.currency }}</sup>{{ commitment.amount|floatformat:2|intcomma }}</p>
+                                </span>
+                            </td>
+                            <td class="table-cell date-text">{{ commitment.commitment_date|date:"M d, Y" }}</td>
+                            <td class="table-cell description-cell">
+                                {% if commitment.notes %}
+                                    <span class="description-text">{{ commitment.notes }}</span>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination Component -->
+            {% if pagination %}
+            {% include 'components/pagination.html' with pagination=pagination pagination_id='commitmentsPagination' load_function='loadCommitments' %}
+            {% endif %}
+            {% endif %}
+        </div>
+        
+        <!-- Pagination Container for AJAX (outside table container) -->
+        <div id="commitmentsPagination"></div>
+        
+        <!-- Empty State -->
+        <div class="empty-state" id="emptyCommitmentState" {% if commitments and commitments|length > 0 %}style="display: none;"{% else %}style="display: block;"{% endif %}>
+            <div class="empty-icon">
+                <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No commitments" class="empty-illustration">
+            </div>
+            <div class="empty-state-content">
+                <h4 class="empty-state-title">No commitments found</h4>
+                <p class="empty-state-subtitle">There are no investor commitments for this transaction yet.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Investor Commitment Styles */
+.investor-commitment-container {
+    width: 100%;
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.investor-commitment-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--text-light-975);
+}
+
+.header-content {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.header-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.section-title-text {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size, 18px);
+    font-weight: 600;
+    color: var(--text-950, #121415);
+    margin: 0;
+    line-height: 1.4;
+}
+
+.section-title-icon {
+    display: flex;
+    padding: 10px;
+    flex-direction: column;
+    gap: 10px;
+    border-radius: 8px;
+    background: var(--primary-850);
+}
+
+.icon-svg {
+    width: 20px;
+    height: 20px;
+}
+
+.section-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.search-container {
+    min-width: 300px;
+}
+
+/* Loading Spinner Styles */
+.loading-spinner-container {
+    display: none;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+}
+
+.loading-spinner-container.show {
+    display: flex !important;
+}
+
+/* Commitments Table Styles */
+.commitments-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 12px;
+    min-height: 200px;
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.commitments-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+    min-height: auto;
+    height: auto;
+}
+
+.table-header-row {
+    display: flex;
+    height: 40px;
+    align-items: center;
+    align-self: stretch;
+    background: var(--text-light-400);
+    border-radius: 8px;
+}
+
+.table-header {
+    padding: 16px 20px;
+    text-align: left;
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-weight: 600;
+    line-height: var(--text-s-line-height);
+    display: flex;
+    align-items: center;
+}
+
+/* Table column widths */
+.commitments-table th:nth-child(1),
+.commitments-table td:nth-child(1) {
+    flex: 2;
+    min-width: 300px;
+}
+
+.commitments-table th:nth-child(2),
+.commitments-table td:nth-child(2) {
+    flex: 1;
+    min-width: 150px;
+}
+
+.commitments-table th:nth-child(3),
+.commitments-table td:nth-child(3) {
+    flex: 1;
+    min-width: 140px;
+}
+
+.commitments-table th:nth-child(4),
+.commitments-table td:nth-child(4) {
+    flex: 2;
+    min-width: 200px;
+}
+
+.table-row {
+    display: flex;
+    height: 72px;
+    align-items: center;
+    align-self: stretch;
+    border-bottom: 1px solid var(--text-light-975);
+    background: var(--white-100);
+    transition: background-color 0.2s ease;
+}
+
+.table-row:hover {
+    background: #F8F9FB;
+    cursor: pointer;
+}
+
+.table-cell {
+    padding: 16px 20px;
+    vertical-align: middle;
+    color: var(--text-950);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-m-font-size);
+    line-height: var(--text-m-line-height);
+    display: flex;
+    align-items: center;
+}
+
+/* User Info Column Styles */
+.user-info-column {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.user-avatar .avatar-img {
+    width: 24px;
+    height: 24px;
+    object-fit: cover;
+}
+
+.user-details {
+    flex: 1;
+}
+
+.user-name {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-m-font-size);
+    font-weight: 600;
+    line-height: var(--text-m-line-height);
+}
+
+.user-email {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-s-font-size);
+    font-weight: 400;
+    line-height: var(--text-s-line-height);
+}
+
+/* Amount and Date Text Styles */
+.amount-text p {
+    margin: 0;
+    font-weight: 600;
+    color: var(--text-950);
+    font-size: var(--text-m-font-size);
+    line-height: var(--text-m-line-height);
+}
+
+.date-text {
+    font-weight: 400;
+    color: var(--text-500);
+    font-size: var(--text-m-font-size);
+    line-height: var(--text-m-line-height);
+}
+
+.currency-superscript {
+    font-size: 10px;
+    color: #666;
+    margin-right: 2px;
+}
+
+/* Description Cell Styles */
+.description-cell {
+    overflow: hidden;
+}
+
+.description-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-500);
+    font-size: var(--text-s-font-size);
+    line-height: var(--text-s-line-height);
+}
+
+/* Empty State Styles */
+.empty-state {
+    text-align: center;
+    padding: 80px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.empty-icon {
+    margin-bottom: 32px;
+}
+
+.empty-state-content {
+    margin-bottom: 32px;
+}
+
+.empty-state-title {
+    font-family: var(--font-family-primary);
+    font-size: var(--headline-m-font-size, 24px);
+    font-weight: 700;
+    color: var(--text-950, #121415);
+    margin: 0 0 8px 0;
+    line-height: 1.3;
+}
+
+.empty-state-subtitle {
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size, 18px);
+    font-weight: 400;
+    color: var(--text-500, #6b7280);
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* Responsive Design */
+@media (max-width: 1024px) {
+    .commitments-table th:nth-child(1),
+    .commitments-table td:nth-child(1) {
+        flex: 1.5;
+        min-width: 250px;
+    }
+
+    .commitments-table th:nth-child(2),
+    .commitments-table td:nth-child(2) {
+        flex: 1;
+        min-width: 130px;
+    }
+
+    .commitments-table th:nth-child(3),
+    .commitments-table td:nth-child(3) {
+        flex: 1;
+        min-width: 120px;
+    }
+
+    .commitments-table th:nth-child(4),
+    .commitments-table td:nth-child(4) {
+        flex: 1.5;
+        min-width: 180px;
+    }
+}
+
+@media (max-width: 768px) {
+    .header-content {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .search-container {
+        min-width: auto;
+        flex: 1;
+    }
+    
+    .commitments-table th:nth-child(1),
+    .commitments-table td:nth-child(1) {
+        flex: 1.5;
+        min-width: 200px;
+    }
+
+    .commitments-table th:nth-child(2),
+    .commitments-table td:nth-child(2) {
+        flex: 1;
+        min-width: 110px;
+    }
+
+    .commitments-table th:nth-child(3),
+    .commitments-table td:nth-child(3) {
+        flex: 1;
+        min-width: 100px;
+    }
+
+    .commitments-table th:nth-child(4),
+    .commitments-table td:nth-child(4) {
+        flex: 1.5;
+        min-width: 150px;
+    }
+}
+
+@media (max-width: 480px) {
+    .commitments-table-wrapper {
+        overflow-x: auto;
+        min-height: 180px;
+        max-height: 500px;
+    }
+
+    .table-header, .table-cell {
+        padding: 12px 16px;
+    }
+
+    .user-avatar {
+        width: 32px;
+        height: 32px;
+    }
+
+    .user-avatar .avatar-img {
+        width: 16px;
+        height: 16px;
+    }
+
+    .commitments-table th:nth-child(1),
+    .commitments-table td:nth-child(1) {
+        flex: 1.2;
+        min-width: 150px;
+    }
+
+    .commitments-table th:nth-child(2),
+    .commitments-table td:nth-child(2) {
+        flex: 1;
+        min-width: 90px;
+    }
+
+    .commitments-table th:nth-child(3),
+    .commitments-table td:nth-child(3) {
+        flex: 1;
+        min-width: 80px;
+    }
+
+    .commitments-table th:nth-child(4),
+    .commitments-table td:nth-child(4) {
+        flex: 1.2;
+        min-width: 120px;
+    }
+}
+
+/* Force styles for AJAX-generated tables */
+.commitments-table-container .commitments-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    background: white !important;
+}
+
+.commitments-table-container .table-header-row {
+    display: flex !important;
+    height: 40px !important;
+    align-items: center !important;
+    background: var(--text-light-400) !important;
+    border-radius: 8px !important;
+}
+
+.commitments-table-container .table-header {
+    padding: 16px 20px !important;
+    text-align: left !important;
+    color: var(--text-950) !important;
+    font-family: var(--font-family-primary) !important;
+    font-size: var(--text-s-font-size) !important;
+    font-weight: 600 !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.commitments-table-container .table-row {
+    display: flex !important;
+    height: 72px !important;
+    align-items: center !important;
+    border-bottom: 1px solid var(--text-light-975) !important;
+    background: var(--white-100) !important;
+    transition: background-color 0.2s ease !important;
+}
+
+.commitments-table-container .table-cell {
+    padding: 16px 20px !important;
+    color: var(--text-950) !important;
+    font-family: var(--font-family-primary) !important;
+    font-size: var(--text-m-font-size) !important;
+    display: flex !important;
+    align-items: center !important;
+}
+</style>
+
+<script>
+// Commitment management functionality
+let commitmentSearchTimeout;
+let currentCommitmentPage = 1;
+let isLoadingCommitments = false;
+let commitmentPaginationManager;
+
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Commitment section: DOMContentLoaded');
+    console.log('PaginationManager available:', typeof PaginationManager !== 'undefined');
+    
+    // Initialize pagination manager for commitments
+    if (typeof PaginationManager !== 'undefined') {
+        commitmentPaginationManager = new PaginationManager({
+            containerId: 'commitmentsPagination',
+            loadFunction: 'loadCommitments',
+            currentPage: currentCommitmentPage,
+            searchInputId: 'commitmentSearchInput'
+        });
+        console.log('Commitment PaginationManager initialized');
+    } else {
+        console.error('PaginationManager is not defined - pagination-utils.js may not be loaded');
+    }
+    
+    // Show table if commitments exist
+    const tableContainer = document.getElementById('commitmentsTableContainer');
+    const emptyState = document.getElementById('emptyCommitmentState');
+    const table = document.getElementById('commitmentsTable');
+    
+    console.log('Elements found:', {
+        tableContainer: !!tableContainer,
+        emptyState: !!emptyState,
+        table: !!table
+    });
+    
+    if (table) {
+        // Table exists, check if it has rows
+        const hasCommitments = table.querySelector('tbody tr');
+        console.log('Has commitment rows:', !!hasCommitments);
+        
+        if (hasCommitments) {
+            // Show table and hide empty state
+            if (tableContainer) {
+                tableContainer.style.display = 'block';
+                tableContainer.classList.add('commitments-table-container');
+            }
+            if (emptyState) emptyState.style.display = 'none';
+            
+            // Ensure initial table styling is applied
+            setTimeout(() => {
+                ensureCommitmentTableStyling();
+            }, 100);
+        } else {
+            // Table exists but no rows, show empty state
+            if (tableContainer) tableContainer.style.display = 'none';
+            if (emptyState) emptyState.style.display = 'block';
+        }
+    } else {
+        // No table element means no commitments, show empty state
+        console.log('No table element found, showing empty state');
+        if (tableContainer) tableContainer.style.display = 'none';
+        if (emptyState) {
+            emptyState.style.display = 'block';
+            console.log('Empty state should now be visible');
+        }
+    }
+    
+    // Search functionality with debouncing
+    const commitmentSearchInput = document.getElementById('commitmentSearchInput');
+    console.log('Search input element found:', !!commitmentSearchInput);
+    
+    if (commitmentSearchInput) {
+        commitmentSearchInput.addEventListener('input', function() {
+            console.log('Search input changed:', commitmentSearchInput.value);
+            clearTimeout(commitmentSearchTimeout);
+            commitmentSearchTimeout = setTimeout(function() {
+                if (typeof loadCommitments === 'function') {
+                    console.log('Calling loadCommitments for search');
+                    loadCommitments(1); // Reset to first page when searching
+                } else {
+                    // Fallback to client-side filtering
+                    console.log('Using client-side filtering');
+                    filterCommitmentsLocally(commitmentSearchInput.value);
+                }
+            }, 500); // Wait 500ms after user stops typing
+        });
+        
+        // Handle Enter key press for immediate search
+        commitmentSearchInput.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter' || event.keyCode === 13) {
+                event.preventDefault();
+                event.stopPropagation();
+                clearTimeout(commitmentSearchTimeout);
+                if (typeof loadCommitments === 'function') {
+                    loadCommitments(1);
+                } else {
+                    filterCommitmentsLocally(commitmentSearchInput.value);
+                }
+            }
+        });
+    }
+});
+
+// Function to ensure table styling is applied correctly
+function ensureCommitmentTableStyling() {
+    const tableContainer = document.getElementById('commitmentsTableContainer');
+    const table = document.getElementById('commitmentsTable');
+    if (!table || !tableContainer) return;
+    
+    // Add the specific class for AJAX-generated tables
+    tableContainer.classList.add('commitments-table-container');
+    
+    // Ensure all elements have the correct classes
+    table.className = 'commitments-table';
+    
+    const headerRow = table.querySelector('.table-header-row');
+    if (headerRow) headerRow.className = 'table-header-row';
+    
+    const headers = table.querySelectorAll('.table-header');
+    headers.forEach(header => header.className = 'table-header');
+    
+    const rows = table.querySelectorAll('.table-row');
+    rows.forEach(row => row.className = 'table-row commitment-row');
+    
+    const cells = table.querySelectorAll('.table-cell');
+    cells.forEach(cell => cell.className = 'table-cell');
+    
+    // Force reflow to ensure CSS is applied
+    tableContainer.offsetHeight;
+    table.offsetHeight;
+}
+
+// Client-side filtering for commitments (fallback when no AJAX)
+function filterCommitmentsLocally(searchTerm) {
+    const lowerSearchTerm = searchTerm.toLowerCase();
+    const commitmentRows = document.querySelectorAll('.commitment-row');
+    let visibleCount = 0;
+    
+    commitmentRows.forEach(row => {
+        const nameCell = row.querySelector('.user-name');
+        const emailCell = row.querySelector('.user-email');
+        const descriptionCell = row.querySelector('.description-text');
+        
+        const name = nameCell ? nameCell.textContent.toLowerCase() : '';
+        const email = emailCell ? emailCell.textContent.toLowerCase() : '';
+        const description = descriptionCell ? descriptionCell.textContent.toLowerCase() : '';
+        
+        if (name.includes(lowerSearchTerm) || 
+            email.includes(lowerSearchTerm) || 
+            description.includes(lowerSearchTerm)) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    });
+    
+    // Show/hide empty state based on visible rows
+    const tableContainer = document.getElementById('commitmentsTableContainer');
+    const emptyState = document.getElementById('emptyCommitmentState');
+    
+    if (visibleCount === 0) {
+        if (tableContainer) tableContainer.style.display = 'none';
+        if (emptyState) {
+            emptyState.style.display = 'block';
+            const title = emptyState.querySelector('.empty-state-title');
+            const subtitle = emptyState.querySelector('.empty-state-subtitle');
+            if (title) title.textContent = 'No commitments found';
+            if (subtitle) subtitle.textContent = 'No commitments match your search criteria.';
+        }
+    } else {
+        if (tableContainer) tableContainer.style.display = 'block';
+        if (emptyState) emptyState.style.display = 'none';
+    }
+}
+
+// AJAX-based pagination function
+function loadCommitments(page = 1) {
+    console.log('loadCommitments called with page:', page);
+    
+    if (isLoadingCommitments) {
+        console.log('Already loading commitments, skipping');
+        return;
+    }
+    
+    if (!commitmentPaginationManager) {
+        console.warn('Pagination manager not initialized, using local filtering');
+        return;
+    }
+    
+    console.log('Starting to load commitments...');
+    isLoadingCommitments = true;
+    currentCommitmentPage = page;
+    commitmentPaginationManager.toggleLoadingSpinner(true, 'commitmentsLoadingSpinner', 'commitmentsTableContainer');
+
+    const queryParams = commitmentPaginationManager.buildQueryParams(page, {});
+    const url = `/transactions/{{ transaction.id }}/commitments/?${queryParams}`;
+
+    console.log('Loading commitments with URL:', url);
+
+    commitmentPaginationManager.makeRequest(url)
+    .then(data => {
+        console.log('Received commitment data:', data);
+        renderCommitmentsTable(data);
+        commitmentPaginationManager.toggleLoadingSpinner(false, 'commitmentsLoadingSpinner', 'commitmentsTableContainer');
+        isLoadingCommitments = false;
+    })
+    .catch(error => {
+        console.error('Error loading commitments:', error);
+        commitmentPaginationManager.handleError(error, 'commitmentsTableContainer', 'loadCommitments');
+        commitmentPaginationManager.toggleLoadingSpinner(false, 'commitmentsLoadingSpinner', 'commitmentsTableContainer');
+        isLoadingCommitments = false;
+    });
+}
+
+// Render commitments table with AJAX data
+function renderCommitmentsTable(data) {
+    const tableContainer = document.getElementById('commitmentsTableContainer');
+    const emptyState = document.getElementById('emptyCommitmentState');
+    
+    if (!tableContainer) {
+        return;
+    }
+
+    const commitments = data.commitments;
+    const pagination = data.pagination;
+
+    // Hide empty state if it exists
+    if (emptyState) {
+        emptyState.style.display = 'none';
+    }
+
+    if (commitments.length === 0) {
+        // Show empty state
+        if (emptyState) {
+            emptyState.style.display = 'block';
+            const title = emptyState.querySelector('.empty-state-title');
+            const subtitle = emptyState.querySelector('.empty-state-subtitle');
+            if (title) title.textContent = 'No Commitments Found';
+            if (subtitle) subtitle.textContent = 'No commitments match your search criteria.';
+        }
+        tableContainer.style.display = 'none';
+        
+        // Hide pagination when no results
+        const paginationContainer = document.getElementById('commitmentsPagination');
+        if (paginationContainer) {
+            paginationContainer.style.display = 'none';
+        }
+        return;
+    }
+
+    // Build table HTML
+    let tableHTML = `
+        <div class="commitments-table-wrapper">
+            <table class="commitments-table" id="commitmentsTable">
+                <thead>
+                    <tr class="table-header-row">
+                        <th class="table-header">Investor</th>
+                        <th class="table-header">Amount</th>
+                        <th class="table-header">Date</th>
+                        <th class="table-header">Description</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+
+    commitments.forEach(commitment => {
+        // Format dates to match Django template format (M d, Y)
+        const formatDate = (dateString) => {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 
+                          'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+        };
+        
+        // Format numbers to match Django template (with commas)
+        const formatNumber = (num) => {
+            if (!num) return '0.00';
+            return parseFloat(num).toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        };
+        
+        tableHTML += `
+            <tr class="table-row commitment-row">
+                <td class="table-cell name-email-cell">
+                    <div class="user-info-column">
+                        <div class="user-avatar" style="display: flex; padding: 8px; flex-direction: column; align-items: flex-start; gap: 10px; border-radius: 8px; background: var(--Primary-25, #C1E9DF);">
+                            ${commitment.profile_picture ? 
+                                `<img src="${commitment.profile_picture}" alt="${commitment.name}" class="avatar-img">` :
+                                `<img src="/static/assets/images/new-icons/user.svg" alt="${commitment.name}" class="avatar-img">`
+                            }
+                        </div>
+                        <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
+                            <div class="user-name" style="color: var(--text-950);">${commitment.name}</div>
+                            <div class="user-email" style="color: var(--text-500);">${commitment.email}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="table-cell">
+                    <span class="amount-text">
+                        <p><sup class="currency-superscript">${commitment.currency || ''}</sup>${formatNumber(commitment.amount)}</p>
+                    </span>
+                </td>
+                <td class="table-cell date-text">${formatDate(commitment.date)}</td>
+                <td class="table-cell description-cell">
+                    ${commitment.description ? 
+                        `<span class="description-text">${commitment.description}</span>` :
+                        '<span class="text-muted">-</span>'
+                    }
+                </td>
+            </tr>`;
+    });
+
+    tableHTML += `
+                </tbody>
+            </table>
+        </div>`;
+
+    // Update the DOM
+    tableContainer.innerHTML = tableHTML;
+    tableContainer.style.display = 'block';
+
+    // Ensure table styling is applied
+    setTimeout(() => {
+        ensureCommitmentTableStyling();
+    }, 10);
+
+    // Render pagination after updating the table
+    if (pagination && commitmentPaginationManager) {
+        commitmentPaginationManager.renderPagination(pagination, 'commitmentsPagination');
+        
+        // Show pagination when there are results
+        const paginationContainer = document.getElementById('commitmentsPagination');
+        if (paginationContainer) {
+            paginationContainer.style.display = 'block';
+        }
+        
+        // Ensure pagination styling is applied
+        setTimeout(() => {
+            if (paginationContainer && commitmentPaginationManager.ensurePaginationStyling) {
+                commitmentPaginationManager.ensurePaginationStyling(paginationContainer);
+            }
+        }, 50);
+    }
+}
+</script>
+

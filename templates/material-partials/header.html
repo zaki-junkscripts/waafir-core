@@ -1,0 +1,16 @@
+<!-- Header -->
+<header class="app-header">
+    <div class="header-left">
+        <div class="sidebar-toggle-btn" id="sidebarToggle" aria-label="Toggle sidebar">
+            {% include 'components/icon-button.html' with icon_src="assets/images/new-icons/layout.svg" icon_position="start" no_wrapper=True %}
+        </div>
+        {% include 'components/form/input-icon.html' with id="searchInput" name="search" placeholder="Search user or data" input_class="" icon_src="assets/images/new-icons/search.svg" icon_position="start" no_wrapper=True %}
+    </div>
+    
+    <div class="header-right">
+        {% if organization_options %}
+            {% include 'components/organization-switcher.html' with organization_options=organization_options current_organization=current_organization %}
+        {% endif %}
+        {% include 'components/user-profile.html' with user_name=user.get_full_name user_email=user.email user_role=active_business_profile.get_role_display|default:"User" user_avatar=user.get_profile_picture_url size="medium" show_email=False %}
+    </div>
+</header>

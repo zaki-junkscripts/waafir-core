@@ -1,0 +1,123 @@
+{% comment %}
+Reusable file upload component styled like other inputs.
+Behavior:
+- When no file is selected, show a control saying "choose file to upload" with a plus icon button.
+- After selection, show filename and a trash button to clear.
+Props:
+- id, name, label, required, accept, help_text, help_description, placeholder
+- existing_file_name (optional): when provided, initializes with that filename
+{% endcomment %}
+{% load static %}
+
+<div>
+    <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">
+        {{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}
+    </label>
+
+    <input type="file"
+           id="{{ id }}"
+           name="{{ name }}"
+           class="d-none"
+           accept="{{ accept|default:'.pdf,.jpg,.jpeg,.png' }}"
+           {% if required %}required{% endif %}>
+
+    <div id="{{ id }}_display"
+         class="form-control d-flex align-items-center justify-content-between input-border-padding {% if help_text %}input-border-error{% else %}input-border{% endif %}"
+         role="button">
+        <span class="text-s text-secondary-500" id="{{ id }}_label" style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            {% if existing_file_name %}{{ existing_file_name }}
+            {% elif placeholder %}{{ placeholder }}
+            {% else %}<span class="text-primary-850">Choose file</span> to upload{% endif %}
+        </span>
+        <button type="button" class="p-0 border-0 bg-transparent d-flex align-items-center justify-content-center" id="{{ id }}_action" aria-label="Add file" style="flex: 0 0 24px; width: 24px; height: 24px;">
+            <!-- plus icon by default -->
+            <img id="{{ id }}_plus" src="{% static 'assets/images/new-icons/add-circle-field.svg' %}" width="24" height="24" alt="Add">
+            <!-- trash icon (hidden until file selected) -->
+            <img id="{{ id }}_trash" src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" width="24" height="24" alt="Remove" class="d-none">
+        </button>
+    </div>
+
+    {% comment %} <!-- Minimal loader appears during form submission (upload in progress) -->
+    <div id="{{ id }}_loader" class="d-none mt-2">
+        <span class="spinner-border spinner-border-sm text-primary me-2" role="status" aria-hidden="true"></span>
+        <span class="text-xs text-secondary-800">Uploading…</span>
+    </div> {% endcomment %}
+
+    {% if help_description %}
+    <div class="form-text text-xs font-weight-regular mt-1 text-secondary-800">{{ help_description }}</div>
+    {% endif %}
+    {% if help_text %}
+    <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>
+    {% endif %}
+
+    <script>
+    (function(){
+        const input = document.getElementById('{{ id }}');
+        const display = document.getElementById('{{ id }}_display');
+        const label = document.getElementById('{{ id }}_label');
+        const actionBtn = document.getElementById('{{ id }}_action');
+        const plus = document.getElementById('{{ id }}_plus');
+        const trash = document.getElementById('{{ id }}_trash');
+        const initialLabel = label.textContent;
+        const loader = document.getElementById('{{ id }}_loader');
+
+        function openPicker(){ input.click(); }
+        function setSelected(name){
+            label.textContent = name;
+            plus.classList.add('d-none');
+            trash.classList.remove('d-none');
+            actionBtn.setAttribute('aria-label', 'Remove file');
+             // style the selected filename as a chip
+            label.style.backgroundColor = 'var(--text-light-200)';
+            label.style.borderRadius = '16px';
+            label.style.padding = '6px 10px';
+            label.style.color = 'var(--text-950)';
+        }
+        function clearSelected(){
+            input.value = '';
+            label.textContent = initialLabel;
+            trash.classList.add('d-none');
+            plus.classList.remove('d-none');
+            actionBtn.setAttribute('aria-label', 'Add file');
+            if (loader) loader.classList.add('d-none');
+            // remove chip styling
+            label.style.backgroundColor = '';
+            label.style.borderRadius = '';
+            label.style.padding = '';
+            label.style.color = '';
+        }
+
+        // Initialize with existing file name if provided via label text (not placeholder)
+        {% if existing_file_name %}
+            setSelected('{{ existing_file_name }}');
+        {% endif %}
+
+        display.addEventListener('click', openPicker);
+        plus.parentElement.addEventListener('click', openPicker);
+        actionBtn.addEventListener('click', function(e){
+            if (!trash.classList.contains('d-none')) {
+                e.stopPropagation();
+                clearSelected();
+            }
+        });
+        input.addEventListener('change', function(){
+            if (input.files && input.files.length > 0) {
+                setSelected(input.files[0].name);
+            } else {
+                clearSelected();
+            }
+        });
+
+        // Show loader on form submit if this input has a file selected
+        const formEl = input.closest('form');
+        if (formEl) {
+            formEl.addEventListener('submit', function(){
+                if (input.files && input.files.length > 0 && loader) {
+                    loader.classList.remove('d-none');
+                }
+            });
+        }
+    })();
+    </script>
+</div>
+

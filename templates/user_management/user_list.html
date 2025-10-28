@@ -1,257 +1,138 @@
-{% extends 'base.html' %}
+{% extends 'base_material.html' %}
 {% load static %}
 
 {% block title %}User Management{% endblock %}
+{% block extra_head %}
+    <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+{% endblock %}
 
 {% block content %}
-<div class="page-content">
-    <!-- Toast Container -->
-    <div class="position-fixed top-0 end-0 p-3" style="z-index: 1050">
+<div class="page-content" style="padding: 12px 24px 0 24px">
+    <!-- Global notification containers -->
+    <div id="modern-toaster" class="modern-toaster position-fixed top-2 end-0 p-3" style="z-index: 9999"></div>
+    <div class="position-fixed top-0 end-0 p-3" style="z-index: 9999">
         <div id="toastContainer"></div>
     </div>
-
-    <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-3">
-        <div class="breadcrumb-title pe-3">User Management</div>
-        <div class="ps-3">
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-0 p-0">
-                    <li class="breadcrumb-item"><a href="{% url 'home' %}"><i class="bx bx-home-alt"></i></a></li>
-                    <li class="breadcrumb-item active" aria-current="page">Users</li>
-                </ol>
-            </nav>
+    <div class="d-flex align-items-center justify-content-between">
+        <div class="pb-4">
+            <div class="mb-1 headline-l font-weight-bold">User Management</div>
+            <div class="text-l font-weight-regular text-secondary-500">Here you can manage list of users you added in your company.</div>
+        </div>
+        <div>
+            <button type="button" class="btn btn-primary" onclick="openInviteUserModal()">
+                <img src="{% static 'assets/images/new-icons/user-add-2.svg' %}" alt="add" class="icon-svg"> Invite User
+            </button>
         </div>
     </div>
+    <div>
+    <!-- Users Table -->
+     <div class="col-12" id="usersTableContainer">
+         {% include "user_management/partials/users_table.html" with users=users role_filter=role_filter search_query=search_query pending_invitations=pending_invitations show_pending_invites=show_pending_invites %}
+    </div>
+    <div class="row mb-5">
+        <div class="col-3">
+            {% include "user_management/partials/user_stats_card.html" with title="Total Users Listed" value=total_users_count %}
+        </div>  
+        <div class="col-3">
+            {% include "user_management/partials/user_stats_card.html" with title="Total Owners Listed" value=owners_count %}
+        </div>
+        <div class="col-3">
+            {% include "user_management/partials/user_stats_card.html" with title="Total Editors Listed" value=editors_count %}
+        </div>  
+        <div class="col-3">
+            {% include "user_management/partials/user_stats_card.html" with title="Total Viewers Listed" value=viewers_count %}
+        </div>          
+    </div>
+    
+</div>
+</div>
 
-    <div class="card">
-        <div class="card-body">
-            <div class="d-flex align-items-center">
-                <h5 class="mb-0">Users</h5>
-                <div class="ms-auto">
-                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#inviteUserModal">
-                        <i class="bx bx-user-plus me-1"></i> Invite User
-                    </button>
-                </div>
-            </div>
-            <hr>
-            
-            <!-- Filters -->
-            <div class="row mb-3">
-                <div class="col-md-6">
-                    <div class="position-relative">
-                        <input type="text" 
-                               id="searchInput" 
-                               class="form-control" 
-                               placeholder="Search by name or email" 
-                               value="{{ search_query|default:'' }}"
-                               autocomplete="off">
-                        <div class="position-absolute top-50 end-0 translate-middle-y pe-3" id="searchSpinner" style="display: none;">
-                            <div class="spinner-border spinner-border-sm text-primary" role="status">
-                                <span class="visually-hidden">Loading...</span>
-                            </div>
-                        </div>
+<!-- Include Material UI Invite User Modal -->
+{% include 'components/modals/invite-user.html' %}
+
+<!-- Include Deactivate User Modal -->
+{% include 'components/modals/deactivate-user-modal.html' %}
+
+<!-- Material UI Cancel Invitation Modal -->
+<!-- Cancel Invitation Modal (Bootstrap) -->
+<div class="modal fade" id="cancel-invitation-modal" tabindex="-1" aria-labelledby="cancelInvitationModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center gap-3" style="width: 60px; height: 60px; border-radius: 16px; background: var(--error-500);">
+                        <img src="{% static 'assets/images/new-icons/x-circle-filled.svg' %}" alt="Cancel">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="cancelInvitationModalLabel">Cancel Invitation</h5>
                     </div>
                 </div>
-                <div class="col-md-6 text-end">
-                    <div class="btn-group" role="group">
-                        <a href="{% url 'user_list' %}{% if search_query %}?q={{ search_query }}{% endif %}" class="btn btn-outline-primary {% if not role_filter %}active{% endif %}">All</a>
-                        {% for role_value, role_name in user_roles %}
-                        <a href="{% url 'user_list' %}?role={{ role_value }}{% if search_query %}&q={{ search_query }}{% endif %}" class="btn btn-outline-primary {% if role_filter == role_value %}active{% endif %}">{{ role_name }}</a>
-                        {% endfor %}
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" style="padding: 0 24px">
+                <hr class="my-3" style="opacity:.1">
+                <div class="text-l text-secondary-500 my-3">
+                    Please confirm you wish to cancel this user's invitation to the transaction.
+                </div>
+                
+                <hr class="my-3" style="opacity:.1">
+            </div>
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" class="text-xl form-button d-block w-100 border-0 primary-form-button" id="confirmCancelBtn">
+                            <span style="color: var(--text-light-25);">Yes, Cancel</span>
+                        </button>
                     </div>
                 </div>
             </div>
-            
-            <!-- Users Table -->
-            <div class="table-responsive" id="usersTableContainer">
-                {% include "user_management/partials/users_table.html" with users=users %}
-            </div>
-            
-            <!-- Pagination -->
-            {% if users.has_other_pages %}
-            <nav aria-label="Page navigation">
-                <ul class="pagination justify-content-center mt-3">
-                    {% if users.has_previous %}
-                    <li class="page-item">
-                        <a class="page-link" href="?page={{ users.previous_page_number }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" aria-label="Previous">
-                            <span aria-hidden="true">&laquo;</span>
-                        </a>
-                    </li>
-                    {% else %}
-                    <li class="page-item disabled">
-                        <a class="page-link" href="#" aria-label="Previous">
-                            <span aria-hidden="true">&laquo;</span>
-                        </a>
-                    </li>
-                    {% endif %}
-                    
-                    {% for i in users.paginator.page_range %}
-                    {% if users.number == i %}
-                    <li class="page-item active"><a class="page-link" href="#">{{ i }}</a></li>
-                    {% else %}
-                    <li class="page-item"><a class="page-link" href="?page={{ i }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">{{ i }}</a></li>
-                    {% endif %}
-                    {% endfor %}
-                    
-                    {% if users.has_next %}
-                    <li class="page-item">
-                        <a class="page-link" href="?page={{ users.next_page_number }}{% if role_filter %}&role={{ role_filter }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" aria-label="Next">
-                            <span aria-hidden="true">&raquo;</span>
-                        </a>
-                    </li>
-                    {% else %}
-                    <li class="page-item disabled">
-                        <a class="page-link" href="#" aria-label="Next">
-                            <span aria-hidden="true">&raquo;</span>
-                        </a>
-                    </li>
-                    {% endif %}
-                </ul>
-            </nav>
-            {% endif %}
         </div>
     </div>
     
-    <!-- Pending Invitations Card -->
-    {% if pending_invitations %}
-    <div class="card mt-4">
-        <div class="card-body">
-            <h5 class="mb-3">Pending Invitations</h5>
-            <div class="table-responsive">
-                <table class="table table-striped table-hover">
-                    <thead>
-                        <tr>
-                            <th>Email</th>
-                            <th>Invited By</th>
-                            <th>Date</th>
-                            <th>Expires</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for invitation in pending_invitations %}
-                        <tr>
-                            <td>{{ invitation.email }}</td>
-                            <td>{{ invitation.invited_by.get_full_name }}</td>
-                            <td>{{ invitation.created_at|date:"M d, Y" }}</td>
-                            <td>{{ invitation.expires_at|date:"M d, Y" }}</td>
-                            <td>
-                                <button type="button" class="btn btn-sm btn-primary resend-invitation" data-invitation-id="{{ invitation.id }}">
-                                    <i class="bx bx-mail-send"></i> Resend
-                                </button>
-                                <button type="button" class="btn btn-sm btn-danger cancel-invitation" data-invitation-id="{{ invitation.id }}" data-email="{{ invitation.email }}">
-                                    <i class="bx bx-x"></i> Cancel
-                                </button>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-    {% endif %}
-</div>
-
-<!-- Invite User Modal -->
-<div class="modal fade" id="inviteUserModal" tabindex="-1" aria-labelledby="inviteUserModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="inviteUserModalLabel">Invite User</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <form id="inviteUserForm">
-                    <div class="mb-3">
-                        <label for="email" class="form-label">Email</label>
-                        <input type="email" class="form-control" id="email" name="email" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="role" class="form-label">Role</label>
-                        <select class="form-select" id="role" name="role">
-                            <option value="viewer">Viewer</option>
-                            <option value="editor">Editor</option>
-                        </select>
-                    </div>
-                    <div class="alert alert-danger d-none" id="inviteError"></div>
-                </form>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="sendInviteBtn">Send Invitation</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Deactivate User Modal -->
-<div class="modal fade" id="deactivateUserModal" tabindex="-1" aria-labelledby="deactivateUserModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deactivateUserModalLabel">Confirm Deactivation</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to remove <span id="deactivateUserName"></span> from your organization?</p>
-                <p class="text-danger">This action cannot be undone.</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-danger" id="confirmDeactivateBtn">Remove User</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Cancel Invitation Modal -->
-<div class="modal fade" id="cancelInvitationModal" tabindex="-1" aria-labelledby="cancelInvitationModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="cancelInvitationModalLabel">Confirm Cancellation</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to cancel the invitation for <span id="cancelInvitationEmail"></span>?</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">No</button>
-                <button type="button" class="btn btn-danger" id="confirmCancelBtn">Yes, Cancel Invitation</button>
-            </div>
-        </div>
-    </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
+<style>
+    @import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css");
+    @import url("https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css");
+</style>
+
 <script>
-// Toast notification functions
-function showToast(message, type = 'success') {
-    const toastContainer = document.getElementById('toastContainer');
-    const toastId = 'toast-' + Date.now();
-    
-    const toastHtml = `
-        <div id="${toastId}" class="toast align-items-center border-0 text-white bg-${type}" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="d-flex">
-                <div class="toast-body">
-                    ${message}
+    // Toast notification functions
+    // Bridge to global showNotification (modern toaster)
+    function showToast(message, type = 'success') {
+        if (typeof showNotification === 'function') {
+            showNotification(message, type);
+            return;
+        }
+        // Fallback to Bootstrap toasts if showNotification is unavailable
+        let toastContainer = document.getElementById('toastContainer');
+        if (!toastContainer) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'position-fixed top-0 end-0 p-3';
+            wrapper.style.zIndex = '1050';
+            wrapper.innerHTML = '<div id="toastContainer"></div>';
+            document.body.appendChild(wrapper);
+            toastContainer = document.getElementById('toastContainer');
+        }
+        const toastId = 'toast-' + Date.now();
+        const toastHtml = `
+            <div id="${toastId}" class="toast align-items-center border-0 text-white bg-${type}" role="alert" aria-live="assertive" aria-atomic="true">
+                <div class="d-flex">
+                    <div class="toast-body">${message}</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
                 </div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-            </div>
-        </div>
-    `;
-    
-    toastContainer.insertAdjacentHTML('beforeend', toastHtml);
-    const toastElement = document.getElementById(toastId);
-    const toast = new bootstrap.Toast(toastElement, { delay: 5000 });
-    toast.show();
-    
-    // Remove toast element after it's hidden
-    toastElement.addEventListener('hidden.bs.toast', function() {
-        toastElement.remove();
-    });
-}
+            </div>`;
+        toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+        const toastElement = document.getElementById(toastId);
+        const toast = new bootstrap.Toast(toastElement, { delay: 5000 });
+        toast.show();
+        toastElement.addEventListener('hidden.bs.toast', function() { toastElement.remove(); });
+    }
 
 // Debounce function
 function debounce(func, wait) {
@@ -267,14 +148,15 @@ function debounce(func, wait) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    const searchInput = document.getElementById('searchInput');
-    const searchSpinner = document.getElementById('searchSpinner');
+    let searchInput = document.getElementById('searchInput');
+    let searchSpinner = document.getElementById('searchSpinner');
     const usersTableContainer = document.getElementById('usersTableContainer');
     
     // Function to update table content via AJAX
     function performSearch(query) {
-        // Show spinner
-        searchSpinner.style.display = 'block';
+        // Show spinner (re-query in case DOM changed earlier)
+        if (!searchSpinner) searchSpinner = document.getElementById('searchSpinner');
+        if (searchSpinner) searchSpinner.style.display = 'block';
         
         // Build URL with current filters
         const currentUrl = new URL(window.location.href);
@@ -300,15 +182,25 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.text())
         .then(html => {
             usersTableContainer.innerHTML = html;
+            // Re-query the new elements after render
+            searchSpinner = document.getElementById('searchSpinner');
+            searchInput = document.getElementById('searchInput');
             // Hide spinner
-            searchSpinner.style.display = 'none';
+            if (searchSpinner) searchSpinner.style.display = 'none';
+            // Re-bind search input
+            if (searchInput) {
+                searchInput.addEventListener('input', function(e) {
+                    const query = e.target.value.trim();
+                    debouncedSearch(query);
+                });
+            }
             // Reinitialize role selects and other event listeners
             initializeEventListeners();
         })
         .catch(error => {
             console.error('Error:', error);
-            showToast('Failed to perform search. Please try again.', 'danger');
-            searchSpinner.style.display = 'none';
+            showToast('Failed to perform search. Please try again.', 'error');
+            if (searchSpinner) searchSpinner.style.display = 'none';
         });
     }
     
@@ -318,14 +210,33 @@ document.addEventListener('DOMContentLoaded', function() {
     }, 500);
     
     // Handle input changes
-    searchInput.addEventListener('input', function(e) {
-        const query = e.target.value.trim();
-        debouncedSearch(query);
-    });
+    if (searchInput) {
+        searchInput.addEventListener('input', function(e) {
+            const query = e.target.value.trim();
+            debouncedSearch(query);
+        });
+    }
     
     // Function to initialize event listeners for dynamic content
-    function initializeEventListeners() {
-        // Handle Role Updates
+            function initializeEventListeners() {
+                // Helper to set role pill colors based on value
+                function setRolePillStyle(selectEl, value) {
+                    const role = (value || selectEl.value || '').toString().toLowerCase();
+                    // Default
+                    let bg = 'var(--text-light-600)';
+                    let fg = 'var(--text-950)';
+                    if (role === 'viewer') {
+                        bg = 'var(--violet-50)';
+                        fg = 'var(--violet-800)';
+                    } else if (role === 'editor') {
+                        bg = 'var(--secondary-50)';
+                        fg = 'var(--secondary-800)';
+                    } 
+                    selectEl.style.backgroundColor = bg;
+                    selectEl.style.color = fg;
+                }
+
+                // Handle Role Updates
         document.querySelectorAll('.role-select').forEach(select => {
             // Remove any options that aren't viewer or editor
             Array.from(select.options).forEach(option => {
@@ -334,10 +245,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
 
+                    // Apply initial style
+                    setRolePillStyle(select);
+
             select.addEventListener('change', function() {
                 const userId = this.dataset.userId;
                 const formData = new FormData();
-                formData.append('role', this.value);
+                        formData.append('role', this.value);
+                        const prevValue = this.dataset.originalValue;
+                        const prevBg = this.style.backgroundColor;
+                        const prevFg = this.style.color;
+                        // Optimistic UI update
+                        setRolePillStyle(this, this.value);
                 
                 fetch(`/users/update-role/${userId}/`, {
                     method: 'POST',
@@ -349,20 +268,25 @@ document.addEventListener('DOMContentLoaded', function() {
                 .then(response => response.json())
                 .then(data => {
                     if (data.error) {
-                        showToast(data.error, 'danger');
+                        showToast(data.error, 'error');
                         // Reset select to previous value
-                        this.value = this.dataset.originalValue;
+                                this.value = prevValue;
+                                // Revert colors
+                                this.style.backgroundColor = prevBg;
+                                this.style.color = prevFg;
                         return;
                     }
                     
                     showToast('User role updated successfully!');
-                    this.dataset.originalValue = this.value;
+                            this.dataset.originalValue = this.value;
                 })
                 .catch(error => {
                     console.error('Error:', error);
-                    showToast('Failed to update user role. Please try again.', 'danger');
+                    showToast('Failed to update user role. Please try again.', 'error');
                     // Reset select to previous value
-                    this.value = this.dataset.originalValue;
+                            this.value = prevValue;
+                            this.style.backgroundColor = prevBg;
+                            this.style.color = prevFg;
                 });
             });
             
@@ -370,17 +294,73 @@ document.addEventListener('DOMContentLoaded', function() {
             select.dataset.originalValue = select.value;
         });
         
-        // Handle Deactivate User
-        document.querySelectorAll('.deactivate-user').forEach(button => {
+        // Handle Resend Invitation
+        document.querySelectorAll('.resend-invitation').forEach(button => {
             button.addEventListener('click', function() {
-                const userId = this.dataset.userId;
-                const userName = this.dataset.userName;
+                // Hide tooltip
+                const tooltip = bootstrap.Tooltip.getInstance(this);
+                if (tooltip) tooltip.hide();
                 
-                document.getElementById('deactivateUserName').textContent = userName;
-                document.getElementById('confirmDeactivateBtn').dataset.userId = userId;
+                const invitationId = this.dataset.invitationId;
+                const btn = this;
                 
-                const modal = new bootstrap.Modal(document.getElementById('deactivateUserModal'));
-                modal.show();
+                // Save original content
+                const originalContent = btn.innerHTML;
+                const originalBackground = btn.style.background;
+                
+                // Disable button and show spinner
+                btn.disabled = true;
+                btn.style.background = 'var(--text-light-400)';
+                btn.innerHTML = `
+                    <div class="btn-circle-spinner" aria-hidden="true">
+                        <svg viewBox="0 0 50 50">
+                            <circle class="path-bg" cx="25" cy="25" r="20" fill="none" stroke-width="4"></circle>
+                            <path class="path" d="M25 5 a 20 20 0 0 1 0 40" fill="none" stroke-width="4"></path>
+                        </svg>
+                    </div>
+                `;
+                
+                fetch(`/users/resend-invitation/${invitationId}/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken')
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        showToast(data.error, 'error');
+                        return;
+                    }
+                    
+                    showToast('Invitation resent successfully!');
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showToast('Failed to resend invitation. Please try again.', 'error');
+                })
+                .finally(() => {
+                    // Restore button
+                    btn.disabled = false;
+                    btn.style.background = originalBackground;
+                    btn.innerHTML = originalContent;
+                });
+            });
+        });
+        
+        // Handle Cancel Invitation
+        document.querySelectorAll('.cancel-invitation').forEach(button => {
+            button.addEventListener('click', function() {
+                // Hide tooltip
+                const tooltip = bootstrap.Tooltip.getInstance(this);
+                if (tooltip) tooltip.hide();
+                
+                const invitationId = this.dataset.invitationId;
+                const email = this.dataset.email;
+                
+                document.getElementById('confirmCancelBtn').dataset.invitationId = invitationId;
+                
+                openCancelInvitationModal();
             });
         });
     }
@@ -388,120 +368,225 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize event listeners on page load
     initializeEventListeners();
     
-    // Handle Send Invitation
-    const sendInviteBtn = document.getElementById('sendInviteBtn');
-    const inviteUserForm = document.getElementById('inviteUserForm');
-    const inviteUserModal = document.getElementById('inviteUserModal');
-    const inviteError = document.getElementById('inviteError');
-
-    sendInviteBtn.addEventListener('click', function() {
-        const formData = new FormData(inviteUserForm);
+    // Filter users function for filter buttons (full page reload on tab switch)
+    window.filterUsers = function(role) {
+        const params = new URLSearchParams();
+        if (role && role !== 'all') {
+            params.set('role', role);
+        }
+        // Do not carry over search query when switching tabs
+        const newUrl = params.toString() ? `/users/?${params.toString()}` : '/users/';
+        window.location.href = newUrl;
+    };
+    
+    // Pagination function (similar to audit logs)
+    function updateUsersPagination(totalPages, currentPage) {
+        const pagination = $('#usersPagination');
+        pagination.empty();
         
-        fetch('/users/invite/', {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken')
+        // Only show pagination if there are multiple pages
+        if (totalPages <= 1) {
+            pagination.hide();
+            return;
+        }
+        
+        pagination.show();
+        
+        // Previous button
+        pagination.append(`
+            <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link text-s" href="#" data-page="${currentPage - 1}"><img src="/static/assets/images/new-icons/arrow-left.svg" alt="previous" style="width: 20px; height: 20px;"></a>
+            </li>
+        `);
+        
+        // Page numbers
+        for (let i = 1; i <= totalPages; i++) {
+            if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+                pagination.append(`
+                    <li class="page-item ${i === currentPage ? 'active' : ''}">
+                        <a class="page-link text-s" href="#" data-page="${i}">${i}</a>
+                    </li>
+                `);
+            } else if (i === currentPage - 3 || i === currentPage + 3) {
+                pagination.append(`
+                    <li class="page-item disabled" style="background-color: var(--text-light-600);">
+                        <span class="text-s page-link">...</span>
+                    </li>
+                `);
             }
+        }
+        
+        // Next button
+        pagination.append(`
+            <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+                <a class="page-link text-s" href="#" data-page="${currentPage + 1}"><img src="/static/assets/images/new-icons/arrow-right.svg" alt="next" style="width: 20px; height: 20px;"></a>
+            </li>
+        `);
+        
+        // Add click handlers for pagination
+        $('.page-link[data-page]').on('click', function(e) {
+            e.preventDefault();
+            const page = $(this).data('page');
+            if (page > 0 && page <= totalPages) {
+                loadUsersPage(page);
+            }
+        });
+    }
+    
+    // Load users page function
+    function loadUsersPage(page) {
+        const currentUrl = new URL(window.location.href);
+        const params = new URLSearchParams();
+        
+        // Preserve existing filters
+        const roleFilter = currentUrl.searchParams.get('role');
+        const searchQuery = currentUrl.searchParams.get('q');
+        
+        if (roleFilter) params.set('role', roleFilter);
+        if (searchQuery) params.set('q', searchQuery);
+        params.set('page', page);
+        params.set('ajax', '1');
+        
+        const container = document.getElementById('usersTableContainer');
+        
+        // Fetch updated content
+        fetch(`/users/?${params.toString()}`, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
         })
-        .then(response => response.json())
-        .then(data => {
-            if (data.error) {
-                showToast(data.error, 'danger');
-                return;
-            }
-            
-            // Show success message
-            showToast('Invitation sent successfully!');
-            
-            // Close modal and reset form
-            const modal = bootstrap.Modal.getInstance(inviteUserModal);
-            modal.hide();
-            inviteUserForm.reset();
-            inviteError.classList.add('d-none');
-                    
-            // Reload page to show updated invitation list
-            window.location.reload();
+        .then(response => response.text())
+        .then(html => {
+            container.innerHTML = html;
+            // Reinitialize event listeners
+            if (typeof initializeEventListeners === 'function') initializeEventListeners();
+            // Reinitialize pagination after content load
+            setTimeout(() => {
+                // Get pagination info from the loaded content
+                const paginationInfo = document.querySelector('[data-pagination-info]');
+                if (paginationInfo) {
+                    const totalUsers = parseInt(paginationInfo.dataset.totalUsers) || 0;
+                    const currentPage = parseInt(paginationInfo.dataset.currentPage) || 1;
+                    const usersPerPage = 10;
+                    const totalPages = Math.ceil(totalUsers / usersPerPage);
+                    updateUsersPagination(totalPages, currentPage);
+                }
+            }, 100);
         })
         .catch(error => {
-            console.error('Error:', error);
-            showToast('Failed to send invitation. Please try again.', 'danger');
+            console.error('Error loading users:', error);
+            showToast('Failed to load users. Please try again.', 'error');
         });
-    });
+    }
     
-    // Handle Deactivate User
-    document.getElementById('confirmDeactivateBtn').addEventListener('click', function() {
-        const userId = this.dataset.userId;
+    // Initialize pagination on page load
+    $(document).ready(function() {
+        // Calculate pagination from current data
+        const totalUsers = parseInt('{{ users.paginator.count|default:0 }}') || 0;
+        const currentPage = parseInt('{{ users.number|default:1 }}') || 1;
+        const usersPerPage = 10;
+        const totalPages = Math.ceil(totalUsers / usersPerPage);
         
-        fetch(`/users/deactivate/${userId}/`, {
-            method: 'POST',
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken')
+        updateUsersPagination(totalPages, currentPage);
+    });
+    
+    // Table sorting functionality
+    let currentSort = { field: null, direction: 'asc' };
+    
+    // Inline CSS for tiny circular button spinner (once per page)
+    (function ensureButtonSpinnerStyles(){
+        if (document.getElementById('btn-spinner-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'btn-spinner-styles';
+        style.textContent = `
+        @keyframes btn-spin { to { transform: rotate(360deg); } }
+        .btn-circle-spinner { width:18px; height:18px; }
+        .btn-circle-spinner svg { width:100%; height:100%; display:block; }
+        .btn-circle-spinner .path-bg { stroke: rgba(0,0,0,0.08); }
+        .btn-circle-spinner .path { stroke: var(--primary-800); stroke-linecap: round; animation: btn-spin 0.9s linear infinite; transform-origin: 50% 50%; }
+        `;
+        document.head.appendChild(style);
+    })();
+    
+    window.sortTable = function(field, event) {
+        if (event) event.preventDefault();
+        
+        const table = document.getElementById('usersTable');
+        if (!table) return;
+        
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        
+        // Toggle direction if same field, otherwise default to asc
+        if (currentSort.field === field) {
+            currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            currentSort.field = field;
+            currentSort.direction = 'asc';
+        }
+        
+        // Sort rows based on field
+        rows.sort((a, b) => {
+            let aVal, bVal;
+            
+            switch(field) {
+                case 'user':
+                    aVal = a.querySelector('td:nth-child(1) .searchable')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(1) .searchable')?.textContent.trim() || '';
+                    break;
+                case 'role':
+                    aVal = a.querySelector('td:nth-child(2)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(2)')?.textContent.trim() || '';
+                    break;
+                case 'status':
+                    aVal = a.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+                    break;
+                case 'nda':
+                    aVal = a.querySelector('td:nth-child(4)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(4)')?.textContent.trim() || '';
+                    break;
+                // Pending invitations table fields
+                case 'email':
+                    aVal = a.querySelector('td:nth-child(1) .searchable')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(1) .searchable')?.textContent.trim() || '';
+                    break;
+                case 'invited_by':
+                    aVal = a.querySelector('td:nth-child(2)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(2)')?.textContent.trim() || '';
+                    break;
+                case 'date':
+                    aVal = a.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(3)')?.textContent.trim() || '';
+                    break;
+                case 'expires':
+                    aVal = a.querySelector('td:nth-child(4)')?.textContent.trim() || '';
+                    bVal = b.querySelector('td:nth-child(4)')?.textContent.trim() || '';
+                    break;
+                default:
+                    return 0;
             }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.error) {
-                showToast(data.error, 'danger');
-                return;
+            
+            const comparison = aVal.localeCompare(bVal);
+            return currentSort.direction === 'asc' ? comparison : -comparison;
+        });
+        
+        // Re-append sorted rows
+        rows.forEach(row => tbody.appendChild(row));
+        
+        // Update sort icons
+        table.querySelectorAll('th a i').forEach(icon => {
+            icon.className = 'bi bi-chevron-expand';
+        });
+        
+        const clickedHeader = event?.target.closest('a');
+        if (clickedHeader) {
+            const icon = clickedHeader.querySelector('i');
+            if (icon) {
+                icon.className = currentSort.direction === 'asc' ? 'bi bi-chevron-up' : 'bi bi-chevron-down';
             }
-            
-            showToast('User removed successfully!');
-            
-            // Close modal
-            const modal = bootstrap.Modal.getInstance(document.getElementById('deactivateUserModal'));
-            modal.hide();
-            
-            // Reload page to update user list
-            window.location.reload();
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showToast('Failed to remove user. Please try again.', 'danger');
-        });
-    });
+        }
+    };
     
-    // Handle Resend Invitation
-    document.querySelectorAll('.resend-invitation').forEach(button => {
-        button.addEventListener('click', function() {
-            const invitationId = this.dataset.invitationId;
-            
-            fetch(`/users/resend-invitation/${invitationId}/`, {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': getCookie('csrftoken')
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.error) {
-                    showToast(data.error, 'danger');
-                    return;
-                }
-                
-                showToast('Invitation resent successfully!');
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showToast('Failed to resend invitation. Please try again.', 'danger');
-            });
-        });
-    });
-    
-    // Handle Cancel Invitation
-    document.querySelectorAll('.cancel-invitation').forEach(button => {
-        button.addEventListener('click', function() {
-            const invitationId = this.dataset.invitationId;
-            const email = this.dataset.email;
-            
-            document.getElementById('cancelInvitationEmail').textContent = email;
-            document.getElementById('confirmCancelBtn').dataset.invitationId = invitationId;
-            
-            const modal = new bootstrap.Modal(document.getElementById('cancelInvitationModal'));
-            modal.show();
-        });
-    });
-    
+    // Handle Cancel Invitation confirm button
     document.getElementById('confirmCancelBtn').addEventListener('click', function() {
         const invitationId = this.dataset.invitationId;
         
@@ -514,24 +599,39 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => response.json())
         .then(data => {
             if (data.error) {
-                showToast(data.error, 'danger');
+                showToast(data.error, 'error');
                 return;
             }
             
             showToast('Invitation canceled successfully!');
             
             // Close modal
-            const modal = bootstrap.Modal.getInstance(document.getElementById('cancelInvitationModal'));
-            modal.hide();
+            closeCancelInvitationModal();
             
             // Reload page to update invitation list
             window.location.reload();
         })
         .catch(error => {
             console.error('Error:', error);
-            showToast('Failed to cancel invitation. Please try again.', 'danger');
+            showToast('Failed to cancel invitation. Please try again.', 'error');
         });
     });
 });
+
+function openCancelInvitationModal() {
+    const modalEl = document.getElementById('cancel-invitation-modal');
+    if (modalEl && window.bootstrap) {
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+    }
+}
+
+function closeCancelInvitationModal() {
+    const modalEl = document.getElementById('cancel-invitation-modal');
+    if (modalEl && window.bootstrap) {
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.hide();
+    }
+}
 </script>
 {% endblock %} 

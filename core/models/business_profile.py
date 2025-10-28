@@ -126,6 +126,22 @@ class BusinessProfile(BaseModel):
 
     # Encrypted lender API key returned by external lender service
     lender_api_key_encrypted = models.TextField(null=True, blank=True)
+    
+    # KYC/AML requirement for this business profile
+    requires_kyc = models.BooleanField(
+        default=True,
+        verbose_name="Requires KYC",
+        help_text="Whether this business profile needs KYC/AML verification. "
+                  "Set automatically based on global settings at creation, but can be manually overridden."
+    )
+    
+    # Analytics Dashboard access for this business profile
+    analytics_dashboard_enabled = models.BooleanField(
+        default=True,
+        verbose_name="Enable Analytics Dashboard",
+        help_text="Override global analytics dashboard settings for this customer. "
+                  "Enable or disable analytics dashboard access for this specific customer."
+    )
 
     def is_investor(self):
         """Check if business profile is an investor type"""
@@ -137,6 +153,26 @@ class BusinessProfile(BaseModel):
 
     def __str__(self):
         return self.company_name
+    
+    def save(self, *args, **kwargs):
+        """
+        Override save to set requires_kyc and analytics_dashboard_enabled based on global settings for new instances.
+        """
+        # For new instances, set KYC requirement and analytics dashboard based on global settings
+        if not self.pk:
+            try:
+                from core.utils.settings_helper import is_kyc_required, is_analytics_dashboard_enabled_globally
+                self.requires_kyc = is_kyc_required()
+                self.analytics_dashboard_enabled = is_analytics_dashboard_enabled_globally()
+            except Exception as e:
+                # If settings can't be loaded, default to True for both for safety
+                import logging
+                logger = logging.getLogger(__name__)
+                logger.warning(f"Could not load global settings, using defaults: {str(e)}")
+                self.requires_kyc = True
+                self.analytics_dashboard_enabled = True
+        
+        super().save(*args, **kwargs)
 
     # Secure storage helpers for lender API key
     def set_lender_api_key(self, api_key: str) -> None:

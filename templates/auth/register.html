@@ -4,92 +4,64 @@
 {% block title %}Register - Waafir{% endblock %}
 
 {% block content %}
-<div class="section-authentication-signin d-flex align-items-center justify-content-center my-5 my-lg-4">
-    <div class="container">
-        <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3">
-            <div class="col mx-auto">
-                <div class="card mb-0">
-                    <div class="card-body">
-                        <div class="p-4">
-                            <div class="mb-4 text-center">
-                                <img src="{% static 'assets/images/waafir-logo.png' %}" class="logo-icon" alt="logo icon">
-                            </div>
-                            <div class="text-center mb-4">
-                                <h5 class="mb-0">Create Account</h5>
-                                {% if company_info %}
-                                <p class="mb-0">Join {{ company_info.company_name }} on Waafir</p>
-                                {% else %}
-                                <p class="mb-0">Get started with your free account</p>
-                                {% endif %}
-                            </div>
-                            <div class="form-body">
-                                <form class="row g-3" method="post">
-                                    {% csrf_token %}
-                                    {% if messages %}
-                                    <div class="alert alert-danger">
-                                        {% for message in messages %}
-                                            <p>{{ message }}</p>
-                                        {% endfor %}
-                                    </div>
-                                    {% endif %}
-                                    {% if company_info %}
-                                    <div class="col-12">
-                                        <div class="alert alert-info">
-                                            <h6 class="mb-2">You've been invited to join:</h6>
-                                            <p class="mb-1"><strong>Company:</strong> {{ company_info.company_name }}</p>
-                                            <p class="mb-1"><strong>Invited by:</strong> {{ company_info.invited_by }}</p>
-                                            <input type="hidden" name="invitation_token" value="{{ company_info.token }}">
-                                            <input type="hidden" name="join_company" value="true">
-                                        </div>
-                                    </div>
-                                    {% endif %}
-                                    <div class="col-sm-6">
-                                        <label for="id_first_name" class="form-label">First Name</label>
-                                        <input type="text" name="first_name" class="form-control" id="id_first_name" required value="{{ form_data.first_name }}">
-                                    </div>
-                                    <div class="col-sm-6">
-                                        <label for="id_last_name" class="form-label">Last Name</label>
-                                        <input type="text" name="last_name" class="form-control" id="id_last_name" required value="{{ form_data.last_name }}">
-                                    </div>
-                                    <div class="col-12">
-                                        <label for="id_email" class="form-label">Email</label>
-                                        <input type="email" name="email" class="form-control" id="id_email" required value="{{ form_data.email }}">
-                                    </div>
-                                    <div class="col-12">
-                                        <label for="id_password1" class="form-label">Password</label>
-                                        <div class="input-group">
-                                            <input type="password" name="password1" class="form-control" id="id_password1" required>
-                                            <span class="input-group-text password-toggle"><i class="bx bx-hide"></i></span>
-                                        </div>
-                                    </div>
-                                    <div class="col-12">
-                                        <label for="id_password2" class="form-label">Confirm Password</label>
-                                        <div class="input-group">
-                                            <input type="password" name="password2" class="form-control" id="id_password2" required>
-                                            <span class="input-group-text password-toggle"><i class="bx bx-hide"></i></span>
-                                        </div>
-                                    </div>
-                                    <div class="col-12">
-                                        <div class="d-grid">
-                                            <button type="submit" class="btn btn-primary">
-                                                <span class="button-content">Sign up</span>
-                                                <span class="loading-spinner d-none">
-                                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                                                    <span class="ms-1">Processing...</span>
-                                                </span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div class="col-12 text-center">
-                                        <p class="mb-0">Already have an account? <a href="{% url 'login' %}">Sign in here</a></p>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
+<div class="w-60 mx-auto" style="max-width: 560px;">
+    <div class="mb-4">
+        <h2 class="headline-m font-weight-bold mb-1" style="color: var(--text-950);">Welcome to Waafir</h2>
+        <p class="text-l font-weight-regular mb-2" style="color: var(--text-500);">Infrastructure. Analytics. Data. Everything deals run on -- done better.</p>
+    </div>
+
+    <div class="form-body">
+        <form class="row g-3" method="post">
+            {% csrf_token %}
+
+            {# Field-level errors are shown via helper text in inputs #}
+
+            {% if company_info %}
+            <div class="col-12">
+                <div class="alert alert-info">
+                    <h6 class="mb-2">You've been invited to join:</h6>
+                    <p class="mb-1"><strong>Company:</strong> {{ company_info.company_name }}</p>
+                    <p class="mb-1"><strong>Invited by:</strong> {{ company_info.invited_by }}</p>
+                    <input type="hidden" name="invitation_token" value="{{ company_info.token }}">
+                    <input type="hidden" name="join_company" value="true">
                 </div>
             </div>
-        </div>
+            {% endif %}
+
+            {% include 'components/form/text-input.html' with col_classes='col-sm-6' label='First Name' id='id_first_name' name='first_name' type='text' required=True value=form_data.first_name placeholder='Enter your first name' icon_left_class='bx bx-user' help_text=field_errors.first_name %}
+            {% include 'components/form/text-input.html' with col_classes='col-sm-6' label='Last Name' id='id_last_name' name='last_name' type='text' required=True value=form_data.last_name placeholder='Enter your last name' icon_left_class='bx bx-user' help_text=field_errors.last_name %}
+            {% include 'components/form/email-input.html' with col_classes='col-12' label='Email' id='id_email' name='email' required=True value=form_data.email placeholder='Enter your email address' help_text=field_errors.email %}
+
+            {% include 'components/form/password-input.html' with label='Password' id='id_password1' name='password1' required=True placeholder='Enter your password' icon_left_class='bx bx-lock-alt' help_text=field_errors.password1 %}
+            {% include 'components/form/password-input.html' with label='Confirm Password' id='id_password2' name='password2' required=True placeholder='Confirm your password' icon_left_class='bx bx-lock-alt' help_text=field_errors.password2 %}
+
+            <div class="col-12 mb-3">
+                <small class="text-xs font-weight-regular d-block" style="color: var(--text-800);">The password must be at least 8 characters long, contain both upper and lower case characters and at least 1 number.</small>
+            </div>
+
+            <div id="cta-disabled">
+                {% include 'components/form/disabled-form-button.html' with label='Get Started' %}
+            </div>
+
+            <div id="cta-enabled" class="d-none">
+                {% include 'components/form/primary-form-button.html' with label='Get Started' %}
+            </div>
+
+            <div class="col-12">
+                <div class="d-flex align-items-center my-2">
+                    <div class="flex-grow-1 reg-divider-left"></div>
+                    <span class="mx-2 text-xs" style="color: var(--text-950);">Or continue with</span>
+                    <div class="flex-grow-1 reg-divider-right"></div>
+                </div>
+            </div>
+
+            {% include 'components/form/social-google-button.html' %}
+            
+            <div class="col-12 text-center">
+                <p class="mb-5 text-s font-weight-regular" style="color: var(--text-950);">Already have an account? <a href="{% url 'login' %}" class="font-weight-bold">Sign In</a></p>
+                <p class="mb-0 text-s font-weight-regular" style="color: var(--text-950);">By continuing, you agree to our <a href="#" class="font-weight-bold">Terms of Use</a> and <a href="#" class="font-weight-bold">Privacy Policy</a></p>
+            </div>
+        </form>
     </div>
 </div>
 {% endblock %}
@@ -114,15 +86,37 @@
         });
     });
 
-    // Handle form submission loading state
-    document.querySelector('form').addEventListener('submit', function() {
-        const submitButton = this.querySelector('button[type="submit"]');
-        const buttonContent = submitButton.querySelector('.button-content');
-        const loadingSpinner = submitButton.querySelector('.loading-spinner');
-        
-        buttonContent.classList.add('d-none');
-        loadingSpinner.classList.remove('d-none');
-        submitButton.disabled = true;
-    });
+    // Toggle CTA buttons based on form validity
+    (function() {
+        const form = document.querySelector('form');
+        const disabledWrap = document.getElementById('cta-disabled');
+        const enabledWrap = document.getElementById('cta-enabled');
+
+        function updateButtons() {
+            // HTML5 validity check (respects required and patterns)
+            const formIsValid = form.checkValidity();
+            if (formIsValid) {
+                disabledWrap.classList.add('d-none');
+                enabledWrap.classList.remove('d-none');
+            } else {
+                enabledWrap.classList.add('d-none');
+                disabledWrap.classList.remove('d-none');
+            }
+        }
+
+        form.addEventListener('input', updateButtons, true);
+        updateButtons();
+
+        // Handle form submission loading state for enabled button
+        form.addEventListener('submit', function() {
+            const submitButton = this.querySelector('#cta-enabled button[type="submit"]');
+            if (!submitButton) return;
+            const buttonContent = submitButton.querySelector('.button-content');
+            const loadingSpinner = submitButton.querySelector('.loading-spinner');
+            buttonContent.classList.add('d-none');
+            loadingSpinner.classList.remove('d-none');
+            submitButton.disabled = true;
+        });
+    })();
 </script>
 {% endblock %} 

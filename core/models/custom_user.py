@@ -1,6 +1,7 @@
 import uuid
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+from django.utils import timezone
 import logging
 
 logger = logging.getLogger(__name__)
@@ -9,6 +10,7 @@ class CustomUser(AbstractUser):
 
     two_factor_enabled = models.BooleanField(default=False)
     nda_signed = models.BooleanField(default=False, verbose_name="NDA signed")
+    nda_signed_date = models.DateTimeField(null=True, blank=True, verbose_name="NDA signed date")
     is_onboarding_completed = models.BooleanField(
         default=False,
         verbose_name="Onboarding completed"
@@ -41,7 +43,7 @@ class CustomUser(AbstractUser):
 
     @property
     def has_completed_kyc(self):
-        """Check if user has completed step 3 (KYC/AML)"""
+        """Check if user has completed KYC/AML for their active business profile"""
         if not self.pk:  # If instance hasn't been saved yet
             return False
         user_business_profile = self.user_business_profiles.select_related('business_profile').first()
@@ -49,20 +51,52 @@ class CustomUser(AbstractUser):
             return False
         return hasattr(user_business_profile.business_profile, 'kyc_aml_profiles') and user_business_profile.business_profile.kyc_aml_profiles.exists()
 
-    @property
-    def profile_completion_percentage(self):
-        """Calculate profile completion percentage"""
+    def requires_kyc_for_business_profile(self, business_profile):
+        """Check if KYC is required for a specific business profile"""
+        if not business_profile:
+            return False
+        return business_profile.requires_kyc
+
+    def has_completed_kyc_for_business_profile(self, business_profile):
+        """Check if user has completed KYC for a specific business profile"""
+        if not business_profile:
+            return False
+        return hasattr(business_profile, 'kyc_aml_profiles') and business_profile.kyc_aml_profiles.exists()
+
+    def get_profile_completion_percentage_for_business_profile(self, business_profile):
+        """Calculate profile completion percentage for a specific business profile"""
         completed_items = 0
-        total_items = 3  # Business profile, NDA, KYC/AML
         
-        if self.has_business_profile:
-            completed_items += 1
-        if self.nda_signed:
-            completed_items += 1
-        if self.has_completed_kyc:
-            completed_items += 1
+        # Check if KYC is required for this specific business profile
+        kyc_required = business_profile.requires_kyc if business_profile else True
+        
+        if kyc_required:
+            # When KYC is required: Business profile (33%) + NDA (33%) + KYC (34%) = 100%
+            total_items = 3
+            if self.has_business_profile:
+                completed_items += 1
+            if self.nda_signed:
+                completed_items += 1
+            if self.has_completed_kyc_for_business_profile(business_profile):
+                completed_items += 1
+        else:
+            # When KYC is not required: Business profile (50%) + NDA (50%) = 100%
+            total_items = 2
+            if self.has_business_profile:
+                completed_items += 1
+            if self.nda_signed:
+                completed_items += 1
             
         return int((completed_items / total_items) * 100)
+    
+    @property
+    def profile_completion_percentage(self):
+        """Calculate profile completion percentage based on first business profile (legacy)"""
+        # This is kept for backward compatibility
+        user_business_profile = self.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile:
+            return self.get_profile_completion_percentage_for_business_profile(user_business_profile.business_profile)
+        return 0
 
     def update_onboarding_status(self):
         """Update onboarding completion status"""
@@ -81,15 +115,23 @@ class CustomUser(AbstractUser):
         # Set username to email for compatibility
         self.username = self.email
 
-        # For new instances, just save with default values
+        # For new instances, set onboarding status
         if not self.pk:
             self.is_onboarding_completed = False
-            return super().save(*args, **kwargs)
-        
+
+        # Check if NDA was just signed (changed from False to True)
+        if self.pk:
+            try:
+                old_instance = CustomUser.objects.get(pk=self.pk)
+                if not old_instance.nda_signed and self.nda_signed and not self.nda_signed_date:
+                    self.nda_signed_date = timezone.now()
+            except CustomUser.DoesNotExist:
+                pass
+
         # Only update onboarding status if we're not already updating it
         update_fields = kwargs.get('update_fields', None)
         is_admin_save = getattr(self, '_admin_save', False)
-        
+
         if not is_admin_save and (update_fields is None or 'is_onboarding_completed' not in update_fields):
             # Only require business profile and NDA for onboarding completion
             self.is_onboarding_completed = bool(
@@ -111,13 +153,21 @@ class CustomUser(AbstractUser):
         return 'completed'
 
     @property
+    def nda_status(self):
+        """Returns NDA status for template compatibility"""
+        if self.nda_signed:
+            return 'signed'
+        else:
+            return 'not-signed'
+
+    @property
     def current_onboarding_url(self):
         """Returns the URL for the current onboarding step"""
         step_urls = {
             'step_one': 'onboarding_step_one',
             'step_two': 'onboarding_step_two',
             'step_three': 'onboarding_step_three',  # Keep this for profile updates
-            'completed': 'home'
+            'completed': 'dashboard'
         }
         return step_urls.get(self.current_onboarding_step, 'onboarding_step_one')
 

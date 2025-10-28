@@ -26,16 +26,16 @@ body {
 	letter-spacing: .5px;
 	background: var(--background-light);
 	overflow-x: hidden;
-	font-family: Roboto, sans-serif
+	font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 a {
-	color: var(--accent);
+	color: var(--primary-850);
 	text-decoration: none !important;
 }
 
 a:hover {
-	color: var(--accent-dark);
+	color: var(--primary-900);
 }
 
 .wrapper {
@@ -714,6 +714,10 @@ a:hover {
 
 .radius-10 {
 	border-radius: 10px
+}
+
+.radius-12 {
+	border-radius: 12px
 }
 
 .radius-15 {
@@ -1794,11 +1798,10 @@ a:hover {
 }
 
 .bg-login {
-	background-image: url(../images/login-images/bg-login-img.jpg);
+	background-image: url(../images/login-images/forms-bg.png);
 	background-size: cover;
-	background-position: center;
+	background-position: unset;
 	background-repeat: no-repeat;
-	background-attachment: fixed
 }
 
 .bg-forgot {

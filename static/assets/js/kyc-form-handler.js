@@ -37,11 +37,11 @@ class KYCFormHandler {
             input.addEventListener('change', this.handleFileChange.bind(this));
         });
         
-        // Shareholder form
-        const addShareholderBtn = document.getElementById('add-shareholder');
-        if (addShareholderBtn) {
-            addShareholderBtn.addEventListener('click', this.addShareholderEntry.bind(this));
-        }
+        // Shareholder form - now handled by modal in step_three.html
+        // const addShareholderBtn = document.getElementById('add-shareholder');
+        // if (addShareholderBtn) {
+        //     addShareholderBtn.addEventListener('click', this.addShareholderEntry.bind(this));
+        // }
         
         // Input changes for data persistence
         this.form.addEventListener('input', this.updateStoredFormData.bind(this));
@@ -90,8 +90,13 @@ class KYCFormHandler {
                 } else {
                     console.error('Could not find shareholder entry container for file upload');
                 }
+            } else if (input.name === 'modal_shareholder_picture' || input.name === 'modal_shareholder_address') {
+                // Handle modal file uploads - store the file key on the input element for retrieval
+                input.dataset.fileKey = fileKey;
             } else {
                 this.fileUploads.set(input.name, fileKey);
+                // Mark the original input so other logic (like CTA validation) can detect an uploaded file
+                input.dataset.fileKey = fileKey;
             }
             
             // Update UI to show success
@@ -143,7 +148,22 @@ class KYCFormHandler {
         }
 
         // Type validation
-        const allowedTypes = ALLOWED_FILE_TYPES[inputName];
+        let allowedTypes = ALLOWED_FILE_TYPES[inputName];
+        
+        // Handle modal file inputs which have different names
+        if (!allowedTypes) {
+            if (inputName === 'modal_shareholder_picture') {
+                allowedTypes = ALLOWED_FILE_TYPES['shareholder_pictures[]'];
+            } else if (inputName === 'modal_shareholder_address') {
+                allowedTypes = ALLOWED_FILE_TYPES['shareholder_address_proofs[]'];
+            }
+        }
+        
+        if (!allowedTypes) {
+            console.warn(`No file type validation defined for input: ${inputName}`);
+            return; // Skip validation if no rules defined
+        }
+        
         const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
         if (!allowedTypes.includes(fileExtension)) {
             throw new Error(`Invalid file type. Allowed types: ${allowedTypes.join(', ')}`);
@@ -159,6 +179,7 @@ class KYCFormHandler {
         }
         const progressContainer = document.createElement('div');
         progressContainer.className = 'progress mt-2';
+        progressContainer.style.height = '1px';
         progressContainer.innerHTML = `
             <div class="progress-bar" role="progressbar" style="width: 0%"></div>
         `;
@@ -278,14 +299,11 @@ class KYCFormHandler {
     async handleFormSubmit(event) {
         event.preventDefault();
 
-        // Show loading state
-        const submitButton = this.form.querySelector('button[type="submit"]');
-        const buttonContent = submitButton.querySelector('.button-content');
-        const loadingSpinner = submitButton.querySelector('.loading-spinner');
-        
-        buttonContent.classList.add('d-none');
-        loadingSpinner.classList.remove('d-none');
-        submitButton.disabled = true;
+        // Prepare submit controls and loader elements
+        const submitButton = event.submitter || this.form.querySelector('button[type="submit"]');
+        const pageLoader = document.getElementById('onboarding-loader');
+        const pageContent = document.getElementById('onboarding-content');
+        if (submitButton) submitButton.disabled = true;
 
         try {
             // Validate form
@@ -302,6 +320,12 @@ class KYCFormHandler {
                 throw new Error(`Please upload all required files: ${missingFiles.join(', ')}`);
             }
 
+            // Show full-page loader and hide content (after validation passes)
+            if (pageLoader && pageContent) {
+                pageLoader.classList.remove('d-none');
+                pageContent.classList.add('d-none');
+            }
+
             // Create a new FormData instance
             const formData = new FormData(this.form);
             
@@ -315,55 +339,64 @@ class KYCFormHandler {
                 formData.append(inputName, fileKey);
             });
 
-            // Get all shareholder entries
+            // Check if we're using the new modal approach or old inline approach
             const shareholderEntries = document.querySelectorAll('.shareholder-entry');
+            const hiddenInputsContainer = document.getElementById('shareholder-hidden-inputs');
             
-            // Clear any existing shareholder fields to prevent duplicates
-            formData.delete('shareholder_names[]');
-            formData.delete('shareholder_phones[]');
-            formData.delete('shareholder_emails[]');
-            formData.delete('shareholder_pictures[]');
-            formData.delete('shareholder_address_proofs[]');
-            
-            // Validate and add shareholder data
-            const shareholderErrors = [];
-            shareholderEntries.forEach((entry, index) => {
-                const name = entry.querySelector('[name="shareholder_names[]"]').value;
-                const phone = entry.querySelector('[name="shareholder_phones[]"]').value;
-                const email = entry.querySelector('[name="shareholder_emails[]"]').value;
+            if (hiddenInputsContainer && hiddenInputsContainer.innerHTML.trim()) {
+                // New modal approach - hidden inputs are already in the form, don't interfere
+            } else if (shareholderEntries.length > 0) {
+                // Old inline approach - rebuild from shareholder entries
                 
+                // Clear any existing shareholder fields to prevent duplicates
+                formData.delete('shareholder_names[]');
+                formData.delete('shareholder_phones[]');
+                formData.delete('shareholder_emails[]');
+                formData.delete('shareholder_pictures[]');
+                formData.delete('shareholder_address_proofs[]');
                 
-                if (name && phone && email) {
-                    // Check if documents are uploaded
-                    const uploads = this.shareholderUploads[index];
-                    if (!uploads) {
-                        shareholderErrors.push(`No documents uploaded for shareholder: ${name}`);
-                        return;
+                // Validate and add shareholder data
+                const shareholderErrors = [];
+                shareholderEntries.forEach((entry, index) => {
+                    const name = entry.querySelector('[name="shareholder_names[]"]').value;
+                    const phone = entry.querySelector('[name="shareholder_phones[]"]').value;
+                    const email = entry.querySelector('[name="shareholder_emails[]"]').value;
+                    
+                    
+                    if (name && phone && email) {
+                        // Check if documents are uploaded
+                        const uploads = this.shareholderUploads[index];
+                        if (!uploads) {
+                            shareholderErrors.push(`No documents uploaded for shareholder: ${name}`);
+                            return;
+                        }
+                        
+                        if (!uploads.picture) {
+                            shareholderErrors.push(`Photo ID not uploaded for shareholder: ${name}`);
+                            return;
+                        }
+                        
+                        if (!uploads.address_proof) {
+                            shareholderErrors.push(`Address proof not uploaded for shareholder: ${name}`);
+                            return;
+                        }
+                        
+                        // Add shareholder data to form
+                        formData.append('shareholder_names[]', name);
+                        formData.append('shareholder_phones[]', phone);
+                        formData.append('shareholder_emails[]', email);
+                        formData.append('shareholder_pictures[]', uploads.picture);
+                        formData.append('shareholder_address_proofs[]', uploads.address_proof);
+                        
                     }
-                    
-                    if (!uploads.picture) {
-                        shareholderErrors.push(`Photo ID not uploaded for shareholder: ${name}`);
-                        return;
-                    }
-                    
-                    if (!uploads.address_proof) {
-                        shareholderErrors.push(`Address proof not uploaded for shareholder: ${name}`);
-                        return;
-                    }
-                    
-                    // Add shareholder data to form
-                    formData.append('shareholder_names[]', name);
-                    formData.append('shareholder_phones[]', phone);
-                    formData.append('shareholder_emails[]', email);
-                    formData.append('shareholder_pictures[]', uploads.picture);
-                    formData.append('shareholder_address_proofs[]', uploads.address_proof);
-                    
+                });
+                
+                // Check for shareholder errors
+                if (shareholderErrors.length > 0) {
+                    throw new Error(shareholderErrors.join('\n'));
                 }
-            });
-            
-            // Check for shareholder errors
-            if (shareholderErrors.length > 0) {
-                throw new Error(shareholderErrors.join('\n'));
+            } else {
+                // No shareholders found - proceeding without shareholder data
             }
 
             // Submit the form
@@ -398,10 +431,12 @@ class KYCFormHandler {
             }, 2000);
 
         } catch (error) {
-            // Reset loading state
-            buttonContent.classList.remove('d-none');
-            loadingSpinner.classList.add('d-none');
-            submitButton.disabled = false;
+            // Hide full-page loader and re-enable form on errors
+            if (pageLoader && pageContent) {
+                pageLoader.classList.add('d-none');
+                pageContent.classList.remove('d-none');
+            }
+            if (submitButton) submitButton.disabled = false;
             
             this.showFormError(error.message);
         }
@@ -538,6 +573,10 @@ class KYCFormHandler {
             const fileUrl = document.getElementById(field.urlId)?.value;
             const input = this.form.querySelector(`[name="${field.name}"]`);
             if (input && fileUrl) {
+                // Treat existing files as uploaded
+                this.fileUploads.set(field.name, fileUrl);
+                // Mark input so other logic can see it's satisfied
+                input.dataset.fileKey = fileUrl;
                 const previewContainer = input.parentNode.querySelector('.file-preview');
                 if (previewContainer) {
                     previewContainer.innerHTML = `

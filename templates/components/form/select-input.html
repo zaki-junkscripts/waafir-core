@@ -1,0 +1,84 @@
+{% comment %}
+Reusable select/dropdown field component rendered as a Bootstrap dropdown
+Props:
+- col_classes, label, id, name, options: list of [value, label]
+- value, placeholder, required, input_class, help_text, icon, show_label, fixed_value, no_wrapper
+{% endcomment %}
+
+{% if not no_wrapper %}
+<div class="{{ col_classes|default:'col-12' }}">
+{% endif %}
+  
+  {% if show_label != False %}
+  <label for="{{ id }}" class="form-label text-s font-weight-regular" style="color: var(--text-950);">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
+  {% endif %}
+  <div class="dropdown w-100">
+    <button class="form-control text-start d-flex align-items-center justify-content-between {{ input_class }} select-input-border-padding {% if help_text %}input-border-error{% else %}input-border{% endif %}"
+            type="button" data-bs-toggle="dropdown" aria-expanded="false" id="{{ id }}_btn">
+      <span class="selected-text text-s font-weight-regular">
+        {% if fixed_value %}
+          <span class="selected-fixed-value" style="color: var(--text-25); margin-right: 4px;">{{ fixed_value }}</span>
+        {% endif %}
+        <span class="selected-dynamic-text">
+          {% if value %}{% for option in options %}{% if option.value == value or option.0 == value %}{% if option.text %}{{ option.text }}{% else %}{{ option.1 }}{% endif %}{% endif %}{% endfor %}{% else %}{{ placeholder }}{% endif %}
+        </span>
+      </span>
+      <i class="{{ icon|default:'bx bx-chevron-down' }}"></i>
+    </button>
+    <ul class="dropdown-menu w-100 p-2 select-scroll" aria-labelledby="{{ id }}_btn" style="border-radius: 12px; max-height: 240px; overflow-y: auto;">
+      {% if options %}
+        {% for option in options %}
+        <li>
+          <a href="#" class="text-l font-weight-regular dropdown-item d-flex align-items-center justify-content-between rounded-3 py-2 {% if value == option.value or value == option.0 %}active{% endif %}"
+             data-value="{% if option.value %}{{ option.value }}{% else %}{{ option.0 }}{% endif %}" style="--active-bg: var(--primary-100);">
+            <span>{% if option.text %}{{ option.text }}{% else %}{{ option.1 }}{% endif %}</span>
+            <i class="bx bx-check text-primary-850 {% if value != option.value and value != option.0 %}d-none{% endif %}"></i>
+          </a>
+        </li>
+        {% endfor %}
+      {% endif %}
+    </ul>
+    <input type="hidden" id="{{ id }}" name="{{ name }}" value="{{ value }}" {% if required %}required{% endif %}>
+  </div>
+  {% if help_text %}
+  <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>
+  {% endif %}
+
+  <script>
+  (function(){
+    const root = document.currentScript.parentElement;
+    const button = root.querySelector('#{{ id }}_btn');
+    const hidden = root.querySelector('#{{ id }}');
+    const textSpan = button.querySelector('.selected-text');
+    root.querySelectorAll('.dropdown-item').forEach(function(item){
+      item.addEventListener('click', function(e){
+        e.preventDefault();
+        const val = this.getAttribute('data-value');
+        hidden.value = val;
+        // Toggle check icons and active state
+        root.querySelectorAll('.dropdown-item').forEach(function(i){
+          i.classList.remove('active');
+          const icon = i.querySelector('.bx');
+          if (icon) icon.classList.add('d-none');
+        });
+        this.classList.add('active');
+        const icon = this.querySelector('.bx');
+        if (icon) icon.classList.remove('d-none');
+        // Update the dynamic text while preserving the fixed value
+        const dynamicTextSpan = textSpan.querySelector('.selected-dynamic-text');
+        if (dynamicTextSpan) {
+          dynamicTextSpan.textContent = this.querySelector('span').textContent;
+        } else {
+          textSpan.textContent = this.querySelector('span').textContent;
+        }
+        
+        // Trigger change event on the hidden input
+        const changeEvent = new Event('change', { bubbles: true });
+        hidden.dispatchEvent(changeEvent);
+      });
+    });
+  })();
+  </script>
+{% if not no_wrapper %}
+</div>
+{% endif %}

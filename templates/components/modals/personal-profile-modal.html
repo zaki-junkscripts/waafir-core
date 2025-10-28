@@ -1,0 +1,296 @@
+{% load static %}
+
+<!-- Personal Profile Modal -->
+<div class="modal fade" id="personalProfileModal" tabindex="-1" aria-labelledby="personalProfileModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px; border: 1px solid var(--text-light-200);">
+            <!-- Modal Header -->
+            <div class="modal-header align-items-start" style="border-bottom: 0; padding: 24px 24px 0 24px;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; background-color: var(--primary-850); border-radius: 16px;">
+                        <img src="{% static 'assets/images/new-icons/user-filled.svg' %}" alt="Personal Profile" style="width: 20px; height: 20px;">
+                    </div>
+                    <div>
+                        <h5 class="mb-0 headline-xs font-weight-bold text-secondary-950" id="personalProfileModalLabel">Personal Profile</h5>
+                        <p class="text-s font-weight-regular text-secondary-500 mb-0 mt-1">Please edit the following information to update personal profile.</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="modal-body" style="padding: 0 24px">
+                <hr class="my-3" style="opacity:.1">
+                <form id="personalProfileForm" method="post" action="{% url 'update_user_profile' %}">
+                    {% csrf_token %}
+                    
+                    <!-- First Name and Last Name Row -->
+                    <div class="row mb-3">
+                        <div class="col-6" id="first_name_wrapper">
+                            {% include 'components/form/text-input.html' with id="first_name" name="first_name" label="First Name" required=True col_classes="col-12" value=user.first_name placeholder="Enter your first name" %}
+                        </div>
+                        <div class="col-6" id="last_name_wrapper">
+                            {% include 'components/form/text-input.html' with id="last_name" name="last_name" label="Last Name" required=True col_classes="col-12" value=user.last_name placeholder="Enter your last name" %}
+                        </div>
+                    </div>
+
+                    <!-- Email Field -->
+                    <div class="row mb-3">
+                        <div class="col-12">
+                            <label for="email" class="form-label text-s font-weight-regular mb-2" style="color: var(--text-950);">Email <span class="text-danger">*</span></label>
+                            <div class="position-relative">
+                            <input type="email" 
+                                   name="email" 
+                                   id="email" 
+                                   class="form-control text-s font-weight-regular input-border-padding pe-5 input-border" 
+                                   required
+                                   disabled
+                                   value="{{ user.email }}"
+                                   style="background-color: var(--text-light-400); color: var(--text-50);">
+                                <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
+                                    <img src="{% static 'assets/images/new-icons/email-icon.svg' %}" alt="Email" width="24" height="24">
+                                </span>
+                            </div>
+                            <div class="form-text text-xs mt-1" style="color: var(--text-550);">Email cannot be changed as it's used for login.</div>
+                        </div>
+                    </div>
+
+                    <!-- Phone Number Field -->
+                    <div class="row mb-3">
+                        <div class="col-12" id="phone_number_wrapper">
+                            <label for="phone_number" class="form-label text-s font-weight-regular mb-2" style="color: var(--text-950);">Phone Number</label>
+                            <div class="position-relative">
+                                <input type="tel" 
+                                       name="phone_number" 
+                                       id="phone_number" 
+                                       class="form-control text-s font-weight-regular input-border-padding pe-5 input-border" 
+                                       placeholder="Enter your phone number"
+                                       value="{{ user.phone_number }}"
+                                       pattern="[\+]?[0-9]{10,15}"
+                                       title="Phone number should be 10-15 digits, optionally starting with +">
+                                <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
+                                    <img src="{% static 'assets/images/new-icons/call-icon.svg' %}" alt="Phone" width="24" height="24">
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bio Field -->
+                    <div class="row mb-3">
+                        <div class="col-12" id="bio_wrapper">
+                            <label for="bio" class="form-label text-s font-weight-regular mb-2" style="color: var(--text-950);">Bio</label>
+                            <textarea 
+                                name="bio" 
+                                id="bio" 
+                                class="form-control text-s font-weight-regular input-border-padding input-border" 
+                                style="min-height: 120px; resize: vertical;"
+                                placeholder="Tell us about yourself...">{{ user.bio|default:"" }}</textarea>
+                        </div>
+                    </div>
+                </form>
+                <hr class="my-3" style="opacity:.1">
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer" style="border-top: 0; padding: 0 24px 24px;">
+                <div class="w-100 d-flex justify-content-end gap-2">
+                    <div class="col-auto">
+                        <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
+                    </div>
+                    <div class="col flex-grow-1">
+                        <button type="button" id="updatePersonalProfileBtn" class="text-xl form-button d-block w-100 border-0 primary-form-button" onclick="updatePersonalProfile()">
+                            <span style="color: var(--text-light-25);">Update</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Personal Profile Modal Management
+document.addEventListener('DOMContentLoaded', function() {
+    const modalElement = document.getElementById('personalProfileModal');
+    
+    if (modalElement) {
+        // Ensure backdrop is removed when modal is hidden
+        modalElement.addEventListener('hidden.bs.modal', function () {
+            // Remove any remaining backdrops
+            const backdrops = document.querySelectorAll('.modal-backdrop');
+            backdrops.forEach(backdrop => backdrop.remove());
+            
+            // Ensure body classes are cleaned up
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+            
+            // Clear all error messages
+            clearAllErrors();
+        });
+    }
+});
+
+// Clear all error messages
+function clearAllErrors() {
+    const fieldWrappers = ['first_name_wrapper', 'last_name_wrapper', 'phone_number_wrapper', 'bio_wrapper'];
+    
+    fieldWrappers.forEach(wrapperId => {
+        const wrapper = document.getElementById(wrapperId);
+        if (wrapper) {
+            // Remove existing error message
+            const existingError = wrapper.querySelector('.form-text');
+            if (existingError) {
+                existingError.remove();
+            }
+            
+            // Remove error border class
+            const input = wrapper.querySelector('input, textarea');
+            if (input) {
+                input.classList.remove('input-border-error');
+                input.classList.add('input-border');
+            }
+        }
+    });
+}
+
+// Show error for specific field
+function showFieldError(fieldName, errorMessage) {
+    const wrapper = document.getElementById(fieldName + '_wrapper');
+    const inputElement = document.getElementById(fieldName);
+    
+    if (!wrapper || !errorMessage) return;
+    
+    // Remove existing error if any
+    const existingError = wrapper.querySelector('.form-text');
+    if (existingError) {
+        existingError.remove();
+    }
+    
+    // Create and add error message
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'form-text';
+    errorDiv.style.color = 'var(--error-500)';
+    errorDiv.textContent = errorMessage;
+    wrapper.appendChild(errorDiv);
+    
+    // Add error border class to input
+    if (inputElement) {
+        inputElement.classList.remove('input-border');
+        inputElement.classList.add('input-border-error');
+    }
+}
+
+// Validate phone number
+function validatePhoneNumber(phone) {
+    if (!phone) return true; // Phone is optional
+    
+    // Remove spaces and dashes for validation
+    const cleanPhone = phone.replace(/[\s\-]/g, '');
+    
+    // Check if it's a valid format: optional +, then 10-15 digits
+    const phoneRegex = /^[\+]?[0-9]{10,15}$/;
+    return phoneRegex.test(cleanPhone);
+}
+
+// Update Personal Profile Function
+function updatePersonalProfile() {
+    const form = document.getElementById('personalProfileForm');
+    const submitBtn = document.getElementById('updatePersonalProfileBtn');
+    const buttonText = submitBtn.querySelector('span');
+    
+    // Clear previous errors
+    clearAllErrors();
+    
+    // Client-side validation
+    const firstName = document.getElementById('first_name').value.trim();
+    const lastName = document.getElementById('last_name').value.trim();
+    const phoneNumber = document.getElementById('phone_number').value.trim();
+    
+    let hasErrors = false;
+    
+    // Validate first name
+    if (!firstName) {
+        showFieldError('first_name', 'First name is required.');
+        hasErrors = true;
+    }
+    
+    // Validate last name
+    if (!lastName) {
+        showFieldError('last_name', 'Last name is required.');
+        hasErrors = true;
+    }
+    
+    // Validate phone number format
+    if (phoneNumber && !validatePhoneNumber(phoneNumber)) {
+        showFieldError('phone_number', 'Phone number must be 10-15 digits.');
+        hasErrors = true;
+    }
+    
+    if (hasErrors) {
+        return;
+    }
+    
+    // Show loading state
+    submitBtn.disabled = true;
+    const originalText = buttonText.textContent;
+    buttonText.textContent = 'Updating...';
+    
+    // Submit form via AJAX
+    fetch(form.action, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: new FormData(form)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Show success notification
+            if (typeof showNotification === 'function') {
+                showNotification(data.message || 'Personal profile updated successfully!', 'success');
+            }
+            
+            // Close modal properly
+            const modalElement = document.getElementById('personalProfileModal');
+            if (modalElement) {
+                const modal = bootstrap.Modal.getInstance(modalElement) || new bootstrap.Modal(modalElement);
+                modal.hide();
+            }
+            
+            // Reload page to show updated data
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+        } else {
+            // Handle field-specific errors
+            if (data.errors && typeof data.errors === 'object') {
+                // Show errors under specific fields
+                Object.keys(data.errors).forEach(fieldName => {
+                    showFieldError(fieldName, data.errors[fieldName]);
+                });
+            } else {
+                // Show general error message
+                if (typeof showNotification === 'function') {
+                    showNotification(data.error || 'Failed to update personal profile. Please try again.', 'error');
+                }
+            }
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        // Show general error notification
+        if (typeof showNotification === 'function') {
+            showNotification('An error occurred while updating profile. Please try again.', 'error');
+        }
+    })
+    .finally(() => {
+        // Reset button state
+        submitBtn.disabled = false;
+        buttonText.textContent = originalText;
+    });
+}
+
+</script>

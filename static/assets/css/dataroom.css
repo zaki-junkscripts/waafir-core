@@ -292,7 +292,7 @@
 
 .progress {
     height: 4px;
-    border-radius: 2px;
+    border-radius: 12px;
     overflow: hidden;
 }
 

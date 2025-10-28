@@ -24,8 +24,8 @@ function showUnarchiveConfirmation(itemId) {
     window.state.versionToUnarchive = null;
     
     // Update modal title and content
-    $("#unarchiveConfirmationModalLabel").text("Unarchive Document");
-    $(".modal-body p:first").text("Are you sure you want to unarchive this document? It will be restored to its original location in the dataroom.");
+    $("#unarchiveConfirmationModalLabel").text("Unarchive Item");
+    $(".modal-body p:first").text("Are you sure you want to unarchive this item? It will be restored to its original location in the dataroom.");
     
     // Show the checkbox for controlling version unarchive
     $('#unarchive-options').removeClass('d-none');
@@ -182,8 +182,131 @@ function confirmUnarchive() {
                     $('.modal-backdrop').remove();
                     $('body').removeClass('modal-open').css('padding-right', '');
                     
-                    // Reload the page to refresh the list
-                    setTimeout(() => location.reload(), 1000);
+                    // Find the row FIRST before doing anything else
+                    const row = $(`.file-list-table tbody tr`).filter(function(){
+                        const button = $(this).find('button[onclick*="showUnarchiveConfirmation"]');
+                        return button.length && button.attr('onclick').includes(window.itemToUnarchive);
+                    }).first();
+                    
+                    // Check if this is a folder BEFORE removing the row
+                    let isFolder = false;
+                    let folderName = '';
+                    
+                    if (row.length > 0) {
+                        // Try to get the unarchive button from the row
+                        const unarchiveButton = row.find('.unarchive-trigger');
+                        const dataIsFolder = unarchiveButton.attr('data-is-folder');
+                        
+                        if (dataIsFolder === 'true') {
+                            isFolder = true;
+                        } else {
+                            // Fallback: check if row contains folder icon
+                            isFolder = row.find('.bi-folder-fill, .bi-folder2-open').length > 0;
+                        }
+                        
+                        // Get the folder name BEFORE removing the row
+                        if (isFolder) {
+                            const folderNameElement = row.find('.fw-medium, .text-dark, span.text-dark').first();
+                            folderName = folderNameElement.text().trim() || 'Folder';
+                        }
+                    }
+                    
+                    // Now remove the row
+                    if (row.length) {
+                        row.fadeOut(300, function() {
+                            $(this).remove();
+                        });
+                    }
+                    
+                    // Refresh the folder explorer if it's a folder being unarchived
+                    if (isFolder) {
+                        // Refresh ONLY the folder explorer sidebar, don't navigate
+                        setTimeout(() => {
+                            const explorer = document.getElementById('folder-explorer');
+                            if (!explorer) return;
+                            
+                            const rootContainer = explorer.querySelector('ul[data-children-of="root"]');
+                            if (!rootContainer) return;
+                            
+                            // Fetch fresh folder list
+                            fetch('/dataroom/', { headers: { 'X-Requested-With': 'XMLHttpRequest' }})
+                                .then(res => res.text())
+                                .then(html => {
+                                    const parser = new DOMParser();
+                                    const doc = parser.parseFromString(html, 'text/html');
+                                    const rows = Array.from(doc.querySelectorAll('.file-list-table tbody tr'));
+                                    const folders = [];
+                                    
+                                    rows.forEach(tr => {
+                                        const link = tr.querySelector('a[href^="/dataroom/folders/"]');
+                                        if (link) {
+                                            const href = link.getAttribute('href');
+                                            const match = href.match(/\/dataroom\/folders\/([0-9a-fA-F-]+)\//);
+                                            const id = match ? match[1] : null;
+                                            const name = link.textContent.trim();
+                                            const subfolderCountAttr = link.getAttribute('data-subfolder-count');
+                                            const childrenCount = subfolderCountAttr ? parseInt(subfolderCountAttr, 10) : 0;
+                                            if (id) {
+                                                folders.push({ id, name, children_count: childrenCount });
+                                            }
+                                        }
+                                    });
+                                    
+                                    // Update ONLY the sidebar - stay on archived tab
+                                    const img = '/static/assets/images/new-icons/folder-2.svg';
+                                    rootContainer.innerHTML = folders
+                                      .map(
+                                        (f) => `
+                                        <li class="mb-1">
+                                            <div class="d-flex align-items-center folder-row">
+                                                <button class="btn btn-sm p-0 me-2 toggle-node ${
+                                                  f.children_count > 0
+                                                    ? ""
+                                                    : "invisible"
+                                                }" data-folder-id="${f.id}">
+                                                    <i class="bi bi-chevron-right text-secondary"></i>
+                                                </button>
+                                                <img src="${img}" alt="Folder" style="width: 20px; height: 20px;">
+                                                <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${
+                                                  f.id
+                                                }">${f.name}</a>
+                                                <div class="dropdown folder-menu">
+                                                    <button class="btn btn-sm p-0 folder-menu-btn" type="button" data-bs-toggle="dropdown" style="opacity: 0;">
+                                                        <i class="bi bi-three-dots-vertical" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px;">
+                                                    <li>
+                                                        <a class="dropdown-item text-l" href="#" onclick="showRenameModal('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                                <span>Rename</span>
+                                                            </div>
+                                                        </a>
+                                                    </li>
+                                                    <li><hr class="dropdown-divider my-1"></li>
+                                                    <li>
+                                                        <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                                <span>Archive</span>
+                                                            </div>
+                                                        </a>
+                                                    </li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                            <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${
+                                              f.id
+                                            }"></ul>
+                                        </li>
+                                    `
+                                      )
+                                      .join("");
+                                    rootContainer.dataset.loaded = '1';
+                                })
+                                .catch(err => console.error('Failed to refresh folder explorer:', err));
+                        }, 400);
+                    }
                 } else if (data.error) {
                     // Show error message and re-enable the button
                     showNotification(data.error, "error");
@@ -209,109 +332,7 @@ function confirmUnarchive() {
     }
 }
 
-/**
- * Fetch and display document version history
- * @param {string} documentId - The ID of the document to fetch versions for
- */
-function showVersionHistory(documentId) {
-    // Clear previous content
-    $('#version-history-table-body').empty();
-    
-    // Show loading spinner, hide content and errors
-    $('#version-history-loading').removeClass('d-none');
-    $('#version-history-content').addClass('d-none');
-    $('#version-history-error').addClass('d-none');
-    
-    // Set modal title with loading state
-    $('#versionHistoryModalLabel').text('Loading Document Version History...');
-    
-    // Open the modal
-    const modal = new bootstrap.Modal("#version-history-modal");
-    modal.show();
-    
-    // Fetch version history data
-    $.ajax({
-        url: `/dataroom/document/${documentId}/versions/`,
-        method: 'GET',
-        success: function(data) {
-            if (data.versions && data.versions.length > 0) {
-                // Update modal title with document name
-                $('#versionHistoryModalLabel').text(`Version History: ${data.document_name || 'Document'}`);
-                
-                // Populate the table
-                const tableBody = $('#version-history-table-body');
-                data.versions.forEach(function(version) {
-                    try {
-                        const rowHtml = `
-                            <tr class="${version.archived ? 'bg-light' : ''}">
-                                <td>v${version.version_number}</td>
-                                <td>${formatDate(version.upload_timestamp)}</td>
-                                <td>${formatFileSize(version.size)}</td>
-                                <td>${version.uploaded_by_name || (version.uploaded_by ? `User #${version.uploaded_by}` : 'Unknown user')}</td>
-                                <td>
-                                    ${version.is_current ? 
-                                        '<span class="badge bg-success">Current</span>' : 
-                                        ''}
-                                    ${version.archived ? 
-                                        '<span class="badge bg-secondary">Archived</span>' : 
-                                        '<span class="badge bg-primary">Active</span>'}
-                                </td>
-                                <td class="text-center">
-                                    <div class="d-flex justify-content-center gap-2">
-                                        <a href="/dataroom/version/${version.id}/download/" class="btn btn-sm btn-outline-primary rounded-pill" data-bs-toggle="tooltip" title="Download">
-                                            <i class="bi bi-download"></i>
-                                        </a>
-                                        ${version.archived ? 
-                                            `<button type="button" class="btn btn-sm btn-outline-success rounded-pill unarchive-version-trigger" data-version-id="${version.id}" data-bs-toggle="tooltip" title="Unarchive Version">
-                                                <i class="bi bi-arrow-return-left"></i>
-                                            </button>` : 
-                                            ''}
-                                    </div>
-                                </td>
-                            </tr>
-                        `;
-                        tableBody.append(rowHtml);
-                    } catch (err) {
-                        console.error("Error rendering version row:", err, version);
-                    }
-                });
-                
-                // Initialize tooltips for newly added buttons
-                const tooltipTriggerList = [].slice.call(document.querySelectorAll('#version-history-modal [data-bs-toggle="tooltip"]'));
-                tooltipTriggerList.map(function(tooltipTriggerEl) {
-                    return new bootstrap.Tooltip(tooltipTriggerEl);
-                });
-                
-                // Add listeners for unarchive buttons in the modal
-                $('#version-history-modal .unarchive-version-trigger').on('click', function() {
-                    try {
-                        const versionId = $(this).data('version-id');
-                        // Close the history modal
-                        bootstrap.Modal.getInstance(document.getElementById('version-history-modal')).hide();
-                        // Show unarchive confirmation
-                        showUnarchiveVersionConfirmation(versionId);
-                    } catch (err) {
-                        console.error("Error handling unarchive action:", err);
-                        showNotification("An error occurred. Please try again.", "error");
-                    }
-                });
-                
-                // Show content, hide loading
-                $('#version-history-loading').addClass('d-none');
-                $('#version-history-content').removeClass('d-none');
-            } else {
-                // No versions or error
-                showVersionHistoryError('No version history available for this document.');
-            }
-        },
-        error: function(xhr) {
-            // Handle error
-            const errorMessage = xhr.responseJSON?.error || 'Failed to load version history. Please try again later.';
-            showVersionHistoryError(errorMessage);
-            console.error("Version history error:", xhr);
-        }
-    });
-}
+// showVersionHistory function removed - now handled by version_history.html modal
 
 /**
  * Show error message in the version history modal

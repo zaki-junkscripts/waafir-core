@@ -4,9 +4,10 @@ from django.contrib import messages
 from ..models import BusinessProfile, KYC_AML, Invoice, Shareholders, Dataroom, DocumentAccess, UserBusinessProfile
 from datetime import datetime
 from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
+from django.core.validators import validate_email, URLValidator
 from ..utils.s3_utils import upload_file_to_s3, generate_presigned_upload_url, get_presigned_document_url
 from ..utils.file_validators import FileValidators
+from core.utils.settings_helper import is_kyc_required, is_analytics_dashboard_enabled_globally
 import re
 import logging
 from django.db import transaction
@@ -65,12 +66,80 @@ def onboarding_step_one(request):
         founded_date = request.POST.get('founded_date')
         user_type = request.POST.get('user_profile_type')
         
-        # Basic validation
-        if not all([company_name, address, website, business_segment, countries_operated, 
-                   team_size, founded_date, user_type]):
-            logger.error("Missing required fields")
-            messages.error(request, 'All fields are required.')
-            return render(request, 'onboarding/step_one.html')
+        # Field-level validation to support inline help_text
+        errors = {}
+        if not company_name:
+            errors['company_name'] = 'Company name is required'
+        if not address:
+            errors['address'] = 'Company address is required'
+        if not website:
+            errors['website'] = 'Company website is required'
+        else:
+            try:
+                URLValidator(schemes=['http', 'https'])(website)
+            except ValidationError:
+                errors['website'] = 'Please enter a valid URL (e.g., https://www.example.com)'
+        if not user_type:
+            errors['user_profile_type'] = 'Please select a profile type'
+        if not business_segment:
+            errors['business_segment'] = 'Please select your business stage'
+        if not countries_operated:
+            errors['countries_operated'] = 'Please select your country'
+        if not team_size:
+            errors['team_size'] = 'Team size is required'
+        else:
+            try:
+                if int(team_size) <= 0:
+                    errors['team_size'] = 'Team size must be greater than 0'
+            except (TypeError, ValueError):
+                errors['team_size'] = 'Team size must be a number'
+        if not founded_date:
+            errors['founded_date'] = 'Founded date is required'
+        
+        if errors:
+            # Prepare options and countries for re-render
+            business_stage_options = [
+                ("seed", "Seed"),
+                ("early_stage", "Early Stage"),
+                ("growth_stage", "Growth Stage"),
+                ("expansion_stage", "Expansion Stage"),
+            ]
+            profile_type_options = [
+                (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
+                (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
+            ]
+
+            try:
+                countries = []
+                for country in pycountry.countries:
+                    try:
+                        countries.append((country.alpha_2, country.name))
+                    except Exception as e:
+                        logger.warning(f"Error processing country {country}: {str(e)}")
+                        continue
+                countries.sort(key=lambda x: x[1])
+            except Exception as e:
+                logger.error(f"Error getting countries: {str(e)}", exc_info=True)
+                countries = []
+
+            context = {
+                'errors': errors,
+                'current_step': 1,
+                'business_stage_options': business_stage_options,
+                'profile_type_options': profile_type_options,
+                'countries': countries,
+                'values': {
+                    'company_name': company_name or '',
+                    'website': website or '',
+                    'address': address or '',
+                    'user_profile_type': user_type or '',
+                    'business_segment': business_segment or '',
+                    'team_size': team_size or '',
+                    'countries_operated': countries_operated or '',
+                    'founded_date': founded_date or '',
+                }
+            }
+            return render(request, 'onboarding/step_one.html', context)
         
         # Validate user type
         valid_types = {
@@ -81,7 +150,7 @@ def onboarding_step_one(request):
         if user_type not in valid_types:
             logger.error(f"Invalid user type: {user_type}")
             messages.error(request, 'Invalid user type selected.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
         
         try:
             # Convert string date to datetime object
@@ -99,9 +168,10 @@ def onboarding_step_one(request):
             if founded_date > today:
                 logger.warning(f"Future founded date selected: {founded_date}")
                 messages.error(request, 'Founded date cannot be in the future.')
-                return render(request, 'onboarding/step_one.html')
+                return render(request, 'onboarding/step_one.html', {'current_step': 1, 'errors': {'founded_date': 'Founded date cannot be in the future'}})
             
-            # Create business profile
+            # return redirect('onboarding_step_two')
+            # Create business profile with KYC requirement and analytics dashboard from global settings
             business_profile = BusinessProfile.objects.create(
                 owner=request.user,  # Only use owner, not user
                 company_name=company_name,
@@ -111,7 +181,9 @@ def onboarding_step_one(request):
                 countries_operated=countries_operated,
                 team_size=team_size,
                 founded_date=founded_date,
-                user_profile_type=user_type
+                user_profile_type=user_type,
+                requires_kyc=is_kyc_required(),  # Set based on global settings
+                analytics_dashboard_enabled=is_analytics_dashboard_enabled_globally()  # Set based on global settings
             )
 
             # Create UserBusinessProfile for owner
@@ -163,11 +235,11 @@ def onboarding_step_one(request):
         except (ValueError, TypeError) as e:
             logger.error(f"Error creating business profile - ValueError/TypeError: {str(e)}")
             messages.error(request, 'Invalid data provided. Please check your inputs.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
         except Exception as e:
             logger.error(f"Unexpected error creating business profile: {str(e)}", exc_info=True)
             messages.error(request, 'An unexpected error occurred. Please try again.')
-            return render(request, 'onboarding/step_one.html')
+            return render(request, 'onboarding/step_one.html', {'current_step': 1})
     
     # Get list of countries with their codes and names
     try:
@@ -186,13 +258,32 @@ def onboarding_step_one(request):
         logger.error(f"Error getting countries: {str(e)}", exc_info=True)
         countries = []
     
+    business_stage_options = [
+        ("seed", "Seed"),
+        ("early_stage", "Early Stage"),
+        ("growth_stage", "Growth Stage"),
+        ("expansion_stage", "Expansion Stage"),
+    ]
+
+    profile_type_options = [
+        (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
+        (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
+    ]
+
+    # Get global KYC setting for template
+    kyc_required_globally = is_kyc_required()
+    
     context = {
         'valid_types': {
             'investor': BusinessProfile.UserProfileType.INVESTOR.value,
             'startup': BusinessProfile.UserProfileType.STARTUP.value
         },
         'countries': countries,
-        'debug': True  # Enable debug mode
+        'debug': True,  # Enable debug mode
+        'current_step': 1,
+        'business_stage_options': business_stage_options,
+        'profile_type_options': profile_type_options,
+        'kyc_required_globally': kyc_required_globally
     }
     return render(request, 'onboarding/step_one.html', context)
 
@@ -206,14 +297,23 @@ def onboarding_step_two(request):
         if request.session.get('pending_company_join'):
             request.session['pending_company_join'] = False  # Clear the pending flag
             return redirect('join_company')
-        # For regular users, continue to KYC/AML
-        return redirect('onboarding_step_three')
+        
+        # Check if KYC is required for the user's business profile
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile and user_business_profile.business_profile.requires_kyc:
+            # For business profiles that require KYC, continue to KYC/AML
+            return redirect('onboarding_step_three')
+        else:
+            # If KYC is not required for this business profile, complete onboarding and go to dashboard
+            request.user.update_onboarding_status()
+            return redirect('dashboard')
     
     if request.method == 'POST':
         accept_nda = request.POST.get('accept_nda') == 'true'
         
         if accept_nda:
             request.user.nda_signed = True
+            request.user.nda_signed_date = timezone.now()
             request.user.save()
             
             # If user is joining a company, redirect back to join process
@@ -221,8 +321,16 @@ def onboarding_step_two(request):
                 request.session['pending_company_join'] = False  # Clear the pending flag
                 return redirect('join_company')
             
-            # For regular users, continue to KYC/AML
-            return redirect('onboarding_step_three')
+            # Check if KYC is required for THIS specific user
+            # Check if KYC is required for the user's business profile
+            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if user_business_profile and user_business_profile.business_profile.requires_kyc:
+                # For users who require KYC, continue to KYC/AML
+                return redirect('onboarding_step_three')
+            else:
+                # If KYC is not required for this user, complete onboarding and go to dashboard
+                request.user.update_onboarding_status()
+                return redirect('dashboard')
         else:
             logger.warning(f"User {request.user.email} did not accept Terms of Use")
             messages.error(request, 'You must accept the Terms of Use to continue.')
@@ -236,19 +344,47 @@ def onboarding_step_two(request):
     elif request.session.get('invitation_info'):
         company_name = request.session['invitation_info'].get('company_name')
     
-    return render(request, 'onboarding/step_two.html', {'company_name': company_name})
+    # Get global KYC setting for template consistency
+    kyc_required_globally = is_kyc_required()
+    
+    return render(request, 'onboarding/step_two.html', {
+        'company_name': company_name, 
+        'current_step': 2,
+        'kyc_required_globally': kyc_required_globally
+    })
 
 @login_required(login_url='login')
 def onboarding_step_three(request):
+    logger = logging.getLogger(__name__)
     # Only ensure previous steps are completed, but don't require KYC to not be completed yet
     if not request.user.has_business_profile or not request.user.nda_signed:
         return redirect(request.user.current_onboarding_url)
     
+    # Get global KYC setting for template consistency
+    kyc_required_globally = is_kyc_required()
+    
     # Initialize context with empty form data
     context = {
         'form_data': {},
-        'errors': {}
+        'errors': {},
+        'current_step': 3,
+        'kyc_required_globally': kyc_required_globally
     }
+
+    # Provide countries list for styled dropdown
+    try:
+        countries = []
+        for country in pycountry.countries:
+            try:
+                countries.append((country.alpha_2, country.name))
+            except Exception:
+                continue
+        countries.sort(key=lambda x: x[1])
+    except Exception as e:
+        logger = logging.getLogger(__name__)
+        logger.error(f"Error getting countries for step three: {str(e)}", exc_info=True)
+        countries = []
+    context['countries'] = countries
     
     # Get the business profile using owner field instead of user
     try:
@@ -285,7 +421,7 @@ def onboarding_step_three(request):
                     'group_structure_file_preview_url': get_presigned_document_url(kyc_profile.group_structure_file) if kyc_profile.group_structure_file else '',
                     'shareholder_file_preview_url': get_presigned_document_url(kyc_profile.shareholder_file) if kyc_profile.shareholder_file else '',
                 }
-                
+                                
                 # Add invoice contact information if available
                 if invoice:
                     context['form_data'].update({
@@ -345,7 +481,6 @@ def onboarding_step_three(request):
             'invoice_contact_email': 'Invoice Contact Email',
             'invoice_contact_phone': 'Invoice Contact Phone'
         }
-        
         # Check required text fields
         for field, label in required_fields.items():
             if not request.POST.get(field):
@@ -449,36 +584,40 @@ def onboarding_step_three(request):
                     )
                     
                     # Create Invoice Contact
-                    Invoice.objects.create(
+                    invoice = Invoice.objects.create(
                         kyc_id=kyc_profile,
                         contact_name=request.POST['invoice_contact_name'],
                         contact_email=request.POST['invoice_contact_email'],
                         contact_phone=request.POST['invoice_contact_phone']
                     )
                 
-                # Create Shareholders records if provided (for both new and update)
-                for name, phone, email, picture, proof in zip(
-                    shareholder_names,
-                    shareholder_phones,
-                    shareholder_emails,
-                    shareholder_pictures,
-                    shareholder_address_proofs
-                ):
-                    if name and phone and email and picture and proof:
-                        Shareholders.objects.create(
-                            kyc_id=kyc_profile,
-                            shareholder_name=name,
-                            shareholder_phone=phone,
-                            shareholder_email=email,
-                            shareholder_picture=picture,
-                            shareholder_address_proof=proof
-                        )
+                if shareholder_names:  # Check if there are any names to process
+                    for idx, (name, phone, email, picture, proof) in enumerate(zip(
+                        shareholder_names,
+                        shareholder_phones,
+                        shareholder_emails,
+                        shareholder_pictures,
+                        shareholder_address_proofs
+                    )):
+                        if name and phone and email and picture and proof:
+                            shareholder = Shareholders.objects.create(
+                                kyc_id=kyc_profile,
+                                shareholder_name=name,
+                                shareholder_phone=phone,
+                                shareholder_email=email,
+                                shareholder_picture=picture,
+                                shareholder_address_proof=proof
+                            )
+                        else:
+                            logger.warning(f"Skipping shareholder {idx} - missing required data: name='{name}', phone='{phone}', email='{email}', picture='{picture}', proof='{proof}'")
+                else:
+                    logger.info("No shareholder names found, skipping shareholder creation")
                 
                 messages.success(request, 'KYC/AML information submitted successfully!')
                 if is_update:
                     return redirect('profile_view')
                 else:
-                    return redirect('home')
+                    return redirect('/dashboard')
                 
             except Exception as e:
                 messages.error(request, f'An error occurred while saving your information: {str(e)}')
@@ -486,6 +625,7 @@ def onboarding_step_three(request):
             # Add error message for form validation failures
             messages.error(request, 'Please correct the errors below and try again.')
     
+    context['current_step'] = 3
     return render(request, 'onboarding/step_three.html', context)
 
 def company_choice_view(request):
@@ -542,7 +682,8 @@ def company_choice_view(request):
         return redirect('onboarding_step_one')
 
     return render(request, 'onboarding/company_choice.html', {
-        'invitation_info': invitation_info
+        'invitation_info': invitation_info,
+        'current_step': 1
     })
 
 def join_company_view(request):
@@ -617,7 +758,7 @@ def join_company_view(request):
                 if 'pending_company_join' in request.session:
                     del request.session['pending_company_join']
                 messages.info(request, f"You are already a member of {business_profile.company_name}")
-                return redirect('home')
+                return redirect('dashboard')
 
             # Mark NDA as signed for invited users
             request.user.nda_signed = True
@@ -656,7 +797,7 @@ def join_company_view(request):
                 del request.session['pending_company_join']
 
             messages.success(request, f'Welcome to {business_profile.company_name}! You now have access to shared documents.')
-            return redirect('home')
+            return redirect('dashboard')
 
     except Exception as e:
         logger.error(f"Error joining company: {str(e)}", exc_info=True)
@@ -704,7 +845,7 @@ def join_company_with_nda(request):
                 if 'pending_company_join' in request.session:
                     del request.session['pending_company_join']
                 messages.info(request, "You are already a member of this company")
-                return redirect('home')
+                return redirect('dashboard')
             else:
                 messages.error(request, "Invalid or expired invitation")
                 return redirect('company_choice')
@@ -731,11 +872,12 @@ def join_company_with_nda(request):
             if 'pending_company_join' in request.session:
                 del request.session['pending_company_join']
             messages.info(request, f"You are already a member of {business_profile.company_name}")
-            return redirect('home')
+            return redirect('dashboard')
 
         with transaction.atomic():
             # Mark NDA as signed
             request.user.nda_signed = True
+            request.user.nda_signed_date = timezone.now()
             request.user.save()
             
             try:
@@ -771,7 +913,7 @@ def join_company_with_nda(request):
                 del request.session['pending_company_join']
 
             messages.success(request, f"Successfully joined {business_profile.company_name}")
-            return redirect('home')
+            return redirect('dashboard')
 
     except Exception as e:
         logger.error(f"Error joining company: {str(e)}", exc_info=True)

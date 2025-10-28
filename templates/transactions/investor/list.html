@@ -43,7 +43,7 @@
                                         <i class="bi bi-building" style="font-size: 18px;"></i>
                                     </div>
                                     <div>
-                                        <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="fw-medium text-decoration-none">
+                                        <a href="{% if transaction.id %}{% url 'investor-transaction-detail' pk=transaction.id %}{% else %}#{% endif %}" class="fw-medium text-decoration-none" {% if not transaction.id %}onclick="alert('Transaction ID not available'); return false;"{% endif %}>
                                             {{ transaction.startup.company_name }}
                                         </a>
                                     </div>
@@ -66,7 +66,7 @@
                                 </span>
                             </td>
                             <td>
-                                <a href="{% url 'investor-transaction-detail' pk=transaction.id %}" class="btn btn-sm btn-primary">
+                                <a href="{% if transaction.id %}{% url 'investor-transaction-detail' pk=transaction.id %}{% else %}#{% endif %}" class="btn btn-sm btn-primary" {% if not transaction.id %}onclick="alert('Transaction ID not available'); return false;"{% endif %}>
                                     <i class="bi bi-eye me-1"></i> View
                                 </a>
                             </td>
