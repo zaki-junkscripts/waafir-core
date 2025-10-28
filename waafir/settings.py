@@ -223,8 +223,13 @@ AWS_S3_VERIFY = True
 # AWS S3 Configuration for parquet storage (analytics data)
 AWS_PARQUET_STORAGE_BUCKET_NAME = env('AWS_PARQUET_STORAGE_BUCKET_NAME')
 
-# Use S3 for file uploads but keep static files local
-DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+# AWS KMS Configuration for S3 Encryption
+AWS_CMK_KEY_ID = env('AWS_CMK_KEY_ID')
+AWS_S3_SERVER_SIDE_ENCRYPTION = 'aws:kms'
+AWS_S3_KMS_KEY_ID = AWS_CMK_KEY_ID
+
+# Use encrypted S3 storage
+DEFAULT_FILE_STORAGE = 'core.storage.EncryptedS3Storage'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
