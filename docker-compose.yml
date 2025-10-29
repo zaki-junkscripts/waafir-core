@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: waafir-postgres
+    environment:
+      POSTGRES_DB: waafir_dev
+      POSTGRES_USER: waafir_user
+      POSTGRES_PASSWORD: waafir_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - waafir-network
+    restart: unless-stopped
+
+  # MailDev - Local SMTP for testing emails
+  maildev:
+    image: maildev/maildev:latest
+    container_name: waafir-maildev
+    ports:
+      - "1080:1080"  # Web UI
+      - "1025:1025"  # SMTP server
+    networks:
+      - waafir-network
+    restart: unless-stopped
+
+  # Waafir Application
+  waafir-app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: waafir-app
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - media:/app/media
+      - logs:/app/logs
+      - staticfiles:/app/staticfiles
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+      - maildev
+    networks:
+      - waafir-network
+    restart: unless-stopped
+    command: >
+      sh -c "
+        echo 'Waiting for database...' &&
+        until pg_isready -h postgres -p 5432 -U waafir_user; do
+          echo 'Database is unavailable - sleeping'
+          sleep 2
+        done &&
+        echo 'Database is ready!' &&
+        python manage.py migrate &&
+        python manage.py collectstatic --noinput &&
+        python manage.py runserver 0.0.0.0:8000
+      "
+
+volumes:
+  postgres_data:
+  media:
+  logs:
+  staticfiles:
+
+networks:
+  waafir-network:
+    driver: bridge

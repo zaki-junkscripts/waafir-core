@@ -100,6 +100,7 @@ MIDDLEWARE = [
     "core.middleware.OnboardingMiddleware",
     "core.middleware.AdminRestrictionMiddleware",
     "core.middleware.organization_context.OrganizationMiddleware",
+    "core.middleware.subscription_middleware.SubscriptionMiddleware",
     "auditlog.middleware.AuditlogMiddleware",
 ]
 
@@ -388,3 +389,8 @@ SOCIAL_AUTH_REQUESTS_TIMEOUT = 30  # 30 seconds timeout for OAuth requests
 # Session settings for OAuth
 SOCIAL_AUTH_IMMUTABLE_USER_FIELDS = ['username', 'email']
 SOCIAL_AUTH_PROTECTED_USER_FIELDS = ['email']
+
+# Stripe Configuration
+STRIPE_PUBLIC_KEY = env('STRIPE_PUBLIC_KEY')
+STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY')
+STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET')

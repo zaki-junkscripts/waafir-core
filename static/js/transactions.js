@@ -24,6 +24,7 @@ window.TransactionDocuments = {
 
     initializeModals() {
         // Add Documents Modal - only initialize if it exists
+        // Only initialize modals that exist on the current page
         const addDocumentsModalElement = document.getElementById('addDocumentsModal');
         if (addDocumentsModalElement) {
             const addDocumentsModal = new bootstrap.Modal(addDocumentsModalElement, {
@@ -45,6 +46,7 @@ window.TransactionDocuments = {
     },
 
     bindFormValidation() {
+<<<<<<< HEAD
         $('#addDocumentsForm').on('submit', function(e) {
             if ($('.document-checkbox:checked').length === 0) {
                 e.preventDefault();
@@ -54,14 +56,32 @@ window.TransactionDocuments = {
             
             return true;
         });
+=======
+        // Only bind to forms that exist on the current page
+        const addDocumentsForm = document.getElementById('addDocumentsForm');
+        if (addDocumentsForm) {
+            $('#addDocumentsForm').on('submit', function(e) {
+                if ($('.document-checkbox:checked').length === 0) {
+                    e.preventDefault();
+                    alert('Please select at least one item to add.');
+                    return false;
+                }
+                
+                return true;
+            });
+        }
+>>>>>>> 0149164 (WIP: Stripe payment integration - preserving all changes before rebase)
     },
 
     bindRemoveDocument() {
-        $('#removeDocumentModal').on('show.bs.modal', function(event) {
-            const button = $(event.relatedTarget);
-            const documentId = button.data('document-id');
-            const documentName = button.data('document-name');
-            const transactionId = window.location.pathname.split('/')[2];
+        // Only bind to modals that exist on the current page
+        const removeDocumentModal = document.getElementById('removeDocumentModal');
+        if (removeDocumentModal) {
+            $('#removeDocumentModal').on('show.bs.modal', function(event) {
+                const button = $(event.relatedTarget);
+                const documentId = button.data('document-id');
+                const documentName = button.data('document-name');
+                const transactionId = window.location.pathname.split('/')[2];
             const currentFolder = new URLSearchParams(window.location.search).get('folder');
             const modal = $(this);
             
@@ -71,7 +91,8 @@ window.TransactionDocuments = {
             const baseUrl = `/transactions/${transactionId}/remove-document/${documentId}/`;
             const url = currentFolder ? `${baseUrl}?folder=${currentFolder}` : baseUrl;
             form.attr('action', url);
-        });
+            });
+        }
     },
 
     bindFolderNavigation() {
@@ -415,7 +436,8 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Initialize with error handling
     try {
-        if (window.TransactionDocuments) {
+        // Only initialize TransactionDocuments if we're on a transaction detail page
+        if (window.TransactionDocuments && window.location.pathname.includes('/transactions/') && !window.location.pathname.endsWith('/create/')) {
             window.TransactionDocuments.init();
         }
         

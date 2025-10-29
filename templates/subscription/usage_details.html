@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}Usage Details{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title">Usage Details</h3>
+                    <a href="{% url 'subscription_management' %}" class="btn btn-outline-secondary">
+                        <i class="bx bx-arrow-back"></i> Back to Subscription
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if subscription %}
+                        <!-- Current Plan Info -->
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <h5>Current Plan: {{ subscription.plan.get_name_display }}</h5>
+                                <p class="text-muted">Status: <span class="badge badge-{% if subscription.is_active %}success{% else %}danger{% endif %}">
+                                    {{ subscription.status|title }}
+                                </span></p>
+                                {% if subscription.is_trial_active %}
+                                    <p class="text-warning"><i class="bx bx-time"></i> Trial ends: {{ subscription.trial_end|date:"M d, Y" }}</p>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <p class="text-muted">Next billing: {{ subscription.current_period_end|date:"M d, Y" }}</p>
+                                <p class="text-muted">Plan cost: ${{ subscription.plan.monthly_price }}/month</p>
+                            </div>
+                        </div>
+
+                        <!-- Usage Statistics -->
+                        <div class="row">
+                            <!-- Storage Usage -->
+                            <div class="col-md-6 mb-4">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h6 class="card-title">Storage Usage</h6>
+                                        <div class="progress mb-2" style="height: 20px;">
+                                            <div class="progress-bar" style="width: {{ subscription.storage_percentage }}%">
+                                                {{ subscription.storage_used_gb|floatformat:2 }} GB
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">
+                                            {{ subscription.storage_used_gb|floatformat:2 }} GB of {{ subscription.plan.storage_limit_gb }} GB used
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Bandwidth Usage -->
+                            <div class="col-md-6 mb-4">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h6 class="card-title">Bandwidth Usage</h6>
+                                        <div class="progress mb-2" style="height: 20px;">
+                                            <div class="progress-bar bg-info" style="width: {{ subscription.bandwidth_percentage }}%">
+                                                {{ subscription.bandwidth_used_gb|floatformat:2 }} GB
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">
+                                            {{ subscription.bandwidth_used_gb|floatformat:2 }} GB of {{ subscription.plan.bandwidth_limit_gb }} GB used
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Users Usage -->
+                            <div class="col-md-6 mb-4">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h6 class="card-title">Team Members</h6>
+                                        <div class="d-flex align-items-center">
+                                            <div class="flex-grow-1">
+                                                <div class="progress mb-2" style="height: 20px;">
+                                                    <div class="progress-bar bg-warning" style="width: {{ subscription.users_percentage }}%">
+                                                        {{ subscription.users_count }}
+                                                    </div>
+                                                </div>
+                                                <small class="text-muted">
+                                                    {{ subscription.users_count }} of {{ subscription.plan.max_users|unlimited }} users
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Transactions Usage -->
+                            <div class="col-md-6 mb-4">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h6 class="card-title">Transactions</h6>
+                                        <div class="d-flex align-items-center">
+                                            <div class="flex-grow-1">
+                                                <div class="progress mb-2" style="height: 20px;">
+                                                    <div class="progress-bar bg-success" style="width: {{ subscription.transactions_percentage }}%">
+                                                        {{ subscription.transactions_count }}
+                                                    </div>
+                                                </div>
+                                                <small class="text-muted">
+                                                    {{ subscription.transactions_count }} of {{ subscription.plan.max_transactions|unlimited }} transactions
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Activity -->
+                        <div class="row">
+                            <div class="col-12">
+                                <h5>Recent Activity</h5>
+                                {% if recent_logs %}
+                                    <div class="table-responsive">
+                                        <table class="table table-striped">
+                                            <thead>
+                                                <tr>
+                                                    <th>Date</th>
+                                                    <th>Action</th>
+                                                    <th>Details</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for log in recent_logs %}
+                                                <tr>
+                                                    <td>{{ log.created_at|date:"M d, Y H:i" }}</td>
+                                                    <td>
+                                                        <span class="badge badge-info">{{ log.action|title }}</span>
+                                                    </td>
+                                                    <td>
+                                                        {% if log.amount_bytes > 0 %}
+                                                            {{ log.amount_bytes|filesizeformat }}
+                                                        {% endif %}
+                                                        {% if log.metadata %}
+                                                            - {{ log.metadata|default:"" }}
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                {% else %}
+                                    <p class="text-muted">No recent activity found.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Plan Limits Summary -->
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h6>Plan Limits Summary</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <div class="col-md-3">
+                                                <strong>Storage:</strong><br>
+                                                <small class="text-muted">{{ subscription.plan.storage_limit_gb }} GB</small>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <strong>Bandwidth:</strong><br>
+                                                <small class="text-muted">{{ subscription.plan.bandwidth_limit_gb }} GB/month</small>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <strong>Users:</strong><br>
+                                                <small class="text-muted">{{ subscription.plan.max_users|unlimited }}</small>
+                                            </div>
+                                            <div class="col-md-3">
+                                                <strong>Transactions:</strong><br>
+                                                <small class="text-muted">{{ subscription.plan.max_transactions|unlimited }}</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    {% else %}
+                        <div class="alert alert-warning">
+                            <h5>No Active Subscription</h5>
+                            <p>You don't have an active subscription. Please choose a plan to continue using Waafir.</p>
+                            <a href="{% url 'subscription_management' %}" class="btn btn-primary">Choose Plan</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

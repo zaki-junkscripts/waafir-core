@@ -199,6 +199,40 @@ def onboarding_step_one(request):
                 business_profile=business_profile
             )
             
+            # If this is an investor, create a special investor subscription
+            if user_type == BusinessProfile.UserProfileType.INVESTOR.value:
+                from core.models import SubscriptionPlan, Subscription, UNLIMITED
+                from django.utils import timezone
+                from datetime import timedelta
+                
+                # Create a special investor plan (not stored in SubscriptionPlan table)
+                # This is a virtual plan for investors only
+                investor_plan_data = {
+                    'name': 'investor',
+                    'stripe_price_id': 'investor_access',
+                    'storage_limit_gb': 1,
+                    'bandwidth_limit_gb': 5,
+                    'max_file_size_mb': 10,
+                    'max_users': UNLIMITED,
+                    'max_transactions': UNLIMITED,
+                    'monthly_price': 0,
+                    'annual_price': 0,
+                    'is_active': True
+                }
+                
+                # Create investor subscription directly without using SubscriptionPlan
+                Subscription.objects.create(
+                    business_profile=business_profile,
+                    stripe_customer_id=f'investor_customer_{business_profile.id}',
+                    stripe_subscription_id=f'investor_subscription_{business_profile.id}',
+                    stripe_price_id='investor_access',
+                    plan=None,  # No plan reference for investors
+                    status='active',
+                    current_period_start=timezone.now(),
+                    current_period_end=timezone.now() + timedelta(days=3650)  # 10 years (essentially unlimited)
+                )
+                logger.info(f"Assigned investor access to profile: {company_name}")
+            
             # If this is a startup, create lender and store API key (non-blocking)
             if business_profile.is_startup() and getattr(settings, 'WAAFIR_MASTER_API_KEY', ''):
                 try:
@@ -297,7 +331,6 @@ def onboarding_step_two(request):
         if request.session.get('pending_company_join'):
             request.session['pending_company_join'] = False  # Clear the pending flag
             return redirect('join_company')
-        
         # Check if KYC is required for the user's business profile
         user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
         if user_business_profile and user_business_profile.business_profile.requires_kyc:
@@ -307,6 +340,19 @@ def onboarding_step_two(request):
             # If KYC is not required for this business profile, complete onboarding and go to dashboard
             request.user.update_onboarding_status()
             return redirect('dashboard')
+        
+        # For regular users, check if they're an investor
+        # If investor, skip subscription and go directly to KYC
+        business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if business_profile and business_profile.business_profile.is_investor():
+            logger.info(f"Investor profile detected for user {request.user.email}, skipping subscription")
+            # Mark onboarding as completed for investors (no subscription needed)
+            request.user.is_onboarding_completed = True
+            request.user.save()
+            return redirect('onboarding_step_three')
+        
+        # For startups, continue to subscription selection (mandatory)
+        return redirect('onboarding_subscription')
     
     if request.method == 'POST':
         accept_nda = request.POST.get('accept_nda') == 'true'
@@ -331,6 +377,18 @@ def onboarding_step_two(request):
                 # If KYC is not required for this user, complete onboarding and go to dashboard
                 request.user.update_onboarding_status()
                 return redirect('dashboard')
+            
+            # Check if they're an investor (skip subscription for investors)
+            business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            if business_profile and business_profile.business_profile.is_investor():
+                logger.info(f"Investor profile detected for user {request.user.email}, skipping subscription")
+                # Mark onboarding as completed for investors (no subscription needed)
+                request.user.is_onboarding_completed = True
+                request.user.save()
+                return redirect('onboarding_step_three')
+            
+            # For startups, continue to subscription selection (mandatory)
+            return redirect('onboarding_subscription')
         else:
             logger.warning(f"User {request.user.email} did not accept Terms of Use")
             messages.error(request, 'You must accept the Terms of Use to continue.')

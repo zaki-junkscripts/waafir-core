@@ -1121,6 +1121,23 @@ def download_document(request, document_id, version=None):
             content_disposition='attachment'  # Force download instead of display
         )
                 
+        # Track bandwidth usage
+        try:
+            from core.utils.profile_utils import get_active_business_profile
+            from core.models import Subscription
+            
+            business_profile = get_active_business_profile(request)
+            if business_profile:
+                actual_business_profile = business_profile.business_profile
+                subscription = actual_business_profile.subscription
+                
+                # Get file size for bandwidth tracking
+                file_size = document_version.size if document_version else document.size
+                if file_size:
+                    subscription.update_usage('file_download', file_size)
+        except Exception as e:
+            logger.warning(f"Failed to track bandwidth usage: {str(e)}")
+        
         view_as_pdf = can_be_converted_to_pdf(document.document_type)
         if success:          
             if document.document_type == 'application/xlsx':
@@ -1243,6 +1260,23 @@ def download_version(request, version_id):
     if not success:
         logger.error(f"Failed to generate download URL for version {version.id}: {result}")
         return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
+    
+    # Track bandwidth usage
+    try:
+        from core.utils.profile_utils import get_active_business_profile
+        from core.models import Subscription
+        
+        business_profile = get_active_business_profile(request)
+        if business_profile:
+            actual_business_profile = business_profile.business_profile
+            subscription = actual_business_profile.subscription
+            
+            # Get file size for bandwidth tracking
+            file_size = version.size if 'version' in locals() and version else document.size
+            if file_size:
+                subscription.update_usage('file_download', file_size)
+    except Exception as e:
+        logger.warning(f"Failed to track bandwidth usage: {str(e)}")
     
     # Check if document type supports watermarking
     view_as_pdf = can_be_converted_to_pdf(document.document_type)

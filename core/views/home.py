@@ -400,6 +400,14 @@ def accept_invitation(request, invitation_id):
             role=role
         )
         
+        # Update subscription usage tracking
+        try:
+            from core.models import Subscription
+            subscription = invitation.business_profile.subscription
+            subscription.update_usage('user_added')
+        except Subscription.DoesNotExist:
+            pass  # No subscription, skip tracking
+        
         # Mark invitation as accepted
         invitation.is_accepted = True
         invitation.accepted_at = timezone.now()

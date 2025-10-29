@@ -16,6 +16,7 @@ from .shareholders import Shareholders
 from .user_business_profile import UserBusinessProfile
 from .company_invitation import CompanyInvitation
 from .global_settings import GlobalSettings
+from .subscription import SubscriptionPlan, Subscription, UsageLog, UNLIMITED
 from .transaction.transaction import Transaction
 from .transaction.investor_commitment import InvestorCommitment
 from .transaction.transaction_document import TransactionDocument
@@ -46,6 +47,9 @@ auditlog.register(UserBusinessProfile)
 auditlog.register(GlobalSettings)
 auditlog.register(Transaction)
 auditlog.register(InvestorCommitment)
+auditlog.register(SubscriptionPlan)
+auditlog.register(Subscription)
+auditlog.register(UsageLog)
 # auditlog.register(TransactionInvestorDocumentPermission)
 
 __all__ = [

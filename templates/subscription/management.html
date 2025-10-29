@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}Subscription Management{% endblock %}
+
+{% block content %}
+{% csrf_token %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3 class="card-title">Subscription Management</h3>
+                    <div class="btn-group" role="group">
+                        <a href="{% url 'subscription_usage' %}" class="btn btn-outline-primary btn-sm">
+                            <i class="bx bx-bar-chart"></i> Usage Details
+                        </a>
+                        <a href="{% url 'subscription_plans' %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bx bx-compare"></i> Compare Plans
+                        </a>
+                        <a href="{% url 'subscription_billing' %}" class="btn btn-outline-info btn-sm">
+                            <i class="bx bx-receipt"></i> Billing History
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if subscription %}
+                        <!-- Current Subscription -->
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <h5>Current Plan: {{ subscription.plan.get_name_display }}</h5>
+                                <p>Status: <span class="badge badge-{% if subscription.is_active %}success{% else %}danger{% endif %}">
+                                    {{ subscription.status|title }}
+                                </span></p>
+                                <p>Next billing: {{ subscription.current_period_end|date:"M d, Y" }}</p>
+                                {% if subscription.is_trial_active %}
+                                    <p class="text-warning">Trial ends: {{ subscription.trial_end|date:"M d, Y" }}</p>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Usage Summary</h6>
+                                <div class="progress mb-2">
+                                    <div class="progress-bar" style="width: {{ subscription.storage_percentage }}%">
+                                        Storage: {{ subscription.storage_used_gb }} / {{ subscription.plan.storage_limit_gb }} GB
+                                    </div>
+                                </div>
+                                <small>Users: {{ subscription.users_count }} / {{ subscription.plan.max_users|unlimited }}</small><br>
+                                <small>Transactions: {{ subscription.transactions_count }} / {{ subscription.plan.max_transactions|unlimited }}</small>
+                            </div>
+                        </div>
+                        
+                        <!-- Manage Subscription Button -->
+                        {% if not business_profile.business_profile.is_investor %}
+                        <button id="manage-subscription" class="btn btn-primary">
+                            Manage Subscription
+                        </button>
+                        {% endif %}
+                    {% else %}
+                        <div class="alert alert-warning">
+                            <h5>No Active Subscription</h5>
+                            <p>Please choose a plan to continue using Waafir.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Available Plans -->
+    {% if not business_profile.business_profile.is_investor %}
+    <div class="row mt-4">
+        {% for plan in plans %}
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5>{{ plan.get_name_display }}</h5>
+                    <h3>${{ plan.monthly_price }}/month</h3>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled">
+                        <li>📁 {{ plan.storage_limit_gb }} GB Storage</li>
+                        <li>🌐 {{ plan.bandwidth_limit_gb }} GB Bandwidth</li>
+                        <li>📄 {{ plan.max_transactions|unlimited }} Transactions</li>
+                        <li>👥 {{ plan.max_users|unlimited }} Users</li>
+                        <li>📎 {{ plan.max_file_size_mb }} MB Max File Size</li>
+                    </ul>
+                    {% if not subscription or subscription.plan != plan %}
+                        <button class="btn btn-primary subscribe-btn" data-price-id="{{ plan.stripe_price_id }}">
+                            {% if subscription %}Upgrade{% else %}Subscribe{% endif %}
+                        </button>
+                    {% else %}
+                        <button class="btn btn-secondary" disabled>Current Plan</button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+const stripe = Stripe('{{ stripe_public_key }}');
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle subscription buttons
+    document.querySelectorAll('.subscribe-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const priceId = this.dataset.priceId;
+            createCheckoutSession(priceId);
+        });
+    });
+    
+    // Handle manage subscription button
+    document.getElementById('manage-subscription')?.addEventListener('click', function() {
+        createPortalSession();
+    });
+    
+    // Optional: Manual refresh button for webhook processing delay
+    // User can manually refresh if subscription hasn't appeared yet
+});
+
+function createCheckoutSession(priceId) {
+    fetch('/subscription/create-checkout/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: `price_id=${priceId}`
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.portal_url) {
+            // Existing subscribers are routed to the Stripe Customer Portal
+            window.location.href = data.portal_url;
+        } else if (data.checkout_url) {
+            // New subscriptions go through Checkout
+            window.location.href = data.checkout_url;
+        } else if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            alert('Error: Unable to start upgrade.');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+
+function createPortalSession() {
+    fetch('/subscription/create-portal/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.portal_url) {
+            window.location.href = data.portal_url;
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+</script>
+{% endblock %}
