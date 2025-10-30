@@ -1,0 +1,16 @@
+{% load static %}
+<div class="dropdown">
+  <a class="d-flex align-items-center text-decoration-none dropdown-toggle" href="#" id="userMenu" data-bs-toggle="dropdown" aria-expanded="false">
+    <img src="{% static 'assets/images/avatars/avatar-1.png' %}" alt="avatar" width="32" height="32" class="rounded-circle me-2">
+    <span class="fw-semibold">{{ request.user.get_full_name|default:request.user.username }}</span>
+  </a>
+  <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenu">
+    <li class="dropdown-header small text-muted px-3">Signed in as<br>{{ request.user.email|default:request.user.username }}</li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="{% url 'profile_view' %}">Profile</a></li>
+    <li><a class="dropdown-item" href="{% url 'user_profile_view' %}">Personal info</a></li>
+    <li><a class="dropdown-item" href="{% url 'logout' %}">Logout</a></li>
+  </ul>
+</div>
+
+

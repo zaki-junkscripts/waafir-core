@@ -71,9 +71,13 @@ def get_active_business_profile(request):
                 if 'active_business_profile_id' in request.session:
                     del request.session['active_business_profile_id']
         
-        # If no active profile in session, optionally set the first available one
-        # (This is different from context processor - you can choose to do this or not)
-        return None
+        # If no active profile in session, fall back to the user's first profile
+        fallback = UserBusinessProfile.objects.select_related('business_profile').filter(
+            user=request.user
+        ).first()
+        if fallback:
+            logging.info("No active profile in session; falling back to first UserBusinessProfile")
+        return fallback
         
     except Exception as e:
         logging.error(f"Error getting active business profile: {e}")

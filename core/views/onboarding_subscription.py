@@ -58,6 +58,7 @@ def onboarding_subscription(request):
         'stripe_public_key': settings.STRIPE_PUBLIC_KEY,
         'business_profile': business_profile,
         'is_mandatory': True,  # Flag to show this is mandatory
+        'current_step': 3,
     }
     
     return render(request, 'onboarding/subscription.html', context)

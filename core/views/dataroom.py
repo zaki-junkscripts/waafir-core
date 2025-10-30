@@ -1121,7 +1121,7 @@ def download_document(request, document_id, version=None):
             content_disposition='attachment'  # Force download instead of display
         )
                 
-        # Track bandwidth usage
+        # Track bandwidth image.pngusage
         try:
             from core.models import Subscription
             

@@ -77,18 +77,7 @@
                                             <td class="text-center">{% if plan.name == 'enterprise' %}<i class="bx bx-check text-success"></i>{% else %}<i class="bx bx-x text-muted"></i>{% endif %}</td>
                                             {% endfor %}
                                         </tr>
-                                        <tr>
-                                            <td><strong>API Access</strong></td>
-                                            {% for plan in plans %}
-                                            <td class="text-center">{% if plan.name == 'premium' or plan.name == 'enterprise' %}<i class="bx bx-check text-success"></i>{% else %}<i class="bx bx-x text-muted"></i>{% endif %}</td>
-                                            {% endfor %}
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Advanced Analytics</strong></td>
-                                            {% for plan in plans %}
-                                            <td class="text-center">{% if plan.name == 'enterprise' %}<i class="bx bx-check text-success"></i>{% else %}<i class="bx bx-x text-muted"></i>{% endif %}</td>
-                                            {% endfor %}
-                                        </tr>
+                                        
                                         <tr class="table-light">
                                             <td><strong>Action</strong></td>
                                             {% for plan in plans %}

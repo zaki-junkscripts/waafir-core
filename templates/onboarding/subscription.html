@@ -1,10 +1,10 @@
-{% extends 'base.html' %}
+{% extends 'onboarding/base_onboarding.html' %}
 {% load static %}
 {% load custom_filters %}
 
 {% block title %}Choose Your Plan{% endblock %}
 
-{% block content %}
+{% block onboarding_content %}
 {% csrf_token %}
 
 <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
@@ -27,37 +27,73 @@
                     </div>
                 </div>
 
-                <div class="row g-4">
-                    {% for plan in plans %}
-                    <div class="col-md-4">
-                        <div class="border-0 shadow-sm rounded-3 h-100 p-4 {% if plan.name == 'premium' %}border border-primary{% endif %}">
-                            {% if plan.name == 'premium' %}
-                            <div class="mb-2">
-                                <span class="badge bg-primary">Most Popular</span>
-                            </div>
-                            {% endif %}
-                            <div class="text-center">
-                                <h5 class="fw-semibold">{{ plan.get_name_display }}</h5>
-                                <h2 class="text-primary mb-3">${{ plan.monthly_price }}/month</h2>
-                            </div>
-                            <ul class="list-unstyled mb-4">
-                                <li class="mb-2">📁 {{ plan.storage_limit_gb }} GB Storage</li>
-                                <li class="mb-2">🌐 {{ plan.bandwidth_limit_gb }} GB Bandwidth</li>
-                                <li class="mb-2">📄 {{ plan.max_transactions|unlimited }} Transactions</li>
-                                <li class="mb-2">👥 {{ plan.max_users|unlimited }} Users</li>
-                                <li class="mb-2">📎 {{ plan.max_file_size_mb }} MB Max File Size</li>
-                            </ul>
-                            <button class="btn {% if plan.name == 'premium' %}btn-primary{% else %}btn-outline-primary{% endif %} w-100 subscribe-btn" data-price-id="{{ plan.stripe_price_id }}">
-                                Choose {{ plan.get_name_display }}
-                            </button>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
+                <!-- Cards removed; using comparison table layout below -->
             </div>
         </div>
     </div>
 </div>
+
+<!-- Plan Comparison Table (same layout as comparison page) -->
+<div class="card border-0 shadow-sm mt-4">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-bordered align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Features</th>
+            {% for plan in plans %}
+            <th class="text-center">
+              <h5 class="fw-semibold mb-1">{{ plan.get_name_display }}</h5>
+              <h3 class="mb-0 text-primary">${{ plan.monthly_price }}/month</h3>
+            </th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Storage</strong></td>
+            {% for plan in plans %}<td class="text-center">{{ plan.storage_limit_gb }} GB</td>{% endfor %}
+          </tr>
+          <tr>
+            <td><strong>Bandwidth</strong></td>
+            {% for plan in plans %}<td class="text-center">{{ plan.bandwidth_limit_gb }} GB/month</td>{% endfor %}
+          </tr>
+          <tr>
+            <td><strong>Team Members</strong></td>
+            {% for plan in plans %}<td class="text-center">{{ plan.max_users|unlimited }}</td>{% endfor %}
+          </tr>
+          <tr>
+            <td><strong>Transactions</strong></td>
+            {% for plan in plans %}<td class="text-center">{{ plan.max_transactions|unlimited }}</td>{% endfor %}
+          </tr>
+          <tr>
+            <td><strong>Max File Size</strong></td>
+            {% for plan in plans %}<td class="text-center">{{ plan.max_file_size_mb }} MB</td>{% endfor %}
+          </tr>
+          <tr>
+            <td><strong>Stripe Customer Portal</strong></td>
+            {% for plan in plans %}<td class="text-center"><i class="bx bx-check text-success"></i></td>{% endfor %}
+          </tr>
+          <tr>
+            <td><strong>Priority Support</strong></td>
+            {% for plan in plans %}
+            <td class="text-center">{% if plan.name == 'enterprise' %}<i class="bx bx-check text-success"></i>{% else %}<i class="bx bx-x text-muted"></i>{% endif %}</td>
+            {% endfor %}
+          </tr>
+          
+          <tr class="table-light">
+            <td><strong>Action</strong></td>
+            {% for plan in plans %}
+            <td class="text-center">
+              <button class="btn btn-primary subscribe-btn" data-price-id="{{ plan.stripe_price_id }}">Choose {{ plan.get_name_display }}</button>
+            </td>
+            {% endfor %}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+ </div>
 
 <script src="https://js.stripe.com/v3/"></script>
 <script>
@@ -105,5 +141,8 @@ function resetButtons(){
         btn.textContent = btn.textContent.replace(' Processing...','');
     });
 }
-</script>
+ </script>
+<style>
+  .card.border-0.shadow-sm { border-radius: 16px; }
+</style>
 {% endblock %}

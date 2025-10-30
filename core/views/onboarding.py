@@ -187,11 +187,17 @@ def onboarding_step_one(request):
             )
 
             # Create UserBusinessProfile for owner
-            UserBusinessProfile.objects.create(
+            user_business_profile_link = UserBusinessProfile.objects.create(
                 user=request.user,
                 business_profile=business_profile,
                 role=UserBusinessProfile.UserRole.OWNER
             )
+
+            # Set this as the active business profile for subsequent steps (e.g., subscription)
+            try:
+                request.session['active_business_profile_id'] = str(user_business_profile_link.id)
+            except Exception:
+                pass
 
             # Create dataroom for the business profile
             dataroom = Dataroom.objects.create(
@@ -331,27 +337,21 @@ def onboarding_step_two(request):
         if request.session.get('pending_company_join'):
             request.session['pending_company_join'] = False  # Clear the pending flag
             return redirect('join_company')
-        # Check if KYC is required for the user's business profile
+
+        # Decide path by profile type
         user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        if user_business_profile and user_business_profile.business_profile.requires_kyc:
-            # For business profiles that require KYC, continue to KYC/AML
-            return redirect('onboarding_step_three')
-        else:
-            # If KYC is not required for this business profile, complete onboarding and go to dashboard
-            request.user.update_onboarding_status()
-            return redirect('dashboard')
-        
-        # For regular users, check if they're an investor
-        # If investor, skip subscription and go directly to KYC
-        business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        if business_profile and business_profile.business_profile.is_investor():
-            logger.info(f"Investor profile detected for user {request.user.email}, skipping subscription")
-            # Mark onboarding as completed for investors (no subscription needed)
-            request.user.is_onboarding_completed = True
-            request.user.save()
-            return redirect('onboarding_step_three')
-        
-        # For startups, continue to subscription selection (mandatory)
+        if user_business_profile and user_business_profile.business_profile:
+            if user_business_profile.business_profile.is_investor():
+                # Investors skip subscription; go to KYC if required or complete onboarding otherwise
+                if user_business_profile.business_profile.requires_kyc:
+                    return redirect('onboarding_step_three')
+                request.user.update_onboarding_status()
+                return redirect('dashboard')
+            else:
+                # Startups must choose a plan before KYC
+                return redirect('onboarding_subscription')
+
+        # Fallback
         return redirect('onboarding_subscription')
     
     if request.method == 'POST':
@@ -366,28 +366,21 @@ def onboarding_step_two(request):
             if request.session.get('pending_company_join'):
                 request.session['pending_company_join'] = False  # Clear the pending flag
                 return redirect('join_company')
-            
-            # Check if KYC is required for THIS specific user
-            # Check if KYC is required for the user's business profile
+
+            # Route based on profile type after accepting NDA
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            if user_business_profile and user_business_profile.business_profile.requires_kyc:
-                # For users who require KYC, continue to KYC/AML
-                return redirect('onboarding_step_three')
-            else:
-                # If KYC is not required for this user, complete onboarding and go to dashboard
-                request.user.update_onboarding_status()
-                return redirect('dashboard')
-            
-            # Check if they're an investor (skip subscription for investors)
-            business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            if business_profile and business_profile.business_profile.is_investor():
-                logger.info(f"Investor profile detected for user {request.user.email}, skipping subscription")
-                # Mark onboarding as completed for investors (no subscription needed)
-                request.user.is_onboarding_completed = True
-                request.user.save()
-                return redirect('onboarding_step_three')
-            
-            # For startups, continue to subscription selection (mandatory)
+            if user_business_profile and user_business_profile.business_profile:
+                if user_business_profile.business_profile.is_investor():
+                    # Investors: go to KYC if required, else finish
+                    if user_business_profile.business_profile.requires_kyc:
+                        return redirect('onboarding_step_three')
+                    request.user.update_onboarding_status()
+                    return redirect('dashboard')
+                else:
+                    # Startups: proceed to mandatory subscription step
+                    return redirect('onboarding_subscription')
+
+            # Fallback to subscription if profile not resolved yet
             return redirect('onboarding_subscription')
         else:
             logger.warning(f"User {request.user.email} did not accept Terms of Use")
@@ -425,7 +418,7 @@ def onboarding_step_three(request):
     context = {
         'form_data': {},
         'errors': {},
-        'current_step': 3,
+        'current_step': 4,
         'kyc_required_globally': kyc_required_globally
     }
 
@@ -683,7 +676,7 @@ def onboarding_step_three(request):
             # Add error message for form validation failures
             messages.error(request, 'Please correct the errors below and try again.')
     
-    context['current_step'] = 3
+    context['current_step'] = 4
     return render(request, 'onboarding/step_three.html', context)
 
 def company_choice_view(request):
@@ -833,11 +826,15 @@ def join_company_view(request):
 
             try:
                 # Create UserBusinessProfile
-                UserBusinessProfile.objects.create(
+                ubp = UserBusinessProfile.objects.create(
                     user=request.user,
                     business_profile=business_profile,
                     role=UserBusinessProfile.UserRole.VIEWER
                 )
+                try:
+                    request.session['active_business_profile_id'] = str(ubp.id)
+                except Exception:
+                    pass
             except Exception as e:
                 logger.warning(f"Failed to create UserBusinessProfile: {str(e)}")
                 # If it fails due to duplicate, just proceed
@@ -940,11 +937,15 @@ def join_company_with_nda(request):
             
             try:
                 # Create UserBusinessProfile
-                UserBusinessProfile.objects.create(
+                ubp = UserBusinessProfile.objects.create(
                     user=request.user,
                     business_profile=business_profile,
                     role=UserBusinessProfile.UserRole.VIEWER
                 )
+                try:
+                    request.session['active_business_profile_id'] = str(ubp.id)
+                except Exception:
+                    pass
             except Exception as e:
                 logger.warning(f"Failed to create UserBusinessProfile: {str(e)}")
                 # If it fails due to duplicate, just proceed
