@@ -104,7 +104,8 @@ class Subscription(BaseModel):
         verbose_name_plural = 'Subscriptions'
     
     def __str__(self):
-        return f"{self.business_profile.company_name} - {self.plan.name}"
+        plan_name = self.plan.name if self.plan else 'investor'
+        return f"{self.business_profile.company_name} - {plan_name}"
     
     @property
     def is_active(self):
