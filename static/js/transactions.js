@@ -46,31 +46,19 @@ window.TransactionDocuments = {
     },
 
     bindFormValidation() {
-<<<<<<< HEAD
-        $('#addDocumentsForm').on('submit', function(e) {
-            if ($('.document-checkbox:checked').length === 0) {
-                e.preventDefault();
-                showErrorToast('Please select at least one item to add.');
-                return false;
-            }
-            
-            return true;
-        });
-=======
         // Only bind to forms that exist on the current page
         const addDocumentsForm = document.getElementById('addDocumentsForm');
         if (addDocumentsForm) {
             $('#addDocumentsForm').on('submit', function(e) {
                 if ($('.document-checkbox:checked').length === 0) {
                     e.preventDefault();
-                    alert('Please select at least one item to add.');
+                    showErrorToast('Please select at least one item to add.');
                     return false;
                 }
                 
                 return true;
             });
         }
->>>>>>> 0149164 (WIP: Stripe payment integration - preserving all changes before rebase)
     },
 
     bindRemoveDocument() {

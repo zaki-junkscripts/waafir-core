@@ -119,7 +119,6 @@ class Dataroom(BaseModel):
         except:
             pass
         
-        # Fallback to dataroom defaults
         return {
             'storage_limit': self.storage_limit,
             'max_file_size': self.max_file_size,

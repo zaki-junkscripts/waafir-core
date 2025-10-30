@@ -30,7 +30,7 @@ class SubscriptionMiddleware:
             '/password-reset/',
             '/2fa/',
             '/onboarding/',
-            '/home/',  # Home page for organization selection
+            '/home/',
         ]
         
         if any(request.path.startswith(path) for path in skip_paths):
@@ -45,10 +45,7 @@ class SubscriptionMiddleware:
             return self.get_response(request)
         
         try:
-            # get_active_business_profile returns UserBusinessProfile
-            # We need to get the actual BusinessProfile object
             actual_business_profile = business_profile.business_profile
-
             # Skip subscription enforcement entirely for investors
             if hasattr(actual_business_profile, "is_investor") and actual_business_profile.is_investor():
                 try:
@@ -95,7 +92,6 @@ class SubscriptionMiddleware:
             '/api/documents/',
         ]
         
-        # Check if path requires subscription
         for required_path in subscription_required_paths:
             if path.startswith(required_path):
                 return True

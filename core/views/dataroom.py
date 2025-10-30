@@ -1129,8 +1129,6 @@ def download_document(request, document_id, version=None):
             if business_profile:
                 actual_business_profile = business_profile.business_profile
                 subscription = actual_business_profile.subscription
-                
-                # Get file size for bandwidth tracking
                 file_size = document_version.size if document_version else document.size
                 if file_size:
                     subscription.update_usage('file_download', file_size)
