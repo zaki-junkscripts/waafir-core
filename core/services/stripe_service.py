@@ -4,6 +4,7 @@ from django.conf import settings
 from django.utils import timezone
 from core.models import Subscription, SubscriptionPlan, BusinessProfile
 import logging
+from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
 
@@ -137,22 +138,43 @@ class StripeService:
             event_type = event['type']
             logger.info(f"Processing Stripe webhook: {event_type}")
             logger.info(f"Event ID: {event.get('id', 'unknown')}")
+            event_id = event.get('id')
+            if event_id:
+                cache_key = f"stripe_evt_{event_id}"
+                if cache.get(cache_key):
+                    logger.info(f"Skipping already-processed Stripe event {event_id}")
+                    return None
             
             if event_type == 'checkout.session.completed':
                 logger.info("Handling checkout.session.completed event")
-                return StripeService._handle_checkout_completed(event['data']['object'])
+                result = StripeService._handle_checkout_completed(event['data']['object'])
+                if event_id:
+                    cache.set(cache_key, True, timeout=60 * 60 * 24)  # 24 hours
+                return result
             elif event_type == 'customer.subscription.updated':
                 logger.info("Handling customer.subscription.updated event")
-                return StripeService._handle_subscription_updated(event['data']['object'])
+                result = StripeService._handle_subscription_updated(event['data']['object'])
+                if event_id:
+                    cache.set(cache_key, True, timeout=60 * 60 * 24)
+                return result
             elif event_type == 'customer.subscription.deleted':
                 logger.info("Handling customer.subscription.deleted event")
-                return StripeService._handle_subscription_deleted(event['data']['object'])
+                result = StripeService._handle_subscription_deleted(event['data']['object'])
+                if event_id:
+                    cache.set(cache_key, True, timeout=60 * 60 * 24)
+                return result
             elif event_type in ('invoice.payment_failed', 'invoice_payment.failed'):
                 logger.info("Handling invoice.payment_failed event")
-                return StripeService._handle_payment_failed(event['data']['object'])
+                result = StripeService._handle_payment_failed(event['data']['object'])
+                if event_id:
+                    cache.set(cache_key, True, timeout=60 * 60 * 24)
+                return result
             elif event_type in ('invoice.payment_succeeded', 'invoice_payment.succeeded', 'invoice_payment.paid'):
                 logger.info("Handling invoice.payment_succeeded event")
-                return StripeService._handle_payment_succeeded(event['data']['object'])
+                result = StripeService._handle_payment_succeeded(event['data']['object'])
+                if event_id:
+                    cache.set(cache_key, True, timeout=60 * 60 * 24)
+                return result
             else:
                 logger.info(f"Unhandled webhook event type: {event_type}")
                 return None

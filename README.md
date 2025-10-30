@@ -104,22 +104,22 @@ Waafir is a **fundraising and due diligence platform** that enables:
 ```
 Document Storage Architecture:
 ┌─────────────────────────────────────────────────────────────┐
-│                    S3 Storage Structure                    │
+│                    S3 Storage Structure                     │
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
 │  Single S3 Bucket: waafir-dev-bucket                        │
-│  │                                                         │
-│  ├── startup-{uuid}/dataroom-{uuid}/                       │
-│  │   ├── financials/                                       │
-│  │   │   ├── financial_model_v1.xlsx                       │
-│  │   │   └── p&l_2023.pdf                                  │
-│  │   ├── legal/                                            │
-│  │   │   ├── term_sheet.pdf                                │
-│  │   │   └── cap_table.xlsx                                │
-│  │   └── pitch_deck.pdf                                    │
-│  │                                                         │
-│  └── investor-{uuid}/dataroom-{uuid}/                      │
-│      └── portfolio_companies/                              │
+│  │                                                          │
+│  ├── startup-{uuid}/dataroom-{uuid}/                        │
+│  │   ├── financials/                                        │
+│  │   │   ├── financial_model_v1.xlsx                        │
+│  │   │   └── p&l_2023.pdf                                   │
+│  │   ├── legal/                                             │
+│  │   │   ├── term_sheet.pdf                                 │
+│  │   │   └── cap_table.xlsx                                 │
+│  │   └── pitch_deck.pdf                                     │
+│  │                                                          │
+│  └── investor-{uuid}/dataroom-{uuid}/                       │
+│      └── portfolio_companies/                               │
 │                                                             │
 └─────────────────────────────────────────────────────────────┘
 ```

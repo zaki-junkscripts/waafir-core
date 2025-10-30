@@ -206,5 +206,10 @@ Shows navigation links for subscription management pages
         // Make loadSubscriptionPage available globally and initialize handlers once on first load
         window.loadSubscriptionPage = loadSubscriptionPage;
         initSubscriptionActions();
+
+        window.addEventListener('popstate', function() {
+            const current = window.location.pathname;
+            loadSubscriptionPage(current);
+        });
     });
 </script>

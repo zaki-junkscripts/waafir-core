@@ -66,6 +66,8 @@ class SubscriptionMiddleware:
         # Check subscription status
         if not subscription.is_active and not subscription.is_trial_active:
             if self._requires_subscription(request.path):
+                if self._expects_json(request):
+                    return JsonResponse({'error': 'Subscription expired', 'redirect': reverse('subscription_management')}, status=402)
                 messages.error(request, "Your subscription has expired. Please renew to continue.")
                 return redirect('subscription_management')
         
@@ -100,4 +102,15 @@ class SubscriptionMiddleware:
             if path.startswith(required_path):
                 return True
         
+        return False
+
+    def _expects_json(self, request):
+        """Determine whether the request expects a JSON response"""
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return True
+        accept = request.headers.get('Accept', '')
+        if 'application/json' in accept:
+            return True
+        if request.path.startswith('/api/'):
+            return True
         return False
