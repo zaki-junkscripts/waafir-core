@@ -6,62 +6,53 @@
 
 {% block content %}
 {% csrf_token %}
-<div class="container-fluid">
-    <div class="row justify-content-center">
-        <div class="col-md-10">
-            <div class="card">
-                <div class="card-header text-center">
-                    <h3 class="card-title">Choose Your Waafir Plan</h3>
-                    <p class="text-muted">Select the plan that best fits your needs. You can always upgrade or downgrade later.</p>
-                    <div class="alert alert-info mt-3">
-                        <i class="bx bx-info-circle"></i>
+
+<div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
+    <div class="breadcrumb-title pe-3 fw-semibold">Onboarding · Choose Plan</div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <h3 class="fw-semibold mb-1">Choose Your Waafir Plan</h3>
+                    <p class="text-muted mb-0">Select the plan that best fits your needs. You can always upgrade or downgrade later.</p>
+                </div>
+
+                <div class="alert alert-info d-flex align-items-center" role="alert">
+                    <i class="bx bx-info-circle me-2"></i>
+                    <div>
                         <strong>Subscription Required:</strong> Waafir is a paid service. You must choose a plan to continue.
                     </div>
                 </div>
-                <div class="card-body">
-                    <!-- Current Progress -->
-                    <div class="row mb-4">
-                        <div class="col-12">
-                            <div class="progress" style="height: 8px;">
-                                <div class="progress-bar bg-primary" style="width: 75%"></div>
+
+                <div class="row g-4">
+                    {% for plan in plans %}
+                    <div class="col-md-4">
+                        <div class="border-0 shadow-sm rounded-3 h-100 p-4 {% if plan.name == 'premium' %}border border-primary{% endif %}">
+                            {% if plan.name == 'premium' %}
+                            <div class="mb-2">
+                                <span class="badge bg-primary">Most Popular</span>
                             </div>
-                            <small class="text-muted">Step 3 of 4: Choose Subscription Plan</small>
+                            {% endif %}
+                            <div class="text-center">
+                                <h5 class="fw-semibold">{{ plan.get_name_display }}</h5>
+                                <h2 class="text-primary mb-3">${{ plan.monthly_price }}/month</h2>
+                            </div>
+                            <ul class="list-unstyled mb-4">
+                                <li class="mb-2">📁 {{ plan.storage_limit_gb }} GB Storage</li>
+                                <li class="mb-2">🌐 {{ plan.bandwidth_limit_gb }} GB Bandwidth</li>
+                                <li class="mb-2">📄 {{ plan.max_transactions|unlimited }} Transactions</li>
+                                <li class="mb-2">👥 {{ plan.max_users|unlimited }} Users</li>
+                                <li class="mb-2">📎 {{ plan.max_file_size_mb }} MB Max File Size</li>
+                            </ul>
+                            <button class="btn {% if plan.name == 'premium' %}btn-primary{% else %}btn-outline-primary{% endif %} w-100 subscribe-btn" data-price-id="{{ plan.stripe_price_id }}">
+                                Choose {{ plan.get_name_display }}
+                            </button>
                         </div>
                     </div>
-                    
-                    <!-- Plans -->
-                    <div class="row">
-                        {% for plan in plans %}
-                        <div class="col-md-4 mb-4">
-                            <div class="card h-100 {% if plan.name == 'premium' %}border-primary{% endif %}">
-                                {% if plan.name == 'premium' %}
-                                <div class="card-header bg-primary text-white text-center">
-                                    <span class="badge badge-light">Most Popular</span>
-                                </div>
-                                {% endif %}
-                                <div class="card-body text-center">
-                                    <h5 class="card-title">{{ plan.get_name_display }}</h5>
-                                    <h2 class="text-primary">${{ plan.monthly_price }}/month</h2>
-                                    
-                                    <ul class="list-unstyled mt-4">
-                                        <li class="mb-2">📁 {{ plan.storage_limit_gb }} GB Storage</li>
-                                        <li class="mb-2">🌐 {{ plan.bandwidth_limit_gb }} GB Bandwidth</li>
-                                        <li class="mb-2">📄 {{ plan.max_transactions|unlimited }} Transactions</li>
-                                        <li class="mb-2">👥 {{ plan.max_users|unlimited }} Users</li>
-                                        <li class="mb-2">📎 {{ plan.max_file_size_mb }} MB Max File Size</li>
-                                    </ul>
-                                    
-                                    <button class="btn {% if plan.name == 'premium' %}btn-primary{% else %}btn-outline-primary{% endif %} btn-lg w-100 subscribe-btn" 
-                                            data-price-id="{{ plan.stripe_price_id }}">
-                                        Choose {{ plan.get_name_display }}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    
-                    <!-- No Skip Option - Subscription is Mandatory -->
+                    {% endfor %}
                 </div>
             </div>
         </div>
@@ -73,16 +64,11 @@
 const stripe = Stripe('{{ stripe_public_key }}');
 
 document.addEventListener('DOMContentLoaded', function() {
-    // Handle subscription buttons
     document.querySelectorAll('.subscribe-btn').forEach(button => {
         button.addEventListener('click', function() {
             const priceId = this.dataset.priceId;
-            const planName = this.textContent.trim();
-            
-            // Show loading state
             this.disabled = true;
             this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Processing...';
-            
             createCheckoutSession(priceId);
         });
     });
@@ -103,21 +89,20 @@ function createCheckoutSession(priceId) {
             window.location.href = data.checkout_url;
         } else {
             alert('Error: ' + data.error);
-            // Reset button state
-            document.querySelectorAll('.subscribe-btn').forEach(btn => {
-                btn.disabled = false;
-                btn.innerHTML = btn.getAttribute('data-original-text') || 'Choose Plan';
-            });
+            resetButtons();
         }
     })
     .catch(error => {
         console.error('Error:', error);
         alert('An error occurred. Please try again.');
-        // Reset button state
-        document.querySelectorAll('.subscribe-btn').forEach(btn => {
-            btn.disabled = false;
-            btn.innerHTML = btn.getAttribute('data-original-text') || 'Choose Plan';
-        });
+        resetButtons();
+    });
+}
+
+function resetButtons(){
+    document.querySelectorAll('.subscribe-btn').forEach(btn => {
+        btn.disabled = false;
+        btn.textContent = btn.textContent.replace(' Processing...','');
     });
 }
 </script>

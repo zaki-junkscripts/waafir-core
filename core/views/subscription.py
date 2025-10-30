@@ -10,7 +10,7 @@ import stripe
 import json
 import logging
 
-from core.models import SubscriptionPlan, Subscription, BusinessProfile
+from core.models import SubscriptionPlan, Subscription, BusinessProfile, Dataroom
 from core.services.stripe_service import StripeService
 from core.utils.profile_utils import get_active_business_profile
 
@@ -27,10 +27,28 @@ def subscription_management(request):
         return redirect('home')
     
     try:
-        # get_active_business_profile returns UserBusinessProfile
-        # We need to get the actual BusinessProfile object
         actual_business_profile = business_profile.business_profile
         subscription = actual_business_profile.subscription
+        
+        # Sync live usage for display only (no DB writes)
+        try:
+            dataroom = Dataroom.objects.filter(business_profile=actual_business_profile).first()
+            if dataroom:
+                subscription.storage_used_bytes = dataroom.used_storage
+        except Exception as e:
+            logger.warning(f"Could not sync dataroom usage: {e}")
+
+        # Sync counts for users and transactions to match Usage Details logic
+        try:
+            from core.models.transaction.transaction import Transaction
+            subscription.transactions_count = Transaction.objects.filter(
+                startup=actual_business_profile,
+                status__in=['ACTIVE', 'COMPLETED']
+            ).count()
+            # Count all user profiles (owner, editor, viewer, etc.) - same as stripe_service logic
+            subscription.users_count = actual_business_profile.user_profiles.all().count()
+        except Exception as e:
+            logger.warning(f"Could not sync usage counts: {e}")
     except Subscription.DoesNotExist:
         subscription = None
     
@@ -43,6 +61,10 @@ def subscription_management(request):
         'plans': plans,
         'stripe_public_key': settings.STRIPE_PUBLIC_KEY,
     }
+    
+    # Handle AJAX requests
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return render(request, 'subscription/management.html', context)
     
     return render(request, 'subscription/management.html', context)
 
@@ -178,6 +200,20 @@ def usage_details(request):
         # We need to get the actual BusinessProfile object
         actual_business_profile = business_profile.business_profile
         subscription = actual_business_profile.subscription
+        # Sync live usage for display (storage + transaction count + users)
+        dataroom = Dataroom.objects.filter(business_profile=actual_business_profile).first()
+        if dataroom:
+            subscription.storage_used_bytes = dataroom.used_storage
+        try:
+            from core.models.transaction.transaction import Transaction
+            subscription.transactions_count = Transaction.objects.filter(
+                startup=actual_business_profile,
+                status__in=['ACTIVE', 'COMPLETED']
+            ).count()
+            # Count all user profiles (owner, editor, viewer, etc.) - same logic as Overview
+            subscription.users_count = actual_business_profile.user_profiles.all().count()
+        except Exception:
+            pass
     except Subscription.DoesNotExist:
         messages.error(request, "No active subscription found.")
         return redirect('subscription_management')
@@ -191,6 +227,10 @@ def usage_details(request):
         'recent_logs': recent_logs,
     }
     
+    # Handle AJAX requests
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return render(request, 'subscription/usage_details.html', context)
+    
     return render(request, 'subscription/usage_details.html', context)
 
 @login_required(login_url='login')
@@ -198,11 +238,40 @@ def plan_comparison(request):
     """
     Show detailed plan comparison
     """
+    business_profile = get_active_business_profile(request)
+    subscription = None
+    
+    if business_profile:
+        try:
+            actual_business_profile = business_profile.business_profile
+            subscription = actual_business_profile.subscription
+            # Sync live usage for display
+            dataroom = Dataroom.objects.filter(business_profile=actual_business_profile).first()
+            if dataroom:
+                subscription.storage_used_bytes = dataroom.used_storage
+            try:
+                from core.models.transaction.transaction import Transaction
+                subscription.transactions_count = Transaction.objects.filter(
+                    startup=actual_business_profile,
+                    status__in=['ACTIVE', 'COMPLETED']
+                ).count()
+            except Exception:
+                pass
+        except Subscription.DoesNotExist:
+            subscription = None
+    
     plans = SubscriptionPlan.objects.filter(is_active=True).order_by('monthly_price')
     
     context = {
+        'business_profile': business_profile,
+        'subscription': subscription,
         'plans': plans,
+        'stripe_public_key': settings.STRIPE_PUBLIC_KEY,
     }
+    
+    # Handle AJAX requests
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return render(request, 'subscription/plan_comparison.html', context)
     
     return render(request, 'subscription/plan_comparison.html', context)
 
@@ -232,5 +301,9 @@ def billing_history(request):
         'subscription': subscription,
         'invoices': [],  # Would be populated from Stripe API
     }
+    
+    # Handle AJAX requests
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return render(request, 'subscription/billing_history.html', context)
     
     return render(request, 'subscription/billing_history.html', context)

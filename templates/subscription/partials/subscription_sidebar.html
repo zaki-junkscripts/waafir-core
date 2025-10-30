@@ -1,0 +1,210 @@
+{% comment %}
+Subscription Sidebar Component
+Shows navigation links for subscription management pages
+{% endcomment %}
+
+{% load static %}
+
+<!-- Subscription Sidebar Panel -->
+<div class="card shadow-sm" style="border-radius: 12px; border: 1px solid var(--text-light-975);">
+    <div class="card-body p-3">
+        <h6 class="text-l font-weight-bold mb-3" style="color: var(--text-950);">Subscription</h6>
+        <hr class="my-3" opacity="0.1">
+        <ul class="list-unstyled mb-0">
+            <li class="mb-0">
+                <a href="{% url 'subscription_management' %}" class="subscription-nav-link d-flex align-items-center text-decoration-none p-2 rounded-3" data-page="management">
+                    <div class="d-flex align-items-center justify-content-center me-3" style="width: 24px; height: 24px;">
+                        <img src="{% static 'assets/images/new-icons/wallet-check.svg' %}" alt="Management" style="width: 20px; height: 20px; filter: brightness(0) saturate(100%);">
+                    </div>
+                    <span class="text-s font-weight-regular" style="color: var(--text-950);">Overview</span>
+                </a>
+            </li>
+            <li class="mb-0">
+                <a href="{% url 'subscription_usage' %}" class="subscription-nav-link d-flex align-items-center text-decoration-none p-2 rounded-3" data-page="usage">
+                    <div class="d-flex align-items-center justify-content-center me-3" style="width: 24px; height: 24px;">
+                        <img src="{% static 'assets/images/new-icons/chart-pie.svg' %}" alt="Usage" style="width: 20px; height: 20px; filter: brightness(0) saturate(100%);">
+                    </div>
+                    <span class="text-s font-weight-regular" style="color: var(--text-950);">Usage Details</span>
+                </a>
+            </li>
+            <li class="mb-0">
+                <a href="{% url 'subscription_plans' %}" class="subscription-nav-link d-flex align-items-center text-decoration-none p-2 rounded-3" data-page="comparison">
+                    <div class="d-flex align-items-center justify-content-center me-3" style="width: 24px; height: 24px;">
+                        <img src="{% static 'assets/images/new-icons/info-circle.svg' %}" alt="Compare" style="width: 20px; height: 20px;">
+                    </div>
+                    <span class="text-s font-weight-regular" style="color: var(--text-950);">Compare Plans</span>
+                </a>
+            </li>
+            <li class="mb-0">
+                <a href="{% url 'subscription_billing' %}" class="subscription-nav-link d-flex align-items-center text-decoration-none p-2 rounded-3" data-page="billing">
+                    <div class="d-flex align-items-center justify-content-center me-3" style="width: 24px; height: 24px;">
+                        <img src="{% static 'assets/images/new-icons/history_green_icon.svg' %}" alt="Billing" style="width: 20px; height: 20px;">
+                    </div>
+                    <span class="text-s font-weight-regular" style="color: var(--text-950);">Billing History</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+</div>
+
+<style>
+    /* Subscription Navigation hover effects */
+    .subscription-nav-link {
+        transition: background 0.2s ease;
+    }
+    
+    .subscription-nav-link:hover {
+        background-color: var(--text-light-200) !important;
+    }
+    
+    .subscription-nav-link.active {
+        background-color: var(--primary-5) !important;
+    }
+</style>
+
+<script>
+    // Subscription Navigation Functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        const links = document.querySelectorAll('.subscription-nav-link');
+        
+        // Set active link based on current page
+        const currentPath = window.location.pathname;
+        links.forEach(link => {
+            const href = link.getAttribute('href');
+            if (currentPath === href || currentPath.startsWith(href + '/')) {
+                link.classList.add('active');
+            }
+        });
+        
+        // Handle navigation clicks
+        links.forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                // Remove active class from all links
+                links.forEach(l => l.classList.remove('active'));
+                
+                // Add active class to clicked link
+                this.classList.add('active');
+                
+                // Load the page content
+                const url = this.getAttribute('href');
+                loadSubscriptionPage(url);
+            });
+        });
+        
+        // Rebind action handlers after content swap
+        function initSubscriptionActions() {
+            if (window.__subscriptionActionsBound) return;
+            window.__subscriptionActionsBound = true;
+
+            document.addEventListener('click', function(e) {
+                const chooseBtn = e.target.closest('.subscribe-btn');
+                if (chooseBtn) {
+                    e.preventDefault();
+                    const priceId = chooseBtn.getAttribute('data-price-id');
+                    if (!priceId) return;
+                    fetch('/subscription/create-checkout/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: `price_id=${encodeURIComponent(priceId)}&csrfmiddlewaretoken=${encodeURIComponent(document.querySelector('[name=csrfmiddlewaretoken]')?.value || '')}`
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.checkout_url) {
+                            window.location.href = data.checkout_url;
+                        } else if (data.portal_url) {
+                            window.location.href = data.portal_url;
+                        } else if (data.error) {
+                            alert('Error: ' + data.error);
+                        } else {
+                            alert('Unable to start checkout. Please try again.');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Checkout error:', error);
+                        alert('Unable to start checkout. Please try again.');
+                    });
+                    return;
+                }
+
+                const manageBtn = e.target.closest('#manage-subscription, #manage-billing');
+                if (manageBtn) {
+                    e.preventDefault();
+                    fetch('/subscription/create-portal/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: `csrfmiddlewaretoken=${encodeURIComponent(document.querySelector('[name=csrfmiddlewaretoken]')?.value || '')}`
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.portal_url) {
+                            window.location.href = data.portal_url;
+                        } else if (data.error) {
+                            alert('Error: ' + data.error);
+                        } else {
+                            alert('Unable to open customer portal.');
+                        }
+                    })
+                    .catch(() => alert('Unable to open customer portal.'));
+                }
+            });
+        }
+
+        // Function to load subscription page content via AJAX
+        async function loadSubscriptionPage(url) {
+            try {
+                const response = await fetch(url, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                if (response.ok) {
+                    const html = await response.text();
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    
+                    // Extract the main content
+                    const mainContent = doc.querySelector('.subscription-main-content');
+                    if (mainContent) {
+                        // Update the main content area
+                        const currentMainContent = document.querySelector('.subscription-main-content');
+                        if (currentMainContent) {
+                            currentMainContent.innerHTML = mainContent.innerHTML;
+                        }
+                        
+                        // Update page title
+                        const pageTitle = doc.querySelector('.subscription-page-title');
+                        if (pageTitle) {
+                            const currentPageTitle = document.querySelector('.subscription-page-title');
+                            if (currentPageTitle) {
+                                currentPageTitle.textContent = pageTitle.textContent;
+                            }
+                        }
+                        
+                        // Rebind action handlers for newly injected content
+                        initSubscriptionActions();
+
+                        // Update browser URL without reload
+                        history.pushState(null, '', url);
+                    }
+                } else {
+                    console.error('Failed to load subscription page');
+                }
+            } catch (error) {
+                console.error('Error loading subscription page:', error);
+            }
+        }
+        
+        // Make loadSubscriptionPage available globally and initialize handlers once on first load
+        window.loadSubscriptionPage = loadSubscriptionPage;
+        initSubscriptionActions();
+    });
+</script>

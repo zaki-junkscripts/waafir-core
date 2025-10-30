@@ -206,7 +206,10 @@ class Subscription(BaseModel):
         if not self.plan or self.plan.is_unlimited_users:
             return True, "Unlimited users"
         
-        if self.users_count >= self.plan.max_users:
+        # Use live count from database, not stored users_count field
+        current_user_count = self.business_profile.user_profiles.all().count()
+        
+        if current_user_count >= self.plan.max_users:
             return False, f"User limit reached ({self.plan.max_users} users)"
         
         return True, "User can be added"
@@ -220,7 +223,14 @@ class Subscription(BaseModel):
         if not self.plan or self.plan.is_unlimited_transactions:
             return True, "Unlimited transactions"
         
-        if self.transactions_count >= self.plan.max_transactions:
+        # Use live count from database, not stored transactions_count field
+        from .transaction.transaction import Transaction
+        current_transaction_count = Transaction.objects.filter(
+            startup=self.business_profile,
+            status__in=['ACTIVE', 'COMPLETED']
+        ).count()
+        
+        if current_transaction_count >= self.plan.max_transactions:
             return False, f"Transaction limit reached ({self.plan.max_transactions} transactions)"
         
         return True, "Transaction can be added"

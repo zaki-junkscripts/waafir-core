@@ -527,6 +527,26 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
                     return JsonResponse({'success': False, 'error': 'Invalid business profile. Please select a valid startup profile.'})
                 
+                # Check subscription limits before creating transaction
+                from ..models import Subscription
+                try:
+                    subscription = startup.subscription
+                    can_add, message = subscription.can_add_transaction()
+                    if not can_add:
+                        return JsonResponse({
+                            'success': False, 
+                            'error': message,
+                            'action': 'upgrade_required',
+                            'upgrade_url': '/subscription/'
+                        })
+                except Subscription.DoesNotExist:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'No active subscription found. Please subscribe to create transactions.',
+                        'action': 'subscribe_required',
+                        'upgrade_url': '/subscription/'
+                    })
+                
                 # Create transaction with form data
                 transaction = Transaction.objects.create(
                     owner=request.user,
@@ -538,6 +558,12 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     target_closing_date=target_closing_date,
                     status='ACTIVE'
                 )
+                
+                # Update usage tracking
+                try:
+                    subscription.update_usage('transaction_created')
+                except Exception:
+                    pass
                 
                 return JsonResponse({'success': True, 'message': 'Transaction created successfully!'})
                 

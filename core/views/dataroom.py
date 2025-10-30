@@ -1123,7 +1123,6 @@ def download_document(request, document_id, version=None):
                 
         # Track bandwidth usage
         try:
-            from core.utils.profile_utils import get_active_business_profile
             from core.models import Subscription
             
             business_profile = get_active_business_profile(request)
@@ -1263,7 +1262,6 @@ def download_version(request, version_id):
     
     # Track bandwidth usage
     try:
-        from core.utils.profile_utils import get_active_business_profile
         from core.models import Subscription
         
         business_profile = get_active_business_profile(request)

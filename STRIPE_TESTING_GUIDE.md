@@ -178,7 +178,6 @@ stripe logs tail
 2. **New Investor User** → Skip Subscription → Free Plan → KYC
 3. **Existing User** → Subscription Management → Upgrade/Downgrade
 4. **Expired Subscription** → Should be blocked from features
-5. **Trial User** → Should have full access until trial ends
 6. **Pro-rated Upgrades** → Should only charge difference, not full amount
 
 ## 🎯 **What to Test:**
@@ -210,23 +209,3 @@ stripe logs tail
 - [ ] Failed payments update subscription status
 - [ ] Subscription updates are processed
 - [ ] Cancellations are handled
-
-## 🚨 **Important Notes:**
-
-1. **Always use test mode** for development
-2. **Never commit real API keys** to version control
-3. **Test with different user scenarios** (new users, existing users, expired subscriptions)
-4. **Check logs regularly** for any errors
-5. **Verify webhook delivery** in Stripe dashboard
-
-## 🎉 **You're Ready!**
-
-Once you've completed these steps and tests, your Stripe integration should be working perfectly! The system will:
-
-- ✅ Collect subscriptions during onboarding
-- ✅ Enforce usage limits based on plans
-- ✅ Handle payments and billing automatically
-- ✅ Provide subscription management via Stripe Customer Portal
-- ✅ Track usage for billing and analytics
-
-Happy testing! 🚀

@@ -104,7 +104,7 @@ Before testing the full application, you need to set up Stripe integration:
 
 ---
 
-### Phase 2: Startup User Journey (30 minutes)
+### Phase 2: Startup User Journey
 
 #### ✅ 2.1 Startup Registration & Onboarding
 **Goal**: Experience the startup user registration and setup process
@@ -236,7 +236,7 @@ Before testing the full application, you need to set up Stripe integration:
 
 ---
 
-### Phase 3: Investor User Journey (25 minutes)
+### Phase 3: Investor User Journey
 
 #### ✅ 3.1 Investor Registration & Setup
 **Goal**: Experience the investor user registration and setup process
@@ -339,7 +339,7 @@ Before testing the full application, you need to set up Stripe integration:
 
 ---
 
-### Phase 4: Multi-User Scenarios (20 minutes)
+### Phase 4: Multi-User Scenarios
 
 #### ✅ 4.1 User Role Management
 **Goal**: Understand how multiple users can work within the same organization
@@ -378,7 +378,7 @@ Before testing the full application, you need to set up Stripe integration:
 
 ---
 
-### Phase 5: Advanced Features (15 minutes)
+### Phase 5: Advanced Features
 
 #### ✅ 5.1 Document Version Control
 **Goal**: Understand document versioning and history
@@ -432,7 +432,7 @@ Before testing the full application, you need to set up Stripe integration:
 
 ---
 
-### Phase 6: Technical Exploration (20 minutes)
+### Phase 6: Technical Exploration
 
 #### ✅ 6.1 Database Exploration
 **Goal**: Understand the database structure and relationships
@@ -495,225 +495,3 @@ Before testing the full application, you need to set up Stripe integration:
 **Key Learning**: Understand API structure and responses
 
 ---
-
-## 🧪 Comprehensive Testing Guide
-
-### Phase 7: Stripe Integration Testing (20 minutes)
-
-#### ✅ 7.1 End-to-End Subscription Flow
-**Goal**: Test the complete subscription lifecycle
-
-1. **Test New User Onboarding with Subscription**
-   - Register a new user
-   - Complete business profile setup
-   - Accept NDA
-   - **Verify subscription is mandatory** - you cannot skip this step
-   - Choose a plan and complete Stripe Checkout
-   - Verify 7-day trial starts immediately
-   - Complete KYC (optional)
-
-2. **Test Trial Period**
-   - Verify full access during trial
-   - Check subscription status in dashboard
-   - Test all features work normally
-   - Upload files, create transactions, invite users
-
-3. **Test Payment Success After Trial**
-   ```bash
-   # Simulate successful payment after trial
-   stripe trigger invoice.payment_succeeded
-   ```
-   - Verify subscription continues normally
-   - Check billing information updates
-
-4. **Test Payment Failure After Trial**
-   ```bash
-   # Simulate payment failure after trial
-   stripe trigger invoice.payment_failed
-   ```
-   - Verify user is blocked from features
-   - Check error messages are displayed
-   - Verify redirect to subscription management
-
-#### ✅ 7.2 Subscription Management Testing
-**Goal**: Test subscription management features
-
-1. **Test Stripe Customer Portal**
-   - Go to subscription management page
-   - Click "Manage Subscription"
-   - Verify Stripe Customer Portal opens
-   - Test plan changes, payment method updates
-   - Test cancellation (if needed)
-
-2. **Test Usage Enforcement**
-   - Test storage limits by uploading large files
-   - Test transaction limits by creating multiple transactions
-   - Test user limits by inviting multiple users
-   - Verify appropriate error messages
-
-3. **Test Webhook Processing**
-   ```bash
-   # Test various webhook events
-   stripe trigger checkout.session.completed
-   stripe trigger customer.subscription.updated
-   stripe trigger customer.subscription.deleted
-   stripe trigger invoice.payment_failed
-   ```
-   - Check Django logs for webhook processing
-   - Verify database updates correctly
-   - Test error handling for invalid webhooks
-
-#### ✅ 7.3 Subscription Middleware Testing
-**Goal**: Test subscription enforcement middleware
-
-1. **Test Without Subscription**
-   - Create a user without subscription
-   - Try accessing protected features
-   - Verify redirects to subscription page
-   - Test different user roles and permissions
-
-2. **Test With Expired Subscription**
-   - Simulate expired subscription
-   - Test access to different features
-   - Verify appropriate error messages
-   - Test recovery process
-
-3. **Test Trial Users**
-   - Test trial users have full access
-   - Test trial expiration handling
-   - Verify trial status display
-
-### Phase 8: Production Readiness Testing (15 minutes)
-
-#### ✅ 8.1 Security Testing
-**Goal**: Verify security measures work correctly
-
-1. **Test Webhook Security**
-   - Test with invalid webhook signatures
-   - Test with expired webhook secrets
-   - Verify proper error handling
-
-2. **Test Payment Security**
-   - Test with invalid Stripe keys
-   - Test with test vs live mode
-   - Verify no sensitive data exposure
-
-3. **Test User Data Protection**
-   - Verify subscription data is properly encrypted
-   - Test user privacy in subscription management
-   - Check audit logging for subscription events
-
-#### ✅ 8.2 Performance Testing
-**Goal**: Verify system performance under load
-
-1. **Test Concurrent Users**
-   - Create multiple users with subscriptions
-   - Test simultaneous feature usage
-   - Monitor database performance
-
-2. **Test Large File Uploads**
-   - Test with subscription storage limits
-   - Verify proper error handling
-   - Test storage calculation accuracy
-
-3. **Test Webhook Processing**
-   - Send multiple webhooks simultaneously
-   - Test webhook retry logic
-   - Verify no data loss
-
-## 🎯 Key Takeaways Checklist
-
-After completing this onboarding, you should understand:
-
-### Business Logic
-- [ ] What transactions are (fundraising rounds)
-- [ ] How startups and investors interact
-- [ ] The document management system (dataroom)
-- [ ] Permission and access control system
-- [ ] Multi-user and multi-organization structure
-- [ ] Subscription model and trial management
-- [ ] Usage enforcement and plan limits
-- [ ] Stripe integration and payment processing
-
-### Technical Architecture
-- [ ] Database relationships and models
-- [ ] File upload and S3 storage system
-- [ ] Session management and business profile context
-- [ ] Permission system implementation
-- [ ] API structure and endpoints
-- [ ] Stripe webhook processing
-- [ ] Subscription middleware and enforcement
-- [ ] Payment integration and security
-
-### User Workflows
-- [ ] Startup onboarding and transaction creation
-- [ ] Investor invitation and access process
-- [ ] Document management and version control
-- [ ] Multi-user collaboration within organizations
-- [ ] Admin management capabilities
-- [ ] Subscription selection and payment flow
-- [ ] Trial management and conversion
-- [ ] Usage monitoring and limit enforcement
-
-### Development Areas
-- [ ] Where to find code for specific features
-- [ ] How to modify existing functionality
-- [ ] How to add new features
-- [ ] How to debug common issues
-- [ ] How to test changes
-
----
-
-## 🚀 Next Steps
-
-After completing this onboarding:
-
-1. **Read the README_NEW.md** for detailed technical documentation
-2. **Explore the Stripe integration plan** if implementing subscriptions
-3. **Check the codebase** for specific areas you want to modify
-4. **Start with small changes** to understand the development workflow
-5. **Set up your development environment** for active development
-
----
-
-## 🆘 Troubleshooting
-
-### Common Issues
-
-**Can't access the application:**
-```bash
-# Check if containers are running
-docker-compose ps
-
-# Check logs
-docker-compose logs waafir-app
-
-# Restart if needed
-docker-compose restart
-```
-
-**Database connection issues:**
-```bash
-# Check PostgreSQL
-docker-compose exec postgres psql -U waafir_user -d waafir_dev
-
-# Reset database if needed
-docker-compose down -v
-docker-compose up -d
-```
-
-**File upload issues:**
-- Check S3 configuration in `.env`
-- Verify AWS credentials (can use dummy values for dev)
-- Check storage limits in dataroom settings
-
-**Permission issues:**
-- Check user roles in admin interface
-- Verify business profile associations
-- Check transaction access permissions
-
----
-
-**Happy exploring! 🎉**
-
-This onboarding guide should give you a comprehensive understanding of the Waafir application. Take your time with each section and don't hesitate to explore beyond the checklist items.

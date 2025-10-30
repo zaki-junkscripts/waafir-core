@@ -133,14 +133,7 @@
 		</li>
 		{% endif %}
 		
-		<li class="menu-label">Account</li>
-		<li>
-			<a href="{% url 'subscription_management' %}">
-				<div class="parent-icon"><i class='bx bx-credit-card'></i>
-				</div>
-				<div class="menu-title">Subscription</div>
-			</a>
-		</li>
+		{# Removed duplicate Account/Subscription block to avoid double entries; unified version below #}
 		
 		{% if active_business_profile.role == 'owner' %}
 		<li class="menu-label">Monitoring</li>
@@ -152,6 +145,21 @@
 			</a>
 		</li>
 		{% endif %}
+		{% endif %}
+
+		{# Always show Account > Subscription for startup profiles, even if no active profile is set #}
+		{% if user.is_authenticated %}
+			{% with bp=active_business_profile|default:user.user_business_profiles.first %}
+				{% if bp and bp.business_profile and not bp.business_profile.is_investor %}
+					<li class="menu-label">Account</li>
+					<li>
+						<a href="{% url 'subscription_management' %}">
+							<div class="parent-icon"><i class='bx bx-credit-card'></i></div>
+							<div class="menu-title">Subscription</div>
+						</a>
+					</li>
+				{% endif %}
+			{% endwith %}
 		{% endif %}
 	</ul>
 	<!--end navigation-->
