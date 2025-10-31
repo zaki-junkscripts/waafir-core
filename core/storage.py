@@ -9,8 +9,6 @@ class EncryptedS3Storage(S3Boto3Storage):
         kwargs['server_side_encryption'] = settings.AWS_S3_SERVER_SIDE_ENCRYPTION
         kwargs['bucket_name'] = settings.AWS_STORAGE_BUCKET_NAME
         kwargs['region_name'] = settings.AWS_S3_REGION_NAME
-        kwargs['access_key'] = settings.AWS_ACCESS_KEY_ID
-        kwargs['secret_key'] = settings.AWS_SECRET_ACCESS_KEY
         
         # Add KMS key ID for encryption - use the correct parameter name
         if hasattr(settings, 'AWS_CMK_KEY_ID') and settings.AWS_CMK_KEY_ID:
