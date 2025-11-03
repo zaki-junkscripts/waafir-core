@@ -520,7 +520,7 @@ def handle_investor_ajax_folder_request(request, transaction, transaction_access
         calc_permissions = document_permissions.get(doc_id)
         
         if calc_permissions:
-            doc.effective_permissions = {
+            doc.permissions = {
                 'can_view': True,
                 'can_download': bool(calc_permissions.get('can_download')),
                 'can_edit': bool(calc_permissions.get('can_edit')),
@@ -530,7 +530,7 @@ def handle_investor_ajax_folder_request(request, transaction, transaction_access
             }
         else:
             # Fallback to transaction defaults if no specific permissions are found
-            doc.effective_permissions = {
+            doc.permissions = {
                 'can_view': True,
                 'can_download': bool(transaction_access.can_download),
                 'can_edit': bool(transaction_access.can_edit),
