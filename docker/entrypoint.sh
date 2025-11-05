@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Display environment mode (for debugging)
+echo "Environment mode: ${ENV:-not set}"
+
 # Wait for database (simple check, adjust as needed)
 until pg_isready -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}"; do
   echo "Waiting for database..."

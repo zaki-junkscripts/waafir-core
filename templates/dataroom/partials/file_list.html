@@ -157,7 +157,10 @@
                                 </a>
                                 {% else %}
                                 <div class="ms-2 flex-grow-1 file-name-wrap">
-                                    <span class="text-s font-weight-semibold text-secondary-950 file-name" style="max-width: 400px;">{{ doc.document_name }}</span>
+                                    <span class="text-s font-weight-semibold text-secondary-950 file-name" style="max-width: 400px;" 
+                                          data-doc-id="{{ doc.id }}">
+                                        {{ doc.document_name }}
+                                    </span>
                                     <div class="text-xs font-weight-regular text-secondary-500 file-sub">{{ doc.document_type }}</div>
                                 </div>
                                 {% endif %}

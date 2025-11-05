@@ -69,7 +69,14 @@
     <!-- Page-specific head content -->
     {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body
+    {% if active_business_profile and active_business_profile.business_profile %}
+      data-tenant-id="{{ active_business_profile.business_profile.id }}"
+      {% if active_business_profile.business_profile.dataroom %}
+        data-dataroom-id="{{ active_business_profile.business_profile.dataroom.id }}"
+      {% endif %}
+    {% endif %}
+>
     <div class="app-wrapper">
         <div class="app-container">
             <!-- Sidebar -->
@@ -146,6 +153,9 @@
     
     <!-- Organization Switcher JavaScript -->
     <script src="{% static 'js/organization-switcher.js' %}"></script>
+    
+    <!-- Chatbox Widget (universally available) -->
+    {% include 'components/chatbox.html' %}
     
     {% block extra_js %}{% endblock %}
 </body>

@@ -5,6 +5,7 @@ from .custom_user import CustomUser
 from .document import Document
 from .document_access import DocumentAccess
 from .document_version import DocumentVersion
+from .document_artifact import DocumentArtifact
 from .document_version_request import DocumentVersionRequest
 from .dataroom import Dataroom
 from .favorite import Favorite
@@ -57,6 +58,7 @@ __all__ = [
     'Document',
     'DocumentAccess',
     'DocumentVersion',
+    'DocumentArtifact',
     'DocumentVersionRequest',
     'Favorite',
     'Invoice',

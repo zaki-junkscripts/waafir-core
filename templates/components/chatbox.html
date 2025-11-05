@@ -1,0 +1,327 @@
+{% load static %}
+<style>
+  /* Chat Widget Styles - Modern Website Chat Widget Look */
+  .waafir-chat-widget {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 9999;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+
+  .waafir-chat-toggle {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0d6efd 0%, #0052cc 100%);
+    border: none;
+    box-shadow: 0 4px 12px rgba(13, 110, 253, 0.4);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 24px;
+    transition: all 0.3s ease;
+  }
+
+  .waafir-chat-toggle:hover {
+    transform: scale(1.1);
+    box-shadow: 0 6px 16px rgba(13, 110, 253, 0.6);
+  }
+
+  .waafir-chat-toggle:active {
+    transform: scale(0.95);
+  }
+
+  .waafir-chat-panel {
+    position: absolute;
+    right: 0;
+    bottom: 80px;
+    width: 380px;
+    max-width: calc(100vw - 48px);
+    height: 600px;
+    max-height: calc(100vh - 120px);
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+    overflow: hidden;
+    display: none;
+    flex-direction: column;
+    animation: slideUp 0.3s ease;
+  }
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .waafir-chat-panel.active {
+    display: flex;
+  }
+
+  .waafir-chat-header {
+    padding: 16px 20px;
+    background: linear-gradient(135deg, #0d6efd 0%, #0052cc 100%);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .waafir-chat-header h6 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .waafir-chat-header .status-indicator {
+    width: 8px;
+    height: 8px;
+    background: #28a745;
+    border-radius: 50%;
+    display: inline-block;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .waafir-chat-close {
+    background: rgba(255, 255, 255, 0.2);
+    border: none;
+    color: white;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .waafir-chat-close:hover {
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  .waafir-chat-body {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    background: #f8f9fa;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .waafir-chat-body::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .waafir-chat-body::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .waafir-chat-body::-webkit-scrollbar-thumb {
+    background: #dee2e6;
+    border-radius: 3px;
+  }
+
+  .waafir-msg {
+    padding: 12px 16px;
+    border-radius: 12px;
+    max-width: 85%;
+    word-wrap: break-word;
+    font-size: 14px;
+    line-height: 1.5;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .waafir-msg-user {
+    margin-left: auto;
+    background: #0d6efd;
+    color: #ffffff;
+    border-bottom-right-radius: 4px;
+  }
+
+  .waafir-msg-bot {
+    margin-right: auto;
+    background: #ffffff;
+    border: 1px solid #e9ecef;
+    border-bottom-left-radius: 4px;
+    color: #212529;
+  }
+
+  .waafir-msg-meta {
+    font-size: 11px;
+    color: #6c757d;
+    margin-top: 4px;
+    opacity: 0.8;
+  }
+
+  .waafir-result {
+    background: #f8f9fa;
+    border-left: 3px solid #0d6efd;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 8px;
+  }
+
+  .waafir-result strong {
+    display: block;
+    color: #0d6efd;
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+
+  .waafir-result > div:not(strong) {
+    color: #495057;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .waafir-typing {
+    padding: 12px 16px;
+    color: #6c757d;
+    font-size: 13px;
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .waafir-typing::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #0d6efd;
+    animation: typing 1.4s infinite;
+  }
+
+  @keyframes typing {
+    0%, 60%, 100% { opacity: 0.3; transform: scale(0.8); }
+    30% { opacity: 1; transform: scale(1); }
+  }
+
+  .waafir-chat-input {
+    border-top: 1px solid #e9ecef;
+    background: #ffffff;
+    padding: 16px;
+    flex-shrink: 0;
+  }
+
+  .waafir-chat-input-form {
+    display: flex;
+    gap: 8px;
+  }
+
+  .waafir-chat-input-field {
+    flex: 1;
+    border: 1px solid #dee2e6;
+    border-radius: 24px;
+    padding: 10px 16px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .waafir-chat-input-field:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.1);
+  }
+
+  .waafir-chat-send {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #0d6efd;
+    border: none;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .waafir-chat-send:hover {
+    background: #0052cc;
+    transform: scale(1.05);
+  }
+
+  .waafir-chat-send:active {
+    transform: scale(0.95);
+  }
+
+  /* Mobile responsiveness */
+  @media (max-width: 768px) {
+    .waafir-chat-panel {
+      width: calc(100vw - 32px);
+      height: calc(100vh - 100px);
+      right: 16px;
+      bottom: 90px;
+    }
+  }
+</style>
+
+<div class="waafir-chat-widget">
+  <button class="waafir-chat-toggle" id="waafirChatToggle" aria-label="Open Waafir Assistant" title="Ask Waafir Assistant">
+    <i class="bi bi-chat-dots"></i>
+  </button>
+
+  <div class="waafir-chat-panel" id="waafirChatPanel" aria-hidden="true">
+    <div class="waafir-chat-header">
+      <h6>
+        <i class="bi bi-robot"></i>
+        Waafir Assistant
+        <span class="status-indicator" title="Online"></span>
+      </h6>
+      <button class="waafir-chat-close" id="waafirChatClose" aria-label="Close chat">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <div class="waafir-chat-body" id="waafirChatBody">
+      <div class="waafir-msg waafir-msg-bot">
+        Hi! I'm Waafir Assistant. Ask me anything about your documents and I'll search through your dataroom using AI.
+        <div class="waafir-msg-meta">RAG-powered search • Always available</div>
+      </div>
+    </div>
+    <div class="waafir-chat-input">
+      <form id="waafirChatForm" class="waafir-chat-input-form">
+        <input 
+          type="text" 
+          id="waafirChatInput" 
+          class="waafir-chat-input-field" 
+          placeholder="Type your question..." 
+          autocomplete="off"
+          aria-label="Chat input"
+        />
+        <button type="submit" class="waafir-chat-send" aria-label="Send message">
+          <i class="bi bi-send-fill"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="{% static 'js/chatbox.js' %}"></script>

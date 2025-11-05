@@ -34,6 +34,9 @@ SECRET_KEY = "django-insecure-h&c*4f!2qhv6g83yk#qwu=y3h#@^7yjo1*hs#_b@6#j5f4=y#%
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
+# Environment setting (dev, staging, production)
+ENV = env('ENV', default='production').lower()
+
 # Get ALLOWED_HOSTS from environment variable
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
@@ -222,6 +225,31 @@ AWS_S3_VERIFY = True
 
 # AWS S3 Configuration for parquet storage (analytics data)
 AWS_PARQUET_STORAGE_BUCKET_NAME = env('AWS_PARQUET_STORAGE_BUCKET_NAME')
+
+# RAG/Search and Events integration
+# External RAG Search API endpoint
+RAG_SEARCH_API_URL = env(
+    'RAG_SEARCH_API_URL',
+    default='https://vhzdwmnm4g.execute-api.us-east-1.amazonaws.com/search'
+)
+
+# Optional RAG endpoint for summarization
+RAG_SUMMARY_API_URL = env('RAG_SUMMARY_API_URL', default=None)
+
+# SQS queue for portal events (document/transaction events)
+PORTAL_EVENTS_SQS_URL = env(
+    'PORTAL_EVENTS_SQS_URL',
+    default='https://sqs.us-east-1.amazonaws.com/314146337513/waafir-rag-portal-events-man1'
+)
+
+# Dedicated S3 bucket for RAG source ingestion (files copied here trigger processing)
+RAG_SOURCE_S3_BUCKET = env(
+    'RAG_SOURCE_S3_BUCKET',
+    default='waafir-rag-v2-source-c6dxfibg'
+)
+
+# Region for SQS operations (defaults to the same region as S3 if not provided)
+AWS_SQS_REGION_NAME = env('AWS_SQS_REGION_NAME', default=AWS_S3_REGION_NAME)
 
 # Use S3 for file uploads but keep static files local
 DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'

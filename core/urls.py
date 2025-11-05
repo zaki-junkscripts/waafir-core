@@ -10,6 +10,7 @@ from .views import (
     investor_dashboard,
     oauth_handlers
 )
+from .views import search_api, ai_artifacts
 from .views.home import (
     root_redirect_view, dashboard_view, business_dashboard_view, 
     actual_dashboard_view, set_active_profile,
@@ -348,6 +349,12 @@ urlpatterns = [
     
     # OAuth error handler
     path('oauth/error/', oauth_handlers.oauth_error_handler, name='oauth_error'),
+
+    # RAG Search proxy
+    path('search/', search_api.search, name='search'),
+
+    # AI artifacts
+    # path('api/documents/<uuid:document_id>/summary/', ai_artifacts.get_summary, name='document_summary'),
     
     # Onboarding URLs
     path('onboarding/company-choice/', onboarding.company_choice_view, name='company_choice'),

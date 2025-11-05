@@ -18,3 +18,10 @@ class CoreConfig(AppConfig):
         CustomUser._meta.verbose_name_plural = "Users"
         UserBusinessProfile._meta.verbose_name = "Organization User"
         UserBusinessProfile._meta.verbose_name_plural = "Organization Users"
+
+        # Register signal handlers
+        try:
+            from . import signals  # noqa: F401
+        except Exception:
+            # Avoid crashing app if signals import fails; errors will be logged by signal module
+            pass
