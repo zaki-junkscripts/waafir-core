@@ -31,12 +31,31 @@ def search(request):
         'q': query,
         'tenant_id': tenant_id,
     }
+
+    transaction_id = (
+        request.GET.get('transaction_id')
+        or request.session.get('active_transaction_id')
+    )
+    if transaction_id:
+        params['transaction_id'] = transaction_id
     # Add dataroom only if it exists
     try:
         if getattr(user_bp.business_profile, 'dataroom', None):
-            params['dataroom_id'] = str(user_bp.business_profile.dataroom.id)
+            dataroom_uuid = str(user_bp.business_profile.dataroom.id)
+            if dataroom_uuid:
+                params['dataroom_id'] = (
+                    dataroom_uuid
+                    if dataroom_uuid.startswith('dataroom-')
+                    else f'dataroom-{dataroom_uuid}'
+                )
     except Exception:
         pass
+
+    logger.info(
+        "Proxying search to %s with params: %s",
+        settings.RAG_SEARCH_API_URL,
+        params,
+    )
 
     try:
         api_url = settings.RAG_SEARCH_API_URL

@@ -75,6 +75,103 @@
   white-space: nowrap;
 }
 
+.document-summary-row td {
+  background: #f1f4ff;
+  border-top: none;
+  padding: 16px 20px;
+}
+
+.document-summary-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.document-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.document-summary-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0d6efd;
+}
+
+.document-summary-close {
+  border: none;
+  background: transparent;
+  color: #6c757d;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+}
+
+.document-summary-close:hover {
+  background: rgba(13, 110, 253, 0.08);
+  color: #0a58ca;
+}
+
+.document-summary-content {
+  font-size: 13px;
+  color: #212529;
+  line-height: 1.5;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.document-summary-content p {
+  margin: 0.4rem 0;
+}
+
+.document-summary-content p:first-child {
+  margin-top: 0;
+}
+
+.document-summary-content p:last-child {
+  margin-bottom: 0;
+}
+
+.document-summary-content ul,
+.document-summary-content ol {
+  margin: 0.4rem 0 0.4rem 1.2rem;
+}
+
+.document-summary-content code {
+  background: rgba(13, 110, 253, 0.08);
+  border-radius: 4px;
+  padding: 0.1rem 0.3rem;
+}
+
+.document-summary-content pre {
+  background: #1b1d21;
+  color: #f8f9fa;
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-size: 12px;
+}
+
+.document-summary-spacer {
+  height: 0.6rem;
+}
+
+.document-summary-loading {
+  color: #6c757d;
+  font-style: italic;
+}
+
+.document-summary-error {
+  color: #d92d20;
+  font-weight: 500;
+}
+
 
 </style>
 
@@ -140,7 +237,7 @@
                 </thead>
                 <tbody>
                     {% for doc in documents %}
-                    <tr class="{% if doc.is_folder %}is-folder-row{% endif %}" {% if not doc.is_folder %}ondblclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
+                    <tr class="{% if doc.is_folder %}is-folder-row{% endif %}" {% if not doc.is_folder %}data-document-id="{{ doc.id }}" data-document-name="{{ doc.document_name|escape }}" ondblclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
                         <td class="ps-4">
                             <input type="checkbox" class="form-check-input item-checkbox" data-id="{{ doc.id }}" data-is-favorite="{{ doc.is_favorite|yesno:'true,false' }}">
                         </td>
@@ -192,8 +289,18 @@
                         <td class="text-end pe-4">
                             <div class="btn-group">
                                 {% if not doc.is_folder %}
+                                <button type="button"
+                                        class="btn btn-light d-flex align-items-center justify-content-center document-summary-btn"
+                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                        data-summarize-document
+                                        data-document-id="{{ doc.id }}"
+                                        data-document-name="{{ doc.document_name|escape }}"
+                                        data-bs-toggle="tooltip"
+                                        title="Summarize document">
+                                    <i class="bi bi-stars" style="font-size: 16px;"></i>
+                                </button>
                                 <button onclick="showVersionHistory('{{ doc.id }}')" 
-                                        class="btn btn-light d-flex align-items-center justify-content-center" 
+                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
                                         style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
                                         data-bs-toggle="tooltip" 
                                         title="View version history">

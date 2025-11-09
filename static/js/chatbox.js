@@ -3,9 +3,16 @@
 
   function getContext() {
     var body = document.body;
+    var transactionId = '';
+    var transactionEl = document.querySelector('.app-pages-content[data-transaction-id]');
+    if (transactionEl) {
+      transactionId = transactionEl.getAttribute('data-transaction-id') || '';
+    }
+
     return {
       tenantId: body.getAttribute('data-tenant-id') || '',
-      dataroomId: body.getAttribute('data-dataroom-id') || ''
+      dataroomId: body.getAttribute('data-dataroom-id') || '',
+      transactionId: transactionId
     };
   }
 
@@ -28,24 +35,218 @@
     }
   }
 
-  function appendMessage(text, who, metaHtml) {
+  function createMessageElement(who) {
+    var wrapper = document.createElement('div');
+    wrapper.className = 'waafir-msg ' + (who === 'user' ? 'waafir-msg-user' : 'waafir-msg-bot');
+
+    var content = document.createElement('div');
+    content.className = 'waafir-msg-text';
+    wrapper.appendChild(content);
+
+    return { wrapper: wrapper, content: content };
+  }
+
+  function formatInlineMarkdown(text) {
+    var escaped = escapeHtml(text);
+
+    escaped = escaped.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function(_, label, url) {
+      return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+    });
+
+    escaped = escaped.replace(/(\*\*|__)(.+?)\1/g, '<strong>$2</strong>');
+    escaped = escaped.replace(/(\*|_)([^*_]+?)\1/g, '<em>$2</em>');
+    escaped = escaped.replace(/~~(.+?)~~/g, '<s>$1</s>');
+    escaped = escaped.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+    return escaped;
+  }
+
+  function renderMarkdown(md) {
+    if (!md) return '';
+    var text = md.replace(/\r\n?/g, '\n');
+    var lines = text.split('\n');
+    var html = '';
+    var inCodeBlock = false;
+    var codeLines = [];
+    var listType = null;
+
+    function closeList() {
+      if (!listType) return;
+      html += listType === 'ol' ? '</ol>' : '</ul>';
+      listType = null;
+    }
+
+    function flushCodeBlock(forceClose) {
+      if (!inCodeBlock) return;
+      if (!forceClose) {
+        html += '<pre><code>' + codeLines.join('\n') + '</code></pre>';
+        inCodeBlock = false;
+        codeLines = [];
+        return;
+      }
+
+      // Force close for streaming scenarios
+      html += '<pre><code>' + codeLines.join('\n') + '</code></pre>';
+      inCodeBlock = false;
+      codeLines = [];
+    }
+
+    lines.forEach(function(rawLine) {
+      var line = rawLine;
+
+      if (line.trim().startsWith('```')) {
+        if (inCodeBlock) {
+          flushCodeBlock(false);
+        } else {
+          closeList();
+          inCodeBlock = true;
+          codeLines = [];
+        }
+        return;
+      }
+
+      if (inCodeBlock) {
+        codeLines.push(escapeHtml(line));
+        return;
+      }
+
+      if (!line.trim()) {
+        closeList();
+        html += '<div class="waafir-md-spacer"></div>';
+        return;
+      }
+
+      var headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
+      if (headingMatch) {
+        closeList();
+        var level = headingMatch[1].length;
+        html += '<h' + level + '>' + formatInlineMarkdown(headingMatch[2]) + '</h' + level + '>';
+        return;
+      }
+
+      var orderedMatch = line.match(/^\s*\d+\.\s+(.*)$/);
+      if (orderedMatch) {
+        if (listType !== 'ol') {
+          closeList();
+          listType = 'ol';
+          html += '<ol>';
+        }
+        html += '<li>' + formatInlineMarkdown(orderedMatch[1]) + '</li>';
+        return;
+      }
+
+      var bulletMatch = line.match(/^\s*[-*+]\s+(.*)$/);
+      if (bulletMatch) {
+        if (listType !== 'ul') {
+          closeList();
+          listType = 'ul';
+          html += '<ul>';
+        }
+        html += '<li>' + formatInlineMarkdown(bulletMatch[1]) + '</li>';
+        return;
+      }
+
+      closeList();
+      html += '<p>' + formatInlineMarkdown(line) + '</p>';
+    });
+
+    closeList();
+    if (inCodeBlock) {
+      // Force close open code block for partial content
+      flushCodeBlock(true);
+    }
+
+    return html;
+  }
+
+  function streamPlainText(text, element) {
+    if (!text) {
+      element.textContent = '';
+      return;
+    }
+
+    var index = 0;
+    var chunk = Math.max(2, Math.floor(text.length / 80));
+
+    function step() {
+      index = Math.min(text.length, index + chunk);
+      element.textContent = text.slice(0, index);
+      scrollChatToBottom();
+      if (index < text.length) {
+        window.requestAnimationFrame(step);
+      }
+    }
+
+    step();
+  }
+
+  function streamMarkdown(text, element) {
+    if (!text) {
+      element.innerHTML = '';
+      return;
+    }
+
+    var index = 0;
+    var chunk = Math.max(4, Math.floor(text.length / 120));
+
+    function step() {
+      index = Math.min(text.length, index + chunk);
+      var current = text.slice(0, index);
+      element.innerHTML = renderMarkdown(current);
+      scrollChatToBottom();
+      if (index < text.length) {
+        window.requestAnimationFrame(step);
+      }
+    }
+
+    step();
+  }
+
+  function appendMessage(text, who, metaOrOptions, maybeOptions) {
     var body = document.getElementById('waafirChatBody');
     if (!body) return;
-    
-    var msg = document.createElement('div');
-    msg.className = 'waafir-msg ' + (who === 'user' ? 'waafir-msg-user' : 'waafir-msg-bot');
-    
-    var textNode = document.createTextNode(text);
-    msg.appendChild(textNode);
-    
+
+    var metaHtml = null;
+    var options = {};
+
+    if (metaOrOptions && typeof metaOrOptions === 'object' && !Array.isArray(metaOrOptions)) {
+      options = metaOrOptions;
+    } else {
+      metaHtml = metaOrOptions || null;
+      if (maybeOptions && typeof maybeOptions === 'object') {
+        options = maybeOptions;
+      }
+    }
+
+    if (typeof options.markdown === 'undefined') {
+      options.markdown = who === 'bot';
+    }
+
+    var elements = createMessageElement(who);
+    var msg = elements.wrapper;
+    var contentEl = elements.content;
+
+    body.appendChild(msg);
+
+    if (options.streaming) {
+      if (options.markdown) {
+        streamMarkdown(text, contentEl);
+      } else {
+        streamPlainText(text, contentEl);
+      }
+    } else if (options.markdown) {
+      contentEl.innerHTML = renderMarkdown(text);
+    } else {
+      contentEl.textContent = text;
+    }
+
     if (metaHtml) {
       var meta = document.createElement('div');
       meta.className = 'waafir-msg-meta';
       meta.innerHTML = metaHtml;
       msg.appendChild(meta);
     }
-    
-    body.appendChild(msg);
+
     scrollChatToBottom();
   }
 
@@ -90,8 +291,12 @@
   }
 
   function formatResultItem(item) {
-    var title = item.title || item.name || item.documentName || 'Document';
-    var snippet = item.snippet || item.text || item.content || item.answer || '';
+    var title = item.title || item.name || item.documentName || '';
+    var snippet = item.snippet || item.text || item.content || item.answer || item.response || '';
+
+    if (!title) {
+      title = snippet ? 'Result' : 'Document';
+    }
     var source = item.s3Key || item.source || item.key || '';
     var version = item.versionNumber || item.version || '';
     var meta = [];
@@ -109,10 +314,23 @@
     var body = document.getElementById('waafirChatBody');
     if (!body) return;
     
+    if (
+      results.length === 1 &&
+      results[0] &&
+      typeof results[0].response === 'string' &&
+      !results[0].documentName &&
+      !results[0].title &&
+      !results[0].name
+    ) {
+      appendMessage(results[0].response, 'bot', { markdown: true, streaming: true });
+      return;
+    }
+
     var container = document.createElement('div');
     container.className = 'waafir-msg waafir-msg-bot';
     
     var header = document.createElement('div');
+    header.className = 'waafir-msg-text';
     header.innerText = results.length === 1 ? 'Found this in your documents:' : 'Found ' + results.length + ' results:';
     container.appendChild(header);
     
@@ -141,8 +359,13 @@
     var ctx = getContext();
     var params = new URLSearchParams();
     params.set('q', q);
+    if (ctx.transactionId) {
+      params.set('transaction_id', ctx.transactionId);
+    }
+    var queryString = params.toString();
+    var url = '/search/' + (queryString ? ('?' + queryString) : '');
 
-    fetch('/search?' + params.toString(), { 
+    fetch(url, { 
       method: 'GET', 
       credentials: 'same-origin',
       headers: {

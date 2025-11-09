@@ -352,6 +352,7 @@ urlpatterns = [
 
     # RAG Search proxy
     path('search/', search_api.search, name='search'),
+    path('search', search_api.search),
 
     # AI artifacts
     # path('api/documents/<uuid:document_id>/summary/', ai_artifacts.get_summary, name='document_summary'),
