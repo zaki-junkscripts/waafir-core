@@ -28,21 +28,23 @@ def onboarding_subscription(request):
         return redirect('onboarding_step_two')
     
     # Check if this is an investor profile (no subscription needed)
-    business_profile = get_active_business_profile(request)
-    if business_profile:
-        actual_business_profile = business_profile.business_profile
-        if actual_business_profile.is_investor():
+    user_business_profile = get_active_business_profile(request)
+    actual_business_profile = user_business_profile.business_profile if user_business_profile else None
+    if actual_business_profile and actual_business_profile.is_investor():
             # Investors don't need subscription, mark onboarding as completed
             request.user.is_onboarding_completed = True
             request.user.save()
             return redirect('onboarding_step_three')
     
+    if actual_business_profile and actual_business_profile.owner_id != request.user.id:
+        # Non-owner users shouldn't manage billing; mark onboarding complete and continue
+        request.user.update_onboarding_status()
+        messages.info(request, "Your organization's subscription is managed by the owner.")
+        return redirect('dashboard')
+    
     # Check if user already has a subscription
-    if business_profile:
+    if actual_business_profile:
         try:
-            # get_active_business_profile returns UserBusinessProfile
-            # We need to get the actual BusinessProfile object
-            actual_business_profile = business_profile.business_profile
             subscription = actual_business_profile.subscription
             if subscription:
                 # User already has subscription, redirect to KYC
@@ -56,7 +58,7 @@ def onboarding_subscription(request):
     context = {
         'plans': plans,
         'stripe_public_key': settings.STRIPE_PUBLIC_KEY,
-        'business_profile': business_profile,
+        'business_profile': user_business_profile,
         'is_mandatory': True,  # Flag to show this is mandatory
         'current_step': 3,
     }
@@ -69,8 +71,8 @@ def onboarding_create_checkout(request):
     """
     Create Stripe Checkout session during onboarding
     """
-    business_profile = get_active_business_profile(request)
-    if not business_profile:
+    user_business_profile = get_active_business_profile(request)
+    if not user_business_profile:
         return JsonResponse({'error': 'No active business profile'}, status=400)
     
     price_id = request.POST.get('price_id')
@@ -86,7 +88,9 @@ def onboarding_create_checkout(request):
     try:
         # get_active_business_profile returns UserBusinessProfile
         # We need to get the actual BusinessProfile object for Stripe service
-        actual_business_profile = business_profile.business_profile
+        actual_business_profile = user_business_profile.business_profile
+        if not actual_business_profile or actual_business_profile.owner_id != request.user.id:
+            return JsonResponse({'error': 'Only organization owners can manage billing.'}, status=403)
         
         # Use onboarding-specific success URL
         success_url = request.build_absolute_uri('/onboarding/subscription/success/')

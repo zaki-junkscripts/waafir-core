@@ -21,13 +21,23 @@ def subscription_management(request):
     """
     Subscription management page - shows current subscription and available plans
     """
-    business_profile = get_active_business_profile(request)
-    if not business_profile:
+    user_business_profile = get_active_business_profile(request)
+    if not user_business_profile:
         messages.error(request, "No active business profile found.")
         return redirect('home')
     
+    actual_business_profile = user_business_profile.business_profile
     try:
-        actual_business_profile = business_profile.business_profile
+        if actual_business_profile.owner_id != request.user.id:
+            context = {
+                'business_profile': user_business_profile,
+                'subscription': None,
+                'plans': [],
+                'stripe_public_key': settings.STRIPE_PUBLIC_KEY,
+                'owner_only': True,
+            }
+            return render(request, 'subscription/management.html', context, status=403)
+
         subscription = actual_business_profile.subscription
         
         # Sync live usage for display only (no DB writes)
@@ -56,10 +66,11 @@ def subscription_management(request):
     plans = SubscriptionPlan.objects.filter(is_active=True).order_by('monthly_price')
     
     context = {
-        'business_profile': business_profile,
+        'business_profile': user_business_profile,
         'subscription': subscription,
         'plans': plans,
         'stripe_public_key': settings.STRIPE_PUBLIC_KEY,
+        'owner_only': False,
     }
     
     # Handle AJAX requests
@@ -74,8 +85,8 @@ def create_checkout_session(request):
     """
     Create Stripe Checkout session for new subscription
     """
-    business_profile = get_active_business_profile(request)
-    if not business_profile:
+    user_business_profile = get_active_business_profile(request)
+    if not user_business_profile:
         return JsonResponse({'error': 'No active business profile'}, status=400)
     
     price_id = request.POST.get('price_id')
@@ -91,7 +102,10 @@ def create_checkout_session(request):
     try:
         # get_active_business_profile returns UserBusinessProfile
         # We need to get the actual BusinessProfile object for Stripe service
-        actual_business_profile = business_profile.business_profile
+        actual_business_profile = user_business_profile.business_profile
+
+        if not actual_business_profile or actual_business_profile.owner_id != request.user.id:
+            return JsonResponse({'error': 'Only organization owners can manage billing.'}, status=403)
 
         # If a subscription already exists, route to Stripe Customer Portal
         # so that plan changes are prorated correctly by Stripe
@@ -128,14 +142,16 @@ def create_portal_session(request):
     """
     Create Stripe Customer Portal session for subscription management
     """
-    business_profile = get_active_business_profile(request)
-    if not business_profile:
+    user_business_profile = get_active_business_profile(request)
+    if not user_business_profile:
         return JsonResponse({'error': 'No active business profile'}, status=400)
     
     try:
         # get_active_business_profile returns UserBusinessProfile
         # We need to get the actual BusinessProfile object
-        actual_business_profile = business_profile.business_profile
+        actual_business_profile = user_business_profile.business_profile
+        if not actual_business_profile or actual_business_profile.owner_id != request.user.id:
+            return JsonResponse({'error': 'Only organization owners can access the billing portal.'}, status=403)
         subscription = actual_business_profile.subscription
         return_url = request.build_absolute_uri('/subscription/')
         

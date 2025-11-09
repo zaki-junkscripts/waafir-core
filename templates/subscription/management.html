@@ -20,6 +20,11 @@
         </div>
     </div>
 
+    {% if owner_only %}
+    <div class="alert alert-warning mx-3 mt-3" role="alert">
+        Only the organization owner can access this page.
+    </div>
+    {% else %}
     <!-- Main Content Area with Sidebar and Content -->
     <div style="padding: 16px 24px 0 24px;">
         <div class="row g-3">
@@ -98,6 +103,7 @@
             </div>
         </div>
     </div>
+    {% endif %}
 </div>
 
 <script src="https://js.stripe.com/v3/"></script>

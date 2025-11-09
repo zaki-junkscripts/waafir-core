@@ -341,15 +341,21 @@ def onboarding_step_two(request):
         # Decide path by profile type
         user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
         if user_business_profile and user_business_profile.business_profile:
-            if user_business_profile.business_profile.is_investor():
+            business_profile = user_business_profile.business_profile
+            is_owner = business_profile.owner_id == request.user.id
+
+            if business_profile.is_investor():
                 # Investors skip subscription; go to KYC if required or complete onboarding otherwise
-                if user_business_profile.business_profile.requires_kyc:
+                if business_profile.requires_kyc:
                     return redirect('onboarding_step_three')
                 request.user.update_onboarding_status()
                 return redirect('dashboard')
-            else:
+            if is_owner:
                 # Startups must choose a plan before KYC
                 return redirect('onboarding_subscription')
+            # Non-owners shouldn't manage billing; complete onboarding
+            request.user.update_onboarding_status()
+            return redirect('dashboard')
 
         # Fallback
         return redirect('onboarding_subscription')
@@ -370,15 +376,20 @@ def onboarding_step_two(request):
             # Route based on profile type after accepting NDA
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if user_business_profile and user_business_profile.business_profile:
-                if user_business_profile.business_profile.is_investor():
+                business_profile = user_business_profile.business_profile
+                is_owner = business_profile.owner_id == request.user.id
+
+                if business_profile.is_investor():
                     # Investors: go to KYC if required, else finish
-                    if user_business_profile.business_profile.requires_kyc:
+                    if business_profile.requires_kyc:
                         return redirect('onboarding_step_three')
                     request.user.update_onboarding_status()
                     return redirect('dashboard')
-                else:
+                if is_owner:
                     # Startups: proceed to mandatory subscription step
                     return redirect('onboarding_subscription')
+                request.user.update_onboarding_status()
+                return redirect('dashboard')
 
             # Fallback to subscription if profile not resolved yet
             return redirect('onboarding_subscription')
