@@ -244,9 +244,12 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         if not active_profile:
             # If no active profile, show empty transactions
             transactions = Transaction.objects.none()
+            context['can_modify_transactions'] = False
         else:
             # Filter transactions for the active business profile only
             transactions = Transaction.objects.filter(startup=active_profile.business_profile)
+            # Check if user can create/modify transactions (owners, admins, editors can, viewers cannot)
+            context['can_modify_transactions'] = can_modify_transaction_attributes(user, active_profile.business_profile)
         
         # Recent transactions
         context['recent_transactions'] = transactions.order_by('-created_at')[:5]
@@ -480,6 +483,28 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         # Handle AJAX requests from the modal
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             try:
+                # Get user's active business profile (startup)
+                from ..models import UserBusinessProfile
+                active_profile_id = request.session.get('active_business_profile_id')
+                
+                if not active_profile_id:
+                    return JsonResponse({'success': False, 'error': 'No active business profile found. Please select a startup profile.'})
+                
+                try:
+                    active_business_profile = UserBusinessProfile.objects.select_related(
+                        'business_profile'
+                    ).get(
+                        id=active_profile_id,
+                        user=request.user
+                    )
+                    startup = active_business_profile.business_profile
+                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                    return JsonResponse({'success': False, 'error': 'Invalid business profile. Please select a valid startup profile.'})
+                
+                # Check if user has permission to create transactions (owners, admins, editors only - not viewers)
+                if not can_modify_transaction_attributes(request.user, startup):
+                    return JsonResponse({'success': False, 'error': 'You do not have permission to create transactions. Only owners, admins, and editors can create transactions.'}, status=403)
+                
                 # Validate required fields
                 required_fields = ['transaction_type', 'currency', 'target_size', 'target_closing_date']
                 missing_fields = []
@@ -540,24 +565,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                         'success': False, 
                         'error': 'Invalid date format for target closing date'
                     })
-                
-                # Get user's active business profile (startup)
-                from ..models import UserBusinessProfile
-                active_profile_id = request.session.get('active_business_profile_id')
-                
-                if not active_profile_id:
-                    return JsonResponse({'success': False, 'error': 'No active business profile found. Please select a startup profile.'})
-                
-                try:
-                    active_business_profile = UserBusinessProfile.objects.select_related(
-                        'business_profile'
-                    ).get(
-                        id=active_profile_id,
-                        user=request.user
-                    )
-                    startup = active_business_profile.business_profile
-                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
-                    return JsonResponse({'success': False, 'error': 'Invalid business profile. Please select a valid startup profile.'})
                 
                 # Create transaction with form data
                 transaction = Transaction.objects.create(
@@ -773,6 +780,13 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     def activate(self, request, pk=None):
         transaction = self.get_object()
         
+        # Check if user has permission to unarchive transactions (owners, admins, editors only - not viewers)
+        if not can_modify_transaction_attributes(request.user, transaction.startup):
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'You do not have permission to unarchive transactions. Only owners, admins, and editors can unarchive transactions.')
+                return redirect('transaction-list')
+            return Response({'error': 'You do not have permission to unarchive transactions. Only owners, admins, and editors can unarchive transactions.'}, status=status.HTTP_403_FORBIDDEN)
+        
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
@@ -790,6 +804,13 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def deactivate(self, request, pk=None):
         transaction = self.get_object()
+        
+        # Check if user has permission to archive transactions (owners, admins, editors only - not viewers)
+        if not can_modify_transaction_attributes(request.user, transaction.startup):
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'You do not have permission to archive transactions. Only owners, admins, and editors can archive transactions.')
+                return redirect('transaction-list')
+            return Response({'error': 'You do not have permission to archive transactions. Only owners, admins, and editors can archive transactions.'}, status=status.HTTP_403_FORBIDDEN)
         
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
