@@ -675,6 +675,13 @@ def profile_view(request):
         not has_kyc
     )
     
+    # Check if user can edit business profile (only owners can edit)
+    can_edit_business_profile = (
+        user_business_profile and
+        user_business_profile.business_profile and
+        user_business_profile.business_profile.owner == request.user
+    )
+    
     # Get dropdown options for business profile modal
     try:
         countries = []
@@ -708,6 +715,7 @@ def profile_view(request):
         'has_kyc': has_kyc,
         'kyc_required': kyc_required,       # Global KYC requirement setting
         'show_kyc_banner': show_kyc_banner, # Whether to show KYC banner
+        'can_edit_business_profile': can_edit_business_profile,  # Whether user can edit business profile (only owners)
         'completion_percentage': (
             request.user.get_profile_completion_percentage_for_business_profile(user_business_profile.business_profile)
             if user_business_profile else 0

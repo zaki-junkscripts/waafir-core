@@ -17,7 +17,7 @@ from core.models import (
     UserBusinessProfile,
     DocumentVersion
 )
-from core.permissions import is_investor, is_startup_owner_or_editor
+from core.permissions import is_investor, is_startup_owner_or_editor, can_modify_transaction_attributes
 import logging
 from django.http import JsonResponse
 from core.utils.s3_utils import upload_dataroom_file_to_s3
@@ -273,13 +273,9 @@ def reject_document_version_request(request, request_id):
             messages.error(request, 'Cannot reject version requests for completed transactions.')
             return redirect('transaction-detail', pk=version_request.transaction.pk)
             
-        # Validate user has permission to reject
-        if not is_startup_owner_or_editor(request.user):
-            messages.error(request, 'You do not have permission to reject version requests.')
-            return redirect('transaction-detail', pk=version_request.transaction.pk)
-            
-        if version_request.transaction.owner != request.user:
-            messages.error(request, 'You can only reject requests for your own transactions.')
+        # Validate user has permission to reject (owners, admins, editors only - not viewers)
+        if not can_modify_transaction_attributes(request.user, version_request.transaction.startup):
+            messages.error(request, 'You do not have permission to reject version requests. Only owners, admins, and editors can reject version requests.')
             return redirect('transaction-detail', pk=version_request.transaction.pk)
             
         # Update request status
@@ -398,16 +394,10 @@ def upload_new_version_for_request(request, request_id):
                 'error': 'Cannot upload new versions for completed transactions.'
             }, status=400)
             
-        # Validate user has permission to upload new versions
-        if not is_startup_owner_or_editor(request.user):
+        # Validate user has permission to upload new versions (owners, admins, editors only - not viewers)
+        if not can_modify_transaction_attributes(request.user, transaction.startup):
             return JsonResponse({
-                'error': 'You do not have permission to upload document versions.'
-            }, status=403)
-            
-        # Verify ownership of the transaction
-        if transaction.owner != request.user and transaction.startup.owner != request.user:
-            return JsonResponse({
-                'error': 'You can only upload versions for your own transactions.'
+                'error': 'You do not have permission to upload document versions. Only owners, admins, and editors can upload new versions.'
             }, status=403)
             
         # Check if file is provided

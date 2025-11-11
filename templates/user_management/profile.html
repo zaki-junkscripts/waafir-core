@@ -308,12 +308,33 @@
                             </div>
                             <div class="mb-0 text-s font-weight-bold text-secondary-950">Business Profile</div>
                         </div>
-                        <button type="button" class="btn text-l border-0" style="background: var(--primary-25); height: 40px; border-radius: 12px; padding: 0 16px;" data-bs-toggle="modal" data-bs-target="#businessProfileModal">
+                        {% if can_edit_business_profile %}
+                        <button type="button" 
+                                class="btn text-l border-0" 
+                                style="background: var(--primary-25); height: 40px; border-radius: 12px; padding: 0 16px;" 
+                                data-bs-toggle="modal" 
+                                data-bs-target="#businessProfileModal">
                             <div class="d-flex align-items-center gap-2">
                                 <img src="{% static 'assets/images/new-icons/pencil-green.svg' %}" alt="Edit" style="width: 20px; height: 20px;">
                                 <span>Edit</span>
                             </div>
                         </button>
+                        {% else %}
+                        <span class="d-inline-block" 
+                              data-bs-toggle="tooltip" 
+                              data-bs-placement="top" 
+                              title="Only owners can edit business profile">
+                            <button type="button" 
+                                    class="btn text-l border-0" 
+                                    style="background: var(--primary-25); height: 40px; border-radius: 12px; padding: 0 16px; opacity: 0.6; pointer-events: none;" 
+                                    disabled>
+                                <div class="d-flex align-items-center gap-2">
+                                    <img src="{% static 'assets/images/new-icons/pencil-green.svg' %}" alt="Edit" style="width: 20px; height: 20px;">
+                                    <span>Edit</span>
+                                </div>
+                            </button>
+                        </span>
+                        {% endif %}
                     </div>
                     <hr class="my-3" style="opacity:.1">
                     
@@ -375,12 +396,33 @@
                             </div>
                             <div class="mb-0 text-s font-weight-bold text-secondary-950">KYC/AML Information</div>
                         </div>
-                        <button type="button" class="btn text-l border-0" style="background: var(--primary-25); height: 40px; border-radius: 12px; padding: 0 16px;" data-bs-toggle="modal" data-bs-target="#kycAmlModal">
+                        {% if can_edit_business_profile %}
+                        <button type="button" 
+                                class="btn text-l border-0" 
+                                style="background: var(--primary-25); height: 40px; border-radius: 12px; padding: 0 16px;" 
+                                data-bs-toggle="modal" 
+                                data-bs-target="#kycAmlModal">
                             <div class="d-flex align-items-center gap-2">
                                 <img src="{% static 'assets/images/new-icons/pencil-green.svg' %}" alt="Edit" style="width: 20px; height: 20px;">
                                 <span>Edit</span>
                             </div>
                         </button>
+                        {% else %}
+                        <span class="d-inline-block" 
+                              data-bs-toggle="tooltip" 
+                              data-bs-placement="top" 
+                              title="Only owners can edit KYC/AML information">
+                            <button type="button" 
+                                    class="btn text-l border-0" 
+                                    style="background: var(--primary-25); height: 40px; border-radius: 12px; padding: 0 16px; opacity: 0.6; pointer-events: none;" 
+                                    disabled>
+                                <div class="d-flex align-items-center gap-2">
+                                    <img src="{% static 'assets/images/new-icons/pencil-green.svg' %}" alt="Edit" style="width: 20px; height: 20px;">
+                                    <span>Edit</span>
+                                </div>
+                            </button>
+                        </span>
+                        {% endif %}
                     </div>
                     <hr class="my-3" style="opacity:.1">
                     
@@ -531,6 +573,12 @@
     }
     
     document.addEventListener('DOMContentLoaded', function() {
+        // Initialize tooltips for all elements with data-bs-toggle="tooltip"
+        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+        
         const searchInput = document.getElementById('organization-search');
         const organizationsContainer = document.getElementById('organizations-container');
         
