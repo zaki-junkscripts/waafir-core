@@ -111,7 +111,17 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         from django.db.models import Q
         
         user = request.user
-        transactions = Transaction.objects.filter(startup__owner=user)
+        
+        # Get user's transactions for the active business profile
+        from core.utils.profile_utils import get_active_business_profile
+        active_profile = get_active_business_profile(request)
+        
+        if not active_profile:
+            # If no active profile, return empty transactions
+            transactions = Transaction.objects.none()
+        else:
+            # Filter transactions for the active business profile only
+            transactions = Transaction.objects.filter(startup=active_profile.business_profile)
         
         # Get search and filter parameters
         search_query = request.GET.get('search', '')
@@ -193,8 +203,8 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         # Import analytics utilities
         from core.utils.analytics import get_monthly_transaction_analytics, get_transaction_analytics_summary, format_large_number
         
-        # Get current summary statistics
-        summary_data = get_transaction_analytics_summary(user)
+        # Get current summary statistics for the active business profile
+        summary_data = get_transaction_analytics_summary(user, self.request)
         context.update(summary_data)
         
         # Calculate total transaction value from all currencies and format it
@@ -219,16 +229,24 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
             context['total_transaction_value'] = "0"
             context['has_multiple_currencies'] = False
         
-        # Get monthly analytics data for charts
-        monthly_analytics = get_monthly_transaction_analytics(user, months=12)
+        # Get monthly analytics data for charts for the active business profile
+        monthly_analytics = get_monthly_transaction_analytics(user, self.request, months=12)
         context['monthly_analytics'] = monthly_analytics
         
         # Add current date for template
         from django.utils import timezone
         context['current_date'] = timezone.now().strftime('%b %d, %Y')
         
-        # Get user's transactions for other context data
-        transactions = Transaction.objects.filter(startup__owner=user)
+        # Get user's transactions for the active business profile
+        from core.utils.profile_utils import get_active_business_profile
+        active_profile = get_active_business_profile(self.request)
+        
+        if not active_profile:
+            # If no active profile, show empty transactions
+            transactions = Transaction.objects.none()
+        else:
+            # Filter transactions for the active business profile only
+            transactions = Transaction.objects.filter(startup=active_profile.business_profile)
         
         # Recent transactions
         context['recent_transactions'] = transactions.order_by('-created_at')[:5]
@@ -411,10 +429,24 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     
     def get_queryset(self):
         """
-        Filter transactions based on user's startup ownership
+        Filter transactions based on user's access to the currently active business profile.
+        Shows transactions for the active startup where the user has any role (owner, admin, editor, viewer).
         """
         user = self.request.user
-        queryset = Transaction.objects.filter(startup__owner=user).order_by('-created_at')
+        
+        # Get the active business profile from session
+        from core.utils.profile_utils import get_active_business_profile
+        active_profile = get_active_business_profile(self.request)
+        
+        if not active_profile:
+            # If no active profile, return empty queryset
+            return Transaction.objects.none()
+        
+        # Filter transactions for the active business profile only
+        queryset = Transaction.objects.filter(
+            startup=active_profile.business_profile
+        ).order_by('-created_at')
+        
         return queryset.select_related('startup')  # Add select_related to optimize query
     
     def get_renderer_context(self):
@@ -2756,12 +2788,33 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
 
     def get_queryset(self):
         """
-        Filter transactions based on user's startup ownership or permissions
+        Filter transactions based on user's access to the active business profile.
+        Shows transactions for:
+        1. The active startup where the user has any role (owner, admin, editor, viewer)
+        2. Transactions where the user has investor access (if active profile is investor)
         """
-        return Transaction.objects.filter(
-            Q(startup__owner=self.request.user) |
-            Q(access_permissions__investor__owner=self.request.user)
-        ).distinct()
+        from core.utils.profile_utils import get_active_business_profile
+        user = self.request.user
+        
+        # Get the active business profile from session
+        active_profile = get_active_business_profile(self.request)
+        
+        if not active_profile:
+            # If no active profile, return empty queryset
+            return Transaction.objects.none()
+        
+        # Check if the active profile is an investor
+        if active_profile.business_profile.is_investor():
+            # For investors, show transactions they have access to
+            return Transaction.objects.filter(
+                access_permissions__investor=active_profile.business_profile,
+                access_permissions__invitation_accepted=True
+            ).distinct()
+        else:
+            # For startups, show transactions for the active business profile
+            return Transaction.objects.filter(
+                startup=active_profile.business_profile
+            ).distinct()
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

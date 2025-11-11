@@ -76,19 +76,17 @@
                         </thead>
                         <tbody>
                             {% for transaction in transactions %}
-                            <tr class="table-row">
+                            <tr class="table-row" onclick="window.location.href='{% url 'transaction-detail' transaction.id %}';">
                                 <td class="table-cell">
-                                    <a href="{% url 'transaction-detail' transaction.id %}" class="type-badge-link">
-                                        <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
-                                            {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
-                                                {{ transaction.custom_transaction_type }}
-                                            {% elif transaction.transaction_type %}
-                                                {{ transaction.get_transaction_type_display }}
-                                            {% else %}
-                                                Unknown Type
-                                            {% endif %}
-                                        </span>
-                                    </a>
+                                    <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
+                                        {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                                            {{ transaction.custom_transaction_type }}
+                                        {% elif transaction.transaction_type %}
+                                            {{ transaction.get_transaction_type_display }}
+                                        {% else %}
+                                            Unknown Type
+                                        {% endif %}
+                                    </span>
                                 </td>
                                 <td class="table-cell">
                                     <span class="amount-text">
@@ -111,7 +109,7 @@
                                         {% endif %}
                                     </span>
                                 </td>
-                                <td class="table-cell actions-cell">
+                                <td class="table-cell actions-cell" onclick="event.stopPropagation()">
                                     <div class="action-buttons">
                                         {% if transaction.status != 'COMPLETED' %}
                                         <button type="button" 
@@ -203,6 +201,17 @@
 <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <!-- Pagination Utilities -->
 <script src="{% static 'js/pagination-utils.js' %}"></script>
+<style>
+    /* Row click styles */
+    .table-row {
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+    }
+    
+    .table-row:hover {
+        background-color: var(--primary-25, #f5f5f5);
+    }
+</style>
 
 <script>
     // Transaction functionality for landing page
@@ -630,15 +639,13 @@
             };
             
             tableHTML += `
-                <tr class="table-row">
+                <tr class="table-row" onclick="window.location.href='/transactions/detail/${transaction.id}/';">
                     <td class="table-cell">
-                        <a href="/transactions/detail/${transaction.id}/" class="type-badge-link">
-                            <span class="type-badge type-${typeClass}">
-                                ${transaction.transaction_type === 'OTHER' && transaction.custom_transaction_type ? 
-                                    transaction.custom_transaction_type : 
-                                    transaction.transaction_type_display || 'Unknown Type'}
-                            </span>
-                        </a>
+                        <span class="type-badge type-${typeClass}">
+                            ${transaction.transaction_type === 'OTHER' && transaction.custom_transaction_type ? 
+                                transaction.custom_transaction_type : 
+                                transaction.transaction_type_display || 'Unknown Type'}
+                        </span>
                     </td>
                     <td class="table-cell">
                         <span class="amount-text">
@@ -657,7 +664,7 @@
                             ${transaction.status_display || 'Unknown Status'}
                         </span>
                     </td>
-                    <td class="table-cell actions-cell">
+                    <td class="table-cell actions-cell" onclick="event.stopPropagation()">
                         <div class="action-buttons">
                             ${transaction.status !== 'COMPLETED' ? 
                                 `<button type="button" class="action-btn edit-btn" onclick="openEditTransactionModal(${transaction.id})" title="Edit transaction">
