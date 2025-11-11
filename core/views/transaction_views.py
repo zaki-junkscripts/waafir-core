@@ -1393,6 +1393,13 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         """Invite investors to join a transaction"""
         transaction = self.get_object()
         
+        # Check if user has permission to invite investors (owners, admins, editors only - not viewers)
+        if not can_modify_transaction_attributes(request.user, transaction.startup):
+            return Response({
+                'error': 'You do not have permission to invite investors to this transaction.',
+                'message': 'Only owners, admins, and editors can invite investors to transactions.'
+            }, status=status.HTTP_403_FORBIDDEN)
+        
         # Check if startup owner has completed KYC
         # if not transaction.startup.owner.has_completed_kyc:
         #     return Response({
@@ -1569,6 +1576,14 @@ The Waafir Team
                 )
             
             transaction = self.get_object()
+            
+            # Check if user has permission to resend invitations (owners, admins, editors only - not viewers)
+            if not can_modify_transaction_attributes(request.user, transaction.startup):
+                if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                    messages.error(request, 'You do not have permission to resend invitations. Only owners, admins, and editors can resend invitations.')
+                    return redirect('transaction-detail', pk=transaction.pk)
+                return Response({'success': False, 'error': 'You do not have permission to resend invitations. Only owners, admins, and editors can resend invitations.'}, status=status.HTTP_403_FORBIDDEN)
+            
             access = transaction.access_permissions.get(id=access_id)
 
             # Actually send the invitation email
@@ -1607,13 +1622,13 @@ The Waafir Team
         try:
             transaction = self.get_object()
             
-            # Verify current user is allowed to revoke access
-            if transaction.owner != request.user:
+            # Verify current user is allowed to revoke access (owners, admins, editors only - not viewers)
+            if not can_modify_transaction_attributes(request.user, transaction.startup):
                 if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                    messages.error(request, 'Only the transaction owner can revoke access.')
+                    messages.error(request, 'You do not have permission to revoke access. Only owners, admins, and editors can revoke investor access.')
                     return redirect('transaction-detail', pk=transaction.pk)
                 return Response(
-                    {'error': 'Only the transaction owner can revoke access'}, 
+                    {'error': 'You do not have permission to revoke access. Only owners, admins, and editors can revoke investor access.'}, 
                     status=status.HTTP_403_FORBIDDEN
                 )
             
@@ -2849,6 +2864,8 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         has_completed_kyc = transaction.startup.owner.has_completed_kyc
         context['has_completed_kyc'] = has_completed_kyc
         
+        # Check if user can modify transactions (owners, admins, editors can, viewers cannot)
+        context['can_modify_transactions'] = can_modify_transaction_attributes(self.request.user, transaction.startup)
         
         # Calculate progress percentage
         if transaction.target_size and transaction.target_size > 0:

@@ -29,7 +29,7 @@
                     </div>
                 </div>
 
-                {% if transaction.status == 'ACTIVE' %}
+                {% if transaction.status == 'ACTIVE' and can_modify_transactions %}
                 <button type="button" class="btn btn-primary" onclick="openInviteInvestorModal('{{ transaction.id }}')">
                     <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="icon-svg">
                     Invite Investor
@@ -94,44 +94,46 @@
                             </td>
                             <td class="table-cell actions-cell">
                                 <div class="action-buttons">
-                                    {% if transaction.status == 'COMPLETED' %}
-                                    <button class="action-btn permissions-btn disabled" 
-                                            disabled
-                                            title="Cannot modify permissions - transaction completed">
-                                            <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
-                                    </button>
-                                    <button class="action-btn revoke-btn disabled"
-                                            disabled
-                                            title="Cannot revoke access - transaction completed">
-                                        <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
-                                    </button>
-                                    {% else %}
-                                    <button class="action-btn permissions-btn" 
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#managePermissionsModal"
-                                            data-access-id="{{ investor_data.access.id }}"
-                                            data-investor-id="{{ investor_data.investor.id }}"
-                                            data-investor-name="{{ investor_data.user.get_full_name }}"
-                                            data-investor-email="{{ investor_data.user.email }}"
-                                            data-investor-company="{{ investor_data.investor.company_name }}"
-                                            data-can-download="{{ investor_data.can_download|yesno:'true,false' }}"
-                                            data-can-edit="{{ investor_data.can_edit|yesno:'true,false' }}"
-                                            title="Manage permissions for {{ investor_data.user.get_full_name }}">
-                                            <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
-                                    </button>
-                                    {% if transaction.status == 'ACTIVE' and transaction.owner == request.user %}
-                                    <button class="action-btn revoke-btn"
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#revokeAccessModal"
-                                            data-access-id="{{ investor_data.access.id }}"
-                                            data-investor-id="{{ investor_data.investor.id }}"
-                                            data-investor-name="{{ investor_data.user.get_full_name }}"
-                                            data-investor-email="{{ investor_data.user.email }}"
-                                            data-investor-company="{{ investor_data.investor.company_name }}"
-                                            title="Revoke access for {{ investor_data.user.get_full_name }}">
-                                        <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
-                                    </button>
-                                    {% endif %}
+                                    {% if can_modify_transactions %}
+                                        {% if transaction.status == 'COMPLETED' %}
+                                        <button class="action-btn permissions-btn disabled" 
+                                                disabled
+                                                title="Cannot modify permissions - transaction completed">
+                                                <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+                                        </button>
+                                        <button class="action-btn revoke-btn disabled"
+                                                disabled
+                                                title="Cannot revoke access - transaction completed">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
+                                        </button>
+                                        {% else %}
+                                        <button class="action-btn permissions-btn" 
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#managePermissionsModal"
+                                                data-access-id="{{ investor_data.access.id }}"
+                                                data-investor-id="{{ investor_data.investor.id }}"
+                                                data-investor-name="{{ investor_data.user.get_full_name }}"
+                                                data-investor-email="{{ investor_data.user.email }}"
+                                                data-investor-company="{{ investor_data.investor.company_name }}"
+                                                data-can-download="{{ investor_data.can_download|yesno:'true,false' }}"
+                                                data-can-edit="{{ investor_data.can_edit|yesno:'true,false' }}"
+                                                title="Manage permissions for {{ investor_data.user.get_full_name }}">
+                                                <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+                                        </button>
+                                        {% if transaction.status == 'ACTIVE' and transaction.owner == request.user %}
+                                        <button class="action-btn revoke-btn"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#revokeAccessModal"
+                                                data-access-id="{{ investor_data.access.id }}"
+                                                data-investor-id="{{ investor_data.investor.id }}"
+                                                data-investor-name="{{ investor_data.user.get_full_name }}"
+                                                data-investor-email="{{ investor_data.user.email }}"
+                                                data-investor-company="{{ investor_data.investor.company_name }}"
+                                                title="Revoke access for {{ investor_data.user.get_full_name }}">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
+                                        </button>
+                                        {% endif %}
+                                        {% endif %}
                                     {% endif %}
                                 </div>
                             </td>
@@ -164,40 +166,42 @@
                             </td>
                             <td class="table-cell actions-cell">
                                 <div class="action-buttons">
-                                    {% if transaction.status == 'COMPLETED' %}
-                                    <button type="button" class="action-btn resend-btn disabled"
-                                            disabled
-                                            title="Cannot resend invitation - transaction completed">
-                                        <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="resend" class="action-icon">
-                                    </button>
-                                    <button type="button" class="action-btn revoke-btn disabled"
-                                            disabled
-                                            title="Cannot revoke invitation - transaction completed">
-                                        <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
-                                    </button>
-                                    {% else %}
-                                    <button type="button" class="action-btn resend-btn"
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#resendInvitationModal"
-                                            data-access-id="{{ invitation.access.id }}"
-                                            data-investor-id="{{ invitation.access.investor.id|default:'' }}"
-                                            data-investor-name="{{ invitation.company_name }}"
-                                            data-investor-email="{{ invitation.email }}"
-                                            data-investor-company="{{ invitation.company_name }}"
-                                            title="Resend invitation to {{ invitation.company_name }}">
-                                        <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="resend" class="action-icon">
-                                    </button>
-                                    <button type="button" class="action-btn revoke-btn"
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#revokeAccessModal"
-                                            data-access-id="{{ invitation.access.id }}"
-                                            data-investor-id="{{ invitation.access.investor.id|default:'' }}"
-                                            data-investor-name="{{ invitation.company_name }}"
-                                            data-investor-email="{{ invitation.email }}"
-                                            data-investor-company="{{ invitation.company_name }}"
-                                            title="Revoke invitation for {{ invitation.company_name }}">
-                                        <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
-                                    </button>
+                                    {% if can_modify_transactions %}
+                                        {% if transaction.status == 'COMPLETED' %}
+                                        <button type="button" class="action-btn resend-btn disabled"
+                                                disabled
+                                                title="Cannot resend invitation - transaction completed">
+                                            <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="resend" class="action-icon">
+                                        </button>
+                                        <button type="button" class="action-btn revoke-btn disabled"
+                                                disabled
+                                                title="Cannot revoke invitation - transaction completed">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
+                                        </button>
+                                        {% else %}
+                                        <button type="button" class="action-btn resend-btn"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#resendInvitationModal"
+                                                data-access-id="{{ invitation.access.id }}"
+                                                data-investor-id="{{ invitation.access.investor.id|default:'' }}"
+                                                data-investor-name="{{ invitation.company_name }}"
+                                                data-investor-email="{{ invitation.email }}"
+                                                data-investor-company="{{ invitation.company_name }}"
+                                                title="Resend invitation to {{ invitation.company_name }}">
+                                            <img src="{% static 'assets/images/new-icons/gmail.svg' %}" alt="resend" class="action-icon">
+                                        </button>
+                                        <button type="button" class="action-btn revoke-btn"
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#revokeAccessModal"
+                                                data-access-id="{{ invitation.access.id }}"
+                                                data-investor-id="{{ invitation.access.investor.id|default:'' }}"
+                                                data-investor-name="{{ invitation.company_name }}"
+                                                data-investor-email="{{ invitation.email }}"
+                                                data-investor-company="{{ invitation.company_name }}"
+                                                title="Revoke invitation for {{ invitation.company_name }}">
+                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="revoke" class="action-icon">
+                                        </button>
+                                        {% endif %}
                                     {% endif %}
                                 </div>
                             </td>
