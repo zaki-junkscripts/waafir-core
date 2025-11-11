@@ -503,6 +503,11 @@ def deactivate_user(request, user_id):
     if target_user_profile.user == business_profile.owner:
         return JsonResponse({'error': 'You cannot deactivate the organization owner'}, status=403)
     
+    # Don't allow editors to deactivate users with owner role
+    if is_editor and target_user_profile.role == UserBusinessProfile.UserRole.OWNER:
+        logger.warning(f"deactivate_user: Editor {request.user.email} attempted to deactivate a user with owner role")
+        return JsonResponse({'error': 'Editors cannot deactivate users with owner role'}, status=403)
+    
     # Get the user object
     user = target_user_profile.user
     
@@ -647,6 +652,9 @@ def profile_view(request):
     if not owner_user_bp:
         logger.warning(f"profile_view: No owner profile found for user {request.user.email}, using first profile")
         owner_user_bp = all_user_business_profiles.first()
+        # Remove the fallback profile from other_user_bps to avoid duplicates
+        if owner_user_bp in other_user_bps:
+            other_user_bps.remove(owner_user_bp)
     
     # Extract business profiles for context
     owner_profile = owner_user_bp.business_profile if owner_user_bp else None
