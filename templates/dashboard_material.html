@@ -214,12 +214,22 @@
                                 <td class="table-cell actions-cell">
                                     <div class="action-buttons">
                                         {% if active_business_profile.role == 'editor' or active_business_profile.business_profile.owner == user %}
-                                        <button class="action-btn delete-btn deactivate-user" 
-                                                title="Deactivate User"
-                                                data-user-id="{{ user_profile.user.id }}" 
-                                                data-user-name="{{ user_profile.user.get_full_name }}">
-                                            <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="deactivate" class="action-icon">
-                                        </button>
+                                            {% if active_business_profile.role == 'editor' and user_profile.role == 'owner' %}
+                                            {# Editors cannot deactivate users with owner role #}
+                                            <button class="action-btn delete-btn" 
+                                                    style="opacity: 0.5; cursor: not-allowed; background-color: var(--text-light-975);"
+                                                    title="Cannot deactivate owner"
+                                                    disabled>
+                                                <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="deactivate" class="action-icon" style="opacity: 0.5;">
+                                            </button>
+                                            {% else %}
+                                            <button class="action-btn delete-btn deactivate-user" 
+                                                    title="Deactivate User"
+                                                    data-user-id="{{ user_profile.user.id }}" 
+                                                    data-user-name="{{ user_profile.user.get_full_name }}">
+                                                <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="deactivate" class="action-icon">
+                                            </button>
+                                            {% endif %}
                                         {% endif %}
                                     </div>
                                 </td>

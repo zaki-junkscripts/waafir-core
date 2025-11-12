@@ -50,7 +50,14 @@
                         <button type="button" class="btn w-100 outlined-btn text-xl" data-bs-dismiss="modal">Cancel</button>
                     </div>
                     <div class="col flex-grow-1">
-                        <button type="button" class="text-xl form-button d-block w-100 border-0 primary-form-button" id="upload-version-btn" onclick="uploadNewVersion()">
+                        <button type="button" 
+                                class="text-xl form-button d-block w-100 border-0 primary-form-button" 
+                                id="upload-version-btn" 
+                                onclick="uploadNewVersion()"
+                                {% if not can_modify_documents %}disabled style="opacity: 0.6; cursor: not-allowed;"{% endif %}
+                                data-bs-toggle="tooltip" 
+                                data-bs-placement="top"
+                                title="{% if not can_modify_documents %}You don't have permission to upload new versions. Only owners, admins, and editors can upload.{% else %}Upload a new version of this document{% endif %}">
                             <span style="color: var(--text-light-25);">Upload New Version</span>
                         </button>
                     </div>
@@ -61,8 +68,20 @@
 </div>
 
 <script>
-// Template for a single version item
-function createVersionItemHTML(version) {
+// Wrap in IIFE to avoid duplicate declarations and check if already initialized
+(function() {
+    // Check if this script has already run
+    if (window.__versionHistoryScriptLoaded) {
+        return;
+    }
+    window.__versionHistoryScriptLoaded = true;
+
+    // Store permission state
+    window.canModifyDocuments = {{ can_modify_documents|default:"false"|lower }};
+    const canModifyDocuments = window.canModifyDocuments;
+
+    // Template for a single version item
+    window.createVersionItemHTML = function createVersionItemHTML(version) {
     // Format the date properly to match screenshot format
     const uploadDate = new Date(version.upload_timestamp).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -108,9 +127,6 @@ window.showVersionHistory = function(documentId) {
     $("#version-empty").addClass("d-none");
     $("#version-list").addClass("d-none").html('');
     
-    // Hide upload button initially
-    $(".upload-version-btn").addClass("d-none");
-    
     // Show the modal first
     const modal = new bootstrap.Modal(document.getElementById('version-history-modal'));
     modal.show();
@@ -142,9 +158,6 @@ window.showVersionHistory = function(documentId) {
             
             // Show the version list
             $versionList.removeClass("d-none");
-            
-            // Show the upload button when versions are found
-            $(".upload-version-btn").removeClass("d-none");
             
             // Initialize tooltips
             setTimeout(() => {
@@ -178,6 +191,12 @@ window.downloadVersion = function(versionId, versionNumber) {
 
 // Upload new version
 window.uploadNewVersion = function() {
+    // Check permission before allowing upload
+    if (!canModifyDocuments) {
+        showNotification("You don't have permission to upload new versions. Only owners, admins, and editors can upload.", "error");
+        return;
+    }
+    
     // Create file input and trigger file selection
     const input = document.createElement("input");
     input.type = "file";
@@ -192,6 +211,12 @@ window.uploadNewVersion = function() {
 
 // Upload version directly without description modal
 function uploadVersionDirectly(file) {
+    // Double-check permission
+    if (!canModifyDocuments) {
+        showNotification("You don't have permission to upload new versions. Only owners, admins, and editors can upload.", "error");
+        return;
+    }
+    
     if (!window.state.currentDocumentId) {
         showErrorToast("Error: Document ID not found. Please try again.");
         return;
@@ -272,20 +297,27 @@ function uploadVersionDirectly(file) {
     });
 }
 
-// Handle modal close to ensure backdrop is properly cleaned up
-$(document).on('hidden.bs.modal', '#version-history-modal', function() {
-    // Reset any loading states
-    $("#version-loading").addClass("d-none");
-    $("#version-list").removeClass("d-none");
-    $("#upload-version-btn").prop("disabled", false).html('<span style="color: var(--text-light-25);">Upload New Version</span>');
-    
-    // Clean up tooltips
-    if (window.cleanupTooltips) {
-        window.cleanupTooltips();
-    }
-    
-    // Force backdrop cleanup if needed
-    $('.modal-backdrop').remove();
-    $('body').removeClass('modal-open');
-});
+    // Handle modal close to ensure backdrop is properly cleaned up
+    $(document).on('hidden.bs.modal', '#version-history-modal', function() {
+        // Reset any loading states
+        $("#version-loading").addClass("d-none");
+        $("#version-list").removeClass("d-none");
+        
+        // Reset upload button state but preserve disabled state based on permissions
+        const uploadBtn = $("#upload-version-btn");
+        if (!uploadBtn.prop('disabled')) {
+            uploadBtn.html('<span style="color: var(--text-light-25);">Upload New Version</span>');
+        }
+        
+        // Clean up tooltips
+        if (window.cleanupTooltips) {
+            window.cleanupTooltips();
+        }
+        
+        // Force backdrop cleanup if needed
+        $('.modal-backdrop').remove();
+        $('body').removeClass('modal-open');
+    });
+
+})(); // End of IIFE
 </script>

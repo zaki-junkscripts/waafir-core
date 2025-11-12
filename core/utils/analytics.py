@@ -54,12 +54,13 @@ def format_large_number(number):
     
     return formatted
 
-def get_monthly_transaction_analytics(user, months=12):
+def get_monthly_transaction_analytics(user, request, months=12):
     """
-    Get comprehensive monthly analytics for transactions
+    Get comprehensive monthly analytics for transactions based on the active business profile
     
     Args:
         user: Django User instance
+        request: Django request object (to get active business profile from session)
         months: Number of months to look back (default: 12)
     
     Returns:
@@ -67,12 +68,20 @@ def get_monthly_transaction_analytics(user, months=12):
     """
     try:
         from core.models import Transaction
+        from core.utils.profile_utils import get_active_business_profile
         
         end_date = timezone.now().date()
         start_date = end_date - timedelta(days=months*30)
         
-        # Get user's transactions
-        transactions = Transaction.objects.filter(startup__owner=user)
+        # Get the active business profile from session
+        active_profile = get_active_business_profile(request)
+        
+        if not active_profile:
+            # If no active profile, return empty data
+            transactions = Transaction.objects.none()
+        else:
+            # Get transactions for the active business profile only
+            transactions = Transaction.objects.filter(startup=active_profile.business_profile)
         
         # 1. Monthly Active Transactions
         active_by_month = transactions.filter(
@@ -163,21 +172,31 @@ def _format_analytics_data(active_data, values_data, upcoming_data, months):
         }
     }
 
-def get_transaction_analytics_summary(user):
+def get_transaction_analytics_summary(user, request):
     """
-    Get current summary statistics for transactions
+    Get current summary statistics for transactions based on the active business profile
     
     Args:
         user: Django User instance
+        request: Django request object (to get active business profile from session)
     
     Returns:
         dict: Current totals and counts
     """
     try:
         from core.models import Transaction
+        from core.utils.profile_utils import get_active_business_profile
         from django.db.models import Sum
         
-        transactions = Transaction.objects.filter(startup__owner=user)
+        # Get the active business profile from session
+        active_profile = get_active_business_profile(request)
+        
+        if not active_profile:
+            # If no active profile, return empty data
+            transactions = Transaction.objects.none()
+        else:
+            # Get transactions for the active business profile only
+            transactions = Transaction.objects.filter(startup=active_profile.business_profile)
         
         # Current active transactions count
         active_count = transactions.filter(status='ACTIVE').count()

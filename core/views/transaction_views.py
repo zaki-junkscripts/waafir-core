@@ -111,7 +111,17 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         from django.db.models import Q
         
         user = request.user
-        transactions = Transaction.objects.filter(startup__owner=user)
+        
+        # Get user's transactions for the active business profile
+        from core.utils.profile_utils import get_active_business_profile
+        active_profile = get_active_business_profile(request)
+        
+        if not active_profile:
+            # If no active profile, return empty transactions
+            transactions = Transaction.objects.none()
+        else:
+            # Filter transactions for the active business profile only
+            transactions = Transaction.objects.filter(startup=active_profile.business_profile)
         
         # Get search and filter parameters
         search_query = request.GET.get('search', '')
@@ -193,8 +203,8 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         # Import analytics utilities
         from core.utils.analytics import get_monthly_transaction_analytics, get_transaction_analytics_summary, format_large_number
         
-        # Get current summary statistics
-        summary_data = get_transaction_analytics_summary(user)
+        # Get current summary statistics for the active business profile
+        summary_data = get_transaction_analytics_summary(user, self.request)
         context.update(summary_data)
         
         # Calculate total transaction value from all currencies and format it
@@ -219,16 +229,27 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
             context['total_transaction_value'] = "0"
             context['has_multiple_currencies'] = False
         
-        # Get monthly analytics data for charts
-        monthly_analytics = get_monthly_transaction_analytics(user, months=12)
+        # Get monthly analytics data for charts for the active business profile
+        monthly_analytics = get_monthly_transaction_analytics(user, self.request, months=12)
         context['monthly_analytics'] = monthly_analytics
         
         # Add current date for template
         from django.utils import timezone
         context['current_date'] = timezone.now().strftime('%b %d, %Y')
         
-        # Get user's transactions for other context data
-        transactions = Transaction.objects.filter(startup__owner=user)
+        # Get user's transactions for the active business profile
+        from core.utils.profile_utils import get_active_business_profile
+        active_profile = get_active_business_profile(self.request)
+        
+        if not active_profile:
+            # If no active profile, show empty transactions
+            transactions = Transaction.objects.none()
+            context['can_modify_transactions'] = False
+        else:
+            # Filter transactions for the active business profile only
+            transactions = Transaction.objects.filter(startup=active_profile.business_profile)
+            # Check if user can create/modify transactions (owners, admins, editors can, viewers cannot)
+            context['can_modify_transactions'] = can_modify_transaction_attributes(user, active_profile.business_profile)
         
         # Recent transactions
         context['recent_transactions'] = transactions.order_by('-created_at')[:5]
@@ -411,10 +432,24 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     
     def get_queryset(self):
         """
-        Filter transactions based on user's startup ownership
+        Filter transactions based on user's access to the currently active business profile.
+        Shows transactions for the active startup where the user has any role (owner, admin, editor, viewer).
         """
         user = self.request.user
-        queryset = Transaction.objects.filter(startup__owner=user).order_by('-created_at')
+        
+        # Get the active business profile from session
+        from core.utils.profile_utils import get_active_business_profile
+        active_profile = get_active_business_profile(self.request)
+        
+        if not active_profile:
+            # If no active profile, return empty queryset
+            return Transaction.objects.none()
+        
+        # Filter transactions for the active business profile only
+        queryset = Transaction.objects.filter(
+            startup=active_profile.business_profile
+        ).order_by('-created_at')
+        
         return queryset.select_related('startup')  # Add select_related to optimize query
     
     def get_renderer_context(self):
@@ -448,6 +483,28 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         # Handle AJAX requests from the modal
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             try:
+                # Get user's active business profile (startup)
+                from ..models import UserBusinessProfile
+                active_profile_id = request.session.get('active_business_profile_id')
+                
+                if not active_profile_id:
+                    return JsonResponse({'success': False, 'error': 'No active business profile found. Please select a startup profile.'})
+                
+                try:
+                    active_business_profile = UserBusinessProfile.objects.select_related(
+                        'business_profile'
+                    ).get(
+                        id=active_profile_id,
+                        user=request.user
+                    )
+                    startup = active_business_profile.business_profile
+                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                    return JsonResponse({'success': False, 'error': 'Invalid business profile. Please select a valid startup profile.'})
+                
+                # Check if user has permission to create transactions (owners, admins, editors only - not viewers)
+                if not can_modify_transaction_attributes(request.user, startup):
+                    return JsonResponse({'success': False, 'error': 'You do not have permission to create transactions. Only owners, admins, and editors can create transactions.'}, status=403)
+                
                 # Validate required fields
                 required_fields = ['transaction_type', 'currency', 'target_size', 'target_closing_date']
                 missing_fields = []
@@ -508,24 +565,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                         'success': False, 
                         'error': 'Invalid date format for target closing date'
                     })
-                
-                # Get user's active business profile (startup)
-                from ..models import UserBusinessProfile
-                active_profile_id = request.session.get('active_business_profile_id')
-                
-                if not active_profile_id:
-                    return JsonResponse({'success': False, 'error': 'No active business profile found. Please select a startup profile.'})
-                
-                try:
-                    active_business_profile = UserBusinessProfile.objects.select_related(
-                        'business_profile'
-                    ).get(
-                        id=active_profile_id,
-                        user=request.user
-                    )
-                    startup = active_business_profile.business_profile
-                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
-                    return JsonResponse({'success': False, 'error': 'Invalid business profile. Please select a valid startup profile.'})
                 
                 # Create transaction with form data
                 transaction = Transaction.objects.create(
@@ -741,6 +780,13 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     def activate(self, request, pk=None):
         transaction = self.get_object()
         
+        # Check if user has permission to unarchive transactions (owners, admins, editors only - not viewers)
+        if not can_modify_transaction_attributes(request.user, transaction.startup):
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'You do not have permission to unarchive transactions. Only owners, admins, and editors can unarchive transactions.')
+                return redirect('transaction-list')
+            return Response({'error': 'You do not have permission to unarchive transactions. Only owners, admins, and editors can unarchive transactions.'}, status=status.HTTP_403_FORBIDDEN)
+        
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
             if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
@@ -758,6 +804,13 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def deactivate(self, request, pk=None):
         transaction = self.get_object()
+        
+        # Check if user has permission to archive transactions (owners, admins, editors only - not viewers)
+        if not can_modify_transaction_attributes(request.user, transaction.startup):
+            if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                messages.error(request, 'You do not have permission to archive transactions. Only owners, admins, and editors can archive transactions.')
+                return redirect('transaction-list')
+            return Response({'error': 'You do not have permission to archive transactions. Only owners, admins, and editors can archive transactions.'}, status=status.HTTP_403_FORBIDDEN)
         
         # Check if transaction is completed
         if transaction.status == 'COMPLETED':
@@ -1340,6 +1393,13 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         """Invite investors to join a transaction"""
         transaction = self.get_object()
         
+        # Check if user has permission to invite investors (owners, admins, editors only - not viewers)
+        if not can_modify_transaction_attributes(request.user, transaction.startup):
+            return Response({
+                'error': 'You do not have permission to invite investors to this transaction.',
+                'message': 'Only owners, admins, and editors can invite investors to transactions.'
+            }, status=status.HTTP_403_FORBIDDEN)
+        
         # Check if startup owner has completed KYC
         # if not transaction.startup.owner.has_completed_kyc:
         #     return Response({
@@ -1516,6 +1576,14 @@ The Waafir Team
                 )
             
             transaction = self.get_object()
+            
+            # Check if user has permission to resend invitations (owners, admins, editors only - not viewers)
+            if not can_modify_transaction_attributes(request.user, transaction.startup):
+                if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
+                    messages.error(request, 'You do not have permission to resend invitations. Only owners, admins, and editors can resend invitations.')
+                    return redirect('transaction-detail', pk=transaction.pk)
+                return Response({'success': False, 'error': 'You do not have permission to resend invitations. Only owners, admins, and editors can resend invitations.'}, status=status.HTTP_403_FORBIDDEN)
+            
             access = transaction.access_permissions.get(id=access_id)
 
             # Actually send the invitation email
@@ -1554,13 +1622,13 @@ The Waafir Team
         try:
             transaction = self.get_object()
             
-            # Verify current user is allowed to revoke access
-            if transaction.owner != request.user:
+            # Verify current user is allowed to revoke access (owners, admins, editors only - not viewers)
+            if not can_modify_transaction_attributes(request.user, transaction.startup):
                 if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
-                    messages.error(request, 'Only the transaction owner can revoke access.')
+                    messages.error(request, 'You do not have permission to revoke access. Only owners, admins, and editors can revoke investor access.')
                     return redirect('transaction-detail', pk=transaction.pk)
                 return Response(
-                    {'error': 'Only the transaction owner can revoke access'}, 
+                    {'error': 'You do not have permission to revoke access. Only owners, admins, and editors can revoke investor access.'}, 
                     status=status.HTTP_403_FORBIDDEN
                 )
             
@@ -2756,12 +2824,33 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
 
     def get_queryset(self):
         """
-        Filter transactions based on user's startup ownership or permissions
+        Filter transactions based on user's access to the active business profile.
+        Shows transactions for:
+        1. The active startup where the user has any role (owner, admin, editor, viewer)
+        2. Transactions where the user has investor access (if active profile is investor)
         """
-        return Transaction.objects.filter(
-            Q(startup__owner=self.request.user) |
-            Q(access_permissions__investor__owner=self.request.user)
-        ).distinct()
+        from core.utils.profile_utils import get_active_business_profile
+        user = self.request.user
+        
+        # Get the active business profile from session
+        active_profile = get_active_business_profile(self.request)
+        
+        if not active_profile:
+            # If no active profile, return empty queryset
+            return Transaction.objects.none()
+        
+        # Check if the active profile is an investor
+        if active_profile.business_profile.is_investor():
+            # For investors, show transactions they have access to
+            return Transaction.objects.filter(
+                access_permissions__investor=active_profile.business_profile,
+                access_permissions__invitation_accepted=True
+            ).distinct()
+        else:
+            # For startups, show transactions for the active business profile
+            return Transaction.objects.filter(
+                startup=active_profile.business_profile
+            ).distinct()
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -2775,6 +2864,8 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         has_completed_kyc = transaction.startup.owner.has_completed_kyc
         context['has_completed_kyc'] = has_completed_kyc
         
+        # Check if user can modify transactions (owners, admins, editors can, viewers cannot)
+        context['can_modify_transactions'] = can_modify_transaction_attributes(self.request.user, transaction.startup)
         
         # Calculate progress percentage
         if transaction.target_size and transaction.target_size > 0:

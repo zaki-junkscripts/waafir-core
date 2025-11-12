@@ -7,6 +7,17 @@
 {% block extra_head %}
 <!-- Transaction Landing Page Styles -->
 <link rel="stylesheet" href="{% static 'css/transactions-landing.css' %}">
+<style>
+    /* Row click styles */
+    .table-row[style*="cursor: pointer"]:hover {
+        background-color: var(--primary-25, #f5f5f5);
+        transition: background-color 0.2s ease;
+    }
+    
+    .table-row[style*="cursor: not-allowed"] {
+        pointer-events: auto; /* Allow hover effects but clicking will be handled by onclick */
+    }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -70,14 +81,14 @@
                         </thead>
                         <tbody id="transactionsTableBody">
                             {% for transaction in transactions %}
-                            <tr class="table-row">
+                            <tr class="table-row" style="{% if transaction.access_permissions.all.0.invitation_accepted %}cursor: pointer;{% else %}cursor: not-allowed; opacity: 0.6;{% endif %}" onclick="handleCompanyNameClick({{ transaction.id }}, {{ transaction.access_permissions.all.0.invitation_accepted|yesno:'true,false' }})">
                                 <td class="table-cell">
                                     <div class="d-flex align-items-center gap-2">
                                         <div class="user-avatar d-flex p-2 flex-column align-items-start" style="gap: 10px; border-radius: 8px; background: var(--primary-25, #C1E9DF)">
                                             <img src="{% static 'assets/images/new-icons/fluent_building-filled-primary.svg' %}" alt="Organizations Icon" style="width: 20px; height: 20px;">
                                         </div>
                                         <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
-                                                <div class="user-name company-name" style="color: var(--text-950); {% if not transaction.access_permissions.all.0.invitation_accepted %}cursor: not-allowed; opacity: 0.6;{% else %}cursor: pointer;{% endif %}" onclick="handleCompanyNameClick({{ transaction.id }}, {{ transaction.access_permissions.all.0.invitation_accepted|yesno:"true,false" }})">
+                                                <div class="user-name company-name" style="color: var(--text-950);">
                                                     {{ transaction.startup.company_name }}
                                                 </div>
                                                 <div class="user-email" style="color: var(--text-500);">Startup</div>
@@ -115,7 +126,7 @@
                                         <span class="status-badge status-pending">Pending Invitation</span>
                                     {% endif %}
                                 </td>
-                                <td class="table-cell actions-cell">
+                                <td class="table-cell actions-cell" onclick="event.stopPropagation()">
                                     <div class="action-buttons">
                                         {% if transaction.access_permissions.all.0.invitation_accepted %}
                                             <button type="button" class="action-btn view-btn" onclick="{% if transaction.id %}window.location.href='{% url 'investor-transaction-detail' pk=transaction.id %}';{% else %}showErrorToast('Transaction ID not available');{% endif %}">
@@ -385,6 +396,19 @@ function createTransactionRow(transaction) {
     const row = document.createElement('tr');
     row.className = 'table-row';
     
+    // Add row styling and click handler based on invitation status
+    if (transaction.is_pending) {
+        row.style.cursor = 'not-allowed';
+        row.style.opacity = '0.6';
+    } else {
+        row.style.cursor = 'pointer';
+    }
+    
+    // Add click handler to row
+    row.onclick = function() {
+        handleCompanyNameClick(transaction.id, !transaction.is_pending);
+    };
+    
     // Format dates
     const createdDate = new Date(transaction.created_at).toLocaleDateString('en-US', {
         month: 'short',
@@ -430,7 +454,7 @@ function createTransactionRow(transaction) {
                     <img src="/static/assets/images/new-icons/fluent_building-filled-primary.svg" alt="Organizations Icon" style="width: 20px; height: 20px;">
                 </div>
                 <div class="user-details" style="display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; flex: 1 0 0;">
-                        <div class="user-name company-name" style="color: var(--text-950); ${transaction.is_pending ? 'cursor: not-allowed; opacity: 0.6;' : 'cursor: pointer;'}" onclick="handleCompanyNameClick(${transaction.id}, ${!transaction.is_pending})">
+                        <div class="user-name company-name" style="color: var(--text-950);">
                             ${transaction.company_name}
                         </div>
                     <div class="user-email" style="color: var(--text-500);">Startup</div>
@@ -453,7 +477,7 @@ function createTransactionRow(transaction) {
         <td class="table-cell">
             ${statusBadge}
                                     </td>
-        <td class="table-cell actions-cell">
+        <td class="table-cell actions-cell" onclick="event.stopPropagation()">
             <div class="action-buttons">
                 ${actionButton}
             </div>

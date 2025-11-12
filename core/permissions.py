@@ -78,9 +78,10 @@ def can_manage_transaction_documents(user, business_profile):
             is_business_editor(user, business_profile))
 
 def can_modify_transaction_attributes(user, business_profile):
-    """Check if user can modify transaction attributes (Owners, Admins only)"""
+    """Check if user can modify transaction attributes (Owners, Admins, and Editors can modify, but Viewers cannot)"""
     return (is_business_owner(user, business_profile) or 
-            is_business_admin(user, business_profile))
+            is_business_admin(user, business_profile) or
+            is_business_editor(user, business_profile))
 
 def can_view_dataroom_documents(user, business_profile):
     """
