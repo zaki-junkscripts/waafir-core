@@ -68,11 +68,20 @@
 </div>
 
 <script>
-// Store permission state
-const canModifyDocuments = {{ can_modify_documents|default:"false"|lower }};
+// Wrap in IIFE to avoid duplicate declarations and check if already initialized
+(function() {
+    // Check if this script has already run
+    if (window.__versionHistoryScriptLoaded) {
+        return;
+    }
+    window.__versionHistoryScriptLoaded = true;
 
-// Template for a single version item
-function createVersionItemHTML(version) {
+    // Store permission state
+    window.canModifyDocuments = {{ can_modify_documents|default:"false"|lower }};
+    const canModifyDocuments = window.canModifyDocuments;
+
+    // Template for a single version item
+    window.createVersionItemHTML = function createVersionItemHTML(version) {
     // Format the date properly to match screenshot format
     const uploadDate = new Date(version.upload_timestamp).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -288,25 +297,27 @@ function uploadVersionDirectly(file) {
     });
 }
 
-// Handle modal close to ensure backdrop is properly cleaned up
-$(document).on('hidden.bs.modal', '#version-history-modal', function() {
-    // Reset any loading states
-    $("#version-loading").addClass("d-none");
-    $("#version-list").removeClass("d-none");
-    
-    // Reset upload button state but preserve disabled state based on permissions
-    const uploadBtn = $("#upload-version-btn");
-    if (!uploadBtn.prop('disabled')) {
-        uploadBtn.html('<span style="color: var(--text-light-25);">Upload New Version</span>');
-    }
-    
-    // Clean up tooltips
-    if (window.cleanupTooltips) {
-        window.cleanupTooltips();
-    }
-    
-    // Force backdrop cleanup if needed
-    $('.modal-backdrop').remove();
-    $('body').removeClass('modal-open');
-});
+    // Handle modal close to ensure backdrop is properly cleaned up
+    $(document).on('hidden.bs.modal', '#version-history-modal', function() {
+        // Reset any loading states
+        $("#version-loading").addClass("d-none");
+        $("#version-list").removeClass("d-none");
+        
+        // Reset upload button state but preserve disabled state based on permissions
+        const uploadBtn = $("#upload-version-btn");
+        if (!uploadBtn.prop('disabled')) {
+            uploadBtn.html('<span style="color: var(--text-light-25);">Upload New Version</span>');
+        }
+        
+        // Clean up tooltips
+        if (window.cleanupTooltips) {
+            window.cleanupTooltips();
+        }
+        
+        // Force backdrop cleanup if needed
+        $('.modal-backdrop').remove();
+        $('body').removeClass('modal-open');
+    });
+
+})(); // End of IIFE
 </script>

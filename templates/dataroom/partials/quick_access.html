@@ -71,6 +71,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                                 </div>
                                             </a>
                                         </li>
+                                        {% if can_modify_documents %}
                                         <li><hr class="dropdown-divider my-1"></li>
                                         <li>
                                             <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('{{ d.id }}', '{{ d.document_name|escapejs }}'); return false;">
@@ -80,6 +81,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                                 </div>
                                             </a>
                                         </li>
+                                        {% endif %}
                                     </ul>
                                 </div>
                             </div>
@@ -154,6 +156,9 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
 </style>
 
 <script>
+    // Permission variable for checking if user can modify documents
+    const canModifyDocuments = {% if can_modify_documents %}true{% else %}false{% endif %};
+    
     // Quick Access Filter Functionality
     document.addEventListener('DOMContentLoaded', function() {
         const links = document.querySelectorAll('.quick-access-link');
@@ -292,6 +297,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                                 </div>
                                             </a>
                                         </li>
+                                        ${canModifyDocuments ? `
                                         <li><hr class="dropdown-divider my-1"></li>
                                         <li>
                                             <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('${f.id}', '${f.name}'); return false;">
@@ -301,6 +307,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                                 </div>
                                             </a>
                                         </li>
+                                        ` : ''}
                                     </ul>
                                 </div>
                             </div>
@@ -443,6 +450,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                             </div>
                                         </a>
                                     </li>
+                                    ${canModifyDocuments ? `
                                     <li><hr class="dropdown-divider my-1"></li>
                                     <li>
                                         <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('${f.id}', '${f.name}'); return false;">
@@ -452,6 +460,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                             </div>
                                         </a>
                                     </li>
+                                    ` : ''}
                                 </ul>
                             </div>
                         </div>
@@ -784,10 +793,11 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                             <img src="/static/assets/images/new-icons/link.svg" alt="Open" style="width:18px;height:18px;">
                         </button>`;
             } else if (mode === 'archived') {
-                actionsHtml = `
+                // Only show unarchive button if user has modify permissions
+                actionsHtml = canModifyDocuments ? `
                         <button onclick="showUnarchiveConfirmation('${id}')" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" style="width:34px;height:34px;border-radius:8px;background:var(--success-25);" data-bs-toggle="tooltip" title="Unarchive">
                             <img src="/static/assets/images/new-icons/archive-blue.svg" alt="Unarchive" style="width:18px;height:18px;">
-                        </button>`;
+                        </button>` : '';
             } else {
                 actionsHtml = `
                         <button onclick="showVersionHistory('${id}')" class="btn btn-light d-flex align-items-center justify-content-center" style="width:34px;height:34px;border-radius:8px;background:var(--text-light-600);" data-bs-toggle="tooltip" title="View version history">
