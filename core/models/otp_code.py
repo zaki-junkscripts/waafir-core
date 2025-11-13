@@ -27,8 +27,13 @@ class OTPCode(models.Model):
             # Invalidate all previous unused codes
             cls.objects.filter(user=user, is_used=False).update(is_used=True)
             
-            # Generate new 6-digit code
-            plain_code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
+            # Check if we're in dev mode - use '0000' as the code
+            env = getattr(settings, 'ENV', '').lower()
+            if env == 'dev':
+                plain_code = '000000'
+            else:
+                # Generate new 6-digit code
+                plain_code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
             
             # Encrypt the code
             cipher_suite = Fernet(settings.ENCRYPTION_KEY.encode())
@@ -51,6 +56,11 @@ class OTPCode(models.Model):
                 self.created_at >= timezone.now() - timedelta(minutes=10))
     
     def verify_code(self, input_code):
+        # Check if we're in dev mode - always accept '000000'
+        env = getattr(settings, 'ENV', '').lower()
+        if env == 'dev' and input_code == '000000':
+            return True
+        
         if not self.is_valid():
             return False
             

@@ -8,6 +8,12 @@
     </div>
     
     <div class="header-right">
+        <button type="button" class="ask-waafir-trigger" data-waafir-ai-toggle>
+            <span class="ask-waafir-icon">
+                <i class="bi bi-stars"></i>
+            </span>
+            <span class="ask-waafir-label">Ask Waafir</span>
+        </button>
         {% if organization_options %}
             {% include 'components/organization-switcher.html' with organization_options=organization_options current_organization=current_organization %}
         {% endif %}

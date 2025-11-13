@@ -62,7 +62,14 @@
 	<title>{% block title %}Waafir{% endblock %}</title>
 </head>
 
-<body>
+<body
+    {% if active_business_profile and active_business_profile.business_profile %}
+      data-tenant-id="{{ active_business_profile.business_profile.id }}"
+      {% if active_business_profile.business_profile.dataroom %}
+        data-dataroom-id="{{ active_business_profile.business_profile.dataroom.id }}"
+      {% endif %}
+    {% endif %}
+>
 	<!--wrapper-->
 	<div class="wrapper">
         <!-- Global Toast Container -->
@@ -90,6 +97,7 @@
                 {% endblock %}
             </div>
         </div>
+        {% include 'components/chatbox.html' %}
        
     </div>    
 	<!--end switcher-->
