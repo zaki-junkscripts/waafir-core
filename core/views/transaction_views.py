@@ -207,27 +207,35 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         summary_data = get_transaction_analytics_summary(user, self.request)
         context.update(summary_data)
         
-        # Calculate total transaction value from all currencies and format it
+        # Get consolidated totals (all transactions converted to each major currency)
+        consolidated_totals = summary_data.get('consolidated_transaction_totals', {})
         transaction_values_by_currency = summary_data.get('transaction_values_by_currency', {})
         
-        # For now, we'll show a breakdown instead of a misleading total
-        # This avoids the issue of summing different currencies without conversion
-        if transaction_values_by_currency:
-            # Show the primary currency total (USD first, then others)
-            if 'USD' in transaction_values_by_currency:
-                primary_value = transaction_values_by_currency['USD']
+        # Use consolidated totals for display (shows total value with currency conversion)
+        if consolidated_totals:
+            # Show consolidated total in the currency with the highest original transaction value
+            # This is more intuitive than always showing USD when user has no USD transactions
+            if transaction_values_by_currency:
+                # Find the currency with the highest original transaction value
+                primary_currency = max(transaction_values_by_currency.items(), key=lambda x: x[1])[0]
+                primary_value = consolidated_totals.get(primary_currency, 0)
+            elif 'USD' in consolidated_totals:
+                # Fallback to USD if no original transactions (shouldn't happen)
+                primary_value = consolidated_totals['USD']
                 primary_currency = 'USD'
             else:
                 # Get the first available currency
-                primary_currency = list(transaction_values_by_currency.keys())[0]
-                primary_value = transaction_values_by_currency[primary_currency]
+                primary_currency = list(consolidated_totals.keys())[0]
+                primary_value = consolidated_totals[primary_currency]
             
             context['total_transaction_value'] = f"{format_large_number(primary_value)} {primary_currency}"
             context['has_multiple_currencies'] = len(transaction_values_by_currency) > 1
+            context['consolidated_totals'] = consolidated_totals
             context['transaction_values_by_currency'] = transaction_values_by_currency
         else:
             context['total_transaction_value'] = "0"
             context['has_multiple_currencies'] = False
+            context['consolidated_totals'] = {}
         
         # Get monthly analytics data for charts for the active business profile
         monthly_analytics = get_monthly_transaction_analytics(user, self.request, months=12)
