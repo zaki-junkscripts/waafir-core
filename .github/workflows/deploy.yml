@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - ci-cd  # Added for testing before merge
     paths:
       - '**'
       - '.github/workflows/deploy.yml'
