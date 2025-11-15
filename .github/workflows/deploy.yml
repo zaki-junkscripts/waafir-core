@@ -1,0 +1,48 @@
+name: Deploy to AWS ECS
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - '**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Service to deploy (django, onlyoffice, or all)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - django
+          - onlyoffice
+
+jobs:
+  deploy-django:
+    if: github.event.inputs.service == 'all' || github.event.inputs.service == 'django' || github.event_name == 'push'
+    uses: ./.github/workflows/deploy-service.yml
+    with:
+      service_name: django
+      ecr_repo: django
+      ecs_service: Waafir-Live-django-service
+      build_context: .
+      dockerfile_path: ./docker/Dockerfile
+      image_tag: ${{ github.sha }}
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+
+  deploy-onlyoffice:
+    if: github.event.inputs.service == 'all' || github.event.inputs.service == 'onlyoffice' || github.event_name == 'push'
+    uses: ./.github/workflows/deploy-service.yml
+    with:
+      service_name: onlyoffice
+      ecr_repo: onlyoffice
+      ecs_service: Waafir-Live-onlyoffice-service
+      build_context: .
+      dockerfile_path: ./docker/Dockerfile
+      image_tag: ${{ github.sha }}
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
