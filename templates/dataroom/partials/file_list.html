@@ -299,6 +299,17 @@
                                         title="Summarize document">
                                     <i class="bi bi-stars" style="font-size: 16px;"></i>
                                 </button>
+                                <button type="button"
+                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center document-translate-btn"
+                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                        data-translate-document
+                                        data-document-id="{{ doc.id }}"
+                                        data-document-name="{{ doc.document_name|escape }}"
+                                        data-target-language="en"
+                                        data-bs-toggle="tooltip"
+                                        title="Translate document">
+                                    <i class="bi bi-translate" style="font-size: 16px;"></i>
+                                </button>
                                 <button onclick="showVersionHistory('{{ doc.id }}')" 
                                         class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
                                         style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"

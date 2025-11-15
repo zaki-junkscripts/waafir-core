@@ -5,6 +5,7 @@
 <!-- Modern Toast System -->
 <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <script src="{% static 'js/document-summary.js' %}"></script>
+<script src="{% static 'js/document-translate.js' %}"></script>
 <!-- Permission Management JS -->
 <script src="{% static 'js/permission-management.js' %}"></script>
 
@@ -148,6 +149,18 @@
                                                         data-bs-toggle="tooltip"
                                                         title="Summarize document">
                                                     <i class="bi bi-stars" style="font-size: 16px;"></i>
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center document-translate-btn"
+                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                        data-translate-document
+                                                        data-document-id="{{ doc.document.id }}"
+                                                        data-document-name="{{ doc.document.document_name|escape }}"
+                                                        data-transaction-id="{{ transaction.id }}"
+                                                        data-target-language="en"
+                                                        data-bs-toggle="tooltip"
+                                                        title="Translate document">
+                                                    <i class="bi bi-translate" style="font-size: 16px;"></i>
                                                 </button>
                                                 {% endif %}
                                                 <a href="{% url 'transaction-document-preview' transaction.id doc.document.id %}" 

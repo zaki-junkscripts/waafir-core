@@ -1,10 +1,20 @@
+import json
 import logging
-import requests
-from django.http import JsonResponse
-from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_GET, require_POST
+
+import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
-from core.models import Document, DocumentVersion, DocumentArtifact
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+
+from core.models import Document, DocumentAccess, DocumentArtifact, DocumentVersion
+from core.permissions import can_view_dataroom_documents
+from core.utils.document_text_extractor import (
+    DocumentTextExtractionError,
+    extract_text_from_version,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -14,27 +24,137 @@ def _version_for_document(document: Document) -> DocumentVersion | None:
     return document.latest_version
 
 
-# COMMENTED OUT - Summary feature not yet implemented
-# @login_required(login_url='login')
-# @require_GET
-# def get_summary(request, document_id):
-#     try:
-#         document = Document.objects.get(id=document_id)
-#         version = _version_for_document(document)
-#         if not version:
-#             return JsonResponse({'error': 'No version found'}, status=404)
-#         artifact = DocumentArtifact.objects.filter(
-#             document_version=version,
-#             artifact_type=DocumentArtifact.ArtifactType.SUMMARY,
-#             language='en'
-#         ).first()
-#         if not artifact:
-#             return JsonResponse({'summary': None})
-#         return JsonResponse({'summary': artifact.text or ''})
-#     except Document.DoesNotExist:
-#         return JsonResponse({'error': 'Document not found'}, status=404)
-#     except Exception as e:
-#         logger.error(f"Error in get_summary: {str(e)}")
-#         return JsonResponse({'error': 'Unexpected error'}, status=500)
+def _user_can_access_document(user, document: Document) -> bool:
+    if not user.is_authenticated:
+        return False
+    if document.owner_id == user.id:
+        return True
 
+    business_profile = getattr(document.dataroom, "business_profile", None)
+    if business_profile and can_view_dataroom_documents(user, business_profile):
+        return True
+
+    return DocumentAccess.objects.filter(
+        document=document,
+        access_granted_user=user,
+        can_view=True,
+    ).exists()
+
+
+def _get_translate_client():
+    region = getattr(settings, "AWS_TRANSLATE_REGION_NAME", settings.AWS_S3_REGION_NAME)
+    return boto3.client(
+        "translate",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=region,
+    )
+
+
+def _chunk_text(text: str, chunk_size: int = 4500):
+    """Yield text chunks that respect Amazon Translate 5000 byte limit."""
+    idx = 0
+    length = len(text)
+    while idx < length:
+        yield text[idx : idx + chunk_size]
+        idx += chunk_size
+
+
+def _translate_text(full_text: str, target_language: str):
+    translate_client = _get_translate_client()
+    translated_parts = []
+    detected_language = None
+
+    for chunk in _chunk_text(full_text):
+        response = translate_client.translate_text(
+            Text=chunk,
+            TargetLanguageCode=target_language,
+            SourceLanguageCode="auto",
+        )
+        translated_parts.append(response.get("TranslatedText", ""))
+        detected_language = detected_language or response.get("SourceLanguageCode")
+
+    return "".join(translated_parts), detected_language
+
+
+@login_required(login_url="login")
+@require_POST
+def translate_document(request, document_id):
+    try:
+        document = (
+            Document.objects.select_related("dataroom__business_profile", "latest_version")
+            .filter(id=document_id, archived=False, is_folder=False)
+            .first()
+        )
+        if not document:
+            return JsonResponse({"error": "Document not found"}, status=404)
+
+        if not _user_can_access_document(request.user, document):
+            raise PermissionDenied("You are not allowed to translate this document.")
+
+        version = _version_for_document(document)
+        if not version:
+            return JsonResponse({"error": "Document does not have a translatable version."}, status=400)
+
+        try:
+            payload = json.loads(request.body or "{}")
+        except json.JSONDecodeError:
+            payload = {}
+
+        target_language = (payload.get("language") or "en").lower()
+        if len(target_language) not in (2, 5):
+            return JsonResponse({"error": "Invalid language code supplied."}, status=400)
+
+        artifact = DocumentArtifact.objects.filter(
+            document_version=version,
+            artifact_type=DocumentArtifact.ArtifactType.TRANSLATION,
+            language=target_language,
+        ).first()
+
+        if artifact and artifact.text:
+            return JsonResponse(
+                {
+                    "translation": artifact.text,
+                    "language": target_language,
+                    "source_language": artifact.title or "",
+                    "cached": True,
+                }
+            )
+
+        try:
+            extracted_text = extract_text_from_version(version)
+        except DocumentTextExtractionError as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
+
+        translated_text, detected_language = _translate_text(extracted_text, target_language)
+
+        DocumentArtifact.objects.update_or_create(
+            document_version=version,
+            artifact_type=DocumentArtifact.ArtifactType.TRANSLATION,
+            language=target_language,
+            defaults={
+                "text": translated_text,
+                "title": detected_language or "",
+            },
+        )
+
+        return JsonResponse(
+            {
+                "translation": translated_text,
+                "language": target_language,
+                "source_language": detected_language or "",
+                "cached": False,
+            }
+        )
+    except PermissionDenied as exc:
+        return JsonResponse({"error": str(exc)}, status=403)
+    except (ClientError, BotoCoreError) as exc:
+        logger.error("AWS Translate error for document %s: %s", document_id, exc)
+        return JsonResponse(
+            {"error": "Translation service is unavailable right now. Please try again later."},
+            status=502,
+        )
+    except Exception as exc:
+        logger.exception("Unexpected document translation error for %s", document_id)
+        return JsonResponse({"error": "Unexpected error while translating document."}, status=500)
 
