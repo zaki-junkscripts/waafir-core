@@ -1,0 +1,135 @@
+{% load custom_filters %}
+
+<div class="card border-0 shadow-sm" style="border-radius: 12px;">
+    <div class="card-body p-4">
+        {% if subscription %}
+        <div class="row g-4 mb-4">
+            <!-- Storage Used Card -->
+            <div class="col-md-3">
+                <div class="card border-0 h-100" style="background: var(--white-100); border: 1px solid var(--text-light-975); border-radius: 12px;">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="rounded-circle p-2" style="background: var(--primary-25); width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;">
+                                <i class="bx bx-hdd" style="font-size: 24px; color: var(--primary-850);"></i>
+                            </div>
+                        </div>
+                        <div class="mb-2 d-flex align-items-center">
+                            <i class="bx bx-check-circle me-2" style="color: var(--success-500); font-size: 16px;"></i>
+                            <span style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Storage Used</span>
+                        </div>
+                        <h2 class="fw-bold mb-0" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-m-font-size);">{{ subscription.storage_used_gb|floatformat:1 }} GB</h2>
+                        <p class="mb-2 small" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">of {{ subscription.plan.storage_limit_gb }} GB</p>
+                        <div class="progress" style="height: 8px; background: var(--text-light-500); border-radius: 4px;">
+                            <div class="progress-bar" style="width: {{ subscription.storage_percentage }}%; background: var(--primary-850);"></div>
+                        </div>
+                        <p class="mb-0 mt-2 small" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">{{ subscription.storage_percentage|floatformat:0 }}% Used</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bandwidth Card -->
+            <div class="col-md-3">
+                <div class="card border-0 h-100" style="background: var(--white-100); border: 1px solid var(--text-light-975); border-radius: 12px;">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="rounded-circle p-2" style="background: var(--primary-25); width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;">
+                                <i class="bx bx-globe" style="font-size: 24px; color: var(--primary-850);"></i>
+                            </div>
+                        </div>
+                        <div class="mb-2 d-flex align-items-center">
+                            <i class="bx bx-check-circle me-2" style="color: var(--success-500); font-size: 16px;"></i>
+                            <span style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Bandwidth</span>
+                        </div>
+                        <h2 class="fw-bold mb-0" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-m-font-size);">{{ subscription.bandwidth_used_gb|floatformat:1 }} GB</h2>
+                        <p class="mb-2 small" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">of {{ subscription.plan.bandwidth_limit_gb }} GB this month</p>
+                        <div class="progress" style="height: 8px; background: var(--text-light-500); border-radius: 4px;">
+                            <div class="progress-bar" style="width: {{ subscription.bandwidth_percentage }}%; background: var(--primary-850);"></div>
+                        </div>
+                        <p class="mb-0 mt-2 small" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">{{ subscription.bandwidth_percentage|floatformat:0 }}% Used</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Users Card -->
+            <div class="col-md-3">
+                <div class="card border-0 h-100" style="background: var(--white-100); border: 1px solid var(--text-light-975); border-radius: 12px;">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="rounded-circle p-2" style="background: var(--primary-25); width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;">
+                                <i class="bx bx-user" style="font-size: 24px; color: var(--primary-850);"></i>
+                            </div>
+                        </div>
+                        <div class="mb-2 d-flex align-items-center">
+                            <i class="bx bx-check-circle me-2" style="color: var(--success-500); font-size: 16px;"></i>
+                            <span style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Active Users</span>
+                        </div>
+                        <h2 class="fw-bold mb-0" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-m-font-size);">{{ subscription.users_count }}</h2>
+                        <p class="mb-2 small" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">of {{ subscription.plan.max_users|unlimited }} allowed</p>
+                        <div class="progress" style="height: 8px; background: var(--text-light-500); border-radius: 4px;">
+                            <div class="progress-bar" style="width: {{ subscription.users_percentage }}%; background: var(--primary-850);"></div>
+                        </div>
+                        <p class="mb-0 mt-2 small" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">{{ subscription.users_percentage|floatformat:0 }}% Used</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Transactions Card -->
+            <div class="col-md-3">
+                <div class="card border-0 h-100" style="background: var(--white-100); border: 1px solid var(--text-light-975); border-radius: 12px;">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="rounded-circle p-2" style="background: var(--primary-25); width: 48px; height: 48px; display: flex; align-items: center; justify-content: center;">
+                                <i class="bx bx-receipt" style="font-size: 24px; color: var(--primary-850);"></i>
+                            </div>
+                        </div>
+                        <div class="mb-2 d-flex align-items-center">
+                            <i class="bx bx-check-circle me-2" style="color: var(--success-500); font-size: 16px;"></i>
+                            <span style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Transactions</span>
+                        </div>
+                        <h2 class="fw-bold mb-0" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-m-font-size);">{{ subscription.transactions_count|default:"0" }}</h2>
+                        <p class="mb-2 small" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">of {{ subscription.plan.max_transactions|unlimited }} this month</p>
+                        <div class="progress" style="height: 8px; background: var(--text-light-500); border-radius: 4px;">
+                            <div class="progress-bar" style="width: {{ subscription.transactions_percentage }}%; background: var(--primary-850);"></div>
+                        </div>
+                        <p class="mb-0 mt-2 small" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">{{ subscription.transactions_percentage|floatformat:0 }}% Used</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Additional Usage Details -->
+        {% if recent_logs %}
+        <h6 class="fw-semibold mb-3" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">Recent Activity</h6>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead style="background: var(--text-light-400);">
+                    <tr>
+                        <th style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;">Date</th>
+                        <th style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;">Action</th>
+                        <th style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;">Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_logs|slice:":10" %}
+                    <tr>
+                        <td style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">{{ log.created_at|date:"M d, Y H:i" }}</td>
+                        <td><span class="badge" style="background: var(--primary-50); color: var(--primary-900); padding: 4px 12px; border-radius: 16px; font-family: var(--font-family-primary); font-size: var(--text-xs-font-size);">{{ log.action|title }}</span></td>
+                        <td style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">
+                            {% if log.amount_bytes > 0 %}{{ log.amount_bytes|filesizeformat }}{% endif %}
+                            {% if log.metadata %}- {{ log.metadata|default:"" }}{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <div class="text-center py-5">
+            <h6 class="fw-semibold mb-2" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">No Active Subscription</h6>
+            <p class="text-muted" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Please subscribe to a plan to view usage details.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>

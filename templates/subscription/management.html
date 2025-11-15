@@ -2,7 +2,93 @@
 {% load static %}
 {% load custom_filters %}
 
-{% block title %}Subscription Management{% endblock %}
+{% block title %}Subscription{% endblock %}
+
+{% block extra_css %}
+<style>
+.subscription-tabs-navigation {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+}
+
+.subscription-tabs-navigation .settings-tab {
+    flex: 1;
+}
+
+#settingsTabContent .tab-pane {
+    display: none;
+    margin-top: 16px;
+}
+
+#settingsTabContent .tab-pane.active {
+    display: block;
+}
+
+/* Settings Tab Capsule Style */
+.settings-tab {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 50px;
+    border: none;
+    background: var(--text-light-400);
+    color: var(--text-600);
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size);
+    font-weight: var(--text-l-font-weight);
+    line-height: var(--text-l-line-height);
+    flex: 1 0 0;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.settings-tab.active {
+    background: var(--primary-850);
+    color: var(--text-light-25);
+}
+
+.card {
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
+}
+
+.btn-primary {
+    background: var(--primary-850);
+    color: var(--white-100);
+    border: none;
+    border-radius: 12px;
+    padding: 12px 24px;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size);
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+    background: var(--primary-900);
+}
+
+/* Styles for Analytics Cards in usage_tab.html */
+.analytics-card .progress {
+    height: 8px;
+    border-radius: 8px;
+    background-color: #E9EDF5;
+}
+
+.analytics-card .progress-bar {
+    height: 8px;
+    border-radius: 8px;
+    background-color: #65D46E;
+}
+</style>
+{% endblock %}
 
 {% block content %}
 {% csrf_token %}
@@ -13,8 +99,8 @@
         <div class="py-2">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
-                    <div class="mb-0 headline-l font-weight-bold subscription-page-title">Subscription Management</div>
-                    <div class="text-l font-weight-regular text-secondary-500">Manage your subscription plan and billing</div>
+                    <div class="mb-0 headline-l font-weight-bold subscription-page-title" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-l-font-size); line-height: var(--headline-l-line-height);">Subscription</div>
+                    <div class="text-l font-weight-regular" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-l-font-size); line-height: var(--text-l-line-height);">Monitor usage, invoices, billing methods, and plans in one place.</div>
                 </div>
             </div>
         </div>
@@ -25,81 +111,201 @@
         Only the organization owner can access this page.
     </div>
     {% else %}
-    <!-- Main Content Area with Sidebar and Content -->
+    
+    <!-- Tabs Navigation - Capsule Style -->
     <div style="padding: 16px 24px 0 24px;">
-        <div class="row g-3">
-            <!-- Subscription Sidebar -->
-            <div class="col-md-3">
-                {% include 'subscription/partials/subscription_sidebar.html' %}
+        <div class="subscription-tabs-navigation mb-4">
+            <button type="button" class="settings-tab active" id="analytics-tab" data-tab="analytics">
+                Plan Analytics
+            </button>
+            <button type="button" class="settings-tab" id="invoices-tab" data-tab="invoices">
+                Invoices
+            </button>
+            <button type="button" class="settings-tab" id="billing-tab" data-tab="billing">
+                Billing Methods
+            </button>
+            <button type="button" class="settings-tab" id="subscription-tab" data-tab="subscription">
+                Plans & Subscription
+            </button>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="tab-content" id="settingsTabContent">
+            <!-- Plan Analytics Tab -->
+            <div class="tab-pane active" id="analytics" style="display: block;">
+                {% include 'subscription/partials/usage_tab.html' %}
             </div>
 
-            <!-- Main Content -->
-            <div class="col-md-9">
-                <div class="subscription-main-content">
-                    <div class="card border-0 shadow-sm mb-4">
-                        <div class="card-body">
+            <!-- Invoices Tab -->
+            <div class="tab-pane" id="invoices" style="display: none;">
+                {% include 'subscription/partials/invoices_tab.html' %}
+            </div>
+
+            <!-- Billing Methods Tab -->
+            <div class="tab-pane" id="billing" style="display: none;">
+                <div class="card border-0 shadow-sm" style="border-radius: 12px;">
+                    <div class="card-body p-4">
+                        <h6 class="fw-semibold mb-3" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">Billing Methods</h6>
+                        <p class="text-muted" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Manage your billing methods through the Stripe Customer Portal.</p>
+                        <button id="manage-billing-methods" class="btn btn-primary"><i class="bx bx-credit-card me-2"></i>Manage Payment Methods</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Plans & Subscription Tab -->
+            <div class="tab-pane" id="subscription" style="display: none;">
                             {% if subscription %}
-                            <div class="row g-4 align-items-stretch">
+                <!-- Current Plan Card -->
+                <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-start mb-4">
+                            <div>
+                                <h5 class="fw-bold mb-1" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-s-font-size);">{{ subscription.plan.get_name_display }} Package</h5>
+                                <p class="mb-0" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Best for: growth-stage startups, VC funds, law/consulting firms</p>
+                            </div>
+                            <div class="text-end">
+                                <p class="mb-0" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">Started</p>
+                                <h6 class="fw-semibold" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">{{ subscription.created_at|date:"m/d/Y" }}</h6>
+                            </div>
+                        </div>
+
+                        <div class="row mb-4">
                                 <div class="col-md-6">
-                                    <div class="p-3 rounded-3 bg-light h-100">
-                                        <h5 class="fw-semibold mb-2">Current Plan: {{ subscription.plan.get_name_display }}</h5>
-                                        <p class="mb-1">Status: <span class="badge rounded-pill {% if subscription.is_active %}bg-success{% else %}bg-danger{% endif %}">{{ subscription.status|title }}</span></p>
-                                        <p class="mb-1">Next billing: {{ subscription.current_period_end|date:"M d, Y" }}</p>
+                                <h1 class="fw-bold mb-0" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--display-s-font-size);">
+                                    ${{ subscription.plan.monthly_price }}
+                                    <small class="text-muted" style="color: var(--text-500); font-size: var(--headline-xs-font-size);">/mo</small>
+                                </h1>
+                            </div>
+                            <div class="col-md-6 text-md-end">
+                                <p class="mb-0" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">Next Billing Date</p>
+                                <h6 class="fw-semibold" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">{{ subscription.current_period_end|date:"m/d/Y" }}</h6>
                                         {% if subscription.is_trial_active %}
-                                        <p class="text-warning mb-0"><i class="bx bx-time me-1"></i> Trial ends: {{ subscription.trial_end|date:"M d, Y" }}</p>
+                                <span class="badge" style="background: var(--success-50); color: var(--success-800); padding: 4px 12px; border-radius: 16px; font-family: var(--font-family-primary); font-size: var(--text-xs-font-size);">7 days remaining</span>
                                         {% endif %}
                                     </div>
                                 </div>
+
+                        <!-- Features List -->
+                        <div class="row mb-4">
                                 <div class="col-md-6">
-                                    <div class="p-3 rounded-3 bg-light h-100">
-                                        <h6 class="fw-semibold">Usage Summary</h6>
-                                        <div class="d-flex justify-content-between mb-1 text-xs text-muted">
-                                            <span>{{ subscription.storage_used_gb }} GB used</span>
-                                            <span>{{ subscription.plan.storage_limit_gb }} GB limit</span>
+                                <ul class="list-unstyled mb-0">
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ subscription.plan.max_users|unlimited }} users included</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ subscription.plan.storage_limit_gb }} GB storage / {{ subscription.plan.bandwidth_limit_gb }} GB bandwidth</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ subscription.plan.max_file_size_mb }} MB max file size</li>
+                                </ul>
                                         </div>
-                                        <div class="progress" style="height: 10px;">
-                                            <div class="progress-bar" style="width: {{ subscription.storage_percentage }}%"></div>
+                            <div class="col-md-6">
+                                <ul class="list-unstyled mb-0">
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>Priority email support</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>White-label add-on (+$99/mo)</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>AI add-on (+$49/mo)</li>
+                                </ul>
                                         </div>
-                                        <div class="d-flex justify-content-between mb-1 text-xs text-muted">
-                                            <span>{{ subscription.bandwidth_used_gb }} GB used</span>
-                                            <span>{{ subscription.plan.bandwidth_limit_gb }} GB limit</span>
                                         </div>
-                                        <div class="progress" style="height: 10px;">
-                                            <div class="progress-bar bg-info" style="width: {{ subscription.bandwidth_percentage }}%"></div>
+
+                        {% if not business_profile.business_profile.is_investor %}
+                        <div class="d-flex gap-2">
+                            <button id="manage-subscription" class="btn btn-primary">
+                                <i class="bx bx-credit-card me-2"></i>Manage Subscription
+                            </button>
                                         </div>
-                                        <div class="d-flex justify-content-between mb-1 text-xs text-muted">
-                                            <span>{{ subscription.users_count }} users</span>
-                                            <span>{{ subscription.plan.max_users|unlimited }} limit</span>
+                        {% endif %}
                                         </div>
-                                        <div class="progress" style="height: 10px;">
-                                            <div class="progress-bar bg-warning" style="width: {{ subscription.users_percentage }}%"></div>
                                         </div>
-                                        <div class="d-flex justify-content-between mb-1 text-xs text-muted">
-                                            <span>{{ subscription.transactions_count }} used</span>
-                                            <span>{{ subscription.plan.max_transactions|unlimited }} limit</span>
-                                        </div>
-                                        <div class="progress" style="height: 10px;">
-                                            <div class="progress-bar bg-success" style="width: {{ subscription.transactions_percentage }}%"></div>
-                                        </div>
+
+                <!-- Available Plans -->
+                <h6 class="fw-semibold mb-3" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">Available Plans</h6>
+                <div class="row g-3">
+                    {% for plan in plans %}
+                    <div class="col-md-4">
+                        <div class="card h-100 {% if subscription.plan.id == plan.id %}border-success{% else %}border-0{% endif %}" style="border-radius: 12px; border: 1px solid var(--text-light-975);">
+                            <div class="card-body p-4">
+                                <div class="d-flex justify-content-between align-items-start mb-3">
+                                    <div>
+                                        <h6 class="fw-bold mb-1" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">{{ plan.get_name_display }} Plan</h6>
+                                        <p class="small mb-0" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">
+                                            {% if plan.name == 'starter' %}Best for: early-stage startups, small teams
+                                            {% elif plan.name == 'professional' %}Best for: growth-stage startups, VC funds, law/consulting firms
+                                            {% else %}Best for: PE/VC firms, investment banks, large corporates
+                                            {% endif %}
+                                        </p>
                                     </div>
                                 </div>
+
+                                <h4 class="fw-bold mb-0" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-m-font-size);">
+                                    ${{ plan.monthly_price }}
+                                    <small class="text-muted" style="color: var(--text-500); font-size: var(--text-l-font-size);">/mo</small>
+                                </h4>
+
+                                <hr class="my-3" style="border-color: var(--text-light-975);">
+
+                                <ul class="list-unstyled mb-4">
+                                    <li class="mb-2 small" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ plan.max_users|unlimited }} users included</li>
+                                    <li class="mb-2 small" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ plan.storage_limit_gb }} GB storage / {{ plan.bandwidth_limit_gb }} GB bandwidth</li>
+                                    <li class="mb-2 small" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ plan.max_file_size_mb }} MB max file size</li>
+                                    <li class="mb-2 small" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>Priority email support</li>
+                                </ul>
+
+                                {% if subscription.plan.id == plan.id %}
+                                <button class="btn w-100" style="background: var(--success-50); color: var(--success-800); border: none; border-radius: 12px; padding: 12px 24px; font-family: var(--font-family-primary); font-size: var(--text-l-font-size);" disabled>Current Plan</button>
+                                {% else %}
+                                    {% if plan.monthly_price > subscription.plan.monthly_price %}
+                                    <button class="btn btn-primary w-100 subscribe-btn" data-price-id="{{ plan.stripe_price_id }}">Upgrade</button>
+                                    {% else %}
+                                    <button class="btn w-100 subscribe-btn" style="background: white; color: var(--primary-850); border: 1px solid var(--primary-850); border-radius: 12px; padding: 12px 24px; font-family: var(--font-family-primary); font-size: var(--text-l-font-size);" data-price-id="{{ plan.stripe_price_id }}">Downgrade</button>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
                             </div>
 
-                            {% if not business_profile.business_profile.is_investor %}
-                            <div class="mt-3">
-                                <button id="manage-subscription" class="btn btn-primary px-4"><i class="bx bx-credit-card me-1"></i> Manage Subscription</button>
+                <!-- Cancel Subscription Section -->
+                <div class="card border-0 shadow-sm mt-4" style="background-color: #FFF5F5; border-radius: 12px;">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="fw-semibold mb-1" style="color: var(--error-600); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);"><i class="bx bx-error-circle me-2"></i>Cancel Subscription</h6>
+                                <p class="mb-0 small" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">Your subscription will remain active until the next billing date</p>
                             </div>
-                            {% endif %}
-                            {% else %}
-                            <div class="text-center py-5">
-                                <h5 class="fw-semibold mb-2">No Active Subscription</h5>
-                                <p class="text-muted">Please choose a plan to continue using Waafir.</p>
-                                <a href="{% url 'subscription_plans' %}" class="btn btn-primary">View Plans</a>
-                            </div>
-                            {% endif %}
+                            <button id="cancel-subscription" class="btn" style="background: white; color: var(--error-600); border: 1px solid var(--error-600); border-radius: 12px; padding: 12px 24px; font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">Cancel Subscription</button>
                         </div>
                     </div>
                 </div>
+
+                            {% else %}
+                            <div class="text-center py-5">
+                    <h6 class="fw-semibold mb-2" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">No Active Subscription</h6>
+                    <p class="text-muted" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Please choose a plan to continue using Waafir.</p>
+                </div>
+
+                <!-- Show available plans for users without subscription -->
+                <div class="row g-3">
+                    {% for plan in plans %}
+                    <div class="col-md-4">
+                        <div class="card border h-100" style="border-radius: 12px; border: 1px solid var(--text-light-975);">
+                            <div class="card-body p-4">
+                                <h6 class="fw-bold mb-1" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">{{ plan.get_name_display }} Plan</h6>
+                                <p class="small mb-3" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">
+                                    {% if plan.name == 'starter' %}Best for: early-stage startups, small teams
+                                    {% elif plan.name == 'professional' %}Best for: growth-stage startups, VC funds
+                                    {% else %}Best for: PE/VC firms, investment banks
+                                    {% endif %}
+                                </p>
+
+                                <h4 class="fw-bold mb-3" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-m-font-size);">
+                                    ${{ plan.monthly_price }}
+                                    <small class="text-muted" style="color: var(--text-500); font-size: var(--text-l-font-size);">/mo</small>
+                                </h4>
+
+                                <button class="btn btn-primary w-100 subscribe-btn" data-price-id="{{ plan.stripe_price_id }}">Choose Plan</button>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -107,4 +313,190 @@
 </div>
 
 <script src="https://js.stripe.com/v3/"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle subscription tab navigation manually (custom buttons)
+    const tabButtons = document.querySelectorAll('.subscription-tabs-navigation .settings-tab');
+    const tabPanes = document.querySelectorAll('#settingsTabContent .tab-pane');
+
+    function handleTabClick(button) {
+        const targetId = button.dataset.tab;
+        if (!targetId) {
+            return;
+        }
+
+        const currentButton = document.querySelector('.subscription-tabs-navigation .settings-tab.active');
+        if (currentButton === button) {
+            return;
+        }
+
+        const currentPane = document.querySelector('#settingsTabContent .tab-pane.active');
+        const targetPane = document.getElementById(targetId);
+
+        if (currentButton) {
+            currentButton.classList.remove('active');
+        }
+        button.classList.add('active');
+
+        if (currentPane) {
+            currentPane.classList.remove('active');
+            currentPane.style.display = 'none';
+        }
+        if (targetPane) {
+            targetPane.classList.add('active');
+            targetPane.style.display = 'block';
+        }
+    }
+
+    tabButtons.forEach(btn => {
+        btn.addEventListener('click', function (event) {
+            event.preventDefault();
+            handleTabClick(this);
+        });
+    });
+
+    // Handle subscription button clicks
+    document.querySelectorAll('.subscribe-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const priceId = this.dataset.priceId;
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+            
+            fetch('/subscription/create-checkout/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: `price_id=${priceId}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.checkout_url) {
+                    window.location.href = data.checkout_url;
+                } else if (data.portal_url) {
+                    window.location.href = data.portal_url;
+                } else {
+                    alert('Error: ' + (data.error || 'Unknown error'));
+                    this.disabled = false;
+                    this.innerHTML = 'Try Again';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+                this.disabled = false;
+                this.innerHTML = 'Try Again';
+            });
+        });
+    });
+
+    // Handle manage subscription button
+    const manageBtn = document.getElementById('manage-subscription');
+    if (manageBtn) {
+        manageBtn.addEventListener('click', function() {
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Loading...';
+            
+            fetch('/subscription/create-portal/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: ''
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.portal_url) {
+                    window.location.href = data.portal_url;
+                } else {
+                    alert('Error: ' + (data.error || 'Unable to open portal'));
+                    this.disabled = false;
+                    this.innerHTML = '<i class="bx bx-credit-card me-2"></i>Manage Subscription';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+                this.disabled = false;
+                this.innerHTML = '<i class="bx bx-credit-card me-2"></i>Manage Subscription';
+            });
+        });
+    }
+
+    // Handle cancel subscription button (opens Stripe portal)
+    const cancelBtn = document.getElementById('cancel-subscription');
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', function() {
+            if (!confirm('You will be redirected to the Stripe billing portal to cancel your subscription. Continue?')) {
+                return;
+            }
+
+            const originalLabel = this.innerHTML;
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Redirecting...';
+
+            fetch('/subscription/create-portal/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: ''
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.portal_url) {
+                    window.location.href = data.portal_url;
+                } else {
+                    alert('Error: ' + (data.error || 'Unable to open portal'));
+                    this.disabled = false;
+                    this.innerHTML = originalLabel;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+                this.disabled = false;
+                this.innerHTML = originalLabel;
+            });
+        });
+    }
+
+    // Handle manage billing methods button
+    const billingBtn = document.getElementById('manage-billing-methods');
+    if (billingBtn) {
+        billingBtn.addEventListener('click', function() {
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Loading...';
+            
+            fetch('/subscription/create-portal/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: ''
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.portal_url) {
+                    window.location.href = data.portal_url;
+                } else {
+                    alert('Error: ' + (data.error || 'Unable to open portal'));
+                    this.disabled = false;
+                    this.innerHTML = '<i class="bx bx-credit-card me-2"></i>Manage Payment Methods';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+                this.disabled = false;
+                this.innerHTML = '<i class="bx bx-credit-card me-2"></i>Manage Payment Methods';
+            });
+        });
+    }
+});
+</script>
 {% endblock %}

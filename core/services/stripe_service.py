@@ -124,6 +124,64 @@ class StripeService:
             raise
     
     @staticmethod
+    def get_customer_invoices(customer_id, limit=100):
+        """
+        Fetch invoices from Stripe for a customer
+        
+        Args:
+            customer_id: Stripe customer ID
+            limit: Maximum number of invoices to fetch (default 100)
+            
+        Returns:
+            dict: Dictionary with invoice data including totals
+        """
+        try:
+            # Fetch invoices from Stripe
+            invoices = stripe.Invoice.list(
+                customer=customer_id,
+                limit=limit
+            )
+            
+            # Calculate totals
+            total_paid = 0
+            total_pending = 0
+            
+            invoice_list = []
+            for invoice in invoices.data:
+                invoice_dict = {
+                    'id': invoice.id,
+                    'number': invoice.number or invoice.id,
+                    'status': invoice.status,
+                    'amount': invoice.amount_paid if invoice.status == 'paid' else invoice.amount_due,
+                    'created': invoice.created,
+                    'due_date': invoice.due_date,
+                    'description': invoice.lines.data[0].description if invoice.lines.data else 'Subscription',
+                    'invoice_pdf': invoice.invoice_pdf,
+                    'hosted_invoice_url': invoice.hosted_invoice_url,
+                }
+                invoice_list.append(invoice_dict)
+                
+                if invoice.status == 'paid':
+                    total_paid += invoice.amount_paid
+                elif invoice.status == 'open':
+                    total_pending += invoice.amount_due
+            
+            logger.info(f"Fetched {len(invoice_list)} invoices for customer {customer_id}")
+            
+            return {
+                'invoices': invoice_list,
+                'total_paid': total_paid,
+                'total_pending': total_pending,
+            }
+            
+        except stripe.error.StripeError as e:
+            logger.error(f"Stripe error fetching invoices: {str(e)}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error fetching invoices: {str(e)}")
+            raise
+    
+    @staticmethod
     def handle_webhook(event):
         """
         Handle Stripe webhook events

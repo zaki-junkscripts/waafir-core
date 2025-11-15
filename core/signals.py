@@ -1,4 +1,5 @@
 import logging
+from threading import local
 from django.db.models.signals import post_save, post_delete, pre_save
 from django.dispatch import receiver
 from django.conf import settings
@@ -14,6 +15,7 @@ from core.utils.s3_utils import parse_s3_url
 
 
 logger = logging.getLogger(__name__)
+thread_state = local()
 
 
 def _get_document_context(document: Document):
@@ -23,10 +25,44 @@ def _get_document_context(document: Document):
     return business_profile, dataroom
 
 
+@receiver(pre_save, sender=DocumentVersion)
+def on_document_version_pre_save(sender, instance: DocumentVersion, **kwargs):
+    """
+    Cache previous state so post_save can detect whether only the archived flag changed.
+    """
+    try:
+        if not instance.pk:
+            return
+        previous = (
+            DocumentVersion.objects.filter(pk=instance.pk)
+            .values("archived", "document_path", "version_number")
+            .first()
+        )
+        if not previous:
+            return
+        if not hasattr(thread_state, "document_version_prev"):
+            thread_state.document_version_prev = {}
+        thread_state.document_version_prev[instance.pk] = previous
+    except Exception as e:
+        logger.error(f"on_document_version_pre_save error: {str(e)}")
+
+
 @receiver(post_save, sender=DocumentVersion)
 def on_document_version_post_save(sender, instance: DocumentVersion, created: bool, **kwargs):
     """Copy new/updated versions to RAG bucket and publish version updated events."""
     try:
+        previous_state = None
+        if hasattr(thread_state, "document_version_prev"):
+            previous_state = thread_state.document_version_prev.pop(instance.pk, None)
+        if not created and previous_state:
+            only_archived_changed = (
+                previous_state["document_path"] == instance.document_path
+                and int(previous_state["version_number"]) == int(instance.version_number)
+                and previous_state["archived"] != instance.archived
+            )
+            if only_archived_changed:
+                return
+
         document = instance.document
         business_profile, dataroom = _get_document_context(document)
         # Always emit an event for each new version, including v1
@@ -51,34 +87,7 @@ def on_document_version_post_save(sender, instance: DocumentVersion, created: bo
                 "versionNumber": int(instance.version_number - 1),
             }
         send_portal_event(event)
-
-        # Auto-generate summary if service configured and not already present
-        # COMMENTED OUT - Summary feature not yet implemented
-        # try:
-        #     if getattr(settings, 'RAG_SUMMARY_API_URL', None):
-        #         has_summary = DocumentArtifact.objects.filter(
-        #             document_version=instance,
-        #             artifact_type=DocumentArtifact.ArtifactType.SUMMARY,
-        #             language='en'
-        #         ).exists()
-        #         if not has_summary:
-        #             payload = {
-        #                 's3Key': instance.document_path,
-        #                 'language': 'en',
-        #             }
-        #             resp = requests.post(settings.RAG_SUMMARY_API_URL, json=payload, timeout=60)
-        #             resp.raise_for_status()
-        #             data = resp.json()
-        #             summary_text = data.get('summary') or data.get('text') or ''
-        #             if summary_text:
-        #                 DocumentArtifact.objects.create(
-        #                     document_version=instance,
-        #                     artifact_type=DocumentArtifact.ArtifactType.SUMMARY,
-        #                     language='en',
-        #                     text=summary_text,
-        #                 )
-        # except Exception as e:
-        #     logger.error(f"Summary generation failed for version {instance.id}: {str(e)}")
+        
     except Exception as e:
         logger.error(f"on_document_version_post_save error: {str(e)}")
 

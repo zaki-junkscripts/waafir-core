@@ -65,12 +65,18 @@ def subscription_management(request):
     # Get all active plans
     plans = SubscriptionPlan.objects.filter(is_active=True).order_by('monthly_price')
     
+    # Get recent usage logs if subscription exists
+    recent_logs = []
+    if subscription:
+        recent_logs = subscription.usage_logs.all()[:50]
+    
     context = {
         'business_profile': user_business_profile,
         'subscription': subscription,
         'plans': plans,
         'stripe_public_key': settings.STRIPE_PUBLIC_KEY,
         'owner_only': False,
+        'recent_logs': recent_logs,
     }
     
     # Handle AJAX requests
@@ -138,6 +144,7 @@ def create_checkout_session(request):
         return JsonResponse({'error': 'Failed to create checkout session'}, status=500)
 
 @login_required(login_url='login')
+@require_POST
 def create_portal_session(request):
     """
     Create Stripe Customer Portal session for subscription management
@@ -153,6 +160,8 @@ def create_portal_session(request):
         if not actual_business_profile or actual_business_profile.owner_id != request.user.id:
             return JsonResponse({'error': 'Only organization owners can access the billing portal.'}, status=403)
         subscription = actual_business_profile.subscription
+        
+        # Use the full absolute URL to ensure proper redirect from Stripe
         return_url = request.build_absolute_uri('/subscription/')
         
         session = StripeService.create_customer_portal_session(
@@ -323,3 +332,27 @@ def billing_history(request):
         return render(request, 'subscription/billing_history.html', context)
     
     return render(request, 'subscription/billing_history.html', context)
+
+@login_required(login_url='login')
+def fetch_invoices(request):
+    """
+    Fetch invoices from Stripe for the current subscription
+    """
+    business_profile = get_active_business_profile(request)
+    if not business_profile:
+        return JsonResponse({'error': 'No active business profile'}, status=400)
+    
+    try:
+        actual_business_profile = business_profile.business_profile
+        subscription = actual_business_profile.subscription
+        
+        # Fetch invoices from Stripe
+        invoices_data = StripeService.get_customer_invoices(subscription.stripe_customer_id)
+        
+        return JsonResponse(invoices_data)
+    
+    except Subscription.DoesNotExist:
+        return JsonResponse({'error': 'No active subscription found'}, status=400)
+    except Exception as e:
+        logger.error(f"Error fetching invoices: {str(e)}")
+        return JsonResponse({'error': 'Failed to fetch invoices'}, status=500)

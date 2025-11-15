@@ -8,92 +8,175 @@
 {% csrf_token %}
 
 <div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
-    <div class="breadcrumb-title pe-3 fw-semibold">Onboarding · Choose Plan</div>
+    <div class="breadcrumb-title pe-3 fw-semibold" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">Onboarding · Choose Plan</div>
 </div>
 
 <div class="row justify-content-center">
-    <div class="col-lg-10">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm" style="border-radius: 12px;">
+            <div class="card-body p-4">
                 <div class="text-center mb-4">
-                    <h3 class="fw-semibold mb-1">Choose Your Waafir Plan</h3>
-                    <p class="text-muted mb-0">Select the plan that best fits your needs. You can always upgrade or downgrade later.</p>
+                    <h5 class="fw-semibold mb-2" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-s-font-size);">Choose Your Waafir Plan</h5>
+                    <p class="mb-0" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Select the plan that best fits your needs. You can always upgrade or downgrade later.</p>
                 </div>
 
-                <div class="alert alert-info d-flex align-items-center" role="alert">
-                    <i class="bx bx-info-circle me-2"></i>
-                    <div>
+                <div class="alert d-flex align-items-center mb-4" style="background: var(--primary-25); border: none; border-radius: 12px;" role="alert">
+                    <i class="bx bx-info-circle me-2 fs-5" style="color: var(--primary-850);"></i>
+                    <div style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">
                         <strong>Subscription Required:</strong> Waafir is a paid service. You must choose a plan to continue.
                     </div>
                 </div>
 
-                <!-- Cards removed; using comparison table layout below -->
+                <!-- Available Plans -->
+                <h6 class="fw-semibold mb-3" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">Available Plans</h6>
+                <div class="row g-4">
+                    {% for plan in plans %}
+                    <div class="col-md-4">
+                        <div class="card border h-100 hover-shadow" style="border-radius: 12px; transition: all 0.3s; border: 1px solid var(--text-light-975);">
+                            <div class="card-body p-4">
+                                <div class="mb-3">
+                                    <h6 class="fw-bold mb-1" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">{{ plan.get_name_display }} Plan</h6>
+                                    <p class="small mb-0" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">
+                                        {% if plan.name == 'starter' %}Best for: early-stage startups, small teams
+                                        {% elif plan.name == 'professional' %}Best for: growth-stage startups, VC funds, law/consulting firms
+                                        {% else %}Best for: PE/VC firms, investment banks, large corporates
+                                        {% endif %}
+                                    </p>
+                                </div>
+
+                                <h3 class="fw-bold mb-1" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-l-font-size);">
+                                    ${{ plan.monthly_price }}
+                                    <small class="text-muted" style="color: var(--text-500); font-size: var(--text-l-font-size);">/mo</small>
+                                </h3>
+
+                                <hr class="my-3" style="border-color: var(--text-light-975);">
+
+                                <ul class="list-unstyled mb-4">
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ plan.max_users|unlimited }} users included</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ plan.storage_limit_gb }} GB storage / {{ plan.bandwidth_limit_gb }} GB bandwidth</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ plan.max_file_size_mb }} MB max file size</li>
+                                    {% if plan.name == 'starter' %}
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>White-label add-on (+$99/mo)</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>AI add-on (+$19/mo)</li>
+                                    {% elif plan.name == 'professional' %}
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>Priority email support</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>White-label add-on (+$99/mo)</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>AI add-on (+$49/mo)</li>
+                                    {% else %}
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>Unlimited users</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>Custom domain (white-label included)</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>SLA-backed priority support</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>API access & integrations</li>
+                                    {% endif %}
+                                </ul>
+
+                                <button class="btn btn-primary w-100 subscribe-btn" data-price-id="{{ plan.stripe_price_id }}">
+                                    Choose {{ plan.get_name_display }}
+                                </button>
             </div>
         </div>
     </div>
+                    {% endfor %}
 </div>
 
-<!-- Plan Comparison Table (same layout as comparison page) -->
-<div class="card border-0 shadow-sm mt-4">
-  <div class="card-body">
+                <!-- Plan Comparison Table (Detailed) -->
+                <div class="mt-5">
+                    <h6 class="fw-semibold mb-3" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">Detailed Plan Comparison</h6>
     <div class="table-responsive">
       <table class="table table-bordered align-middle">
-        <thead class="table-light">
+                            <thead style="background: var(--text-light-400);">
           <tr>
-            <th>Features</th>
+                                    <th style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;">Features</th>
             {% for plan in plans %}
             <th class="text-center">
-              <h5 class="fw-semibold mb-1">{{ plan.get_name_display }}</h5>
-              <h3 class="mb-0 text-primary">${{ plan.monthly_price }}/month</h3>
+                                        <h6 class="fw-semibold mb-1" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">{{ plan.get_name_display }}</h6>
+                                        <h6 class="mb-0" style="color: var(--primary-850); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">${{ plan.monthly_price }}/month</h6>
             </th>
             {% endfor %}
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>Storage</strong></td>
-            {% for plan in plans %}<td class="text-center">{{ plan.storage_limit_gb }} GB</td>{% endfor %}
+                                    <td style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;"><strong>Storage</strong></td>
+                                    {% for plan in plans %}<td class="text-center" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">{{ plan.storage_limit_gb }} GB</td>{% endfor %}
           </tr>
           <tr>
-            <td><strong>Bandwidth</strong></td>
-            {% for plan in plans %}<td class="text-center">{{ plan.bandwidth_limit_gb }} GB/month</td>{% endfor %}
+                                    <td style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;"><strong>Bandwidth</strong></td>
+                                    {% for plan in plans %}<td class="text-center" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">{{ plan.bandwidth_limit_gb }} GB/month</td>{% endfor %}
           </tr>
           <tr>
-            <td><strong>Team Members</strong></td>
-            {% for plan in plans %}<td class="text-center">{{ plan.max_users|unlimited }}</td>{% endfor %}
+                                    <td style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;"><strong>Team Members</strong></td>
+                                    {% for plan in plans %}<td class="text-center" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">{{ plan.max_users|unlimited }}</td>{% endfor %}
           </tr>
           <tr>
-            <td><strong>Transactions</strong></td>
-            {% for plan in plans %}<td class="text-center">{{ plan.max_transactions|unlimited }}</td>{% endfor %}
+                                    <td style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;"><strong>Transactions</strong></td>
+                                    {% for plan in plans %}<td class="text-center" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">{{ plan.max_transactions|unlimited }}</td>{% endfor %}
           </tr>
           <tr>
-            <td><strong>Max File Size</strong></td>
-            {% for plan in plans %}<td class="text-center">{{ plan.max_file_size_mb }} MB</td>{% endfor %}
+                                    <td style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;"><strong>Max File Size</strong></td>
+                                    {% for plan in plans %}<td class="text-center" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">{{ plan.max_file_size_mb }} MB</td>{% endfor %}
           </tr>
           <tr>
-            <td><strong>Stripe Customer Portal</strong></td>
-            {% for plan in plans %}<td class="text-center"><i class="bx bx-check text-success"></i></td>{% endfor %}
+                                    <td style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;"><strong>Stripe Customer Portal</strong></td>
+                                    {% for plan in plans %}<td class="text-center"><i class="bx bx-check fs-5" style="color: var(--success-500);"></i></td>{% endfor %}
           </tr>
           <tr>
-            <td><strong>Priority Support</strong></td>
+                                    <td style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-m-font-size); font-weight: 600;"><strong>Priority Support</strong></td>
             {% for plan in plans %}
-            <td class="text-center">{% if plan.name == 'enterprise' %}<i class="bx bx-check text-success"></i>{% else %}<i class="bx bx-x text-muted"></i>{% endif %}</td>
-            {% endfor %}
-          </tr>
-          
-          <tr class="table-light">
-            <td><strong>Action</strong></td>
-            {% for plan in plans %}
-            <td class="text-center">
-              <button class="btn btn-primary subscribe-btn" data-price-id="{{ plan.stripe_price_id }}">Choose {{ plan.get_name_display }}</button>
-            </td>
+                                    <td class="text-center">{% if plan.name == 'enterprise' %}<i class="bx bx-check fs-5" style="color: var(--success-500);"></i>{% else %}<i class="bx bx-x fs-5" style="color: var(--text-400);"></i>{% endif %}</td>
             {% endfor %}
           </tr>
         </tbody>
       </table>
+                    </div>
+                </div>
+
+                <!-- Security & Trust Badges -->
+                <div class="row mt-5 text-center">
+                    <div class="col-md-4">
+                        <i class="bx bx-lock-alt mb-2" style="font-size: 48px; color: var(--success-500);"></i>
+                        <p class="small mb-0" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><strong>Secure Payments</strong><br>256-bit SSL encryption</p>
+                    </div>
+                    <div class="col-md-4">
+                        <i class="bx bx-support mb-2" style="font-size: 48px; color: var(--primary-850);"></i>
+                        <p class="small mb-0" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><strong>24/7 Support</strong><br>We're here to help</p>
+                    </div>
+                    <div class="col-md-4">
+                        <i class="bx bx-sync mb-2" style="font-size: 48px; color: var(--primary-500);"></i>
+                        <p class="small mb-0" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><strong>Cancel Anytime</strong><br>No long-term commitment</p>
+                    </div>
+                </div>
+            </div>
     </div>
   </div>
  </div>
+
+<style>
+.hover-shadow:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.15) !important;
+}
+
+.card {
+    transition: all 0.3s ease;
+}
+
+.btn-primary {
+    background: var(--primary-850);
+    color: var(--white-100);
+    border: none;
+    border-radius: 12px;
+    padding: 12px 24px;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size);
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+    background: var(--primary-900);
+}
+</style>
 
 <script src="https://js.stripe.com/v3/"></script>
 <script>
@@ -104,7 +187,7 @@ document.addEventListener('DOMContentLoaded', function() {
         button.addEventListener('click', function() {
             const priceId = this.dataset.priceId;
             this.disabled = true;
-            this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Processing...';
+            this.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Processing...';
             createCheckoutSession(priceId);
         });
     });
@@ -124,7 +207,7 @@ function createCheckoutSession(priceId) {
         if (data.checkout_url) {
             window.location.href = data.checkout_url;
         } else {
-            alert('Error: ' + data.error);
+            alert('Error: ' + (data.error || 'Unknown error occurred'));
             resetButtons();
         }
     })
@@ -138,11 +221,9 @@ function createCheckoutSession(priceId) {
 function resetButtons(){
     document.querySelectorAll('.subscribe-btn').forEach(btn => {
         btn.disabled = false;
-        btn.textContent = btn.textContent.replace(' Processing...','');
+        const planName = btn.textContent.replace(' Processing...', '').trim();
+        btn.innerHTML = planName || 'Choose Plan';
     });
 }
  </script>
-<style>
-  .card.border-0.shadow-sm { border-radius: 16px; }
-</style>
 {% endblock %}

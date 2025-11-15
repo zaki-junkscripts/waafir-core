@@ -55,7 +55,8 @@ from .views.subscription import (
     subscription_canceled,
     usage_details,
     plan_comparison,
-    billing_history
+    billing_history,
+    fetch_invoices
 )
 from .views.stripe_webhook import stripe_webhook
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
@@ -564,6 +565,7 @@ urlpatterns = [
     path('subscription/usage/', usage_details, name='subscription_usage'),
     path('subscription/plans/', plan_comparison, name='subscription_plans'),
     path('subscription/billing/', billing_history, name='subscription_billing'),
+    path('subscription/api/invoices/', fetch_invoices, name='fetch_invoices'),
     # Webhook endpoints (support both with and without trailing slash to avoid redirects on POST)
     path('api/stripe/webhook/', stripe_webhook, name='stripe_webhook'),
     path('api/stripe/webhook', stripe_webhook, name='stripe_webhook_no_slash'),
