@@ -52,5 +52,5 @@ python manage.py migrate
 # Collect static files
 python manage.py collectstatic --noinput
 
-# Start Gunicorn
-exec gunicorn --bind 0.0.0.0:8000 --workers 3 --timeout 60 waafir.wsgi:application
+# Start Gunicorn with better error logging
+exec gunicorn --bind 0.0.0.0:8000 --workers 3 --timeout 60 --log-level info --access-logfile - --error-logfile - --capture-output --enable-stdio-inheritance waafir.wsgi:application
