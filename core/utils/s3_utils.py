@@ -9,13 +9,18 @@ from urllib.parse import quote
 logger = logging.getLogger(__name__)
 
 def get_s3_client():
-    """Get configured S3 client"""
-    return boto3.client(
-        's3',
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=settings.AWS_S3_REGION_NAME
-    )
+    """Get configured S3 client
+    Uses IAM role credentials if AWS_ACCESS_KEY_ID is not set (ECS environment)
+    """
+    client_kwargs = {
+        'region_name': settings.AWS_S3_REGION_NAME
+    }
+    # Only provide credentials if they are set (for local dev)
+    # In ECS, boto3 will automatically use the IAM role
+    if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
+        client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
+        client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+    return boto3.client('s3', **client_kwargs)
 
 def generate_presigned_url(s3_path, expiration=3600, file_name=None, content_disposition=None):
     """
@@ -126,12 +131,11 @@ def upload_file_to_s3(file, profile_type, business_profile_id, document_type):
         tuple: (bool, str) - (Success status, S3 URL or error message)
     """
     try:
-        s3_client = boto3.client(
-            's3',
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_S3_REGION_NAME
-        )
+        client_kwargs = {'region_name': settings.AWS_S3_REGION_NAME}
+        if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
+            client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
+            client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+        s3_client = boto3.client('s3', **client_kwargs)
         
         # Generate unique filename
         file_extension = os.path.splitext(file.name)[1]
@@ -177,12 +181,11 @@ def upload_dataroom_file_to_s3(file, profile_type, business_profile_id, dataroom
         tuple: (bool, str) - (Success status, S3 URL or error message)
     """
     try:
-        s3_client = boto3.client(
-            's3',
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_S3_REGION_NAME
-        )
+        client_kwargs = {'region_name': settings.AWS_S3_REGION_NAME}
+        if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
+            client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
+            client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+        s3_client = boto3.client('s3', **client_kwargs)
         
         # Generate unique filename while preserving original extension
         file_extension = os.path.splitext(file.name)[1]
