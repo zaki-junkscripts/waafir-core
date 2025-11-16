@@ -25,6 +25,8 @@ RUN apt-get update \
         libreoffice-writer \
         libreoffice-calc \
         default-jre-headless \
+        dnsutils \
+        iputils-ping \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
