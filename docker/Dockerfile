@@ -9,7 +9,7 @@ ENV DJANGO_SETTINGS_MODULE=waafir.settings
 # Set work directory
 WORKDIR /app
 
-# Install system dependencies
+# Install system dependencies (cached layer - rarely changes)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         postgresql-client \
@@ -30,12 +30,12 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
 
-# Install Python dependencies
+# Install Python dependencies (cached layer - only rebuilds when requirements.txt changes)
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
     && pip install --no-cache-dir -r requirements.txt
 
-# Copy project
+# Copy project (this layer changes frequently, so it's last)
 COPY . .
 
 # Extract PDF.js build files if they don't exist
