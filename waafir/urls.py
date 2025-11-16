@@ -34,8 +34,8 @@ from core.views.health import health_check
 admin.site.site_url = '/'  # Set a default site_url to point to homepage
 
 urlpatterns = [
-    # Health check endpoint for ALB
-    path("health/", health_check, name="health_check"),
+    # Health check endpoint for ALB (without trailing slash to match ALB config)
+    path("health", health_check, name="health_check"),
     # Admin login URLs must come before admin URLs
     path("admin/login/", admin_login, name="admin_login"),
     path("admin/2fa/", admin_2fa, name="admin_2fa"),
