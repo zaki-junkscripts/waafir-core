@@ -10,3 +10,4 @@ from .investor_dashboard import *
 from .dataroom import *
 from .error_views import *
 from .dataroom_admin_views import *
+from .health import health_check
