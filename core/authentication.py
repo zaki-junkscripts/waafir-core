@@ -21,6 +21,10 @@ class EmailAuthenticationBackend(ModelBackend):
             
             # Check if the password is correct
             if user.check_password(password):
+                # Check if user account is active
+                if not user.is_active:
+                    logger.warning(f"Authentication failed - user account is inactive: {username}")
+                    return None
                 return user
             else:
                 logger.warning(f"Authentication failed - incorrect password for email: {username}")

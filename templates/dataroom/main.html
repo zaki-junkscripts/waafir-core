@@ -283,6 +283,110 @@
     }
     initializeStorageProgressBars();
 
+    // Ensure showVersionHistory is available globally
+    // This function is also defined in version_history.html modal, but we ensure it's available early
+    if (typeof window.showVersionHistory === 'undefined') {
+        window.showVersionHistory = function(documentId) {
+            console.log('Loading version history for document:', documentId);
+            
+            // Set the document ID in global state for version uploads
+            window.state.currentDocumentId = documentId;
+            
+            // Reset and show loading state
+            $("#version-loading").removeClass("d-none");
+            $("#version-empty").addClass("d-none");
+            $("#version-list").addClass("d-none").html('');
+            
+            // Show the modal first
+            const modal = new bootstrap.Modal(document.getElementById('version-history-modal'));
+            modal.show();
+            
+            $.get(`/dataroom/document/${documentId}/versions/`)
+                .done(function(data) {
+                    console.log('Version history response:', data);
+                    
+                    // Always hide loading state first
+                    $("#version-loading").addClass("d-none");
+                    
+                    const $versionList = $("#version-list");
+                    
+                    if (!data.versions || data.versions.length === 0) { 
+                        console.log('No versions found');
+                        $("#version-empty").removeClass("d-none");
+                        $versionList.addClass("d-none");
+                        return;
+                    }
+                    
+                    console.log('Found versions:', data.versions.length);
+                    
+                    // Create version items HTML
+                    const versionsHTML = data.versions.map(version => {
+                        const uploadDate = new Date(version.upload_timestamp).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: '2-digit',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit'
+                        });
+                        
+                        return `
+                            <div class="d-flex align-items-center justify-content-between mb-3 version-item" style="border: 1px solid var(--text-light-975); border-radius: 12px; padding: 16px;">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="d-flex align-items-center justify-content-center" style="width: 60px; height: 60px; border-radius: 8px; background: var(--primary-25);">
+                                        <img src="/static/assets/images/new-icons/clock-circle-green.svg" alt="Version">
+                                    </div>
+                                    <div>
+                                        <div class="text-s font-weight-semibold text-secondary-950">Version ${version.version_number}</div>
+                                        <div class="text-xs font-weight-regular text-secondary-500">by ${version.uploaded_by_name || version.uploaded_by}</div>
+                                        <div class="text-xs font-weight-regular text-secondary-500">${uploadDate}</div>
+                                    </div>
+                                </div>
+                                <button class="btn btn-light d-flex align-items-center justify-content-center" 
+                                        style="width:36px;height:36px;border-radius:8px;background:var(--text-light-800); padding: 8px;" 
+                                        data-bs-toggle="tooltip" 
+                                        title="Download version"
+                                        onclick="downloadVersion('${version.id}', '${version.version_number}')">
+                                    <img src="/static/assets/images/new-icons/download.svg" alt="Download">
+                                </button>
+                            </div>
+                        `;
+                    }).join('');
+                    
+                    // Populate version list
+                    $versionList.html(versionsHTML);
+                    
+                    // Show the version list
+                    $versionList.removeClass("d-none");
+                    
+                    // Initialize tooltips
+                    setTimeout(() => {
+                        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+                            const tooltip = bootstrap.Tooltip.getInstance(el);
+                            if (tooltip) tooltip.dispose();
+                        });
+                        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
+                            new bootstrap.Tooltip(el);
+                        });
+                    }, 100);
+                })
+                .fail(function(xhr) {
+                    console.error("Failed to load version history:", xhr);
+                    $("#version-loading").addClass("d-none");
+                    $("#version-empty").removeClass("d-none").html('<p class="text-danger">Error loading version history</p>');
+                    const errorMessage = xhr.responseJSON?.error || "Failed to load version history";
+                    showNotification(errorMessage, "error");
+                });
+        };
+    }
+
+    // Download a specific version
+    if (typeof window.downloadVersion === 'undefined') {
+        window.downloadVersion = function(versionId, versionNumber) {
+            window.open(`/dataroom/document/version/${versionId}/download/`, '_blank');
+        };
+    }
+
     // Function to update storage information
     function updateStorageInfo() {
         $.get(`/dataroom/storage-info/`)

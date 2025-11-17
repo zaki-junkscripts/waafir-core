@@ -111,6 +111,8 @@
                             <td class="table-cell actions-cell text-end pe-4">
                                 {% if transaction.status == 'COMPLETED' %}
                                     <span class="text-muted">Transaction Completed</span>
+                                {% elif not can_modify_transactions %}
+                                    <span class="text-muted" title="You don't have permission to manage version requests">View Only</span>
                                 {% elif request.status == 'PENDING' %}
                                     <div class="btn-group" onclick="event.stopPropagation();">
                                         <button type="button" class="btn btn-light d-flex align-items-center justify-content-center" 
@@ -757,6 +759,7 @@ let versionRequestSearchTimeout;
 let currentVersionRequestPage = 1;
 let isLoadingVersionRequests = false;
 let versionRequestPaginationManager;
+let canModifyTransactions = {{ can_modify_transactions|lower }};
 
 document.addEventListener('DOMContentLoaded', function() {
     console.log('Version request section: DOMContentLoaded');
@@ -1074,10 +1077,15 @@ function renderVersionRequestsTable(data) {
         };
         
         // Get action buttons based on status
-        const getActionButtons = (request, isTransactionCompleted) => {
+        const getActionButtons = (request, isTransactionCompleted, canModifyTransactions) => {
             // If transaction is completed, show message instead of action buttons
             if (isTransactionCompleted) {
                 return '<span class="text-muted">Transaction Completed</span>';
+            }
+            
+            // If user cannot modify transactions (viewer role), show view only message
+            if (!canModifyTransactions) {
+                return '<span class="text-muted" title="You don\'t have permission to manage version requests">View Only</span>';
             }
             
             if (request.status === 'PENDING') {
@@ -1179,7 +1187,7 @@ function renderVersionRequestsTable(data) {
                     </div>
                 </td>
                 <td class="table-cell actions-cell text-end pe-4">
-                    ${getActionButtons(request, data.is_completed)}
+                    ${getActionButtons(request, data.is_completed, canModifyTransactions)}
                 </td>
             </tr>`;
     });

@@ -216,8 +216,6 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # AWS S3 Configuration for file uploads
-AWS_ACCESS_KEY_ID = env('AWS_ACCESS_KEY_ID')
-AWS_SECRET_ACCESS_KEY = env('AWS_SECRET_ACCESS_KEY')
 AWS_STORAGE_BUCKET_NAME = env('AWS_STORAGE_BUCKET_NAME')
 AWS_S3_REGION_NAME = env('AWS_S3_REGION_NAME', default='us-east-1')
 AWS_S3_FILE_OVERWRITE = False
@@ -258,8 +256,19 @@ AI_STRUCTURE_MAX_DOCUMENTS = env.int('AI_STRUCTURE_MAX_DOCUMENTS', default=200)
 # Region for SQS operations (defaults to the same region as S3 if not provided)
 AWS_SQS_REGION_NAME = env('AWS_SQS_REGION_NAME', default=AWS_S3_REGION_NAME)
 
-# Use S3 for file uploads but keep static files local
-DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+# AWS KMS Configuration for S3 Encryption
+AWS_CMK_KEY_ID = env('AWS_CMK_KEY_ID', default=None)
+AWS_S3_SERVER_SIDE_ENCRYPTION = env(
+    'AWS_S3_SERVER_SIDE_ENCRYPTION',
+    default='aws:kms' if AWS_CMK_KEY_ID else 'AES256'
+)
+AWS_S3_KMS_KEY_ID = AWS_CMK_KEY_ID
+
+# Use encrypted S3 storage when a CMK is available, otherwise default to standard S3 storage
+if AWS_CMK_KEY_ID:
+    DEFAULT_FILE_STORAGE = 'core.storage.EncryptedS3Storage'
+else:
+    DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field

@@ -1027,7 +1027,9 @@ def get_presigned_url(request):
         
         return JsonResponse({
             'uploadUrl': presigned_url,
-            'fileKey': object_key
+            'fileKey': object_key,
+            'sseAlgorithm': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+            'sseKmsKeyId': settings.AWS_CMK_KEY_ID
         })
     except Exception as e:
         logger.exception(f'Exception in get_presigned_url: {str(e)}')
