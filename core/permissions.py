@@ -79,9 +79,13 @@ def can_manage_transaction_documents(user, business_profile):
 
 def can_modify_transaction_attributes(user, business_profile):
     """Check if user can modify transaction attributes (Owners, Admins, and Editors can modify, but Viewers cannot)"""
-    return (is_business_owner(user, business_profile) or 
-            is_business_admin(user, business_profile) or
-            is_business_editor(user, business_profile))
+    is_owner = is_business_owner(user, business_profile)
+    is_admin = is_business_admin(user, business_profile)
+    is_editor = is_business_editor(user, business_profile)
+    
+    logger.debug(f"can_modify_transaction_attributes check for user {user.id}: owner={is_owner}, admin={is_admin}, editor={is_editor}")
+    
+    return (is_owner or is_admin or is_editor)
 
 def can_view_dataroom_documents(user, business_profile):
     """
@@ -197,17 +201,30 @@ class IsInvestor(BasePermission):
 
 class CanModifyTransactionAttributes(permissions.BasePermission):
     """
-    Custom permission to only allow owners and admins to modify transaction attributes.
-    Editors can only view and manage documents within transactions.
+    Custom permission to allow owners, admins, and editors to modify transaction attributes.
+    For CREATE operations, checks if user has the right role in their active business profile.
+    For UPDATE/DELETE operations, checks if user has the right role for that specific transaction.
     """
     def has_permission(self, request, view):
         # Allow read operations for authenticated users
         if request.method in permissions.SAFE_METHODS:
             return request.user.is_authenticated
         
-        # For write operations, defer to has_object_permission
+        # For CREATE operations, check if user has owner/admin/editor role in any business profile
+        # (The specific business profile check will happen in the view logic)
+        if request.method == 'POST':
+            return UserBusinessProfile.objects.filter(
+                user=request.user,
+                role__in=[
+                    UserBusinessProfile.UserRole.OWNER,
+                    UserBusinessProfile.UserRole.ADMIN,
+                    UserBusinessProfile.UserRole.EDITOR
+                ]
+            ).exists()
+        
+        # For other write operations (PUT, PATCH, DELETE), defer to has_object_permission
         return True
     
     def has_object_permission(self, request, view, obj):
-        # Check if user can modify transaction attributes
+        # Check if user can modify transaction attributes for this specific transaction
         return can_modify_transaction_attributes(request.user, obj.startup) 
