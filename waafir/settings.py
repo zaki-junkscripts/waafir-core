@@ -28,15 +28,45 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-h&c*4f!2qhv6g83yk#qwu=y3h#@^7yjo1*hs#_b@6#j5f4=y#%"
+SECRET_KEY = env('SECRET_KEY')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env.bool('DEBUG', default=False)
 
 # Get ALLOWED_HOSTS from environment variable
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+# Security Settings - HSTS and HTTPS Redirect
+# Only enable in production (when DEBUG=False)
+if not DEBUG:
+    # Force HTTPS redirect
+    SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)
+    
+    # HSTS (HTTP Strict Transport Security) settings
+    # 31536000 seconds = 1 year
+    SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=31536000)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=True)
+    SECURE_HSTS_PRELOAD = env.bool('SECURE_HSTS_PRELOAD', default=True)
+    
+    # If behind a proxy/load balancer (e.g., nginx, AWS ALB), set this to the header your proxy uses
+    # Common values: ('HTTP_X_FORWARDED_PROTO', 'https') or ('HTTP_X_FORWARDED_SSL', 'on')
+    # Set via env as comma-separated: SECURE_PROXY_SSL_HEADER="HTTP_X_FORWARDED_PROTO,https"
+    proxy_ssl_header = env('SECURE_PROXY_SSL_HEADER', default='')
+    if proxy_ssl_header:
+        parts = [part.strip() for part in proxy_ssl_header.split(',')]
+        if len(parts) == 2:
+            SECURE_PROXY_SSL_HEADER = tuple(parts)
+        else:
+            SECURE_PROXY_SSL_HEADER = None
+    else:
+        SECURE_PROXY_SSL_HEADER = None
+else:
+    # Disable in development
+    SECURE_SSL_REDIRECT = False
+    SECURE_HSTS_SECONDS = 0
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_HSTS_PRELOAD = False
+    SECURE_PROXY_SSL_HEADER = None
 
 # CSRF Settings
 CSRF_COOKIE_SECURE = True  # Only send cookie over HTTPS
