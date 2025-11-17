@@ -191,7 +191,7 @@
         {% include 'components/stats-card.html' with card_title="Total Active Transactions" card_value=active_transactions_count card_value_tooltip="Number of currently active transactions" update_date=current_date icon_name="wallet" %}
 
         <!-- Total Transaction Values Card -->
-        {% include 'components/stats-card.html' with card_title="Total Transaction Values" card_value=total_transaction_value card_value_tooltip="Primary currency total (USD preferred if available). Shows largest currency total." update_date=current_date icon_name="money-bag-fill" %}
+        {% include 'components/stats-card.html' with card_title="Total Transaction Values" card_value=total_transaction_value card_value_tooltip="Consolidated total of all transactions converted to your primary currency (the currency with the highest transaction value). All currencies are automatically converted using current exchange rates." update_date=current_date icon_name="money-bag-fill" %}
 
         <!-- Upcoming Closings Card -->
         {% include 'components/stats-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count card_value_tooltip="Number of transactions closing in the next 30 days" update_date=current_date icon_name="wallet-check" %}

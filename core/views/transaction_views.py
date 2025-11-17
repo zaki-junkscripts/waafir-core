@@ -22,12 +22,16 @@ from django.conf import settings
 from datetime import datetime, timedelta
 from audit.models import LogEntry
 from core.serializers.transaction_serializer import TransactionSerializer
-from core.permissions import can_manage_transaction_documents, IsStartupOwner
+from core.permissions import (
+    can_manage_transaction_documents, 
+    can_modify_transaction_attributes,
+    IsStartupOwner, 
+    CanModifyTransactionAttributes
+)
 from core.utils.document_utils import can_be_converted_to_pdf
 from core.utils.ip_utils import get_client_ip
 from core.utils.excel_watermark_utils import process_excel_with_watermark
 from core.utils.s3_utils import upload_dataroom_file_to_s3, generate_presigned_url
-from core.permissions import can_modify_transaction_attributes, can_manage_transaction_documents
 from ..utils.theme import get_theme_context
 
 from django.views.generic import (
@@ -207,27 +211,35 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         summary_data = get_transaction_analytics_summary(user, self.request)
         context.update(summary_data)
         
-        # Calculate total transaction value from all currencies and format it
+        # Get consolidated totals (all transactions converted to each major currency)
+        consolidated_totals = summary_data.get('consolidated_transaction_totals', {})
         transaction_values_by_currency = summary_data.get('transaction_values_by_currency', {})
         
-        # For now, we'll show a breakdown instead of a misleading total
-        # This avoids the issue of summing different currencies without conversion
-        if transaction_values_by_currency:
-            # Show the primary currency total (USD first, then others)
-            if 'USD' in transaction_values_by_currency:
-                primary_value = transaction_values_by_currency['USD']
+        # Use consolidated totals for display (shows total value with currency conversion)
+        if consolidated_totals:
+            # Show consolidated total in the currency with the highest original transaction value
+            # This is more intuitive than always showing USD when user has no USD transactions
+            if transaction_values_by_currency:
+                # Find the currency with the highest original transaction value
+                primary_currency = max(transaction_values_by_currency.items(), key=lambda x: x[1])[0]
+                primary_value = consolidated_totals.get(primary_currency, 0)
+            elif 'USD' in consolidated_totals:
+                # Fallback to USD if no original transactions (shouldn't happen)
+                primary_value = consolidated_totals['USD']
                 primary_currency = 'USD'
             else:
                 # Get the first available currency
-                primary_currency = list(transaction_values_by_currency.keys())[0]
-                primary_value = transaction_values_by_currency[primary_currency]
+                primary_currency = list(consolidated_totals.keys())[0]
+                primary_value = consolidated_totals[primary_currency]
             
             context['total_transaction_value'] = f"{format_large_number(primary_value)} {primary_currency}"
             context['has_multiple_currencies'] = len(transaction_values_by_currency) > 1
+            context['consolidated_totals'] = consolidated_totals
             context['transaction_values_by_currency'] = transaction_values_by_currency
         else:
             context['total_transaction_value'] = "0"
             context['has_multiple_currencies'] = False
+            context['consolidated_totals'] = {}
         
         # Get monthly analytics data for charts for the active business profile
         monthly_analytics = get_monthly_transaction_analytics(user, self.request, months=12)
@@ -347,7 +359,7 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
 
 class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     serializer_class = TransactionSerializer
-    permission_classes = [permissions.IsAuthenticated, IsStartupOwner]
+    permission_classes = [permissions.IsAuthenticated, CanModifyTransactionAttributes]
     template_name = 'transactions/form.html'
     list_template_name = 'transactions/list.html'
     login_url = 'login'
@@ -460,8 +472,34 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         return context
     
     def perform_create(self, serializer):
-        startup_id = self.request.data.get('startup')
-        startup = get_object_or_404(BusinessProfile, id=startup_id, owner=self.request.user)
+        from ..models import UserBusinessProfile
+        from rest_framework.exceptions import PermissionDenied
+        
+        # Get user's active business profile from session
+        active_profile_id = self.request.session.get('active_business_profile_id')
+        
+        if not active_profile_id:
+            raise PermissionDenied("No active business profile found. Please select a startup profile.")
+        
+        try:
+            active_business_profile = UserBusinessProfile.objects.select_related(
+                'business_profile'
+            ).get(
+                id=active_profile_id,
+                user=self.request.user
+            )
+            startup = active_business_profile.business_profile
+        except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+            raise PermissionDenied("Invalid business profile. Please select a valid startup profile.")
+        
+        # Verify user has owner, admin, or editor role for the active business profile
+        if active_business_profile.role not in [
+            UserBusinessProfile.UserRole.OWNER,
+            UserBusinessProfile.UserRole.ADMIN,
+            UserBusinessProfile.UserRole.EDITOR
+        ]:
+            raise PermissionDenied("You don't have permission to create transactions. Only owners, admins, and editors can create transactions.")
+        
         serializer.save(owner=self.request.user, startup=startup)
     
     def list(self, request, *args, **kwargs):
