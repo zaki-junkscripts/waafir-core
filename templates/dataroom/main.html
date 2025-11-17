@@ -71,11 +71,11 @@
                         <div class="progress" style="width: 100%; height: 12px; background-color: var(--primary-25); border-radius: 50px;">
                             {% with percentage=dataroom.storage_percentage %}
                                 {% if percentage < 70 %}
-                                <div class="progress-bar" role="progressbar" style="width: {{ percentage }}%; background-color: var(--primary-850); border-radius: 50px;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                <div class="progress-bar ai-progress-bar ai-progress-primary js-storage-progress" role="progressbar" data-progress="{{ percentage }}" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
                                 {% elif percentage < 90 %}
-                                <div class="progress-bar" role="progressbar" style="width: {{ percentage }}%; background-color: var(--warning-500); border-radius: 50px;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                <div class="progress-bar ai-progress-bar ai-progress-warning js-storage-progress" role="progressbar" data-progress="{{ percentage }}" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
                                 {% else %}
-                                <div class="progress-bar" role="progressbar" style="width: {{ percentage }}%; background-color: var(--error-500); border-radius: 50px;" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                                <div class="progress-bar ai-progress-bar ai-progress-danger js-storage-progress" role="progressbar" data-progress="{{ percentage }}" aria-valuenow="{{ percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
                                 {% endif %}
                             {% endwith %}
                         </div>
@@ -97,6 +97,14 @@
                     
                     <!-- Action buttons -->
                     <div class="d-flex gap-2">
+                        <button type="button"
+                                id="aiOrganizeButton"
+                                class="text-s form-button border-0 primary-form-button d-inline-flex align-items-center justify-content-center gap-2"
+                                title="Let AI suggest folder placements"
+                                style="height: 44px">
+                            <i class="bi bi-stars" style="font-size: 18px;"></i>
+                            <span style="color: var(--text-light-25);">AI Organise</span>
+                        </button>
                         {% if can_modify_documents %}
                         {% include 'components/form/primary-add-button.html' with label="New Folder" onclick="showCreateFolderModal()" icon_src="assets/images/new-icons/add-circle-dark.svg" title="Create a new folder" col_classes="" %}
                         {% include 'components/form/primary-action-button.html' with label="Upload Files" onclick="FileUploader.showUploadModal()" icon_src="assets/images/new-icons/add-circle.svg" title="Upload files or folders" %}
@@ -208,6 +216,7 @@
 {% include 'dataroom/modals/share_document.html' %}
 {% include 'dataroom/modals/bulk_archive_confirmation.html' %}
 {% include 'dataroom/modals/bulk_favorite_confirmation.html' %}
+{% include 'dataroom/modals/ai_organize.html' %}
 {% endblock %}
 
 {% block extra_js %}
@@ -237,6 +246,7 @@
 <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <script src="{% static 'assets/js/dataroom/archived-files.js' %}"></script>
 <script src="{% static 'assets/js/dataroom/uploader.js' %}?v={% now 'U' %}"></script>
+<script src="{% static 'assets/js/dataroom/ai-organize.js' %}?v={% now 'U' %}"></script>
 <script>
     // Initialize state with current user ID
     window.state = {
@@ -246,23 +256,39 @@
         currentDocumentName: null
     };
 
+    function applyStorageProgress(value) {
+        const clamped = Math.max(0, Math.min(Number(value) || 0, 100));
+        const $bars = $('.js-storage-progress');
+        $bars.each(function() {
+            this.dataset.progress = clamped;
+            this.style.width = clamped + '%';
+            this.setAttribute('aria-valuenow', clamped);
+        });
+        $bars.removeClass('ai-progress-primary ai-progress-warning ai-progress-danger');
+        if (clamped < 70) {
+            $bars.addClass('ai-progress-primary');
+        } else if (clamped < 90) {
+            $bars.addClass('ai-progress-warning');
+        } else {
+            $bars.addClass('ai-progress-danger');
+        }
+    }
+
+    function initializeStorageProgressBars() {
+        const firstBar = document.querySelector('.js-storage-progress');
+        if (!firstBar) {
+            return;
+        }
+        applyStorageProgress(firstBar.dataset.progress || firstBar.getAttribute('aria-valuenow') || 0);
+    }
+    initializeStorageProgressBars();
+
     // Function to update storage information
     function updateStorageInfo() {
         $.get(`/dataroom/storage-info/`)
             .done(function(data) {
                 $('.storage-usage-display').text(`${data.used_storage} / ${data.storage_limit}`);
-                const percentage = data.storage_percentage;
-                const progressBar = $('.progress-bar');
-                progressBar.css('width', `${percentage}%`);
-                progressBar.attr('aria-valuenow', percentage);
-
-                if (percentage < 70) {
-                    progressBar.addstyle('background-color: var(--primary-850);');
-                } else if (percentage < 90) {
-                    progressBar.addstyle('background-color: var(--warning-500);');
-                } else {
-                    progressBar.addstyle('background-color: var(--error-500);');
-                }
+                applyStorageProgress(data.storage_percentage);
             })
             .fail(function() {
                 console.error('Failed to update storage information');

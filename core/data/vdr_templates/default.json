@@ -1,0 +1,23 @@
+{
+  "Corporate": {
+    "Company Formation": [],
+    "Shareholder Agreements": [],
+    "Cap Table": []
+  },
+  "Financial Statements": {
+    "Audited Accounts": [],
+    "Management Accounts": [],
+    "Budgets & Forecasts": []
+  },
+  "Legal": {
+    "Commercial Contracts": [],
+    "Intellectual Property": [],
+    "Litigation": []
+  },
+  "Operational": {
+    "HR & People": [],
+    "Policies & Procedures": [],
+    "Product & Technology": []
+  }
+}
+

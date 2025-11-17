@@ -249,6 +249,12 @@ RAG_SOURCE_S3_BUCKET = env(
     default='waafir-rag-v2-source-c6dxfibg'
 )
 
+# AI dataroom organisation settings
+AI_TEMPLATE_S3_BUCKET = env('AI_TEMPLATE_S3_BUCKET', default=None)
+AI_TEMPLATE_S3_PREFIX = env('AI_TEMPLATE_S3_PREFIX', default='templates/dataroom')
+AI_STRUCTURE_CACHE_TTL = env.int('AI_STRUCTURE_CACHE_TTL', default=900)
+AI_STRUCTURE_MAX_DOCUMENTS = env.int('AI_STRUCTURE_MAX_DOCUMENTS', default=200)
+
 # Region for SQS operations (defaults to the same region as S3 if not provided)
 AWS_SQS_REGION_NAME = env('AWS_SQS_REGION_NAME', default=AWS_S3_REGION_NAME)
 

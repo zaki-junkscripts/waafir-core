@@ -1,0 +1,391 @@
+import copy
+import json
+import logging
+import re
+from typing import Any, Dict, Iterable, List, Tuple
+
+import requests
+from django.conf import settings
+from django.core.cache import cache
+from django.db.models import Prefetch
+
+from core.models import Document, DocumentArtifact
+from core.utils.document_text_extractor import (
+    DocumentTextExtractionError,
+    extract_text_from_version,
+)
+
+
+logger = logging.getLogger(__name__)
+
+SUMMARY_PREFETCH = Prefetch(
+    "latest_version__artifacts",
+    queryset=DocumentArtifact.objects.filter(
+        artifact_type=DocumentArtifact.ArtifactType.SUMMARY
+    ),
+)
+
+SUMMARY_CACHE_TTL = getattr(settings, "AI_SUMMARY_CACHE_TTL", 900)
+GENERIC_NAME_TOKENS = {"document", "file", "scan", "image", "untitled", "notes", "new", "doc"}
+
+
+def _summary_cache_key(version_id: str) -> str:
+    return f"ai-summary:{version_id}"
+
+
+def _extract_summary(document) -> str | None:
+    version = getattr(document, "latest_version", None)
+    if not version:
+        return None
+
+    cache_key = _summary_cache_key(str(version.id))
+    cached_summary = cache.get(cache_key)
+    if cached_summary:
+        return cached_summary
+
+    try:
+        artifacts = list(version.artifacts.all())
+    except Exception:
+        artifacts = []
+
+    for artifact in artifacts:
+        if (
+            artifact.artifact_type == DocumentArtifact.ArtifactType.SUMMARY
+            and artifact.text
+        ):
+            cache.set(cache_key, artifact.text, SUMMARY_CACHE_TTL)
+            return artifact.text
+
+    excerpt = _extract_version_excerpt(version)
+    if excerpt:
+        cache.set(cache_key, excerpt, SUMMARY_CACHE_TTL)
+    return excerpt
+
+
+def _extract_version_excerpt(version, limit: int = 1200) -> str | None:
+    if not version:
+        return None
+
+    try:
+        text = extract_text_from_version(version)
+    except DocumentTextExtractionError:
+        return None
+    except Exception as exc:
+        logger.warning("Unexpected error extracting text for %s: %s", version.id, exc)
+        return None
+
+    sanitized = " ".join(text.split())
+    if not sanitized:
+        return None
+    if len(sanitized) > limit:
+        return sanitized[:limit] + "..."
+    return sanitized
+
+
+def collect_documents(dataroom) -> List[Dict[str, Any]]:
+    """
+    Serialize the latest state of documents for the AI lambda.
+    """
+
+    max_docs = getattr(settings, "AI_STRUCTURE_MAX_DOCUMENTS", 200)
+    qs = (
+        Document.objects.filter(
+            dataroom=dataroom,
+            archived=False,
+            is_folder=False,
+        )
+        .select_related("latest_version")
+        .prefetch_related(SUMMARY_PREFETCH)
+        .order_by("-updated_at")
+    )
+
+    documents: List[Dict[str, Any]] = []
+    for doc in qs[:max_docs]:
+        latest_version = getattr(doc, "latest_version", None)
+        documents.append(
+            {
+                "id": str(doc.id),
+                "name": doc.document_name,
+                "path": doc.document_path,
+                "mime_type": doc.document_type or "",
+                "size_bytes": doc.size or 0,
+                "updated_at": doc.updated_at.isoformat() if doc.updated_at else None,
+                "latest_version_id": str(latest_version.id) if latest_version else None,
+                "s3_uri": latest_version.document_path if latest_version else None,
+                "summary": _extract_summary(doc),
+            }
+        )
+    return documents
+
+
+def build_payload(
+    *,
+    tenant_id: str,
+    dataroom_id: str,
+    stage: str,
+    funding_type: str,
+    template: Dict[str, Any],
+    documents: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    return {
+        "tenant_id": tenant_id,
+        "dataroom_id": dataroom_id,
+        "stage": stage,
+        "funding_type": funding_type,
+        "template": template,
+        "documents": documents,
+    }
+
+
+def invoke_structure_model(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Send the Stage 1 prompt to the existing RAG search API.
+    """
+
+    rag_url = getattr(settings, "RAG_SEARCH_API_URL", None)
+    if not rag_url:
+        logger.warning("RAG_SEARCH_API_URL is not configured; falling back to heuristic output.")
+        return heuristic_structure(payload["documents"], payload["template"])
+
+    prompt = _build_structure_prompt(payload)
+    params = {
+        "q": prompt,
+        "tenant_id": payload["tenant_id"],
+        "dataroom_id": f"dataroom-{payload['dataroom_id']}",
+    }
+
+    try:
+        response = requests.get(rag_url, params=params, timeout=30)
+        response.raise_for_status()
+        data = response.json()
+        content = data.get("response", data)
+        parsed = _parse_model_response(content)
+        if parsed:
+            parsed.setdefault("source", "rag")
+            if not parsed.get("rename_suggestions"):
+                parsed["rename_suggestions"] = _fallback_rename_suggestions(payload["documents"])
+            return parsed
+        logger.warning("Unable to parse AI response; using heuristic output.")
+    except requests.HTTPError as exc:
+        logger.error("RAG search HTTP error: %s -> %s", exc, getattr(exc.response, "text", ""))
+    except Exception as exc:
+        logger.exception("Unexpected error calling RAG search API: %s", exc)
+
+    return heuristic_structure(payload["documents"], payload["template"])
+
+
+def _build_structure_prompt(payload: Dict[str, Any]) -> str:
+    template_str = json.dumps(payload["template"], indent=2)
+    document_lines = []
+    for doc in payload["documents"]:
+        summary = (doc.get("summary") or "")[:500]
+        document_lines.append(
+            f"- document_id: {doc['id']}\n"
+            f"  name: {doc['name']}\n"
+            f"  path: {doc['path']}\n"
+            f"  mime_type: {doc['mime_type']}\n"
+            f"  size_bytes: {doc['size_bytes']}\n"
+            f"  updated_at: {doc.get('updated_at')}\n"
+            f"  summary_or_excerpt: {summary}"
+        )
+
+    instructions = """
+You are an AI assistant specialising in virtual data room organisation.
+Given the template hierarchy, company stage, funding type and the list of files, produce JSON with the following keys:
+{
+  "suggested_structure": {<template structure with file names inserted in arrays>},
+  "missing_sections": ["Template/Leaf/Path"],
+  "completeness_score": 0-100,
+  "document_mappings": [
+    {"document_id": "...", "document_name": "...", "suggested_path": "Section/Subsection"}
+  ],
+  "rename_suggestions": [
+    {"document_id": "...", "current_name": "...", "suggested_name": "...", "reason": "..."}
+  ]
+}
+Return JSON only.
+""".strip()
+
+    prompt = f"""
+{instructions}
+
+Company Stage: {payload['stage']}
+Funding Type: {payload['funding_type']}
+
+Template:
+{template_str}
+
+Documents:
+{chr(10).join(document_lines)}
+""".strip()
+    return prompt
+
+
+def _parse_model_response(content) -> Dict[str, Any] | None:
+    if isinstance(content, dict):
+        return content
+
+    if not isinstance(content, str):
+        return None
+
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", content, re.DOTALL)
+        if match:
+            try:
+                return json.loads(match.group(0))
+            except json.JSONDecodeError:
+                return None
+    return None
+
+
+# --- Heuristic fallback ---------------------------------------------------- #
+
+TOKEN_PATTERN = re.compile(r"[A-Za-z0-9]+")
+
+
+def heuristic_structure(documents, template):
+    structure = copy.deepcopy(template)
+    leaf_paths = list(_walk_leaf_paths(structure))
+    if not leaf_paths:
+        structure = {"Uncategorized": []}
+        leaf_paths = [(["Uncategorized"], structure["Uncategorized"])]
+
+    assignments = []
+    for document in documents:
+        tokens = _tokenize(document["name"])
+        matched_path = _match_path(tokens, leaf_paths)
+        _insert_into_structure(structure, matched_path, document["name"])
+        assignments.append(
+            {
+                "document_id": document["id"],
+                "document_name": document["name"],
+                "suggested_path": "/".join(matched_path),
+            }
+        )
+
+    missing_sections = [
+        "/".join(path) for path, node in _walk_leaf_paths(structure) if len(node) == 0
+    ]
+
+    total_leafs = len(list(_walk_leaf_paths(structure)))
+    filled_leafs = len(
+        [1 for _, node in _walk_leaf_paths(structure) if len(node) > 0]
+    )
+    completeness = int((filled_leafs / total_leafs) * 100) if total_leafs else 0
+
+    return {
+        "suggested_structure": structure,
+        "missing_sections": missing_sections,
+        "completeness_score": completeness,
+        "document_mappings": assignments,
+        "source": "heuristic",
+        "rename_suggestions": _fallback_rename_suggestions(documents),
+    }
+
+
+def _walk_leaf_paths(
+    structure: Dict[str, Any], prefix: Iterable[str] | None = None
+) -> Iterable[Tuple[List[str], List[str]]]:
+    prefix = list(prefix or [])
+    for key, value in structure.items():
+        current_path = prefix + [key]
+        if isinstance(value, dict):
+            yield from _walk_leaf_paths(value, current_path)
+        elif isinstance(value, list):
+            yield current_path, value
+
+
+def _tokenize(name: str) -> List[str]:
+    return [token.lower() for token in TOKEN_PATTERN.findall(name or "")]
+
+
+def _match_path(tokens: List[str], leaf_paths: List[Tuple[List[str], List[str]]]) -> List[str]:
+    if not tokens or not leaf_paths:
+        return leaf_paths[0][0]
+
+    best_score = -1
+    best_path = leaf_paths[0][0]
+    for path, _node in leaf_paths:
+        haystack = "/".join(path).lower()
+        score = sum(1 for token in tokens if token in haystack)
+        if score > best_score:
+            best_score = score
+            best_path = path
+    return best_path
+
+
+def _insert_into_structure(structure: Dict[str, Any], path: List[str], name: str):
+    node: Any = structure
+    for idx, part in enumerate(path):
+        if isinstance(node, dict):
+            if part not in node:
+                node[part] = [] if idx == len(path) - 1 else {}
+            node = node[part]
+        else:
+            # path references array branch; append directly
+            break
+
+    if isinstance(node, list):
+        node.append(name)
+
+
+def _fallback_rename_suggestions(documents: List[Dict[str, Any]], limit: int = 5) -> List[Dict[str, str]]:
+    priority: List[Dict[str, str]] = []
+    secondary: List[Dict[str, str]] = []
+
+    for doc in documents:
+        name = (doc.get("name") or "").strip()
+        summary = (doc.get("summary") or "").strip()
+        if not name or not summary:
+            continue
+
+        suggested = _derive_name_from_summary(summary, default=name)
+        if not suggested or suggested.lower() == name.lower():
+            continue
+
+        entry = {
+            "document_id": doc.get("id"),
+            "current_name": name,
+            "suggested_name": suggested,
+            "reason": "Suggested title derived from document content.",
+        }
+
+        if _looks_ambiguous(name):
+            priority.append(entry)
+        else:
+            secondary.append(entry)
+
+        if len(priority) >= limit:
+            break
+
+    combined = priority + secondary
+    return combined[:limit]
+
+
+def _derive_name_from_summary(summary: str, default: str, max_words: int = 8) -> str:
+    clean = re.sub(r"[^A-Za-z0-9\s\-&]", "", summary).strip()
+    if not clean:
+        return default
+    words = clean.split()
+    candidate = " ".join(words[:max_words]).title()
+    if not candidate:
+        return default
+    if len(candidate) > 60:
+        candidate = candidate[:57] + "..."
+    return candidate
+
+
+def _looks_ambiguous(name: str) -> bool:
+    base = name.rsplit(".", 1)[0].lower()
+    if len(base) <= 8:
+        return True
+    if any(token in base for token in GENERIC_NAME_TOKENS):
+        return True
+    if "_" in base or base.startswith("new "):
+        return True
+    if re.fullmatch(r"(doc|file)\d+", base.replace(" ", "")):
+        return True
+    return False
+

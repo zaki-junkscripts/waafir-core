@@ -11,7 +11,8 @@
     { value: 'ar', label: 'Arabic' },
     { value: 'pt', label: 'Portuguese' },
     { value: 'zh', label: 'Chinese (Simplified)' },
-    { value: 'ja', label: 'Japanese' }
+    { value: 'ja', label: 'Japanese' },
+    { value: 'uz', label: 'Uzbek' }
   ];
 
   var modalInstance = null;

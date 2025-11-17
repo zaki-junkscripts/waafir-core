@@ -468,6 +468,8 @@ urlpatterns = [
         path('media/watermarked/<str:filename>', views.serve_pdf, name='serve_pdf'),
         path('bulk-archive/', views.dataroom.bulk_archive, name='bulk_archive'),
         path('bulk-toggle-favorite/', views.dataroom.bulk_toggle_favorite, name='bulk_toggle_favorite'),
+        path('ai/suggest-structure/', views.suggest_dataroom_structure, name='ai_suggest_structure'),
+        path('ai/export/', views.export_structure_report, name='ai_export_structure'),
     ])),
     
     # Transaction URLs (HTML pages)
