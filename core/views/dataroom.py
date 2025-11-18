@@ -3791,7 +3791,7 @@ def process_document_for_watermarking(document, document_version, request, cache
                 url_success, presigned_url = get_watermarked_pdf_presigned_url(
                     document.id,
                     request.user.id,
-                    expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
+                    expiration=3600
                 )
                 
                 if url_success:
@@ -3953,10 +3953,8 @@ def process_document_for_watermarking(document, document_version, request, cache
                 token_cache_key = f'view_token_{document.id}_{request.user.id}'    
                 cache_key = f'watermarked_pdf_{document.id}_{request.user.id}'
                 
-                cache_token_timeout = getattr(settings, 'CACHE_TOKEN_TIMEOUT', 300)  # 5 minutes
-                cache_content_timeout = getattr(settings, 'CACHE_WATERMARKED_CONTENT_TIMEOUT', 600)  # 10 minutes
-                cache.set(token_cache_key, token, timeout=cache_token_timeout)
-                cache.set(cache_key, watermarked_content, timeout=cache_content_timeout)
+                cache.set(token_cache_key, token, timeout=300)
+                cache.set(cache_key, watermarked_content, timeout=600)
                 
                 watermarked_url = f'/dataroom/document/{document.id}/view/?token={token}'
             else:
@@ -3974,7 +3972,7 @@ def process_document_for_watermarking(document, document_version, request, cache
                 url_success, presigned_url = get_watermarked_pdf_presigned_url(
                     document.id,
                     request.user.id,
-                    expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
+                    expiration=3600  # 1 hour
                 )
                 
                 if not url_success:

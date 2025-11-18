@@ -414,21 +414,18 @@ def check_watermarked_pdf_exists_in_s3(document_id, user_id):
         return False, None
 
 
-def get_watermarked_pdf_presigned_url(document_id, user_id, expiration=None):
+def get_watermarked_pdf_presigned_url(document_id, user_id, expiration=3600):
     """
     Generate presigned URL for watermarked PDF from S3 temp bucket.
     
     Args:
         document_id: UUID of the document
         user_id: ID of the user
-        expiration: URL expiration time in seconds (defaults to S3_PRESIGNED_URL_EXPIRATION from settings)
+        expiration: URL expiration time in seconds (default 1 hour)
         
     Returns:
         tuple: (bool, str) - (Success status, Presigned URL or error message)
     """
-    if expiration is None:
-        expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
-    
     try:
         s3_client = get_s3_client()
         object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
@@ -478,7 +475,7 @@ def get_watermarked_pdf_content_from_s3(document_id, user_id):
             logger.warning(f"Watermarked PDF from S3 is empty for document {document_id}")
             return False, "PDF content is empty"
         
-        logger.info(f"Successfully downloaded watermarked PDF from S3: {object_key} ({len(pdf_content)} bytes)")
+        logger.debug(f"Successfully downloaded watermarked PDF from S3: {object_key} ({len(pdf_content)} bytes)")
         return True, pdf_content
         
     except ClientError as e:
