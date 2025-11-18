@@ -318,4 +318,161 @@ def get_presigned_document_url(url):
         
     except Exception as e:
         logger.error(f"Error generating pre-signed document URL: {str(e)}")
-        return url  # Return original URL on error 
+        return url  # Return original URL on error
+
+
+def upload_watermarked_pdf_to_s3(pdf_content, document_id, user_id):
+    """
+    Upload watermarked PDF to temporary S3 bucket.
+    
+    Args:
+        pdf_content: Binary content of the watermarked PDF
+        document_id: UUID of the document
+        user_id: ID of the user
+        
+    Returns:
+        tuple: (bool, str) - (Success status, S3 object key or error message)
+    """
+    try:
+        s3_client = get_s3_client()
+        object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
+        
+        # Upload to temp bucket
+        extra_args = {
+            'ContentType': 'application/pdf',
+            'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+        }
+        
+        # Only add KMS key ID if it's configured
+        if hasattr(settings, 'AWS_CMK_KEY_ID') and settings.AWS_CMK_KEY_ID:
+            extra_args['SSEKMSKeyId'] = settings.AWS_CMK_KEY_ID
+        
+        s3_client.put_object(
+            Bucket=settings.AWS_TEMP_STORAGE_BUCKET_NAME,
+            Key=object_key,
+            Body=pdf_content,
+            **extra_args
+        )
+        
+        logger.info(f"Successfully uploaded watermarked PDF to S3: {object_key}")
+        return True, object_key
+        
+    except ClientError as e:
+        logger.error(f"Error uploading watermarked PDF to S3: {str(e)}")
+        return False, str(e)
+    except Exception as e:
+        logger.error(f"Unexpected error uploading watermarked PDF to S3: {str(e)}")
+        return False, str(e)
+
+
+def check_watermarked_pdf_exists_in_s3(document_id, user_id):
+    """
+    Check if watermarked PDF exists in S3 temp bucket.
+    
+    Args:
+        document_id: UUID of the document
+        user_id: ID of the user
+        
+    Returns:
+        tuple: (bool, str) - (Exists status, S3 object key or None)
+    """
+    try:
+        s3_client = get_s3_client()
+        object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
+        
+        s3_client.head_object(
+            Bucket=settings.AWS_TEMP_STORAGE_BUCKET_NAME,
+            Key=object_key
+        )
+        
+        logger.debug(f"Watermarked PDF exists in S3: {object_key}")
+        return True, object_key
+        
+    except ClientError as e:
+        error_code = e.response.get('Error', {}).get('Code', '')
+        if error_code == '404':
+            logger.debug(f"Watermarked PDF not found in S3: {object_key}")
+            return False, None
+        else:
+            logger.error(f"Error checking watermarked PDF in S3: {str(e)}")
+            return False, None
+    except Exception as e:
+        logger.error(f"Unexpected error checking watermarked PDF in S3: {str(e)}")
+        return False, None
+
+
+def get_watermarked_pdf_presigned_url(document_id, user_id, expiration=3600):
+    """
+    Generate presigned URL for watermarked PDF from S3 temp bucket.
+    
+    Args:
+        document_id: UUID of the document
+        user_id: ID of the user
+        expiration: URL expiration time in seconds (default 1 hour)
+        
+    Returns:
+        tuple: (bool, str) - (Success status, Presigned URL or error message)
+    """
+    try:
+        s3_client = get_s3_client()
+        object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
+        
+        url = s3_client.generate_presigned_url(
+            'get_object',
+            Params={
+                'Bucket': settings.AWS_TEMP_STORAGE_BUCKET_NAME,
+                'Key': object_key,
+                'ResponseContentType': 'application/pdf',
+                'ResponseContentDisposition': 'inline'
+            },
+            ExpiresIn=expiration
+        )
+        
+        logger.debug(f"Generated presigned URL for watermarked PDF: {object_key}")
+        return True, url
+        
+    except Exception as e:
+        logger.error(f"Error generating presigned URL for watermarked PDF: {str(e)}")
+        return False, str(e)
+
+
+def get_watermarked_pdf_content_from_s3(document_id, user_id):
+    """
+    Download watermarked PDF content from S3 temp bucket.
+    
+    Args:
+        document_id: UUID of the document
+        user_id: ID of the user
+        
+    Returns:
+        tuple: (bool, bytes or str) - (Success status, PDF content or error message)
+    """
+    try:
+        s3_client = get_s3_client()
+        object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
+        
+        response = s3_client.get_object(
+            Bucket=settings.AWS_TEMP_STORAGE_BUCKET_NAME,
+            Key=object_key
+        )
+        
+        pdf_content = response['Body'].read()
+        
+        if len(pdf_content) == 0:
+            logger.warning(f"Watermarked PDF from S3 is empty for document {document_id}")
+            return False, "PDF content is empty"
+        
+        logger.debug(f"Successfully downloaded watermarked PDF from S3: {object_key} ({len(pdf_content)} bytes)")
+        return True, pdf_content
+        
+    except ClientError as e:
+        error_code = e.response.get('Error', {}).get('Code', '')
+        if error_code == 'NoSuchKey':
+            logger.debug(f"Watermarked PDF not found in S3: {object_key}")
+            return False, "PDF not found in S3"
+        else:
+            logger.error(f"Error downloading watermarked PDF from S3: {str(e)}")
+            return False, str(e)
+    except Exception as e:
+        logger.error(f"Unexpected error downloading watermarked PDF from S3: {str(e)}")
+        return False, str(e) 

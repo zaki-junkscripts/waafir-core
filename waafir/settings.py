@@ -282,6 +282,9 @@ AWS_S3_SIGNATURE_VERSION = 's3v4'
 # AWS S3 Configuration for parquet storage (analytics data)
 AWS_PARQUET_STORAGE_BUCKET_NAME = env('AWS_PARQUET_STORAGE_BUCKET_NAME')
 
+# AWS S3 Configuration for temporary storage (watermarked PDFs)
+AWS_TEMP_STORAGE_BUCKET_NAME = env('AWS_TEMP_STORAGE_BUCKET_NAME', default='dev-waafir-temp-bucket')
+
 # AWS KMS Configuration for S3 Encryption
 AWS_CMK_KEY_ID = env('AWS_CMK_KEY_ID', default=None)
 # Use KMS encryption only if key ID is provided, otherwise use default S3 encryption
