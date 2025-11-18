@@ -89,6 +89,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "core.middleware.basic_auth_middleware.BasicAuthMiddleware",  # Basic auth for non-production
     "django.contrib.sessions.middleware.SessionMiddleware",
     "core.middleware.health_check_middleware.HealthCheckMiddleware",  # Must be before CommonMiddleware
     "django.middleware.common.CommonMiddleware",
