@@ -42,13 +42,26 @@ def _user_can_access_document(user, document: Document) -> bool:
 
 
 def _get_translate_client():
+    """Create a Translate client configured from Django settings.
+    
+    Uses boto3's default credential chain (IAM roles, environment variables, etc.)
+    Only passes explicit credentials if they're configured in settings.
+    """
     region = getattr(settings, "AWS_TRANSLATE_REGION_NAME", settings.AWS_S3_REGION_NAME)
-    return boto3.client(
-        "translate",
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=region,
-    )
+    client_kwargs = {
+        'service_name': 'translate',
+        'region_name': region,
+    }
+    
+    
+    aws_access_key_id = getattr(settings, 'AWS_ACCESS_KEY_ID', None)
+    aws_secret_access_key = getattr(settings, 'AWS_SECRET_ACCESS_KEY', None)
+    
+    if aws_access_key_id and aws_secret_access_key:
+        client_kwargs['aws_access_key_id'] = aws_access_key_id
+        client_kwargs['aws_secret_access_key'] = aws_secret_access_key
+    
+    return boto3.client(**client_kwargs)
 
 
 def _chunk_text(text: str, chunk_size: int = 4500):

@@ -41,8 +41,12 @@ ENV = env('ENV', default='production').lower()
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
+# Determine if we're in a secure environment (production/staging with HTTPS)
+# In development, allow cookies over HTTP
+IS_SECURE_ENV = ENV in ['production', 'staging'] and not DEBUG
+
 # CSRF Settings
-CSRF_COOKIE_SECURE = True  # Only send cookie over HTTPS
+CSRF_COOKIE_SECURE = IS_SECURE_ENV  # Only send cookie over HTTPS in production/staging
 CSRF_COOKIE_HTTPONLY = False  # Allow JavaScript to access the cookie
 CSRF_COOKIE_SAMESITE = 'Lax'  # Prevents CSRF in modern browsers
 CSRF_COOKIE_AGE = 6 * 60 * 60  # 6 hours in seconds, matching session age
@@ -51,7 +55,7 @@ CSRF_FAILURE_VIEW = 'django.views.csrf.csrf_failure'
 
 # Session Settings
 SESSION_COOKIE_AGE = 6 * 60 * 60  # 6 hours in seconds
-SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = IS_SECURE_ENV  # Only send cookie over HTTPS in production/staging
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
@@ -61,6 +65,20 @@ MESSAGE_STORAGE = 'django.contrib.messages.storage.session.SessionStorage'
 
 # Two-Factor Authentication Settings
 TWO_FACTOR_TIMEOUT = 10 * 60  # 10 minutes in seconds
+
+# Request logging / diagnostics
+REQUEST_LOGGING_ENABLED = env.bool("REQUEST_LOGGING_ENABLED", default=False)
+REQUEST_LOGGING_MAX_BODY_CHARS = env.int("REQUEST_LOGGING_MAX_BODY_CHARS", default=2000)
+REQUEST_LOGGING_MAX_RESPONSE_CHARS = env.int("REQUEST_LOGGING_MAX_RESPONSE_CHARS", default=1000)
+REQUEST_LOGGING_EXCLUDE_PREFIXES = env.list(
+    "REQUEST_LOGGING_EXCLUDE_PREFIXES",
+    default=["/static/", "/media/", "/internal/logs/"],
+)
+REQUEST_LOGGING_HEADER_WHITELIST = env.list(
+    "REQUEST_LOGGING_HEADER_WHITELIST",
+    default=["User-Agent", "Referer", "Content-Type", "X-Request-ID"],
+)
+REQUEST_LOG_ACCESS_TOKEN = env("REQUEST_LOG_ACCESS_TOKEN", default=None)
 
 # Rate Limiting Settings
 LOGIN_MAX_ATTEMPTS = 5  # Maximum number of login attempts
@@ -91,12 +109,14 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "core.middleware.webhook_bypass.WebhookBypassMiddleware",  # Process webhooks early, bypass all other middleware
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "core.middleware.request_logging.RequestLoggingMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.oauth_exception_middleware.OAuthExceptionMiddleware",
     "core.middleware.TwoFactorMiddleware",

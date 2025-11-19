@@ -90,15 +90,19 @@ def generate_presigned_upload_url(object_key, content_type, expiration=3600):
     """
     try:
         s3_client = get_s3_client()
+        params = {
+            'Bucket': settings.AWS_STORAGE_BUCKET_NAME,
+            'Key': object_key,
+            'ContentType': content_type,
+            'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+        }
+        # Only include SSEKMSKeyId if KMS key is configured
+        if settings.AWS_CMK_KEY_ID:
+            params['SSEKMSKeyId'] = settings.AWS_CMK_KEY_ID
+        
         url = s3_client.generate_presigned_url(
             'put_object',
-            Params={
-                'Bucket': settings.AWS_STORAGE_BUCKET_NAME,
-                'Key': object_key,
-                'ContentType': content_type,
-                'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
-                'SSEKMSKeyId': settings.AWS_CMK_KEY_ID
-            },
+            Params=params,
             ExpiresIn=expiration
         )
         
@@ -141,16 +145,20 @@ def upload_file_to_s3(file, profile_type, business_profile_id, document_type):
         folder_path = f"{profile_type}-{business_profile_id}/onboarding"
         s3_path = f"{folder_path}/{unique_filename}"
         
-        # Upload file with KMS encryption
+        # Upload file with encryption
+        extra_args = {
+            'ContentType': file.content_type,
+            'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+        }
+        # Only include SSEKMSKeyId if KMS key is configured
+        if settings.AWS_CMK_KEY_ID:
+            extra_args['SSEKMSKeyId'] = settings.AWS_CMK_KEY_ID
+        
         s3_client.upload_fileobj(
             file,
             settings.AWS_STORAGE_BUCKET_NAME,
             s3_path,
-            ExtraArgs={
-                'ContentType': file.content_type,
-                'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
-                'SSEKMSKeyId': settings.AWS_CMK_KEY_ID
-            }
+            ExtraArgs=extra_args
         )
         
         # Generate URL
@@ -198,16 +206,20 @@ def upload_dataroom_file_to_s3(file, profile_type, business_profile_id, dataroom
         else:
             s3_path = f"{base_path}/{unique_filename}"
         
-        # Upload file with KMS encryption
+        # Upload file with encryption
+        extra_args = {
+            'ContentType': file.content_type,
+            'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+        }
+        # Only include SSEKMSKeyId if KMS key is configured
+        if settings.AWS_CMK_KEY_ID:
+            extra_args['SSEKMSKeyId'] = settings.AWS_CMK_KEY_ID
+        
         s3_client.upload_fileobj(
             file,
             settings.AWS_STORAGE_BUCKET_NAME,
             s3_path,
-            ExtraArgs={
-                'ContentType': file.content_type,
-                'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
-                'SSEKMSKeyId': settings.AWS_CMK_KEY_ID
-            }
+            ExtraArgs=extra_args
         )
         
         # Generate URL

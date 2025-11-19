@@ -9,13 +9,26 @@ logger = logging.getLogger(__name__)
 
 
 def get_sqs_client():
-    """Create an SQS client configured from Django settings."""
-    return boto3.client(
-        'sqs',
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=getattr(settings, 'AWS_SQS_REGION_NAME', getattr(settings, 'AWS_S3_REGION_NAME', 'us-east-1')),
-    )
+    """Create an SQS client configured from Django settings.
+    
+    Uses boto3's default credential chain (IAM roles, environment variables, etc.)
+    Only passes explicit credentials if they're configured in settings.
+    """
+    client_kwargs = {
+        'service_name': 'sqs',
+        'region_name': getattr(settings, 'AWS_SQS_REGION_NAME', getattr(settings, 'AWS_S3_REGION_NAME', 'us-east-1')),
+    }
+    
+    # Only include explicit credentials if they're configured
+    # On EC2, boto3 will automatically use IAM role credentials if these are not provided
+    aws_access_key_id = getattr(settings, 'AWS_ACCESS_KEY_ID', None)
+    aws_secret_access_key = getattr(settings, 'AWS_SECRET_ACCESS_KEY', None)
+    
+    if aws_access_key_id and aws_secret_access_key:
+        client_kwargs['aws_access_key_id'] = aws_access_key_id
+        client_kwargs['aws_secret_access_key'] = aws_secret_access_key
+    
+    return boto3.client(**client_kwargs)
 
 
 def send_portal_event(event_payload: dict) -> bool:

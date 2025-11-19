@@ -11,7 +11,7 @@ from .views import (
     oauth_handlers
 )
 from . import views
-from .views import search_api, ai_artifacts
+from .views import search_api, ai_artifacts, request_log_views
 from .views.home import (
     root_redirect_view, dashboard_view, business_dashboard_view, 
     actual_dashboard_view, set_active_profile,
@@ -571,6 +571,9 @@ urlpatterns = [
     # Webhook endpoints (support both with and without trailing slash to avoid redirects on POST)
     path('api/stripe/webhook/', stripe_webhook, name='stripe_webhook'),
     path('api/stripe/webhook', stripe_webhook, name='stripe_webhook_no_slash'),
+
+    # Observability & diagnostics
+    path('internal/logs/', request_log_views.RequestLogFeedView.as_view(), name='request-log-feed'),
 
     # Transaction management routes
     path('transactions/', TransactionDashboardView.as_view(), name='transaction-dashboard'),

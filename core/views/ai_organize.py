@@ -104,7 +104,7 @@ def suggest_dataroom_structure(request):
             documents=documents,
         )
 
-        ai_result = invoke_structure_model(payload)
+        ai_result = invoke_structure_model(payload, correlation_id=getattr(request, "correlation_id", None))
 
         cache.set(
             shared_cache_key,

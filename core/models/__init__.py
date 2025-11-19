@@ -24,6 +24,7 @@ from .transaction.transaction_document import TransactionDocument
 from .transaction.transaction_access import TransactionAccess
 from .transaction.transaction_investor_document_permission import TransactionInvestorDocumentPermission
 from auditlog.registry import auditlog
+from .request_log import RequestLog
 
 # Register models for audit logging
 auditlog.register(CustomUser)
@@ -77,4 +78,5 @@ __all__ = [
     'TransactionDocument',
     # 'TransactionAccess',
     # 'TransactionInvestorDocumentPermission',
+    'RequestLog',
 ]

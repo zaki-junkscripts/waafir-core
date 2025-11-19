@@ -2,6 +2,7 @@ import copy
 import json
 import logging
 import re
+import time
 from typing import Any, Dict, Iterable, List, Tuple
 
 import requests
@@ -9,7 +10,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.db.models import Prefetch
 
-from core.models import Document, DocumentArtifact
+from core.models import Document, DocumentArtifact, RequestLog
 from core.utils.document_text_extractor import (
     DocumentTextExtractionError,
     extract_text_from_version,
@@ -27,6 +28,85 @@ SUMMARY_PREFETCH = Prefetch(
 
 SUMMARY_CACHE_TTL = getattr(settings, "AI_SUMMARY_CACHE_TTL", 900)
 GENERIC_NAME_TOKENS = {"document", "file", "scan", "image", "untitled", "notes", "new", "doc"}
+SENSITIVE_FRAGMENTS = ("token", "secret", "key", "authorization", "password")
+
+
+def _truncate_for_log(value: str, limit: int) -> str:
+    if not value:
+        return ""
+    if len(value) <= limit:
+        return value
+    return f"{value[:limit]}...(+{len(value) - limit} chars)"
+
+
+def _safe_json_dump(payload: Dict[str, Any]) -> str:
+    try:
+        return json.dumps(payload)
+    except TypeError:
+        return str(payload)
+
+
+def _redact_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    def _redact(value):
+        if isinstance(value, dict):
+            return {k: _redact(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [_redact(item) for item in value]
+        if isinstance(value, str):
+            lowered = value.lower()
+            if any(fragment in lowered for fragment in SENSITIVE_FRAGMENTS):
+                return "[redacted]"
+        return value
+
+    return {key: ("[redacted]" if any(fragment in key.lower() for fragment in SENSITIVE_FRAGMENTS) else _redact(value))
+            for key, value in payload.items()}
+
+
+def _log_rag_call(
+    *,
+    url: str,
+    method: str,
+    params: Dict[str, Any],
+    response,
+    duration_ms: float | None,
+    error: str | None,
+    correlation_id,
+):
+    if not getattr(settings, "REQUEST_LOGGING_ENABLED", False):
+        return
+
+    payload_limit = getattr(settings, "REQUEST_LOGGING_MAX_BODY_CHARS", 2000)
+    response_limit = getattr(settings, "REQUEST_LOGGING_MAX_RESPONSE_CHARS", 1000)
+
+    redacted = _redact_payload(params)
+    payload_preview = _truncate_for_log(_safe_json_dump(redacted), payload_limit)
+    response_text = ""
+    status_code = None
+    if response is not None:
+        status_code = getattr(response, "status_code", None)
+        try:
+            response_text = response.text or ""
+        except Exception:
+            response_text = ""
+
+    response_preview = _truncate_for_log(response_text, response_limit)
+
+    try:
+        RequestLog.objects.create(
+            direction=RequestLog.Direction.RAG_OUTBOUND,
+            method=method,
+            path=url,
+            status_code=status_code,
+            duration_ms=round(duration_ms, 2) if duration_ms is not None else None,
+            rag_url=url,
+            rag_payload_preview=payload_preview,
+            rag_response_preview=response_preview,
+            rag_status_code=status_code,
+            correlation_id=correlation_id,
+            error_message=error or "",
+        )
+    except Exception:
+        logger.exception("Failed to persist RAG outbound log entry")
 
 
 def _summary_cache_key(version_id: str) -> str:
@@ -137,7 +217,7 @@ def build_payload(
     }
 
 
-def invoke_structure_model(payload: Dict[str, Any]) -> Dict[str, Any]:
+def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> Dict[str, Any]:
     """
     Send the Stage 1 prompt to the existing RAG search API.
     """
@@ -154,6 +234,9 @@ def invoke_structure_model(payload: Dict[str, Any]) -> Dict[str, Any]:
         "dataroom_id": f"dataroom-{payload['dataroom_id']}",
     }
 
+    response = None
+    error_message = ""
+    start = time.perf_counter()
     try:
         response = requests.get(rag_url, params=params, timeout=30)
         response.raise_for_status()
@@ -167,9 +250,23 @@ def invoke_structure_model(payload: Dict[str, Any]) -> Dict[str, Any]:
             return parsed
         logger.warning("Unable to parse AI response; using heuristic output.")
     except requests.HTTPError as exc:
+        error_message = f"HTTPError: {exc}"
         logger.error("RAG search HTTP error: %s -> %s", exc, getattr(exc.response, "text", ""))
     except Exception as exc:
+        error_message = str(exc)
         logger.exception("Unexpected error calling RAG search API: %s", exc)
+    finally:
+        duration_ms = (time.perf_counter() - start) * 1000 if rag_url else None
+        if rag_url:
+            _log_rag_call(
+                url=rag_url,
+                method="GET",
+                params=params,
+                response=response,
+                duration_ms=duration_ms,
+                error=error_message,
+                correlation_id=correlation_id,
+            )
 
     return heuristic_structure(payload["documents"], payload["template"])
 
