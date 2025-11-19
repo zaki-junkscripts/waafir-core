@@ -4,8 +4,7 @@ from .admin_filters import ActionFilter, ResourceTypeFilter, DateRangeFilter
 from .models import LogEntryMaskedEmail
 import sys
 import json
-from django.utils.html import format_html
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html, escape
 
 # Register the LogEntryMaskedEmail model
 admin.site.register(LogEntryMaskedEmail)
@@ -50,38 +49,49 @@ DefaultLogEntryAdmin.get_action_display = get_action_display
 
 def get_actor_with_email(self, obj):
     """
-    Display actor name with masked email in brackets
+    Display actor name with masked email in brackets.
+    All user-controlled content is properly escaped to prevent XSS.
+    format_html() automatically escapes its arguments.
     """
     try:
         masked_info = obj.masked_email_info
     
         if masked_info.user_name and masked_info.masked_email:
+            # format_html() automatically escapes arguments passed to {} placeholders
             return format_html('{} <span style="color: #666;">({})</span>', 
-                             masked_info.user_name, 
-                             masked_info.masked_email)
+                             str(masked_info.user_name), 
+                             str(masked_info.masked_email))
         elif masked_info.masked_email:
+            # format_html() automatically escapes arguments
             return format_html('<span style="color: #666;">{}</span>', 
-                             masked_info.masked_email)
+                             str(masked_info.masked_email))
     except LogEntryMaskedEmail.DoesNotExist:
         pass
     
-    return "System (Automated Action)" if str(obj.actor) == "None" else str(obj.actor)
+    # Escape actor name to prevent XSS (not using format_html here, so escape manually)
+    actor_str = "System (Automated Action)" if str(obj.actor) == "None" else str(obj.actor)
+    return escape(actor_str)
 
 get_actor_with_email.short_description = "Actor"
 DefaultLogEntryAdmin.get_actor_with_email = get_actor_with_email
 
 def get_changes_display(self, obj):
     """
-    Return the changes in a human readable format, with simplified messages for create/delete
+    Return the changes in a human readable format, with simplified messages for create/delete.
+    All user-controlled content is properly escaped to prevent XSS.
     """
     try:
         # For delete actions, just show "Deleted: resource_name"
         if obj.action == 2:  # DELETE
-            return f"Deleted: {obj.object_repr}"
+            # Escape object_repr to prevent XSS
+            escaped_repr = escape(str(obj.object_repr)) if obj.object_repr else ""
+            return f"Deleted: {escaped_repr}"
             
         # For create actions, just show "Created: resource_name"
         if obj.action == 0:  # CREATE
-            return f"Created: {obj.object_repr}"
+            # Escape object_repr to prevent XSS
+            escaped_repr = escape(str(obj.object_repr)) if obj.object_repr else ""
+            return f"Created: {escaped_repr}"
             
         # For updates, show the changes
         if not obj.changes:
@@ -92,16 +102,26 @@ def get_changes_display(self, obj):
             changes = obj.changes
             
         # Convert changes to human readable format
+        # Escape all values to prevent XSS attacks
         formatted_changes = []
         for field, values in changes.items():
+            # Escape field name
+            escaped_field = escape(str(field))
+            
             if isinstance(values, list) and len(values) == 2:
                 old_value, new_value = values
+                # Escape both old and new values
+                escaped_old = escape(str(old_value)) if old_value not in [None, "None", ""] else ""
+                escaped_new = escape(str(new_value)) if new_value is not None else ""
+                
                 if old_value in [None, "None", ""]:
-                    formatted_changes.append(f"{field}: {new_value}")
+                    formatted_changes.append(f"{escaped_field}: {escaped_new}")
                 else:
-                    formatted_changes.append(f"{field}: {old_value} → {new_value}")
+                    formatted_changes.append(f"{escaped_field}: {escaped_old} → {escaped_new}")
             else:
-                formatted_changes.append(f"{field}: {values}")
+                # Escape the value
+                escaped_value = escape(str(values)) if values is not None else ""
+                formatted_changes.append(f"{escaped_field}: {escaped_value}")
                 
         return ", ".join(formatted_changes)
     except Exception:
@@ -111,10 +131,15 @@ get_changes_display.short_description = "Changes"
 DefaultLogEntryAdmin.get_changes_display = get_changes_display
 
 def get_object_repr_display(self, obj):
-    # If object_repr contains HTML tags, allow it to render
-    if obj.object_repr and ('<' in obj.object_repr and '>' in obj.object_repr):
-        return mark_safe(obj.object_repr)
-    return obj.object_repr or "-"
+    """
+    Display object representation with proper HTML escaping to prevent XSS.
+    All user-controlled content is escaped to ensure security.
+    """
+    if obj.object_repr:
+        # Escape all content to prevent XSS attacks
+        # Never use mark_safe() on user-controlled content
+        return escape(obj.object_repr)
+    return "-"
 get_object_repr_display.short_description = "Message"
 DefaultLogEntryAdmin.get_object_repr_display = get_object_repr_display
 
