@@ -216,7 +216,8 @@ def onboarding_step_one(request):
                     }
 
                     url = f"{getattr(settings, 'WAAFIR_API_URL', 'http://localhost:8001')}/lenders"
-                    resp = requests.post(url, json=payload, headers=headers, timeout=10)
+                    http_timeout = getattr(settings, 'HTTP_REQUEST_TIMEOUT_SHORT', 10)  # 10 seconds
+                    resp = requests.post(url, json=payload, headers=headers, timeout=http_timeout)
                     if resp.status_code in (200, 201):
                         body = resp.json()
                         api_key = body.get("data", {}).get("lender_api_key")

@@ -14,13 +14,21 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-# Security configuration constants
-MAX_CONVERSION_TIMEOUT = 300  # 5 minutes maximum timeout
-MAX_RETRIES = 3  # Maximum number of retry attempts
-RETRY_DELAY_BASE = 2  # Base delay in seconds for exponential backoff
-MAX_MEMORY_MB = 512  # Maximum memory limit in MB
-MAX_CPU_TIME = 600  # Maximum CPU time in seconds (10 minutes)
+# Security configuration constants - loaded from settings
+from django.conf import settings
 
+MAX_CONVERSION_TIMEOUT = getattr(settings, 'MAX_CONVERSION_TIMEOUT', 300)  # 5 minutes maximum timeout
+MAX_RETRIES = getattr(settings, 'MAX_CONVERSION_RETRIES', 3)  # Maximum number of retry attempts
+RETRY_DELAY_BASE = getattr(settings, 'CONVERSION_RETRY_DELAY_BASE', 2)  # Base delay in seconds for exponential backoff
+MAX_MEMORY_MB = getattr(settings, 'MAX_CONVERSION_MEMORY_MB', 512)  # Maximum memory limit in MB
+MAX_CPU_TIME = getattr(settings, 'MAX_CONVERSION_CPU_TIME', 600)  # Maximum CPU time in seconds (10 minutes)
+
+print(f"MAX_CONVERSION_TIMEOUT: {MAX_CONVERSION_TIMEOUT}")
+print(f"MAX_RETRIES: {MAX_RETRIES}")
+print(f"RETRY_DELAY_BASE: {RETRY_DELAY_BASE}")
+print(f"MAX_MEMORY_MB: {MAX_MEMORY_MB}")
+print(f"MAX_CPU_TIME: {MAX_CPU_TIME}")
+print(f"RESOURCE_AVAILABLE: {RESOURCE_AVAILABLE}")
 
 def set_resource_limits():
     """
@@ -179,7 +187,7 @@ def convert_to_pdf(file_path, output_dir=None):
                     # Validate output file is not empty
                     if os.path.getsize(pdf_path) == 0:
                         raise Exception("PDF conversion produced empty file")
-                    logger.debug(f"Successfully converted to PDF: {pdf_path}")
+                    logger.info(f"Successfully converted to PDF: {pdf_path}")
                     return pdf_path
                 else:
                     error_msg = "PDF conversion failed - output file not found"

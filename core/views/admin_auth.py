@@ -8,12 +8,16 @@ from core.models.otp_code import OTPCode
 from core.views.twofactor import send_otp_email, resend_otp
 from django.utils import timezone
 from django.conf import settings
+from core.middleware.rate_limit import login_rate_limit
+from core.utils.ip_utils import get_client_ip
+from django.core.cache import cache
 import logging
 
 logger = logging.getLogger(__name__)
 
 @csrf_protect
 @never_cache
+@login_rate_limit
 def admin_login(request):
     """
     Custom admin login view that supports 2FA
@@ -41,6 +45,13 @@ def admin_login(request):
         user = authenticate(request, username=username, password=password)
         
         if user is not None and user.is_superuser:
+            # Reset login attempts on successful login
+            ip = get_client_ip(request)
+            cache_key = f"login_attempts:{ip}:{username}"
+            lock_key = f"login_locked:{ip}:{username}"
+            cache.delete(cache_key)
+            cache.delete(lock_key)
+            
             login(request, user)
             
             # Check if 2FA is enabled for the user

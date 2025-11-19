@@ -141,7 +141,8 @@ def handle_csv_api_upload(request, business_profile_id):
         }
 
         # Send request
-        resp = requests.post(endpoint, headers=headers, files=files, timeout=300)
+        http_timeout = getattr(settings, 'HTTP_REQUEST_TIMEOUT_LONG', 300)  # 5 minutes
+        resp = requests.post(endpoint, headers=headers, files=files, timeout=http_timeout)
 
         if resp.status_code >= 200 and resp.status_code < 300:
             try:
@@ -201,7 +202,8 @@ def performance_data_status(request, business_profile_id):
             'X-Master-API-Key': master_key,
         }
 
-        resp = requests.get(endpoint, headers=headers, timeout=60)
+        http_timeout = getattr(settings, 'HTTP_REQUEST_TIMEOUT_MEDIUM', 60)  # 1 minute
+        resp = requests.get(endpoint, headers=headers, timeout=http_timeout)
         if resp.status_code >= 200 and resp.status_code < 300:
             try:
                 data = resp.json()

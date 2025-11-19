@@ -15,6 +15,7 @@ from ..utils.s3_utils import (
     get_watermarked_pdf_content_from_s3
 )
 from ..utils.file_validators import FileValidators
+from ..utils.validators import validate_and_sanitize_search_query
 import json
 import logging
 from django.utils import timezone
@@ -475,7 +476,7 @@ def upload_document(request):
                 else:
                     logger.warning(f"[UPLOAD] No folder found at path: {current_path}, defaulting to root folder")
             except Exception as e:
-                logger.warning(f"[UPLOAD] Error finding parent folder by path {current_path}: {str(e)}")
+                logger.error(f"[UPLOAD] Error finding parent folder by path {current_path}: {str(e)}")
         else:
             logger.warning(f"[UPLOAD] Using root folder as no parent_folder_id or non-root path provided")
 
@@ -951,7 +952,7 @@ def upload_new_version(request, document_id):
     # auto-update all transaction documents to use the latest version for consistency
     elif not transaction_documents.exists():
         # No transactions linked, nothing to update
-        logger.debug(f"No transactions linked to document {document.id}, nothing to update")
+        logger.info(f"No transactions linked to document {document.id}, nothing to update")
     else:
         # Auto-update all transaction documents to the latest version
         try:
@@ -1122,9 +1123,10 @@ def download_document(request, document_id, version=None):
                 return JsonResponse({'error': 'No version available'}, status=404)
         
         # Generate pre-signed URL for download
+        s3_expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
         success, result = generate_presigned_url(
             document_version.document_path,
-            expiration=3600,  # 1 hour expiration
+            expiration=s3_expiration,
             file_name=document.document_name,
             content_disposition='attachment'  # Force download instead of display
         )
@@ -1241,9 +1243,10 @@ def download_version(request, version_id):
         version_filename = f"{original_name} (v{version.version_number})"
     
     # Generate pre-signed URL for download
+    s3_expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
     success, result = generate_presigned_url(
         version.document_path,
-        expiration=3600,  # 1 hour expiration
+        expiration=s3_expiration,
         file_name=version_filename,
         content_disposition='attachment',  # Force download instead of display
     )
@@ -1673,9 +1676,14 @@ def update_access_permissions(request, document_id):
 @login_required(login_url='login')
 def search_documents(request):
     """Search for documents in the dataroom"""
-    query = request.GET.get('q', '').strip()
-    if not query:
-        return JsonResponse({'error': 'Search query is required'}, status=400)
+    query = request.GET.get('q', '')
+    
+    # Validate and sanitize the search query
+    sanitized_query, error = validate_and_sanitize_search_query(query)
+    if error:
+        return JsonResponse({'error': error}, status=400)
+    
+    query = sanitized_query
     
     user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     if not user_business_profile:
@@ -1759,9 +1767,10 @@ def search_documents(request):
         
         preview_url = None
         if doc.latest_version and not doc.is_folder:
+            s3_expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
             success, result = generate_presigned_url(
                 doc.latest_version.document_path,
-                expiration=3600,  # 1 hour expiration
+                expiration=s3_expiration,
                 file_name=doc.document_name
             )
             if success:
@@ -2173,10 +2182,11 @@ def get_document_details(request, document_id):
         watermarked_url = None
         
         if document_version:
-            logger.debug(f"Generating presigned URL for document {document_id} of type {document.document_type}, version {document_version.version_number}")
+            logger.info(f"Generating presigned URL for document {document_id} of type {document.document_type}, version {document_version.version_number}")
+            s3_expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
             success, download_url = generate_presigned_url(
                 document_version.document_path,  # Use the selected version's path
-                expiration=3600,
+                expiration=s3_expiration,
                 file_name=document.document_name
             )
             view_as_pdf = can_be_converted_to_pdf(document.document_type)
@@ -2213,7 +2223,7 @@ def get_document_details(request, document_id):
             'disable_left_click': dataroom.disable_left_click
         }
 
-        logger.debug(f"Security settings for document {document_id}: {security_settings}")
+        logger.info(f"Security settings for document {document_id}: {security_settings}")
 
         transaction_links = get_document_transaction_links(document, document_id)
         
@@ -2307,7 +2317,7 @@ def view_document(request, document_id):
                 success, pdf_content = get_watermarked_pdf_content_from_s3(document_id, request.user.id)
                 
                 if success:
-                    logger.debug(f"Serving watermarked PDF from S3 for document {document_id}")
+                    logger.info(f"Serving watermarked PDF from S3 for document {document_id}")
                     response = HttpResponse(pdf_content, content_type='application/pdf')
                     response['Content-Disposition'] = 'inline'
                     response['Cache-Control'] = 'no-store, no-cache, must-revalidate, private'
@@ -2449,7 +2459,8 @@ def serve_pdf(request, filename):
     if os.path.exists(file_path):
         response = FileResponse(open(file_path, 'rb'), content_type='application/pdf')
         # Add caching headers
-        response['Cache-Control'] = 'public, max-age=300'  # Cache for 5 minutes
+        cache_max_age = getattr(settings, 'HTTP_CACHE_MAX_AGE', 300)  # Default 5 minutes
+        response['Cache-Control'] = f'public, max-age={cache_max_age}'
         return response
     raise Http404("File not found")
 
@@ -3239,7 +3250,7 @@ def get_file_securely(request, document_id):
         # Get the S3 URL
         success, s3_url = generate_presigned_url(
             document.latest_version.document_path,
-            expiration=30,  # Short expiration time for security
+            expiration=getattr(settings, 'S3_PRESIGNED_URL_SHORT_EXPIRATION', 30),  # Short expiration time for security
             file_name=document.document_name
         )
         
@@ -3629,10 +3640,15 @@ def bulk_toggle_favorite(request):
 @login_required(login_url='login')
 def search_archived_documents(request):
     """Search for archived documents in the dataroom"""
-    query = request.GET.get('q', '').strip()
-    if not query:
-        return JsonResponse({'error': 'Search query is required'}, status=400)
+    query = request.GET.get('q', '')
     
+    # Validate and sanitize the search query
+    sanitized_query, error = validate_and_sanitize_search_query(query)
+    if error:
+        return JsonResponse({'error': error}, status=400)
+    
+    query = sanitized_query
+
     user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     if not user_business_profile:
         return JsonResponse({'error': 'No business profile found'}, status=404)
@@ -3775,7 +3791,7 @@ def process_document_for_watermarking(document, document_version, request, cache
                 url_success, presigned_url = get_watermarked_pdf_presigned_url(
                     document.id,
                     request.user.id,
-                    expiration=3600
+                    expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
                 )
                 
                 if url_success:
@@ -3801,9 +3817,10 @@ def process_document_for_watermarking(document, document_version, request, cache
         
         # If not found in S3 (or is an image), process normally
         # Generate presigned URL for the document version
+        s3_expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
         success, download_url = generate_presigned_url(
             document_version.document_path,
-            expiration=3600,
+            expiration=s3_expiration,
             file_name=document.document_name
         )
         
@@ -3936,8 +3953,10 @@ def process_document_for_watermarking(document, document_version, request, cache
                 token_cache_key = f'view_token_{document.id}_{request.user.id}'    
                 cache_key = f'watermarked_pdf_{document.id}_{request.user.id}'
                 
-                cache.set(token_cache_key, token, timeout=300)
-                cache.set(cache_key, watermarked_content, timeout=600)
+                cache_token_timeout = getattr(settings, 'CACHE_TOKEN_TIMEOUT', 300)  # 5 minutes
+                cache_content_timeout = getattr(settings, 'CACHE_WATERMARKED_CONTENT_TIMEOUT', 600)  # 10 minutes
+                cache.set(token_cache_key, token, timeout=cache_token_timeout)
+                cache.set(cache_key, watermarked_content, timeout=cache_content_timeout)
                 
                 watermarked_url = f'/dataroom/document/{document.id}/view/?token={token}'
             else:
@@ -3955,7 +3974,7 @@ def process_document_for_watermarking(document, document_version, request, cache
                 url_success, presigned_url = get_watermarked_pdf_presigned_url(
                     document.id,
                     request.user.id,
-                    expiration=3600  # 1 hour
+                    expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
                 )
                 
                 if not url_success:

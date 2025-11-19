@@ -115,6 +115,44 @@ TWO_FACTOR_TIMEOUT = 10 * 60  # 10 minutes in seconds
 LOGIN_MAX_ATTEMPTS = 5  # Maximum number of login attempts
 LOGIN_TIMEOUT = 10 * 60  # Timeout in seconds (10 minutes)
 
+# Search Query Settings
+SEARCH_QUERY_MAX_LENGTH = 200  # Maximum length for search queries (characters)
+
+# File Upload Settings
+MAX_FILE_SIZE_BYTES = 30 * 1024 * 1024  # 30MB in bytes (31457280)
+MAX_FILE_SIZE_MB = 30  # Maximum file size in MB
+
+# Cache Timeout Settings (in seconds)
+CACHE_TOKEN_TIMEOUT = 300  # 5 minutes - for temporary tokens
+CACHE_WATERMARKED_CONTENT_TIMEOUT = 600  # 10 minutes - for watermarked content
+CHART_CACHE_TIMEOUT = 3600  # 1 hour - for chart data caching
+
+# S3 Presigned URL Expiration Settings (in seconds)
+S3_PRESIGNED_URL_EXPIRATION = 3600  # 1 hour - default expiration for presigned URLs
+S3_PRESIGNED_URL_SHORT_EXPIRATION = 30  # 30 seconds - short expiration for security-sensitive URLs
+
+# Document Conversion Settings
+MAX_CONVERSION_TIMEOUT = 300  # 5 minutes - maximum timeout for document conversion
+MAX_CONVERSION_RETRIES = 3  # Maximum number of retry attempts for conversion
+CONVERSION_RETRY_DELAY_BASE = 2  # Base delay in seconds for exponential backoff
+MAX_CONVERSION_MEMORY_MB = 512  # Maximum memory limit in MB for conversion process
+MAX_CONVERSION_CPU_TIME = 600  # Maximum CPU time in seconds (10 minutes) for conversion
+
+# HTTP Request Timeout Settings (in seconds)
+HTTP_REQUEST_TIMEOUT_SHORT = 10  # 10 seconds - for quick API calls
+HTTP_REQUEST_TIMEOUT_MEDIUM = 60  # 1 minute - for medium API calls
+HTTP_REQUEST_TIMEOUT_LONG = 300  # 5 minutes - for long-running API calls
+
+# Batch Processing Settings
+BULK_PERMISSION_BATCH_SIZE = 100  # Process permissions in batches to avoid memory issues
+
+# HTTP Cache Settings (in seconds)
+HTTP_CACHE_MAX_AGE = 300  # 5 minutes - for Cache-Control max-age header
+
+# Default Dataroom Storage Settings (in bytes)
+DEFAULT_DATAROOM_STORAGE_LIMIT = 10 * 1024 * 1024 * 1024  # 10GB in bytes (10737418240)
+DEFAULT_DATAROOM_MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB in bytes (10485760)
+
 # Add a location for the templates folder
 TEMPLATES_DIR = os.path.join(BASE_DIR, 'templates')
 
@@ -144,6 +182,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "core.middleware.basic_auth_middleware.BasicAuthMiddleware",  # Basic auth for non-production
+    "core.middleware.correlation_id.CorrelationIDMiddleware",  # Add correlation ID early in the stack
     "django.contrib.sessions.middleware.SessionMiddleware",
     "core.middleware.health_check_middleware.HealthCheckMiddleware",  # Must be before CommonMiddleware
     "django.middleware.common.CommonMiddleware",
@@ -336,17 +375,29 @@ LOGGING = {
             'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
             'style': '{',
         },
+        'verbose_with_correlation': {
+            'format': '{levelname} {asctime} [{correlation_id}] {module} {process:d} {thread:d} {message}',
+            'style': '{',
+            '()': 'core.utils.log_formatter.CorrelationIDFormatter',
+        },
+    },
+    'filters': {
+        'correlation_id': {
+            '()': 'core.utils.log_formatter.get_correlation_filter',
+        },
     },
     'handlers': {
         'console': {
             'class': 'logging.StreamHandler',
-            'formatter': 'verbose',
+            'formatter': 'verbose_with_correlation',
+            'filters': ['correlation_id'],
         },
         'file': {
             'level': 'DEBUG',
             'class': 'logging.FileHandler',
             'filename': BASE_DIR / 'logs/django.log',
-            'formatter': 'verbose',
+            'formatter': 'verbose_with_correlation',
+            'filters': ['correlation_id'],
         }
     },
     'loggers': {
@@ -354,6 +405,11 @@ LOGGING = {
             'handlers': ['console', 'file'],
             'level': 'INFO',
             'propagate': True,
+        },
+        'django.server': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,  # Don't propagate to avoid duplicate logs
         },
         'core': {
             'handlers': ['console', 'file'],

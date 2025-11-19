@@ -32,18 +32,21 @@ def get_s3_client():
     
     return boto3.client('s3', **client_kwargs)
 
-def generate_presigned_url(s3_path, expiration=3600, file_name=None, content_disposition=None):
+def generate_presigned_url(s3_path, expiration=None, file_name=None, content_disposition=None):
     """
     Generate a pre-signed URL for an S3 object
     
     Args:
         s3_path: The full S3 URL or path of the object
-        expiration: URL expiration time in seconds (default 1 hour)
+        expiration: URL expiration time in seconds (defaults to S3_PRESIGNED_URL_EXPIRATION from settings)
         file_name: Optional filename to use for Content-Disposition
+        content_disposition: Optional content disposition type ('inline' or 'attachment')
     
     Returns:
         tuple: (bool, str) - (Success status, Pre-signed URL or error message)
     """
+    if expiration is None:
+        expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
     try:
         # Extract the object key from the full S3 URL
         if s3_path.startswith('http'):
@@ -93,7 +96,17 @@ def generate_presigned_url(s3_path, expiration=3600, file_name=None, content_dis
         logger.error(f"Error generating pre-signed URL: {str(e)}")
         return False, str(e)
 
-def generate_presigned_upload_url(object_key, content_type, expiration=3600):
+def generate_presigned_upload_url(object_key, content_type, expiration=None):
+    """
+    Generate a pre-signed URL for uploading a file to S3 (PUT).
+    
+    Args:
+        object_key: S3 object key
+        content_type: MIME type of the file
+        expiration: URL expiration time in seconds (defaults to S3_PRESIGNED_URL_EXPIRATION from settings)
+    """
+    if expiration is None:
+        expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
     """
     Generate a pre-signed URL for uploading a file to S3 (PUT).
     Args:
@@ -312,7 +325,7 @@ def get_presigned_document_url(url):
                 'ResponseContentType': content_type,
                 'ResponseContentDisposition': f'attachment; filename="{filename}"'
             },
-            ExpiresIn=3600  # 1 hour
+            ExpiresIn=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
         )
         return url
         
@@ -401,18 +414,21 @@ def check_watermarked_pdf_exists_in_s3(document_id, user_id):
         return False, None
 
 
-def get_watermarked_pdf_presigned_url(document_id, user_id, expiration=3600):
+def get_watermarked_pdf_presigned_url(document_id, user_id, expiration=None):
     """
     Generate presigned URL for watermarked PDF from S3 temp bucket.
     
     Args:
         document_id: UUID of the document
         user_id: ID of the user
-        expiration: URL expiration time in seconds (default 1 hour)
+        expiration: URL expiration time in seconds (defaults to S3_PRESIGNED_URL_EXPIRATION from settings)
         
     Returns:
         tuple: (bool, str) - (Success status, Presigned URL or error message)
     """
+    if expiration is None:
+        expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
+    
     try:
         s3_client = get_s3_client()
         object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
@@ -462,7 +478,7 @@ def get_watermarked_pdf_content_from_s3(document_id, user_id):
             logger.warning(f"Watermarked PDF from S3 is empty for document {document_id}")
             return False, "PDF content is empty"
         
-        logger.debug(f"Successfully downloaded watermarked PDF from S3: {object_key} ({len(pdf_content)} bytes)")
+        logger.info(f"Successfully downloaded watermarked PDF from S3: {object_key} ({len(pdf_content)} bytes)")
         return True, pdf_content
         
     except ClientError as e:

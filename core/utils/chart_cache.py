@@ -9,8 +9,8 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Cache timeout in seconds (1 hour)
-CHART_CACHE_TIMEOUT = 3600
+# Cache timeout in seconds - loaded from settings
+CHART_CACHE_TIMEOUT = getattr(settings, 'CHART_CACHE_TIMEOUT', 3600)  # Default 1 hour
 
 def get_cache_key(prefix, startup_id, data_type, **kwargs):
     """
