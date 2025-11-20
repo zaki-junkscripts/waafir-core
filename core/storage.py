@@ -21,6 +21,8 @@ class EncryptedS3Storage(S3Boto3Storage):
         default_settings = super().get_default_settings()
         default_settings.update({
             'server_side_encryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
-            'kms_key_id': settings.AWS_CMK_KEY_ID,
         })
+        # Only add KMS key ID if it's set
+        if hasattr(settings, 'AWS_CMK_KEY_ID') and settings.AWS_CMK_KEY_ID:
+            default_settings['kms_key_id'] = settings.AWS_CMK_KEY_ID
         return default_settings
