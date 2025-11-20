@@ -23,12 +23,6 @@ RETRY_DELAY_BASE = getattr(settings, 'CONVERSION_RETRY_DELAY_BASE', 2)  # Base d
 MAX_MEMORY_MB = getattr(settings, 'MAX_CONVERSION_MEMORY_MB', 512)  # Maximum memory limit in MB
 MAX_CPU_TIME = getattr(settings, 'MAX_CONVERSION_CPU_TIME', 600)  # Maximum CPU time in seconds (10 minutes)
 
-print(f"MAX_CONVERSION_TIMEOUT: {MAX_CONVERSION_TIMEOUT}")
-print(f"MAX_RETRIES: {MAX_RETRIES}")
-print(f"RETRY_DELAY_BASE: {RETRY_DELAY_BASE}")
-print(f"MAX_MEMORY_MB: {MAX_MEMORY_MB}")
-print(f"MAX_CPU_TIME: {MAX_CPU_TIME}")
-print(f"RESOURCE_AVAILABLE: {RESOURCE_AVAILABLE}")
 
 def set_resource_limits():
     """
