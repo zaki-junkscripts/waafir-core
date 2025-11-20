@@ -142,7 +142,7 @@ DATABASES = {
         'USER': env('DB_USER'),
         'PASSWORD': env('DB_PASSWORD'),
         'HOST': env('DB_HOST'),
-        'PORT': env('DB_PORT'),
+        'PORT': env('DB_PORT', default='5432'),
     }
 }
 
@@ -228,8 +228,8 @@ AWS_S3_VERIFY = True
 AWS_PARQUET_STORAGE_BUCKET_NAME = env('AWS_PARQUET_STORAGE_BUCKET_NAME')
 
 # AWS KMS Configuration for S3 Encryption
-AWS_CMK_KEY_ID = env('AWS_CMK_KEY_ID')
-AWS_S3_SERVER_SIDE_ENCRYPTION = 'aws:kms'
+AWS_CMK_KEY_ID = env('AWS_CMK_KEY_ID', default=None)
+AWS_S3_SERVER_SIDE_ENCRYPTION = 'aws:kms' if AWS_CMK_KEY_ID else None
 AWS_S3_KMS_KEY_ID = AWS_CMK_KEY_ID
 
 # Use encrypted S3 storage
