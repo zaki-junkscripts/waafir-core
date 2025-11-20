@@ -15,10 +15,12 @@
                 <p class="page-description">Here's an overview of your transactions, where you can track activity, commitments and upcoming events.</p>
             </div>
             <div class="page-header-actions">
+                {% if can_modify_transactions %}
                 <button type="button" onclick="openCreateTransactionModal()" class="btn-primary">
                     <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="btn-icon">
                     Create Transaction
                 </button>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -76,19 +78,17 @@
                         </thead>
                         <tbody>
                             {% for transaction in transactions %}
-                            <tr class="table-row">
+                            <tr class="table-row" onclick="window.location.href='{% url 'transaction-detail' transaction.id %}';">
                                 <td class="table-cell">
-                                    <a href="{% url 'transaction-detail' transaction.id %}" class="type-badge-link">
-                                        <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
-                                            {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
-                                                {{ transaction.custom_transaction_type }}
-                                            {% elif transaction.transaction_type %}
-                                                {{ transaction.get_transaction_type_display }}
-                                            {% else %}
-                                                Unknown Type
-                                            {% endif %}
-                                        </span>
-                                    </a>
+                                    <span class="type-badge type-{{ transaction.transaction_type|lower|replace:'_:-'|default:'other' }}">
+                                        {% if transaction.transaction_type == 'OTHER' and transaction.custom_transaction_type %}
+                                            {{ transaction.custom_transaction_type }}
+                                        {% elif transaction.transaction_type %}
+                                            {{ transaction.get_transaction_type_display }}
+                                        {% else %}
+                                            Unknown Type
+                                        {% endif %}
+                                    </span>
                                 </td>
                                 <td class="table-cell">
                                     <span class="amount-text">
@@ -111,41 +111,43 @@
                                         {% endif %}
                                     </span>
                                 </td>
-                                <td class="table-cell actions-cell">
+                                <td class="table-cell actions-cell" onclick="event.stopPropagation()">
                                     <div class="action-buttons">
-                                        {% if transaction.status != 'COMPLETED' %}
-                                        <button type="button" 
-                                                class="action-btn edit-btn" 
-                                                onclick="openEditTransactionModal({{ transaction.id }})"
-                                                title="Edit transaction">
-                                            <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
-                                        </button>
-                                        {% else %}
-                                        <span class="action-btn edit-btn disabled" 
-                                              title="Cannot edit completed transaction">
-                                            <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
-                                        </span>
-                                        {% endif %}
-                                        {% if transaction.status == 'ACTIVE' %}
-                                        <button type="button" 
-                                                class="action-btn archive-btn" 
-                                                onclick="openArchiveTransactionModal({{ transaction.id }})"
-                                                title="Archive transaction">
-                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="archive" class="action-icon">
-                                        </button>
-                                        {% elif transaction.status == 'ARCHIVED' %}
-                                        <button type="button" 
-                                                class="action-btn activate-btn" 
-                                                title="Activate transaction"
-                                                onclick="openUnarchiveTransactionModal({{ transaction.id }})">
-                                            <img src="{% static 'assets/images/new-icons/archive-blue.svg' %}" alt="activate" class="action-icon">
-                                        </button>
-                                        {% elif transaction.status == 'COMPLETED' %}
-                                        <span class="action-btn lock-btn disabled" 
-                                              title="Transaction completed - No actions available">
-                                            <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="locked" class="action-icon">
-                                        </span>
-                                        {% endif %}
+                                        {% if can_modify_transactions %}
+                                            {% if transaction.status != 'COMPLETED' %}
+                                            <button type="button" 
+                                                    class="action-btn edit-btn" 
+                                                    onclick="openEditTransactionModal({{ transaction.id }})"
+                                                    title="Edit transaction">
+                                                <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
+                                            </button>
+                                            {% else %}
+                                            <span class="action-btn edit-btn disabled" 
+                                                  title="Cannot edit completed transaction">
+                                                <img src="{% static 'assets/images/new-icons/pencil.svg' %}" alt="edit" class="action-icon">
+                                            </span>
+                                            {% endif %}
+                                            {% if transaction.status == 'ACTIVE' %}
+                                            <button type="button" 
+                                                    class="action-btn archive-btn" 
+                                                    onclick="openArchiveTransactionModal({{ transaction.id }})"
+                                                    title="Archive transaction">
+                                                <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="archive" class="action-icon">
+                                            </button>
+                                            {% elif transaction.status == 'ARCHIVED' %}
+                                            <button type="button" 
+                                                    class="action-btn activate-btn" 
+                                                    title="Activate transaction"
+                                                    onclick="openUnarchiveTransactionModal({{ transaction.id }})">
+                                                <img src="{% static 'assets/images/new-icons/archive-blue.svg' %}" alt="activate" class="action-icon">
+                                            </button>
+                                            {% elif transaction.status == 'COMPLETED' %}
+                                            <span class="action-btn lock-btn disabled" 
+                                                  title="Transaction completed - No actions available">
+                                                <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="locked" class="action-icon">
+                                            </span>
+                                            {% endif %}
+                                            {% endif %}
                                     </div>
                                 </td>
                             </tr>
@@ -171,12 +173,14 @@
                 </div>
                 <div class="empty-state-content">
                     <h4 class="empty-state-title">No transactions found</h4>
-                    <p class="empty-state-subtitle">Create your first transaction to get started!</p>
+                    <p class="empty-state-subtitle">{% if can_modify_transactions %}Create your first transaction to get started!{% else %}No transactions available to view.{% endif %}</p>
                 </div>
+                {% if can_modify_transactions %}
                 <button type="button" onclick="openCreateTransactionModal()" class="btn-primary">
                     <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="btn-icon">
                     Create Transaction
                 </button>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -187,7 +191,7 @@
         {% include 'components/stats-card.html' with card_title="Total Active Transactions" card_value=active_transactions_count card_value_tooltip="Number of currently active transactions" update_date=current_date icon_name="wallet" %}
 
         <!-- Total Transaction Values Card -->
-        {% include 'components/stats-card.html' with card_title="Total Transaction Values" card_value=total_transaction_value card_value_tooltip="Primary currency total (USD preferred if available). Shows largest currency total." update_date=current_date icon_name="money-bag-fill" %}
+        {% include 'components/stats-card.html' with card_title="Total Transaction Values" card_value=total_transaction_value card_value_tooltip="Consolidated total of all transactions converted to your primary currency (the currency with the highest transaction value). All currencies are automatically converted using current exchange rates." update_date=current_date icon_name="money-bag-fill" %}
 
         <!-- Upcoming Closings Card -->
         {% include 'components/stats-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count card_value_tooltip="Number of transactions closing in the next 30 days" update_date=current_date icon_name="wallet-check" %}
@@ -203,6 +207,17 @@
 <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <!-- Pagination Utilities -->
 <script src="{% static 'js/pagination-utils.js' %}"></script>
+<style>
+    /* Row click styles */
+    .table-row {
+        cursor: pointer;
+        transition: background-color 0.2s ease;
+    }
+    
+    .table-row:hover {
+        background-color: var(--primary-25, #f5f5f5);
+    }
+</style>
 
 <script>
     // Transaction functionality for landing page
@@ -211,6 +226,7 @@
     let isLoading = false;
     let paginationManager;
     let currentTransactionType = '{{ transaction_type_filter|default:"all" }}';
+    let canModifyTransactions = {{ can_modify_transactions|lower }};
 
     document.addEventListener('DOMContentLoaded', function() {
         
@@ -630,15 +646,13 @@
             };
             
             tableHTML += `
-                <tr class="table-row">
+                <tr class="table-row" onclick="window.location.href='/transactions/detail/${transaction.id}/';">
                     <td class="table-cell">
-                        <a href="/transactions/detail/${transaction.id}/" class="type-badge-link">
-                            <span class="type-badge type-${typeClass}">
-                                ${transaction.transaction_type === 'OTHER' && transaction.custom_transaction_type ? 
-                                    transaction.custom_transaction_type : 
-                                    transaction.transaction_type_display || 'Unknown Type'}
-                            </span>
-                        </a>
+                        <span class="type-badge type-${typeClass}">
+                            ${transaction.transaction_type === 'OTHER' && transaction.custom_transaction_type ? 
+                                transaction.custom_transaction_type : 
+                                transaction.transaction_type_display || 'Unknown Type'}
+                        </span>
                     </td>
                     <td class="table-cell">
                         <span class="amount-text">
@@ -657,28 +671,29 @@
                             ${transaction.status_display || 'Unknown Status'}
                         </span>
                     </td>
-                    <td class="table-cell actions-cell">
+                    <td class="table-cell actions-cell" onclick="event.stopPropagation()">
                         <div class="action-buttons">
-                            ${transaction.status !== 'COMPLETED' ? 
-                                `<button type="button" class="action-btn edit-btn" onclick="openEditTransactionModal(${transaction.id})" title="Edit transaction">
-                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
-                                </button>` :
-                                `<span class="action-btn edit-btn disabled" title="Cannot edit completed transaction">
-                                    <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
-                                </span>`
-                            }
-                            ${transaction.status === 'ACTIVE' ? 
-                                `<button type="button" class="action-btn archive-btn" onclick="openArchiveTransactionModal(${transaction.id})" title="Archive transaction">
-                                    <img src="/static/assets/images/new-icons/archive.svg" alt="archive" class="action-icon">
-                                </button>` :
-                                transaction.status === 'ARCHIVED' ?
-                                `<button type="button" class="action-btn activate-btn" title="Activate transaction" onclick="openUnarchiveTransactionModal(${transaction.id})">
-                                    <img src="/static/assets/images/new-icons/archive-blue.svg" alt="activate" class="action-icon">
-                                </button>` :
-                                transaction.status === 'COMPLETED' ?
-                                `<span class="action-btn lock-btn disabled" title="Transaction completed - No actions available">
-                                    <img src="/static/assets/images/new-icons/archive.svg" alt="locked" class="action-icon">
-                                </span>` : ''
+                            ${canModifyTransactions ? 
+                                (transaction.status !== 'COMPLETED' ? 
+                                    `<button type="button" class="action-btn edit-btn" onclick="openEditTransactionModal(${transaction.id})" title="Edit transaction">
+                                        <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                    </button>` :
+                                    `<span class="action-btn edit-btn disabled" title="Cannot edit completed transaction">
+                                        <img src="/static/assets/images/new-icons/pencil.svg" alt="edit" class="action-icon">
+                                    </span>`) +
+                                (transaction.status === 'ACTIVE' ? 
+                                    `<button type="button" class="action-btn archive-btn" onclick="openArchiveTransactionModal(${transaction.id})" title="Archive transaction">
+                                        <img src="/static/assets/images/new-icons/archive.svg" alt="archive" class="action-icon">
+                                    </button>` :
+                                    transaction.status === 'ARCHIVED' ?
+                                    `<button type="button" class="action-btn activate-btn" title="Activate transaction" onclick="openUnarchiveTransactionModal(${transaction.id})">
+                                        <img src="/static/assets/images/new-icons/archive-blue.svg" alt="activate" class="action-icon">
+                                    </button>` :
+                                    transaction.status === 'COMPLETED' ?
+                                    `<span class="action-btn lock-btn disabled" title="Transaction completed - No actions available">
+                                        <img src="/static/assets/images/new-icons/archive.svg" alt="locked" class="action-icon">
+                                    </span>` : '')
+                                    : ''
                             }
                         </div>
                     </td>

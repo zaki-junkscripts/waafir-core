@@ -377,15 +377,27 @@
                         </td>
                         <td>
                             {% if user_profile.user.id != request.user.id %}
-                            <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center delete-trigger deactivate-user"
-                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--error-25);"
-                                        type="button"
-                                        data-user-id="{{ user_profile.user.id }}" 
-                                        data-user-name="{{ user_profile.user.get_full_name }}"
-                                        data-bs-toggle="tooltip" 
-                                        title="Deactivate">
-                                        <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="View version history" style="width: 18px; height: 18px;">
-                            </button>
+                                {% if is_editor and user_profile.role == 'owner' %}
+                                {# Editors cannot deactivate users with owner role #}
+                                <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-975); cursor: not-allowed;"
+                                            type="button"
+                                            data-bs-toggle="tooltip" 
+                                            disabled
+                                            title="Cannot deactivate owner">
+                                            <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="View version history" style="width: 18px; height: 18px; opacity: 0.5;">
+                                </button>
+                                {% else %}
+                                <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center delete-trigger deactivate-user"
+                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--error-25);"
+                                            type="button"
+                                            data-user-id="{{ user_profile.user.id }}" 
+                                            data-user-name="{{ user_profile.user.get_full_name }}"
+                                            data-bs-toggle="tooltip" 
+                                            title="Deactivate">
+                                            <img src="{% static 'assets/images/new-icons/trash-icon-field.svg' %}" alt="View version history" style="width: 18px; height: 18px;">
+                                </button>
+                                {% endif %}
                             {% else %}
                              <button class="btn btn-light ms-1 d-flex align-items-center justify-content-center delete-trigger deactivate-user"
                                         style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-975); cursor: not-allowed;"

@@ -3,6 +3,7 @@ import uuid
 from django.conf import settings
 import boto3
 from botocore.exceptions import ClientError
+from botocore.config import Config
 import logging
 from urllib.parse import quote
 
@@ -100,7 +101,9 @@ def generate_presigned_upload_url(object_key, content_type, expiration=3600):
             Params={
                 'Bucket': settings.AWS_STORAGE_BUCKET_NAME,
                 'Key': object_key,
-                'ContentType': content_type
+                'ContentType': content_type,
+                'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+                'SSEKMSKeyId': settings.AWS_CMK_KEY_ID
             },
             ExpiresIn=expiration
         )
@@ -145,13 +148,15 @@ def upload_file_to_s3(file, profile_type, business_profile_id, document_type):
         folder_path = f"{profile_type}-{business_profile_id}/onboarding"
         s3_path = f"{folder_path}/{unique_filename}"
         
-        # Upload file
+        # Upload file with KMS encryption
         s3_client.upload_fileobj(
             file,
             settings.AWS_STORAGE_BUCKET_NAME,
             s3_path,
             ExtraArgs={
-                'ContentType': file.content_type
+                'ContentType': file.content_type,
+                'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+                'SSEKMSKeyId': settings.AWS_CMK_KEY_ID
             }
         )
         
@@ -201,13 +206,15 @@ def upload_dataroom_file_to_s3(file, profile_type, business_profile_id, dataroom
         else:
             s3_path = f"{base_path}/{unique_filename}"
         
-        # Upload file
+        # Upload file with KMS encryption
         s3_client.upload_fileobj(
             file,
             settings.AWS_STORAGE_BUCKET_NAME,
             s3_path,
             ExtraArgs={
-                'ContentType': file.content_type
+                'ContentType': file.content_type,
+                'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+                'SSEKMSKeyId': settings.AWS_CMK_KEY_ID
             }
         )
         
