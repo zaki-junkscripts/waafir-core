@@ -43,10 +43,11 @@ class Command(BaseCommand):
     def _get_s3_client(self):
         """Get an S3 client based on configured settings"""
         try:
-            return boto3.client(
-                's3',
-                region_name=settings.AWS_S3_REGION_NAME
-            )
+            client_kwargs = {'region_name': settings.AWS_S3_REGION_NAME}
+            if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
+                client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
+                client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+            return boto3.client('s3', **client_kwargs)
         except Exception as e:
             self.stderr.write(self.style.ERROR(f'Failed to initialize S3 client: {str(e)}'))
             return None
