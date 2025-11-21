@@ -75,6 +75,11 @@ from .file_serving import (
     get_file_securely
 )
 
+# Import watermarking views
+from .watermarking import (
+    process_document_for_watermarking
+)
+
 # Import all view functions from the parent dataroom.py module
 # We need to import from the sibling module file, not the package
 _parent_dir = Path(__file__).parent.parent
@@ -119,7 +124,6 @@ if _dataroom_module_path.exists():
             'get_document_details',
             'view_document',
             'create_folder',
-            'process_document_for_watermarking',
     ]
     
     for func_name in _view_functions:
@@ -165,6 +169,8 @@ __all__ = [
     # File serving views
     'serve_pdf',
     'get_file_securely',
+    # Watermarking views
+    'process_document_for_watermarking',
     # Other views
     'upload_document',
     'upload_new_version',
@@ -178,6 +184,5 @@ __all__ = [
     'get_document_details',
     'view_document',
     'create_folder',
-    'process_document_for_watermarking',
 ]
 
