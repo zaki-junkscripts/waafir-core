@@ -25,7 +25,8 @@ Props:
                id="{{ id }}"
                {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
                {% if value %}value="{{ value }}"{% endif %}
-               {% if required %}required{% endif %}>
+               {% if required %}required{% endif %}
+               {% if tabindex %}tabindex="{{ tabindex }}"{% endif %}>
         <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
             {% if icon %}
             <img src="{% static icon %}" alt="Icon" width="24" height="24">
@@ -39,7 +40,8 @@ Props:
            id="{{ id }}"
            {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
            {% if value %}value="{{ value }}"{% endif %}
-           {% if required %}required{% endif %}>
+           {% if required %}required{% endif %}
+           {% if tabindex %}tabindex="{{ tabindex }}"{% endif %}>
     {% endif %}
     {% if help_text %}
     <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>

@@ -14,7 +14,7 @@ Props:
   {% endif %}
   <div class="dropdown w-100">
     <button class="form-control text-start d-flex align-items-center justify-content-between {{ input_class }} select-input-border-padding {% if help_text %}input-border-error{% else %}input-border{% endif %}"
-            type="button" data-bs-toggle="dropdown" aria-expanded="false" id="{{ id }}_btn">
+            type="button" data-bs-toggle="dropdown" aria-expanded="false" id="{{ id }}_btn" {% if tabindex %}tabindex="{{ tabindex }}"{% endif %} role="combobox" aria-haspopup="listbox" aria-expanded="false">
       <span class="selected-text text-s font-weight-regular">
         {% if fixed_value %}
           <span class="selected-fixed-value" style="color: var(--text-25); margin-right: 4px;">{{ fixed_value }}</span>
@@ -50,32 +50,187 @@ Props:
     const button = root.querySelector('#{{ id }}_btn');
     const hidden = root.querySelector('#{{ id }}');
     const textSpan = button.querySelector('.selected-text');
-    root.querySelectorAll('.dropdown-item').forEach(function(item){
+    const dropdown = root.querySelector('.dropdown');
+    const dropdownMenu = root.querySelector('.dropdown-menu');
+    const dropdownItems = root.querySelectorAll('.dropdown-item');
+    
+    let selectedIndex = -1;
+    let searchString = '';
+    let searchTimeout = null;
+    
+    // Function to select an item
+    function selectItem(item) {
+      const val = item.getAttribute('data-value');
+      hidden.value = val;
+      
+      // Toggle check icons and active state
+      dropdownItems.forEach(function(i){
+        i.classList.remove('active');
+        const icon = i.querySelector('.bx');
+        if (icon) icon.classList.add('d-none');
+      });
+      
+      item.classList.add('active');
+      const icon = item.querySelector('.bx');
+      if (icon) icon.classList.remove('d-none');
+      
+      // Update the dynamic text while preserving the fixed value
+      const dynamicTextSpan = textSpan.querySelector('.selected-dynamic-text');
+      if (dynamicTextSpan) {
+        dynamicTextSpan.textContent = item.querySelector('span').textContent;
+      } else {
+        textSpan.textContent = item.querySelector('span').textContent;
+      }
+      
+      // Close dropdown
+      const bsDropdown = bootstrap.Dropdown.getInstance(button);
+      if (bsDropdown) {
+        bsDropdown.hide();
+      }
+      
+      // Reset search
+      searchString = '';
+      selectedIndex = -1;
+      
+      // Trigger change event on the hidden input
+      const changeEvent = new Event('change', { bubbles: true });
+      hidden.dispatchEvent(changeEvent);
+    }
+    
+    // Click handler for dropdown items
+    dropdownItems.forEach(function(item){
       item.addEventListener('click', function(e){
         e.preventDefault();
-        const val = this.getAttribute('data-value');
-        hidden.value = val;
-        // Toggle check icons and active state
-        root.querySelectorAll('.dropdown-item').forEach(function(i){
-          i.classList.remove('active');
-          const icon = i.querySelector('.bx');
-          if (icon) icon.classList.add('d-none');
-        });
-        this.classList.add('active');
-        const icon = this.querySelector('.bx');
-        if (icon) icon.classList.remove('d-none');
-        // Update the dynamic text while preserving the fixed value
-        const dynamicTextSpan = textSpan.querySelector('.selected-dynamic-text');
-        if (dynamicTextSpan) {
-          dynamicTextSpan.textContent = this.querySelector('span').textContent;
-        } else {
-          textSpan.textContent = this.querySelector('span').textContent;
+        selectItem(this);
+      });
+    });
+    
+    // Keyboard navigation on button
+    button.addEventListener('keydown', function(e) {
+      // Down arrow or Space or Enter to open dropdown
+      if (e.key === 'ArrowDown' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        const bsDropdown = bootstrap.Dropdown.getInstance(button) || new bootstrap.Dropdown(button);
+        if (!bsDropdown._isShown()) {
+          bsDropdown.show();
+          // Focus first item when opened
+          if (dropdownItems.length > 0) {
+            selectedIndex = 0;
+            dropdownItems[0].focus();
+          }
+        } else if (e.key === 'ArrowDown' && dropdownItems.length > 0) {
+          // If already open, move to first item
+          selectedIndex = 0;
+          dropdownItems[0].focus();
+        }
+      }
+      // Tab should work normally to move to next field
+    });
+    
+    // Keyboard navigation in dropdown menu
+    dropdownMenu.addEventListener('keydown', function(e) {
+      const items = Array.from(dropdownItems);
+      
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        selectedIndex = (selectedIndex + 1) % items.length;
+        items[selectedIndex].focus();
+        items[selectedIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        selectedIndex = selectedIndex <= 0 ? items.length - 1 : selectedIndex - 1;
+        items[selectedIndex].focus();
+        items[selectedIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (selectedIndex >= 0 && selectedIndex < items.length) {
+          selectItem(items[selectedIndex]);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        const bsDropdown = bootstrap.Dropdown.getInstance(button);
+        if (bsDropdown) {
+          bsDropdown.hide();
+        }
+        button.focus();
+        searchString = '';
+        selectedIndex = -1;
+      } else if (e.key === 'Tab') {
+        // Allow Tab to close dropdown and move to next field
+        const bsDropdown = bootstrap.Dropdown.getInstance(button);
+        if (bsDropdown) {
+          bsDropdown.hide();
+        }
+        searchString = '';
+        selectedIndex = -1;
+        // Tab will naturally move to next element
+      } else if (e.key.length === 1 && /[a-zA-Z0-9]/.test(e.key)) {
+        // Type-ahead search: typing letters/numbers jumps to matching option
+        e.preventDefault();
+        searchString += e.key.toLowerCase();
+        
+        // Clear search string after 1 second of no typing
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(function() {
+          searchString = '';
+        }, 1000);
+        
+        // Find matching item
+        const searchLower = searchString.toLowerCase();
+        let foundIndex = -1;
+        
+        for (let i = 0; i < items.length; i++) {
+          const itemText = items[i].querySelector('span').textContent.toLowerCase();
+          if (itemText.startsWith(searchLower)) {
+            foundIndex = i;
+            break;
+          }
         }
         
-        // Trigger change event on the hidden input
-        const changeEvent = new Event('change', { bubbles: true });
-        hidden.dispatchEvent(changeEvent);
+        // If no match from start, try contains
+        if (foundIndex === -1) {
+          for (let i = 0; i < items.length; i++) {
+            const itemText = items[i].querySelector('span').textContent.toLowerCase();
+            if (itemText.includes(searchLower)) {
+              foundIndex = i;
+              break;
+            }
+          }
+        }
+        
+        if (foundIndex >= 0) {
+          selectedIndex = foundIndex;
+          items[foundIndex].focus();
+          items[foundIndex].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }
+    });
+    
+    // Make dropdown items focusable
+    dropdownItems.forEach(function(item) {
+      item.setAttribute('tabindex', '-1');
+    });
+    
+    // Handle dropdown show/hide events
+    button.addEventListener('shown.bs.dropdown', function() {
+      // When dropdown opens, make items focusable
+      dropdownItems.forEach(function(item) {
+        item.setAttribute('tabindex', '0');
       });
+      // Focus first item if none selected
+      if (selectedIndex < 0 && dropdownItems.length > 0) {
+        selectedIndex = 0;
+        dropdownItems[0].focus();
+      }
+    });
+    
+    button.addEventListener('hidden.bs.dropdown', function() {
+      // When dropdown closes, make items not focusable
+      dropdownItems.forEach(function(item) {
+        item.setAttribute('tabindex', '-1');
+      });
+      selectedIndex = -1;
+      searchString = '';
     });
   })();
   </script>
