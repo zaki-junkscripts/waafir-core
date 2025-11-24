@@ -223,6 +223,7 @@ AWS_S3_REGION_NAME = env('AWS_S3_REGION_NAME', default='us-east-1')
 AWS_S3_FILE_OVERWRITE = False
 AWS_DEFAULT_ACL = None
 AWS_S3_VERIFY = True
+AWS_S3_SIGNATURE_VERSION = 's3v4'
 
 # AWS S3 Configuration for parquet storage (analytics data)
 AWS_PARQUET_STORAGE_BUCKET_NAME = env('AWS_PARQUET_STORAGE_BUCKET_NAME')

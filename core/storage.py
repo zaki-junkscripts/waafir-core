@@ -13,6 +13,10 @@ class EncryptedS3Storage(S3Boto3Storage):
         # Add KMS key ID for encryption - use the correct parameter name
         if hasattr(settings, 'AWS_CMK_KEY_ID') and settings.AWS_CMK_KEY_ID:
             kwargs['kms_key_id'] = settings.AWS_CMK_KEY_ID
+        
+        # Set signature version if specified
+        if hasattr(settings, 'AWS_S3_SIGNATURE_VERSION') and settings.AWS_S3_SIGNATURE_VERSION:
+            kwargs['signature_version'] = settings.AWS_S3_SIGNATURE_VERSION
             
         super().__init__(*args, **kwargs)
     

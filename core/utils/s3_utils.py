@@ -21,6 +21,15 @@ def get_s3_client():
     if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
         client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
         client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+    
+    # Configure signature version if specified in settings
+    config_kwargs = {}
+    if hasattr(settings, 'AWS_S3_SIGNATURE_VERSION') and settings.AWS_S3_SIGNATURE_VERSION:
+        config_kwargs['signature_version'] = settings.AWS_S3_SIGNATURE_VERSION
+    
+    if config_kwargs:
+        client_kwargs['config'] = Config(**config_kwargs)
+    
     return boto3.client('s3', **client_kwargs)
 
 def generate_presigned_url(s3_path, expiration=3600, file_name=None, content_disposition=None):
@@ -138,6 +147,15 @@ def upload_file_to_s3(file, profile_type, business_profile_id, document_type):
         if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
             client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
             client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+        
+        # Configure signature version if specified in settings
+        config_kwargs = {}
+        if hasattr(settings, 'AWS_S3_SIGNATURE_VERSION') and settings.AWS_S3_SIGNATURE_VERSION:
+            config_kwargs['signature_version'] = settings.AWS_S3_SIGNATURE_VERSION
+        
+        if config_kwargs:
+            client_kwargs['config'] = Config(**config_kwargs)
+        
         s3_client = boto3.client('s3', **client_kwargs)
         
         # Generate unique filename
@@ -190,6 +208,15 @@ def upload_dataroom_file_to_s3(file, profile_type, business_profile_id, dataroom
         if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
             client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
             client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+        
+        # Configure signature version if specified in settings
+        config_kwargs = {}
+        if hasattr(settings, 'AWS_S3_SIGNATURE_VERSION') and settings.AWS_S3_SIGNATURE_VERSION:
+            config_kwargs['signature_version'] = settings.AWS_S3_SIGNATURE_VERSION
+        
+        if config_kwargs:
+            client_kwargs['config'] = Config(**config_kwargs)
+        
         s3_client = boto3.client('s3', **client_kwargs)
         
         # Generate unique filename while preserving original extension
