@@ -805,6 +805,18 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
         
+        // Handle Escape key for shareholder modal
+        shareholderModal.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && shareholderModal.classList.contains('show')) {
+                const modalInstance = bootstrap.Modal.getInstance(shareholderModal);
+                if (modalInstance) {
+                    modalInstance.hide();
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }
+        });
+        
         // Add backdrop when shareholder modal is shown
         shareholderModal.addEventListener('shown.bs.modal', function(e) {
             console.log('Shareholder modal shown - adding nested backdrop');
@@ -883,7 +895,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         // Handle Cancel button in footer
-        const cancelBtn = kycModal.querySelector('.btn-outline-secondary[data-bs-dismiss="modal"]');
+        const cancelBtn = kycModal.querySelector('.btn[data-bs-dismiss="modal"]');
         if (cancelBtn) {
             cancelBtn.addEventListener('click', function(e) {
                 e.preventDefault();
@@ -894,6 +906,30 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
         }
+        
+        // Handle Escape key to close modal
+        document.addEventListener('keydown', function(e) {
+            // Only handle Escape if the modal is visible
+            if (e.key === 'Escape' && kycModal.classList.contains('show')) {
+                // If shareholder modal is open, close it first
+                if (shareholderModal && shareholderModal.classList.contains('show')) {
+                    const shareholderModalInstance = bootstrap.Modal.getInstance(shareholderModal);
+                    if (shareholderModalInstance) {
+                        shareholderModalInstance.hide();
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                } else {
+                    // Close main KYC modal
+                    const modalInstance = bootstrap.Modal.getInstance(kycModal);
+                    if (modalInstance) {
+                        modalInstance.hide();
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                }
+            }
+        });
         
         // Clean up modal on hide
         kycModal.addEventListener('hidden.bs.modal', function() {
