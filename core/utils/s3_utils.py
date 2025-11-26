@@ -96,8 +96,8 @@ def generate_presigned_upload_url(object_key, content_type, expiration=3600):
             'ContentType': content_type,
             'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
         }
-        # Only include SSEKMSKeyId if KMS key is configured
-        if settings.AWS_CMK_KEY_ID:
+        # Only include SSEKMSKeyId if using KMS encryption and key is configured
+        if settings.AWS_S3_SERVER_SIDE_ENCRYPTION == 'aws:kms' and settings.AWS_CMK_KEY_ID:
             params['SSEKMSKeyId'] = settings.AWS_CMK_KEY_ID
         
         url = s3_client.generate_presigned_url(
@@ -146,20 +146,44 @@ def upload_file_to_s3(file, profile_type, business_profile_id, document_type):
         s3_path = f"{folder_path}/{unique_filename}"
         
         # Upload file with encryption
+        # Try KMS encryption first if configured, fallback to AES256 on permission errors
         extra_args = {
             'ContentType': file.content_type,
             'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
         }
-        # Only include SSEKMSKeyId if KMS key is configured
-        if settings.AWS_CMK_KEY_ID:
+        # Only include SSEKMSKeyId if using KMS encryption and key is configured
+        if settings.AWS_S3_SERVER_SIDE_ENCRYPTION == 'aws:kms' and settings.AWS_CMK_KEY_ID:
             extra_args['SSEKMSKeyId'] = settings.AWS_CMK_KEY_ID
         
-        s3_client.upload_fileobj(
-            file,
-            settings.AWS_STORAGE_BUCKET_NAME,
-            s3_path,
-            ExtraArgs=extra_args
-        )
+        try:
+            s3_client.upload_fileobj(
+                file,
+                settings.AWS_STORAGE_BUCKET_NAME,
+                s3_path,
+                ExtraArgs=extra_args
+            )
+        except ClientError as kms_error:
+            # If KMS encryption fails due to permission issues, retry with AES256
+            error_code = kms_error.response.get('Error', {}).get('Code', '')
+            if (settings.AWS_S3_SERVER_SIDE_ENCRYPTION == 'aws:kms' and 
+                error_code == 'AccessDenied' and 
+                'kms:GenerateDataKey' in str(kms_error)):
+                logger.warning(f"KMS encryption failed due to permissions, falling back to AES256: {str(kms_error)}")
+                # Reset file pointer for retry
+                file.seek(0)
+                # Retry with AES256 encryption
+                extra_args_fallback = {
+                    'ContentType': file.content_type,
+                    'ServerSideEncryption': 'AES256',
+                }
+                s3_client.upload_fileobj(
+                    file,
+                    settings.AWS_STORAGE_BUCKET_NAME,
+                    s3_path,
+                    ExtraArgs=extra_args_fallback
+                )
+            else:
+                raise  # Re-raise if it's not a KMS permission error
         
         # Generate URL
         url = f"https://{settings.AWS_STORAGE_BUCKET_NAME}.s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com/{s3_path}"
@@ -207,20 +231,44 @@ def upload_dataroom_file_to_s3(file, profile_type, business_profile_id, dataroom
             s3_path = f"{base_path}/{unique_filename}"
         
         # Upload file with encryption
+        # Try KMS encryption first if configured, fallback to AES256 on permission errors
         extra_args = {
             'ContentType': file.content_type,
             'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
         }
-        # Only include SSEKMSKeyId if KMS key is configured
-        if settings.AWS_CMK_KEY_ID:
+        # Only include SSEKMSKeyId if using KMS encryption and key is configured
+        if settings.AWS_S3_SERVER_SIDE_ENCRYPTION == 'aws:kms' and settings.AWS_CMK_KEY_ID:
             extra_args['SSEKMSKeyId'] = settings.AWS_CMK_KEY_ID
         
-        s3_client.upload_fileobj(
-            file,
-            settings.AWS_STORAGE_BUCKET_NAME,
-            s3_path,
-            ExtraArgs=extra_args
-        )
+        try:
+            s3_client.upload_fileobj(
+                file,
+                settings.AWS_STORAGE_BUCKET_NAME,
+                s3_path,
+                ExtraArgs=extra_args
+            )
+        except ClientError as kms_error:
+            # If KMS encryption fails due to permission issues, retry with AES256
+            error_code = kms_error.response.get('Error', {}).get('Code', '')
+            if (settings.AWS_S3_SERVER_SIDE_ENCRYPTION == 'aws:kms' and 
+                error_code == 'AccessDenied' and 
+                'kms:GenerateDataKey' in str(kms_error)):
+                logger.warning(f"KMS encryption failed due to permissions, falling back to AES256: {str(kms_error)}")
+                # Reset file pointer for retry
+                file.seek(0)
+                # Retry with AES256 encryption
+                extra_args_fallback = {
+                    'ContentType': file.content_type,
+                    'ServerSideEncryption': 'AES256',
+                }
+                s3_client.upload_fileobj(
+                    file,
+                    settings.AWS_STORAGE_BUCKET_NAME,
+                    s3_path,
+                    ExtraArgs=extra_args_fallback
+                )
+            else:
+                raise  # Re-raise if it's not a KMS permission error
         
         # Generate URL
         url = f"https://{settings.AWS_STORAGE_BUCKET_NAME}.s3.{settings.AWS_S3_REGION_NAME}.amazonaws.com/{s3_path}"

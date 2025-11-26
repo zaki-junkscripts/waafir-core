@@ -975,6 +975,14 @@ window.refreshDocumentList = function() {
             if (typeof window.reinitializeFileListEventHandlers === 'function') {
                 window.reinitializeFileListEventHandlers();
             }
+            
+            // Reinitialize translate and summarize button handlers
+            if (typeof window.WaafirDocumentTranslate !== 'undefined' && typeof window.WaafirDocumentTranslate.init === 'function') {
+                window.WaafirDocumentTranslate.init();
+            }
+            if (typeof window.WaafirDocumentSummary !== 'undefined' && typeof window.WaafirDocumentSummary.init === 'function') {
+                window.WaafirDocumentSummary.init();
+            }
         },
         error: function(xhr, status, error) {
             console.error("[DEBUG] Failed to refresh document list:", error);
