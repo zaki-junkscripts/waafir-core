@@ -27,8 +27,8 @@ class BasicAuthMiddleware:
         if not self.enabled:
             return self.get_response(request)
         
-        # Skip basic auth for health check endpoint
-        if request.path == '/health' or request.path == '/health/':
+        # Skip basic auth for health check endpoint and public API endpoints
+        if request.path in ['/health', '/health/', '/api/contact/', '/api/contact']:
             return self.get_response(request)
         
         # Check for Authorization header

@@ -53,6 +53,32 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
 
+# CORS Settings
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
+    "https://live.waafir.io",
+    "https://www.waafir.io",
+    "https://waafir.io"
+])
+
+# Allow specific headers for CORS
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+]
+
+# Allow credentials (cookies, authorization headers) to be sent with CORS requests
+CORS_ALLOW_CREDENTIALS = True
+
+# Allow all HTTP methods for CORS
+CORS_ALLOW_ALL_ORIGINS = False  # Set to False for security, use CORS_ALLOWED_ORIGINS instead
+
 # Use session-based message storage
 MESSAGE_STORAGE = 'django.contrib.messages.storage.session.SessionStorage'
 
@@ -77,6 +103,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "corsheaders",
     "core",
     "storages",
     "rest_framework",
@@ -89,6 +116,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "core.middleware.basic_auth_middleware.BasicAuthMiddleware",  # Basic auth for non-production
     "django.contrib.sessions.middleware.SessionMiddleware",
     "core.middleware.health_check_middleware.HealthCheckMiddleware",  # Must be before CommonMiddleware
