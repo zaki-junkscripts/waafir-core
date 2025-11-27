@@ -54,11 +54,7 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
 
 # CORS Settings
-CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
-    "https://live.waafir.io",
-    "https://www.waafir.io",
-    "https://waafir.io"
-])
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS')
 
 # Allow specific headers for CORS
 CORS_ALLOW_HEADERS = [
