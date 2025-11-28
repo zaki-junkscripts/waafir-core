@@ -471,7 +471,83 @@
       codeLines = [];
     }
 
-    lines.forEach(function (line) {
+    function isTableDivider(line) {
+      if (!line) return false;
+      var trimmed = line.trim();
+      if (!trimmed) return false;
+      trimmed = trimmed.replace(/^\|/, '').replace(/\|$/, '');
+      if (!trimmed) return false;
+      var parts = trimmed.split('|');
+      return parts.every(function(part) {
+        return /^:?-{3,}:?$/.test(part.trim());
+      });
+    }
+
+    function isTableRow(line) {
+      if (!line) return false;
+      if (line.indexOf('|') === -1) return false;
+      var trimmed = line.trim();
+      if (!trimmed) return false;
+      // Check if it's a table row by ensuring it has at least 2 pipe-separated cells
+      trimmed = trimmed.replace(/^\|/, '').replace(/\|$/, '');
+      var parts = trimmed.split('|');
+      return parts.length >= 2 && parts.some(function(part) {
+        return part.trim().length > 0;
+      });
+    }
+
+    function splitTableCells(line) {
+      var trimmed = (line || '').trim();
+      trimmed = trimmed.replace(/^\|/, '').replace(/\|$/, '');
+      if (!trimmed) return [];
+      return trimmed.split('|').map(function(cell) {
+        return cell.trim();
+      });
+    }
+
+    function parseAlignment(line) {
+      var trimmed = (line || '').trim();
+      trimmed = trimmed.replace(/^\|/, '').replace(/\|$/, '');
+      if (!trimmed) return [];
+      return trimmed.split('|').map(function(segment) {
+        var cell = segment.trim();
+        var left = cell.startsWith(':');
+        var right = cell.endsWith(':');
+        if (left && right) return 'center';
+        if (right) return 'right';
+        return 'left';
+      });
+    }
+
+    function renderTable(headerCells, bodyRows, alignments) {
+      if (!headerCells.length) return '';
+      var tableHtml = '<div class="waafir-md-table-wrapper"><table class="table table-sm table-bordered waafir-md-table"><thead><tr>';
+      headerCells.forEach(function(cell, index) {
+        var align = alignments[index] || 'left';
+        tableHtml += '<th style="text-align:' + align + ';">' + formatInlineMarkdown(cell) + '</th>';
+      });
+      tableHtml += '</tr></thead>';
+      if (bodyRows.length) {
+        tableHtml += '<tbody>';
+        bodyRows.forEach(function(row) {
+          tableHtml += '<tr>';
+          for (var i = 0; i < headerCells.length; i++) {
+            var value = row[i] || '';
+            var align = alignments[i] || 'left';
+            tableHtml += '<td style="text-align:' + align + ';">' + formatInlineMarkdown(value) + '</td>';
+          }
+          tableHtml += '</tr>';
+        });
+        tableHtml += '</tbody>';
+      }
+      tableHtml += '</table></div>';
+      return tableHtml;
+    }
+
+    for (var index = 0; index < lines.length; index++) {
+      var rawLine = lines[index];
+      var line = rawLine;
+
       if (line.trim().startsWith('```')) {
         if (inCode) {
           flushCode();
@@ -480,18 +556,48 @@
           inCode = true;
           codeLines = [];
         }
-        return;
+        continue;
       }
 
       if (inCode) {
         codeLines.push(escapeHtml(line));
-        return;
+        continue;
       }
 
       if (!line.trim()) {
         closeList();
         html += '<div class="waafir-md-spacer"></div>';
-        return;
+        continue;
+      }
+
+      if (
+        isTableRow(line) &&
+        index + 1 < lines.length &&
+        isTableDivider(lines[index + 1])
+      ) {
+        closeList();
+        var headerCells = splitTableCells(line);
+        var alignments = parseAlignment(lines[index + 1]);
+        var bodyRows = [];
+        var walker = index + 2;
+        while (walker < lines.length) {
+          var possibleRow = lines[walker];
+          if (!possibleRow.trim()) {
+            if (walker + 1 < lines.length && isTableRow(lines[walker + 1])) {
+              walker += 1;
+              continue;
+            }
+            break;
+          }
+          if (!isTableRow(possibleRow)) {
+            break;
+          }
+          bodyRows.push(splitTableCells(possibleRow));
+          walker += 1;
+        }
+        html += renderTable(headerCells, bodyRows, alignments);
+        index = walker - 1;
+        continue;
       }
 
       var heading = line.match(/^(#{1,6})\s+(.*)$/);
@@ -499,7 +605,7 @@
         closeList();
         var level = heading[1].length;
         html += '<h' + level + '>' + formatInlineMarkdown(heading[2]) + '</h' + level + '>';
-        return;
+        continue;
       }
 
       var ordered = line.match(/^\s*\d+\.\s+(.*)$/);
@@ -510,7 +616,7 @@
           html += '<ol>';
         }
         html += '<li>' + formatInlineMarkdown(ordered[1]) + '</li>';
-        return;
+        continue;
       }
 
       var bullet = line.match(/^\s*[-*+]\s+(.*)$/);
@@ -521,15 +627,18 @@
           html += '<ul>';
         }
         html += '<li>' + formatInlineMarkdown(bullet[1]) + '</li>';
-        return;
+        continue;
       }
 
       closeList();
       html += '<p>' + formatInlineMarkdown(line) + '</p>';
-    });
+    }
 
     closeList();
-    flushCode();
+    if (inCode) {
+      flushCode();
+    }
+
     return html;
   }
 
