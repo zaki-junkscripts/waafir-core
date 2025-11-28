@@ -220,6 +220,7 @@ def build_payload(
 def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> Dict[str, Any]:
     """
     Send the Stage 1 prompt to the existing RAG search API.
+    Uses GET request with query parameters (API only supports GET).
     """
 
     rag_url = getattr(settings, "RAG_SEARCH_API_URL", None)
@@ -228,6 +229,10 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
         return heuristic_structure(payload["documents"], payload["template"])
 
     prompt = _build_structure_prompt(payload)
+    
+    # Log the final prompt for debugging
+    logger.info("AI Organise prompt (length: %d chars):\n%s", len(prompt), prompt)
+    
     params = {
         "q": prompt,
         "tenant_id": payload["tenant_id"],
@@ -258,10 +263,16 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
     finally:
         duration_ms = (time.perf_counter() - start) * 1000 if rag_url else None
         if rag_url:
+            # Log with redacted prompt for large requests
+            log_params = {**params}
+            if len(prompt) > 500:
+                log_params["q"] = f"[prompt: {len(prompt)} chars]"
+            else:
+                log_params["q"] = prompt
             _log_rag_call(
                 url=rag_url,
                 method="GET",
-                params=params,
+                params=log_params,
                 response=response,
                 duration_ms=duration_ms,
                 error=error_message,
@@ -271,50 +282,113 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
     return heuristic_structure(payload["documents"], payload["template"])
 
 
+def _truncate_summary_to_words(text: str, max_words: int = 100) -> str:
+    """
+    Truncate text to a maximum number of words.
+    
+    Args:
+        text: The text to truncate
+        max_words: Maximum number of words to keep (default: 100)
+    
+    Returns:
+        Truncated text with "..." appended if truncated
+    """
+    if not text:
+        return ""
+    
+    words = text.split()
+    if len(words) <= max_words:
+        return text
+    
+    truncated = " ".join(words[:max_words])
+    return truncated + "..."
+
+
 def _build_structure_prompt(payload: Dict[str, Any]) -> str:
+    """
+    Build the AI Organise prompt according to the specification.
+    Uses the role of a junior investment banker and includes structured summaries.
+    Summaries are truncated to 100 words max to keep URL size manageable for GET requests.
+    """
+    stage = payload.get('stage', 'seed')
+    funding_type = payload.get('funding_type', 'equity')
     template_str = json.dumps(payload["template"], indent=2)
+    
+    # Format documents with their summaries
+    # Limit summary to 100 words max to prevent URL size issues with GET requests
+    MAX_SUMMARY_WORDS = 100
     document_lines = []
     for doc in payload["documents"]:
-        summary = (doc.get("summary") or "")[:500]
+        summary = doc.get("summary") or ""
+        # Truncate summary to 100 words max
+        summary = _truncate_summary_to_words(summary, MAX_SUMMARY_WORDS)
+        
         document_lines.append(
-            f"- document_id: {doc['id']}\n"
-            f"  name: {doc['name']}\n"
-            f"  path: {doc['path']}\n"
-            f"  mime_type: {doc['mime_type']}\n"
-            f"  size_bytes: {doc['size_bytes']}\n"
-            f"  updated_at: {doc.get('updated_at')}\n"
-            f"  summary_or_excerpt: {summary}"
+            f"* document_id: {doc['id']}\n"
+            f"* document_name: {doc['name']}\n"
+            f"* summary: {summary}"
         )
+    
+    documents_text = "\n\n".join(document_lines)
 
-    instructions = """
-You are an AI assistant specialising in virtual data room organisation.
-Given the template hierarchy, company stage, funding type and the list of files, produce JSON with the following keys:
-{
-  "suggested_structure": {<template structure with file names inserted in arrays>},
-  "missing_sections": ["Template/Leaf/Path"],
+    prompt = f"""You are a junior investment banker assembling a virtual data room (VDR) for a {stage} stage company raising {funding_type}.
+
+You will be given:
+A folder taxonomy (specific to the company's stage and the type of funding being raised)
+A list of documents, each containing:
+* document_id
+* document_name
+* summary (structured summary including a suggested folder path)
+
+Your task is to analyse all summaries and produce a complete, investor-ready VDR structure.
+
+Return JSON only with the following keys:
+
+{{
+  "suggested_structure": {{
+      // Full template hierarchy.
+      // Each leaf node must contain an array of document_names assigned to that path.
+      // Empty leaves should remain empty.
+  }},
+  "missing_sections": [
+      // List template paths where no documents have been provided
+      // but which are expected for this stage of company & fundraising type.
+  ],
   "completeness_score": 0-100,
+      // Score based on % of required sections populated.
+      // Weight governance, financial statements, legal, and commercial documents more heavily.
   "document_mappings": [
-    {"document_id": "...", "document_name": "...", "suggested_path": "Section/Subsection"}
+      {{
+        "document_id": "...",
+        "document_name": "...",
+        "suggested_path": "Section/Subsection/Subfolder"
+      }}
   ],
   "rename_suggestions": [
-    {"document_id": "...", "current_name": "...", "suggested_name": "...", "reason": "..."}
+      {{
+        "document_id": "...",
+        "current_name": "...",
+        "suggested_name": "...",
+        "reason": "..."
+      }}
   ]
-}
+}}
+
+Additional instructions:
+Use only the folder paths provided in the taxonomy — do not invent new folder names.
+If a summary's suggested path conflicts with the taxonomy, choose the closest valid folder and explain in reason.
+Recommend renaming files only when the current name is unclear, inconsistent, or non-descriptive.
+Treat investor-readiness as the priority: highlight any missing financials, legal agreements, governance documents, or commercial pipeline items.
+Ensure the JSON is syntactically valid and contains no commentary outside the JSON object.
+
 Return JSON only.
-""".strip()
 
-    prompt = f"""
-{instructions}
-
-Company Stage: {payload['stage']}
-Funding Type: {payload['funding_type']}
-
-Template:
+Folder taxonomy:
 {template_str}
 
 Documents:
-{chr(10).join(document_lines)}
-""".strip()
+{documents_text}"""
+    
     return prompt
 
 
