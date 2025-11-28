@@ -15,6 +15,25 @@ class DocumentTextExtractionError(Exception):
     """Raised when document text cannot be extracted."""
 
 
+MIME_ALIASES = {
+    # Application specific shorthands we set elsewhere in the codebase
+    "application/doc": "application/msword",
+    "application/docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/ppt": "application/vnd.ms-powerpoint",
+    "application/pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/xls": "application/vnd.ms-excel",
+    "application/xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
+def _normalize_content_type(content_type: Optional[str]) -> Optional[str]:
+    """Map internal custom MIME shorthands to their canonical equivalents."""
+    if not content_type:
+        return None
+    normalized = MIME_ALIASES.get(content_type.lower(), content_type)
+    return normalized.lower()
+
+
 def _detect_encoding(blob: bytes) -> str:
     """Best-effort detection of text encoding."""
     try:
@@ -76,7 +95,7 @@ def _extract_text_from_file(file_path: str, content_type: Optional[str]) -> str:
     if not content_type:
         return _extract_plain_text(file_path)
 
-    content_type = content_type.lower()
+    content_type = _normalize_content_type(content_type) or content_type.lower()
     if "pdf" in content_type:
         return _extract_pdf_text(file_path)
     if content_type in ("text/plain", "text/csv", "text/markdown"):
