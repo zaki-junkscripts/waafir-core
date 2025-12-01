@@ -2,13 +2,8 @@ name: Deploy to AWS ECS
 
 on:
   push:
-    branches:
-      - main
-      - master
-      - ci-cd  # Added for testing before merge
-    paths:
-      - '**'
-      - '.github/workflows/deploy.yml'
+    tags:
+      - 'v*'  # Deploy on version tags (e.g., v1.0.0, v1.2.3)
   workflow_dispatch:
     inputs:
       service:
@@ -29,7 +24,7 @@ jobs:
       ecs_service: Waafir-Live-django-service
       build_context: .
       dockerfile_path: ./docker/Dockerfile
-      image_tag: ${{ github.sha }}
+      image_tag: ${{ github.ref_name }}
     secrets:
       AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
 
