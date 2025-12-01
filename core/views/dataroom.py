@@ -2567,11 +2567,6 @@ def document_preview(request, document_id):
         # If document is archived, add a note in the context
         is_using_unarchived = document.archived and document_version and not document_version.archived
         
-        # Debug: Log the OnlyOffice URLs being used
-        logger.info(f"DEBUG OnlyOffice - SERVER_URL: {getattr(settings, 'ONLYOFFICE_SERVER_URL', 'NOT_SET')}")
-        logger.info(f"DEBUG OnlyOffice - API_URL: {getattr(settings, 'ONLYOFFICE_API_URL', 'NOT_SET')}")
-        logger.info(f"DEBUG OnlyOffice - PUBLIC_URL: {getattr(settings, 'ONLYOFFICE_PUBLIC_URL', 'NOT_SET')}")
-        
         context = {
             'document': document,
             'document_name': document.document_name,  # Add document_name directly to the context
