@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email, URLValidator
 from ..utils.s3_utils import upload_file_to_s3, generate_presigned_upload_url, get_presigned_document_url
 from ..utils.file_validators import FileValidators
+from ..utils.validators import validate_text_field
 from core.utils.settings_helper import is_kyc_required, is_analytics_dashboard_enabled_globally
 import re
 import logging
@@ -70,8 +71,21 @@ def onboarding_step_one(request):
         errors = {}
         if not company_name:
             errors['company_name'] = 'Company name is required'
+        else:
+            # Validate company name - only allowed characters
+            try:
+                validate_text_field(company_name, 'Company name', field_type='company_name')
+            except ValidationError as e:
+                errors['company_name'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+        
         if not address:
             errors['address'] = 'Company address is required'
+        else:
+            # Validate address - only allowed characters
+            try:
+                validate_text_field(address, 'Company address', field_type='address')
+            except ValidationError as e:
+                errors['address'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
         if not website:
             errors['website'] = 'Company website is required'
         else:
@@ -89,10 +103,11 @@ def onboarding_step_one(request):
             errors['team_size'] = 'Team size is required'
         else:
             try:
-                if int(team_size) <= 0:
-                    errors['team_size'] = 'Team size must be greater than 0'
+                team_size_int = int(team_size)
+                if team_size_int < 1:
+                    errors['team_size'] = 'Team size must be a positive number (at least 1)'
             except (TypeError, ValueError):
-                errors['team_size'] = 'Team size must be a number'
+                errors['team_size'] = 'Team size must be a valid number'
         if not founded_date:
             errors['founded_date'] = 'Founded date is required'
         
@@ -162,6 +177,12 @@ def onboarding_step_one(request):
                 founded_date = datetime.strptime(founded_date, '%Y-%m-%d').date()
             
             team_size = int(team_size)
+            
+            # Double-check team size is positive (safety check)
+            if team_size < 1:
+                logger.warning(f"Invalid team size detected: {team_size}")
+                messages.error(request, 'Team size must be a positive number (at least 1).')
+                return render(request, 'onboarding/step_one.html', {'current_step': 1})
             
             # Validate founded date is not in the future
             today = datetime.now().date()
@@ -484,8 +505,26 @@ def onboarding_step_three(request):
         }
         # Check required text fields
         for field, label in required_fields.items():
-            if not request.POST.get(field):
+            field_value = request.POST.get(field)
+            if not field_value:
                 context['errors'][field] = f'{label} is required'
+            else:
+                # Validate text fields - only allowed characters (excluding email and phone)
+                if field == 'registration_number':
+                    try:
+                        validate_text_field(field_value, label, field_type='registration_number')
+                    except ValidationError as e:
+                        context['errors'][field] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+                elif field == 'registration_address':
+                    try:
+                        validate_text_field(field_value, label, field_type='address')
+                    except ValidationError as e:
+                        context['errors'][field] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+                elif field == 'invoice_contact_name':
+                    try:
+                        validate_text_field(field_value, label, field_type='name')
+                    except ValidationError as e:
+                        context['errors'][field] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
 
         # Get file references from form data
         file_references = {
@@ -535,6 +574,12 @@ def onboarding_step_three(request):
                 for idx, (name, phone, email) in enumerate(zip(shareholder_names, shareholder_phones, shareholder_emails)):
                     if not name:
                         context['errors'][f'shareholder_name_{idx}'] = 'Shareholder name is required'
+                    else:
+                        # Validate shareholder name - only allowed characters
+                        try:
+                            validate_text_field(name, 'Shareholder name', field_type='name')
+                        except ValidationError as e:
+                            context['errors'][f'shareholder_name_{idx}'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
                     if not re.match(phone_pattern, phone):
                         context['errors'][f'shareholder_phone_{idx}'] = 'Invalid phone number format'
                     try:

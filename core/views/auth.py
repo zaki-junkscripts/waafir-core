@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth.password_validation import validate_password
 from ..models import CustomUser, DocumentAccess, UserBusinessProfile
 from ..utils.error_handlers import handle_exception, add_validation_errors_to_messages
-from ..utils.validators import validate_email_address
+from ..utils.validators import validate_email_address, validate_text_field
 from ..utils.messages import ErrorMessages, SuccessMessages
 from ..middleware.rate_limit import login_rate_limit
 from ..utils.ip_utils import get_client_ip
@@ -210,6 +210,20 @@ def register_view(request):
                 validate_email_address(email)
             except ValidationError as e:
                 context['field_errors']['email'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+                return render(request, 'auth/register.html', context)
+
+            # Validate first name - only allowed characters
+            try:
+                validate_text_field(first_name, 'First name', field_type='name')
+            except ValidationError as e:
+                context['field_errors']['first_name'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+                return render(request, 'auth/register.html', context)
+
+            # Validate last name - only allowed characters
+            try:
+                validate_text_field(last_name, 'Last name', field_type='name')
+            except ValidationError as e:
+                context['field_errors']['last_name'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
                 return render(request, 'auth/register.html', context)
 
             if password1 != password2:

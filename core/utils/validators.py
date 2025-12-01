@@ -3,6 +3,7 @@ from django.core.validators import EmailValidator
 from django.conf import settings
 import re
 
+import re
 
 def validate_file_size(value):
     """
@@ -100,3 +101,60 @@ def validate_and_sanitize_search_query(query):
         return None, 'Search query cannot be empty after sanitization'
     
     return query, None
+
+
+def validate_text_field(value, field_name='Field', field_type='general'):
+    """
+    Validates that a text field contains only allowed characters.
+    Uses an allowlist approach - only allows valid characters and blocks everything else.
+    
+    Args:
+        value: The text value to validate
+        field_name: The name of the field for error message (optional)
+        field_type: Type of field ('name', 'company_name', 'address', 'registration_number', 'general')
+                   Determines which characters are allowed
+    Raises:
+        ValidationError: If invalid characters are found
+    """
+    if not value:
+        return
+    
+    # Define allowed characters based on field type
+    allowed_patterns = {
+        'name': r'^[a-zA-Z\s\-\'\.]+$',  # Letters, spaces, hyphens, apostrophes, periods (for titles)
+        'company_name': r'^[a-zA-Z0-9\s\-\'\.\,\&]+$',  # Letters, numbers, spaces, hyphens, apostrophes, periods, commas, ampersands
+        'address': r'^[a-zA-Z0-9\s\-\'\.\,\/\#]+$',  # Letters, numbers, spaces, hyphens, apostrophes, periods, commas, slashes, hash
+        'registration_number': r'^[a-zA-Z0-9\s\-]+$',  # Letters, numbers, spaces, hyphens
+        'general': r'^[a-zA-Z0-9\s\-\'\.\,]+$'  # Default: Letters, numbers, spaces, hyphens, apostrophes, periods, commas
+    }
+    
+    # Get the pattern for the field type, default to 'general'
+    pattern = allowed_patterns.get(field_type, allowed_patterns['general'])
+    
+    # Check if value matches the allowed pattern
+    if not re.match(pattern, value):
+        # Find invalid characters to show in error message
+        # Extract the character class from the pattern (remove anchors and quantifiers)
+        char_class_pattern = pattern.replace('^', '').replace('$', '').replace('+', '')
+        
+        invalid_chars = []
+        for char in value:
+            # Check if character matches the allowed character class
+            if not re.match(char_class_pattern, char):
+                if char not in invalid_chars:
+                    invalid_chars.append(char)
+                    if len(invalid_chars) >= 3:  # Limit to 3 examples
+                        break
+        
+        if invalid_chars:
+            invalid_examples = ', '.join(f"'{c}'" for c in invalid_chars[:3])
+            raise ValidationError(
+                f'{field_name} contains invalid characters ({invalid_examples}). '
+                f'Only letters, numbers, and common punctuation are allowed.'
+            )
+        else:
+            # Fallback error if we couldn't identify specific invalid characters
+            raise ValidationError(
+                f'{field_name} contains invalid characters. '
+                f'Only letters, numbers, and common punctuation are allowed.'
+            )
