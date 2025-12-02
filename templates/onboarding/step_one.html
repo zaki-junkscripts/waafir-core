@@ -435,8 +435,8 @@
                 if (input.name === 'team_size') {
                     const teamSizeValue = parseInt(value);
                     if (isNaN(teamSizeValue) || teamSizeValue < 1) {
-                        isValid = false;
-                        return;
+                    isValid = false;
+                    return;
                     }
                 }
                 
@@ -461,10 +461,10 @@
             if (teamSizeInput.value) {
                 const teamSizeValue = parseInt(teamSizeInput.value);
                 if (isNaN(teamSizeValue) || teamSizeValue < 1) {
-                    teamSizeInput.classList.add('is-invalid');
-                    isValid = false;
-                } else {
-                    teamSizeInput.classList.remove('is-invalid');
+                teamSizeInput.classList.add('is-invalid');
+                isValid = false;
+            } else {
+                teamSizeInput.classList.remove('is-invalid');
                 }
             }
             

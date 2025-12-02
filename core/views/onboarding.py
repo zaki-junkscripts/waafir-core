@@ -9,6 +9,7 @@ from ..utils.s3_utils import upload_file_to_s3, generate_presigned_upload_url, g
 from ..utils.file_validators import FileValidators
 from ..utils.validators import validate_text_field
 from core.utils.settings_helper import is_kyc_required, is_analytics_dashboard_enabled_globally
+import base64
 import re
 import logging
 from django.db import transaction
@@ -970,12 +971,13 @@ logger = logging.getLogger(__name__)
 
 @login_required(login_url='login')
 def get_presigned_url(request):
-    """Generate a presigned URL for direct S3 upload"""
+    """Generate a presigned URL for direct S3 upload with file content validation"""
     try:
         data = json.loads(request.body)
         file_name = data.get('fileName')
         file_type = data.get('fileType')
         content_type = data.get('contentType')
+        file_content_base64 = data.get('fileContent')  # First bytes of file in base64
         
         if not all([file_name, file_type, content_type]):
             logger.error('Missing required parameters in presigned URL request')
@@ -990,6 +992,35 @@ def get_presigned_url(request):
         
         # Generate unique filename with extension
         file_extension = os.path.splitext(file_name)[1]
+        
+        # Normalize field name for validation (map modal names to actual field names)
+        field_name_mapping = {
+            'modal_shareholder_picture': 'shareholder_picture',
+            'modal_shareholder_address': 'shareholder_address_proof',
+            'shareholder_pictures[]': 'shareholder_picture',
+            'shareholder_address_proofs[]': 'shareholder_address_proof',
+        }
+        normalized_field_name = field_name_mapping.get(file_type, file_type)
+        
+        # Validate file content if provided (security check)
+        if file_content_base64:
+            try:
+                FileValidators.validate_file_content_from_base64(
+                    file_content_base64,
+                    normalized_field_name,
+                    file_extension
+                )
+            except ValidationError as e:
+                logger.warning(f'File content validation failed for {file_name}: {str(e)}')
+                return JsonResponse({
+                    'error': str(e),
+                    'code': 'INVALID_FILE_CONTENT'
+                }, status=400)
+        else:
+            logger.warning(f'No file content provided for validation: {file_name}')
+            # In production, you might want to require file content validation
+            # For now, we'll allow it but log a warning
+        
         unique_filename = f"{file_type}-{uuid.uuid4()}{file_extension}"
         
         # Create folder structure: profile_type-uuid/onboarding/document_type/filename
@@ -1007,6 +1038,9 @@ def get_presigned_url(request):
             'sseAlgorithm': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
             'sseKmsKeyId': settings.AWS_CMK_KEY_ID
         })
+    except ValidationError as e:
+        logger.error(f'Validation error in get_presigned_url: {str(e)}')
+        return JsonResponse({'error': str(e), 'code': 'VALIDATION_ERROR'}, status=400)
     except Exception as e:
         logger.exception(f'Exception in get_presigned_url: {str(e)}')
-        return JsonResponse({'error': str(e)}, status=400)
+        return JsonResponse({'error': 'An error occurred while processing your request'}, status=400)

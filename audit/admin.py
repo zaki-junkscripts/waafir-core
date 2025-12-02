@@ -5,6 +5,8 @@ from .models import LogEntryMaskedEmail
 import sys
 import json
 from django.utils.html import format_html, escape
+from django.utils.safestring import mark_safe
+
 
 # Register the LogEntryMaskedEmail model
 admin.site.register(LogEntryMaskedEmail)
@@ -91,7 +93,7 @@ def get_changes_display(self, obj):
         if obj.action == 0:  # CREATE
             # Escape object_repr to prevent XSS
             escaped_repr = escape(str(obj.object_repr)) if obj.object_repr else ""
-            return f"Created: {escaped_repr}"
+            return mark_safe(f"Created: {escaped_repr}")
             
         # For updates, show the changes
         if not obj.changes:
@@ -144,4 +146,3 @@ get_object_repr_display.short_description = "Message"
 DefaultLogEntryAdmin.get_object_repr_display = get_object_repr_display
 
 # No need to register again as it's already registered by auditlog
-

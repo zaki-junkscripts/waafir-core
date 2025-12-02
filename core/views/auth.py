@@ -10,6 +10,8 @@ from ..utils.messages import ErrorMessages, SuccessMessages
 from ..middleware.rate_limit import login_rate_limit
 from ..utils.ip_utils import get_client_ip
 from django.core.cache import cache
+from auditlog.models import LogEntry
+from django.contrib.contenttypes.models import ContentType
 import logging
 from rest_framework import status
 from rest_framework.views import APIView
@@ -36,7 +38,7 @@ def login_view(request):
         if next_url and next_url.startswith('/admin/'):
             return redirect(next_url)
         return redirect('dashboard')
-    
+
     # Clear any stale messages from previous sessions on GET request only
     # Don't clear messages on POST requests as they might contain important feedback
     if request.method == 'GET':
@@ -45,16 +47,16 @@ def login_view(request):
         for _ in storage:
             pass
         storage.used = True
-    
+
     next_url = '/'
     login_failed = False
     email = ''  # Initialize email to preserve it on form errors
     field_errors = {}  # Initialize field errors
-    
+
     if request.method == 'POST':
         email = request.POST.get('email', '').strip()
         password = request.POST.get('password', '').strip()
-        
+
         # Basic validation
         if not email or not password:
             login_failed = True
@@ -64,10 +66,10 @@ def login_view(request):
                 'email': email,
                 'next': next_url
             })
-        
+
         # Try to authenticate with the email as username
         user = authenticate(request, username=email, password=password)
-        
+
         if user is not None:
             # Reset login attempts on successful login
             ip = get_client_ip(request)
@@ -75,25 +77,25 @@ def login_view(request):
             lock_key = f"login_locked:{ip}:{email}"
             cache.delete(cache_key)
             cache.delete(lock_key)
-            
+
             login(request, user)
             messages.success(request, 'Login successful!')
-            
+
             # Check if user has pending invitations
             pending_invitations_count = CompanyInvitation.objects.filter(
                 email=user.email,
                 is_accepted=False,
                 expires_at__gt=timezone.now()
             ).count()
-            
+
             if pending_invitations_count > 0:
                 messages.info(request, f"You have {pending_invitations_count} pending organization invitations. Please review them on the home page.")
-            
+
             # Check onboarding status
             if not user.is_onboarding_completed:
                 # Redirect to appropriate onboarding step
                 return redirect(user.current_onboarding_url)
-            
+
             # Check if 2FA is enabled
             if user.two_factor_enabled and not request.session.get('is_verified'):
                 # Generate and send OTP
@@ -104,18 +106,21 @@ def login_view(request):
                 if next_url:
                     request.session['next_url'] = next_url
                 return redirect('two_factor_verification')
-            
+
             if next_url:
                 return redirect(next_url)
             return redirect('dashboard')
         else:
             login_failed = True
             # Log failed authentication attempt for debugging
-            logger.warning(f"Failed login attempt for email: {email} from IP: {get_client_ip(request)}")
-            
+            ip_address = get_client_ip(request)
+            logger.warning(f"Failed login attempt for email: {email} from IP: {ip_address}")
+
             # Initialize field errors
             field_errors = {}
-            
+            existing_user = None
+            failure_reason = None
+
             # Check if user exists to provide specific field errors
             try:
                 existing_user = CustomUser.objects.get(email=email)
@@ -123,21 +128,43 @@ def login_view(request):
                 if not existing_user.is_active:
                     field_errors['email'] = 'Your account has been deactivated. Please contact support.'
                     messages.error(request, 'Your account has been deactivated. Please contact support.')
+                    failure_reason = 'Account deactivated'
                 else:
                     # User exists but password is incorrect
                     field_errors['password'] = 'Incorrect password. Please try again.'
                     messages.error(request, 'Invalid login credentials. Please check your email and password.')
+                    failure_reason = 'Incorrect password'
             except CustomUser.DoesNotExist:
                 logger.warning(f"Login failed - user does not exist: {email}")
                 # Email doesn't exist in our system
                 field_errors['email'] = 'Please enter correct email address.'
                 messages.error(request, 'Invalid login credentials. Please check your email and password.')
+                failure_reason = 'User does not exist'
             except Exception as e:
                 logger.error(f"Error checking user existence during login: {str(e)}")
                 # Generic error for any unexpected issues
                 field_errors['email'] = 'Unable to verify email address. Please try again.'
                 messages.error(request, 'Login error. Please try again.')
-    
+                failure_reason = f'Error: {str(e)}'
+
+            # Create audit log entry for failed login attempt
+            try:
+                LogEntry.objects.create(
+                    actor=existing_user,
+                    action=3,
+                    content_type=(
+                        ContentType.objects.get_for_model(CustomUser)
+                        if existing_user
+                        else None
+                    ),
+                    object_id=str(existing_user.id) if existing_user else None,
+                    object_repr=f"Failed login attempt - Email: {email} | Reason: {failure_reason} | IP: {ip_address}",
+                )
+
+            except Exception as e:
+                # Don't let audit logging errors break the login flow
+                logger.error(f"Error creating audit log for failed login: {e}")
+
     return render(request, 'auth/login.html', {
         'login_failed': login_failed,
         'email': email,

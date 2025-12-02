@@ -786,6 +786,14 @@ $(function () {
           // Replace entire container content (more robust)
           $container.html(newContainer.innerHTML);
 
+          // Reinitialize file row handlers after content is loaded
+          if (typeof window.initializeFileRowHandlers === 'function') {
+            window.initializeFileRowHandlers();
+          }
+          if (typeof window.reinitializeFileListEventHandlers === 'function') {
+            window.reinitializeFileListEventHandlers();
+          }
+
           // If there are no visible file rows (only folders), show illustrated empty state
           const $tbody = $container.find('.file-list-table tbody');
           if ($tbody.length) {
@@ -807,6 +815,14 @@ $(function () {
           const newTbody = $(doc).find('tbody').html();
           if (newTbody) {
             $('tbody').html(newTbody);
+            
+            // Reinitialize file row handlers after content is loaded
+            if (typeof window.initializeFileRowHandlers === 'function') {
+              window.initializeFileRowHandlers();
+            }
+            if (typeof window.reinitializeFileListEventHandlers === 'function') {
+              window.reinitializeFileListEventHandlers();
+            }
           } else {
             console.error("Could not find document table in the response");
             showNotification("Failed to refresh document list");

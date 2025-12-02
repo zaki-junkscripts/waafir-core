@@ -32,19 +32,38 @@ class KYCFormHandler {
         // Form submission
         this.form.addEventListener('submit', this.handleFormSubmit.bind(this));
         
-        // File input changes
-        document.querySelectorAll('input[type="file"]').forEach(input => {
-            input.addEventListener('change', this.handleFileChange.bind(this));
-        });
+        // File input changes - attach to all file inputs including modal ones
+        this.attachFileInputListeners();
         
-        // Shareholder form - now handled by modal in step_three.html
-        // const addShareholderBtn = document.getElementById('add-shareholder');
-        // if (addShareholderBtn) {
-        //     addShareholderBtn.addEventListener('click', this.addShareholderEntry.bind(this));
-        // }
+        // Re-attach listeners when modal opens (to ensure modal inputs are handled)
+        const shareholderModal = document.getElementById('shareholderModal');
+        if (shareholderModal) {
+            shareholderModal.addEventListener('shown.bs.modal', () => {
+                // Re-attach listeners to modal file inputs when modal opens
+                const modalFileInputs = shareholderModal.querySelectorAll('input[type="file"]');
+                modalFileInputs.forEach(input => {
+                    // Check if listener is already attached by checking for a data attribute
+                    if (!input.dataset.kycHandlerAttached) {
+                        input.addEventListener('change', this.handleFileChange.bind(this));
+                        input.dataset.kycHandlerAttached = 'true';
+                    }
+                });
+            });
+        }
         
         // Input changes for data persistence
         this.form.addEventListener('input', this.updateStoredFormData.bind(this));
+    }
+    
+    attachFileInputListeners() {
+        // Attach listeners to all file inputs on the page
+        document.querySelectorAll('input[type="file"]').forEach(input => {
+            // Only attach if not already attached
+            if (!input.dataset.kycHandlerAttached) {
+                input.addEventListener('change', this.handleFileChange.bind(this));
+                input.dataset.kycHandlerAttached = 'true';
+            }
+        });
     }
 
     async handleFileChange(event) {
@@ -188,6 +207,10 @@ class KYCFormHandler {
     }
 
     async getPresignedUrl(file, inputName) {
+        // Read first 1024 bytes for content validation (magic bytes)
+        const fileChunk = file.slice(0, 1024);
+        const fileChunkBase64 = await this.fileToBase64(fileChunk);
+        
         const response = await fetch('/onboarding/api/get-presigned-url/', {
             method: 'POST',
             headers: {
@@ -197,15 +220,31 @@ class KYCFormHandler {
             body: JSON.stringify({
                 fileName: file.name,
                 fileType: inputName,
-                contentType: file.type
+                contentType: file.type,
+                fileContent: fileChunkBase64  // Send first bytes for validation
             })
         });
 
         if (!response.ok) {
-            throw new Error('Failed to get upload URL');
+            const errorData = await response.json().catch(() => ({}));
+            const errorMessage = errorData.error || 'Failed to get upload URL';
+            throw new Error(errorMessage);
         }
 
         return await response.json();
+    }
+    
+    fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                // Remove data URL prefix (e.g., "data:image/jpeg;base64,")
+                const base64String = reader.result.split(',')[1];
+                resolve(base64String);
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
     }
 
     async uploadToS3(uploadUrl, file, progressBar, sseAlgorithm, sseKmsKeyId) {
