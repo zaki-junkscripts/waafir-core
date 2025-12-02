@@ -384,8 +384,7 @@ Return JSON only with the following keys:
 Additional instructions:
 Use only the folder paths provided in the taxonomy — do not invent new folder names.
 If a summary's suggested path conflicts with the taxonomy, choose the closest valid folder and explain in reason.
-Recommend renaming files only when the current name is unclear, inconsistent, or non-descriptive.
-For rename suggestions: keep suggested_name under 50 characters and provide a SPECIFIC reason explaining what issue the rename solves (e.g., "Generic filename lacks context - new name identifies the agreement type and date" or "Technical filename unclear to investors - new name describes document purpose"). Avoid generic reasons.
+For rename suggestions: be liberal in suggesting renames to improve investor readability. Recommend renaming when current names are unclear, inconsistent, non-descriptive, too technical, or could benefit from better context. Keep suggested_name under 50 characters and provide a SPECIFIC reason explaining what issue the rename solves (e.g., "Generic filename lacks context - new name identifies the agreement type and date" or "Technical filename unclear to investors - new name describes document purpose"). Avoid generic reasons. Aim for 5-10 rename suggestions per run.
 Treat investor-readiness as the priority: highlight any missing financials, legal agreements, governance documents, or commercial pipeline items.
 Ensure the JSON is syntactically valid and contains no commentary outside the JSON object.
 
@@ -510,7 +509,7 @@ def _insert_into_structure(structure: Dict[str, Any], path: List[str], name: str
         node.append(name)
 
 
-def _fallback_rename_suggestions(documents: List[Dict[str, Any]], limit: int = 5) -> List[Dict[str, str]]:
+def _fallback_rename_suggestions(documents: List[Dict[str, Any]], limit: int = 10) -> List[Dict[str, str]]:
     priority: List[Dict[str, str]] = []
     secondary: List[Dict[str, str]] = []
 
@@ -590,14 +589,35 @@ def _generate_rename_reason(name: str) -> str:
 
 
 def _looks_ambiguous(name: str) -> bool:
+    """Check if a filename is ambiguous or unclear for investors."""
     base = name.rsplit(".", 1)[0].lower()
-    if len(base) <= 8:
+    
+    # Short names are almost always ambiguous
+    if len(base) <= 15:
         return True
+    
+    # Generic tokens indicate unclear naming
     if any(token in base for token in GENERIC_NAME_TOKENS):
         return True
+    
+    # Technical naming patterns
     if "_" in base or base.startswith("new "):
         return True
+    
+    # Numbered documents are ambiguous
     if re.fullmatch(r"(doc|file)\d+", base.replace(" ", "")):
         return True
+    
+    # Contains multiple numbers (likely technical/sequential naming)
+    if len(re.findall(r"\d+", base)) >= 2:
+        return True
+    
+    # No spaces usually means technical naming
+    if " " not in base and len(base) > 5:
+        return True
+    
+    # All lowercase without proper capitalization
+    if base == base.lower() and not base.startswith("e") and len(base) > 3:
+        return True
+    
     return False
-
