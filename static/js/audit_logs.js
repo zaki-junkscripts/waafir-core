@@ -14,6 +14,7 @@ $(document).ready(function() {
             allowClear: true,
             closeOnSelect: false,
             minimumInputLength: 0,
+            containerCssClass: 'select-input-like',
             templateResult: formatUserResult,
             templateSelection: formatUserSelection,
             language: {
@@ -30,7 +31,6 @@ $(document).ready(function() {
         });
         // Style select2 container to match custom select design
         const container = $('#userId').next('.select2-container');
-        container.addClass('select-input-like');
         container.find('input.select2-search__field').attr('placeholder', 'Select users for audits');
         // Ensure container resizes with multiple selections
         $('#userId').on('select2:select select2:unselect', function(){

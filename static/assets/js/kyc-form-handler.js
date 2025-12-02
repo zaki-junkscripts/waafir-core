@@ -61,10 +61,10 @@ class KYCFormHandler {
             const progressBar = this.createProgressBar(input);
             
             // Get presigned URL
-            const { uploadUrl, fileKey } = await this.getPresignedUrl(file, input.name);
+            const { uploadUrl, fileKey, sseAlgorithm, sseKmsKeyId } = await this.getPresignedUrl(file, input.name);
             
             // Upload to S3
-            await this.uploadToS3(uploadUrl, file, progressBar);
+            await this.uploadToS3(uploadUrl, file, progressBar, sseAlgorithm, sseKmsKeyId);
             
             // Store file reference based on type
             if (input.name === 'shareholder_pictures[]' || input.name === 'shareholder_address_proofs[]') {
@@ -208,7 +208,7 @@ class KYCFormHandler {
         return await response.json();
     }
 
-    async uploadToS3(uploadUrl, file, progressBar) {
+    async uploadToS3(uploadUrl, file, progressBar, sseAlgorithm, sseKmsKeyId) {
         return new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
             
@@ -241,6 +241,12 @@ class KYCFormHandler {
 
             xhr.open('PUT', uploadUrl);
             xhr.setRequestHeader('Content-Type', file.type);
+            if (sseAlgorithm) {
+                xhr.setRequestHeader('x-amz-server-side-encryption', sseAlgorithm);
+            }
+            if (sseKmsKeyId) {
+                xhr.setRequestHeader('x-amz-server-side-encryption-aws-kms-key-id', sseKmsKeyId);
+            }
             xhr.send(file);
         });
     }

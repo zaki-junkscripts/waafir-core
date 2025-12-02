@@ -53,6 +53,28 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
 
+# CORS Settings
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS')
+
+# Allow specific headers for CORS
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+]
+
+# Allow credentials (cookies, authorization headers) to be sent with CORS requests
+CORS_ALLOW_CREDENTIALS = True
+
+# Allow all HTTP methods for CORS
+CORS_ALLOW_ALL_ORIGINS = False  # Set to False for security, use CORS_ALLOWED_ORIGINS instead
+
 # Use session-based message storage
 MESSAGE_STORAGE = 'django.contrib.messages.storage.session.SessionStorage'
 
@@ -77,6 +99,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "corsheaders",
     "core",
     "storages",
     "rest_framework",
@@ -89,7 +112,10 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "core.middleware.basic_auth_middleware.BasicAuthMiddleware",  # Basic auth for non-production
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "core.middleware.health_check_middleware.HealthCheckMiddleware",  # Must be before CommonMiddleware
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -131,7 +157,7 @@ WSGI_APPLICATION = "waafir.wsgi.application"
 
 
 # Database
-# https://docs.djangoproject.com/en/5.1/ref/settings/#databases
+# https://docs.djangoproject.com/en/5.1/ref/settings/#database
 
 DATABASES = {
     'default': {
@@ -140,7 +166,7 @@ DATABASES = {
         'USER': env('DB_USER'),
         'PASSWORD': env('DB_PASSWORD'),
         'HOST': env('DB_HOST'),
-        'PORT': env('DB_PORT'),
+        'PORT': env('DB_PORT', default='5432'),
     }
 }
 
@@ -212,19 +238,28 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # AWS S3 Configuration for file uploads
-AWS_ACCESS_KEY_ID = env('AWS_ACCESS_KEY_ID')
-AWS_SECRET_ACCESS_KEY = env('AWS_SECRET_ACCESS_KEY')
+# In ECS, we use IAM roles instead of access keys
+# boto3 will automatically use the IAM role if credentials are not provided
+AWS_ACCESS_KEY_ID = env('AWS_ACCESS_KEY_ID', default=None)
+AWS_SECRET_ACCESS_KEY = env('AWS_SECRET_ACCESS_KEY', default=None)
 AWS_STORAGE_BUCKET_NAME = env('AWS_STORAGE_BUCKET_NAME')
 AWS_S3_REGION_NAME = env('AWS_S3_REGION_NAME', default='us-east-1')
 AWS_S3_FILE_OVERWRITE = False
 AWS_DEFAULT_ACL = None
 AWS_S3_VERIFY = True
+AWS_S3_SIGNATURE_VERSION = 's3v4'
 
 # AWS S3 Configuration for parquet storage (analytics data)
 AWS_PARQUET_STORAGE_BUCKET_NAME = env('AWS_PARQUET_STORAGE_BUCKET_NAME')
 
-# Use S3 for file uploads but keep static files local
-DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+# AWS KMS Configuration for S3 Encryption
+AWS_CMK_KEY_ID = env('AWS_CMK_KEY_ID', default=None)
+# Use KMS encryption only if key ID is provided, otherwise use default S3 encryption
+AWS_S3_SERVER_SIDE_ENCRYPTION = 'aws:kms' if AWS_CMK_KEY_ID else 'AES256'
+AWS_S3_KMS_KEY_ID = AWS_CMK_KEY_ID
+
+# Use encrypted S3 storage
+DEFAULT_FILE_STORAGE = 'core.storage.EncryptedS3Storage'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
@@ -234,7 +269,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # URL Configuration
 APPEND_SLASH = True  # Ensures URLs are normalized to include trailing slashes
 
-# Email settings
+# Email setting
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = env('EMAIL_HOST', default='smtp.gmail.com')
 EMAIL_PORT = env.int('EMAIL_PORT', default=587)

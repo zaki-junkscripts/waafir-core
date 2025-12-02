@@ -3,19 +3,34 @@ import uuid
 from django.conf import settings
 import boto3
 from botocore.exceptions import ClientError
+from botocore.config import Config
 import logging
 from urllib.parse import quote
 
 logger = logging.getLogger(__name__)
 
 def get_s3_client():
-    """Get configured S3 client"""
-    return boto3.client(
-        's3',
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=settings.AWS_S3_REGION_NAME
-    )
+    """Get configured S3 client
+    Uses IAM role credentials if AWS_ACCESS_KEY_ID is not set (ECS environment)
+    """
+    client_kwargs = {
+        'region_name': settings.AWS_S3_REGION_NAME
+    }
+    # Only provide credentials if they are set (for local dev)
+    # In ECS, boto3 will automatically use the IAM role
+    if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
+        client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
+        client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+    
+    # Configure signature version if specified in settings
+    config_kwargs = {}
+    if hasattr(settings, 'AWS_S3_SIGNATURE_VERSION') and settings.AWS_S3_SIGNATURE_VERSION:
+        config_kwargs['signature_version'] = settings.AWS_S3_SIGNATURE_VERSION
+    
+    if config_kwargs:
+        client_kwargs['config'] = Config(**config_kwargs)
+    
+    return boto3.client('s3', **client_kwargs)
 
 def generate_presigned_url(s3_path, expiration=3600, file_name=None, content_disposition=None):
     """
@@ -95,7 +110,9 @@ def generate_presigned_upload_url(object_key, content_type, expiration=3600):
             Params={
                 'Bucket': settings.AWS_STORAGE_BUCKET_NAME,
                 'Key': object_key,
-                'ContentType': content_type
+                'ContentType': content_type,
+                'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+                'SSEKMSKeyId': settings.AWS_CMK_KEY_ID
             },
             ExpiresIn=expiration
         )
@@ -126,12 +143,20 @@ def upload_file_to_s3(file, profile_type, business_profile_id, document_type):
         tuple: (bool, str) - (Success status, S3 URL or error message)
     """
     try:
-        s3_client = boto3.client(
-            's3',
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_S3_REGION_NAME
-        )
+        client_kwargs = {'region_name': settings.AWS_S3_REGION_NAME}
+        if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
+            client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
+            client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+        
+        # Configure signature version if specified in settings
+        config_kwargs = {}
+        if hasattr(settings, 'AWS_S3_SIGNATURE_VERSION') and settings.AWS_S3_SIGNATURE_VERSION:
+            config_kwargs['signature_version'] = settings.AWS_S3_SIGNATURE_VERSION
+        
+        if config_kwargs:
+            client_kwargs['config'] = Config(**config_kwargs)
+        
+        s3_client = boto3.client('s3', **client_kwargs)
         
         # Generate unique filename
         file_extension = os.path.splitext(file.name)[1]
@@ -141,13 +166,15 @@ def upload_file_to_s3(file, profile_type, business_profile_id, document_type):
         folder_path = f"{profile_type}-{business_profile_id}/onboarding"
         s3_path = f"{folder_path}/{unique_filename}"
         
-        # Upload file
+        # Upload file with KMS encryption
         s3_client.upload_fileobj(
             file,
             settings.AWS_STORAGE_BUCKET_NAME,
             s3_path,
             ExtraArgs={
-                'ContentType': file.content_type
+                'ContentType': file.content_type,
+                'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+                'SSEKMSKeyId': settings.AWS_CMK_KEY_ID
             }
         )
         
@@ -177,12 +204,20 @@ def upload_dataroom_file_to_s3(file, profile_type, business_profile_id, dataroom
         tuple: (bool, str) - (Success status, S3 URL or error message)
     """
     try:
-        s3_client = boto3.client(
-            's3',
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_S3_REGION_NAME
-        )
+        client_kwargs = {'region_name': settings.AWS_S3_REGION_NAME}
+        if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
+            client_kwargs['aws_access_key_id'] = settings.AWS_ACCESS_KEY_ID
+            client_kwargs['aws_secret_access_key'] = settings.AWS_SECRET_ACCESS_KEY
+        
+        # Configure signature version if specified in settings
+        config_kwargs = {}
+        if hasattr(settings, 'AWS_S3_SIGNATURE_VERSION') and settings.AWS_S3_SIGNATURE_VERSION:
+            config_kwargs['signature_version'] = settings.AWS_S3_SIGNATURE_VERSION
+        
+        if config_kwargs:
+            client_kwargs['config'] = Config(**config_kwargs)
+        
+        s3_client = boto3.client('s3', **client_kwargs)
         
         # Generate unique filename while preserving original extension
         file_extension = os.path.splitext(file.name)[1]
@@ -198,13 +233,15 @@ def upload_dataroom_file_to_s3(file, profile_type, business_profile_id, dataroom
         else:
             s3_path = f"{base_path}/{unique_filename}"
         
-        # Upload file
+        # Upload file with KMS encryption
         s3_client.upload_fileobj(
             file,
             settings.AWS_STORAGE_BUCKET_NAME,
             s3_path,
             ExtraArgs={
-                'ContentType': file.content_type
+                'ContentType': file.content_type,
+                'ServerSideEncryption': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
+                'SSEKMSKeyId': settings.AWS_CMK_KEY_ID
             }
         )
         

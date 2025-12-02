@@ -97,7 +97,7 @@
                                         <th class="border-0 text-s font-weight-semibold text-secondary-950" style="width: 10%;">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody id="file-table-body">
                                     <!-- Display Files Only (Folders are in the left panel) -->
                                     {% for doc in root_documents %}
                                     <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" {% if not doc.document.is_folder %}data-preview-url="{% url 'investor-transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;"{% endif %}>
@@ -179,12 +179,6 @@
                                                                title="Download">
                                                                 <i class="bi bi-download" style="font-size: 16px;"></i>
                                                                 {% if doc_permissions.is_inherited == False or doc_permissions.inherited_from_type != 'transaction' %}
-                                                                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-success custom-permission-badge" 
-                                                                      data-bs-toggle="tooltip" 
-                                                                      data-bs-placement="top" 
-                                                                      title="Custom permissions applied">
-                                                                    <i class="bi bi-asterisk mr-0"></i>
-                                                                </span>
                                                                 {% endif %}
                                                             </a>
                                                         {% endif %}
@@ -210,6 +204,19 @@
                                     {% endfor %}
                                 </tbody>
                             </table>
+                        </div>
+                        
+                        <!-- Empty state for when folder has only subfolders (shown via JS) -->
+                        <div id="no-files-message" class="empty-folder-state d-none align-items-center justify-content-center w-100" style="min-height: 420px;">
+                            <div class="text-center">
+                                <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No files" class="mb-4" width="280" height="200">
+                                <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">
+                                    No files in this folder
+                                </h5>
+                                <p class="mb-3 headline-xxs font-weight-regular" style="color: var(--text-25);">
+                                    This folder contains subfolders but no files. Navigate to a subfolder using the panel on the left.
+                                </p>
+                            </div>
                         </div>
                         {% else %}
                         <!-- Empty state -->
@@ -471,6 +478,30 @@ function updateInvestorFileListFromHTML(htmlString) {
     }
 }
 
+// Function to check if table has only folders (no files) and show message
+function checkForOnlyFolders() {
+    const tableBody = document.getElementById('file-table-body');
+    const noFilesMessage = document.getElementById('no-files-message');
+    const tableWrapper = document.querySelector('.table-responsive.select-scroll');
+    
+    if (tableBody && noFilesMessage && tableWrapper) {
+        // Count visible file rows (non-folder rows that aren't hidden by CSS)
+        const fileRows = tableBody.querySelectorAll('.file-row');
+        const folderRows = tableBody.querySelectorAll('.is-folder-row');
+        
+        // If we have documents but all are folders (no file rows), show the message
+        if (fileRows.length === 0 && folderRows.length > 0) {
+            tableWrapper.style.display = 'none';
+            noFilesMessage.classList.remove('d-none');
+            noFilesMessage.classList.add('d-flex');
+        } else {
+            tableWrapper.style.display = '';
+            noFilesMessage.classList.add('d-none');
+            noFilesMessage.classList.remove('d-flex');
+        }
+    }
+}
+
 // Function to initialize file row handlers
 function initializeInvestorFileRowHandlers() {
     // File row double-click handler
@@ -486,6 +517,9 @@ function initializeInvestorFileRowHandlers() {
             }
         });
     });
+    
+    // Check if only folders exist after initializing handlers
+    checkForOnlyFolders();
 }
 
 document.addEventListener('DOMContentLoaded', function() {
