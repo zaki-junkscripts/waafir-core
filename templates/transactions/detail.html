@@ -486,6 +486,16 @@
 
 {% block extra_js %}
 <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+{% if toast_error_message %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Show error toast notification from backend
+    if (typeof showNotification === 'function') {
+        showNotification('{{ toast_error_message|escapejs }}', 'error');
+    }
+});
+</script>
+{% endif %}
 <script src="{% static 'js/pagination-utils.js' %}"></script>
 <script src="{% static 'js/permission-management.js' %}"></script>
 <script>
