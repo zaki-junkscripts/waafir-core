@@ -219,8 +219,8 @@ def build_payload(
 
 def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> Dict[str, Any]:
     """
-    Send the Stage 1 prompt to the existing RAG search API.
-    Uses GET request with query parameters (API only supports GET).
+    Send the Stage 1 prompt to the RAG search API.
+    Uses POST request with JSON body including system_prompt, max_tokens, and temperature.
     """
 
     rag_url = getattr(settings, "RAG_SEARCH_API_URL", None)
@@ -230,20 +230,34 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
 
     prompt = _build_structure_prompt(payload)
     
+    # Build dynamic system prompt based on stage and funding type
+    stage = payload.get("stage", "seed")
+    funding_type = payload.get("funding_type", "equity")
+    system_prompt = f"You are a junior investment banker assembling a virtual data room (VDR) for a {stage} stage company raising {funding_type}."
+    
     # Log the final prompt for debugging
     logger.info("AI Organise prompt (length: %d chars):\n%s", len(prompt), prompt)
+    logger.info("System prompt: %s", system_prompt)
     
-    params = {
+    # Build POST request body with all required parameters
+    request_body = {
         "q": prompt,
-        "tenant_id": payload["tenant_id"],
         "dataroom_id": f"dataroom-{payload['dataroom_id']}",
+        "system_prompt": system_prompt,
+        "max_tokens": getattr(settings, "RAG_MAX_TOKENS", 500),
+        "temperature": getattr(settings, "RAG_TEMPERATURE", 0.2),
     }
 
     response = None
     error_message = ""
     start = time.perf_counter()
     try:
-        response = requests.get(rag_url, params=params, timeout=30)
+        response = requests.post(
+            rag_url, 
+            json=request_body,
+            headers={"Content-Type": "application/json"},
+            timeout=30
+        )
         response.raise_for_status()
         data = response.json()
         content = data.get("response", data)
@@ -264,15 +278,15 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
         duration_ms = (time.perf_counter() - start) * 1000 if rag_url else None
         if rag_url:
             # Log with redacted prompt for large requests
-            log_params = {**params}
+            log_body = {**request_body}
             if len(prompt) > 500:
-                log_params["q"] = f"[prompt: {len(prompt)} chars]"
+                log_body["q"] = f"[prompt: {len(prompt)} chars]"
             else:
-                log_params["q"] = prompt
+                log_body["q"] = prompt
             _log_rag_call(
                 url=rag_url,
-                method="GET",
-                params=log_params,
+                method="POST",
+                params=log_body,
                 response=response,
                 duration_ms=duration_ms,
                 error=error_message,
@@ -315,14 +329,9 @@ def _build_structure_prompt(payload: Dict[str, Any]) -> str:
     template_str = json.dumps(payload["template"], indent=2)
     
     # Format documents with their summaries
-    # Limit summary to 100 words max to prevent URL size issues with GET requests
-    MAX_SUMMARY_WORDS = 100
     document_lines = []
     for doc in payload["documents"]:
-        summary = doc.get("summary") or ""
-        # Truncate summary to 100 words max
-        summary = _truncate_summary_to_words(summary, MAX_SUMMARY_WORDS)
-        
+        summary = doc.get("summary") or ""        
         document_lines.append(
             f"* document_id: {doc['id']}\n"
             f"* document_name: {doc['name']}\n"
@@ -331,9 +340,7 @@ def _build_structure_prompt(payload: Dict[str, Any]) -> str:
     
     documents_text = "\n\n".join(document_lines)
 
-    prompt = f"""You are a junior investment banker assembling a virtual data room (VDR) for a {stage} stage company raising {funding_type}.
-
-You will be given:
+    prompt = f"""You will be given:
 A folder taxonomy (specific to the company's stage and the type of funding being raised)
 A list of documents, each containing:
 * document_id
@@ -368,8 +375,8 @@ Return JSON only with the following keys:
       {{
         "document_id": "...",
         "current_name": "...",
-        "suggested_name": "...",
-        "reason": "..."
+        "suggested_name": "...",  // MUST be concise, max 50 characters
+        "reason": "..."  // MUST be specific and explain WHY this rename improves clarity
       }}
   ]
 }}
@@ -378,6 +385,7 @@ Additional instructions:
 Use only the folder paths provided in the taxonomy — do not invent new folder names.
 If a summary's suggested path conflicts with the taxonomy, choose the closest valid folder and explain in reason.
 Recommend renaming files only when the current name is unclear, inconsistent, or non-descriptive.
+For rename suggestions: keep suggested_name under 50 characters and provide a SPECIFIC reason explaining what issue the rename solves (e.g., "Generic filename lacks context - new name identifies the agreement type and date" or "Technical filename unclear to investors - new name describes document purpose"). Avoid generic reasons.
 Treat investor-readiness as the priority: highlight any missing financials, legal agreements, governance documents, or commercial pipeline items.
 Ensure the JSON is syntactically valid and contains no commentary outside the JSON object.
 
@@ -516,11 +524,14 @@ def _fallback_rename_suggestions(documents: List[Dict[str, Any]], limit: int = 5
         if not suggested or suggested.lower() == name.lower():
             continue
 
+        # Generate specific reason based on what makes the name ambiguous
+        reason = _generate_rename_reason(name)
+
         entry = {
             "document_id": doc.get("id"),
             "current_name": name,
             "suggested_name": suggested,
-            "reason": "Suggested title derived from document content.",
+            "reason": reason,
         }
 
         if _looks_ambiguous(name):
@@ -535,17 +546,47 @@ def _fallback_rename_suggestions(documents: List[Dict[str, Any]], limit: int = 5
     return combined[:limit]
 
 
-def _derive_name_from_summary(summary: str, default: str, max_words: int = 8) -> str:
-    clean = re.sub(r"[^A-Za-z0-9\s\-&]", "", summary).strip()
+def _derive_name_from_summary(summary: str, default: str, max_words: int = 4) -> str:
+    """Derive a concise filename from summary, max 4 words and 50 characters."""
+    clean = re.sub(r"[^A-Za-z0-9\s\-\&]", "", summary).strip()
     if not clean:
         return default
     words = clean.split()
     candidate = " ".join(words[:max_words]).title()
     if not candidate:
         return default
-    if len(candidate) > 60:
-        candidate = candidate[:57] + "..."
+    # Hard limit at 50 characters
+    if len(candidate) > 50:
+        candidate = candidate[:47] + "..."
     return candidate
+
+
+def _generate_rename_reason(name: str) -> str:
+    """Generate a specific reason explaining why a filename should be renamed."""
+    base = name.rsplit(".", 1)[0].lower()
+    
+    # Check for very short names
+    if len(base) <= 5:
+        return "Filename too short to be descriptive for investors"
+    
+    # Check for generic tokens
+    if any(token in base for token in GENERIC_NAME_TOKENS):
+        return "Generic filename lacks business context"
+    
+    # Check for technical/numbered naming
+    if re.fullmatch(r"(doc|file)\d+", base.replace(" ", "")):
+        return "Technical filename unclear - new name describes content"
+    
+    # Check for underscores (technical naming)
+    if "_" in base:
+        return "Technical naming convention - new name more investor-friendly"
+    
+    # Check for names starting with 'new'
+    if base.startswith("new "):
+        return "Temporary naming detected - new name identifies document type"
+    
+    # Default for other ambiguous cases
+    return "Current name lacks clarity - new name improves readability"
 
 
 def _looks_ambiguous(name: str) -> bool:
