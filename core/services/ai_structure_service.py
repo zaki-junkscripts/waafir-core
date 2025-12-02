@@ -572,47 +572,85 @@ def _derive_name_from_filename(filename: str) -> str:
     """Intelligently clean up a filename when no summary is available."""
     # Remove extension
     base = filename.rsplit(".", 1)[0]
+    original_base = base
     
     # Replace underscores with spaces
     base = base.replace("_", " ")
     
-    # Remove common suffixes like "_page-0001", "-v1", etc.
-    base = re.sub(r"[-_]\s*page[-_]\d+", "", base, flags=re.IGNORECASE)
+    # Remove common technical suffixes like "_page-0001", "-v1", etc.
+    base = re.sub(r"[-_]\s*page[-_]?\d+", "", base, flags=re.IGNORECASE)
     base = re.sub(r"[-_]\s*v\d+", "", base, flags=re.IGNORECASE)
-    base = re.sub(r"\s+\d{6,}$", "", base)  # Remove long number suffixes
     
-    # Remove dates in format YYYYMM or YYYYMMDD at start
-    base = re.sub(r"^\d{6,8}\s*[-_]?\s*", "", base)
+    # Remove date prefixes in format YYYYMM or YYYYMMDD at start with separator
+    base = re.sub(r"^\d{6,8}\s*[-–—]\s*", "", base)
     
     # Clean up extra whitespace
     base = " ".join(base.split())
     
-    # Remove redundant company names if they appear multiple times
-    words = base.split()
-    # Simple deduplication - keep first occurrence of each word (case-insensitive)
-    seen = set()
-    unique_words = []
-    for word in words:
-        word_lower = word.lower()
-        if word_lower not in seen or len(word_lower) <= 3:  # Keep short words even if repeated
-            seen.add(word_lower)
-            unique_words.append(word)
-    
-    base = " ".join(unique_words)
-    
     # Convert to proper title case
     base = base.title()
     
-    # Limit to 4 words and 50 characters
-    words = base.split()
-    if len(words) > 4:
-        base = " ".join(words[:4])
+    # Remove trailing punctuation and clean up
+    base = re.sub(r"\s*[-–—:;,]\s*$", "", base)
+    base = base.strip()
     
+    # If we have a pattern like "Company Name - Document Type" or "Company Name – Document Type"
+    # Keep the more specific/descriptive part (usually after the separator)
+    # But only if both parts are substantial
+    if " - " in base or " – " in base or " — " in base:
+        # Split on common separators
+        parts = re.split(r"\s+[-–—]\s+", base)
+        if len(parts) >= 2:
+            # Check if last part is more descriptive (has meaningful keywords)
+            last_part = parts[-1].strip()
+            first_parts = " ".join(parts[:-1]).strip()
+            
+            # Keywords that indicate descriptive content
+            descriptive_keywords = {
+                'profile', 'profiles', 'certificate', 'structure', 'shareholding',
+                'agreement', 'contract', 'deck', 'plan', 'report', 'statement',
+                'forecast', 'projection', 'license', 'overview', 'update', 'pitch',
+                'incorporation', 'register', 'financial', 'legal', 'nda'
+            }
+            
+            last_lower = last_part.lower()
+            has_descriptive = any(kw in last_lower for kw in descriptive_keywords)
+            
+            # If last part has descriptive keywords and is not too short, prefer it
+            if has_descriptive and len(last_part.split()) >= 1:
+                base = last_part
+            # If first part is just a company name and last part is substantial, prefer last
+            elif len(first_parts.split()) >= 3 and len(last_part.split()) >= 2:
+                base = last_part
+    
+    # Limit length but be smart about it
     if len(base) > 50:
-        base = base[:47] + "..."
+        # Try to cut at word boundary near 50 chars
+        words = base.split()
+        result = []
+        length = 0
+        for word in words:
+            if length + len(word) + 1 <= 47:  # +1 for space
+                result.append(word)
+                length += len(word) + 1
+            else:
+                break
+        if result:
+            base = " ".join(result) + "..."
+        else:
+            base = base[:47] + "..."
     
-    # If result is too similar to original (just case difference), return original
-    if base.lower().replace(" ", "") == filename.rsplit(".", 1)[0].lower().replace("_", "").replace(" ", ""):
+    # Remove any trailing punctuation again after truncation
+    base = re.sub(r"\s*[.,:;!?-–—]\s*$", "", base)
+    base = base.strip()
+    
+    # If result is empty or too similar to original (just whitespace/case changes), return original
+    if not base or len(base) < 3:
+        return filename
+    
+    base_normalized = base.lower().replace(" ", "")
+    orig_normalized = original_base.lower().replace("_", "").replace(" ", "").replace("-", "")
+    if base_normalized == orig_normalized:
         return filename
     
     return base
