@@ -264,10 +264,12 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
         parsed = _parse_model_response(content)
         if parsed:
             parsed.setdefault("source", "rag")
+            # Use fallback if rename_suggestions is missing OR empty
             if not parsed.get("rename_suggestions"):
                 parsed["rename_suggestions"] = _fallback_rename_suggestions(payload["documents"])
             return parsed
-        logger.warning("Unable to parse AI response; using heuristic output.")
+        logger.warning("Unable to parse AI response; using heuristic output. Response content: %s", 
+                      _truncate_for_log(str(content), 500))
     except requests.HTTPError as exc:
         error_message = f"HTTPError: {exc}"
         logger.error("RAG search HTTP error: %s -> %s", exc, getattr(exc.response, "text", ""))
@@ -516,10 +518,16 @@ def _fallback_rename_suggestions(documents: List[Dict[str, Any]], limit: int = 1
     for doc in documents:
         name = (doc.get("name") or "").strip()
         summary = (doc.get("summary") or "").strip()
-        if not name or not summary:
+        if not name:
             continue
 
-        suggested = _derive_name_from_summary(summary, default=name)
+        # Try to derive from summary if available
+        if summary:
+            suggested = _derive_name_from_summary(summary, default=name)
+        else:
+            # No summary - intelligently clean up the filename itself
+            suggested = _derive_name_from_filename(name)
+        
         if not suggested or suggested.lower() == name.lower():
             continue
 
@@ -558,6 +566,56 @@ def _derive_name_from_summary(summary: str, default: str, max_words: int = 4) ->
     if len(candidate) > 50:
         candidate = candidate[:47] + "..."
     return candidate
+
+
+def _derive_name_from_filename(filename: str) -> str:
+    """Intelligently clean up a filename when no summary is available."""
+    # Remove extension
+    base = filename.rsplit(".", 1)[0]
+    
+    # Replace underscores with spaces
+    base = base.replace("_", " ")
+    
+    # Remove common suffixes like "_page-0001", "-v1", etc.
+    base = re.sub(r"[-_]\s*page[-_]\d+", "", base, flags=re.IGNORECASE)
+    base = re.sub(r"[-_]\s*v\d+", "", base, flags=re.IGNORECASE)
+    base = re.sub(r"\s+\d{6,}$", "", base)  # Remove long number suffixes
+    
+    # Remove dates in format YYYYMM or YYYYMMDD at start
+    base = re.sub(r"^\d{6,8}\s*[-_]?\s*", "", base)
+    
+    # Clean up extra whitespace
+    base = " ".join(base.split())
+    
+    # Remove redundant company names if they appear multiple times
+    words = base.split()
+    # Simple deduplication - keep first occurrence of each word (case-insensitive)
+    seen = set()
+    unique_words = []
+    for word in words:
+        word_lower = word.lower()
+        if word_lower not in seen or len(word_lower) <= 3:  # Keep short words even if repeated
+            seen.add(word_lower)
+            unique_words.append(word)
+    
+    base = " ".join(unique_words)
+    
+    # Convert to proper title case
+    base = base.title()
+    
+    # Limit to 4 words and 50 characters
+    words = base.split()
+    if len(words) > 4:
+        base = " ".join(words[:4])
+    
+    if len(base) > 50:
+        base = base[:47] + "..."
+    
+    # If result is too similar to original (just case difference), return original
+    if base.lower().replace(" ", "") == filename.rsplit(".", 1)[0].lower().replace("_", "").replace(" ", ""):
+        return filename
+    
+    return base
 
 
 def _generate_rename_reason(name: str) -> str:
