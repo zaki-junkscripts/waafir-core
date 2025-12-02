@@ -456,6 +456,18 @@
         
         // Form submission
         form.addEventListener('submit', function(event) {
+            // Check if submit button is enabled before allowing submission
+            const ctaEnabled = document.getElementById('cta-enabled-step1');
+            const ctaDisabled = document.getElementById('cta-disabled-step1');
+            
+            // If disabled button is visible or enabled button is hidden, prevent submission
+            if ((ctaDisabled && !ctaDisabled.classList.contains('d-none')) || 
+                (ctaEnabled && ctaEnabled.classList.contains('d-none'))) {
+                event.preventDefault();
+                event.stopPropagation();
+                return false;
+            }
+            
             let isValid = true; 
             // Validate team size - must be a positive integer (at least 1)
             if (teamSizeInput.value) {
@@ -549,6 +561,35 @@
 
         // Initial validation with a small delay to ensure all elements are ready
         setTimeout(validateForm, 500);
+        
+        // Handle Enter key press to submit form when button is enabled
+        // Listen to all form inputs and selects
+        const formInputs = form.querySelectorAll('input, select');
+        formInputs.forEach(input => {
+            input.addEventListener('keydown', function(e) {
+                // Check if Enter key is pressed
+                if (e.key === 'Enter' || e.keyCode === 13) {
+                    // Always prevent default to stop browser form submission
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    // Check if the enabled button wrapper is visible (form is valid)
+                    const ctaEnabled = document.getElementById('cta-enabled-step1');
+                    const ctaDisabled = document.getElementById('cta-disabled-step1');
+                    
+                    // Only submit if enabled button is visible and disabled button is hidden
+                    if (ctaEnabled && !ctaEnabled.classList.contains('d-none') && 
+                        ctaDisabled && ctaDisabled.classList.contains('d-none')) {
+                        // Find and click the submit button
+                        const submitButton = ctaEnabled.querySelector('button[type="submit"]');
+                        if (submitButton && !submitButton.disabled) {
+                            submitButton.click();
+                        }
+                    }
+                    // If button is disabled, do nothing (already prevented default)
+                }
+            });
+        });
     });
 </script>
 {% endblock %} 

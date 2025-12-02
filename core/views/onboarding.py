@@ -215,11 +215,12 @@ def onboarding_step_one(request):
                 role=UserBusinessProfile.UserRole.OWNER
             )
 
-            # Create dataroom for the business profile
-            dataroom = Dataroom.objects.create(
-                name=f"{company_name}'s Dataroom",
-                business_profile=business_profile
-            )
+            # Create dataroom only for startups (investors don't need datarooms)
+            if business_profile.is_startup():
+                dataroom = Dataroom.objects.create(
+                    name=f"{company_name}'s Dataroom",
+                    business_profile=business_profile
+                )
             
             # If this is a startup, create lender and store API key (non-blocking)
             if business_profile.is_startup() and getattr(settings, 'WAAFIR_MASTER_API_KEY', ''):
@@ -494,7 +495,7 @@ def onboarding_step_three(request):
             'shareholder_phones': request.POST.getlist('shareholder_phones[]'),
             'shareholder_emails': request.POST.getlist('shareholder_emails[]'),
         }
-        
+        logger.info(f"Form data: {context['form_data']}")
         # Validate required fields
         required_fields = {
             'registration_country_id': 'Registration Country',

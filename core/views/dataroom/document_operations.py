@@ -9,6 +9,8 @@ from core.utils.s3_utils import (
     generate_presigned_url,
     check_watermarked_pdf_exists_in_s3,
     get_watermarked_pdf_content_from_s3,
+    check_watermarked_image_exists_in_s3,
+    get_watermarked_image_content_from_s3,
 )
 from core.utils.file_validators import FileValidators
 import logging
@@ -899,13 +901,11 @@ def download_version(request, version_id):
     
     elif view_as_pdf:
         # Use watermarking for supported document types (PDF, DOCX, TXT, images)
+        # Watermarked documents are stored in S3 (same as view_document)
         try:
-            # Generate a unique cache key for this version download
-            cache_key = f'watermarked_download_{document.id}_v{version.version_number}'
-            
-            # Process document for watermarking
+            # Process document for watermarking (uses S3 for storage)
             watermarked_content, watermarked_url, watermark_success, watermark_error = process_document_for_watermarking(
-                document, version, request, cache_key
+                document, version, request
             )
             
             if not watermark_success:
@@ -1021,41 +1021,72 @@ def delete_item(request, document_id):
 @login_required(login_url='login')
 def view_document(request, document_id):
     """
-    Serve watermarked PDF from S3 (for PDFs) or cache (for images).
-    For PDFs: Check S3 first, if not found, process and store in S3.
-    For images: Use cache with token validation (existing behavior).
+    Serve watermarked documents from S3 (for both PDFs and images).
+    For both PDFs and images: Check S3 first, if not found, process and store in S3.
     """
     try:
         document = get_object_or_404(Document, id=document_id)
         
-        # Check if it's an image (use cache) or PDF (use S3)
+        # Check if it's an image or PDF (both use S3 now)
         if document.document_type.startswith('image/'):
-            # Images: Use cache with token validation (existing behavior)
-            token = request.GET.get('token')
-            cache_key = f'watermarked_pdf_{document_id}_{request.user.id}'
-            token_cache_key = f'view_token_{document_id}_{request.user.id}'
+            # Images: Check S3 first, then process if needed (same as PDFs)
+            # Determine image format from document type
+            image_format = 'jpg'  # Default
+            if 'png' in document.document_type.lower():
+                image_format = 'png'
+            elif 'jpeg' in document.document_type.lower() or 'jpg' in document.document_type.lower():
+                image_format = 'jpg'
+            elif 'gif' in document.document_type.lower():
+                image_format = 'gif'
+            elif 'webp' in document.document_type.lower():
+                image_format = 'webp'
             
-            # Validate token
-            cached_token = cache.get(token_cache_key)
+            exists, s3_key = check_watermarked_image_exists_in_s3(document_id, request.user.id, image_format)
             
-            if not token or token != cached_token:
-                logger.error(f"Invalid or missing token for document {document_id}")
-                return HttpResponse('Access denied', status=403)
-
-            # Check if document exists in cache
-            watermarked_content = cache.get(cache_key)
-            if watermarked_content:
-                response = HttpResponse(watermarked_content, content_type='application/pdf')
-                response['Content-Disposition'] = 'inline'
-                response['Cache-Control'] = 'no-store, no-cache, must-revalidate, private'
-                response['Pragma'] = 'no-cache'
-                response['Expires'] = '0'
-                cache.delete(token_cache_key)
+            if exists:
+                # Download image content from S3 and return it
+                success, image_content = get_watermarked_image_content_from_s3(document_id, request.user.id, image_format)
                 
-                return response
-            else:
-                logger.error(f"Access denied for document {document_id}")
-                return HttpResponse('Access denied', status=403)
+                if success:
+                    logger.info(f"Serving watermarked image from S3 for document {document_id}")
+                    response = HttpResponse(image_content, content_type=document.document_type)
+                    response['Content-Disposition'] = 'inline'
+                    response['Cache-Control'] = 'no-store, no-cache, must-revalidate, private'
+                    response['Pragma'] = 'no-cache'
+                    response['Expires'] = '0'
+                    return response
+                else:
+                    logger.error(f"Failed to download watermarked image from S3 for document {document_id}: {image_content}")
+                    # Fall through to processing if download fails
+                    exists = False
+            
+            if not exists:
+                # Image doesn't exist in S3, process it now
+                logger.info(f"Watermarked image not found in S3 for document {document_id}, processing now...")
+                
+                # Get the latest document version
+                document_version = document.versions.order_by('-version_number').first()
+                if not document_version:
+                    logger.error(f"No document version found for document {document_id}")
+                    return HttpResponse('Document version not found', status=404)
+                
+                # Process and store in S3
+                watermarked_content, watermarked_url, success, error = process_document_for_watermarking(
+                    document, document_version, request
+                )
+                
+                if success and watermarked_content:
+                    # Return the watermarked content directly (bucket is not public)
+                    logger.info(f"Successfully processed and stored watermarked image in S3 for document {document_id}")
+                    response = HttpResponse(watermarked_content, content_type=document.document_type)
+                    response['Content-Disposition'] = 'inline'
+                    response['Cache-Control'] = 'no-store, no-cache, must-revalidate, private'
+                    response['Pragma'] = 'no-cache'
+                    response['Expires'] = '0'
+                    return response
+                else:
+                    logger.error(f"Failed to process watermarked image for document {document_id}: {error}")
+                    return HttpResponse(f'Error processing document: {error}', status=500)
         else:
             # PDFs: Check S3 first, then process if needed
             exists, s3_key = check_watermarked_pdf_exists_in_s3(document_id, request.user.id)

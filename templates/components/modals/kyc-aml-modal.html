@@ -939,6 +939,60 @@ document.addEventListener('DOMContentLoaded', function() {
             document.body.style.overflow = '';
             document.body.style.paddingRight = '';
         });
+        
+        // Real-time validation for registration number
+        const registrationNumberInput = document.getElementById('registration_number');
+        if (registrationNumberInput) {
+            registrationNumberInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'registration_number');
+                    if (!validation.isValid) {
+                        showKycFieldError('registration_number', validation.error);
+                    } else {
+                        clearKycFieldError('registration_number');
+                    }
+                } else {
+                    clearKycFieldError('registration_number');
+                }
+            });
+        }
+        
+        // Real-time validation for registration address
+        const registrationAddressInput = document.getElementById('registration_address');
+        if (registrationAddressInput) {
+            registrationAddressInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'address');
+                    if (!validation.isValid) {
+                        showKycFieldError('registration_address', validation.error);
+                    } else {
+                        clearKycFieldError('registration_address');
+                    }
+                } else {
+                    clearKycFieldError('registration_address');
+                }
+            });
+        }
+        
+        // Real-time validation for invoice contact name
+        const invoiceContactNameInput = document.getElementById('invoice_contact_name');
+        if (invoiceContactNameInput) {
+            invoiceContactNameInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'name');
+                    if (!validation.isValid) {
+                        showKycFieldError('invoice_contact_name', validation.error);
+                    } else {
+                        clearKycFieldError('invoice_contact_name');
+                    }
+                } else {
+                    clearKycFieldError('invoice_contact_name');
+                }
+            });
+        }
     }
     
     // Form submission handler
@@ -989,6 +1043,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!registrationNumber || !registrationNumber.value.trim()) {
                     showKycFieldError('registration_number', 'Registration number is required');
                     hasErrors = true;
+                } else {
+                    const validation = window.validateTextField(registrationNumber.value.trim(), 'registration_number');
+                    if (!validation.isValid) {
+                        showKycFieldError('registration_number', validation.error);
+                        hasErrors = true;
+                    }
                 }
                 
                 // Registration address
@@ -996,6 +1056,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!registrationAddress || !registrationAddress.value.trim()) {
                     showKycFieldError('registration_address', 'Registration address is required');
                     hasErrors = true;
+                } else {
+                    const validation = window.validateTextField(registrationAddress.value.trim(), 'address');
+                    if (!validation.isValid) {
+                        showKycFieldError('registration_address', validation.error);
+                        hasErrors = true;
+                    }
                 }
                 
                 // Invoice contact name
@@ -1003,6 +1069,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!invoiceContactName || !invoiceContactName.value.trim()) {
                     showKycFieldError('invoice_contact_name', 'Contact name is required');
                     hasErrors = true;
+                } else {
+                    const validation = window.validateTextField(invoiceContactName.value.trim(), 'name');
+                    if (!validation.isValid) {
+                        showKycFieldError('invoice_contact_name', validation.error);
+                        hasErrors = true;
+                    }
                 }
                 
                 // Invoice contact email

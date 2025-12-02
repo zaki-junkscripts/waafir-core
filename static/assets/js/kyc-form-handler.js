@@ -358,9 +358,21 @@ class KYCFormHandler {
                 throw new Error('Please fill all required fields');
             }
 
-            // Check if files were uploaded
+            // Check if files were uploaded (check both fileUploads Map and input dataset.fileKey)
             const requiredFiles = ['registration_certificate', 'group_structure_file', 'shareholder_file'];
-            const missingFiles = requiredFiles.filter(file => !this.fileUploads.has(file));
+            const missingFiles = [];
+            
+            requiredFiles.forEach(fileName => {
+                const input = this.form.querySelector(`[name="${fileName}"]`);
+                const hasUploadedFile = this.fileUploads.has(fileName);
+                const hasExistingFile = input && input.dataset && input.dataset.fileKey && input.dataset.fileKey.trim();
+                const hasExistingUrl = document.getElementById(`${fileName}_url`) && document.getElementById(`${fileName}_url`).value;
+                
+                if (!hasUploadedFile && !hasExistingFile && !hasExistingUrl) {
+                    missingFiles.push(fileName);
+                }
+            });
+            
             if (missingFiles.length > 0) {
                 throw new Error(`Please upload all required files: ${missingFiles.join(', ')}`);
             }
@@ -379,9 +391,37 @@ class KYCFormHandler {
                 formData.delete(field);
             });
             
-            // Add file references from S3
+            // Add file references from S3 (check both fileUploads Map and input dataset.fileKey)
+            requiredFiles.forEach(fileName => {
+                const input = this.form.querySelector(`[name="${fileName}"]`);
+                let fileKey = null;
+                
+                // Check fileUploads Map first
+                if (this.fileUploads.has(fileName)) {
+                    fileKey = this.fileUploads.get(fileName);
+                }
+                // Check input dataset.fileKey
+                else if (input && input.dataset && input.dataset.fileKey && input.dataset.fileKey.trim()) {
+                    fileKey = input.dataset.fileKey.trim();
+                }
+                // Check existing URL hidden input
+                else {
+                    const urlInput = document.getElementById(`${fileName}_url`);
+                    if (urlInput && urlInput.value) {
+                        fileKey = urlInput.value;
+                    }
+                }
+                
+                if (fileKey) {
+                    formData.append(fileName, fileKey);
+                }
+            });
+            
+            // Also add any other files from fileUploads that aren't in requiredFiles
             this.fileUploads.forEach((fileKey, inputName) => {
-                formData.append(inputName, fileKey);
+                if (!requiredFiles.includes(inputName)) {
+                    formData.append(inputName, fileKey);
+                }
             });
 
             // Check if we're using the new modal approach or old inline approach
@@ -444,8 +484,9 @@ class KYCFormHandler {
                 // No shareholders found - proceeding without shareholder data
             }
 
-            // Submit the form
-            const response = await fetch(this.form.action, {
+            // Submit the form (use form action or current URL if action is empty)
+            const formAction = this.form.action || window.location.pathname;
+            const response = await fetch(formAction, {
                 method: 'POST',
                 body: formData,
                 headers: {

@@ -4,19 +4,21 @@ These views handle document watermarking logic.
 """
 import os
 import tempfile
-import uuid
 import logging
 import requests
 
 from django.conf import settings
 from django.utils import timezone
-from django.core.cache import cache
 
 from core.utils.s3_utils import (
     generate_presigned_url,
     upload_watermarked_pdf_to_s3,
     check_watermarked_pdf_exists_in_s3,
-    get_watermarked_pdf_presigned_url
+    get_watermarked_pdf_presigned_url,
+    upload_watermarked_image_to_s3,
+    check_watermarked_image_exists_in_s3,
+    get_watermarked_image_presigned_url,
+    get_watermarked_image_content_from_s3
 )
 from core.utils.watermark_utils import add_watermark_to_pdf, watermark_image
 from core.utils.document_converter import convert_to_pdf
@@ -28,21 +30,67 @@ logger = logging.getLogger(__name__)
 def process_document_for_watermarking(document, document_version, request, cache_key=None):
     """
     Process a document for watermarking and return the watermarked content and URL.
-    For PDFs: Checks S3 first, if exists retrieves from there, otherwise processes and stores.
-    For images: Uses cache (existing behavior).
+    For both PDFs and images: Checks S3 first, if exists retrieves from there, otherwise processes and stores.
     
     Args:
         document: The document object
         document_version: The document version object
         request: The HTTP request object
-        cache_key: Optional custom cache key (if None, will use default)
+        cache_key: Optional custom cache key (deprecated, kept for backward compatibility)
     
     Returns:
         tuple: (watermarked_content, watermarked_url, success, error_message)
     """
     try:
-        # For PDFs: Check S3 first before processing
-        if not document.document_type.startswith('image/'):
+        # Check S3 first before processing (for both PDFs and images)
+        if document.document_type.startswith('image/'):
+            # For images: Check S3 first
+            # Determine image format from document type
+            image_format = 'jpg'  # Default
+            if 'png' in document.document_type.lower():
+                image_format = 'png'
+            elif 'jpeg' in document.document_type.lower() or 'jpg' in document.document_type.lower():
+                image_format = 'jpg'
+            elif 'gif' in document.document_type.lower():
+                image_format = 'gif'
+            elif 'webp' in document.document_type.lower():
+                image_format = 'webp'
+            
+            exists, s3_key = check_watermarked_image_exists_in_s3(document.id, request.user.id, image_format)
+            
+            if exists:
+                # Watermarked image exists in S3, retrieve it
+                logger.info(f"Watermarked image found in S3 for document {document.id}, user {request.user.id}, retrieving from S3")
+                
+                # Generate presigned URL for S3
+                url_success, presigned_url = get_watermarked_image_presigned_url(
+                    document.id,
+                    request.user.id,
+                    image_format,
+                    expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
+                )
+                
+                if url_success:
+                    # Download the watermarked image from S3
+                    try:
+                        s3_response = requests.get(presigned_url)
+                        s3_response.raise_for_status()
+                        watermarked_content = s3_response.content
+                        
+                        if len(watermarked_content) == 0:
+                            logger.warning(f"Watermarked image from S3 is empty for document {document.id}, will reprocess")
+                            # Fall through to processing
+                        else:
+                            logger.info(f"Successfully retrieved watermarked image from S3 for document {document.id}, user {request.user.id}")
+                            return watermarked_content, presigned_url, True, None
+                    except requests.exceptions.RequestException as e:
+                        logger.warning(f"Failed to retrieve watermarked image from S3 for document {document.id}: {str(e)}, will reprocess")
+                        # Fall through to processing
+                else:
+                    logger.warning(f"Failed to generate presigned URL for existing S3 image: {presigned_url}, will reprocess")
+                    # Fall through to processing
+        else:
+            # For PDFs: Check S3 first before processing
             exists, s3_key = check_watermarked_pdf_exists_in_s3(document.id, request.user.id)
             
             if exists:
@@ -76,7 +124,7 @@ def process_document_for_watermarking(document, document_version, request, cache
                     logger.warning(f"Failed to generate presigned URL for existing S3 file: {presigned_url}, will reprocess")
                     # Fall through to processing
         
-        # If not found in S3 (or is an image), process normally
+        # If not found in S3, process normally
         # Generate presigned URL for the document version
         s3_expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
         success, download_url = generate_presigned_url(
@@ -203,19 +251,43 @@ def process_document_for_watermarking(document, document_version, request, cache
             if not watermarked_content:
                 raise Exception("No watermarked content to store")
             
-            # For PDFs: Store in S3, for images: Keep in cache (as before)
+            # For both PDFs and images: Store in S3
             if document.document_type.startswith('image/'):
-                # Images: Use cache (existing behavior)
-                token = str(uuid.uuid4())
-                token_cache_key = f'view_token_{document.id}_{request.user.id}'    
-                cache_key = f'watermarked_pdf_{document.id}_{request.user.id}'
+                # Images: Store in S3 (same as PDFs)
+                # Determine image format from document type
+                image_format = 'jpg'  # Default
+                if 'png' in document.document_type.lower():
+                    image_format = 'png'
+                elif 'jpeg' in document.document_type.lower() or 'jpg' in document.document_type.lower():
+                    image_format = 'jpg'
+                elif 'gif' in document.document_type.lower():
+                    image_format = 'gif'
+                elif 'webp' in document.document_type.lower():
+                    image_format = 'webp'
                 
-                cache_token_timeout = getattr(settings, 'CACHE_TOKEN_TIMEOUT', 300)  # 5 minutes
-                cache_content_timeout = getattr(settings, 'CACHE_WATERMARKED_CONTENT_TIMEOUT', 600)  # 10 minutes
-                cache.set(token_cache_key, token, timeout=cache_token_timeout)
-                cache.set(cache_key, watermarked_content, timeout=cache_content_timeout)
+                success, s3_key = upload_watermarked_image_to_s3(
+                    watermarked_content,
+                    document.id,
+                    request.user.id,
+                    image_format
+                )
                 
-                watermarked_url = f'/dataroom/document/{document.id}/view/?token={token}'
+                if not success:
+                    raise Exception(f"Failed to upload watermarked image to S3: {s3_key}")
+                
+                # Generate presigned URL for S3
+                url_success, presigned_url = get_watermarked_image_presigned_url(
+                    document.id,
+                    request.user.id,
+                    image_format,
+                    expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
+                )
+                
+                if not url_success:
+                    raise Exception(f"Failed to generate presigned URL: {presigned_url}")
+                
+                watermarked_url = presigned_url
+                logger.info(f"Successfully stored watermarked image in S3 for document {document.id}, user {request.user.id}")
             else:
                 # PDFs: Store in S3
                 success, s3_key = upload_watermarked_pdf_to_s3(

@@ -128,6 +128,50 @@ document.addEventListener('DOMContentLoaded', function() {
             // Clear all error messages
             clearAllErrors();
         });
+        
+        // Real-time validation for first name
+        const firstNameInput = document.getElementById('first_name');
+        if (firstNameInput) {
+            firstNameInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'name');
+                    if (!validation.isValid) {
+                        showFieldError('first_name', validation.error);
+                    } else {
+                        const wrapper = document.getElementById('first_name_wrapper');
+                        const existingError = wrapper.querySelector('.form-text');
+                        if (existingError && existingError.style.color === 'var(--error-500)') {
+                            existingError.remove();
+                            this.classList.remove('input-border-error');
+                            this.classList.add('input-border');
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Real-time validation for last name
+        const lastNameInput = document.getElementById('last_name');
+        if (lastNameInput) {
+            lastNameInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'name');
+                    if (!validation.isValid) {
+                        showFieldError('last_name', validation.error);
+                    } else {
+                        const wrapper = document.getElementById('last_name_wrapper');
+                        const existingError = wrapper.querySelector('.form-text');
+                        if (existingError && existingError.style.color === 'var(--error-500)') {
+                            existingError.remove();
+                            this.classList.remove('input-border-error');
+                            this.classList.add('input-border');
+                        }
+                    }
+                }
+            });
+        }
     }
 });
 
@@ -213,12 +257,24 @@ function updatePersonalProfile() {
     if (!firstName) {
         showFieldError('first_name', 'First name is required.');
         hasErrors = true;
+    } else {
+        const validation = window.validateTextField(firstName, 'name');
+        if (!validation.isValid) {
+            showFieldError('first_name', validation.error);
+            hasErrors = true;
+        }
     }
     
     // Validate last name
     if (!lastName) {
         showFieldError('last_name', 'Last name is required.');
         hasErrors = true;
+    } else {
+        const validation = window.validateTextField(lastName, 'name');
+        if (!validation.isValid) {
+            showFieldError('last_name', validation.error);
+            hasErrors = true;
+        }
     }
     
     // Validate phone number format

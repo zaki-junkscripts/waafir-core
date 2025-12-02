@@ -235,6 +235,50 @@ document.addEventListener('DOMContentLoaded', function() {
         modalElement.addEventListener('show.bs.modal', function () {
             initializeMonthPicker();
         });
+        
+        // Real-time validation for company name
+        const companyNameInput = document.getElementById('company_name');
+        if (companyNameInput) {
+            companyNameInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'company_name');
+                    if (!validation.isValid) {
+                        showBusinessFieldError('company_name', validation.error);
+                    } else {
+                        const wrapper = document.getElementById('company_name_wrapper');
+                        const existingError = wrapper.querySelector('.form-text');
+                        if (existingError && existingError.style.color === 'var(--error-500)') {
+                            existingError.remove();
+                            this.classList.remove('input-border-error');
+                            this.classList.add('input-border');
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Real-time validation for address
+        const addressInput = document.getElementById('address');
+        if (addressInput) {
+            addressInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'address');
+                    if (!validation.isValid) {
+                        showBusinessFieldError('address', validation.error);
+                    } else {
+                        const wrapper = document.getElementById('address_wrapper');
+                        const existingError = wrapper.querySelector('.form-text');
+                        if (existingError && existingError.style.color === 'var(--error-500)') {
+                            existingError.remove();
+                            this.classList.remove('input-border-error');
+                            this.classList.add('input-border');
+                        }
+                    }
+                }
+            });
+        }
     }
 });
 
@@ -464,6 +508,12 @@ function updateBusinessProfile() {
     if (!companyName) {
         showBusinessFieldError('company_name', 'Company name is required.');
         hasErrors = true;
+    } else {
+        const validation = window.validateTextField(companyName, 'company_name');
+        if (!validation.isValid) {
+            showBusinessFieldError('company_name', validation.error);
+            hasErrors = true;
+        }
     }
     
     if (!website) {
@@ -477,6 +527,12 @@ function updateBusinessProfile() {
     if (!address) {
         showBusinessFieldError('address', 'Company address is required.');
         hasErrors = true;
+    } else {
+        const validation = window.validateTextField(address, 'address');
+        if (!validation.isValid) {
+            showBusinessFieldError('address', validation.error);
+            hasErrors = true;
+        }
     }
     
     if (!businessSegment) {

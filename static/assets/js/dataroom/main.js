@@ -309,6 +309,23 @@ $(function () {
     if (!modal) {
       modal = new bootstrap.Modal($modalElement[0]);
     }
+    
+    // Set up one-time focus handler before showing
+    const focusHandler = function() {
+      const folderNameInput = document.getElementById("folder-name");
+      if (folderNameInput) {
+        folderNameInput.value = "";
+        setTimeout(function() {
+          if (folderNameInput) {
+            folderNameInput.focus();
+            folderNameInput.select();
+          }
+        }, 250);
+      }
+      $modalElement.off("shown.bs.modal", focusHandler);
+    };
+    $modalElement.on("shown.bs.modal", focusHandler);
+    
     modal.show();
   };
 
@@ -348,9 +365,128 @@ $(function () {
     return "/";
   }
 
+  // Text field validator based on core/utils/validators.py validate_text_field
+  // Make it globally available if not already defined (from base-ui.js)
+  if (!window.validateTextField) {
+    window.validateTextField = function(value, fieldType = 'general') {
+      if (!value) {
+        return { isValid: true, error: null };
+      }
+      
+      // Define allowed patterns based on field type (matching Python validator)
+      const allowedPatterns = {
+        'name': /^[a-zA-Z\s\-\'\.]+$/,  // Letters, spaces, hyphens, apostrophes, periods
+        'company_name': /^[a-zA-Z0-9\s\-\'\.\,\&]+$/,  // Letters, numbers, spaces, hyphens, apostrophes, periods, commas, ampersands
+        'address': /^[a-zA-Z0-9\s\-\'\.\,\/\#]+$/,  // Letters, numbers, spaces, hyphens, apostrophes, periods, commas, slashes, hash
+        'registration_number': /^[a-zA-Z0-9\s\-]+$/,  // Letters, numbers, spaces, hyphens
+        'general': /^[a-zA-Z0-9\s\-\'\.\,]+$/  // Default: Letters, numbers, spaces, hyphens, apostrophes, periods, commas
+      };
+      
+      const pattern = allowedPatterns[fieldType] || allowedPatterns['general'];
+      
+      if (!pattern.test(value)) {
+        // Find invalid characters by checking each character against the pattern's character class
+        const invalidChars = [];
+        const charClassPatterns = {
+          'name': /[a-zA-Z\s\-\'\.]/,
+          'company_name': /[a-zA-Z0-9\s\-\'\.\,\&]/,
+          'address': /[a-zA-Z0-9\s\-\'\.\,\/\#]/,
+          'registration_number': /[a-zA-Z0-9\s\-]/,
+          'general': /[a-zA-Z0-9\s\-\'\.\,]/
+        };
+        
+        const charPattern = charClassPatterns[fieldType] || charClassPatterns['general'];
+        
+        for (let char of value) {
+          if (!charPattern.test(char)) {
+            if (invalidChars.indexOf(char) === -1) {
+              invalidChars.push(char);
+              if (invalidChars.length >= 3) break;
+            }
+          }
+        }
+        
+        if (invalidChars.length > 0) {
+          const invalidExamples = invalidChars.map(c => `'${c}'`).join(', ');
+          return {
+            isValid: false,
+            error: `Invalid characters found (${invalidExamples}). Only letters, numbers, and common punctuation are allowed.`
+          };
+        } else {
+          return {
+            isValid: false,
+            error: 'Invalid characters found. Only letters, numbers, and common punctuation are allowed.'
+          };
+        }
+      }
+      
+      return { isValid: true, error: null };
+    };
+  }
+  
+  // Helper function to show field error
+  function showFieldError(inputId, errorMessage) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    
+    const wrapper = input.closest('.col-12') || input.parentElement;
+    if (!wrapper) return;
+    
+    // Remove existing error
+    const existingError = wrapper.querySelector('.field-error-message');
+    if (existingError) {
+      existingError.remove();
+    }
+    
+    // Add error message
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'form-text field-error-message';
+    errorDiv.style.color = 'var(--error-500)';
+    errorDiv.textContent = errorMessage;
+    wrapper.appendChild(errorDiv);
+    
+    // Add error class to input
+    input.classList.add('input-border-error');
+    input.classList.remove('input-border');
+  }
+  
+  // Helper function to clear field error
+  function clearFieldError(inputId) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    
+    const wrapper = input.closest('.col-12') || input.parentElement;
+    if (!wrapper) return;
+    
+    // Remove error message
+    const errorDiv = wrapper.querySelector('.field-error-message');
+    if (errorDiv) {
+      errorDiv.remove();
+    }
+    
+    // Remove error class from input
+    input.classList.remove('input-border-error');
+    input.classList.add('input-border');
+  }
+
   window.createFolder = function () {
-    const name = $("#folder-name").val();
-    if (!name) return;
+    const nameInput = document.getElementById("folder-name");
+    const name = nameInput ? nameInput.value.trim() : "";
+    
+    if (!name) {
+      showNotification('Please enter a folder name', 'error');
+      return;
+    }
+    
+    // Validate folder name
+    const validation = window.validateTextField(name, 'general');
+    if (!validation.isValid) {
+      showFieldError('folder-name', validation.error);
+      showNotification(validation.error, 'error');
+      return;
+    }
+    
+    clearFieldError('folder-name');
 
     // Get the current folder ID from tracked context or URL
     let parentFolderId;
@@ -1114,33 +1250,47 @@ $(function () {
   // Show rename modal
   window.showRenameModal = function (documentId, currentName) {
     // Set the current name in the input field
-    document.getElementById('new-name').value = currentName;
+    const input = document.getElementById('new-name');
+    if (input) {
+      input.value = currentName;
+    }
     // Store the document ID in the hidden field
     document.getElementById('rename-item-id').value = documentId;
     
     // Show the modal
-    const modal = new bootstrap.Modal(document.getElementById('rename-modal'));
-    modal.show();
+    const modalElement = document.getElementById('rename-modal');
+    const modal = new bootstrap.Modal(modalElement);
     
-    // Focus on the input field and select the text (excluding extension if it's a file)
-    setTimeout(() => {
-      const input = document.getElementById('new-name');
-      input.focus();
-      
-      // If it's a file (has extension), select only the name part
-      const lastDotIndex = currentName.lastIndexOf('.');
-      if (lastDotIndex > 0) {
-        input.setSelectionRange(0, lastDotIndex);
-      } else {
-        input.select();
+    // Set up one-time focus handler before showing
+    const focusHandler = function() {
+      const renameInput = document.getElementById('new-name');
+      if (renameInput) {
+        setTimeout(function() {
+          if (renameInput) {
+            renameInput.focus();
+            
+            // If it's a file (has extension), select only the name part
+            const lastDotIndex = currentName.lastIndexOf('.');
+            if (lastDotIndex > 0) {
+              renameInput.setSelectionRange(0, lastDotIndex);
+            } else {
+              renameInput.select();
+            }
+          }
+        }, 250);
       }
-    }, 100);
+      $(modalElement).off("shown.bs.modal", focusHandler);
+    };
+    $(modalElement).on("shown.bs.modal", focusHandler);
+    
+    modal.show();
   };
 
   // Handle item renaming
   window.renameItem = function () {
     const documentId = document.getElementById('rename-item-id').value;
-    const newName = document.getElementById('new-name').value.trim();
+    const newNameInput = document.getElementById('new-name');
+    const newName = newNameInput ? newNameInput.value.trim() : "";
     
     if (!newName) {
       showNotification('Please enter a new name', 'error');
@@ -1151,6 +1301,16 @@ $(function () {
       showNotification('Document ID not found', 'error');
       return;
     }
+    
+    // Validate new name
+    const validation = window.validateTextField(newName, 'general');
+    if (!validation.isValid) {
+      showFieldError('new-name', validation.error);
+      showNotification(validation.error, 'error');
+      return;
+    }
+    
+    clearFieldError('new-name');
     
     // Send rename request to server
     $.ajax({
@@ -1427,16 +1587,154 @@ $(function () {
       }
     });
 
-    // Initialize folder creation
-    $("#create-folder-modal").on("shown.bs.modal", function () {
-      $("#folder-name").focus();
+    // Initialize folder creation modal handlers
+    // Use event delegation to handle dynamically loaded modals
+    $(document).on("shown.bs.modal", "#create-folder-modal", function () {
+      const folderNameInput = document.getElementById("folder-name");
+      if (folderNameInput) {
+        // Clear the input field and any errors
+        folderNameInput.value = "";
+        clearFieldError("folder-name");
+        
+        // Focus with a small delay to ensure modal is fully rendered
+        setTimeout(function() {
+          if (folderNameInput) {
+            folderNameInput.focus();
+            folderNameInput.select();
+          }
+        }, 250);
+      }
+    });
+    
+    // Real-time validation for folder name input
+    $(document).on("input blur", "#folder-name", function () {
+      const value = $(this).val().trim();
+      if (value) {
+        const validation = window.validateTextField(value, 'general');
+        if (!validation.isValid) {
+          showFieldError('folder-name', validation.error);
+        } else {
+          clearFieldError('folder-name');
+        }
+      } else {
+        clearFieldError('folder-name');
+      }
+    });
+    
+    // Handle form submission (Enter key or form submit)
+    $(document).on("submit", "#create-folder-form", function (e) {
+      e.preventDefault();
+      const folderNameInput = document.getElementById("folder-name");
+      if (folderNameInput) {
+        const folderName = folderNameInput.value.trim();
+        // Only submit if there's a value
+        if (folderName) {
+          createFolder();
+        }
+      }
+      return false;
+    });
+    
+    // Also handle Enter key directly as fallback
+    $(document).on("keydown", "#folder-name", function (e) {
+      // Check if Enter key is pressed
+      if (e.key === "Enter" || e.keyCode === 13 || e.which === 13) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        // Check if modal is visible
+        const createFolderModal = document.getElementById("create-folder-modal");
+        const isModalVisible = createFolderModal && 
+                               (createFolderModal.classList.contains("show") || 
+                                $(createFolderModal).hasClass("show"));
+        
+        if (isModalVisible) {
+          const folderName = $(this).val().trim();
+          // Only submit if there's a value
+          if (folderName) {
+            createFolder();
+          }
+        }
+      }
     });
 
-    $("#folder-name").on("keypress", function (e) {
-      if (e.which === 13) {
-        // Enter key
+    // Initialize rename modal handlers
+    // Use event delegation to handle dynamically loaded modals
+    $(document).on("shown.bs.modal", "#rename-modal", function () {
+      const renameInput = document.getElementById("new-name");
+      if (renameInput) {
+        // Clear any errors
+        clearFieldError("new-name");
+        
+        // Focus with a small delay to ensure modal is fully rendered
+        setTimeout(function() {
+          if (renameInput) {
+            renameInput.focus();
+            // Select text excluding extension if it's a file
+            const currentName = renameInput.value;
+            const lastDotIndex = currentName.lastIndexOf('.');
+            if (lastDotIndex > 0) {
+              renameInput.setSelectionRange(0, lastDotIndex);
+            } else {
+              renameInput.select();
+            }
+          }
+        }, 250);
+      }
+    });
+    
+    // Real-time validation for rename input
+    $(document).on("input blur", "#new-name", function () {
+      const value = $(this).val().trim();
+      if (value) {
+        const validation = window.validateTextField(value, 'general');
+        if (!validation.isValid) {
+          showFieldError('new-name', validation.error);
+        } else {
+          clearFieldError('new-name');
+        }
+      } else {
+        clearFieldError('new-name');
+      }
+    });
+    
+    // Handle rename form submission (Enter key or form submit)
+    $(document).on("submit", "#rename-form", function (e) {
+      e.preventDefault();
+      const renameInput = document.getElementById("new-name");
+      const renameItemId = document.getElementById("rename-item-id");
+      if (renameInput && renameItemId) {
+        const newName = renameInput.value.trim();
+        const documentId = renameItemId.value;
+        // Only submit if there's a value and document ID
+        if (newName && documentId) {
+          renameItem();
+        }
+      }
+      return false;
+    });
+    
+    // Also handle Enter key directly as fallback for rename
+    $(document).on("keydown", "#new-name", function (e) {
+      // Check if Enter key is pressed
+      if (e.key === "Enter" || e.keyCode === 13 || e.which === 13) {
         e.preventDefault();
-        createFolder();
+        e.stopPropagation();
+        
+        // Check if modal is visible
+        const renameModal = document.getElementById("rename-modal");
+        const isModalVisible = renameModal && 
+                               (renameModal.classList.contains("show") || 
+                                $(renameModal).hasClass("show"));
+        
+        if (isModalVisible) {
+          const newName = $(this).val().trim();
+          const documentId = document.getElementById("rename-item-id").value;
+          // Only submit if there's a value and document ID
+          if (newName && documentId) {
+            renameItem();
+          }
+        }
       }
     });
 
