@@ -1485,7 +1485,13 @@ def get_document_details(request, document_id):
                     
                     if not watermark_success:
                         logger.error(f"Failed to process document {document_id} for watermarking: {watermark_error}")
-                        raise Exception(f"Failed to process document for watermarking: {watermark_error}")
+                        # Return a specific error response for conversion failures
+                        is_conversion_error = 'conversion' in watermark_error.lower() or 'pdf' in watermark_error.lower()
+                        return JsonResponse({
+                            'error': 'Failed to process document for viewing. Please try again.',
+                            'error_type': 'conversion_failed' if is_conversion_error else 'processing_failed',
+                            'details': watermark_error
+                        }, status=503)  # 503 Service Unavailable - indicates temporary failure
                     
                     # For PDFs: Return Django view URL instead of presigned S3 URL (bucket is not public)
                     if not document.document_type.startswith('image/'):
