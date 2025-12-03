@@ -86,7 +86,11 @@ def suggest_dataroom_structure(request):
         template = shared_cache["template"]
         ai_result = shared_cache["result"]
     else:
-        documents = collect_documents(dataroom)
+        documents = collect_documents(
+            dataroom,
+            tenant_id=str(business_profile.id),
+            dataroom_id=str(dataroom.id)
+        )
         if not documents:
             return JsonResponse({"error": "No documents found in the dataroom."}, status=400)
 

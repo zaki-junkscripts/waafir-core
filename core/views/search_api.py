@@ -72,7 +72,7 @@ def search(request):
             
         logger.info(f"Search params: {params}")  # Debug logging
 
-        resp = requests.get(api_url, params=params, timeout=20)
+        resp = requests.get(api_url, params=params, timeout=30)
         resp.raise_for_status()
         
         data = resp.json()

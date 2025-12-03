@@ -113,7 +113,11 @@ def _summary_cache_key(version_id: str) -> str:
     return f"ai-summary:{version_id}"
 
 
-def _extract_summary(document) -> str | None:
+def _extract_summary(document, *, tenant_id: str = None, dataroom_id: str = None) -> str | None:
+    """
+    Extract summary for a document.
+    First tries the new RAG summary API, then falls back to artifacts or excerpts.
+    """
     version = getattr(document, "latest_version", None)
     if not version:
         return None
@@ -123,6 +127,25 @@ def _extract_summary(document) -> str | None:
     if cached_summary:
         return cached_summary
 
+    # Try new RAG summary API first
+    if tenant_id and dataroom_id:
+        try:
+            rag_summary = _fetch_rag_summary(
+                document_id=str(document.id),
+                tenant_id=tenant_id,
+                dataroom_id=dataroom_id
+            )
+            if rag_summary:
+                cache.set(cache_key, rag_summary, SUMMARY_CACHE_TTL)
+                return rag_summary
+        except Exception as exc:
+            logger.warning(
+                "Failed to fetch RAG summary for document %s: %s. Falling back to old logic.",
+                document.id,
+                exc
+            )
+
+    # Fallback to old logic: check artifacts
     try:
         artifacts = list(version.artifacts.all())
     except Exception:
@@ -136,10 +159,46 @@ def _extract_summary(document) -> str | None:
             cache.set(cache_key, artifact.text, SUMMARY_CACHE_TTL)
             return artifact.text
 
+    # Final fallback: extract text excerpt
     excerpt = _extract_version_excerpt(version)
     if excerpt:
         cache.set(cache_key, excerpt, SUMMARY_CACHE_TTL)
     return excerpt
+
+
+def _fetch_rag_summary(*, document_id: str, tenant_id: str, dataroom_id: str) -> str | None:
+    """
+    Fetch summary from the RAG search API.
+    Returns full summary text including VDR folder path (useful for AI Organize).
+    """
+    api_url = getattr(settings, "RAG_SEARCH_API_URL", None)
+    if not api_url:
+        return None
+
+    # Ensure dataroom_id has the correct prefix
+    if not dataroom_id.startswith("dataroom-"):
+        dataroom_id = f"dataroom-{dataroom_id}"
+
+    params = {
+        "q": "summary",
+        "type": "summary",
+        "document_id": document_id,
+        "tenant_id": tenant_id,
+        "dataroom_id": dataroom_id,
+    }
+
+    try:
+        response = requests.get(api_url, params=params, timeout=30)
+        response.raise_for_status()
+        data = response.json()
+        
+        # Extract response field - return full summary for AI Organize
+        summary_text = data.get("response", "")
+        return summary_text if summary_text else None
+        
+    except Exception as exc:
+        logger.warning("RAG summary API error for document %s: %s", document_id, exc)
+        return None
 
 
 def _extract_version_excerpt(version, limit: int = 1200) -> str | None:
@@ -162,10 +221,17 @@ def _extract_version_excerpt(version, limit: int = 1200) -> str | None:
     return sanitized
 
 
-def collect_documents(dataroom) -> List[Dict[str, Any]]:
+def collect_documents(dataroom, *, tenant_id: str = None, dataroom_id: str = None) -> List[Dict[str, Any]]:
     """
     Serialize the latest state of documents for the AI lambda.
+    Fetches summaries in parallel for better performance.
+    
+    Args:
+        dataroom: The Dataroom instance
+        tenant_id: Optional tenant ID for RAG summary API calls
+        dataroom_id: Optional dataroom ID for RAG summary API calls
     """
+    from concurrent.futures import ThreadPoolExecutor, as_completed
 
     max_docs = getattr(settings, "AI_STRUCTURE_MAX_DOCUMENTS", 200)
     qs = (
@@ -179,8 +245,11 @@ def collect_documents(dataroom) -> List[Dict[str, Any]]:
         .order_by("-updated_at")
     )
 
+    docs_list = list(qs[:max_docs])
+    
+    # Prepare base document data
     documents: List[Dict[str, Any]] = []
-    for doc in qs[:max_docs]:
+    for doc in docs_list:
         latest_version = getattr(doc, "latest_version", None)
         documents.append(
             {
@@ -192,9 +261,62 @@ def collect_documents(dataroom) -> List[Dict[str, Any]]:
                 "updated_at": doc.updated_at.isoformat() if doc.updated_at else None,
                 "latest_version_id": str(latest_version.id) if latest_version else None,
                 "s3_uri": latest_version.document_path if latest_version else None,
-                "summary": _extract_summary(doc),
+                "summary": None,  # Will be filled in parallel
+                "_doc_obj": doc,  # Temporary reference for parallel processing
             }
         )
+    
+    # Fetch summaries in parallel
+    max_workers = min(10, len(documents)) if documents else 1
+    
+    def fetch_summary_for_doc(doc_data):
+        """Helper to fetch summary for a single document."""
+        try:
+            summary = _extract_summary(
+                doc_data["_doc_obj"],
+                tenant_id=tenant_id,
+                dataroom_id=dataroom_id
+            )
+            return doc_data["id"], summary
+        except Exception as exc:
+            logger.warning(
+                "Error fetching summary for document %s: %s",
+                doc_data["id"],
+                exc
+            )
+            return doc_data["id"], None
+    
+    if tenant_id and dataroom_id and documents:
+        # Use ThreadPoolExecutor for parallel summary fetching
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            future_to_doc = {
+                executor.submit(fetch_summary_for_doc, doc_data): doc_data
+                for doc_data in documents
+            }
+            
+            for future in as_completed(future_to_doc):
+                try:
+                    doc_id, summary = future.result()
+                    # Find the document and update its summary
+                    for doc_data in documents:
+                        if doc_data["id"] == doc_id:
+                            doc_data["summary"] = summary
+                            break
+                except Exception as exc:
+                    logger.error("Summary fetch failed: %s", exc)
+    else:
+        # No parallel processing needed, fetch sequentially
+        for doc_data in documents:
+            doc_data["summary"] = _extract_summary(
+                doc_data["_doc_obj"],
+                tenant_id=tenant_id,
+                dataroom_id=dataroom_id
+            )
+    
+    # Clean up temporary references
+    for doc_data in documents:
+        doc_data.pop("_doc_obj", None)
+    
     return documents
 
 
@@ -554,18 +676,69 @@ def _fallback_rename_suggestions(documents: List[Dict[str, Any]], limit: int = 1
 
 
 def _derive_name_from_summary(summary: str, default: str, max_words: int = 4) -> str:
-    """Derive a concise filename from summary, max 4 words and 50 characters."""
-    clean = re.sub(r"[^A-Za-z0-9\s\-\&]", "", summary).strip()
-    if not clean:
+    """
+    Derive a concise filename from summary, max 4 words and 50 characters.
+    Handles new RAG summary format with VDR path and structured sections.
+    """
+    import re
+    
+    if not summary:
         return default
-    words = clean.split()
-    candidate = " ".join(words[:max_words]).title()
-    if not candidate:
+    
+    # Try to extract from "Suggested VDR Folder Path" if present
+    vdr_match = re.search(
+        r'\*\*Suggested VDR Folder Path:\*\*\s*\n\s*(.+)',
+        summary,
+        re.IGNORECASE
+    )
+    if vdr_match:
+        vdr_path = vdr_match.group(1).strip()
+        # Take the last part of the path (most specific)
+        parts = vdr_path.split('>')
+        if parts:
+            last_part = parts[-1].strip()
+            if last_part and len(last_part) <= 50:
+                return last_part
+    
+    # Extract actual summary text (skip markdown formatting)
+    # Remove --- markers
+    text = re.sub(r'^---\s*$', '', summary, flags=re.MULTILINE)
+    # Remove **Summary:** heading
+    text = re.sub(r'\*\*Summary:\*\*', '', text, flags=re.IGNORECASE)
+    # Remove **Suggested VDR Folder Path:** section and everything after
+    text = re.sub(
+        r'\*\*Suggested VDR Folder Path:\*\*[\s\S]*',
+        '',
+        text,
+        flags=re.IGNORECASE
+    )
+    
+    # Clean and extract first meaningful sentence
+    text = text.strip()
+    if not text:
         return default
-    # Hard limit at 50 characters
-    if len(candidate) > 50:
-        candidate = candidate[:47] + "..."
-    return candidate
+    
+    # Take first sentence or first 100 chars
+    sentences = re.split(r'[.!?]\s+', text)
+    if sentences:
+        first_sentence = sentences[0].strip()
+        # Remove "The document is" or similar prefixes
+        first_sentence = re.sub(r'^(The document is|This document|This is)\s+', '', first_sentence, flags=re.IGNORECASE)
+        
+        # Clean and extract keywords
+        clean = re.sub(r'[^A-Za-z0-9\s\-\&]', '', first_sentence).strip()
+        if clean:
+            words = clean.split()[:max_words]
+            candidate = ' '.join(words).title()
+            
+            # Hard limit at 50 characters
+            if len(candidate) > 50:
+                candidate = candidate[:47] + '...'
+            
+            if candidate and candidate.lower() != default.lower():
+                return candidate
+    
+    return default
 
 
 def _derive_name_from_filename(filename: str) -> str:
