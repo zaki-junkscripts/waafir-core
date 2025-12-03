@@ -225,18 +225,6 @@ function showFieldError(fieldName, errorMessage) {
     }
 }
 
-// Validate phone number
-function validatePhoneNumber(phone) {
-    if (!phone) return true; // Phone is optional
-    
-    // Remove spaces and dashes for validation
-    const cleanPhone = phone.replace(/[\s\-]/g, '');
-    
-    // Check if it's a valid format: optional +, then 10-15 digits
-    const phoneRegex = /^[\+]?[0-9]{10,15}$/;
-    return phoneRegex.test(cleanPhone);
-}
-
 // Update Personal Profile Function
 function updatePersonalProfile() {
     const form = document.getElementById('personalProfileForm');
@@ -278,9 +266,12 @@ function updatePersonalProfile() {
     }
     
     // Validate phone number format
-    if (phoneNumber && !validatePhoneNumber(phoneNumber)) {
-        showFieldError('phone_number', 'Phone number must be 10-15 digits.');
-        hasErrors = true;
+    if (phoneNumber) {
+        const phoneValidation = window.validatePhoneNumber(phoneNumber);
+        if (!phoneValidation.isValid) {
+            showFieldError('phone_number', phoneValidation.error);
+            hasErrors = true;
+        }
     }
     
     if (hasErrors) {

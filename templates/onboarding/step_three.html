@@ -269,12 +269,20 @@
       let shareholders = [];
       let pendingDelete = null; // { type: 'dynamic'|'server', index?: number, rowEl?: Element }
 
+      // Use the global phone validator from validators.js
       function isValidPhoneNumber(value){
           const phone = (value || '').trim();
           if (!phone) return false;
-          // Country code not required: validate by digits count (allowing +, spaces, dashes, parentheses)
-          const digitsCount = (phone.match(/\d/g) || []).length;
-          return digitsCount >= 10;
+          const validation = window.validatePhoneNumber(phone);
+          return validation.isValid;
+      }
+      
+      // Get phone validation error message
+      function getPhoneValidationError(value){
+          const phone = (value || '').trim();
+          if (!phone) return 'Phone number is required';
+          const validation = window.validatePhoneNumber(phone);
+          return validation.error || 'Enter a valid phone number';
       }
 
       function validate(){
@@ -381,7 +389,7 @@
           }
           // Phone: validate without requiring country code
           if (!isValidPhoneNumber(phone)){
-              setFieldError('modal_shareholder_phone', 'Enter a valid phone number');
+              setFieldError('modal_shareholder_phone', getPhoneValidationError(phone));
               valid = false;
           }
           // Email basic pattern

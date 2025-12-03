@@ -498,14 +498,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
-    // Phone number validation function
-    function validatePhoneNumber(phone) {
-        // Remove all non-digit characters except + at the beginning
-        const cleanPhone = phone.replace(/[^\d+]/g, '');
-        // Check if it's a valid phone number (10-15 digits, optionally starting with +)
-        return /^[\+]?[0-9]{10,15}$/.test(cleanPhone);
-    }
-    
     // Add shareholder button (inside the modal)
     if (addBtn) {
         addBtn.addEventListener('click', function(e) {
@@ -533,10 +525,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 showFieldError('modal_shareholder_phone', 'Phone number is required');
                 hasErrors = true;
             } else {
-                // Phone validation (at least 10 digits)
-                const digitsCount = (phone.match(/\d/g) || []).length;
-                if (digitsCount < 10) {
-                    showFieldError('modal_shareholder_phone', 'Phone number must contain at least 10 digits');
+                const phoneValidation = window.validatePhoneNumber(phone);
+                if (!phoneValidation.isValid) {
+                    showFieldError('modal_shareholder_phone', phoneValidation.error);
                     hasErrors = true;
                 }
             }
@@ -1096,9 +1087,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!invoiceContactPhone || !invoiceContactPhone.value.trim()) {
                     showKycFieldError('invoice_contact_phone', 'Contact phone is required');
                     hasErrors = true;
-                } else if (!validatePhoneNumber(invoiceContactPhone.value.trim())) {
-                    showKycFieldError('invoice_contact_phone', 'Please enter a valid phone number (10-15 digits)');
-                    hasErrors = true;
+                } else {
+                    const phoneValidation = window.validatePhoneNumber(invoiceContactPhone.value.trim());
+                    if (!phoneValidation.isValid) {
+                        showKycFieldError('invoice_contact_phone', phoneValidation.error);
+                        hasErrors = true;
+                    }
                 }
                 
                 // Compliance declaration
