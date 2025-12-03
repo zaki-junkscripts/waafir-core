@@ -297,7 +297,12 @@
         '  <div class="modal-content">' +
         '    <div class="modal-header">' +
         '      <h5 class="modal-title waafir-document-summary-title"></h5>' +
-        '      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>' +
+        '      <div class="d-flex align-items-center gap-2 ms-auto">' +
+        '        <button type="button" class="btn btn-sm btn-outline-primary waafir-summary-refresh">' +
+        '          <i class="bi bi-arrow-clockwise me-1"></i>Re-summarize' +
+        '        </button>' +
+        '        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>' +
+        '      </div>' +
         '    </div>' +
         '    <div class="modal-body">' +
         '      <div class="waafir-document-summary-body">' +
@@ -323,6 +328,83 @@
           bodyEl.scrollTop = 0;
         }
       });
+      
+      // Add refresh button handler
+      var refreshBtn = modal.querySelector('.waafir-summary-refresh');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', function() {
+          var documentId = modal.dataset.currentDocId;
+          var documentName = modal.dataset.currentDocName;
+          var transactionId = modal.dataset.currentTransactionId;
+          
+          if (documentId) {
+            // Clear cache for this document
+            var cacheKey = getCacheKey(documentId, transactionId);
+            CACHE.delete(cacheKey);
+            
+            // Re-fetch summary
+            var bodyEl = modal.querySelector('.waafir-document-summary-body');
+            setModalLoading(bodyEl);
+            
+            fetchSummary('summary', {
+              documentId: documentId,
+              transactionId: transactionId
+            })
+              .then(function(data) {
+                var summaryText = '';
+                var sourcesHtml = '';
+
+                if (typeof data === 'string') {
+                    summaryText = data;
+                } else if (data && typeof data === 'object') {
+                    var results = normalizeResults(data);
+                    summaryText = extractSummary(results).trim();
+
+                    if (data.citations && Array.isArray(data.citations) && data.citations.length > 0) {
+                        sourcesHtml = '<div class="waafir-summary-sources mt-4 border-top pt-3">' +
+                            '<h6 class="font-weight-bold mb-2">Sources</h6>' +
+                            '<ul class="list-unstyled mb-0">';
+                        
+                        data.citations.forEach(function(citation) {
+                            var sourceName = citation.source_name || citation.source || 'Unknown Source';
+                            if (sourceName.length > 50) {
+                                sourceName = sourceName.substring(0, 47) + '...';
+                            }
+                            
+                            sourcesHtml += '<li class="mb-1 text-muted small">' +
+                                '<i class="bi bi-file-earmark-text me-2"></i>' +
+                                escapeHtml(sourceName) +
+                                '</li>';
+                        });
+                        sourcesHtml += '</ul></div>';
+                    }
+                }
+
+                var fullContent = summaryText;
+                if (sourcesHtml) {
+                    fullContent += sourcesHtml;
+                }
+
+                CACHE.set(cacheKey, fullContent);
+                
+                if (summaryText) {
+                  setModalContent(bodyEl, summaryText);
+                  if (sourcesHtml) {
+                      var sourcesDiv = document.createElement('div');
+                      sourcesDiv.innerHTML = sourcesHtml;
+                      bodyEl.appendChild(sourcesDiv.firstChild);
+                  }
+                } else {
+                  setModalError(bodyEl, 'No summary available for this document.');
+                }
+              })
+              .catch(function(err) {
+                console.error('Document summary refresh error:', err);
+                setModalError(bodyEl, 'Unable to refresh summary right now. Please try again later.');
+              });
+          }
+        });
+      }
     }
 
     return {
@@ -332,12 +414,17 @@
     };
   }
 
-  function showModal(documentName) {
+  function showModal(documentName, documentId, transactionId) {
     var elements = ensureModal();
     if (elements.titleEl) {
       elements.titleEl.textContent = documentName ? 'Summary: ' + documentName : 'Document Summary';
     }
     setModalLoading(elements.bodyEl);
+    
+    // Store context for refresh button
+    elements.modal.dataset.currentDocId = documentId || '';
+    elements.modal.dataset.currentDocName = documentName || '';
+    elements.modal.dataset.currentTransactionId = transactionId || '';
 
     if (window.bootstrap && window.bootstrap.Modal) {
       modalInstance = window.bootstrap.Modal.getOrCreateInstance(elements.modal, {
@@ -439,7 +526,7 @@
       transactionId: transactionId
     });
 
-    var elements = showModal(documentName);
+    var elements = showModal(documentName, documentId, transactionId);
     var bodyEl = elements.bodyEl;
 
     var cacheKey = getCacheKey(documentId, transactionId);
@@ -542,7 +629,7 @@
   window.WaafirDocumentSummary = {
     init: initDelegation,
     open: function(docName, docId, transactionId) {
-      var elements = showModal(docName);
+      var elements = showModal(docName, docId, transactionId);
       fetchSummary('summary', {
         documentId: docId,
         transactionId: transactionId
