@@ -58,10 +58,53 @@ def search(request):
     )
 
     try:
-        api_url = settings.RAG_SEARCH_API_URL
+        api_url = "https://vhzdwmnm4g.execute-api.us-east-1.amazonaws.com/search"
+        
+        # Add document_id if present
+        document_id = request.GET.get('document_id')
+        if document_id:
+            params['document_id'] = document_id
+            
+        logger.info(f"Search params: {params}") # Debug logging
+
         resp = requests.get(api_url, params=params, timeout=20)
         resp.raise_for_status()
-        return JsonResponse(resp.json(), safe=False)
+        
+        data = resp.json()
+        
+        # Enrich citations with document names
+        if 'citations' in data and isinstance(data['citations'], list):
+            from core.models import DocumentVersion
+            import os
+            
+            for citation in data['citations']:
+                try:
+                    uri = citation.get('uri', '')
+                    if uri:
+                        # Extract filename from URI (assuming it's the last part)
+                        filename = os.path.basename(uri)
+                        
+                        # Find the document version with this filename in its path
+                        # We use endswith because the stored path might be relative or absolute
+                        doc_version = DocumentVersion.objects.filter(
+                            document_path__endswith=filename
+                        ).select_related('document').first()
+                        
+                        if doc_version and doc_version.document:
+                            citation['source_name'] = doc_version.document.document_name
+                        else:
+                            # Fallback: try to match by source field if it looks like a filename
+                            source = citation.get('source', '')
+                            if source and source != filename:
+                                doc_version = DocumentVersion.objects.filter(
+                                    document_path__endswith=source
+                                ).select_related('document').first()
+                                if doc_version and doc_version.document:
+                                    citation['source_name'] = doc_version.document.document_name
+                except Exception as e:
+                    logger.error(f"Error enriching citation: {e}")
+                    
+        return JsonResponse(data, safe=False)
     except requests.HTTPError as e:
         logger.error(f"Search API HTTP error: {e} -> {getattr(e.response, 'text', '')}")
         status = e.response.status_code if e.response is not None else 502

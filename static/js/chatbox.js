@@ -196,7 +196,10 @@
           role: 'assistant',
           type: 'results',
           content: results.length === 1 ? 'Here is what I found in your documents:' : 'I found ' + results.length + ' results:',
-          payload: { results: results },
+          payload: { 
+            results: results,
+            citations: json.citations || [] 
+          },
         });
       })
       .catch(function (error) {
@@ -330,6 +333,33 @@
         result.innerHTML = formatResultItem(item);
         content.appendChild(result);
       });
+
+      // Render citations if present
+      if (message.payload.citations && Array.isArray(message.payload.citations) && message.payload.citations.length > 0) {
+        var citationsDiv = document.createElement('div');
+        citationsDiv.className = 'waafir-citations mt-3 pt-2 border-top';
+        var citationsHeader = document.createElement('h6');
+        citationsHeader.className = 'small font-weight-bold mb-2 text-muted';
+        citationsHeader.textContent = 'Sources:';
+        citationsDiv.appendChild(citationsHeader);
+        
+        var citationsList = document.createElement('ul');
+        citationsList.className = 'list-unstyled mb-0 small';
+        
+        message.payload.citations.forEach(function(citation) {
+            var sourceName = citation.source_name || citation.source || 'Unknown Source';
+            if (sourceName.length > 50) {
+                sourceName = sourceName.substring(0, 47) + '...';
+            }
+            var li = document.createElement('li');
+            li.className = 'mb-1 text-muted';
+            li.innerHTML = '<i class="bi bi-file-earmark-text me-2"></i>' + escapeHtml(sourceName);
+            citationsList.appendChild(li);
+        });
+        
+        citationsDiv.appendChild(citationsList);
+        content.appendChild(citationsDiv);
+      }
     } else {
       content.innerHTML = formatInlineMarkdown(message.content || '');
     }

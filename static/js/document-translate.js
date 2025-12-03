@@ -217,7 +217,9 @@
     event.preventDefault();
     event.stopPropagation();
 
-    var button = event.currentTarget;
+    var button = event.target.closest('[data-translate-document]');
+    if (!button) return;
+
     var row = button.closest('tr');
     var documentId = button.dataset.documentId || (row && row.dataset ? row.dataset.documentId : null);
     if (!documentId) return;
@@ -234,26 +236,27 @@
     requestTranslation(documentId, defaultLanguage, transactionId);
   }
 
-  function attachTranslateHandlers(root) {
-    var context = root || document;
-    var buttons = context.querySelectorAll('[data-translate-document]');
-    buttons.forEach(function(button) {
-      if (button.dataset.translateBound === '1') return;
-      button.dataset.translateBound = '1';
-      button.addEventListener('click', handleTranslateButtonClick);
+  function initDelegation() {
+    if (document.body.dataset.translateDelegated === '1') return;
+    document.body.dataset.translateDelegated = '1';
+
+    document.body.addEventListener('click', function(event) {
+      var button = event.target.closest('[data-translate-document]');
+      if (button) {
+        handleTranslateButtonClick(event);
+      }
     });
+    console.log('Document translation event delegation initialized.');
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function() {
-      attachTranslateHandlers(document);
-    });
+    document.addEventListener('DOMContentLoaded', initDelegation);
   } else {
-    attachTranslateHandlers(document);
+    initDelegation();
   }
 
   window.WaafirDocumentTranslate = {
-    init: attachTranslateHandlers,
+    init: initDelegation,
     open: function(docName, docId, language, transactionId) {
       showModal(docName);
       requestTranslation(docId, language || 'en', transactionId || null);

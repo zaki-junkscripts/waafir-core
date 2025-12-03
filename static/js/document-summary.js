@@ -375,8 +375,7 @@
         return response.json();
       })
       .then(function(json) {
-        var results = normalizeResults(json);
-        return extractSummary(results).trim();
+        return json;
       });
   }
 
@@ -402,7 +401,9 @@
     event.preventDefault();
     event.stopPropagation();
 
-    var button = event.currentTarget;
+    var button = event.target.closest('[data-summarize-document]');
+    if (!button) return;
+
     var row = button.closest('tr');
 
     var documentId = button.dataset.documentId || (row && row.dataset ? row.dataset.documentId : null);
@@ -423,21 +424,62 @@
       return;
     }
 
-    var query = 'Summarize this document';
-    if (documentName) {
-      query += ': ' + documentName;
-    } else if (documentId) {
-      query += ' (ID: ' + documentId + ')';
-    }
+    var query = 'summary';
+
+    console.log('Fetching summary for:', { documentId: documentId, transactionId: transactionId }); // Debug logging
 
     fetchSummary(query, {
       documentId: documentId,
       transactionId: transactionId
     })
-      .then(function(summaryText) {
-        CACHE.set(cacheKey, summaryText);
+      .then(function(data) {
+        var summaryText = '';
+        var sourcesHtml = '';
+
+        if (typeof data === 'string') {
+            summaryText = data;
+        } else if (data && typeof data === 'object') {
+            // Extract summary text
+            var results = normalizeResults(data);
+            summaryText = extractSummary(results).trim();
+
+            // Extract sources
+            if (data.citations && Array.isArray(data.citations) && data.citations.length > 0) {
+                sourcesHtml = '<div class="waafir-summary-sources mt-4 border-top pt-3">' +
+                    '<h6 class="font-weight-bold mb-2">Sources</h6>' +
+                    '<ul class="list-unstyled mb-0">';
+                
+                data.citations.forEach(function(citation) {
+                    var sourceName = citation.source_name || citation.source || 'Unknown Source';
+                    // Clean up source name if it looks like a filename
+                    if (sourceName.length > 50) {
+                        sourceName = sourceName.substring(0, 47) + '...';
+                    }
+                    
+                    sourcesHtml += '<li class="mb-1 text-muted small">' +
+                        '<i class="bi bi-file-earmark-text me-2"></i>' +
+                        escapeHtml(sourceName) +
+                        '</li>';
+                });
+                sourcesHtml += '</ul></div>';
+            }
+        }
+
+        var fullContent = summaryText;
+        if (sourcesHtml) {
+            fullContent += sourcesHtml;
+        }
+
+        CACHE.set(cacheKey, fullContent);
+        
         if (summaryText) {
-          setModalContent(bodyEl, summaryText);
+          setModalContent(bodyEl, summaryText); // Render markdown first
+          if (sourcesHtml) {
+              // Append sources HTML safely
+              var sourcesDiv = document.createElement('div');
+              sourcesDiv.innerHTML = sourcesHtml;
+              bodyEl.appendChild(sourcesDiv.firstChild);
+          }
         } else {
           setModalError(bodyEl, 'No summary available for this document.');
         }
@@ -449,35 +491,73 @@
       });
   }
 
-  function attachSummaryHandlers(root) {
-    var context = root || document;
-    var buttons = context.querySelectorAll('[data-summarize-document]');
-    buttons.forEach(function(button) {
-      if (button.dataset.summaryBound === '1') return;
-      button.dataset.summaryBound = '1';
-      button.addEventListener('click', handleSummaryButtonClick);
+  function initDelegation() {
+    if (document.body.dataset.summaryDelegated === '1') return;
+    document.body.dataset.summaryDelegated = '1';
+
+    document.body.addEventListener('click', function(event) {
+      var button = event.target.closest('[data-summarize-document]');
+      if (button) {
+        handleSummaryButtonClick(event);
+      }
     });
+    console.log('Document summary event delegation initialized.');
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function() {
-      attachSummaryHandlers(document);
-    });
+    document.addEventListener('DOMContentLoaded', initDelegation);
   } else {
-    attachSummaryHandlers(document);
+    initDelegation();
   }
 
   window.WaafirDocumentSummary = {
-    init: attachSummaryHandlers,
+    init: initDelegation,
     open: function(docName, docId, transactionId) {
       var elements = showModal(docName);
-      fetchSummary('Summarize this document' + (docName ? ': ' + docName : ''), {
+      fetchSummary('summary', {
         documentId: docId,
         transactionId: transactionId
       })
-        .then(function(summaryText) {
+        .then(function(data) {
+          var summaryText = '';
+          var sourcesHtml = '';
+
+          if (typeof data === 'string') {
+              summaryText = data;
+          } else if (data && typeof data === 'object') {
+              // Extract summary text
+              var results = normalizeResults(data);
+              summaryText = extractSummary(results).trim();
+
+              // Extract sources
+              if (data.citations && Array.isArray(data.citations) && data.citations.length > 0) {
+                  sourcesHtml = '<div class="waafir-summary-sources mt-4 border-top pt-3">' +
+                      '<h6 class="font-weight-bold mb-2">Sources</h6>' +
+                      '<ul class="list-unstyled mb-0">';
+                  
+                  data.citations.forEach(function(citation) {
+                      var sourceName = citation.source_name || citation.source || 'Unknown Source';
+                      // Clean up source name if it looks like a filename
+                      if (sourceName.length > 50) {
+                          sourceName = sourceName.substring(0, 47) + '...';
+                      }
+                      
+                      sourcesHtml += '<li class="mb-1 text-muted small">' +
+                          '<i class="bi bi-file-earmark-text me-2"></i>' +
+                          escapeHtml(sourceName) +
+                          '</li>';
+                  });
+                  sourcesHtml += '</ul></div>';
+              }
+          }
+
           if (summaryText) {
             setModalContent(elements.bodyEl, summaryText);
+            if (sourcesHtml) {
+                var sourcesDiv = document.createElement('div');
+                sourcesDiv.innerHTML = sourcesHtml;
+                elements.bodyEl.appendChild(sourcesDiv.firstChild);
+            }
           } else {
             setModalError(elements.bodyEl, 'No summary available for this document.');
           }
