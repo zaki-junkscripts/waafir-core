@@ -27,9 +27,47 @@ document.addEventListener("DOMContentLoaded", function () {
     formElement.appendChild(actionsAfterTableContainer);
   }
 
+  // Initialize lender API key copy functionality
+  initializeLenderApiKeyCopy();
+
   // CSV Upload functionality
   initializeCSVUpload();
 });
+
+// Lender API Key Copy Functionality
+function initializeLenderApiKeyCopy() {
+  // Use event delegation to handle clicks on copy buttons
+  document.addEventListener('click', function(e) {
+    const copyBtn = e.target.closest('.copy-lender-api-key-btn');
+    if (!copyBtn) return;
+
+    const fieldId = copyBtn.getAttribute('data-field-id');
+    const apiKeyInput = document.getElementById(fieldId);
+    
+    if (!apiKeyInput) return;
+
+    const apiKey = apiKeyInput.value;
+    
+    // Copy to clipboard
+    navigator.clipboard.writeText(apiKey).then(function() {
+      // Visual feedback
+      const originalHTML = copyBtn.innerHTML;
+      const originalText = copyBtn.textContent.trim();
+      
+      copyBtn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+      copyBtn.classList.add('copied');
+      
+      // Reset after 2 seconds
+      setTimeout(function() {
+        copyBtn.innerHTML = originalHTML;
+        copyBtn.classList.remove('copied');
+      }, 2000);
+    }).catch(function(err) {
+      console.error('Failed to copy:', err);
+      alert('Failed to copy API key to clipboard');
+    });
+  });
+}
 
 function initializeCSVUpload() {
   const uploadStatusSection = document.getElementById('upload-status-section');
