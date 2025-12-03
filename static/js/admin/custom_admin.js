@@ -64,7 +64,6 @@ function initializeLenderApiKeyCopy() {
       }, 2000);
     }).catch(function(err) {
       console.error('Failed to copy:', err);
-      alert('Failed to copy API key to clipboard');
     });
   });
 }
