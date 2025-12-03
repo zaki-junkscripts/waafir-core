@@ -589,89 +589,117 @@ def onboarding_step_three(request):
                     except ValidationError:
                         context['errors'][f'shareholder_email_{idx}'] = 'Invalid email format'
 
-        # If there are no errors, proceed with saving
-        if not context['errors']:
-            try:
-                if is_update:
-                    # Update existing KYC profile
-                    kyc_profile = KYC_AML.objects.get(business_profile=business_profile)
-                    kyc_profile.registration_country_id = request.POST['registration_country_id']
-                    kyc_profile.registration_number = request.POST['registration_number']
-                    kyc_profile.registration_address = request.POST['registration_address']
-                    
-                    # Update files only if new ones were uploaded
-                    if file_references['registration_certificate']:
-                        kyc_profile.registration_certificate = file_references['registration_certificate']
-                    if file_references['group_structure_file']:
-                        kyc_profile.group_structure_file = file_references['group_structure_file']
-                    if file_references['shareholder_file']:
-                        kyc_profile.shareholder_file = file_references['shareholder_file']
-                    
-                    kyc_profile.save()
-                    
-                    # Update invoice contact
-                    invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
-                    if invoice:
-                        invoice.contact_name = request.POST['invoice_contact_name']
-                        invoice.contact_email = request.POST['invoice_contact_email']
-                        invoice.contact_phone = request.POST['invoice_contact_phone']
-                        invoice.save()
-                    
-                    # For shareholders, delete existing ones and create new ones
-                    Shareholders.objects.filter(kyc_id=kyc_profile).delete()
-                else:
-                    # Create new KYC/AML profile with file references
-                    kyc_profile = KYC_AML.objects.create(
-                        business_profile=business_profile,
-                        registration_country_id=request.POST['registration_country_id'],
-                        registration_number=request.POST['registration_number'],
-                        registration_address=request.POST['registration_address'],
-                        registration_certificate=file_references['registration_certificate'],
-                        group_structure_file=file_references['group_structure_file'],
-                        shareholder_file=file_references['shareholder_file']
-                    )
-                    
-                    # Create Invoice Contact
-                    invoice = Invoice.objects.create(
-                        kyc_id=kyc_profile,
-                        contact_name=request.POST['invoice_contact_name'],
-                        contact_email=request.POST['invoice_contact_email'],
-                        contact_phone=request.POST['invoice_contact_phone']
-                    )
-                
-                if shareholder_names:  # Check if there are any names to process
-                    for idx, (name, phone, email, picture, proof) in enumerate(zip(
-                        shareholder_names,
-                        shareholder_phones,
-                        shareholder_emails,
-                        shareholder_pictures,
-                        shareholder_address_proofs
-                    )):
-                        if name and phone and email and picture and proof:
-                            shareholder = Shareholders.objects.create(
-                                kyc_id=kyc_profile,
-                                shareholder_name=name,
-                                shareholder_phone=phone,
-                                shareholder_email=email,
-                                shareholder_picture=picture,
-                                shareholder_address_proof=proof
-                            )
-                        else:
-                            logger.warning(f"Skipping shareholder {idx} - missing required data: name='{name}', phone='{phone}', email='{email}', picture='{picture}', proof='{proof}'")
-                else:
-                    logger.info("No shareholder names found, skipping shareholder creation")
-                
-                messages.success(request, 'KYC/AML information submitted successfully!')
-                if is_update:
-                    return redirect('profile_view')
-                else:
-                    return redirect('/dashboard')
-                
-            except Exception as e:
-                messages.error(request, f'An error occurred while saving your information: {str(e)}')
-        else:
-            # Add error message for form validation failures
+        # If there are validation errors, return JSON for AJAX requests
+        if context['errors']:
+            # Check if this is an AJAX/fetch request
+            is_ajax = (
+                request.headers.get('X-Requested-With') == 'XMLHttpRequest' or
+                request.content_type == 'multipart/form-data'
+            )
+            
+            if is_ajax:
+                return JsonResponse({
+                    'success': False,
+                    'errors': context['errors'],
+                    'message': 'Please correct the errors below and try again.'
+                }, status=400)
+            
+            # For regular form submissions, add error message and re-render
             messages.error(request, 'Please correct the errors below and try again.')
+            context['current_step'] = 3
+            return render(request, 'onboarding/step_three.html', context)
+        
+        # No errors - proceed with saving
+        try:
+            if is_update:
+                # Update existing KYC profile
+                kyc_profile = KYC_AML.objects.get(business_profile=business_profile)
+                kyc_profile.registration_country_id = request.POST['registration_country_id']
+                kyc_profile.registration_number = request.POST['registration_number']
+                kyc_profile.registration_address = request.POST['registration_address']
+                
+                # Update files only if new ones were uploaded
+                if file_references['registration_certificate']:
+                    kyc_profile.registration_certificate = file_references['registration_certificate']
+                if file_references['group_structure_file']:
+                    kyc_profile.group_structure_file = file_references['group_structure_file']
+                if file_references['shareholder_file']:
+                    kyc_profile.shareholder_file = file_references['shareholder_file']
+                
+                kyc_profile.save()
+                
+                # Update invoice contact
+                invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
+                if invoice:
+                    invoice.contact_name = request.POST['invoice_contact_name']
+                    invoice.contact_email = request.POST['invoice_contact_email']
+                    invoice.contact_phone = request.POST['invoice_contact_phone']
+                    invoice.save()
+                
+                # For shareholders, delete existing ones and create new ones
+                Shareholders.objects.filter(kyc_id=kyc_profile).delete()
+            else:
+                # Create new KYC/AML profile with file references
+                kyc_profile = KYC_AML.objects.create(
+                    business_profile=business_profile,
+                    registration_country_id=request.POST['registration_country_id'],
+                    registration_number=request.POST['registration_number'],
+                    registration_address=request.POST['registration_address'],
+                    registration_certificate=file_references['registration_certificate'],
+                    group_structure_file=file_references['group_structure_file'],
+                    shareholder_file=file_references['shareholder_file']
+                )
+                
+                # Create Invoice Contact
+                invoice = Invoice.objects.create(
+                    kyc_id=kyc_profile,
+                    contact_name=request.POST['invoice_contact_name'],
+                    contact_email=request.POST['invoice_contact_email'],
+                    contact_phone=request.POST['invoice_contact_phone']
+                )
+            
+            if shareholder_names:  # Check if there are any names to process
+                for idx, (name, phone, email, picture, proof) in enumerate(zip(
+                    shareholder_names,
+                    shareholder_phones,
+                    shareholder_emails,
+                    shareholder_pictures,
+                    shareholder_address_proofs
+                )):
+                    if name and phone and email and picture and proof:
+                        Shareholders.objects.create(
+                            kyc_id=kyc_profile,
+                            shareholder_name=name,
+                            shareholder_phone=phone,
+                            shareholder_email=email,
+                            shareholder_picture=picture,
+                            shareholder_address_proof=proof
+                        )
+                    else:
+                        logger.warning(f"Skipping shareholder {idx} - missing required data: name='{name}', phone='{phone}', email='{email}', picture='{picture}', proof='{proof}'")
+            else:
+                logger.info("No shareholder names found, skipping shareholder creation")
+            
+            messages.success(request, 'KYC/AML information submitted successfully!')
+            if is_update:
+                return redirect('profile_view')
+            else:
+                return redirect('/dashboard')
+            
+        except Exception as e:
+            logger.error(f"Error saving KYC/AML information: {str(e)}", exc_info=True)
+            # Check if this is an AJAX request for error response
+            is_ajax = (
+                request.headers.get('X-Requested-With') == 'XMLHttpRequest' or
+                request.content_type == 'multipart/form-data'
+            )
+            if is_ajax:
+                return JsonResponse({
+                    'success': False,
+                    'errors': {'general': f'An error occurred while saving your information: {str(e)}'},
+                    'message': 'An error occurred while saving your information.'
+                }, status=500)
+            messages.error(request, f'An error occurred while saving your information: {str(e)}')
     
     context['current_step'] = 3
     return render(request, 'onboarding/step_three.html', context)

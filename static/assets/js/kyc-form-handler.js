@@ -490,13 +490,29 @@ class KYCFormHandler {
                 method: 'POST',
                 body: formData,
                 headers: {
-                    'X-CSRFToken': this.getCsrfToken()
+                    'X-CSRFToken': this.getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest'
                 }
             });
 
             if (!response.ok) {
-                const responseText = await response.text();
-                throw new Error('Form submission failed. Please check all required fields and try again.');
+                // Try to parse JSON error response
+                try {
+                    const errorData = await response.json();
+                    if (errorData.errors) {
+                        // Clear any previous field errors
+                        this.clearFieldErrors();
+                        // Display field-specific errors
+                        this.displayFieldErrors(errorData.errors);
+                        throw new Error(errorData.message || 'Please correct the errors below and try again.');
+                    }
+                } catch (parseError) {
+                    // If not JSON, throw generic error
+                    if (parseError.message && parseError.message !== 'Please correct the errors below and try again.') {
+                        throw new Error('Form submission failed. Please check all required fields and try again.');
+                    }
+                    throw parseError;
+                }
             }
 
             // Show success message
@@ -536,6 +552,78 @@ class KYCFormHandler {
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
         this.form.insertBefore(errorAlert, this.form.firstChild);
+    }
+
+    clearFieldErrors() {
+        // Remove all dynamically added field error messages
+        this.form.querySelectorAll('.field-error-message').forEach(el => el.remove());
+        // Reset error styling on inputs (switch back to normal border)
+        this.form.querySelectorAll('.input-border-error').forEach(el => {
+            el.classList.remove('input-border-error');
+            el.classList.add('input-border');
+        });
+        // Remove any existing alert messages at the top
+        this.form.querySelectorAll('.alert-danger').forEach(el => el.remove());
+    }
+
+    displayFieldErrors(errors) {
+        Object.entries(errors).forEach(([fieldName, errorMessage]) => {
+            // Handle general errors
+            if (fieldName === 'general') {
+                this.showFormError(errorMessage);
+                return;
+            }
+            
+            // Find the input field by name or id
+            let input = this.form.querySelector(`[name="${fieldName}"]`);
+            if (!input) {
+                input = this.form.querySelector(`#${fieldName}`);
+            }
+            
+            if (input) {
+                // Add error styling to input (toggle border classes)
+                if (input.classList.contains('input-border')) {
+                    input.classList.remove('input-border');
+                    input.classList.add('input-border-error');
+                }
+                
+                // Find the parent column container
+                let parentContainer = input.closest('.col-md-6, .col-md-4, .col-12, .col');
+                if (!parentContainer) {
+                    parentContainer = input.parentNode;
+                }
+                
+                // Check if there's an existing help_text/error div from the template and update it
+                let existingError = parentContainer.querySelector('.form-text:not(.field-error-message)');
+                if (existingError) {
+                    existingError.textContent = errorMessage;
+                    existingError.style.color = 'var(--error-500)';
+                } else {
+                    // Create and append error message after the input (or position-relative wrapper)
+                    const errorDiv = document.createElement('div');
+                    errorDiv.className = 'form-text field-error-message';
+                    errorDiv.style.cssText = 'color: var(--error-500); word-wrap: break-word; overflow-wrap: break-word;';
+                    errorDiv.textContent = errorMessage;
+                    
+                    // Insert after the input's wrapper (position-relative div) or the input itself
+                    const inputWrapper = input.closest('.position-relative');
+                    if (inputWrapper) {
+                        inputWrapper.insertAdjacentElement('afterend', errorDiv);
+                    } else {
+                        input.insertAdjacentElement('afterend', errorDiv);
+                    }
+                }
+                
+                // Scroll to first error
+                if (Object.keys(errors)[0] === fieldName) {
+                    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            } else {
+                // If field not found, show as general error
+                console.warn(`Field not found for error: ${fieldName}`);
+                this.showFormError(`${fieldName}: ${errorMessage}`);
+            }
+        });
     }
 
     // Shareholder form handling
