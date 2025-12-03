@@ -334,7 +334,7 @@ def get_presigned_document_url(url):
         return url  # Return original URL on error
 
 
-def upload_watermarked_pdf_to_s3(pdf_content, document_id, user_id):
+def upload_watermarked_pdf_to_s3(pdf_content, document_id, user_id, version_number=None):
     """
     Upload watermarked PDF to temporary S3 bucket.
     
@@ -342,13 +342,17 @@ def upload_watermarked_pdf_to_s3(pdf_content, document_id, user_id):
         pdf_content: Binary content of the watermarked PDF
         document_id: UUID of the document
         user_id: ID of the user
+        version_number: Optional version number of the document (for version-specific caching)
         
     Returns:
         tuple: (bool, str) - (Success status, S3 object key or error message)
     """
     try:
         s3_client = get_s3_client()
-        object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
+        if version_number is not None:
+            object_key = f"watermarked_pdf_{document_id}_{user_id}_v{version_number}.pdf"
+        else:
+            object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
         
         # Upload to temp bucket
         extra_args = {
@@ -378,20 +382,24 @@ def upload_watermarked_pdf_to_s3(pdf_content, document_id, user_id):
         return False, str(e)
 
 
-def check_watermarked_pdf_exists_in_s3(document_id, user_id):
+def check_watermarked_pdf_exists_in_s3(document_id, user_id, version_number=None):
     """
     Check if watermarked PDF exists in S3 temp bucket.
     
     Args:
         document_id: UUID of the document
         user_id: ID of the user
+        version_number: Optional version number of the document (for version-specific caching)
         
     Returns:
         tuple: (bool, str) - (Exists status, S3 object key or None)
     """
     try:
         s3_client = get_s3_client()
-        object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
+        if version_number is not None:
+            object_key = f"watermarked_pdf_{document_id}_{user_id}_v{version_number}.pdf"
+        else:
+            object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
         
         s3_client.head_object(
             Bucket=settings.AWS_TEMP_STORAGE_BUCKET_NAME,
@@ -414,13 +422,14 @@ def check_watermarked_pdf_exists_in_s3(document_id, user_id):
         return False, None
 
 
-def get_watermarked_pdf_presigned_url(document_id, user_id, expiration=None):
+def get_watermarked_pdf_presigned_url(document_id, user_id, version_number=None, expiration=None):
     """
     Generate presigned URL for watermarked PDF from S3 temp bucket.
     
     Args:
         document_id: UUID of the document
         user_id: ID of the user
+        version_number: Optional version number of the document (for version-specific caching)
         expiration: URL expiration time in seconds (defaults to S3_PRESIGNED_URL_EXPIRATION from settings)
         
     Returns:
@@ -431,7 +440,10 @@ def get_watermarked_pdf_presigned_url(document_id, user_id, expiration=None):
     
     try:
         s3_client = get_s3_client()
-        object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
+        if version_number is not None:
+            object_key = f"watermarked_pdf_{document_id}_{user_id}_v{version_number}.pdf"
+        else:
+            object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
         
         url = s3_client.generate_presigned_url(
             'get_object',
@@ -452,20 +464,24 @@ def get_watermarked_pdf_presigned_url(document_id, user_id, expiration=None):
         return False, str(e)
 
 
-def get_watermarked_pdf_content_from_s3(document_id, user_id):
+def get_watermarked_pdf_content_from_s3(document_id, user_id, version_number=None):
     """
     Download watermarked PDF content from S3 temp bucket.
     
     Args:
         document_id: UUID of the document
         user_id: ID of the user
+        version_number: Optional version number of the document (for version-specific caching)
         
     Returns:
         tuple: (bool, bytes or str) - (Success status, PDF content or error message)
     """
     try:
         s3_client = get_s3_client()
-        object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
+        if version_number is not None:
+            object_key = f"watermarked_pdf_{document_id}_{user_id}_v{version_number}.pdf"
+        else:
+            object_key = f"watermarked_pdf_{document_id}_{user_id}.pdf"
         
         response = s3_client.get_object(
             Bucket=settings.AWS_TEMP_STORAGE_BUCKET_NAME,
@@ -494,7 +510,7 @@ def get_watermarked_pdf_content_from_s3(document_id, user_id):
         return False, str(e)
 
 
-def upload_watermarked_image_to_s3(image_content, document_id, user_id, image_format='jpg'):
+def upload_watermarked_image_to_s3(image_content, document_id, user_id, image_format='jpg', version_number=None):
     """
     Upload watermarked image to temporary S3 bucket.
     
@@ -503,6 +519,7 @@ def upload_watermarked_image_to_s3(image_content, document_id, user_id, image_fo
         document_id: UUID of the document
         user_id: ID of the user
         image_format: Format of the image ('jpg', 'png', 'jpeg', etc.) - defaults to 'jpg'
+        version_number: Optional version number of the document (for version-specific caching)
         
     Returns:
         tuple: (bool, str) - (Success status, S3 object key or error message)
@@ -512,7 +529,10 @@ def upload_watermarked_image_to_s3(image_content, document_id, user_id, image_fo
         # Normalize image format (jpeg -> jpg)
         if image_format.lower() == 'jpeg':
             image_format = 'jpg'
-        object_key = f"watermarked_image_{document_id}_{user_id}.{image_format.lower()}"
+        if version_number is not None:
+            object_key = f"watermarked_image_{document_id}_{user_id}_v{version_number}.{image_format.lower()}"
+        else:
+            object_key = f"watermarked_image_{document_id}_{user_id}.{image_format.lower()}"
         
         # Determine content type based on format
         content_type_map = {
@@ -552,7 +572,7 @@ def upload_watermarked_image_to_s3(image_content, document_id, user_id, image_fo
         return False, str(e)
 
 
-def check_watermarked_image_exists_in_s3(document_id, user_id, image_format='jpg'):
+def check_watermarked_image_exists_in_s3(document_id, user_id, image_format='jpg', version_number=None):
     """
     Check if watermarked image exists in S3 temp bucket.
     
@@ -560,6 +580,7 @@ def check_watermarked_image_exists_in_s3(document_id, user_id, image_format='jpg
         document_id: UUID of the document
         user_id: ID of the user
         image_format: Format of the image ('jpg', 'png', 'jpeg', etc.) - defaults to 'jpg'
+        version_number: Optional version number of the document (for version-specific caching)
         
     Returns:
         tuple: (bool, str) - (Exists status, S3 object key or None)
@@ -569,7 +590,10 @@ def check_watermarked_image_exists_in_s3(document_id, user_id, image_format='jpg
         # Normalize image format (jpeg -> jpg)
         if image_format.lower() == 'jpeg':
             image_format = 'jpg'
-        object_key = f"watermarked_image_{document_id}_{user_id}.{image_format.lower()}"
+        if version_number is not None:
+            object_key = f"watermarked_image_{document_id}_{user_id}_v{version_number}.{image_format.lower()}"
+        else:
+            object_key = f"watermarked_image_{document_id}_{user_id}.{image_format.lower()}"
         
         s3_client.head_object(
             Bucket=settings.AWS_TEMP_STORAGE_BUCKET_NAME,
@@ -592,7 +616,7 @@ def check_watermarked_image_exists_in_s3(document_id, user_id, image_format='jpg
         return False, None
 
 
-def get_watermarked_image_presigned_url(document_id, user_id, image_format='jpg', expiration=None):
+def get_watermarked_image_presigned_url(document_id, user_id, image_format='jpg', version_number=None, expiration=None):
     """
     Generate presigned URL for watermarked image from S3 temp bucket.
     
@@ -600,6 +624,7 @@ def get_watermarked_image_presigned_url(document_id, user_id, image_format='jpg'
         document_id: UUID of the document
         user_id: ID of the user
         image_format: Format of the image ('jpg', 'png', 'jpeg', etc.) - defaults to 'jpg'
+        version_number: Optional version number of the document (for version-specific caching)
         expiration: URL expiration time in seconds (defaults to S3_PRESIGNED_URL_EXPIRATION from settings)
         
     Returns:
@@ -613,7 +638,10 @@ def get_watermarked_image_presigned_url(document_id, user_id, image_format='jpg'
         # Normalize image format (jpeg -> jpg)
         if image_format.lower() == 'jpeg':
             image_format = 'jpg'
-        object_key = f"watermarked_image_{document_id}_{user_id}.{image_format.lower()}"
+        if version_number is not None:
+            object_key = f"watermarked_image_{document_id}_{user_id}_v{version_number}.{image_format.lower()}"
+        else:
+            object_key = f"watermarked_image_{document_id}_{user_id}.{image_format.lower()}"
         
         # Determine content type based on format
         content_type_map = {
@@ -644,7 +672,7 @@ def get_watermarked_image_presigned_url(document_id, user_id, image_format='jpg'
         return False, str(e)
 
 
-def get_watermarked_image_content_from_s3(document_id, user_id, image_format='jpg'):
+def get_watermarked_image_content_from_s3(document_id, user_id, image_format='jpg', version_number=None):
     """
     Download watermarked image content from S3 temp bucket.
     
@@ -652,6 +680,7 @@ def get_watermarked_image_content_from_s3(document_id, user_id, image_format='jp
         document_id: UUID of the document
         user_id: ID of the user
         image_format: Format of the image ('jpg', 'png', 'jpeg', etc.) - defaults to 'jpg'
+        version_number: Optional version number of the document (for version-specific caching)
         
     Returns:
         tuple: (bool, bytes or str) - (Success status, Image content or error message)
@@ -661,7 +690,10 @@ def get_watermarked_image_content_from_s3(document_id, user_id, image_format='jp
         # Normalize image format (jpeg -> jpg)
         if image_format.lower() == 'jpeg':
             image_format = 'jpg'
-        object_key = f"watermarked_image_{document_id}_{user_id}.{image_format.lower()}"
+        if version_number is not None:
+            object_key = f"watermarked_image_{document_id}_{user_id}_v{version_number}.{image_format.lower()}"
+        else:
+            object_key = f"watermarked_image_{document_id}_{user_id}.{image_format.lower()}"
         
         response = s3_client.get_object(
             Bucket=settings.AWS_TEMP_STORAGE_BUCKET_NAME,

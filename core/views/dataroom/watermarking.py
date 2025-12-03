@@ -56,17 +56,23 @@ def process_document_for_watermarking(document, document_version, request, cache
             elif 'webp' in document.document_type.lower():
                 image_format = 'webp'
             
-            exists, s3_key = check_watermarked_image_exists_in_s3(document.id, request.user.id, image_format)
+            exists, s3_key = check_watermarked_image_exists_in_s3(
+                document.id, 
+                request.user.id, 
+                image_format,
+                version_number=document_version.version_number if document_version else None
+            )
             
             if exists:
                 # Watermarked image exists in S3, retrieve it
-                logger.info(f"Watermarked image found in S3 for document {document.id}, user {request.user.id}, retrieving from S3")
+                logger.info(f"Watermarked image found in S3 for document {document.id}, user {request.user.id}, version {document_version.version_number if document_version else 'latest'}, retrieving from S3")
                 
                 # Generate presigned URL for S3
                 url_success, presigned_url = get_watermarked_image_presigned_url(
                     document.id,
                     request.user.id,
                     image_format,
+                    version_number=document_version.version_number if document_version else None,
                     expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
                 )
                 
@@ -91,16 +97,21 @@ def process_document_for_watermarking(document, document_version, request, cache
                     # Fall through to processing
         else:
             # For PDFs: Check S3 first before processing
-            exists, s3_key = check_watermarked_pdf_exists_in_s3(document.id, request.user.id)
+            exists, s3_key = check_watermarked_pdf_exists_in_s3(
+                document.id, 
+                request.user.id,
+                version_number=document_version.version_number if document_version else None
+            )
             
             if exists:
                 # Watermarked PDF exists in S3, retrieve it
-                logger.info(f"Watermarked PDF found in S3 for document {document.id}, user {request.user.id}, retrieving from S3")
+                logger.info(f"Watermarked PDF found in S3 for document {document.id}, user {request.user.id}, version {document_version.version_number if document_version else 'latest'}, retrieving from S3")
                 
                 # Generate presigned URL for S3
                 url_success, presigned_url = get_watermarked_pdf_presigned_url(
                     document.id,
                     request.user.id,
+                    version_number=document_version.version_number if document_version else None,
                     expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
                 )
                 
@@ -269,7 +280,8 @@ def process_document_for_watermarking(document, document_version, request, cache
                     watermarked_content,
                     document.id,
                     request.user.id,
-                    image_format
+                    image_format,
+                    version_number=document_version.version_number if document_version else None
                 )
                 
                 if not success:
@@ -280,6 +292,7 @@ def process_document_for_watermarking(document, document_version, request, cache
                     document.id,
                     request.user.id,
                     image_format,
+                    version_number=document_version.version_number if document_version else None,
                     expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
                 )
                 
@@ -293,7 +306,8 @@ def process_document_for_watermarking(document, document_version, request, cache
                 success, s3_key = upload_watermarked_pdf_to_s3(
                     watermarked_content,
                     document.id,
-                    request.user.id
+                    request.user.id,
+                    version_number=document_version.version_number if document_version else None
                 )
                 
                 if not success:
@@ -303,6 +317,7 @@ def process_document_for_watermarking(document, document_version, request, cache
                 url_success, presigned_url = get_watermarked_pdf_presigned_url(
                     document.id,
                     request.user.id,
+                    version_number=document_version.version_number if document_version else None,
                     expiration=getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
                 )
                 

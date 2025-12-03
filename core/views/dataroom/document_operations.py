@@ -1027,6 +1027,14 @@ def view_document(request, document_id):
     try:
         document = get_object_or_404(Document, id=document_id)
         
+        # Get the document version first (needed for version-specific S3 keys)
+        document_version = document.versions.order_by('-version_number').first()
+        if not document_version:
+            logger.error(f"No document version found for document {document_id}")
+            return HttpResponse('Document version not found', status=404)
+        
+        version_number = document_version.version_number
+        
         # Check if it's an image or PDF (both use S3 now)
         if document.document_type.startswith('image/'):
             # Images: Check S3 first, then process if needed (same as PDFs)
@@ -1041,11 +1049,21 @@ def view_document(request, document_id):
             elif 'webp' in document.document_type.lower():
                 image_format = 'webp'
             
-            exists, s3_key = check_watermarked_image_exists_in_s3(document_id, request.user.id, image_format)
+            exists, s3_key = check_watermarked_image_exists_in_s3(
+                document_id, 
+                request.user.id, 
+                image_format,
+                version_number=version_number
+            )
             
             if exists:
                 # Download image content from S3 and return it
-                success, image_content = get_watermarked_image_content_from_s3(document_id, request.user.id, image_format)
+                success, image_content = get_watermarked_image_content_from_s3(
+                    document_id, 
+                    request.user.id, 
+                    image_format,
+                    version_number=version_number
+                )
                 
                 if success:
                     logger.info(f"Serving watermarked image from S3 for document {document_id}")
@@ -1062,13 +1080,7 @@ def view_document(request, document_id):
             
             if not exists:
                 # Image doesn't exist in S3, process it now
-                logger.info(f"Watermarked image not found in S3 for document {document_id}, processing now...")
-                
-                # Get the latest document version
-                document_version = document.versions.order_by('-version_number').first()
-                if not document_version:
-                    logger.error(f"No document version found for document {document_id}")
-                    return HttpResponse('Document version not found', status=404)
+                logger.info(f"Watermarked image not found in S3 for document {document_id}, version {version_number}, processing now...")
                 
                 # Process and store in S3
                 watermarked_content, watermarked_url, success, error = process_document_for_watermarking(
@@ -1089,11 +1101,19 @@ def view_document(request, document_id):
                     return HttpResponse(f'Error processing document: {error}', status=500)
         else:
             # PDFs: Check S3 first, then process if needed
-            exists, s3_key = check_watermarked_pdf_exists_in_s3(document_id, request.user.id)
+            exists, s3_key = check_watermarked_pdf_exists_in_s3(
+                document_id, 
+                request.user.id,
+                version_number=version_number
+            )
             
             if exists:
                 # Download PDF content from S3 and return it
-                success, pdf_content = get_watermarked_pdf_content_from_s3(document_id, request.user.id)
+                success, pdf_content = get_watermarked_pdf_content_from_s3(
+                    document_id, 
+                    request.user.id,
+                    version_number=version_number
+                )
                 
                 if success:
                     logger.info(f"Serving watermarked PDF from S3 for document {document_id}")
@@ -1110,13 +1130,7 @@ def view_document(request, document_id):
             
             if not exists:
                 # PDF doesn't exist in S3, process it now
-                logger.info(f"Watermarked PDF not found in S3 for document {document_id}, processing now...")
-                
-                # Get the latest document version
-                document_version = document.versions.order_by('-version_number').first()
-                if not document_version:
-                    logger.error(f"No document version found for document {document_id}")
-                    return HttpResponse('Document version not found', status=404)
+                logger.info(f"Watermarked PDF not found in S3 for document {document_id}, version {version_number}, processing now...")
                 
                 # Process and store in S3
                 watermarked_content, watermarked_url, success, error = process_document_for_watermarking(
