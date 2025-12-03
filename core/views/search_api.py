@@ -65,7 +65,12 @@ def search(request):
         if document_id:
             params['document_id'] = document_id
             
-        logger.info(f"Search params: {params}") # Debug logging
+        # Add type if present (e.g., 'summary')
+        request_type = request.GET.get('type')
+        if request_type:
+            params['type'] = request_type
+            
+        logger.info(f"Search params: {params}")  # Debug logging
 
         resp = requests.get(api_url, params=params, timeout=20)
         resp.raise_for_status()

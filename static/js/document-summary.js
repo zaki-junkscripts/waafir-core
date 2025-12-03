@@ -239,7 +239,7 @@
       for (var j = 0; j < primaryFields.length; j++) {
         var field = primaryFields[j];
         if (typeof item[field] === 'string' && item[field].trim().length) {
-          return item[field];
+          return filterSummaryContent(item[field]);
         }
       }
     }
@@ -257,7 +257,27 @@
       })
       .filter(Boolean);
 
-    return combined.join('\n\n');
+    return filterSummaryContent(combined.join('\n\n'));
+  }
+
+  function filterSummaryContent(text) {
+    if (!text) return '';
+    
+    // Remove the "Suggested VDR Folder Path" section
+    var filtered = text.replace(/\*\*Suggested VDR Folder Path:\*\*[\s\S]*?(?=\*\*Key Highlights:|---$|$)/gi, '');
+    
+    // Remove leading and trailing ---
+    filtered = filtered.replace(/^---\s*\n?/gm, '');
+    filtered = filtered.replace(/\n?\s*---$/gm, '');
+    
+    // Remove "Summary:" or "**Summary:**" heading
+    filtered = filtered.replace(/^\*\*Summary:\*\*\s*\n?/gm, '');
+    filtered = filtered.replace(/^Summary:\s*\n?/gm, '');
+    
+    // Clean up any extra line breaks
+    filtered = filtered.replace(/\n{3,}/g, '\n\n');
+    
+    return filtered.trim();
   }
 
   function getCacheKey(documentId, transactionId) {
@@ -353,6 +373,7 @@
   function fetchSummary(query, params) {
     var searchParams = new URLSearchParams();
     searchParams.set('q', query);
+    searchParams.set('type', 'summary');
 
     if (params.documentId) {
       searchParams.set('document_id', params.documentId);
@@ -409,6 +430,14 @@
     var documentId = button.dataset.documentId || (row && row.dataset ? row.dataset.documentId : null);
     var documentName = button.dataset.documentName || (row && row.dataset ? row.dataset.documentName : '');
     var transactionId = resolveTransactionId(button, row);
+
+    console.log('Summary button clicked:', {
+      button: button,
+      buttonDataset: button.dataset,
+      extractedDocId: documentId,
+      extractedDocName: documentName,
+      transactionId: transactionId
+    });
 
     var elements = showModal(documentName);
     var bodyEl = elements.bodyEl;
