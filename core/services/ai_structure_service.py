@@ -442,6 +442,35 @@ def _truncate_summary_to_words(text: str, max_words: int = 100) -> str:
     return truncated + "..."
 
 
+def _strip_key_highlights(text: str) -> str:
+    """
+    Strip Key Highlights section from summary for organize prompt.
+    Keeps only Summary and Suggested VDR Folder Path which are useful for organization.
+    
+    Args:
+        text: The full summary text from RAG
+    
+    Returns:
+        Summary text with Key Highlights section removed
+    """
+    if not text:
+        return ""
+    
+    # Remove **Key Highlights:** section and everything after it until the next section or end
+    # Pattern matches "**Key Highlights:**" followed by content until "**" (next section) or "---" or end
+    cleaned = re.sub(
+        r'\*\*Key Highlights:\*\*[\s\S]*?(?=\*\*[^*]|\n---|\Z)',
+        '',
+        text,
+        flags=re.IGNORECASE
+    )
+    
+    # Clean up any extra whitespace/newlines
+    cleaned = re.sub(r'\n{3,}', '\n\n', cleaned)
+    
+    return cleaned.strip()
+
+
 def _build_structure_prompt(payload: Dict[str, Any]) -> str:
     """
     Build the AI Organise prompt according to the specification.
@@ -452,10 +481,10 @@ def _build_structure_prompt(payload: Dict[str, Any]) -> str:
     funding_type = payload.get('funding_type', 'equity')
     template_str = json.dumps(payload["template"], indent=2)
     
-    # Format documents with their summaries
+    # Format documents with their summaries (strip Key Highlights to reduce noise)
     document_lines = []
     for doc in payload["documents"]:
-        summary = doc.get("summary") or ""        
+        summary = _strip_key_highlights(doc.get("summary") or "")
         document_lines.append(
             f"* document_id: {doc['id']}\n"
             f"* document_name: {doc['name']}\n"

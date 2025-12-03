@@ -1,23 +1,30 @@
 {
-  "Corporate": {
-    "Company Formation": [],
-    "Shareholder Agreements": [],
+  "Corporate Documents": {
+    "Certificate of Incorporation": [],
+    "Memorandum and Articles of Association": [],
+    "Board Resolutions": [],
+    "Shareholders' Agreements": [],
     "Cap Table": []
   },
   "Financial Statements": {
     "Audited Accounts": [],
     "Management Accounts": [],
-    "Budgets & Forecasts": []
+    "Budgets and Forecasts": [],
+    "Tax Filings": []
   },
-  "Legal": {
-    "Commercial Contracts": [],
-    "Intellectual Property": [],
-    "Litigation": []
+  "Legal Documents": {
+    "Contracts": [],
+    "Litigation": [],
+    "Regulatory Filings": []
   },
-  "Operational": {
-    "HR & People": [],
-    "Policies & Procedures": [],
-    "Product & Technology": []
+  "Operational Data": {
+    "Customer Data": [],
+    "Supplier Information": [],
+    "Asset Registers": []
+  },
+  "Business Overview & Presentations": {
+    "Pitch Decks": [],
+    "Business Plans": [],
+    "Investor Presentations": []
   }
 }
-
