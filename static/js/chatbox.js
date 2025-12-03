@@ -188,6 +188,9 @@
             role: 'assistant',
             type: 'markdown',
             content: results[0].response,
+            payload: {
+              citations: json.citations || []
+            }
           });
           return;
         }
@@ -321,6 +324,33 @@
 
     if (message.type === 'markdown') {
       content.innerHTML = renderMarkdown(message.content || '');
+      
+      // Render citations if present
+      if (message.payload && message.payload.citations && Array.isArray(message.payload.citations) && message.payload.citations.length > 0) {
+        var citationsDiv = document.createElement('div');
+        citationsDiv.className = 'waafir-citations mt-3 pt-2 border-top';
+        var citationsHeader = document.createElement('h6');
+        citationsHeader.className = 'small font-weight-bold mb-2 text-muted';
+        citationsHeader.textContent = 'Sources:';
+        citationsDiv.appendChild(citationsHeader);
+        
+        var citationsList = document.createElement('ul');
+        citationsList.className = 'list-unstyled mb-0 small';
+        
+        message.payload.citations.forEach(function(citation) {
+            var sourceName = citation.source_name || citation.source || 'Unknown Source';
+            if (sourceName.length > 50) {
+                sourceName = sourceName.substring(0, 47) + '...';
+            }
+            var li = document.createElement('li');
+            li.className = 'mb-1 text-muted';
+            li.innerHTML = '<i class="bi bi-file-earmark-text me-2"></i>' + escapeHtml(sourceName);
+            citationsList.appendChild(li);
+        });
+        
+        citationsDiv.appendChild(citationsList);
+        content.appendChild(citationsDiv);
+      }
     } else if (message.type === 'results' && message.payload && Array.isArray(message.payload.results)) {
       if (message.content) {
         var header = document.createElement('p');
@@ -551,10 +581,10 @@
 
     function renderTable(headerCells, bodyRows, alignments) {
       if (!headerCells.length) return '';
-      var tableHtml = '<div class="waafir-md-table-wrapper"><table class="table table-sm table-bordered waafir-md-table"><thead><tr>';
+      var tableHtml = '<div class="waafir-md-table-wrapper" style="overflow-x: auto; -webkit-overflow-scrolling: touch;"><table class="table table-sm table-bordered waafir-md-table" style="min-width: 100%;"><thead><tr>';
       headerCells.forEach(function(cell, index) {
         var align = alignments[index] || 'left';
-        tableHtml += '<th style="text-align:' + align + ';">' + formatInlineMarkdown(cell) + '</th>';
+        tableHtml += '<th style="text-align:' + align + '; white-space: nowrap;">' + formatInlineMarkdown(cell) + '</th>';
       });
       tableHtml += '</tr></thead>';
       if (bodyRows.length) {
@@ -564,7 +594,7 @@
           for (var i = 0; i < headerCells.length; i++) {
             var value = row[i] || '';
             var align = alignments[i] || 'left';
-            tableHtml += '<td style="text-align:' + align + ';">' + formatInlineMarkdown(value) + '</td>';
+            tableHtml += '<td style="text-align:' + align + '; white-space: nowrap;">' + formatInlineMarkdown(value) + '</td>';
           }
           tableHtml += '</tr>';
         });
