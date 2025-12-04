@@ -26,6 +26,9 @@ class KYCFormHandler {
                 address_proof: null
             };
         });
+        
+        // Scroll to top when form loads
+        window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
     initializeEventListeners() {
@@ -567,6 +570,8 @@ class KYCFormHandler {
     }
 
     displayFieldErrors(errors) {
+        let firstErrorInput = null;
+        
         Object.entries(errors).forEach(([fieldName, errorMessage]) => {
             // Handle general errors
             if (fieldName === 'general') {
@@ -581,6 +586,11 @@ class KYCFormHandler {
             }
             
             if (input) {
+                // Track first error field for scrolling
+                if (!firstErrorInput) {
+                    firstErrorInput = input;
+                }
+                
                 // Add error styling to input (toggle border classes)
                 if (input.classList.contains('input-border')) {
                     input.classList.remove('input-border');
@@ -613,17 +623,20 @@ class KYCFormHandler {
                         input.insertAdjacentElement('afterend', errorDiv);
                     }
                 }
-                
-                // Scroll to first error
-                if (Object.keys(errors)[0] === fieldName) {
-                    input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                }
             } else {
                 // If field not found, show as general error
                 console.warn(`Field not found for error: ${fieldName}`);
                 this.showFormError(`${fieldName}: ${errorMessage}`);
             }
         });
+        
+        // Scroll to first error field after displaying all errors
+        if (firstErrorInput) {
+            setTimeout(() => {
+                firstErrorInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                firstErrorInput.focus();
+            }, 100);
+        }
     }
 
     // Shareholder form handling
