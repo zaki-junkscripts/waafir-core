@@ -28,7 +28,6 @@ def serve_pdf(request, filename):
     raise Http404("File not found")
 
 
-@login_required(login_url='login')
 def get_file_securely(request, document_id):
     """Serve raw file data for the OnlyOffice document server in a secure manner.
     

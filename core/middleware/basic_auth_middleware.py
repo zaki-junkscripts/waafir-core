@@ -31,6 +31,10 @@ class BasicAuthMiddleware:
         if request.path in ['/health', '/health/', '/api/contact/', '/api/contact']:
             return self.get_response(request)
         
+        # Skip basic auth for dataroom get-file-securely endpoint (with or without trailing slash)
+        if '/dataroom/document/' in request.path and '/get-file-securely' in request.path:
+            return self.get_response(request)
+        
         # Check for Authorization header
         auth_header = request.META.get('HTTP_AUTHORIZATION', '')
         
