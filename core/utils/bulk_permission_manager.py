@@ -30,7 +30,8 @@ class BulkPermissionManager:
         self.transaction = transaction
         self.investor_access = investor_access
         self.cache_key_prefix = f"perm:{transaction.id}:{investor_access.id}"
-        self.batch_size = 100  # Process in batches to avoid memory issues
+        from django.conf import settings
+        self.batch_size = getattr(settings, 'BULK_PERMISSION_BATCH_SIZE', 100)  # Process in batches to avoid memory issues
     
     def get_folder_permissions(self, folder_id=None):
         """

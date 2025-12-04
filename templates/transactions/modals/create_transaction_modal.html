@@ -230,8 +230,23 @@
 <!-- Material UI Dialog JavaScript -->
 <script>
 // Material UI Dialog Functions
+// Store the element that had focus before modal opened
+let previousActiveElement = null;
+
 function openCreateTransactionModal(transactionData = null) {
     const modal = document.getElementById('createTransactionModal');
+    
+    // Store the currently focused element
+    previousActiveElement = document.activeElement;
+    
+    // Prevent body scroll when modal is open
+    document.body.style.overflow = 'hidden';
+    
+    // Set aria attributes for accessibility
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-labelledby', 'modalTitle');
+    
     modal.classList.add('show');
     
     // Set mode based on whether transactionData is provided
@@ -294,13 +309,165 @@ function openCreateTransactionModal(transactionData = null) {
             initializeDropdown(currencyDropdown);
         }
     }
+    
+    // Setup Enter key submission when button is enabled
+    setupEnterKeySubmission();
+    
+    // Setup focus trapping
+    setupFocusTrap();
+    
+    // Focus first focusable element after a short delay
+    setTimeout(() => {
+        focusFirstElement();
+    }, 100);
+}
+
+function setupFocusTrap() {
+    const modal = document.getElementById('createTransactionModal');
+    if (!modal) return;
+    
+    // Get all focusable elements within the modal
+    const getFocusableElements = () => {
+        const focusableSelectors = [
+            'button:not([disabled])',
+            '[href]',
+            'input:not([disabled])',
+            'select:not([disabled])',
+            'textarea:not([disabled])',
+            '[tabindex]:not([tabindex="-1"])',
+            '.dropdown-trigger[tabindex="0"]'
+        ];
+        
+        return modal.querySelectorAll(focusableSelectors.join(', '));
+    };
+    
+    // Handle Tab key to trap focus
+    const handleTabKey = (e) => {
+        if (e.key !== 'Tab') return;
+        
+        const focusableElements = Array.from(getFocusableElements()).filter(el => {
+            // Filter out elements that are not visible
+            const style = window.getComputedStyle(el);
+            return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+        });
+        
+        if (focusableElements.length === 0) return;
+        
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+        
+        if (e.shiftKey) {
+            // Shift + Tab: going backwards
+            if (document.activeElement === firstElement) {
+                e.preventDefault();
+                lastElement.focus();
+            }
+        } else {
+            // Tab: going forwards
+            if (document.activeElement === lastElement) {
+                e.preventDefault();
+                firstElement.focus();
+            }
+        }
+    };
+    
+    // Remove existing listener if any
+    modal.removeEventListener('keydown', handleTabKey);
+    
+    // Add focus trap listener
+    modal.addEventListener('keydown', handleTabKey);
+}
+
+function focusFirstElement() {
+    const modal = document.getElementById('createTransactionModal');
+    if (!modal) return;
+    
+    const focusableSelectors = [
+        'button:not([disabled])',
+        '[href]',
+        'input:not([disabled])',
+        'select:not([disabled])',
+        'textarea:not([disabled])',
+        '[tabindex]:not([tabindex="-1"])',
+        '.dropdown-trigger[tabindex="0"]'
+    ];
+    
+    const focusableElements = Array.from(modal.querySelectorAll(focusableSelectors.join(', '))).filter(el => {
+        const style = window.getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+    });
+    
+    if (focusableElements.length > 0) {
+        focusableElements[0].focus();
+    }
+}
+
+function setupEnterKeySubmission() {
+    const form = document.getElementById('createTransactionForm');
+    const submitBtn = document.getElementById('createTransactionBtn');
+    
+    if (!form || !submitBtn) return;
+    
+    // Use event delegation on the form to catch Enter key presses
+    // This avoids issues with cloning/replacing elements
+    form.addEventListener('keydown', function(e) {
+        // Check if Enter key is pressed
+        if (e.key === 'Enter' || e.keyCode === 13) {
+            // Check if the event target is an input, select, or dropdown trigger
+            const target = e.target;
+            const isInput = target.tagName === 'INPUT' || target.tagName === 'SELECT';
+            const isDropdownTrigger = target.classList.contains('dropdown-trigger') || target.closest('.dropdown-trigger');
+            
+            if (isInput || isDropdownTrigger) {
+                // For dropdown triggers, check if dropdown is open
+                if (isDropdownTrigger) {
+                    const dropdown = target.closest('.dropdown-container');
+                    const dropdownMenu = dropdown ? dropdown.querySelector('.dropdown-menu') : null;
+                    const isOpen = dropdownMenu && dropdownMenu.style.display !== 'none' && dropdownMenu.style.display !== '';
+                    
+                    // If dropdown is open, don't submit (let dropdown handle it)
+                    if (isOpen) {
+                        return;
+                    }
+                }
+                
+                // Always prevent default to stop browser form submission
+                e.preventDefault();
+                e.stopPropagation();
+                
+                // Only submit if button is enabled (not disabled)
+                if (!submitBtn.disabled) {
+                    submitCreateTransaction();
+                }
+                // If button is disabled, do nothing (already prevented default)
+            }
+        }
+    });
 }
 
 function closeCreateTransactionModal() {
     const modal = document.getElementById('createTransactionModal');
     modal.classList.remove('show');
+    
+    // Restore body scroll
+    document.body.style.overflow = '';
+    
+    // Remove aria attributes
+    modal.removeAttribute('aria-modal');
+    modal.removeAttribute('role');
+    modal.removeAttribute('aria-labelledby');
+    
     // Clear form data when closing
     clearCreateTransactionForm();
+    
+    // Restore focus to the element that had focus before modal opened
+    if (previousActiveElement && typeof previousActiveElement.focus === 'function') {
+        // Use setTimeout to ensure modal is fully closed before restoring focus
+        setTimeout(() => {
+            previousActiveElement.focus();
+            previousActiveElement = null;
+        }, 100);
+    }
 }
 
 
@@ -609,6 +776,8 @@ function setupFormValidation() {
     // Initial validation
     setTimeout(() => {
         validateCreateTransactionForm();
+        // Setup Enter key submission after validation is set up
+        setupEnterKeySubmission();
     }, 100);
 }
 

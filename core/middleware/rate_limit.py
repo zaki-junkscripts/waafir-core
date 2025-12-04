@@ -12,16 +12,16 @@ def login_rate_limit(view_func):
     def wrapped_view(request, *args, **kwargs):
         if request.method == 'POST':
             ip = get_client_ip(request)
-            email = request.POST.get('email', '')
+            # Support both email and username for different login forms
+            email = request.POST.get('email', '') or request.POST.get('username', '')
             
-            # Create unique cache keys for this IP and email combination
+            # Create unique cache keys for this IP and email/username combination
             cache_key = f"login_attempts:{ip}:{email}"
             attempts = cache.get(cache_key, 0)
             
             # Get settings
             max_attempts = getattr(settings, 'LOGIN_MAX_ATTEMPTS', 5)
             timeout = getattr(settings, 'LOGIN_TIMEOUT', 600)
-            
             # If attempts exceed max_attempts, check if timeout has passed
             if attempts >= max_attempts:
                 # Get the timestamp of when the account was locked
@@ -29,8 +29,14 @@ def login_rate_limit(view_func):
                 is_locked = cache.get(lock_key)
                 
                 if is_locked:
+                    # Determine which template to use based on the view
+                    # Check if this is an admin login by checking the URL or template context
+                    template_name = 'auth/login.html'
+                    if 'admin' in request.path or request.path.startswith('/admin/'):
+                        template_name = 'admin/login.html'
+                    
                     # Return the login page with the error message
-                    return render(request, 'auth/login.html', {
+                    return render(request, template_name, {
                         'login_failed': True,
                         'is_locked': True,
                         'remaining_time': timeout//60

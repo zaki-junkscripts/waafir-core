@@ -146,7 +146,7 @@ def add_watermark_sheet_to_excel(input_file_path, user_info, output_file_path):
         
         # Save the workbook
         workbook.save(output_file_path)
-        logger.debug(f"Successfully added watermark sheet to Excel file: {output_file_path}")
+        logger.info(f"Successfully added watermark sheet to Excel file: {output_file_path}")
         
         return output_file_path
         

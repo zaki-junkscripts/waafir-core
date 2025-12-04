@@ -8,12 +8,19 @@ from core.models.otp_code import OTPCode
 from core.views.twofactor import send_otp_email, resend_otp
 from django.utils import timezone
 from django.conf import settings
+from core.middleware.rate_limit import login_rate_limit
+from core.utils.ip_utils import get_client_ip
+from django.core.cache import cache
+from auditlog.models import LogEntry
+from django.contrib.contenttypes.models import ContentType
+from core.models import CustomUser
 import logging
 
 logger = logging.getLogger(__name__)
 
 @csrf_protect
 @never_cache
+@login_rate_limit
 def admin_login(request):
     """
     Custom admin login view that supports 2FA
@@ -41,6 +48,13 @@ def admin_login(request):
         user = authenticate(request, username=username, password=password)
         
         if user is not None and user.is_superuser:
+            # Reset login attempts on successful login
+            ip = get_client_ip(request)
+            cache_key = f"login_attempts:{ip}:{username}"
+            lock_key = f"login_locked:{ip}:{username}"
+            cache.delete(cache_key)
+            cache.delete(lock_key)
+            
             login(request, user)
             
             # Check if 2FA is enabled for the user
@@ -58,10 +72,41 @@ def admin_login(request):
             # If 2FA is not enabled, redirect directly to next URL
             return redirect(next_url)
         else:
+            # Determine failure reason and get user if exists
+            ip_address = get_client_ip(request)
+            existing_user = None
+            failure_reason = None
+            
             if user is None:
                 messages.error(request, _('Invalid username or password'))
+                failure_reason = 'Invalid username or password'
+                # Try to get user by username for logging
+                if username:
+                    try:
+                        existing_user = CustomUser.objects.get(username=username)
+                    except CustomUser.DoesNotExist:
+                        pass
             else:
                 messages.error(request, _('Access denied. You do not have admin privileges.'))
+                failure_reason = 'Access denied - not a superuser'
+                existing_user = user
+            
+            # Create audit log entry for failed admin login attempt
+            try:
+                LogEntry.objects.create(
+                    actor=existing_user,
+                    action=3,
+                    content_type=(
+                        ContentType.objects.get_for_model(CustomUser)
+                        if existing_user
+                        else None
+                    ),
+                    object_id=str(existing_user.id) if existing_user else None,
+                    object_repr=f"Failed admin login attempt - Username: {username} | Reason: {failure_reason} | IP: {ip_address}",
+                )
+            except Exception as e:
+                # Don't let audit logging errors break the login flow
+                logger.error(f"Error creating audit log for failed admin login: {e}")
     
     context = {
         'title': _('Log in'),

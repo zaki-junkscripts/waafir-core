@@ -26,6 +26,14 @@
         <p class="mb-0 text-l" style="color: var(--text-500);">Please sign in to your admin account.</p>
       </div>
 
+      {% if is_locked %}
+      <div class="alert alert-warning mb-3">
+        <h6 class="mb-2">Account Temporarily Locked</h6>
+        <p class="mb-0">For security reasons, login has been disabled for {{ remaining_time }} minutes.</p>
+        <p class="mb-0">Please try again later or contact support if you need immediate assistance.</p>
+      </div>
+      {% endif %}
+
       <div id="admin-login-loader" class="d-none">
         {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center py-5' %}
       </div>
@@ -45,7 +53,7 @@
           {% if messages %}
             <div class="messages" id="admin-login-messages">
                 {% for message in messages %}
-                {% include 'components/alert-banner.html' with message=message variant=message.tags %}
+                {% include 'components/alert-banner.html' with message=message variant=message.tags|default:'info' %}
                 {% endfor %}
             </div>
           {% endif %}
@@ -99,6 +107,23 @@
           if (messages) { messages.classList.add('d-none'); }
         });
       }
+
+      // Toggle password visibility for password field
+      document.querySelectorAll('.password-toggle').forEach(function(toggle) {
+        toggle.addEventListener('click', function() {
+          const passwordInput = this.previousElementSibling;
+          const icon = this.querySelector('i');
+          if (passwordInput && passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            icon.classList.remove('bx-hide');
+            icon.classList.add('bx-show');
+          } else if (passwordInput) {
+            passwordInput.type = 'password';
+            icon.classList.remove('bx-show');
+            icon.classList.add('bx-hide');
+          }
+        });
+      });
     });
   </script>
 </body>

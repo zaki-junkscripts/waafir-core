@@ -17,7 +17,11 @@ from core.utils.url_utils import get_invitation_url
 logger = logging.getLogger(__name__)
 
 def ensure_dataroom_exists(business_profile):
-    """Ensure a dataroom exists for the business profile"""
+    """Ensure a dataroom exists for the business profile (only for startups)"""
+    # Investors should not have datarooms
+    if business_profile.is_investor():
+        raise ValueError(f"Cannot create dataroom for investor business profile: {business_profile.company_name}")
+    
     try:
         return business_profile.dataroom
     except Dataroom.DoesNotExist:

@@ -26,7 +26,8 @@ Props:
                title="Please enter a valid email address"
                {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
                {% if value %}value="{{ value }}"{% endif %}
-               {% if required %}required{% endif %}>
+               {% if required %}required{% endif %}
+               {% if tabindex %}tabindex="{{ tabindex }}"{% endif %}>
         <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
             <img src="{% static 'assets/images/new-icons/email-icon.svg' %}" alt="Email" width="24" height="24">
         </span>

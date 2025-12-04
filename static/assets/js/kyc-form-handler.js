@@ -26,25 +26,47 @@ class KYCFormHandler {
                 address_proof: null
             };
         });
+        
+        // Scroll to top when form loads
+        window.scrollTo({ top: 0, behavior: 'instant' });
     }
 
     initializeEventListeners() {
         // Form submission
         this.form.addEventListener('submit', this.handleFormSubmit.bind(this));
         
-        // File input changes
-        document.querySelectorAll('input[type="file"]').forEach(input => {
-            input.addEventListener('change', this.handleFileChange.bind(this));
-        });
+        // File input changes - attach to all file inputs including modal ones
+        this.attachFileInputListeners();
         
-        // Shareholder form - now handled by modal in step_three.html
-        // const addShareholderBtn = document.getElementById('add-shareholder');
-        // if (addShareholderBtn) {
-        //     addShareholderBtn.addEventListener('click', this.addShareholderEntry.bind(this));
-        // }
+        // Re-attach listeners when modal opens (to ensure modal inputs are handled)
+        const shareholderModal = document.getElementById('shareholderModal');
+        if (shareholderModal) {
+            shareholderModal.addEventListener('shown.bs.modal', () => {
+                // Re-attach listeners to modal file inputs when modal opens
+                const modalFileInputs = shareholderModal.querySelectorAll('input[type="file"]');
+                modalFileInputs.forEach(input => {
+                    // Check if listener is already attached by checking for a data attribute
+                    if (!input.dataset.kycHandlerAttached) {
+                        input.addEventListener('change', this.handleFileChange.bind(this));
+                        input.dataset.kycHandlerAttached = 'true';
+                    }
+                });
+            });
+        }
         
         // Input changes for data persistence
         this.form.addEventListener('input', this.updateStoredFormData.bind(this));
+    }
+    
+    attachFileInputListeners() {
+        // Attach listeners to all file inputs on the page
+        document.querySelectorAll('input[type="file"]').forEach(input => {
+            // Only attach if not already attached
+            if (!input.dataset.kycHandlerAttached) {
+                input.addEventListener('change', this.handleFileChange.bind(this));
+                input.dataset.kycHandlerAttached = 'true';
+            }
+        });
     }
 
     async handleFileChange(event) {
@@ -188,6 +210,10 @@ class KYCFormHandler {
     }
 
     async getPresignedUrl(file, inputName) {
+        // Read first 1024 bytes for content validation (magic bytes)
+        const fileChunk = file.slice(0, 1024);
+        const fileChunkBase64 = await this.fileToBase64(fileChunk);
+        
         const response = await fetch('/onboarding/api/get-presigned-url/', {
             method: 'POST',
             headers: {
@@ -197,15 +223,31 @@ class KYCFormHandler {
             body: JSON.stringify({
                 fileName: file.name,
                 fileType: inputName,
-                contentType: file.type
+                contentType: file.type,
+                fileContent: fileChunkBase64  // Send first bytes for validation
             })
         });
 
         if (!response.ok) {
-            throw new Error('Failed to get upload URL');
+            const errorData = await response.json().catch(() => ({}));
+            const errorMessage = errorData.error || 'Failed to get upload URL';
+            throw new Error(errorMessage);
         }
 
         return await response.json();
+    }
+    
+    fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                // Remove data URL prefix (e.g., "data:image/jpeg;base64,")
+                const base64String = reader.result.split(',')[1];
+                resolve(base64String);
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
     }
 
     async uploadToS3(uploadUrl, file, progressBar, sseAlgorithm, sseKmsKeyId) {
@@ -319,9 +361,21 @@ class KYCFormHandler {
                 throw new Error('Please fill all required fields');
             }
 
-            // Check if files were uploaded
+            // Check if files were uploaded (check both fileUploads Map and input dataset.fileKey)
             const requiredFiles = ['registration_certificate', 'group_structure_file', 'shareholder_file'];
-            const missingFiles = requiredFiles.filter(file => !this.fileUploads.has(file));
+            const missingFiles = [];
+            
+            requiredFiles.forEach(fileName => {
+                const input = this.form.querySelector(`[name="${fileName}"]`);
+                const hasUploadedFile = this.fileUploads.has(fileName);
+                const hasExistingFile = input && input.dataset && input.dataset.fileKey && input.dataset.fileKey.trim();
+                const hasExistingUrl = document.getElementById(`${fileName}_url`) && document.getElementById(`${fileName}_url`).value;
+                
+                if (!hasUploadedFile && !hasExistingFile && !hasExistingUrl) {
+                    missingFiles.push(fileName);
+                }
+            });
+            
             if (missingFiles.length > 0) {
                 throw new Error(`Please upload all required files: ${missingFiles.join(', ')}`);
             }
@@ -340,9 +394,37 @@ class KYCFormHandler {
                 formData.delete(field);
             });
             
-            // Add file references from S3
+            // Add file references from S3 (check both fileUploads Map and input dataset.fileKey)
+            requiredFiles.forEach(fileName => {
+                const input = this.form.querySelector(`[name="${fileName}"]`);
+                let fileKey = null;
+                
+                // Check fileUploads Map first
+                if (this.fileUploads.has(fileName)) {
+                    fileKey = this.fileUploads.get(fileName);
+                }
+                // Check input dataset.fileKey
+                else if (input && input.dataset && input.dataset.fileKey && input.dataset.fileKey.trim()) {
+                    fileKey = input.dataset.fileKey.trim();
+                }
+                // Check existing URL hidden input
+                else {
+                    const urlInput = document.getElementById(`${fileName}_url`);
+                    if (urlInput && urlInput.value) {
+                        fileKey = urlInput.value;
+                    }
+                }
+                
+                if (fileKey) {
+                    formData.append(fileName, fileKey);
+                }
+            });
+            
+            // Also add any other files from fileUploads that aren't in requiredFiles
             this.fileUploads.forEach((fileKey, inputName) => {
-                formData.append(inputName, fileKey);
+                if (!requiredFiles.includes(inputName)) {
+                    formData.append(inputName, fileKey);
+                }
             });
 
             // Check if we're using the new modal approach or old inline approach
@@ -405,18 +487,35 @@ class KYCFormHandler {
                 // No shareholders found - proceeding without shareholder data
             }
 
-            // Submit the form
-            const response = await fetch(this.form.action, {
+            // Submit the form (use form action or current URL if action is empty)
+            const formAction = this.form.action || window.location.pathname;
+            const response = await fetch(formAction, {
                 method: 'POST',
                 body: formData,
                 headers: {
-                    'X-CSRFToken': this.getCsrfToken()
+                    'X-CSRFToken': this.getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest'
                 }
             });
 
             if (!response.ok) {
-                const responseText = await response.text();
-                throw new Error('Form submission failed. Please check all required fields and try again.');
+                // Try to parse JSON error response
+                try {
+                    const errorData = await response.json();
+                    if (errorData.errors) {
+                        // Clear any previous field errors
+                        this.clearFieldErrors();
+                        // Display field-specific errors
+                        this.displayFieldErrors(errorData.errors);
+                        throw new Error(errorData.message || 'Please correct the errors below and try again.');
+                    }
+                } catch (parseError) {
+                    // If not JSON, throw generic error
+                    if (parseError.message && parseError.message !== 'Please correct the errors below and try again.') {
+                        throw new Error('Form submission failed. Please check all required fields and try again.');
+                    }
+                    throw parseError;
+                }
             }
 
             // Show success message
@@ -456,6 +555,88 @@ class KYCFormHandler {
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
         this.form.insertBefore(errorAlert, this.form.firstChild);
+    }
+
+    clearFieldErrors() {
+        // Remove all dynamically added field error messages
+        this.form.querySelectorAll('.field-error-message').forEach(el => el.remove());
+        // Reset error styling on inputs (switch back to normal border)
+        this.form.querySelectorAll('.input-border-error').forEach(el => {
+            el.classList.remove('input-border-error');
+            el.classList.add('input-border');
+        });
+        // Remove any existing alert messages at the top
+        this.form.querySelectorAll('.alert-danger').forEach(el => el.remove());
+    }
+
+    displayFieldErrors(errors) {
+        let firstErrorInput = null;
+        
+        Object.entries(errors).forEach(([fieldName, errorMessage]) => {
+            // Handle general errors
+            if (fieldName === 'general') {
+                this.showFormError(errorMessage);
+                return;
+            }
+            
+            // Find the input field by name or id
+            let input = this.form.querySelector(`[name="${fieldName}"]`);
+            if (!input) {
+                input = this.form.querySelector(`#${fieldName}`);
+            }
+            
+            if (input) {
+                // Track first error field for scrolling
+                if (!firstErrorInput) {
+                    firstErrorInput = input;
+                }
+                
+                // Add error styling to input (toggle border classes)
+                if (input.classList.contains('input-border')) {
+                    input.classList.remove('input-border');
+                    input.classList.add('input-border-error');
+                }
+                
+                // Find the parent column container
+                let parentContainer = input.closest('.col-md-6, .col-md-4, .col-12, .col');
+                if (!parentContainer) {
+                    parentContainer = input.parentNode;
+                }
+                
+                // Check if there's an existing help_text/error div from the template and update it
+                let existingError = parentContainer.querySelector('.form-text:not(.field-error-message)');
+                if (existingError) {
+                    existingError.textContent = errorMessage;
+                    existingError.style.color = 'var(--error-500)';
+                } else {
+                    // Create and append error message after the input (or position-relative wrapper)
+                    const errorDiv = document.createElement('div');
+                    errorDiv.className = 'form-text field-error-message';
+                    errorDiv.style.cssText = 'color: var(--error-500); word-wrap: break-word; overflow-wrap: break-word;';
+                    errorDiv.textContent = errorMessage;
+                    
+                    // Insert after the input's wrapper (position-relative div) or the input itself
+                    const inputWrapper = input.closest('.position-relative');
+                    if (inputWrapper) {
+                        inputWrapper.insertAdjacentElement('afterend', errorDiv);
+                    } else {
+                        input.insertAdjacentElement('afterend', errorDiv);
+                    }
+                }
+            } else {
+                // If field not found, show as general error
+                console.warn(`Field not found for error: ${fieldName}`);
+                this.showFormError(`${fieldName}: ${errorMessage}`);
+            }
+        });
+        
+        // Scroll to first error field after displaying all errors
+        if (firstErrorInput) {
+            setTimeout(() => {
+                firstErrorInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                firstErrorInput.focus();
+            }, 100);
+        }
     }
 
     // Shareholder form handling

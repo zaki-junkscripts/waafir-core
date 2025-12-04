@@ -69,7 +69,7 @@ def create_watermark(text, user_info, width=None, height=None, opacity=0.5):
         
         c.save()
         watermark_buffer.seek(0)
-        logger.debug("Successfully created watermark PDF")
+        logger.info("Successfully created watermark PDF")
         return watermark_buffer
         
     except Exception as e:
@@ -132,7 +132,7 @@ def add_watermark_to_pdf(input_pdf, watermark_text, user_info, output):
         with open(output, 'wb') as output_file:
             pdf_writer.write(output_file)
         
-        logger.debug("Successfully created watermarked PDF")
+        logger.info("Successfully created watermarked PDF")
         return output
         
     except Exception as e:

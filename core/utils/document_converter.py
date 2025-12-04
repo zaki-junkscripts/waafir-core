@@ -2,8 +2,53 @@ import os
 import subprocess
 import tempfile
 import logging
+import time
+
+# Resource module is Unix-only, make it optional
+try:
+    import resource
+    RESOURCE_AVAILABLE = True
+except ImportError:
+    RESOURCE_AVAILABLE = False
+    resource = None
 
 logger = logging.getLogger(__name__)
+
+# Security configuration constants - loaded from settings
+from django.conf import settings
+
+MAX_CONVERSION_TIMEOUT = getattr(settings, 'MAX_CONVERSION_TIMEOUT', 300)  # 5 minutes maximum timeout
+MAX_RETRIES = getattr(settings, 'MAX_CONVERSION_RETRIES', 3)  # Maximum number of retry attempts
+RETRY_DELAY_BASE = getattr(settings, 'CONVERSION_RETRY_DELAY_BASE', 2)  # Base delay in seconds for exponential backoff
+MAX_MEMORY_MB = getattr(settings, 'MAX_CONVERSION_MEMORY_MB', 512)  # Maximum memory limit in MB
+MAX_CPU_TIME = getattr(settings, 'MAX_CONVERSION_CPU_TIME', 600)  # Maximum CPU time in seconds (10 minutes)
+
+
+def set_resource_limits():
+    """
+    Set resource limits for the subprocess to prevent resource exhaustion.
+    This function is called via preexec_fn before the subprocess executes.
+    Only works on Unix-like systems.
+    """
+    if not RESOURCE_AVAILABLE:
+        return
+    
+    try:
+        # Set memory limit (soft and hard) - RLIMIT_AS is virtual memory
+        max_memory_bytes = MAX_MEMORY_MB * 1024 * 1024
+        resource.setrlimit(resource.RLIMIT_AS, (max_memory_bytes, max_memory_bytes))
+        
+        # Set CPU time limit
+        resource.setrlimit(resource.RLIMIT_CPU, (MAX_CPU_TIME, MAX_CPU_TIME))
+        
+        # Set maximum number of open file descriptors
+        resource.setrlimit(resource.RLIMIT_NOFILE, (256, 256))
+        
+        logger.debug(f"Set resource limits: Memory={MAX_MEMORY_MB}MB, CPU={MAX_CPU_TIME}s")
+    except (ValueError, OSError, AttributeError) as e:
+        # Resource limits may not be available on all systems (e.g., Windows)
+        logger.warning(f"Could not set resource limits: {str(e)}. Continuing without limits.")
+
 
 def convert_to_pdf(file_path, output_dir=None):
     """Convert a document to PDF using LibreOffice"""
@@ -68,40 +113,111 @@ def convert_to_pdf(file_path, output_dir=None):
             raise Exception(f"Output directory is not writable: {output_dir}")
         
         logger.debug(f"Converting {input_file} to PDF using LibreOffice")
-        # Convert to PDF using LibreOffice headless mode
+        # Convert to PDF using LibreOffice headless mode with security options
         conversion_command = [
-            '/usr/bin/libreoffice',  # Using snap path directly
+            '/usr/bin/libreoffice',
             '--headless',
+            '--nodefault',  # Don't load default document
+            '--nolockcheck',  # Don't check for file locks
+            '--nologo',  # Don't show splash screen
+            '--norestore',  # Don't restore previous session
             '--infilter=CSV:44,34,76,1',  # CSV settings: 44=comma, 34=quote, 76=newline
             '--convert-to', 'pdf',
             '--outdir', output_dir,
             input_file
         ]
         
-        logger.debug(f"Running conversion command: {' '.join(conversion_command)}")
-        process = subprocess.run(conversion_command, 
-                               capture_output=True, 
-                               text=True,
-                               env={'HOME': tempfile.gettempdir(), 'PATH': '/usr/bin:/bin'})
+        # Create restricted environment for sandboxing
+        restricted_env = {
+            'HOME': tempfile.gettempdir(),
+            'PATH': '/usr/bin:/bin',
+            'TMPDIR': tempfile.gettempdir(),
+            'TMP': tempfile.gettempdir(),
+            'TEMP': tempfile.gettempdir(),
+            'LANG': 'C',
+            'LC_ALL': 'C',
+        }
         
-        if process.returncode != 0:
-            error_msg = f"LibreOffice conversion failed with return code {process.returncode}"
-            if process.stderr:
-                error_msg += f": {process.stderr}"
-            logger.error(error_msg)
-            raise Exception(error_msg)
+        # Retry mechanism with exponential backoff
+        last_exception = None
+        for attempt in range(MAX_RETRIES):
+            try:
+                logger.debug(f"Running conversion command (attempt {attempt + 1}/{MAX_RETRIES}): {' '.join(conversion_command)}")
+                
+                # Run subprocess with timeout, resource limits, and sandboxing
+                process = subprocess.run(
+                    conversion_command,
+                    capture_output=True,
+                    text=True,
+                    timeout=MAX_CONVERSION_TIMEOUT,  # Timeout protection
+                    env=restricted_env,  # Sandboxed environment
+                    preexec_fn=set_resource_limits if hasattr(os, 'fork') else None,  # Resource limits (Unix only)
+                    check=False,  # Don't raise on non-zero return code, we'll handle it
+                    start_new_session=True  # Create new process group for better isolation
+                )
+                
+                if process.returncode != 0:
+                    error_msg = f"LibreOffice conversion failed with return code {process.returncode}"
+                    if process.stderr:
+                        error_msg += f": {process.stderr[:500]}"  # Limit error message length
+                    logger.warning(f"{error_msg} (attempt {attempt + 1}/{MAX_RETRIES})")
+                    
+                    if attempt < MAX_RETRIES - 1:
+                        delay = RETRY_DELAY_BASE * (2 ** attempt)  # Exponential backoff
+                        logger.debug(f"Retrying after {delay} seconds...")
+                        time.sleep(delay)
+                        continue
+                    else:
+                        raise Exception(error_msg)
+                
+                # Get the output PDF path - use input filename without extension
+                filename = os.path.splitext(os.path.basename(input_file))[0] + '.pdf'
+                pdf_path = os.path.join(output_dir, filename)
+                
+                # Wait a bit for file system to sync
+                time.sleep(0.5)
+                
+                if os.path.exists(pdf_path):
+                    # Validate output file is not empty
+                    if os.path.getsize(pdf_path) == 0:
+                        raise Exception("PDF conversion produced empty file")
+                    logger.info(f"Successfully converted to PDF: {pdf_path}")
+                    return pdf_path
+                else:
+                    error_msg = "PDF conversion failed - output file not found"
+                    if attempt < MAX_RETRIES - 1:
+                        delay = RETRY_DELAY_BASE * (2 ** attempt)
+                        logger.debug(f"Output file not found, retrying after {delay} seconds...")
+                        time.sleep(delay)
+                        continue
+                    else:
+                        raise Exception(error_msg)
+                        
+            except subprocess.TimeoutExpired as e:
+                last_exception = e
+                logger.warning(f"Conversion timed out after {MAX_CONVERSION_TIMEOUT}s (attempt {attempt + 1}/{MAX_RETRIES})")
+                if attempt < MAX_RETRIES - 1:
+                    delay = RETRY_DELAY_BASE * (2 ** attempt)
+                    logger.debug(f"Retrying after {delay} seconds...")
+                    time.sleep(delay)
+                else:
+                    raise TimeoutError(f"PDF conversion timed out after {MAX_RETRIES} attempts")
+                    
+            except Exception as e:
+                last_exception = e
+                logger.warning(f"Conversion error on attempt {attempt + 1}/{MAX_RETRIES}: {str(e)}")
+                if attempt < MAX_RETRIES - 1:
+                    delay = RETRY_DELAY_BASE * (2 ** attempt)
+                    logger.debug(f"Retrying after {delay} seconds...")
+                    time.sleep(delay)
+                else:
+                    raise
         
-        # Get the output PDF path - use input filename without extension
-        filename = os.path.splitext(os.path.basename(input_file))[0] + '.pdf'
-        pdf_path = os.path.join(output_dir, filename)
-        
-        if os.path.exists(pdf_path):
-            logger.debug(f"Successfully converted to PDF: {pdf_path}")
-            return pdf_path
+        # If all retries failed
+        if last_exception:
+            raise Exception(f"PDF conversion failed after {MAX_RETRIES} attempts: {str(last_exception)}")
         else:
-            error_msg = "PDF conversion failed - output file not found"
-            logger.error(error_msg)
-            raise Exception(error_msg)
+            raise Exception(f"PDF conversion failed after {MAX_RETRIES} attempts")
             
     except subprocess.CalledProcessError as e:
         error_msg = f"LibreOffice conversion failed: {e.stderr if hasattr(e, 'stderr') else str(e)}"

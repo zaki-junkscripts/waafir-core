@@ -184,7 +184,7 @@
             {% include 'components/form/text-input.html' with col_classes='col-12' label='Company Address' id='address' name='address' placeholder='Enter your company address' required=True icon='assets/images/new-icons/location-icon.svg' help_text=errors.address value=values.address %}
             {% include 'components/form/select-input.html' with col_classes='col-12' label='Profile Type' id='user_profile_type' name='user_profile_type' required=True placeholder='Select your profile type' options=profile_type_options help_text=errors.user_profile_type value=values.user_profile_type %}
             {% include 'components/form/select-input.html' with col_classes='col-md-6' label='Business Stage' id='business_segment' name='business_segment' required=True placeholder='Select your business stage' options=business_stage_options help_text=errors.business_segment value=values.business_segment %}
-            {% include 'components/form/text-input.html' with col_classes='col-md-6' label='Team Size' id='team_size' name='team_size' type='number' placeholder='Enter team size' required=True help_text=errors.team_size value=values.team_size %}
+            {% include 'components/form/text-input.html' with col_classes='col-md-6' label='Team Size' id='team_size' name='team_size' type='number' placeholder='Enter team size' required=True help_text=errors.team_size value=values.team_size min='1' %}
             {% include 'components/form/select-input.html' with col_classes='col-md-6' label='Country of Operation' id='countries_operated' name='countries_operated' required=True placeholder='Select your country' options=countries help_text=errors.countries_operated value=values.countries_operated %}
             {% include 'components/form/month-input.html' with col_classes='col-md-6' label='Founded Date' id='founded_date' name='founded_date' required=True placeholder='Select founding date' help_text=errors.founded_date value=values.founded_date %}
             
@@ -432,9 +432,12 @@
                 }
                 
                 // Special validation for specific fields
-                if (input.name === 'team_size' && parseInt(value) <= 0) {
+                if (input.name === 'team_size') {
+                    const teamSizeValue = parseInt(value);
+                    if (isNaN(teamSizeValue) || teamSizeValue < 1) {
                     isValid = false;
                     return;
+                    }
                 }
                 
             });
@@ -453,13 +456,28 @@
         
         // Form submission
         form.addEventListener('submit', function(event) {
+            // Check if submit button is enabled before allowing submission
+            const ctaEnabled = document.getElementById('cta-enabled-step1');
+            const ctaDisabled = document.getElementById('cta-disabled-step1');
+            
+            // If disabled button is visible or enabled button is hidden, prevent submission
+            if ((ctaDisabled && !ctaDisabled.classList.contains('d-none')) || 
+                (ctaEnabled && ctaEnabled.classList.contains('d-none'))) {
+                event.preventDefault();
+                event.stopPropagation();
+                return false;
+            }
+            
             let isValid = true; 
-            // Validate team size
-            if (teamSizeInput.value && parseInt(teamSizeInput.value) <= 0) {
+            // Validate team size - must be a positive integer (at least 1)
+            if (teamSizeInput.value) {
+                const teamSizeValue = parseInt(teamSizeInput.value);
+                if (isNaN(teamSizeValue) || teamSizeValue < 1) {
                 teamSizeInput.classList.add('is-invalid');
                 isValid = false;
             } else {
                 teamSizeInput.classList.remove('is-invalid');
+                }
             }
             
             // Validate founded date
@@ -543,6 +561,35 @@
 
         // Initial validation with a small delay to ensure all elements are ready
         setTimeout(validateForm, 500);
+        
+        // Handle Enter key press to submit form when button is enabled
+        // Listen to all form inputs and selects
+        const formInputs = form.querySelectorAll('input, select');
+        formInputs.forEach(input => {
+            input.addEventListener('keydown', function(e) {
+                // Check if Enter key is pressed
+                if (e.key === 'Enter' || e.keyCode === 13) {
+                    // Always prevent default to stop browser form submission
+                    e.preventDefault();
+                    e.stopPropagation();
+                    
+                    // Check if the enabled button wrapper is visible (form is valid)
+                    const ctaEnabled = document.getElementById('cta-enabled-step1');
+                    const ctaDisabled = document.getElementById('cta-disabled-step1');
+                    
+                    // Only submit if enabled button is visible and disabled button is hidden
+                    if (ctaEnabled && !ctaEnabled.classList.contains('d-none') && 
+                        ctaDisabled && ctaDisabled.classList.contains('d-none')) {
+                        // Find and click the submit button
+                        const submitButton = ctaEnabled.querySelector('button[type="submit"]');
+                        if (submitButton && !submitButton.disabled) {
+                            submitButton.click();
+                        }
+                    }
+                    // If button is disabled, do nothing (already prevented default)
+                }
+            });
+        });
     });
 </script>
 {% endblock %} 

@@ -3767,9 +3767,10 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 
                 else:
                     # For unsupported document types, use regular download
+                    s3_expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
                     success, result = generate_presigned_url(
                         document_version.document_path,
-                        expiration=3600,  # 1 hour expiration
+                        expiration=s3_expiration,
                         file_name=document.document_name,
                         content_disposition='attachment'  # Force download instead of display
                     )

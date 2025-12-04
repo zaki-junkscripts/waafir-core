@@ -223,6 +223,14 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
             // Ensure actions column is visible for normal folder views
             setActionsColumnVisible(true);
             
+            // Reinitialize file row handlers after content is updated
+            if (typeof window.initializeFileRowHandlers === 'function') {
+                window.initializeFileRowHandlers();
+            }
+            if (typeof window.reinitializeFileListEventHandlers === 'function') {
+                window.reinitializeFileListEventHandlers();
+            }
+            
             // If the folder contains only subfolders (which are hidden in table), show an empty state row
             try {
                 const table = document.querySelector('.file-list-table');
@@ -812,7 +820,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
             }
             
             return `
-                <tr data-document-id="${id}" ondblclick="window.open('/dataroom/document/${id}/preview/', '_blank')" style="cursor:pointer;">
+                <tr data-document-id="${id}" class="file-row" data-preview-url="/dataroom/document/${id}/preview/" style="cursor:pointer;">
                     <td class="ps-4">
                         <div class="d-flex align-items-center">
                             <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
