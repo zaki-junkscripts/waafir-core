@@ -178,13 +178,13 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "core.middleware.health_check_middleware.HealthCheckMiddleware",  # MUST be FIRST to bypass ALLOWED_HOSTS for health checks
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "core.middleware.basic_auth_middleware.BasicAuthMiddleware",  # Basic auth for non-production
     "core.middleware.correlation_id.CorrelationIDMiddleware",  # Add correlation ID early in the stack
     "django.contrib.sessions.middleware.SessionMiddleware",
-    "core.middleware.health_check_middleware.HealthCheckMiddleware",  # Must be before CommonMiddleware
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
