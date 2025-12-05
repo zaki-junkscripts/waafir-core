@@ -770,7 +770,85 @@ function displayResults(data) {
         return;
     }
     
-    // If response is a string, try to parse it as JSON
+    // For ai_summary, response is markdown/text - skip JSON parsing
+    if (featureType === 'ai_summary') {
+        // Extract only the Summary section from the markdown response
+        const extractSummary = (text) => {
+            if (!text || typeof text !== 'string') {
+                return text || '';
+            }
+            
+            // Try to find the Summary section - handle various formats:
+            // "**Summary:**", "Summary:", "## Summary", etc.
+            const summaryPatterns = [
+                /\*\*Summary:\*\*\s*\n+(.*?)(?=\n\s*\*\*|##|$)/is,  // **Summary:** followed by content until next ** section
+                /Summary:\s*\n+(.*?)(?=\n\s*\*\*|##|$)/is,           // Summary: followed by content
+                /##\s+Summary\s*\n+(.*?)(?=\n\s*##|\*\*|$)/is,      // ## Summary followed by content
+            ];
+            
+            for (const pattern of summaryPatterns) {
+                const match = text.match(pattern);
+                if (match && match[1]) {
+                    const extracted = match[1].trim();
+                    // Remove any trailing blank lines
+                    return extracted.replace(/\n+$/, '').trim();
+                }
+            }
+            
+            // If no pattern matches, try line-by-line parsing
+            const lines = text.split('\n');
+            let inSummary = false;
+            let summaryLines = [];
+            
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                const trimmedLine = line.trim();
+                
+                // Check if this line starts a Summary section
+                if (trimmedLine.match(/^(\*\*)?Summary:(\*\*)?$/i) || trimmedLine.match(/^##\s+Summary$/i)) {
+                    inSummary = true;
+                    continue;
+                }
+                
+                // If we're in summary and hit another section header, stop
+                if (inSummary) {
+                    if (trimmedLine.match(/^(\*\*)?(Key Highlights|Suggested VDR|Highlights|Folder Path):/i) || 
+                        trimmedLine.match(/^##\s+/)) {
+                        break;
+                    }
+                    // Collect non-empty lines (preserve formatting)
+                    summaryLines.push(line);
+                }
+            }
+            
+            if (summaryLines.length > 0) {
+                // Join lines and clean up trailing blank lines
+                return summaryLines.join('\n').replace(/\n+$/, '').trim();
+            }
+            
+            // Fallback: return the entire text if no summary section found
+            return text.trim();
+        };
+        
+        const rawText = typeof response === 'string' ? response : String(response);
+        const summaryText = extractSummary(rawText);
+        
+        // Display only the extracted summary
+        const summaryEl = document.getElementById('summary_content');
+        if (summaryEl) {
+            summaryEl.textContent = summaryText;
+        }
+        
+        // Show full raw response (which is markdown/text, not JSON)
+        const jsonElement = document.getElementById('result_json');
+        if (jsonElement) {
+            // Use escapeHtml to safely display the text
+            jsonElement.innerHTML = escapeHtml(rawText);
+        }
+        return;
+    }
+    
+    // If response is a string, try to parse it as JSON (for ai_organize and ai_rename)
     if (typeof response === 'string') {
         try {
             // Clean the string if it has escaped characters

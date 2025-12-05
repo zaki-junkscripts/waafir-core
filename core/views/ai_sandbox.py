@@ -488,30 +488,37 @@ Return JSON with rename_suggestions array:
             result['duration_ms'] = round(duration_ms, 2)
             result['status_code'] = response.status_code
             
-            # Use the same parsing logic as the original AI Organize
-            from core.services.ai_structure_service import _parse_model_response
-            
             data = response.json()
             content = data.get('response', data)
-            parsed = _parse_model_response(content)
             
-            if parsed:
-                parsed.setdefault('source', 'rag')
-                # Use fallback if rename_suggestions is missing OR empty (for AI_ORGANIZE only)
-                if prompt.feature == 'ai_organize' and not parsed.get('rename_suggestions'):
-                    from core.services.ai_structure_service import _fallback_rename_suggestions
-                    if 'documents' in locals():
-                        parsed['rename_suggestions'] = _fallback_rename_suggestions(documents)
-                result['response'] = parsed
+            # For ai_summary, response is markdown/text, not JSON - return as-is
+            if prompt.feature == 'ai_summary':
+                result['response'] = content if isinstance(content, str) else str(content)
                 result['source'] = 'rag'
                 result['success'] = True
             else:
-                # If parsing failed, log and return the raw content
-                logger.warning("Unable to parse AI response; showing raw content. Response: %s", 
-                              str(content)[:500] if isinstance(content, str) else str(content))
-                result['response'] = content if isinstance(content, (dict, str)) else str(content)
-                result['warning'] = 'Unable to parse AI response as JSON. Showing raw response.'
-                result['success'] = True
+                # For ai_organize and ai_rename, parse as JSON
+                from core.services.ai_structure_service import _parse_model_response
+                
+                parsed = _parse_model_response(content)
+                
+                if parsed:
+                    parsed.setdefault('source', 'rag')
+                    # Use fallback if rename_suggestions is missing OR empty (for AI_ORGANIZE only)
+                    if prompt.feature == 'ai_organize' and not parsed.get('rename_suggestions'):
+                        from core.services.ai_structure_service import _fallback_rename_suggestions
+                        if 'documents' in locals():
+                            parsed['rename_suggestions'] = _fallback_rename_suggestions(documents)
+                    result['response'] = parsed
+                    result['source'] = 'rag'
+                    result['success'] = True
+                else:
+                    # If parsing failed, log and return the raw content
+                    logger.warning("Unable to parse AI response; showing raw content. Response: %s", 
+                                  str(content)[:500] if isinstance(content, str) else str(content))
+                    result['response'] = content if isinstance(content, (dict, str)) else str(content)
+                    result['warning'] = 'Unable to parse AI response as JSON. Showing raw response.'
+                    result['success'] = True
                 
         except requests.HTTPError as exc:
             error_message = f"HTTPError: {exc}"
