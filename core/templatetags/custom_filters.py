@@ -79,3 +79,15 @@ def analytics_dashboard_enabled(business_profile):
         return is_analytics_dashboard_enabled(business_profile)
     except Exception:
         return False
+
+@register.filter(name='unlimited')
+def unlimited(value):
+    """Show 'Unlimited' for -1 or UNLIMITED values, otherwise show the value"""
+    if value is None:
+        return "Unlimited"
+    try:
+        if value == -1:
+            return "Unlimited"
+        return value
+    except (ValueError, AttributeError):
+        return value

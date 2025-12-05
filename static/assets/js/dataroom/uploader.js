@@ -1,6 +1,6 @@
 // File uploader state
 let selectedFiles = new Map();
-const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB (configurable)
+// MAX_FILE_SIZE will be dynamically loaded from storage-info API via UPLOAD_CONFIG in main.js
 let uploadSource = 'direct'; // 'direct' or 'dragdrop'
 let lastCreatedFolder = null; // Track the last created folder for auto-selection
 
@@ -47,36 +47,25 @@ function getFileIcon(file) {
     return iconMap[extension] || 'bi-file-earmark-fill';
 }
 
-// Validate file size
+// Validate file size - DISABLED: backend handles all validation
 function validateFileSize(file) {
-    return file.size <= MAX_FILE_SIZE;
+    // Always return true - let backend handle size validation
+    return true;
 }
 
-// Display error for files exceeding size limit
+// Display error for files exceeding size limit - DISABLED: backend handles validation
 function checkFileSizeLimits() {
-    let hasErrors = false;
-    
+    // Always allow upload - backend will validate
     if (selectedFiles.size === 0) {
         $('#size-error-message').addClass('d-none');
         updateUploadButton(false);
         return false;
     }
     
-    selectedFiles.forEach(file => {
-        if (file.size > MAX_FILE_SIZE) {
-            hasErrors = true;
-        }
-    });
-    
-    if (hasErrors) {
-        $('#size-error-message').removeClass('d-none');
-        updateUploadButton(false);
-    } else {
-        $('#size-error-message').addClass('d-none');
-        updateUploadButton(true);
-    }
-    
-    return !hasErrors;
+    // Hide any error messages and enable upload
+    $('#size-error-message').addClass('d-none');
+    updateUploadButton(true);
+    return true;
 }
 
 // Update upload button state
@@ -151,20 +140,10 @@ function uploadFiles(files) {
     }
 
     
-    // Validate file sizes before upload and track skipped files
+    // No frontend validation - backend will handle all size checks
     const allFiles = Array.from(files);
-    const validFiles = allFiles.filter(file => validateFileSize(file));
-    const skippedFiles = allFiles.filter(file => !validateFileSize(file));
-    
-    if (validFiles.length === 0) {
-        showNotification('All files exceed the maximum size limit', 'error');
-        return;
-    }
-    
-    if (skippedFiles.length > 0) {
-        const fileText = skippedFiles.length === 1 ? "file" : "files";
-        showNotification(`${skippedFiles.length} ${fileText} skipped due to size limit`, 'warning');
-    }
+    const validFiles = allFiles; // All files are considered valid, backend will validate
+    const skippedFiles = []; // No files skipped on frontend
 
     
     // Check if this is a folder upload
@@ -974,6 +953,14 @@ window.refreshDocumentList = function() {
             }
             if (typeof window.reinitializeFileListEventHandlers === 'function') {
                 window.reinitializeFileListEventHandlers();
+            }
+            
+            // Reinitialize translate and summarize button handlers
+            if (typeof window.WaafirDocumentTranslate !== 'undefined' && typeof window.WaafirDocumentTranslate.init === 'function') {
+                window.WaafirDocumentTranslate.init();
+            }
+            if (typeof window.WaafirDocumentSummary !== 'undefined' && typeof window.WaafirDocumentSummary.init === 'function') {
+                window.WaafirDocumentSummary.init();
             }
         },
         error: function(xhr, status, error) {

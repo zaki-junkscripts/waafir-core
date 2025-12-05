@@ -1,0 +1,99 @@
+/* AI Prompt Configuration Admin Styling */
+
+.model-aipromptconfig .form-row {
+    padding: 15px 0;
+}
+
+.model-aipromptconfig .help {
+    font-size: 13px;
+    color: #666;
+    margin-top: 5px;
+    line-height: 1.5;
+}
+
+.model-aipromptconfig fieldset.module {
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.model-aipromptconfig fieldset h2 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 15px;
+    color: #333;
+}
+
+/* Prompt textarea styling */
+.model-aipromptconfig textarea {
+    width: 100%;
+    min-height: 200px;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    padding: 15px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #f8f9fa;
+}
+
+.model-aipromptconfig textarea:focus {
+    outline: none;
+    border-color: #007bff;
+    box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.15);
+    background: #fff;
+}
+
+/* Make user prompt template textarea larger */
+.model-aipromptconfig #id_user_prompt_template {
+    min-height: 400px;
+}
+
+/* Status badge styling */
+.model-aipromptconfig .field-status select {
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-weight: 500;
+}
+
+/* Label styling */
+.model-aipromptconfig label {
+    font-weight: 600;
+    color: #333;
+    font-size: 14px;
+}
+
+/* Configuration section styling */
+.model-aipromptconfig .form-row .field-max_tokens,
+.model-aipromptconfig .form-row .field-temperature {
+    display: inline-block;
+    width: 48%;
+    margin-right: 2%;
+}
+
+/* Info banner for sandbox link */
+.ai-sandbox-link {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.ai-sandbox-link a {
+    background: white;
+    color: #667eea;
+    padding: 8px 16px;
+    border-radius: 4px;
+    text-decoration: none;
+    font-weight: 600;
+    transition: transform 0.2s;
+}
+
+.ai-sandbox-link a:hover {
+    transform: scale(1.05);
+}
+

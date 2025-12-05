@@ -604,6 +604,54 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                         'error': 'Invalid date format for target closing date'
                     })
                 
+                # Get user's active business profile (startup)
+                from ..models import UserBusinessProfile
+                active_profile_id = request.session.get('active_business_profile_id')
+                
+                if not active_profile_id:
+                    return JsonResponse({'success': False, 'error': 'No active business profile found. Please select a startup profile.'})
+                
+                try:
+                    active_business_profile = UserBusinessProfile.objects.select_related(
+                        'business_profile'
+                    ).get(
+                        id=active_profile_id,
+                        user=request.user
+                    )
+                    startup = active_business_profile.business_profile
+                except (UserBusinessProfile.DoesNotExist, ValueError, TypeError):
+                    return JsonResponse({'success': False, 'error': 'Invalid business profile. Please select a valid startup profile.'})
+                
+                # Check if user has permission to create transactions
+                if not can_modify_transaction_attributes(request.user, startup):
+                    return JsonResponse(
+                        {
+                            'success': False,
+                            'error': 'You do not have permission to create transactions. Only owners, admins, and editors can create transactions.'
+                        },
+                        status=403
+                    )
+                
+                # Check subscription limits before creating transaction
+                from ..models import Subscription
+                try:
+                    subscription = startup.subscription
+                    can_add, message = subscription.can_add_transaction()
+                    if not can_add:
+                        return JsonResponse({
+                            'success': False, 
+                            'error': message,
+                            'action': 'upgrade_required',
+                            'upgrade_url': '/subscription/'
+                        })
+                except Subscription.DoesNotExist:
+                    return JsonResponse({
+                        'success': False, 
+                        'error': 'No active subscription found. Please subscribe to create transactions.',
+                        'action': 'subscribe_required',
+                        'upgrade_url': '/subscription/'
+                    })
+                
                 # Create transaction with form data
                 transaction = Transaction.objects.create(
                     owner=request.user,
@@ -616,6 +664,12 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     status='ACTIVE'
                 )
                 
+                # Update usage tracking
+                try:
+                    subscription.update_usage('transaction_created')
+                except Exception:
+                    pass
+                
                 return JsonResponse({'success': True, 'message': 'Transaction created successfully!'})
                 
             except Exception as e:
@@ -625,9 +679,45 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             form = TransactionForm(request.POST or None, user=request.user)
             if request.method == 'POST' and form.is_valid():
+                # Check subscription limits before creating transaction
+                from core.utils.profile_utils import get_active_business_profile
+                from core.models import Subscription
+                
+                business_profile = get_active_business_profile(request)
+                if business_profile:
+                    try:
+                        actual_business_profile = business_profile.business_profile
+                        subscription = actual_business_profile.subscription
+                        
+                        # Check transaction limit
+                        can_add, message = subscription.can_add_transaction()
+                        if not can_add:
+                            # Add a clear non-field error and a toast message
+                            from django.forms import ValidationError
+                            form.add_error(None, message)
+                            messages.error(request, f"{message}. Upgrade your plan to create more transactions.")
+                            return render(request, self.template_name, {
+                                'form': form,
+                                'page_title': 'Create Transaction',
+                                'menu_active': 'transactions'
+                            })
+                    except Subscription.DoesNotExist:
+                        messages.error(request, 'No active subscription found. Please subscribe to create transactions.')
+                        return redirect('subscription_management')
+                
                 transaction = form.save(commit=False)
                 transaction.owner = request.user
                 transaction.save()
+                
+                # Update usage tracking
+                if business_profile:
+                    try:
+                        actual_business_profile = business_profile.business_profile
+                        subscription = actual_business_profile.subscription
+                        subscription.update_usage('transaction_created')
+                    except Subscription.DoesNotExist:
+                        pass
+                
                 messages.success(request, 'Transaction created successfully.')
                 return redirect('transaction-list')
             return render(request, self.template_name, {
@@ -637,6 +727,31 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 'transaction_type_choices': Transaction.TRANSACTION_TYPE_CHOICES,
                 'currency_choices': Transaction.CURRENCY_CHOICES,
             })
+        # For API clients (JSON renderer), enforce limits as 403 with details
+        if request.accepts('application/json'):
+            from core.utils.profile_utils import get_active_business_profile
+            from core.models import Subscription
+            business_profile = get_active_business_profile(request)
+            if business_profile:
+                try:
+                    subscription = business_profile.business_profile.subscription
+                    can_add, message = subscription.can_add_transaction()
+                    if not can_add:
+                        from rest_framework.response import Response
+                        from rest_framework import status
+                        return Response({
+                            'error': message,
+                            'action': 'upgrade_required',
+                            'upgrade_url': '/subscription/'
+                        }, status=status.HTTP_403_FORBIDDEN)
+                except Subscription.DoesNotExist:
+                    from rest_framework.response import Response
+                    from rest_framework import status
+                    return Response({
+                        'error': 'No active subscription found. Please subscribe to create transactions.',
+                        'action': 'subscribe_required',
+                        'upgrade_url': '/subscription/'
+                    }, status=status.HTTP_403_FORBIDDEN)
         return super().create(request, *args, **kwargs)
     
     

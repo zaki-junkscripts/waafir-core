@@ -1,0 +1,30 @@
+{
+  "Corporate Documents": {
+    "Certificate of Incorporation": [],
+    "Memorandum and Articles of Association": [],
+    "Board Resolutions": [],
+    "Shareholders' Agreements": [],
+    "Cap Table": []
+  },
+  "Financial Statements": {
+    "Audited Accounts": [],
+    "Management Accounts": [],
+    "Budgets and Forecasts": [],
+    "Tax Filings": []
+  },
+  "Legal Documents": {
+    "Contracts": [],
+    "Litigation": [],
+    "Regulatory Filings": []
+  },
+  "Operational Data": {
+    "Customer Data": [],
+    "Supplier Information": [],
+    "Asset Registers": []
+  },
+  "Business Overview & Presentations": {
+    "Pitch Decks": [],
+    "Business Plans": [],
+    "Investor Presentations": []
+  }
+}

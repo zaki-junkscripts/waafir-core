@@ -1,0 +1,595 @@
+{% load static %}
+<style>
+  .ask-waafir-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 20px;
+    height: 52px;
+    border-radius: 12px;
+    border: none;
+    font-family: var(--font-family-primary, 'Outfit', sans-serif);
+    font-weight: 600;
+    color: #ffffff;
+    background: linear-gradient(135deg, #5f4dff 0%, #21b8ff 100%);
+    box-shadow: 0 12px 24px rgba(49, 133, 255, 0.28);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    cursor: pointer;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .ask-waafir-trigger:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 16px 26px rgba(49, 133, 255, 0.32);
+  }
+
+  .ask-waafir-trigger:focus-visible {
+    outline: 2px solid rgba(97, 130, 255, 0.45);
+    outline-offset: 2px;
+  }
+
+  .ask-waafir-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .ask-waafir-label {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .waafir-ai-shell {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2200;
+  }
+
+  .waafir-ai-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.32);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+  }
+
+  .waafir-ai-overlay.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .waafir-ai-sidebar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    height: 100vh;
+    width: min(560px, 100vw);
+    background: #ffffff;
+    box-shadow: -8px 0 24px rgba(15, 23, 42, 0.15);
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+    pointer-events: auto;
+    z-index: 2500;
+    border-top-left-radius: 24px;
+    border-bottom-left-radius: 24px;
+    border-top-right-radius: 24px;
+    border-bottom-right-radius: 24px;
+    overflow: hidden;
+  }
+
+  .waafir-ai-sidebar.open {
+    transform: translateX(0);
+    }
+
+  .waafir-ai-header {
+    padding: 24px 26px 18px;
+    border-bottom: 1px solid #edf2f7;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 18px;
+  }
+
+  .waafir-ai-handle {
+    position: fixed;
+    top: 50%;
+    right: 0;
+    transform: translate(60%, -50%);
+    border: none;
+    background: #ffffff;
+    color: #0f5132;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.12);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    z-index: 2300;
+  }
+
+  .waafir-ai-handle:hover {
+    transform: translate(55%, -50%);
+    box-shadow: 0 14px 26px rgba(15, 23, 42, 0.16);
+  }
+
+  .waafir-ai-handle.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .waafir-ai-header-brand {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+  }
+
+  .waafir-ai-brand-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: linear-gradient(140deg, #0f5132 0%, #0b3b24 100%);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .waafir-ai-brand-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 4px;
+  }
+
+  .waafir-ai-brand-subtitle {
+    font-size: 13px;
+    color: #6b7a90;
+    margin-bottom: 10px;
+  }
+
+  .waafir-ai-context {
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f5132;
+    background: rgba(15, 81, 50, 0.1);
+    padding: 6px 12px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .waafir-ai-close {
+    border: none;
+    background: #f2f5f7;
+    color: #475569;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .waafir-ai-close:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+  }
+
+  .waafir-chat-body {
+    flex: 1;
+    padding: 22px 26px;
+    background: #fbfcfc;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .waafir-chat-body::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .waafir-chat-body::-webkit-scrollbar-thumb {
+    background: #d4dde5;
+    border-radius: 999px;
+  }
+
+  .waafir-ai-hero {
+    margin: auto;
+    text-align: center;
+    max-width: 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .waafir-ai-hero-icon {
+    width: 72px;
+    height: 72px;
+    margin: 0 auto;
+    border-radius: 18px;
+    background: rgba(15, 81, 50, 0.08);
+    color: #0f5132;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+  }
+
+  .waafir-ai-hero-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .waafir-ai-hero-pill {
+    border-radius: 16px;
+    background: rgba(15, 81, 50, 0.06);
+    padding: 16px;
+    color: #0f3d2d;
+    font-size: 14px;
+    line-height: 1.5;
+    font-weight: 500;
+  }
+
+  .waafir-ai-hero-list {
+    border-radius: 16px;
+    padding: 18px;
+    background: #ffffff;
+    border: 1px solid #edf2f7;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.05);
+  }
+
+  .waafir-ai-hero-list ul {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .waafir-ai-hero-list li {
+    list-style: none;
+    font-size: 13px;
+    color: #475569;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .waafir-ai-hero-list li::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #0f5132;
+    margin-top: 7px;
+    flex-shrink: 0;
+  }
+
+  .waafir-msg {
+    padding: 12px 16px;
+    border-radius: 16px;
+    max-width: 78%;
+    word-break: break-word;
+    font-size: 14px;
+    line-height: 1.6;
+    animation: fadeIn 0.2s ease;
+    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.05);
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .waafir-msg-user {
+    margin-left: auto;
+    background: linear-gradient(135deg, #0f5132 0%, #0c3e24 100%);
+    color: #ffffff;
+    border-bottom-right-radius: 6px;
+  }
+
+  .waafir-msg-bot {
+    margin-right: auto;
+    background: #ffffff;
+    border: 1px solid #e5edf4;
+    border-bottom-left-radius: 6px;
+    color: #1e293b;
+  }
+
+  .waafir-msg-text p {
+    margin: 0.35rem 0;
+  }
+
+  .waafir-msg-text p:first-child {
+    margin-top: 0;
+  }
+
+  .waafir-msg-text p:last-child {
+    margin-bottom: 0;
+  }
+
+  .waafir-msg-text ul,
+  .waafir-msg-text ol {
+    margin: 0.45rem 0;
+    padding-left: 1.25rem;
+  }
+
+  .waafir-msg-text code {
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    background: rgba(15, 81, 50, 0.12);
+    color: #0f3d2d;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    font-size: 0.9em;
+  }
+
+  .waafir-msg-text pre {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.9em;
+  }
+
+  .waafir-md-table-wrapper {
+    margin: 0.75rem 0;
+    overflow-x: auto;
+  }
+
+  .waafir-md-table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    font-size: 0.9em;
+    background: #ffffff;
+  }
+
+  .waafir-msg-bot .waafir-md-table {
+    background: #ffffff;
+  }
+
+  .waafir-msg-user .waafir-md-table {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  .waafir-md-table th {
+    background: rgba(15, 81, 50, 0.1);
+    color: #0f172a;
+    font-weight: 600;
+    padding: 8px 12px;
+    border: 1px solid rgba(15, 81, 50, 0.2);
+  }
+
+  .waafir-md-table td {
+    padding: 8px 12px;
+    border: 1px solid rgba(15, 81, 50, 0.15);
+  }
+
+  .waafir-msg-user .waafir-md-table th,
+  .waafir-msg-user .waafir-md-table td {
+    border-color: rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+  }
+
+  .waafir-msg-user .waafir-md-table th {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .waafir-msg-meta {
+    font-size: 10px;
+    margin-top: 6px;
+    color: #a0aec0;
+  }
+
+  .waafir-result {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(15, 81, 50, 0.06);
+    border: 1px solid rgba(15, 81, 50, 0.12);
+  }
+
+  .waafir-result strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #0f172a;
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .waafir-result div {
+    font-size: 12px;
+    color: #4b5563;
+  }
+
+  .waafir-typing {
+    padding: 10px 16px;
+    background: rgba(15, 81, 50, 0.08);
+    color: #0f3d2d;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .waafir-typing-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #0f5132;
+    animation: typingBlink 1.4s infinite;
+  }
+
+  @keyframes typingBlink {
+    0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-2px); }
+  }
+
+  .waafir-chat-input {
+    padding: 18px 24px;
+    border-top: 1px solid #edf2f7;
+    background: #ffffff;
+  }
+
+  .waafir-chat-form {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .waafir-chat-input-field {
+    flex: 1;
+    border: 1px solid #d6e2eb;
+    border-radius: 999px;
+    padding: 12px 18px;
+    font-size: 14px;
+    background: #ffffff;
+    outline: none;
+    transition: all 0.2s ease;
+    color: #0f172a;
+  }
+
+  .waafir-chat-input-field::placeholder {
+    color: #8a99ad;
+  }
+
+  .waafir-chat-input-field:focus {
+    border-color: #0f5132;
+    box-shadow: 0 0 0 3px rgba(15, 81, 50, 0.15);
+  }
+
+  .waafir-chat-send {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, #0f5132 0%, #0b3b24 100%);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .waafir-chat-send:hover {
+    transform: scale(1.04);
+    box-shadow: 0 8px 18px rgba(15, 81, 50, 0.28);
+  }
+
+  .waafir-chat-send:active {
+    transform: scale(0.96);
+  }
+
+  @media (max-width: 768px) {
+    .waafir-ai-sidebar {
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 100vw;
+      border-radius: 0;
+    }
+    
+    .ask-waafir-trigger {
+      padding: 0 16px;
+      height: 48px;
+      gap: 8px;
+    }
+    
+    .ask-waafir-label {
+      font-size: 14px;
+    }
+  }
+</style>
+
+<div class="waafir-ai-shell" id="waafirAiShell">
+  <aside class="waafir-ai-sidebar" id="waafirAiSidebar" aria-hidden="true">
+    <div class="waafir-ai-header">
+      <div class="waafir-ai-header-brand">
+        <span class="waafir-ai-brand-icon">
+          <i class="bi bi-stars"></i>
+        </span>
+        <div>
+          <div class="waafir-ai-brand-title">Ask Waafir</div>
+          <div class="waafir-ai-brand-subtitle">Waafir AI – Your Secure Workspace Assistant</div>
+          <div class="waafir-ai-context" id="waafirContextLabel">
+            <i class="bi bi-search"></i>
+            You are searching in your dataroom
+          </div>
+        </div>
+      </div>
+      <button class="waafir-ai-close" id="waafirAiClose" aria-label="Close Waafir AI panel">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="waafir-chat-body" id="waafirChatBody">
+        <div class="waafir-ai-hero" id="waafirAiHero">
+          <div class="waafir-ai-hero-icon">
+            <i class="bi bi-bar-chart"></i>
+          </div>
+          <div class="waafir-ai-hero-title">Waafir AI</div>
+          <div class="waafir-ai-hero-pill">
+            Waafir AI helps you work smarter in your dataroom
+          </div>
+          <div class="waafir-ai-hero-list">
+            <ul>
+              <li>Search across your workspace</li>
+              <li>Ask questions about files or data</li>
+              <li>Summarize documents or folders</li>
+              <li>Redact sensitive content</li>
+              <li>Translate text or files</li>
+              <li>Organize folders and materials</li>
+            </ul>
+          </div>
+      </div>
+    </div>
+
+    <div class="waafir-chat-input">
+      <form id="waafirChatForm" class="waafir-chat-form">
+        <input 
+          type="text" 
+          id="waafirChatInput" 
+          class="waafir-chat-input-field" 
+          placeholder="Talk to me..."
+          autocomplete="off"
+          aria-label="Ask Waafir"
+        />
+        <button type="submit" class="waafir-chat-send" id="waafirChatSend" aria-label="Send message">
+          <i class="bi bi-send-fill"></i>
+        </button>
+      </form>
+    </div>
+  </aside>
+</div>
+<button type="button" class="waafir-ai-handle" id="waafirAiHandle" aria-label="Open Waafir AI panel" data-waafir-ai-toggle>
+  <i class="bi bi-stars"></i>
+</button>
+<div class="waafir-ai-overlay" id="waafirAiOverlay"></div>
+
+<script src="{% static 'js/chatbox.js' %}"></script>
+

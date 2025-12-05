@@ -18,37 +18,47 @@
 <!-- Loading Screen -->
 <div id="onboarding-loader" class="d-none">
     {% include 'components/loading-spinner.html' with size='lg' spinner_color='primary' container_classes='text-center py-5' %}
-</div>
+  </div>
 
 <!-- Main Onboarding Content -->
 <div id="onboarding-content">
-<div class="onb-stepper mb-4 d-flex align-items-center px-5">
-  <!-- Step 1 -->
-  <div class="d-flex align-items-center flex-grow-1">
-    <div class="indicator {% if current_step == 1 %}current{% elif current_step > 1 %}completed{% else %}upcoming{% endif %}">
-      {% if current_step > 1 %}<i class="bi bi-check2-all"></i>{% elif current_step == 1 %}<span class="dot"></span>{% else %}1{% endif %}
+  <div class="onb-stepper mb-4 d-flex align-items-center px-5">
+    <!-- Step 1 -->
+    <div class="d-flex align-items-center flex-grow-1">
+      <div class="indicator {% if current_step == 1 %}current{% elif current_step > 1 %}completed{% else %}upcoming{% endif %}">
+        {% if current_step > 1 %}<i class="bi bi-check2-all"></i>{% elif current_step == 1 %}<span class="dot"></span>{% else %}1{% endif %}
+      </div>
+      <div class="ms-2 label text-s font-weight-medium text-primary-850">Company Info</div>
+      <div class="line {% if current_step >= 2 %}active{% endif %}"></div>
     </div>
-    <div class="ms-2 label text-s font-weight-medium text-primary-850">Company Info</div>
-    <div class="line {% if current_step >= 2 %}active{% endif %}"></div>
+
+    <!-- Step 2 -->
+    <div class="d-flex align-items-center flex-grow-1">
+      <div class="indicator {% if current_step == 2 %}current{% elif current_step > 2 %}completed{% else %}upcoming{% endif %}">
+        {% if current_step > 2 %}<i class="bi bi-check2-all"></i>{% elif current_step == 2 %}<span class="dot"></span>{% else %}2{% endif %}
+      </div>
+      <div class="ms-2 label text-s">Platform NDA</div>
+      <div class="line {% if current_step >= 3 %}active{% endif %}"></div>
+    </div>
+
+    <!-- Step 3: Subscription Plan -->
+    <div class="d-flex align-items-center flex-grow-1">
+      <div class="indicator {% if current_step == 3 %}current{% elif current_step > 3 %}completed{% else %}upcoming{% endif %}">
+        {% if current_step > 3 %}<i class="bi bi-check2-all"></i>{% elif current_step == 3 %}<span class="dot"></span>{% else %}3{% endif %}
+      </div>
+      <div class="ms-2 label text-s">Subscription Plan</div>
+      <div class="line {% if current_step >= 4 %}active{% endif %}"></div>
+    </div>
+
+    <!-- Step 4: KYC (optional) -->
+    {% if kyc_required_globally %}
+    <div class="d-flex align-items-center">
+      <div class="indicator {% if current_step == 4 %}current{% elif current_step > 4 %}completed{% else %}upcoming{% endif %}">{% if current_step > 4 %}<i class="bi bi-check2-all"></i>{% elif current_step == 4 %}<span class="dot"></span>{% else %}4{% endif %}</div>
+      <div class="ms-2 label text-s">KYC/AML Info <small class="text-muted">(Optional)</small></div>
+    </div>
+    {% endif %}
   </div>
 
-  <!-- Step 2 -->
-  <div class="d-flex align-items-center flex-grow-1">
-    <div class="indicator {% if current_step == 2 %}current{% elif current_step > 2 %}completed{% else %}upcoming{% endif %}">
-      {% if current_step > 2 %}<i class="bi bi-check2-all"></i>{% elif current_step == 2 %}<span class="dot"></span>{% else %}2{% endif %}
-    </div>
-    <div class="ms-2 label text-s">Platform NDA</div>
-    <div class="line {% if current_step >= 3 %}active{% endif %}"></div>
-  </div>
-  <!-- Step 3 (only show if KYC is required globally) -->
-  {% if kyc_required_globally %}
-  <div class="d-flex align-items-center">
-    <div class="indicator {% if current_step == 3 %}current{% elif current_step > 3 %}completed{% else %}upcoming{% endif %}">{% if current_step > 3 %}<i class="bi bi-check2-all"></i>{% elif current_step == 3 %}<span class="dot"></span>{% else %}3{% endif %}</div>
-    <div class="ms-2 label text-s">KYC/AML Info <small class="text-muted">(Optional)</small></div>
-  </div>
-  {% endif %}
-</div>
-
-{% block onboarding_content %}{% endblock %}
+  {% block onboarding_content %}{% endblock %}
 </div>
 {% endblock %}

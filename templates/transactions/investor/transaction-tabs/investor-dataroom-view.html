@@ -100,7 +100,7 @@
                                 <tbody id="file-table-body">
                                     <!-- Display Files Only (Folders are in the left panel) -->
                                     {% for doc in root_documents %}
-                                    <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" {% if not doc.document.is_folder %}data-preview-url="{% url 'investor-transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;"{% endif %}>
+                                    <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" {% if not doc.document.is_folder %}data-document-id="{{ doc.document.id }}" data-document-name="{{ doc.document.document_name|escape }}" data-transaction-id="{{ transaction.id }}" data-preview-url="{% url 'investor-transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;"{% endif %}>
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
                                                 <div class="icon-bg">
@@ -160,9 +160,32 @@
                                         <td class="text-end pe-4">
                                             {% if not doc.document.is_folder %}
                                                 <div class="btn-group" onclick="event.stopPropagation();">
+                                                    <button type="button"
+                                                            class="btn btn-light d-flex align-items-center justify-content-center document-summary-btn"
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-summarize-document
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name|escape }}"
+                                                            data-transaction-id="{{ transaction.id }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="Summarize document">
+                                                        <i class="bi bi-stars" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-light ms-1 d-flex align-items-center justify-content-center document-translate-btn"
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-translate-document
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name|escape }}"
+                                                            data-transaction-id="{{ transaction.id }}"
+                                                            data-target-language="en"
+                                                            data-bs-toggle="tooltip"
+                                                            title="Translate document">
+                                                        <i class="bi bi-translate" style="font-size: 16px;"></i>
+                                                    </button>
                                                     <a href="{% url 'investor-transaction-document-preview' transaction.id doc.document.id %}" 
                                                        target="_blank"
-                                                       class="btn btn-light d-flex align-items-center justify-content-center"
+                                                       class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
                                                        data-bs-toggle="tooltip"
                                                        title="Open in new page">

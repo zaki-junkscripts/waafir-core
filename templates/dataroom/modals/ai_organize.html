@@ -1,0 +1,144 @@
+<div class="modal fade" id="aiOrganizeModal" tabindex="-1" aria-labelledby="aiOrganizeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="aiOrganizeModalLabel">AI Organise</h5>
+                    <p class="text-muted mb-0 text-xs">Generate a suggested folder hierarchy and completeness score without changing your dataroom.</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="aiOrganizeForm" class="row g-3 align-items-center mb-3" data-stage="{{ ai_stage_value }}">
+                    <input type="hidden" id="aiOrganizeStageValue" value="{{ ai_stage_value }}">
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <label class="form-label text-xs text-uppercase text-secondary-500 mb-1">Company Stage</label>
+                        <div class="form-control ai-stage-display">{{ ai_stage_label }}</div>
+                    </div>
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <label for="aiOrganizeFunding" class="form-label text-xs text-uppercase text-secondary-500 mb-1">Funding Type</label>
+                        <select class="form-select" id="aiOrganizeFunding" name="funding_type" required>
+                            {% for option in ai_funding_options %}
+                                <option value="{{ option.value }}" {% if option.value == ai_default_funding %}selected{% endif %}>
+                                    {{ option.label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-4 d-flex flex-wrap gap-2 justify-content-lg-end align-items-center">
+                        <button type="button" class="btn btn-outline-secondary" id="aiOrganizeExportJson" disabled>Export JSON</button>
+                        <button type="button" class="btn btn-outline-secondary" id="aiOrganizeExportPdf" disabled>Export PDF</button>
+                        <button type="button" class="btn btn-outline-secondary" id="aiOrganizeRefresh">Re-run AI</button>
+                        <button type="submit" class="btn btn-primary flex-grow-1 flex-lg-grow-0" id="aiOrganizeRun">
+                            <span class="spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+                            Run AI Organise
+                        </button>
+                    </div>
+                </form>
+
+                <div id="aiOrganizeAlert" class="alert d-none" role="alert"></div>
+
+                <div id="aiOrganizeResults" class="d-none">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-body">
+                                    <div class="text-xs text-secondary-500 text-uppercase mb-1">Completeness Score</div>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="display-5 mb-0" id="aiOrganizeScore">0%</div>
+                                        <div class="progress flex-grow-1" style="height: 8px;">
+                                            <div class="progress-bar" role="progressbar" id="aiOrganizeScoreBar" style="width: 0%;"></div>
+                                        </div>
+                                    </div>
+                                    <p class="text-muted mt-2 mb-0 text-xs">Higher scores mean more template sections are covered.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-8">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <div>
+                                            <div class="text-xs text-secondary-500 text-uppercase mb-1">Missing Sections</div>
+                                            <h6 class="mb-0" id="aiOrganizeMissingCount">0 outstanding</h6>
+                                        </div>
+                                        <button type="button" id="aiOrganizeToggleMissing" class="btn btn-link btn-sm p-0">Hide list</button>
+                                    </div>
+                                    <ul class="list-unstyled mb-0" id="aiOrganizeMissingList"></ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <div>
+                                            <div class="text-xs text-secondary-500 text-uppercase mb-1">Template Structure</div>
+                                            <h6 class="mb-0">Suggested hierarchy</h6>
+                                        </div>
+                                    </div>
+                                    <div id="aiOrganizeTree" class="ai-organize-tree"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <div>
+                                            <div class="text-xs text-secondary-500 text-uppercase mb-1">Document Placements</div>
+                                            <h6 class="mb-0">Per-file recommendation</h6>
+                                        </div>
+                                    </div>
+                                    <div class="ai-organize-table-wrapper">
+                                        <table class="table table-sm align-middle mb-0" id="aiOrganizeMappingTable">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Document</th>
+                                                    <th scope="col">Suggested Path</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div>
+                                    <div class="text-xs text-secondary-500 text-uppercase mb-1">Document Name Suggestions</div>
+                                    <h6 class="mb-0">Improve ambiguous file titles</h6>
+                                </div>
+                            </div>
+                            <div class="ai-organize-table-wrapper">
+                                <table class="table table-sm align-middle mb-0" id="aiOrganizeRenameTable">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Current Name</th>
+                                            <th scope="col">Suggested Name</th>
+                                            <th scope="col">Reason</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                            <div class="text-muted text-xs mt-2" id="aiOrganizeRenameEmpty">No rename suggestions for this run.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="aiOrganizePlaceholder" class="text-center py-5 text-muted">
+                    <p class="mb-0">Run AI Organise to view recommendations.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+

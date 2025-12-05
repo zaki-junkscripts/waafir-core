@@ -123,6 +123,9 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Initialize file row click handlers
     initializeFileRowHandlers();
+
+    // COMMENTED OUT - Summary feature not yet implemented
+    // attachSummaryTooltips();
 });
 
 // Initialize delete triggers for individual items
@@ -153,6 +156,45 @@ function reinitializeEventHandlers() {
 // Make reinitialize function globally accessible
 window.reinitializeFileListEventHandlers = reinitializeEventHandlers;
 window.initializeFileRowHandlers = initializeFileRowHandlers;
+
+// ===== AI Additions =====
+// COMMENTED OUT - Summary feature not yet implemented
+// function attachSummaryTooltips() {
+//     const nodes = document.querySelectorAll('.file-name[data-doc-id]');
+//     nodes.forEach(function(node) {
+//         node.addEventListener('mouseenter', function handler() {
+//             const id = node.getAttribute('data-doc-id');
+//             if (!id || node.getAttribute('data-summary-loaded')) return;
+//             fetch('/api/documents/' + id + '/summary/', { credentials: 'same-origin' })
+//                 .then(r => r.json())
+//                 .then(json => {
+//                     const summary = json.summary || '';
+//                     if (summary) {
+//                         node.setAttribute('title', summary);
+//                         node.setAttribute('data-bs-toggle', 'tooltip');
+//                         try { new bootstrap.Tooltip(node); } catch(e) {}
+//                     }
+//                     node.setAttribute('data-summary-loaded', '1');
+//                 })
+//                 .catch(function() { node.setAttribute('data-summary-loaded', '1'); });
+//         });
+//     });
+// }
+
+function showTextModal(title, text) {
+    const id = 'waafirTextModal';
+    let el = document.getElementById(id);
+    if (!el) {
+        el = document.createElement('div');
+        el.id = id;
+        el.className = 'modal fade';
+        el.innerHTML = '\n<div class="modal-dialog modal-lg">\n  <div class="modal-content">\n    <div class="modal-header">\n      <h5 class="modal-title"></h5>\n      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>\n    </div>\n    <div class="modal-body"><pre style="white-space: pre-wrap; font-family: inherit;"></pre></div>\n  </div>\n</div>';
+        document.body.appendChild(el);
+    }
+    el.querySelector('.modal-title').innerText = title || '';
+    el.querySelector('.modal-body pre').innerText = text || '';
+    try { new bootstrap.Modal(el).show(); } catch(e) {}
+}
 
 // Individual delete/archive functionality
 function showDeleteConfirmation(itemId) {

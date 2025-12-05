@@ -10,6 +10,8 @@ from .views import (
     investor_dashboard,
     oauth_handlers
 )
+from . import views
+from .views import search_api, ai_artifacts, request_log_views
 from .views.home import (
     root_redirect_view, dashboard_view, business_dashboard_view, 
     actual_dashboard_view, set_active_profile,
@@ -39,8 +41,25 @@ from .views.document_version_request_views import (
     reject_document_version_request,
     upload_new_version_for_request,
 )
-from . import views
-from django.views.decorators.csrf import csrf_protect
+from .views.onboarding_subscription import (
+    onboarding_subscription,
+    onboarding_create_checkout,
+    onboarding_subscription_success,
+    onboarding_skip_subscription
+)
+from .views.subscription import (
+    subscription_management,
+    create_checkout_session,
+    create_portal_session,
+    subscription_success,
+    subscription_canceled,
+    usage_details,
+    plan_comparison,
+    billing_history,
+    fetch_invoices
+)
+from .views.stripe_webhook import stripe_webhook
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.contrib.auth.decorators import login_required
 
 # API Router
@@ -348,12 +367,23 @@ urlpatterns = [
     
     # OAuth error handler
     path('oauth/error/', oauth_handlers.oauth_error_handler, name='oauth_error'),
+
+    # RAG Search proxy
+    path('search/', search_api.search, name='search'),
+    path('search', search_api.search),
+
+    # AI artifacts
+    path('api/documents/<uuid:document_id>/translate/', ai_artifacts.translate_document, name='document_translate'),
     
     # Onboarding URLs
     path('onboarding/company-choice/', onboarding.company_choice_view, name='company_choice'),
     path('onboarding/join-company/', onboarding.join_company_view, name='join_company'),
     path('onboarding/step-1/', onboarding.onboarding_step_one, name='onboarding_step_one'),
     path('onboarding/step-2/', onboarding.onboarding_step_two, name='onboarding_step_two'),
+    path('onboarding/subscription/', onboarding_subscription, name='onboarding_subscription'),
+    path('onboarding/subscription/create-checkout/', onboarding_create_checkout, name='onboarding_create_checkout'),
+    path('onboarding/subscription/success/', onboarding_subscription_success, name='onboarding_subscription_success'),
+    path('onboarding/subscription/skip/', onboarding_skip_subscription, name='onboarding_skip_subscription'),
     path('onboarding/step-3/', onboarding.onboarding_step_three, name='onboarding_step_three'),
     path('onboarding/api/get-presigned-url/', views.get_presigned_url, name='get_presigned_url'),
     
@@ -438,6 +468,8 @@ urlpatterns = [
         path('media/watermarked/<str:filename>', views.serve_pdf, name='serve_pdf'),
         path('bulk-archive/', views.dataroom.bulk_archive, name='bulk_archive'),
         path('bulk-toggle-favorite/', views.dataroom.bulk_toggle_favorite, name='bulk_toggle_favorite'),
+        path('ai/suggest-structure/', views.suggest_dataroom_structure, name='ai_suggest_structure'),
+        path('ai/export/', views.export_structure_report, name='ai_export_structure'),
     ])),
     
     # Transaction URLs (HTML pages)
@@ -525,6 +557,23 @@ urlpatterns = [
     path('api/document-version-requests/<uuid:request_id>/approve/', approve_document_version_request, name='approve_document_version_request'),
     path('api/document-version-requests/<uuid:request_id>/reject/', reject_document_version_request, name='reject_document_version_request'),
     path('api/document-version-requests/<uuid:request_id>/upload/', upload_new_version_for_request, name='upload_version_for_request'),
+    
+    # Subscription URLs
+    path('subscription/', subscription_management, name='subscription_management'),
+    path('subscription/create-checkout/', create_checkout_session, name='create_checkout_session'),
+    path('subscription/create-portal/', create_portal_session, name='create_portal_session'),
+    path('subscription/success/', subscription_success, name='subscription_success'),
+    path('subscription/canceled/', subscription_canceled, name='subscription_canceled'),
+    path('subscription/usage/', usage_details, name='subscription_usage'),
+    path('subscription/plans/', plan_comparison, name='subscription_plans'),
+    path('subscription/billing/', billing_history, name='subscription_billing'),
+    path('subscription/api/invoices/', fetch_invoices, name='fetch_invoices'),
+    # Webhook endpoints (support both with and without trailing slash to avoid redirects on POST)
+    path('api/stripe/webhook/', stripe_webhook, name='stripe_webhook'),
+    path('api/stripe/webhook', stripe_webhook, name='stripe_webhook_no_slash'),
+
+    # Observability & diagnostics
+    path('internal/logs/', request_log_views.RequestLogFeedView.as_view(), name='request-log-feed'),
 
     # Transaction management routes
     path('transactions/', TransactionDashboardView.as_view(), name='transaction-dashboard'),

@@ -314,3 +314,62 @@
 .selected-files-list::-webkit-scrollbar-thumb:hover {
     background: #999;
 } 
+.ai-organize-tree {
+    font-size: 0.9rem;
+    max-height: 360px;
+    overflow-y: auto;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: 12px;
+    padding: 16px;
+    background-color: #fafbfc;
+}
+
+.ai-organize-tree ul {
+    list-style: none;
+    padding-left: 1rem;
+    margin-bottom: 0.35rem;
+}
+
+.ai-organize-tree li {
+    margin-bottom: 0.35rem;
+}
+
+.ai-organize-tree .ai-organize-folder {
+    font-weight: 600;
+    color: var(--text-700);
+}
+
+.ai-organize-tree .ai-organize-file {
+    color: var(--text-500);
+}
+
+.ai-organize-table-wrapper {
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.ai-stage-display {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+    background-color: var(--primary-25);
+    color: var(--text-700);
+}
+
+.ai-progress-bar {
+    border-radius: 50px;
+    transition: width 0.3s ease;
+}
+
+.ai-progress-primary {
+    background-color: var(--primary-850);
+}
+
+.ai-progress-warning {
+    background-color: var(--warning-500);
+}
+
+.ai-progress-danger {
+    background-color: var(--error-500);
+}

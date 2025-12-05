@@ -1,0 +1,162 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/admin/ai_sandbox.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="ai-sandbox-wrapper">
+    {% if messages %}
+    <ul class="messages">
+        {% for message in messages %}
+        <li class="{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    
+    <div class="ai-sandbox-header">
+        <h1 class="ai-sandbox-title">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 1-6.23.693L5 15.3m14.8 0 .38 3.8a1.5 1.5 0 0 1-1.5 1.65h-11a1.5 1.5 0 0 1-1.5-1.65l.38-3.8m11.64 0a18.75 18.75 0 0 0-11.64 0" />
+            </svg>
+            AI Prompt Sandbox
+        </h1>
+        <div class="ai-sandbox-actions">
+            <form method="post" action="{% url 'ai_sandbox_create_defaults' %}" style="display: inline;">
+                {% csrf_token %}
+                <button type="submit" class="ai-btn ai-btn-secondary">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                    Initialize Defaults
+                </button>
+            </form>
+            <a href="{% url 'ai_sandbox_edit' %}" class="ai-btn ai-btn-primary">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                New Prompt
+            </a>
+        </div>
+    </div>
+    
+    {% if features %}
+        {% for feature_name, data in features.items %}
+        <div class="feature-section">
+            <div class="feature-header">
+                <h2 class="feature-title">{{ feature_name }}</h2>
+                {% if data.committed %}
+                <span class="prompt-status status-committed">Active: {{ data.committed.name }}</span>
+                {% else %}
+                <span class="prompt-status status-draft">No Active Prompt</span>
+                {% endif %}
+            </div>
+            
+            <div class="prompt-grid">
+                {% for prompt in data.prompts %}
+                <div class="prompt-card {% if prompt.status == 'committed' %}committed{% endif %}">
+                    <div class="prompt-card-header">
+                        <div>
+                            <h3 class="prompt-name">{{ prompt.name }}</h3>
+                            <span class="prompt-version">v{{ prompt.version }}</span>
+                        </div>
+                        <span class="prompt-status status-{{ prompt.status }}">{{ prompt.get_status_display }}</span>
+                    </div>
+                    
+                    {% if prompt.description %}
+                    <p class="prompt-description">{{ prompt.description }}</p>
+                    {% endif %}
+                    
+                    <div class="prompt-meta">
+                        <span class="prompt-meta-item">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                            </svg>
+                            {{ prompt.updated_at|timesince }} ago
+                        </span>
+                        <span class="prompt-meta-item">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" />
+                            </svg>
+                            {{ prompt.max_tokens }} tokens
+                        </span>
+                        <span class="prompt-meta-item">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.362 5.214A8.252 8.252 0 0 1 12 21 8.25 8.25 0 0 1 6.038 7.047 8.287 8.287 0 0 0 9 9.601a8.983 8.983 0 0 1 3.361-6.867 8.21 8.21 0 0 0 3 2.48Z" />
+                            </svg>
+                            {{ prompt.temperature }}
+                        </span>
+                    </div>
+                    
+                    <div class="prompt-actions">
+                        <a href="{% url 'ai_sandbox_edit' prompt.pk %}" class="ai-btn ai-btn-secondary ai-btn-sm">Edit</a>
+                        <a href="{% url 'ai_sandbox_test_page' prompt.pk %}" class="ai-btn ai-btn-primary ai-btn-sm">Test</a>
+                        {% if prompt.status != 'committed' %}
+                        <button onclick="commitPrompt('{{ prompt.pk }}')" class="ai-btn ai-btn-success ai-btn-sm">Commit</button>
+                        {% endif %}
+                    </div>
+                    
+                    {% if prompt.last_test_at %}
+                    <div class="test-indicator {% if prompt.last_test_success %}test-success{% else %}test-failure{% endif %}">
+                        {% if prompt.last_test_success %}
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                        </svg>
+                        Last test passed
+                        {% else %}
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                        </svg>
+                        Last test failed
+                        {% endif %}
+                        <span style="margin-left: auto;">{{ prompt.last_test_at|timesince }} ago</span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+    <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 1-6.23.693L5 15.3m14.8 0 .38 3.8a1.5 1.5 0 0 1-1.5 1.65h-11a1.5 1.5 0 0 1-1.5-1.65l.38-3.8m11.64 0a18.75 18.75 0 0 0-11.64 0" />
+        </svg>
+        <h3>No AI Prompts Configured</h3>
+        <p>Click "Initialize Defaults" to create the default prompt configurations, or create a new one.</p>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function commitPrompt(promptId) {
+    if (!confirm('Are you sure you want to commit this prompt? It will become the active prompt for this feature.')) {
+        return;
+    }
+    
+    fetch(`/admin/ai-sandbox/commit/${promptId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            window.location.reload();
+        } else {
+            alert('Error: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        alert('Error committing prompt: ' + error);
+    });
+}
+</script>
+{% endblock %}

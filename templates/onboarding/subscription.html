@@ -1,0 +1,177 @@
+{% extends 'onboarding/base_onboarding.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}Choose Your Plan{% endblock %}
+
+{% block onboarding_content %}
+{% csrf_token %}
+
+<div class="page-breadcrumb d-none d-sm-flex align-items-center mb-4">
+    <div class="breadcrumb-title pe-3 fw-semibold" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">Onboarding · Choose Plan</div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm" style="border-radius: 12px;">
+            <div class="card-body p-4">
+                <div class="text-center mb-4">
+                    <h5 class="fw-semibold mb-2" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-s-font-size);">Choose Your Waafir Plan</h5>
+                    <p class="mb-0" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">Select the plan that best fits your needs. You can always upgrade or downgrade later.</p>
+                </div>
+
+                <div class="alert d-flex align-items-center mb-4" style="background: var(--primary-25); border: none; border-radius: 12px;" role="alert">
+                    <i class="bx bx-info-circle me-2 fs-5" style="color: var(--primary-850);"></i>
+                    <div style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-m-font-size);">
+                        <strong>Subscription Required:</strong> Waafir is a paid service. You must choose a plan to continue.
+                    </div>
+                </div>
+
+                <!-- Available Plans -->
+                <h6 class="fw-semibold mb-3" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">Available Plans</h6>
+                <div class="row g-4">
+                    {% for plan in plans %}
+                    <div class="col-md-4">
+                        <div class="card border h-100 hover-shadow" style="border-radius: 12px; transition: all 0.3s; border: 1px solid var(--text-light-975);">
+                            <div class="card-body p-4">
+                                <div class="mb-3">
+                                    <h6 class="fw-bold mb-1" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--text-l-font-size);">{{ plan.get_name_display }} Plan</h6>
+                                    <p class="small mb-0" style="color: var(--text-500); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);">
+                                        {% if plan.name == 'starter' %}Best for: early-stage startups, small teams
+                                        {% elif plan.name == 'professional' %}Best for: growth-stage startups, VC funds, law/consulting firms
+                                        {% else %}Best for: PE/VC firms, investment banks, large corporates
+                                        {% endif %}
+                                    </p>
+                                </div>
+
+                                <h3 class="fw-bold mb-1" style="color: var(--text-950); font-family: var(--font-family-primary); font-size: var(--headline-l-font-size);">
+                                    ${{ plan.monthly_price }}
+                                    <small class="text-muted" style="color: var(--text-500); font-size: var(--text-l-font-size);">/mo</small>
+                                </h3>
+
+                                <hr class="my-3" style="border-color: var(--text-light-975);">
+
+                                <ul class="list-unstyled mb-4">
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ plan.max_users|unlimited }} users included</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ plan.storage_limit_gb }} GB storage / {{ plan.bandwidth_limit_gb }} GB bandwidth</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>{{ plan.max_file_size_mb }} MB max file size</li>
+                                    {% if plan.name == 'starter' %}
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>White-label add-on (+$99/mo)</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>AI add-on (+$19/mo)</li>
+                                    {% elif plan.name == 'professional' %}
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>Priority email support</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>White-label add-on (+$99/mo)</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>AI add-on (+$49/mo)</li>
+                                    {% else %}
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>Unlimited users</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>Custom domain (white-label included)</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>SLA-backed priority support</li>
+                                    <li class="mb-2" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><i class="bx bx-check-circle me-2" style="color: var(--success-500);"></i>API access & integrations</li>
+                                    {% endif %}
+                                </ul>
+
+                                <button class="btn btn-primary w-100 subscribe-btn" data-price-id="{{ plan.stripe_price_id }}">
+                                    Choose {{ plan.get_name_display }}
+                                </button>
+            </div>
+        </div>
+    </div>
+                    {% endfor %}
+</div>
+
+                <!-- Security & Trust Badges -->
+                <div class="row mt-5 text-center">
+                    <div class="col-md-4">
+                        <i class="bx bx-lock-alt mb-2" style="font-size: 48px; color: var(--success-500);"></i>
+                        <p class="small mb-0" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><strong>Secure Payments</strong><br>256-bit SSL encryption</p>
+                    </div>
+                    <div class="col-md-4">
+                        <i class="bx bx-support mb-2" style="font-size: 48px; color: var(--primary-850);"></i>
+                        <p class="small mb-0" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><strong>24/7 Support</strong><br>We're here to help</p>
+                    </div>
+                    <div class="col-md-4">
+                        <i class="bx bx-sync mb-2" style="font-size: 48px; color: var(--primary-500);"></i>
+                        <p class="small mb-0" style="color: var(--text-700); font-family: var(--font-family-primary); font-size: var(--text-s-font-size);"><strong>Cancel Anytime</strong><br>No long-term commitment</p>
+                    </div>
+                </div>
+            </div>
+    </div>
+  </div>
+ </div>
+
+<style>
+.hover-shadow:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.15) !important;
+}
+
+.card {
+    transition: all 0.3s ease;
+}
+
+.btn-primary {
+    background: var(--primary-850);
+    color: var(--white-100);
+    border: none;
+    border-radius: 12px;
+    padding: 12px 24px;
+    font-family: var(--font-family-primary);
+    font-size: var(--text-l-font-size);
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+    background: var(--primary-900);
+}
+</style>
+
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+const stripe = Stripe('{{ stripe_public_key }}');
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.subscribe-btn').forEach(button => {
+        button.addEventListener('click', function() {
+            const priceId = this.dataset.priceId;
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> Processing...';
+            createCheckoutSession(priceId);
+        });
+    });
+});
+
+function createCheckoutSession(priceId) {
+    fetch('/onboarding/subscription/create-checkout/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: `price_id=${priceId}`
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.checkout_url) {
+            window.location.href = data.checkout_url;
+        } else {
+            alert('Error: ' + (data.error || 'Unknown error occurred'));
+            resetButtons();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+        resetButtons();
+    });
+}
+
+function resetButtons(){
+    document.querySelectorAll('.subscribe-btn').forEach(btn => {
+        btn.disabled = false;
+        const planName = btn.textContent.replace(' Processing...', '').trim();
+        btn.innerHTML = planName || 'Choose Plan';
+    });
+}
+ </script>
+{% endblock %}

@@ -32,9 +32,16 @@ SECRET_KEY = env('SECRET_KEY')
 
 DEBUG = env.bool('DEBUG', default=False)
 
+# Environment setting (dev, staging, production)
+ENV = env('ENV', default='production').lower()
+
 # Get ALLOWED_HOSTS from environment variable
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+# Determine if we're in a secure environment (production/staging with HTTPS)
+# In development, allow cookies over HTTP
+IS_SECURE_ENV = ENV in ['production', 'staging'] and not DEBUG
 
 # Security Settings - HSTS and HTTPS Redirect
 # Only enable in production (when DEBUG=False)
@@ -69,7 +76,7 @@ else:
     SECURE_PROXY_SSL_HEADER = None
 
 # CSRF Settings
-CSRF_COOKIE_SECURE = True  # Only send cookie over HTTPS
+CSRF_COOKIE_SECURE = IS_SECURE_ENV  # Only send cookie over HTTPS in production/staging
 CSRF_COOKIE_HTTPONLY = False  # Allow JavaScript to access the cookie
 CSRF_COOKIE_SAMESITE = 'Lax'  # Prevents CSRF in modern browsers
 CSRF_COOKIE_AGE = 6 * 60 * 60  # 6 hours in seconds, matching session age
@@ -78,13 +85,13 @@ CSRF_FAILURE_VIEW = 'django.views.csrf.csrf_failure'
 
 # Session Settings
 SESSION_COOKIE_AGE = 6 * 60 * 60  # 6 hours in seconds
-SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_SECURE = IS_SECURE_ENV  # Only send cookie over HTTPS in production/staging
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
 
 # CORS Settings
-CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS')
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 
 # Allow specific headers for CORS
 CORS_ALLOW_HEADERS = [
@@ -110,6 +117,20 @@ MESSAGE_STORAGE = 'django.contrib.messages.storage.session.SessionStorage'
 
 # Two-Factor Authentication Settings
 TWO_FACTOR_TIMEOUT = 10 * 60  # 10 minutes in seconds
+
+# Request logging / diagnostics
+REQUEST_LOGGING_ENABLED = env.bool("REQUEST_LOGGING_ENABLED", default=False)
+REQUEST_LOGGING_MAX_BODY_CHARS = env.int("REQUEST_LOGGING_MAX_BODY_CHARS", default=2000)
+REQUEST_LOGGING_MAX_RESPONSE_CHARS = env.int("REQUEST_LOGGING_MAX_RESPONSE_CHARS", default=1000)
+REQUEST_LOGGING_EXCLUDE_PREFIXES = env.list(
+    "REQUEST_LOGGING_EXCLUDE_PREFIXES",
+    default=["/static/", "/media/", "/internal/logs/"],
+)
+REQUEST_LOGGING_HEADER_WHITELIST = env.list(
+    "REQUEST_LOGGING_HEADER_WHITELIST",
+    default=["User-Agent", "Referer", "Content-Type", "X-Request-ID"],
+)
+REQUEST_LOG_ACCESS_TOKEN = env("REQUEST_LOG_ACCESS_TOKEN", default=None)
 
 # Rate Limiting Settings
 LOGIN_MAX_ATTEMPTS = 5  # Maximum number of login attempts
@@ -180,6 +201,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "core.middleware.health_check_middleware.HealthCheckMiddleware",  # MUST be FIRST to bypass ALLOWED_HOSTS for health checks
     "django.middleware.security.SecurityMiddleware",
+    "core.middleware.webhook_bypass.WebhookBypassMiddleware",  # Process webhooks early, bypass all other middleware
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "core.middleware.basic_auth_middleware.BasicAuthMiddleware",  # Basic auth for non-production
@@ -190,12 +212,14 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "core.middleware.user_active_middleware.UserActiveMiddleware",  # Check if user is still active after authentication
     "django.contrib.messages.middleware.MessageMiddleware",
+    "core.middleware.request_logging.RequestLoggingMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.oauth_exception_middleware.OAuthExceptionMiddleware",
     "core.middleware.TwoFactorMiddleware",
     "core.middleware.OnboardingMiddleware",
     "core.middleware.AdminRestrictionMiddleware",
     "core.middleware.organization_context.OrganizationMiddleware",
+    "core.middleware.subscription_middleware.SubscriptionMiddleware",
     "auditlog.middleware.AuditlogMiddleware",
 ]
 
@@ -325,14 +349,51 @@ AWS_PARQUET_STORAGE_BUCKET_NAME = env('AWS_PARQUET_STORAGE_BUCKET_NAME')
 # AWS S3 Configuration for temporary storage (watermarked PDFs)
 AWS_TEMP_STORAGE_BUCKET_NAME = env('AWS_TEMP_STORAGE_BUCKET_NAME', default='dev-waafir-temp-bucket')
 
+# RAG/Search and Events integration
+# External RAG Search API endpoint
+RAG_SEARCH_API_URL = env(
+    'RAG_SEARCH_API_URL',
+    default='https://vhzdwmnm4g.execute-api.us-east-1.amazonaws.com/search'
+)
+
+# Optional RAG endpoint for summarization
+RAG_SUMMARY_API_URL = env('RAG_SUMMARY_API_URL', default=None)
+
+# SQS queue for portal events (document/transaction events)
+PORTAL_EVENTS_SQS_URL = env(
+    'PORTAL_EVENTS_SQS_URL',
+    default='https://sqs.us-east-1.amazonaws.com/314146337513/waafir-rag-portal-events-man1'
+)
+
+# Dedicated S3 bucket for RAG source ingestion (files copied here trigger processing)
+RAG_SOURCE_S3_BUCKET = env(
+    'RAG_SOURCE_S3_BUCKET',
+    default='waafir-rag-v2-source-c6dxfibg'
+)
+
+# AI dataroom organisation settings
+AI_TEMPLATE_S3_BUCKET = env('AI_TEMPLATE_S3_BUCKET', default=None)
+AI_TEMPLATE_S3_PREFIX = env('AI_TEMPLATE_S3_PREFIX', default='templates/dataroom')
+AI_STRUCTURE_CACHE_TTL = env.int('AI_STRUCTURE_CACHE_TTL', default=900)
+AI_STRUCTURE_MAX_DOCUMENTS = env.int('AI_STRUCTURE_MAX_DOCUMENTS', default=200)
+
+# Region for SQS operations (defaults to the same region as S3 if not provided)
+AWS_SQS_REGION_NAME = env('AWS_SQS_REGION_NAME', default=AWS_S3_REGION_NAME)
+
 # AWS KMS Configuration for S3 Encryption
 AWS_CMK_KEY_ID = env('AWS_CMK_KEY_ID', default=None)
 # Use KMS encryption only if key ID is provided, otherwise use default S3 encryption
-AWS_S3_SERVER_SIDE_ENCRYPTION = 'aws:kms' if AWS_CMK_KEY_ID else 'AES256'
+AWS_S3_SERVER_SIDE_ENCRYPTION = env(
+    'AWS_S3_SERVER_SIDE_ENCRYPTION',
+    default='aws:kms' if AWS_CMK_KEY_ID else 'AES256'
+)
 AWS_S3_KMS_KEY_ID = AWS_CMK_KEY_ID
 
-# Use encrypted S3 storage
-DEFAULT_FILE_STORAGE = 'core.storage.EncryptedS3Storage'
+# Use encrypted S3 storage when a CMK is available, otherwise default to standard S3 storage
+if AWS_CMK_KEY_ID:
+    DEFAULT_FILE_STORAGE = 'core.storage.EncryptedS3Storage'
+else:
+    DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
@@ -362,7 +423,7 @@ ONLYOFFICE_API_URL = f"{ONLYOFFICE_SERVER_URL}/web-apps/apps/api/documents/api.j
 ONLYOFFICE_PUBLIC_URL = env('ONLYOFFICE_PUBLIC_URL')
 
 # OnlyOffice security configuration
-ONLYOFFICE_ALLOWED_IPS = env.list('ONLYOFFICE_ALLOWED_IPS')
+ONLYOFFICE_ALLOWED_IPS = env.list('ONLYOFFICE_ALLOWED_IPS', default=[])
 
 # Document sharing settings
 DOCUMENT_SHARE_EXPIRY_DAYS = env.int('DOCUMENT_SHARE_EXPIRY_DAYS', default=7)  # Default 7 days for share links
@@ -513,3 +574,13 @@ SOCIAL_AUTH_REQUESTS_TIMEOUT = 30  # 30 seconds timeout for OAuth requests
 # Session settings for OAuth
 SOCIAL_AUTH_IMMUTABLE_USER_FIELDS = ['username', 'email']
 SOCIAL_AUTH_PROTECTED_USER_FIELDS = ['email']
+
+# Stripe Configuration
+STRIPE_PUBLIC_KEY = env('STRIPE_PUBLIC_KEY')
+STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY')
+STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET')
+
+# File Upload Settings
+# Allow large file uploads (up to 5GB)
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5368709120  # 5GB in bytes
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5368709120  # 5GB in bytes

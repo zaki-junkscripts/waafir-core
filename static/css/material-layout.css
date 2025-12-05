@@ -576,8 +576,8 @@ body {
 
 .header-right {
     display: flex;
-    justify-content: end;
-    align-items: flex-end;
+    justify-content: flex-end;
+    align-items: center;
     gap: 12px;
     width: 30%;
 }

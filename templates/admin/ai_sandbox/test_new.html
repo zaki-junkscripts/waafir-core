@@ -1,0 +1,535 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/admin/ai_sandbox.css' %}">
+<script src="{% static 'js/admin/ai_sandbox.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="ai-sandbox-wrapper">
+    <a href="{% url 'ai_sandbox_edit' prompt.pk %}" class="back-link">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+        </svg>
+        Back to Edit Prompt
+    </a>
+    
+    <div class="ai-sandbox-header">
+        <h1 class="ai-sandbox-title">{{ title }}</h1>
+        <div style="display: flex; gap: 0.75rem;">
+            {% if prompt.status != 'committed' %}
+            <button onclick="commitPrompt()" class="ai-btn ai-btn-success">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                </svg>
+                Commit as Active
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="test-layout">
+        <!-- Sidebar -->
+        <div class="test-sidebar">
+            <h3 class="section-title">Test Configuration</h3>
+            
+            <div class="form-group">
+                <label class="form-label">Organization</label>
+                <select id="organization" class="form-select">
+                    <option value="">Select an organization...</option>
+                </select>
+                <p class="form-help">Only organizations with documents are shown</p>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Stage</label>
+                <select id="stage" class="form-select">
+                    {% for choice in stage_choices %}
+                    <option value="{{ choice.value }}">{{ choice.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Funding Type</label>
+                <select id="funding_type" class="form-select">
+                    {% for value, label in funding_choices %}
+                    <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="section-divider"></div>
+            
+            <div class="toggle-row">
+                <span class="toggle-label">Edit prompts live</span>
+                <label class="toggle">
+                    <input type="checkbox" id="edit_prompts_toggle">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            
+            <div id="live_edit_section" style="display: none; margin-top: 1rem;">
+                <div class="prompt-preview">
+                    <div class="prompt-preview-header">
+                        <span class="prompt-preview-title">System Prompt</span>
+                    </div>
+                    <textarea id="custom_system_prompt" class="prompt-textarea">{{ prompt.system_prompt }}</textarea>
+                </div>
+                
+                <div class="prompt-preview" style="margin-top: 0.75rem;">
+                    <div class="prompt-preview-header">
+                        <span class="prompt-preview-title">User Prompt Template</span>
+                    </div>
+                    <textarea id="custom_user_prompt" class="prompt-textarea" style="min-height: 300px;">{{ prompt.user_prompt_template }}</textarea>
+                </div>
+            </div>
+            
+            <div class="section-divider"></div>
+            
+            <button onclick="runTest()" id="run_test_btn" class="ai-btn ai-btn-primary" style="width: 100%;" disabled>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+                </svg>
+                <span id="run_test_text">Run Test</span>
+            </button>
+            
+            <p class="form-help" style="text-align: center; margin-top: 0.5rem;">
+                This will call the AI API with real data
+            </p>
+        </div>
+        
+        <!-- Main Panel - Results formatted like AI Organize -->
+        <div class="test-main-panel">
+            <div id="result_empty" class="result-empty">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 1-6.23.693L5 15.3m14.8 0 .38 3.8a1.5 1.5 0 0 1-1.5 1.65h-11a1.5 1.5 0 0 1-1.5-1.65l.38-3.8m11.64 0a18.75 18.75 0 0 0-11.64 0" />
+                </svg>
+                <h3>No Results Yet</h3>
+                <p>Select an organization and click "Run Test" to see the AI response</p>
+            </div>
+            
+            <div id="result_loading" style="display: none;" class="result-empty">
+                <div class="loading-spinner"></div>
+                <h3 style="margin-top: 1rem;">Running Test...</h3>
+                <p>This may take up to 60 seconds</p>
+            </div>
+            
+            <div id="result_data" style="display: none;">
+                <div id="result_error" class="error-box" style="display: none;"></div>
+                <div id="result_warning" class="success-box" style="display: none;"></div>
+                
+                <!-- Score and Missing Sections - Like AI Organize -->
+                <div class="result-cards-grid">
+                    <div class="result-card">
+                        <div class="card-body">
+                            <div class="result-card-label">Completeness Score</div>
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="result-card-value" id="aiOrganizeScore">0%</div>
+                                <div class="progress flex-grow-1">
+                                    <div class="progress-bar" role="progressbar" id="aiOrganizeScoreBar" style="width: 0%;"></div>
+                                </div>
+                            </div>
+                            <p class="text-muted mt-2 mb-0" style="font-size: 0.75rem;">Higher scores mean more template sections are covered.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="result-card">
+                        <div class="card-body">
+                            <div class="result-card-label">Missing Sections</div>
+                            <h6 class="mb-0" id="aiOrganizeMissingCount">0 outstanding</h6>
+                            <ul class="list-unstyled mb-0 mt-2" id="aiOrganizeMissingList" style="max-height: 150px; overflow-y: auto;"></ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Structure and Mappings - Like AI Organize -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="result-card">
+                            <div class="card-body">
+                                <div class="result-card-label">Template Structure</div>
+                                <h6 class="mb-0">Suggested hierarchy</h6>
+                                <div id="aiOrganizeTree" class="ai-organize-tree"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="result-card">
+                            <div class="card-body">
+                                <div class="result-card-label">Document Placements</div>
+                                <h6 class="mb-0">Per-file recommendation</h6>
+                                <div class="ai-organize-table-wrapper">
+                                    <table class="table table-sm align-middle mb-0" id="aiOrganizeMappingTable">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Document</th>
+                                                <th scope="col">Suggested Path</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Rename Suggestions - Like AI Organize -->
+                <div class="result-card">
+                    <div class="card-body">
+                        <div class="result-card-label">Document Name Suggestions</div>
+                        <h6 class="mb-0">Improve ambiguous file titles</h6>
+                        <div class="ai-organize-table-wrapper">
+                            <table class="table table-sm align-middle mb-0" id="aiOrganizeRenameTable">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Current Name</th>
+                                        <th scope="col">Suggested Name</th>
+                                        <th scope="col">Reason</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div class="text-muted" style="font-size: 0.75rem; margin-top: 0.5rem;" id="aiOrganizeRenameEmpty">No rename suggestions for this run.</div>
+                    </div>
+                </div>
+                
+                <!-- Raw JSON Tab -->
+                <div class="result-card" style="margin-top: 1rem;">
+                    <div class="card-body">
+                        <div class="result-card-label">Raw JSON Response</div>
+                        <div class="ai-organize-table-wrapper">
+                            <pre id="result_json" class="result-json"></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const organizations = {{ organizations|safe }};
+const promptId = '{{ prompt.pk }}';
+const csrfToken = '{{ csrf_token }}';
+
+// Populate organizations dropdown
+const orgSelect = document.getElementById('organization');
+organizations.forEach(org => {
+    const option = document.createElement('option');
+    option.value = org.id;
+    option.textContent = `${org.name} (${org.doc_count} docs, ${org.stage})`;
+    orgSelect.appendChild(option);
+});
+
+// Enable run button when org is selected
+orgSelect.addEventListener('change', function() {
+    document.getElementById('run_test_btn').disabled = !this.value;
+    
+    const selectedOrg = organizations.find(o => o.id === this.value);
+    if (selectedOrg) {
+        document.getElementById('stage').value = selectedOrg.stage || 'seed';
+    }
+});
+
+// Toggle live edit section
+document.getElementById('edit_prompts_toggle').addEventListener('change', function() {
+    document.getElementById('live_edit_section').style.display = this.checked ? 'block' : 'none';
+});
+
+// AI Organize rendering functions (from ai-organize.js)
+function renderScore(score) {
+    const normalized = Math.max(0, Math.min(score || 0, 100));
+    document.getElementById('aiOrganizeScore').textContent = `${normalized}%`;
+    const scoreBar = document.getElementById('aiOrganizeScoreBar');
+    if (scoreBar) {
+        scoreBar.style.width = `${normalized}%`;
+        scoreBar.classList.remove('bg-danger', 'bg-warning', 'bg-success');
+        if (normalized < 60) {
+            scoreBar.classList.add('bg-danger');
+        } else if (normalized < 85) {
+            scoreBar.classList.add('bg-warning');
+        } else {
+            scoreBar.classList.add('bg-success');
+        }
+    }
+}
+
+function renderMissingSections(sections) {
+    const missingList = document.getElementById('aiOrganizeMissingList');
+    const missingCount = document.getElementById('aiOrganizeMissingCount');
+    
+    missingList.innerHTML = '';
+    if (!sections || sections.length === 0) {
+        missingCount.textContent = 'All sections covered';
+        const li = document.createElement('li');
+        li.textContent = 'You have coverage for every template leaf.';
+        li.classList.add('text-success');
+        missingList.appendChild(li);
+        return;
+    }
+    
+    missingCount.textContent = `${sections.length} outstanding`;
+    sections.forEach((section) => {
+        const li = document.createElement('li');
+        li.textContent = section;
+        missingList.appendChild(li);
+    });
+}
+
+function buildTreeBranch(node) {
+    const ul = document.createElement('ul');
+    Object.entries(node).forEach(([key, value]) => {
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.classList.add('ai-organize-folder');
+        label.textContent = key;
+        li.appendChild(label);
+        
+        if (Array.isArray(value)) {
+            if (value.length) {
+                const filesUl = document.createElement('ul');
+                value.forEach((fileName) => {
+                    const fileLi = document.createElement('li');
+                    const fileLabel = document.createElement('span');
+                    fileLabel.classList.add('ai-organize-file');
+                    fileLabel.textContent = fileName;
+                    fileLi.appendChild(fileLabel);
+                    filesUl.appendChild(fileLi);
+                });
+                li.appendChild(filesUl);
+            }
+        } else if (typeof value === 'object' && value !== null) {
+            li.appendChild(buildTreeBranch(value));
+        }
+        
+        ul.appendChild(li);
+    });
+    return ul;
+}
+
+function renderTree(structure) {
+    const treeContainer = document.getElementById('aiOrganizeTree');
+    treeContainer.innerHTML = '';
+    if (!structure || typeof structure !== 'object') {
+        treeContainer.textContent = 'No template available.';
+        return;
+    }
+    treeContainer.appendChild(buildTreeBranch(structure));
+}
+
+function renderMappings(mappings) {
+    const mappingTable = document.querySelector('#aiOrganizeMappingTable tbody');
+    mappingTable.innerHTML = '';
+    if (!mappings || mappings.length === 0) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 2;
+        cell.textContent = 'No mapping data available.';
+        row.appendChild(cell);
+        mappingTable.appendChild(row);
+        return;
+    }
+    
+    mappings.forEach((mapping) => {
+        const row = document.createElement('tr');
+        const nameCell = document.createElement('td');
+        nameCell.textContent = mapping.document_name || 'Untitled';
+        const pathCell = document.createElement('td');
+        pathCell.textContent = mapping.suggested_path || '—';
+        row.appendChild(nameCell);
+        row.appendChild(pathCell);
+        mappingTable.appendChild(row);
+    });
+}
+
+function renderRenameSuggestions(suggestions) {
+    const renameTable = document.querySelector('#aiOrganizeRenameTable tbody');
+    const renameEmpty = document.getElementById('aiOrganizeRenameEmpty');
+    
+    renameTable.innerHTML = '';
+    if (!suggestions || suggestions.length === 0) {
+        renameEmpty.style.display = 'block';
+        return;
+    }
+    
+    renameEmpty.style.display = 'none';
+    suggestions.forEach((suggestion) => {
+        const row = document.createElement('tr');
+        const currentCell = document.createElement('td');
+        currentCell.textContent = suggestion.current_name || suggestion.document_name || 'Untitled';
+        const suggestedCell = document.createElement('td');
+        suggestedCell.textContent = suggestion.suggested_name || '—';
+        const reasonCell = document.createElement('td');
+        reasonCell.textContent = suggestion.reason || 'Improves clarity';
+        row.appendChild(currentCell);
+        row.appendChild(suggestedCell);
+        row.appendChild(reasonCell);
+        renameTable.appendChild(row);
+    });
+}
+
+function runTest() {
+    const orgId = document.getElementById('organization').value;
+    if (!orgId) {
+        alert('Please select an organization');
+        return;
+    }
+    
+    const stage = document.getElementById('stage').value;
+    const fundingType = document.getElementById('funding_type').value;
+    const editMode = document.getElementById('edit_prompts_toggle').checked;
+    
+    // Show loading
+    document.getElementById('result_empty').style.display = 'none';
+    document.getElementById('result_data').style.display = 'none';
+    document.getElementById('result_loading').style.display = 'flex';
+    
+    const btn = document.getElementById('run_test_btn');
+    btn.disabled = true;
+    document.getElementById('run_test_text').textContent = 'Running...';
+    
+    const body = {
+        organization_id: orgId,
+        stage: stage,
+        funding_type: fundingType,
+    };
+    
+    if (editMode) {
+        body.custom_system_prompt = document.getElementById('custom_system_prompt').value;
+        body.custom_user_prompt = document.getElementById('custom_user_prompt').value;
+    }
+    
+    fetch(`/admin/ai-sandbox/test/${promptId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify(body)
+    })
+    .then(response => response.json())
+    .then(data => {
+        displayResults(data);
+    })
+    .catch(error => {
+        document.getElementById('result_loading').style.display = 'none';
+        document.getElementById('result_data').style.display = 'block';
+        document.getElementById('result_error').style.display = 'block';
+        document.getElementById('result_error').textContent = 'Error: ' + error;
+    })
+    .finally(() => {
+        btn.disabled = false;
+        document.getElementById('run_test_text').textContent = 'Run Test';
+    });
+}
+
+function displayResults(data) {
+    document.getElementById('result_loading').style.display = 'none';
+    document.getElementById('result_data').style.display = 'block';
+    
+    // Error/warning
+    const errorBox = document.getElementById('result_error');
+    const warningBox = document.getElementById('result_warning');
+    
+    if (data.error) {
+        errorBox.style.display = 'block';
+        errorBox.textContent = data.error;
+    } else {
+        errorBox.style.display = 'none';
+    }
+    
+    if (data.warning) {
+        warningBox.style.display = 'block';
+        warningBox.textContent = data.warning;
+    } else {
+        warningBox.style.display = 'none';
+    }
+    
+    // Response
+    const response = data.response || {};
+    
+    // Format like AI Organize
+    renderScore(response.completeness_score || 0);
+    renderMissingSections(response.missing_sections || []);
+    renderTree(response.suggested_structure || {});
+    renderMappings(response.document_mappings || []);
+    renderRenameSuggestions(response.rename_suggestions || []);
+    
+    // Raw JSON with syntax highlighting
+    const jsonElement = document.getElementById('result_json');
+    if (jsonElement) {
+        jsonElement.innerHTML = syntaxHighlightJSON(JSON.stringify(response, null, 2));
+    }
+}
+
+function syntaxHighlightJSON(jsonString) {
+    try {
+        const obj = typeof jsonString === 'string' ? JSON.parse(jsonString) : jsonString;
+        const json = JSON.stringify(obj, null, 2);
+        
+        return json
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                let cls = 'json-number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'json-key';
+                    } else {
+                        cls = 'json-string';
+                    }
+                } else if (/true|false/.test(match)) {
+                    cls = 'json-boolean';
+                } else if (/null/.test(match)) {
+                    cls = 'json-null';
+                }
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+    } catch (e) {
+        return escapeHtml(String(jsonString));
+    }
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function commitPrompt() {
+    if (!confirm('Are you sure you want to commit this prompt? It will become the active prompt for this feature.')) {
+        return;
+    }
+    
+    fetch(`/admin/ai-sandbox/commit/${promptId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            window.location.href = '{% url "ai_sandbox_home" %}';
+        } else {
+            alert('Error: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        alert('Error committing prompt: ' + error);
+    });
+}
+</script>
+{% endblock %}
+

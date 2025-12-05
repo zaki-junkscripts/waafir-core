@@ -105,4 +105,78 @@ class Dataroom(BaseModel):
     def max_file_size_mb(self):
         """Return max file size in MB with 2 decimal places"""
         mb_value = self.max_file_size / (1024 * 1024)
-        return round(mb_value, 2) 
+        return round(mb_value, 2)
+    
+    def get_subscription_limits(self):
+        """Get limits from subscription if available, otherwise use dataroom defaults"""
+        try:
+            subscription = self.business_profile.subscription
+            if subscription.is_active or subscription.is_trial_active:
+                return {
+                    'storage_limit': subscription.storage_limit_bytes,
+                    'max_file_size': subscription.max_file_size_bytes,
+                }
+        except:
+            pass
+        
+        return {
+            'storage_limit': self.storage_limit,
+            'max_file_size': self.max_file_size,
+        }
+    
+    def check_upload_allowed(self, file_size):
+        """Check if file upload is allowed based on subscription or dataroom limits"""
+        try:
+            subscription = self.business_profile.subscription
+            if subscription.is_active or subscription.is_trial_active:
+                # Use subscription limits
+                can_upload, message = subscription.can_upload_file(file_size)
+                if not can_upload:
+                    return False, message
+                
+                can_add_storage, message = subscription.can_add_storage(file_size)
+                if not can_add_storage:
+                    return False, message
+                
+                return True, "Upload allowed"
+        except:
+            pass
+        
+        # Fallback to dataroom limits
+        if file_size > self.max_file_size:
+            return False, f"File size exceeds limit of {self.max_file_size_formatted}"
+        
+        if self.used_storage + file_size > self.storage_limit:
+            return False, f"Upload would exceed storage limit of {self.storage_limit_formatted}"
+        
+        return True, "Upload allowed"
+    
+    def get_effective_storage_limit(self):
+        """Get the effective storage limit (subscription or dataroom)"""
+        limits = self.get_subscription_limits()
+        return limits['storage_limit']
+    
+    def get_effective_max_file_size(self):
+        """Get the effective max file size (subscription or dataroom)"""
+        limits = self.get_subscription_limits()
+        return limits['max_file_size']
+    
+    @property
+    def effective_storage_percentage(self):
+        """Calculate percentage of effective storage used"""
+        effective_limit = self.get_effective_storage_limit()
+        if effective_limit <= 0:
+            return 100
+        return min(100, (self.used_storage / effective_limit) * 100)
+    
+    @property
+    def effective_storage_limit_formatted(self):
+        """Return human-readable effective storage limit"""
+        effective_limit = self.get_effective_storage_limit()
+        return filesizeformat(effective_limit)
+    
+    @property
+    def effective_max_file_size_formatted(self):
+        """Return human-readable effective max file size"""
+        effective_max = self.get_effective_max_file_size()
+        return filesizeformat(effective_max) 

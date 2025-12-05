@@ -1,6 +1,7 @@
 from .auth import *
 from .home import *
 from .onboarding import *
+from .onboarding_subscription import *
 from .twofactor import *
 from .password_reset import *
 from .transaction_views import *
@@ -10,4 +11,7 @@ from .investor_dashboard import *
 from .dataroom import *
 from .error_views import *
 from .dataroom_admin_views import *
+from .subscription import *
+from .ai_organize import *
+from .ai_sandbox import *
 from .health import health_check

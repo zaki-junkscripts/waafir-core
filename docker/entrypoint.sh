@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# Display environment mode (for debugging)
+echo "Environment mode: ${ENV:-not set}"
+
 # Wait for database with better diagnostics
 echo "🔍 Database connection check starting..."
 echo "DB_HOST: ${DB_HOST}"
@@ -52,5 +55,5 @@ python manage.py migrate
 # Collect static files
 python manage.py collectstatic --noinput
 
-# Start Gunicorn with better error logging
-exec gunicorn --bind 0.0.0.0:8000 --workers 3 --timeout 60 --log-level info --access-logfile - --error-logfile - --capture-output --enable-stdio-inheritance waafir.wsgi:application
+# Start Gunicorn with increased timeout for large file uploads and better error logging
+exec gunicorn --bind 0.0.0.0:8000 --workers 3 --timeout 600 --graceful-timeout 600 --log-level info --access-logfile - --error-logfile - --capture-output --enable-stdio-inheritance waafir.wsgi:application

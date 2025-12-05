@@ -209,11 +209,17 @@ def onboarding_step_one(request):
             )
 
             # Create UserBusinessProfile for owner
-            UserBusinessProfile.objects.create(
+            user_business_profile_link = UserBusinessProfile.objects.create(
                 user=request.user,
                 business_profile=business_profile,
                 role=UserBusinessProfile.UserRole.OWNER
             )
+
+            # Set this as the active business profile for subsequent steps (e.g., subscription)
+            try:
+                request.session['active_business_profile_id'] = str(user_business_profile_link.id)
+            except Exception:
+                pass
 
             # Create dataroom only for startups (investors don't need datarooms)
             if business_profile.is_startup():
@@ -221,6 +227,40 @@ def onboarding_step_one(request):
                     name=f"{company_name}'s Dataroom",
                     business_profile=business_profile
                 )
+            
+            # If this is an investor, create a special investor subscription
+            if user_type == BusinessProfile.UserProfileType.INVESTOR.value:
+                from core.models import SubscriptionPlan, Subscription, UNLIMITED
+                from django.utils import timezone
+                from datetime import timedelta
+                
+                # Create a special investor plan (not stored in SubscriptionPlan table)
+                # This is a virtual plan for investors only
+                investor_plan_data = {
+                    'name': 'investor',
+                    'stripe_price_id': 'investor_access',
+                    'storage_limit_gb': 1,
+                    'bandwidth_limit_gb': 5,
+                    'max_file_size_mb': 10,
+                    'max_users': UNLIMITED,
+                    'max_transactions': UNLIMITED,
+                    'monthly_price': 0,
+                    'annual_price': 0,
+                    'is_active': True
+                }
+                
+                # Create investor subscription directly without using SubscriptionPlan
+                Subscription.objects.create(
+                    business_profile=business_profile,
+                    stripe_customer_id=f'investor_customer_{business_profile.id}',
+                    stripe_subscription_id=f'investor_subscription_{business_profile.id}',
+                    stripe_price_id='investor_access',
+                    plan=None,  # No plan reference for investors
+                    status='active',
+                    current_period_start=timezone.now(),
+                    current_period_end=timezone.now() + timedelta(days=3650)  # 10 years (essentially unlimited)
+                )
+                logger.info(f"Assigned investor access to profile: {company_name}")
             
             # If this is a startup, create lender and store API key (non-blocking)
             if business_profile.is_startup() and getattr(settings, 'WAAFIR_MASTER_API_KEY', ''):
@@ -321,16 +361,28 @@ def onboarding_step_two(request):
         if request.session.get('pending_company_join'):
             request.session['pending_company_join'] = False  # Clear the pending flag
             return redirect('join_company')
-        
-        # Check if KYC is required for the user's business profile
+
+        # Decide path by profile type
         user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        if user_business_profile and user_business_profile.business_profile.requires_kyc:
-            # For business profiles that require KYC, continue to KYC/AML
-            return redirect('onboarding_step_three')
-        else:
-            # If KYC is not required for this business profile, complete onboarding and go to dashboard
+        if user_business_profile and user_business_profile.business_profile:
+            business_profile = user_business_profile.business_profile
+            is_owner = business_profile.owner_id == request.user.id
+
+            if business_profile.is_investor():
+                # Investors skip subscription; go to KYC if required or complete onboarding otherwise
+                if business_profile.requires_kyc:
+                    return redirect('onboarding_step_three')
+                request.user.update_onboarding_status()
+                return redirect('dashboard')
+            if is_owner:
+                # Startups must choose a plan before KYC
+                return redirect('onboarding_subscription')
+            # Non-owners shouldn't manage billing; complete onboarding
             request.user.update_onboarding_status()
             return redirect('dashboard')
+
+        # Fallback
+        return redirect('onboarding_subscription')
     
     if request.method == 'POST':
         accept_nda = request.POST.get('accept_nda') == 'true'
@@ -344,17 +396,27 @@ def onboarding_step_two(request):
             if request.session.get('pending_company_join'):
                 request.session['pending_company_join'] = False  # Clear the pending flag
                 return redirect('join_company')
-            
-            # Check if KYC is required for THIS specific user
-            # Check if KYC is required for the user's business profile
+
+            # Route based on profile type after accepting NDA
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            if user_business_profile and user_business_profile.business_profile.requires_kyc:
-                # For users who require KYC, continue to KYC/AML
-                return redirect('onboarding_step_three')
-            else:
-                # If KYC is not required for this user, complete onboarding and go to dashboard
+            if user_business_profile and user_business_profile.business_profile:
+                business_profile = user_business_profile.business_profile
+                is_owner = business_profile.owner_id == request.user.id
+
+                if business_profile.is_investor():
+                    # Investors: go to KYC if required, else finish
+                    if business_profile.requires_kyc:
+                        return redirect('onboarding_step_three')
+                    request.user.update_onboarding_status()
+                    return redirect('dashboard')
+                if is_owner:
+                    # Startups: proceed to mandatory subscription step
+                    return redirect('onboarding_subscription')
                 request.user.update_onboarding_status()
                 return redirect('dashboard')
+
+            # Fallback to subscription if profile not resolved yet
+            return redirect('onboarding_subscription')
         else:
             logger.warning(f"User {request.user.email} did not accept Terms of Use")
             messages.error(request, 'You must accept the Terms of Use to continue.')
@@ -391,7 +453,7 @@ def onboarding_step_three(request):
     context = {
         'form_data': {},
         'errors': {},
-        'current_step': 3,
+        'current_step': 4,
         'kyc_required_globally': kyc_required_globally
     }
 
@@ -701,7 +763,7 @@ def onboarding_step_three(request):
                 }, status=500)
             messages.error(request, f'An error occurred while saving your information: {str(e)}')
     
-    context['current_step'] = 3
+    context['current_step'] = 4
     return render(request, 'onboarding/step_three.html', context)
 
 def company_choice_view(request):
@@ -851,11 +913,15 @@ def join_company_view(request):
 
             try:
                 # Create UserBusinessProfile
-                UserBusinessProfile.objects.create(
+                ubp = UserBusinessProfile.objects.create(
                     user=request.user,
                     business_profile=business_profile,
                     role=UserBusinessProfile.UserRole.VIEWER
                 )
+                try:
+                    request.session['active_business_profile_id'] = str(ubp.id)
+                except Exception:
+                    pass
             except Exception as e:
                 logger.warning(f"Failed to create UserBusinessProfile: {str(e)}")
                 # If it fails due to duplicate, just proceed
@@ -958,11 +1024,15 @@ def join_company_with_nda(request):
             
             try:
                 # Create UserBusinessProfile
-                UserBusinessProfile.objects.create(
+                ubp = UserBusinessProfile.objects.create(
                     user=request.user,
                     business_profile=business_profile,
                     role=UserBusinessProfile.UserRole.VIEWER
                 )
+                try:
+                    request.session['active_business_profile_id'] = str(ubp.id)
+                except Exception:
+                    pass
             except Exception as e:
                 logger.warning(f"Failed to create UserBusinessProfile: {str(e)}")
                 # If it fails due to duplicate, just proceed

@@ -1,0 +1,21 @@
+{
+  "Financial Statements": {
+    "Audited Accounts": [],
+    "Debt Covenants": [],
+    "Cash Flow Forecasts": []
+  },
+  "Legal": {
+    "Facility Agreements": [],
+    "Security Documents": [],
+    "Compliance Certificates": []
+  },
+  "Operational": {
+    "KPIs & Metrics": [],
+    "Risk Registers": []
+  },
+  "Governance": {
+    "Board Minutes": [],
+    "Policies": []
+  }
+}
+

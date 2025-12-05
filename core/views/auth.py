@@ -318,6 +318,14 @@ def register_view(request):
                                 business_profile=business_profile,
                                 role=role  # Use the role from session instead of hardcoding
                             )
+                            
+                            # Update subscription usage tracking
+                            try:
+                                from core.models import Subscription
+                                subscription = business_profile.subscription
+                                subscription.update_usage('user_added')
+                            except Subscription.DoesNotExist:
+                                pass  # No subscription, skip tracking
                     else:
                         # Check for company invitation
                         invitation = CompanyInvitation.objects.filter(
@@ -480,6 +488,14 @@ class SignupView(APIView):
                             business_profile=invitation.business_profile,
                             role=role
                         )
+                        
+                        # Update subscription usage tracking
+                        try:
+                            from core.models import Subscription
+                            subscription = invitation.business_profile.subscription
+                            subscription.update_usage('user_added')
+                        except Subscription.DoesNotExist:
+                            pass  # No subscription, skip tracking
                         
                         # Mark invitation as accepted
                         invitation.is_accepted = True

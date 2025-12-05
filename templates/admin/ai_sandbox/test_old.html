@@ -1,0 +1,823 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+    :root {
+        --sandbox-primary: #6366f1;
+        --sandbox-primary-dark: #4f46e5;
+        --sandbox-success: #10b981;
+        --sandbox-warning: #f59e0b;
+        --sandbox-danger: #ef4444;
+        --sandbox-info: #3b82f6;
+        --sandbox-bg: #0f172a;
+        --sandbox-surface: #1e293b;
+        --sandbox-surface-hover: #334155;
+        --sandbox-text: #f1f5f9;
+        --sandbox-text-muted: #94a3b8;
+        --sandbox-border: #334155;
+        --sandbox-input-bg: #0f172a;
+    }
+    
+    .sandbox-container {
+        background: var(--sandbox-bg);
+        min-height: 100vh;
+        padding: 2rem;
+        color: var(--sandbox-text);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    
+    .sandbox-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--sandbox-border);
+    }
+    
+    .sandbox-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--sandbox-text);
+    }
+    
+    .back-link {
+        color: var(--sandbox-text-muted);
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .back-link:hover {
+        color: var(--sandbox-text);
+    }
+    
+    .test-layout {
+        display: grid;
+        grid-template-columns: 350px 1fr;
+        gap: 1.5rem;
+        height: calc(100vh - 200px);
+    }
+    
+    .sidebar {
+        background: var(--sandbox-surface);
+        border-radius: 0.75rem;
+        padding: 1.25rem;
+        border: 1px solid var(--sandbox-border);
+        overflow-y: auto;
+    }
+    
+    .main-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        overflow: hidden;
+    }
+    
+    .section-title {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--sandbox-text);
+        margin-bottom: 0.75rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .form-group {
+        margin-bottom: 1rem;
+    }
+    
+    .form-label {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--sandbox-text-muted);
+        margin-bottom: 0.375rem;
+    }
+    
+    .form-select,
+    .form-input {
+        width: 100%;
+        padding: 0.625rem 0.875rem;
+        background: var(--sandbox-input-bg);
+        border: 1px solid var(--sandbox-border);
+        border-radius: 0.375rem;
+        color: var(--sandbox-text);
+        font-size: 0.875rem;
+    }
+    
+    .form-select:focus,
+    .form-input:focus {
+        outline: none;
+        border-color: var(--sandbox-primary);
+    }
+    
+    .prompt-preview {
+        background: var(--sandbox-input-bg);
+        border-radius: 0.375rem;
+        border: 1px solid var(--sandbox-border);
+        overflow: hidden;
+    }
+    
+    .prompt-preview-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.625rem 0.875rem;
+        background: var(--sandbox-surface-hover);
+        border-bottom: 1px solid var(--sandbox-border);
+    }
+    
+    .prompt-preview-title {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--sandbox-text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+    
+    .prompt-preview-content {
+        padding: 0.875rem;
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+        font-size: 0.75rem;
+        line-height: 1.5;
+        max-height: 150px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    
+    .prompt-textarea {
+        width: 100%;
+        min-height: 150px;
+        padding: 0.875rem;
+        background: transparent;
+        border: none;
+        color: var(--sandbox-text);
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+        font-size: 0.75rem;
+        line-height: 1.5;
+        resize: vertical;
+    }
+    
+    .prompt-textarea:focus {
+        outline: none;
+    }
+    
+    .btn {
+        padding: 0.75rem 1.5rem;
+        border-radius: 0.5rem;
+        font-weight: 500;
+        font-size: 0.875rem;
+        cursor: pointer;
+        transition: all 0.2s;
+        border: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        text-decoration: none;
+    }
+    
+    .btn-primary {
+        background: var(--sandbox-primary);
+        color: white;
+    }
+    
+    .btn-primary:hover {
+        background: var(--sandbox-primary-dark);
+    }
+    
+    .btn-primary:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+    
+    .btn-success {
+        background: var(--sandbox-success);
+        color: white;
+    }
+    
+    .btn-secondary {
+        background: var(--sandbox-surface);
+        color: var(--sandbox-text);
+        border: 1px solid var(--sandbox-border);
+    }
+    
+    .btn-block {
+        width: 100%;
+    }
+    
+    .result-panel {
+        flex: 1;
+        background: var(--sandbox-surface);
+        border-radius: 0.75rem;
+        border: 1px solid var(--sandbox-border);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    
+    .result-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.875rem 1.25rem;
+        background: var(--sandbox-surface-hover);
+        border-bottom: 1px solid var(--sandbox-border);
+    }
+    
+    .result-title {
+        font-size: 0.875rem;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .result-meta {
+        display: flex;
+        gap: 1rem;
+        font-size: 0.75rem;
+        color: var(--sandbox-text-muted);
+    }
+    
+    .result-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1.25rem;
+    }
+    
+    .result-json {
+        background: var(--sandbox-input-bg);
+        border-radius: 0.5rem;
+        padding: 1rem;
+        font-family: 'JetBrains Mono', 'Fira Code', monospace;
+        font-size: 0.75rem;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-x: auto;
+    }
+    
+    .result-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: var(--sandbox-text-muted);
+        text-align: center;
+        padding: 2rem;
+    }
+    
+    .result-empty svg {
+        width: 3rem;
+        height: 3rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+    }
+    
+    .loading-spinner {
+        width: 20px;
+        height: 20px;
+        border: 2px solid transparent;
+        border-top-color: currentColor;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+    
+    .stat-card {
+        background: var(--sandbox-input-bg);
+        border-radius: 0.5rem;
+        padding: 0.75rem;
+        border: 1px solid var(--sandbox-border);
+    }
+    
+    .stat-label {
+        font-size: 0.6875rem;
+        color: var(--sandbox-text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.25rem;
+    }
+    
+    .stat-value {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--sandbox-text);
+    }
+    
+    .stat-value.success {
+        color: var(--sandbox-success);
+    }
+    
+    .stat-value.warning {
+        color: var(--sandbox-warning);
+    }
+    
+    .tabs {
+        display: flex;
+        border-bottom: 1px solid var(--sandbox-border);
+        margin-bottom: 1rem;
+    }
+    
+    .tab {
+        padding: 0.75rem 1rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--sandbox-text-muted);
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        transition: all 0.2s;
+    }
+    
+    .tab:hover {
+        color: var(--sandbox-text);
+    }
+    
+    .tab.active {
+        color: var(--sandbox-primary);
+        border-bottom-color: var(--sandbox-primary);
+    }
+    
+    .tab-content {
+        display: none;
+    }
+    
+    .tab-content.active {
+        display: block;
+    }
+    
+    .section-divider {
+        height: 1px;
+        background: var(--sandbox-border);
+        margin: 1.25rem 0;
+    }
+    
+    .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.5rem 0;
+    }
+    
+    .toggle-label {
+        font-size: 0.8125rem;
+        color: var(--sandbox-text);
+    }
+    
+    .toggle {
+        position: relative;
+        width: 40px;
+        height: 22px;
+    }
+    
+    .toggle input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+    
+    .toggle-slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: var(--sandbox-border);
+        border-radius: 11px;
+        transition: 0.2s;
+    }
+    
+    .toggle-slider:before {
+        position: absolute;
+        content: "";
+        height: 16px;
+        width: 16px;
+        left: 3px;
+        bottom: 3px;
+        background-color: white;
+        border-radius: 50%;
+        transition: 0.2s;
+    }
+    
+    .toggle input:checked + .toggle-slider {
+        background-color: var(--sandbox-primary);
+    }
+    
+    .toggle input:checked + .toggle-slider:before {
+        transform: translateX(18px);
+    }
+    
+    .error-box {
+        background: rgba(239, 68, 68, 0.1);
+        border: 1px solid rgba(239, 68, 68, 0.3);
+        border-radius: 0.5rem;
+        padding: 1rem;
+        color: var(--sandbox-danger);
+        font-size: 0.875rem;
+    }
+    
+    .success-box {
+        background: rgba(16, 185, 129, 0.1);
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        border-radius: 0.5rem;
+        padding: 1rem;
+        color: var(--sandbox-success);
+        font-size: 0.875rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sandbox-container">
+    <a href="{% url 'ai_sandbox_edit' prompt.pk %}" class="back-link">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+        </svg>
+        Back to Edit Prompt
+    </a>
+    
+    <div class="sandbox-header">
+        <h1 class="sandbox-title">{{ title }}</h1>
+        <div style="display: flex; gap: 0.75rem;">
+            {% if prompt.status != 'committed' %}
+            <button onclick="commitPrompt()" class="btn btn-success">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                </svg>
+                Commit as Active
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="test-layout">
+        <!-- Sidebar - Configuration -->
+        <div class="sidebar">
+            <h3 class="section-title">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+                </svg>
+                Test Configuration
+            </h3>
+            
+            <div class="form-group">
+                <label class="form-label">Organization</label>
+                <select id="organization" class="form-select">
+                    <option value="">Select an organization...</option>
+                </select>
+                <p style="font-size: 0.6875rem; color: var(--sandbox-text-muted); margin-top: 0.25rem;">
+                    Only organizations with documents are shown
+                </p>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Stage</label>
+                <select id="stage" class="form-select">
+                    {% for choice in stage_choices %}
+                    <option value="{{ choice.value }}">{{ choice.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Funding Type</label>
+                <select id="funding_type" class="form-select">
+                    {% for value, label in funding_choices %}
+                    <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="section-divider"></div>
+            
+            <div class="toggle-row">
+                <span class="toggle-label">Edit prompts live</span>
+                <label class="toggle">
+                    <input type="checkbox" id="edit_prompts_toggle">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            
+            <div id="live_edit_section" style="display: none; margin-top: 1rem;">
+                <div class="prompt-preview">
+                    <div class="prompt-preview-header">
+                        <span class="prompt-preview-title">System Prompt</span>
+                    </div>
+                    <textarea id="custom_system_prompt" class="prompt-textarea">{{ prompt.system_prompt }}</textarea>
+                </div>
+                
+                <div class="prompt-preview" style="margin-top: 0.75rem;">
+                    <div class="prompt-preview-header">
+                        <span class="prompt-preview-title">User Prompt Template</span>
+                    </div>
+                    <textarea id="custom_user_prompt" class="prompt-textarea" style="min-height: 300px;">{{ prompt.user_prompt_template }}</textarea>
+                </div>
+            </div>
+            
+            <div class="section-divider"></div>
+            
+            <button onclick="runTest()" id="run_test_btn" class="btn btn-primary btn-block" disabled>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+                </svg>
+                <span id="run_test_text">Run Test</span>
+            </button>
+            
+            <p style="font-size: 0.6875rem; color: var(--sandbox-text-muted); margin-top: 0.5rem; text-align: center;">
+                This will call the AI API with real data
+            </p>
+        </div>
+        
+        <!-- Main Panel - Results -->
+        <div class="main-panel">
+            <div class="result-panel">
+                <div class="result-header">
+                    <span class="result-title">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5m.75-9 3-3 2.148 2.148A12.061 12.061 0 0 1 16.5 7.605" />
+                        </svg>
+                        Test Results
+                    </span>
+                    <div class="result-meta" id="result_meta" style="display: none;">
+                        <span id="result_duration"></span>
+                        <span id="result_source"></span>
+                    </div>
+                </div>
+                
+                <div class="result-content">
+                    <div id="result_empty" class="result-empty">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 1-6.23.693L5 15.3m14.8 0 .38 3.8a1.5 1.5 0 0 1-1.5 1.65h-11a1.5 1.5 0 0 1-1.5-1.65l.38-3.8m11.64 0a18.75 18.75 0 0 0-11.64 0" />
+                        </svg>
+                        <h3>No Results Yet</h3>
+                        <p>Select an organization and click "Run Test" to see the AI response</p>
+                    </div>
+                    
+                    <div id="result_loading" style="display: none;" class="result-empty">
+                        <div class="loading-spinner"></div>
+                        <h3 style="margin-top: 1rem;">Running Test...</h3>
+                        <p>This may take up to 60 seconds</p>
+                    </div>
+                    
+                    <div id="result_data" style="display: none;">
+                        <div class="tabs">
+                            <div class="tab active" data-tab="response">AI Response</div>
+                            <div class="tab" data-tab="prompts">Formatted Prompts</div>
+                            <div class="tab" data-tab="stats">Statistics</div>
+                        </div>
+                        
+                        <div id="tab_response" class="tab-content active">
+                            <div id="result_error" class="error-box" style="display: none;"></div>
+                            <div id="result_warning" class="success-box" style="display: none;"></div>
+                            <pre id="result_json" class="result-json"></pre>
+                        </div>
+                        
+                        <div id="tab_prompts" class="tab-content">
+                            <h4 style="font-size: 0.875rem; margin-bottom: 0.5rem;">System Prompt (Formatted)</h4>
+                            <pre id="formatted_system_prompt" class="result-json" style="margin-bottom: 1rem;"></pre>
+                            
+                            <h4 style="font-size: 0.875rem; margin-bottom: 0.5rem;">User Prompt (Formatted)</h4>
+                            <pre id="formatted_user_prompt" class="result-json"></pre>
+                        </div>
+                        
+                        <div id="tab_stats" class="tab-content">
+                            <div class="stats-grid">
+                                <div class="stat-card">
+                                    <div class="stat-label">Documents</div>
+                                    <div class="stat-value" id="stat_documents">-</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-label">Prompt Length</div>
+                                    <div class="stat-value" id="stat_prompt_length">-</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-label">Response Time</div>
+                                    <div class="stat-value" id="stat_duration">-</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-label">Source</div>
+                                    <div class="stat-value" id="stat_source">-</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-label">Completeness</div>
+                                    <div class="stat-value" id="stat_completeness">-</div>
+                                </div>
+                                <div class="stat-card">
+                                    <div class="stat-label">Mappings</div>
+                                    <div class="stat-value" id="stat_mappings">-</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const organizations = {{ organizations|safe }};
+const promptId = '{{ prompt.pk }}';
+const csrfToken = '{{ csrf_token }}';
+
+// Populate organizations dropdown
+const orgSelect = document.getElementById('organization');
+organizations.forEach(org => {
+    const option = document.createElement('option');
+    option.value = org.id;
+    option.textContent = `${org.name} (${org.doc_count} docs, ${org.stage})`;
+    orgSelect.appendChild(option);
+});
+
+// Enable run button when org is selected
+orgSelect.addEventListener('change', function() {
+    document.getElementById('run_test_btn').disabled = !this.value;
+    
+    // Update stage based on org selection
+    const selectedOrg = organizations.find(o => o.id === this.value);
+    if (selectedOrg) {
+        document.getElementById('stage').value = selectedOrg.stage || 'seed';
+    }
+});
+
+// Toggle live edit section
+document.getElementById('edit_prompts_toggle').addEventListener('change', function() {
+    document.getElementById('live_edit_section').style.display = this.checked ? 'block' : 'none';
+});
+
+// Tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        
+        this.classList.add('active');
+        document.getElementById('tab_' + this.dataset.tab).classList.add('active');
+    });
+});
+
+function runTest() {
+    const orgId = document.getElementById('organization').value;
+    if (!orgId) {
+        alert('Please select an organization');
+        return;
+    }
+    
+    const stage = document.getElementById('stage').value;
+    const fundingType = document.getElementById('funding_type').value;
+    const editMode = document.getElementById('edit_prompts_toggle').checked;
+    
+    // Show loading
+    document.getElementById('result_empty').style.display = 'none';
+    document.getElementById('result_data').style.display = 'none';
+    document.getElementById('result_loading').style.display = 'flex';
+    
+    const btn = document.getElementById('run_test_btn');
+    btn.disabled = true;
+    document.getElementById('run_test_text').textContent = 'Running...';
+    
+    const body = {
+        organization_id: orgId,
+        stage: stage,
+        funding_type: fundingType,
+    };
+    
+    if (editMode) {
+        body.custom_system_prompt = document.getElementById('custom_system_prompt').value;
+        body.custom_user_prompt = document.getElementById('custom_user_prompt').value;
+    }
+    
+    fetch(`/admin/ai-sandbox/test/${promptId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify(body)
+    })
+    .then(response => response.json())
+    .then(data => {
+        displayResults(data);
+    })
+    .catch(error => {
+        document.getElementById('result_loading').style.display = 'none';
+        document.getElementById('result_data').style.display = 'block';
+        document.getElementById('result_error').style.display = 'block';
+        document.getElementById('result_error').textContent = 'Error: ' + error;
+        document.getElementById('result_json').textContent = '';
+    })
+    .finally(() => {
+        btn.disabled = false;
+        document.getElementById('run_test_text').textContent = 'Run Test';
+    });
+}
+
+function displayResults(data) {
+    document.getElementById('result_loading').style.display = 'none';
+    document.getElementById('result_data').style.display = 'block';
+    
+    // Meta info
+    document.getElementById('result_meta').style.display = 'flex';
+    document.getElementById('result_duration').textContent = data.duration_ms ? `${data.duration_ms}ms` : 'N/A';
+    document.getElementById('result_source').textContent = data.source || 'unknown';
+    
+    // Error/warning
+    const errorBox = document.getElementById('result_error');
+    const warningBox = document.getElementById('result_warning');
+    
+    if (data.error) {
+        errorBox.style.display = 'block';
+        errorBox.textContent = data.error;
+    } else {
+        errorBox.style.display = 'none';
+    }
+    
+    if (data.warning) {
+        warningBox.style.display = 'block';
+        warningBox.textContent = data.warning;
+    } else {
+        warningBox.style.display = 'none';
+    }
+    
+    // Response JSON
+    const response = data.response || {};
+    document.getElementById('result_json').textContent = JSON.stringify(response, null, 2);
+    
+    // Formatted prompts
+    document.getElementById('formatted_system_prompt').textContent = data.system_prompt_formatted || '';
+    document.getElementById('formatted_user_prompt').textContent = data.user_prompt_formatted || '';
+    
+    // Stats
+    document.getElementById('stat_documents').textContent = data.document_count || '-';
+    document.getElementById('stat_prompt_length').textContent = data.user_prompt_length ? `${data.user_prompt_length} chars` : '-';
+    document.getElementById('stat_duration').textContent = data.duration_ms ? `${data.duration_ms}ms` : '-';
+    document.getElementById('stat_source').textContent = data.source || '-';
+    
+    if (response.completeness_score !== undefined) {
+        const score = response.completeness_score;
+        const scoreEl = document.getElementById('stat_completeness');
+        scoreEl.textContent = `${score}%`;
+        scoreEl.className = 'stat-value ' + (score >= 70 ? 'success' : 'warning');
+    } else {
+        document.getElementById('stat_completeness').textContent = '-';
+    }
+    
+    if (response.document_mappings) {
+        document.getElementById('stat_mappings').textContent = response.document_mappings.length;
+    } else {
+        document.getElementById('stat_mappings').textContent = '-';
+    }
+}
+
+function commitPrompt() {
+    if (!confirm('Are you sure you want to commit this prompt? It will become the active prompt for this feature.')) {
+        return;
+    }
+    
+    fetch(`/admin/ai-sandbox/commit/${promptId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            window.location.href = '{% url "ai_sandbox_home" %}';
+        } else {
+            alert('Error: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        alert('Error committing prompt: ' + error);
+    });
+}
+</script>
+{% endblock %}
+
