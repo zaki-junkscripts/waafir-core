@@ -498,14 +498,6 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
-    // Phone number validation function
-    function validatePhoneNumber(phone) {
-        // Remove all non-digit characters except + at the beginning
-        const cleanPhone = phone.replace(/[^\d+]/g, '');
-        // Check if it's a valid phone number (10-15 digits, optionally starting with +)
-        return /^[\+]?[0-9]{10,15}$/.test(cleanPhone);
-    }
-    
     // Add shareholder button (inside the modal)
     if (addBtn) {
         addBtn.addEventListener('click', function(e) {
@@ -533,10 +525,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 showFieldError('modal_shareholder_phone', 'Phone number is required');
                 hasErrors = true;
             } else {
-                // Phone validation (at least 10 digits)
-                const digitsCount = (phone.match(/\d/g) || []).length;
-                if (digitsCount < 10) {
-                    showFieldError('modal_shareholder_phone', 'Phone number must contain at least 10 digits');
+                const phoneValidation = window.validatePhoneNumber(phone);
+                if (!phoneValidation.isValid) {
+                    showFieldError('modal_shareholder_phone', phoneValidation.error);
                     hasErrors = true;
                 }
             }
@@ -805,6 +796,18 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
         
+        // Handle Escape key for shareholder modal
+        shareholderModal.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && shareholderModal.classList.contains('show')) {
+                const modalInstance = bootstrap.Modal.getInstance(shareholderModal);
+                if (modalInstance) {
+                    modalInstance.hide();
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }
+        });
+        
         // Add backdrop when shareholder modal is shown
         shareholderModal.addEventListener('shown.bs.modal', function(e) {
             console.log('Shareholder modal shown - adding nested backdrop');
@@ -883,7 +886,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         // Handle Cancel button in footer
-        const cancelBtn = kycModal.querySelector('.btn-outline-secondary[data-bs-dismiss="modal"]');
+        const cancelBtn = kycModal.querySelector('.btn[data-bs-dismiss="modal"]');
         if (cancelBtn) {
             cancelBtn.addEventListener('click', function(e) {
                 e.preventDefault();
@@ -895,6 +898,30 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
         
+        // Handle Escape key to close modal
+        document.addEventListener('keydown', function(e) {
+            // Only handle Escape if the modal is visible
+            if (e.key === 'Escape' && kycModal.classList.contains('show')) {
+                // If shareholder modal is open, close it first
+                if (shareholderModal && shareholderModal.classList.contains('show')) {
+                    const shareholderModalInstance = bootstrap.Modal.getInstance(shareholderModal);
+                    if (shareholderModalInstance) {
+                        shareholderModalInstance.hide();
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                } else {
+                    // Close main KYC modal
+                    const modalInstance = bootstrap.Modal.getInstance(kycModal);
+                    if (modalInstance) {
+                        modalInstance.hide();
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                }
+            }
+        });
+        
         // Clean up modal on hide
         kycModal.addEventListener('hidden.bs.modal', function() {
             const backdrops = document.querySelectorAll('.modal-backdrop');
@@ -903,6 +930,60 @@ document.addEventListener('DOMContentLoaded', function() {
             document.body.style.overflow = '';
             document.body.style.paddingRight = '';
         });
+        
+        // Real-time validation for registration number
+        const registrationNumberInput = document.getElementById('registration_number');
+        if (registrationNumberInput) {
+            registrationNumberInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'registration_number');
+                    if (!validation.isValid) {
+                        showKycFieldError('registration_number', validation.error);
+                    } else {
+                        clearKycFieldError('registration_number');
+                    }
+                } else {
+                    clearKycFieldError('registration_number');
+                }
+            });
+        }
+        
+        // Real-time validation for registration address
+        const registrationAddressInput = document.getElementById('registration_address');
+        if (registrationAddressInput) {
+            registrationAddressInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'address');
+                    if (!validation.isValid) {
+                        showKycFieldError('registration_address', validation.error);
+                    } else {
+                        clearKycFieldError('registration_address');
+                    }
+                } else {
+                    clearKycFieldError('registration_address');
+                }
+            });
+        }
+        
+        // Real-time validation for invoice contact name
+        const invoiceContactNameInput = document.getElementById('invoice_contact_name');
+        if (invoiceContactNameInput) {
+            invoiceContactNameInput.addEventListener('input', function() {
+                const value = this.value.trim();
+                if (value) {
+                    const validation = window.validateTextField(value, 'name');
+                    if (!validation.isValid) {
+                        showKycFieldError('invoice_contact_name', validation.error);
+                    } else {
+                        clearKycFieldError('invoice_contact_name');
+                    }
+                } else {
+                    clearKycFieldError('invoice_contact_name');
+                }
+            });
+        }
     }
     
     // Form submission handler
@@ -953,6 +1034,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!registrationNumber || !registrationNumber.value.trim()) {
                     showKycFieldError('registration_number', 'Registration number is required');
                     hasErrors = true;
+                } else {
+                    const validation = window.validateTextField(registrationNumber.value.trim(), 'registration_number');
+                    if (!validation.isValid) {
+                        showKycFieldError('registration_number', validation.error);
+                        hasErrors = true;
+                    }
                 }
                 
                 // Registration address
@@ -960,6 +1047,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!registrationAddress || !registrationAddress.value.trim()) {
                     showKycFieldError('registration_address', 'Registration address is required');
                     hasErrors = true;
+                } else {
+                    const validation = window.validateTextField(registrationAddress.value.trim(), 'address');
+                    if (!validation.isValid) {
+                        showKycFieldError('registration_address', validation.error);
+                        hasErrors = true;
+                    }
                 }
                 
                 // Invoice contact name
@@ -967,6 +1060,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!invoiceContactName || !invoiceContactName.value.trim()) {
                     showKycFieldError('invoice_contact_name', 'Contact name is required');
                     hasErrors = true;
+                } else {
+                    const validation = window.validateTextField(invoiceContactName.value.trim(), 'name');
+                    if (!validation.isValid) {
+                        showKycFieldError('invoice_contact_name', validation.error);
+                        hasErrors = true;
+                    }
                 }
                 
                 // Invoice contact email
@@ -988,9 +1087,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (!invoiceContactPhone || !invoiceContactPhone.value.trim()) {
                     showKycFieldError('invoice_contact_phone', 'Contact phone is required');
                     hasErrors = true;
-                } else if (!validatePhoneNumber(invoiceContactPhone.value.trim())) {
-                    showKycFieldError('invoice_contact_phone', 'Please enter a valid phone number (10-15 digits)');
-                    hasErrors = true;
+                } else {
+                    const phoneValidation = window.validatePhoneNumber(invoiceContactPhone.value.trim());
+                    if (!phoneValidation.isValid) {
+                        showKycFieldError('invoice_contact_phone', phoneValidation.error);
+                        hasErrors = true;
+                    }
                 }
                 
                 // Compliance declaration

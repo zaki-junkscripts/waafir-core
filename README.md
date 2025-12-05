@@ -24,7 +24,6 @@ A Django-based investment management platform for startups and investors to mana
 - Automatic currency conversion for consolidated reporting
 - Real-time transaction value calculations across all currencies
 - Monthly transaction trends and analytics
-- See [Currency Conversion Documentation](docs/currency-conversion.md) for details
 
 ## Document Permission Model
 

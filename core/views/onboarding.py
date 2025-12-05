@@ -7,7 +7,9 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email, URLValidator
 from ..utils.s3_utils import upload_file_to_s3, generate_presigned_upload_url, get_presigned_document_url
 from ..utils.file_validators import FileValidators
+from ..utils.validators import validate_text_field
 from core.utils.settings_helper import is_kyc_required, is_analytics_dashboard_enabled_globally
+import base64
 import re
 import logging
 from django.db import transaction
@@ -70,8 +72,21 @@ def onboarding_step_one(request):
         errors = {}
         if not company_name:
             errors['company_name'] = 'Company name is required'
+        else:
+            # Validate company name - only allowed characters
+            try:
+                validate_text_field(company_name, 'Company name', field_type='company_name')
+            except ValidationError as e:
+                errors['company_name'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+        
         if not address:
             errors['address'] = 'Company address is required'
+        else:
+            # Validate address - only allowed characters
+            try:
+                validate_text_field(address, 'Company address', field_type='address')
+            except ValidationError as e:
+                errors['address'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
         if not website:
             errors['website'] = 'Company website is required'
         else:
@@ -89,10 +104,11 @@ def onboarding_step_one(request):
             errors['team_size'] = 'Team size is required'
         else:
             try:
-                if int(team_size) <= 0:
-                    errors['team_size'] = 'Team size must be greater than 0'
+                team_size_int = int(team_size)
+                if team_size_int < 1:
+                    errors['team_size'] = 'Team size must be a positive number (at least 1)'
             except (TypeError, ValueError):
-                errors['team_size'] = 'Team size must be a number'
+                errors['team_size'] = 'Team size must be a valid number'
         if not founded_date:
             errors['founded_date'] = 'Founded date is required'
         
@@ -163,6 +179,12 @@ def onboarding_step_one(request):
             
             team_size = int(team_size)
             
+            # Double-check team size is positive (safety check)
+            if team_size < 1:
+                logger.warning(f"Invalid team size detected: {team_size}")
+                messages.error(request, 'Team size must be a positive number (at least 1).')
+                return render(request, 'onboarding/step_one.html', {'current_step': 1})
+            
             # Validate founded date is not in the future
             today = datetime.now().date()
             if founded_date > today:
@@ -199,11 +221,12 @@ def onboarding_step_one(request):
             except Exception:
                 pass
 
-            # Create dataroom for the business profile
-            dataroom = Dataroom.objects.create(
-                name=f"{company_name}'s Dataroom",
-                business_profile=business_profile
-            )
+            # Create dataroom only for startups (investors don't need datarooms)
+            if business_profile.is_startup():
+                dataroom = Dataroom.objects.create(
+                    name=f"{company_name}'s Dataroom",
+                    business_profile=business_profile
+                )
             
             # If this is an investor, create a special investor subscription
             if user_type == BusinessProfile.UserProfileType.INVESTOR.value:
@@ -256,7 +279,8 @@ def onboarding_step_one(request):
                     }
 
                     url = f"{getattr(settings, 'WAAFIR_API_URL', 'http://localhost:8001')}/lenders"
-                    resp = requests.post(url, json=payload, headers=headers, timeout=10)
+                    http_timeout = getattr(settings, 'HTTP_REQUEST_TIMEOUT_SHORT', 10)  # 10 seconds
+                    resp = requests.post(url, json=payload, headers=headers, timeout=http_timeout)
                     if resp.status_code in (200, 201):
                         body = resp.json()
                         api_key = body.get("data", {}).get("lender_api_key")
@@ -533,7 +557,7 @@ def onboarding_step_three(request):
             'shareholder_phones': request.POST.getlist('shareholder_phones[]'),
             'shareholder_emails': request.POST.getlist('shareholder_emails[]'),
         }
-        
+        logger.info(f"Form data: {context['form_data']}")
         # Validate required fields
         required_fields = {
             'registration_country_id': 'Registration Country',
@@ -545,8 +569,26 @@ def onboarding_step_three(request):
         }
         # Check required text fields
         for field, label in required_fields.items():
-            if not request.POST.get(field):
+            field_value = request.POST.get(field)
+            if not field_value:
                 context['errors'][field] = f'{label} is required'
+            else:
+                # Validate text fields - only allowed characters (excluding email and phone)
+                if field == 'registration_number':
+                    try:
+                        validate_text_field(field_value, label, field_type='registration_number')
+                    except ValidationError as e:
+                        context['errors'][field] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+                elif field == 'registration_address':
+                    try:
+                        validate_text_field(field_value, label, field_type='address')
+                    except ValidationError as e:
+                        context['errors'][field] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
+                elif field == 'invoice_contact_name':
+                    try:
+                        validate_text_field(field_value, label, field_type='name')
+                    except ValidationError as e:
+                        context['errors'][field] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
 
         # Get file references from form data
         file_references = {
@@ -596,6 +638,12 @@ def onboarding_step_three(request):
                 for idx, (name, phone, email) in enumerate(zip(shareholder_names, shareholder_phones, shareholder_emails)):
                     if not name:
                         context['errors'][f'shareholder_name_{idx}'] = 'Shareholder name is required'
+                    else:
+                        # Validate shareholder name - only allowed characters
+                        try:
+                            validate_text_field(name, 'Shareholder name', field_type='name')
+                        except ValidationError as e:
+                            context['errors'][f'shareholder_name_{idx}'] = ' '.join(e.messages) if hasattr(e, 'messages') else str(e)
                     if not re.match(phone_pattern, phone):
                         context['errors'][f'shareholder_phone_{idx}'] = 'Invalid phone number format'
                     try:
@@ -603,89 +651,117 @@ def onboarding_step_three(request):
                     except ValidationError:
                         context['errors'][f'shareholder_email_{idx}'] = 'Invalid email format'
 
-        # If there are no errors, proceed with saving
-        if not context['errors']:
-            try:
-                if is_update:
-                    # Update existing KYC profile
-                    kyc_profile = KYC_AML.objects.get(business_profile=business_profile)
-                    kyc_profile.registration_country_id = request.POST['registration_country_id']
-                    kyc_profile.registration_number = request.POST['registration_number']
-                    kyc_profile.registration_address = request.POST['registration_address']
-                    
-                    # Update files only if new ones were uploaded
-                    if file_references['registration_certificate']:
-                        kyc_profile.registration_certificate = file_references['registration_certificate']
-                    if file_references['group_structure_file']:
-                        kyc_profile.group_structure_file = file_references['group_structure_file']
-                    if file_references['shareholder_file']:
-                        kyc_profile.shareholder_file = file_references['shareholder_file']
-                    
-                    kyc_profile.save()
-                    
-                    # Update invoice contact
-                    invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
-                    if invoice:
-                        invoice.contact_name = request.POST['invoice_contact_name']
-                        invoice.contact_email = request.POST['invoice_contact_email']
-                        invoice.contact_phone = request.POST['invoice_contact_phone']
-                        invoice.save()
-                    
-                    # For shareholders, delete existing ones and create new ones
-                    Shareholders.objects.filter(kyc_id=kyc_profile).delete()
-                else:
-                    # Create new KYC/AML profile with file references
-                    kyc_profile = KYC_AML.objects.create(
-                        business_profile=business_profile,
-                        registration_country_id=request.POST['registration_country_id'],
-                        registration_number=request.POST['registration_number'],
-                        registration_address=request.POST['registration_address'],
-                        registration_certificate=file_references['registration_certificate'],
-                        group_structure_file=file_references['group_structure_file'],
-                        shareholder_file=file_references['shareholder_file']
-                    )
-                    
-                    # Create Invoice Contact
-                    invoice = Invoice.objects.create(
-                        kyc_id=kyc_profile,
-                        contact_name=request.POST['invoice_contact_name'],
-                        contact_email=request.POST['invoice_contact_email'],
-                        contact_phone=request.POST['invoice_contact_phone']
-                    )
-                
-                if shareholder_names:  # Check if there are any names to process
-                    for idx, (name, phone, email, picture, proof) in enumerate(zip(
-                        shareholder_names,
-                        shareholder_phones,
-                        shareholder_emails,
-                        shareholder_pictures,
-                        shareholder_address_proofs
-                    )):
-                        if name and phone and email and picture and proof:
-                            shareholder = Shareholders.objects.create(
-                                kyc_id=kyc_profile,
-                                shareholder_name=name,
-                                shareholder_phone=phone,
-                                shareholder_email=email,
-                                shareholder_picture=picture,
-                                shareholder_address_proof=proof
-                            )
-                        else:
-                            logger.warning(f"Skipping shareholder {idx} - missing required data: name='{name}', phone='{phone}', email='{email}', picture='{picture}', proof='{proof}'")
-                else:
-                    logger.info("No shareholder names found, skipping shareholder creation")
-                
-                messages.success(request, 'KYC/AML information submitted successfully!')
-                if is_update:
-                    return redirect('profile_view')
-                else:
-                    return redirect('/dashboard')
-                
-            except Exception as e:
-                messages.error(request, f'An error occurred while saving your information: {str(e)}')
-        else:
-            # Add error message for form validation failures
+        # If there are validation errors, return JSON for AJAX requests
+        if context['errors']:
+            # Check if this is an AJAX/fetch request
+            is_ajax = (
+                request.headers.get('X-Requested-With') == 'XMLHttpRequest' or
+                request.content_type == 'multipart/form-data'
+            )
+            
+            if is_ajax:
+                return JsonResponse({
+                    'success': False,
+                    'errors': context['errors'],
+                    'message': 'Please correct the errors below and try again.'
+                }, status=400)
+            
+            # For regular form submissions, add error message and re-render
             messages.error(request, 'Please correct the errors below and try again.')
+            context['current_step'] = 3
+            return render(request, 'onboarding/step_three.html', context)
+        
+        # No errors - proceed with saving
+        try:
+            if is_update:
+                # Update existing KYC profile
+                kyc_profile = KYC_AML.objects.get(business_profile=business_profile)
+                kyc_profile.registration_country_id = request.POST['registration_country_id']
+                kyc_profile.registration_number = request.POST['registration_number']
+                kyc_profile.registration_address = request.POST['registration_address']
+                
+                # Update files only if new ones were uploaded
+                if file_references['registration_certificate']:
+                    kyc_profile.registration_certificate = file_references['registration_certificate']
+                if file_references['group_structure_file']:
+                    kyc_profile.group_structure_file = file_references['group_structure_file']
+                if file_references['shareholder_file']:
+                    kyc_profile.shareholder_file = file_references['shareholder_file']
+                
+                kyc_profile.save()
+                
+                # Update invoice contact
+                invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
+                if invoice:
+                    invoice.contact_name = request.POST['invoice_contact_name']
+                    invoice.contact_email = request.POST['invoice_contact_email']
+                    invoice.contact_phone = request.POST['invoice_contact_phone']
+                    invoice.save()
+                
+                # For shareholders, delete existing ones and create new ones
+                Shareholders.objects.filter(kyc_id=kyc_profile).delete()
+            else:
+                # Create new KYC/AML profile with file references
+                kyc_profile = KYC_AML.objects.create(
+                    business_profile=business_profile,
+                    registration_country_id=request.POST['registration_country_id'],
+                    registration_number=request.POST['registration_number'],
+                    registration_address=request.POST['registration_address'],
+                    registration_certificate=file_references['registration_certificate'],
+                    group_structure_file=file_references['group_structure_file'],
+                    shareholder_file=file_references['shareholder_file']
+                )
+                
+                # Create Invoice Contact
+                invoice = Invoice.objects.create(
+                    kyc_id=kyc_profile,
+                    contact_name=request.POST['invoice_contact_name'],
+                    contact_email=request.POST['invoice_contact_email'],
+                    contact_phone=request.POST['invoice_contact_phone']
+                )
+            
+            if shareholder_names:  # Check if there are any names to process
+                for idx, (name, phone, email, picture, proof) in enumerate(zip(
+                    shareholder_names,
+                    shareholder_phones,
+                    shareholder_emails,
+                    shareholder_pictures,
+                    shareholder_address_proofs
+                )):
+                    if name and phone and email and picture and proof:
+                        Shareholders.objects.create(
+                            kyc_id=kyc_profile,
+                            shareholder_name=name,
+                            shareholder_phone=phone,
+                            shareholder_email=email,
+                            shareholder_picture=picture,
+                            shareholder_address_proof=proof
+                        )
+                    else:
+                        logger.warning(f"Skipping shareholder {idx} - missing required data: name='{name}', phone='{phone}', email='{email}', picture='{picture}', proof='{proof}'")
+            else:
+                logger.info("No shareholder names found, skipping shareholder creation")
+            
+            messages.success(request, 'KYC/AML information submitted successfully!')
+            if is_update:
+                return redirect('profile_view')
+            else:
+                return redirect('/dashboard')
+            
+        except Exception as e:
+            logger.error(f"Error saving KYC/AML information: {str(e)}", exc_info=True)
+            # Check if this is an AJAX request for error response
+            is_ajax = (
+                request.headers.get('X-Requested-With') == 'XMLHttpRequest' or
+                request.content_type == 'multipart/form-data'
+            )
+            if is_ajax:
+                return JsonResponse({
+                    'success': False,
+                    'errors': {'general': f'An error occurred while saving your information: {str(e)}'},
+                    'message': 'An error occurred while saving your information.'
+                }, status=500)
+            messages.error(request, f'An error occurred while saving your information: {str(e)}')
     
     context['current_step'] = 4
     return render(request, 'onboarding/step_three.html', context)
@@ -994,12 +1070,13 @@ logger = logging.getLogger(__name__)
 
 @login_required(login_url='login')
 def get_presigned_url(request):
-    """Generate a presigned URL for direct S3 upload"""
+    """Generate a presigned URL for direct S3 upload with file content validation"""
     try:
         data = json.loads(request.body)
         file_name = data.get('fileName')
         file_type = data.get('fileType')
         content_type = data.get('contentType')
+        file_content_base64 = data.get('fileContent')  # First bytes of file in base64
         
         if not all([file_name, file_type, content_type]):
             logger.error('Missing required parameters in presigned URL request')
@@ -1014,6 +1091,35 @@ def get_presigned_url(request):
         
         # Generate unique filename with extension
         file_extension = os.path.splitext(file_name)[1]
+        
+        # Normalize field name for validation (map modal names to actual field names)
+        field_name_mapping = {
+            'modal_shareholder_picture': 'shareholder_picture',
+            'modal_shareholder_address': 'shareholder_address_proof',
+            'shareholder_pictures[]': 'shareholder_picture',
+            'shareholder_address_proofs[]': 'shareholder_address_proof',
+        }
+        normalized_field_name = field_name_mapping.get(file_type, file_type)
+        
+        # Validate file content if provided (security check)
+        if file_content_base64:
+            try:
+                FileValidators.validate_file_content_from_base64(
+                    file_content_base64,
+                    normalized_field_name,
+                    file_extension
+                )
+            except ValidationError as e:
+                logger.warning(f'File content validation failed for {file_name}: {str(e)}')
+                return JsonResponse({
+                    'error': str(e),
+                    'code': 'INVALID_FILE_CONTENT'
+                }, status=400)
+        else:
+            logger.warning(f'No file content provided for validation: {file_name}')
+            # In production, you might want to require file content validation
+            # For now, we'll allow it but log a warning
+        
         unique_filename = f"{file_type}-{uuid.uuid4()}{file_extension}"
         
         # Create folder structure: profile_type-uuid/onboarding/document_type/filename
@@ -1031,6 +1137,9 @@ def get_presigned_url(request):
             'sseAlgorithm': settings.AWS_S3_SERVER_SIDE_ENCRYPTION,
             'sseKmsKeyId': settings.AWS_CMK_KEY_ID
         })
+    except ValidationError as e:
+        logger.error(f'Validation error in get_presigned_url: {str(e)}')
+        return JsonResponse({'error': str(e), 'code': 'VALIDATION_ERROR'}, status=400)
     except Exception as e:
         logger.exception(f'Exception in get_presigned_url: {str(e)}')
-        return JsonResponse({'error': str(e)}, status=400)
+        return JsonResponse({'error': 'An error occurred while processing your request'}, status=400)

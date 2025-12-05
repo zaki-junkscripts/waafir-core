@@ -12,6 +12,8 @@ Props:
 - input_class: extra classes for input (optional)
 - help_text: optional small help text below input
 - icon: optional icon class to render on the right (e.g., 'bx bx-map'). If omitted, no icon is shown
+- min: minimum value for number inputs (optional)
+- max: maximum value for number inputs (optional)
 {% endcomment %}
 {% load static %}
 
@@ -25,7 +27,11 @@ Props:
                id="{{ id }}"
                {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
                {% if value %}value="{{ value }}"{% endif %}
-               {% if required %}required{% endif %}>
+               {% if required %}required{% endif %}
+               {% if tabindex %}tabindex="{{ tabindex }}"{% endif %}
+               {% if required %}required{% endif %}
+               {% if min %}min="{{ min }}"{% endif %}
+               {% if max %}max="{{ max }}"{% endif %}>
         <span class="position-absolute top-50 translate-middle-y end-0 me-2 d-inline-flex align-items-center justify-content-center p-1">
             {% if icon %}
             <img src="{% static icon %}" alt="Icon" width="24" height="24">
@@ -39,7 +45,11 @@ Props:
            id="{{ id }}"
            {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
            {% if value %}value="{{ value }}"{% endif %}
-           {% if required %}required{% endif %}>
+           {% if required %}required{% endif %}
+           {% if tabindex %}tabindex="{{ tabindex }}"{% endif %}
+           {% if required %}required{% endif %}
+           {% if min %}min="{{ min }}"{% endif %}
+           {% if max %}max="{{ max }}"{% endif %}>
     {% endif %}
     {% if help_text %}
     <div class="form-text" style="color: var(--error-500);">{{ help_text }}</div>

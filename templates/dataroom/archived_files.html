@@ -337,6 +337,54 @@
     </div>
 </div>
 
+<script>
+// Add Enter key functionality to unarchive modal
+document.addEventListener('DOMContentLoaded', function() {
+    const unarchiveModal = document.getElementById('unarchive-confirmation-modal');
+    if (unarchiveModal) {
+        // Listen for when modal is shown
+        unarchiveModal.addEventListener('shown.bs.modal', function() {
+            const confirmBtn = unarchiveModal.querySelector('button[onclick="confirmUnarchive()"]');
+            const cancelBtn = unarchiveModal.querySelector('button[data-bs-dismiss="modal"]');
+            
+            // Handle Enter key press
+            const handleEnterKey = function(e) {
+                if (e.key === 'Enter' || e.keyCode === 13) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    // Trigger the confirm button click
+                    if (confirmBtn) {
+                        confirmBtn.click();
+                    }
+                }
+            };
+            
+            // Add event listener to modal for Enter key
+            unarchiveModal.addEventListener('keydown', handleEnterKey);
+            
+            // Also add to buttons for better accessibility
+            if (confirmBtn) {
+                confirmBtn.addEventListener('keydown', handleEnterKey);
+            }
+            if (cancelBtn) {
+                cancelBtn.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.keyCode === 13) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        cancelBtn.click();
+                    }
+                });
+            }
+        });
+        
+        // Clean up when modal is hidden
+        unarchiveModal.addEventListener('hidden.bs.modal', function() {
+            // Remove event listeners are automatically cleaned up when modal is removed from DOM
+        });
+    }
+});
+</script>
+
 <!-- Add Version History Modal -->
 <div class="modal fade" id="version-history-modal" tabindex="-1" aria-labelledby="versionHistoryModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">

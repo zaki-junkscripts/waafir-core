@@ -119,9 +119,32 @@ class BusinessProfileAdmin(admin.ModelAdmin):
     list_display = ('company_name', 'business_segment', 'user_profile_type', 'team_size', 'created_at', 'upload_files_button')
     search_fields = ('company_name', 'countries_operated')
     list_filter = (BusinessSegmentFilter, UserProfileTypeFilter)
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at', 'lender_api_key_display')
     inlines = [UserBusinessProfileInline]
     list_per_page = ITEMS_PER_PAGE
+    
+    def lender_api_key_display(self, obj):
+        """Display the decrypted lender API key with copy button"""
+        if not obj:
+            return "-"
+        decrypted_key = obj.get_lender_api_key()
+        if decrypted_key:
+            field_id = f"lender_api_key_{obj.id}"
+            return format_html(
+                '<div class="lender-api-key-container">'
+                '<div class="lender-api-key-input-wrapper">'
+                '<input type="text" class="lender-api-key-input" id="{}" value="{}" readonly />'
+                '<button type="button" class="copy-lender-api-key-btn" data-field-id="{}" title="Copy to clipboard">'
+                '<i class="fas fa-copy"></i> Copy'
+                '</button>'
+                '</div>'
+                '</div>',
+                field_id,
+                decrypted_key,
+                field_id
+            )
+        return "Not set"
+    lender_api_key_display.short_description = "Lender API Key"
     
     def get_fieldsets(self, request, obj=None):
         """
@@ -129,7 +152,7 @@ class BusinessProfileAdmin(admin.ModelAdmin):
         """
         base_fieldsets = (
             ('Organization Information', {
-                'fields': ('company_name', 'business_segment', 'user_profile_type', 'owner')
+                'fields': ('company_name', 'business_segment', 'user_profile_type', 'owner', 'lender_api_key_display')
             }),
             ('Business Details', {
                 'fields': ('website', 'team_size', 'founded_date')

@@ -41,4 +41,52 @@
             </div>
         </div>
     </div>
-</div> 
+</div>
+
+<script>
+// Add Enter key functionality to archive modal
+document.addEventListener('DOMContentLoaded', function() {
+    const archiveModal = document.getElementById('bulk-archive-modal');
+    if (archiveModal) {
+        // Listen for when modal is shown
+        archiveModal.addEventListener('shown.bs.modal', function() {
+            const confirmBtn = document.getElementById('confirm-bulk-archive');
+            const cancelBtn = archiveModal.querySelector('button[data-bs-dismiss="modal"]');
+            
+            // Handle Enter key press
+            const handleEnterKey = function(e) {
+                if (e.key === 'Enter' || e.keyCode === 13) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    // Trigger the confirm button click
+                    if (confirmBtn) {
+                        confirmBtn.click();
+                    }
+                }
+            };
+            
+            // Add event listener to modal for Enter key
+            archiveModal.addEventListener('keydown', handleEnterKey);
+            
+            // Also add to buttons for better accessibility
+            if (confirmBtn) {
+                confirmBtn.addEventListener('keydown', handleEnterKey);
+            }
+            if (cancelBtn) {
+                cancelBtn.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.keyCode === 13) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        cancelBtn.click();
+                    }
+                });
+            }
+        });
+        
+        // Clean up when modal is hidden
+        archiveModal.addEventListener('hidden.bs.modal', function() {
+            // Remove event listeners are automatically cleaned up when modal is removed from DOM
+        });
+    }
+});
+</script> 

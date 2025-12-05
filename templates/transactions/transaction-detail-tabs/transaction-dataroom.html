@@ -892,9 +892,9 @@ function updateFileListFromHTML(htmlString) {
 
 // Function to initialize file row handlers
 function initializeFileRowHandlers() {
-    // File row double-click handler
+    // File row click handler - opens file in new tab
     document.querySelectorAll('.file-row').forEach(row => {
-        row.addEventListener('dblclick', function(e) {
+        row.addEventListener('click', function(e) {
             // Don't open if clicking on action buttons
             if (e.target.closest('.btn-group')) {
                 return;

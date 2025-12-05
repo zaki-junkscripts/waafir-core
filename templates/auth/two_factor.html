@@ -220,6 +220,8 @@ document.addEventListener('DOMContentLoaded', function() {
             
             // Update hidden input with complete code
             updateHiddenInput();
+            // Update CTA button state
+            updateCTA();
         });
         
         input.addEventListener('keydown', function(e) {
@@ -229,6 +231,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 digitInputs[index - 1].value = '';
                 digitInputs[index - 1].classList.remove('filled');
                 updateHiddenInput();
+                updateCTA();
             }
             
             // Handle paste
@@ -262,6 +265,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
         updateHiddenInput();
         
+        // Update CTA button state after filling digits
+        updateCTA();
+        
         // Focus next empty input or last input
         const nextEmpty = Array.from(digitInputs).find(input => !input.value);
         if (nextEmpty) {
@@ -292,12 +298,23 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Recompute on every input
+    // Recompute on every input event
     digitInputs.forEach(input => {
-        input.addEventListener('input', updateCTA);
-        input.addEventListener('keydown', updateCTA);
-        input.addEventListener('paste', () => setTimeout(updateCTA, 0));
+        input.addEventListener('input', function() {
+            // Small delay to ensure value is updated
+            setTimeout(updateCTA, 0);
+        });
+        input.addEventListener('keydown', function(e) {
+            // Update after keydown for backspace and other keys
+            setTimeout(updateCTA, 0);
+        });
+        input.addEventListener('paste', function() {
+            // Update after paste completes
+            setTimeout(updateCTA, 10);
+        });
     });
+    
+    // Initial state check
     updateCTA();
 
     // Handle form submission with loading state

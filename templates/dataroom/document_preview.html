@@ -150,6 +150,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <script src="{% static 'assets/js/dataroom/main.js' %}"></script>
 <script src="{% static 'assets/js/dataroom/secure-viewer.js' %}"></script>
 {% if onlyoffice_api_url %}
@@ -295,28 +296,78 @@
                 loadPreview(data, documentId);
             })
             .fail(function(jqXHR) {
-                const errorMessage = jqXHR.status === 404 ? 'Document not found' : 
-                                   jqXHR.status === 403 ? 'Access denied' : 
-                                   'Failed to load document details';
+                let errorMessage = 'Failed to load document details';
+                let showRetryButton = false;
+                let redirectAfterError = true;
                 
-                // Hide spinner and show error
-                $('#document-loading-spinner').hide();
-                $('#document-preview-content').show().html(`
+                // Parse error response
+                let errorData = {};
+                try {
+                    errorData = jqXHR.responseJSON || {};
+                } catch (e) {
+                    errorData = {};
+                }
+                
+                // Handle different error types
+                if (jqXHR.status === 404) {
+                    errorMessage = 'Document not found';
+                } else if (jqXHR.status === 403) {
+                    errorMessage = 'Access denied';
+                } else if (jqXHR.status === 503 || errorData.error_type === 'conversion_failed' || errorData.error_type === 'processing_failed') {
+                    // Conversion/processing failure - show retry option
+                    errorMessage = 'Failed to load document';
+                    showRetryButton = true;
+                    redirectAfterError = false;
+                } else if (jqXHR.status === 500) {
+                    errorMessage = errorData.error || 'Server error while loading document';
+                    showRetryButton = true;
+                    redirectAfterError = false;
+                }
+                
+                // Hide spinner using multiple methods to ensure it works
+                const spinner = document.getElementById('document-loading-spinner');
+                const content = document.getElementById('document-preview-content');
+                
+                if (spinner) {
+                    spinner.style.display = 'none';
+                    spinner.style.visibility = 'hidden';
+                    spinner.style.opacity = '0';
+                    spinner.style.zIndex = '-1';
+                }
+                
+                if (content) {
+                    content.style.display = 'block';
+                    content.style.visibility = 'visible';
+                    content.style.opacity = '1';
+                }
+                
+                // Set error content
+                $('#document-preview-content').html(`
                     <div class="d-flex align-items-center justify-content-center h-100">
                         <div class="text-center text-muted">
                             <i class="bi bi-exclamation-triangle display-1 mb-3 text-warning"></i>
-                            <h5>${errorMessage}</h5>
-                            <p class="mb-0">Redirecting to dataroom...</p>
+                            <div class="headline-s text-secondary-950 font-weight-bold mb-2">${errorMessage}</div>
+                            <p class="text-l text-secondary-500 mb-0">${showRetryButton ? 'The document viewer encountered an issue. Please try again.' : 'Redirecting to dataroom...'}</p>
+                            ${showRetryButton ? `
+                                <button class="btn btn-primary mt-3" onclick="window.location.reload()">
+                                    <i class="bi bi-arrow-clockwise me-2"></i>Retry
+                                </button>
+                                <button class="btn btn-outline-secondary mt-3 ms-2" onclick="window.location.href='/dataroom/'">
+                                    Back to Dataroom
+                                </button>
+                            ` : ''}
                         </div>
                     </div>
                 `);
                 
                 showNotification(errorMessage, 'error');
                 
-                // Redirect to dataroom after error
-                setTimeout(() => {
-                    window.location.href = '/dataroom/';
-                }, 2000);
+                // Redirect to dataroom after error (only if not showing retry)
+                if (redirectAfterError) {
+                    setTimeout(() => {
+                        window.location.href = '/dataroom/';
+                    }, 2000);
+                }
             });
 
         // Handle download button click

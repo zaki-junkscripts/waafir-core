@@ -1,0 +1,117 @@
+name: Deploy Service (Reusable)
+
+on:
+  workflow_call:
+    inputs:
+      service_name:
+        required: true
+        type: string
+      ecr_repo:
+        required: true
+        type: string
+      ecs_service:
+        required: true
+        type: string
+      build_context:
+        required: true
+        type: string
+      dockerfile_path:
+        required: true
+        type: string
+      image_tag:
+        required: true
+        type: string
+    secrets:
+      AWS_ROLE_ARN:
+        required: true
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REGISTRY: 314146337513.dkr.ecr.us-east-1.amazonaws.com
+  ECS_CLUSTER: Waafir-Live-ECS-Cluster
+  PROJECT_NAME: Waafir
+  STAGE: Live
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.service_name }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActions-${{ inputs.service_name }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: |
+            image=moby/buildkit:latest
+
+      - name: Build, tag, and push image to Amazon ECR
+        id: build
+        env:
+          ECR_REPOSITORY: ${{ inputs.ecr_repo }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          echo "Building ${{ inputs.service_name }} service with BuildKit and caching..."
+          # Pull latest image for cache
+          docker pull $ECR_REGISTRY/$ECR_REPOSITORY:latest || true
+          
+          # Build with cache from ECR and BuildKit
+          docker buildx build \
+            --platform linux/amd64 \
+            --cache-from type=registry,ref=$ECR_REGISTRY/$ECR_REPOSITORY:latest \
+            --cache-to type=inline \
+            --tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
+            --tag $ECR_REGISTRY/$ECR_REPOSITORY:latest \
+            --file ${{ inputs.dockerfile_path }} \
+            --push \
+            ${{ inputs.build_context }}
+          
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Download task definition
+        run: |
+          TASK_DEF_FAMILY="${{ env.PROJECT_NAME }}-${{ env.STAGE }}-${{ inputs.service_name }}"
+          TASK_DEF=$(aws ecs describe-task-definition \
+            --task-definition $TASK_DEF_FAMILY \
+            --query taskDefinition 2>/dev/null || echo "{}")
+          echo "$TASK_DEF" > task-definition.json
+          echo "Task definition family: $TASK_DEF_FAMILY"
+
+      - name: Fill in the new image ID in the Amazon ECS task definition
+        id: task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: ${{ inputs.service_name }}
+          image: ${{ steps.build.outputs.image }}
+
+      - name: Deploy Amazon ECS task definition
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+        with:
+          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          service: ${{ inputs.ecs_service }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Deployment status
+        run: |
+          echo "✅ Successfully deployed ${{ inputs.service_name }} service"
+          echo "Image: ${{ steps.build.outputs.image }}"
+          echo "Service: ${{ inputs.ecs_service }}"
+

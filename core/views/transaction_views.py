@@ -2983,31 +2983,58 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         2. Transactions where the user has investor access (if active profile is investor)
         """
         from core.utils.profile_utils import get_active_business_profile
-        user = self.request.user
         
-        # Get the active business profile from session
-        active_profile = get_active_business_profile(self.request)
+        # Initialize error message attribute for toast notifications
+        self._queryset_error_message = None
         
-        if not active_profile:
-            # If no active profile, return empty queryset
+        try:
+            user = self.request.user
+            
+            # Get the active business profile from session
+            active_profile = get_active_business_profile(self.request)
+            
+            if not active_profile:
+                # If no active profile, set error message and return empty queryset
+                self._queryset_error_message = "No active business profile found. Please select a profile to view transactions."
+                return Transaction.objects.none()
+            
+            # Check if business_profile exists before accessing it
+            if not active_profile.business_profile:
+                logger.warning(f"User {user.id} has active profile without business_profile")
+                self._queryset_error_message = "Your business profile is not properly configured. Please contact support."
+                return Transaction.objects.none()
+            
+            # Check if the active profile is an investor
+            if active_profile.business_profile.is_investor():
+                # For investors, show transactions they have access to
+                return Transaction.objects.filter(
+                    access_permissions__investor=active_profile.business_profile,
+                    access_permissions__invitation_accepted=True
+                ).distinct()
+            else:
+                # For startups, show transactions for the active business profile
+                return Transaction.objects.filter(
+                    startup=active_profile.business_profile
+                ).distinct()
+                
+        except AttributeError as e:
+            # Handle cases where business_profile or its methods are not available
+            logger.error(f"AttributeError in get_queryset for user {getattr(self.request, 'user', 'unknown')}: {str(e)}")
+            self._queryset_error_message = "There was an issue loading your profile. Please try again or contact support."
             return Transaction.objects.none()
-        
-        # Check if the active profile is an investor
-        if active_profile.business_profile.is_investor():
-            # For investors, show transactions they have access to
-            return Transaction.objects.filter(
-                access_permissions__investor=active_profile.business_profile,
-                access_permissions__invitation_accepted=True
-            ).distinct()
-        else:
-            # For startups, show transactions for the active business profile
-            return Transaction.objects.filter(
-                startup=active_profile.business_profile
-            ).distinct()
+        except Exception as e:
+            # Catch any other unexpected exceptions and log them
+            logger.error(f"Unexpected error in get_queryset: {str(e)}")
+            self._queryset_error_message = "An unexpected error occurred while loading transactions. Please try again."
+            return Transaction.objects.none()
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         transaction = self.object
+        
+        # Pass any error message from get_queryset for toast notification
+        if hasattr(self, '_queryset_error_message') and self._queryset_error_message:
+            context['toast_error_message'] = self._queryset_error_message
         
         # Check if KYC is required for the startup business profile
         kyc_required = transaction.startup.requires_kyc
@@ -3855,9 +3882,10 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 
                 else:
                     # For unsupported document types, use regular download
+                    s3_expiration = getattr(settings, 'S3_PRESIGNED_URL_EXPIRATION', 3600)  # Default 1 hour
                     success, result = generate_presigned_url(
                         document_version.document_path,
-                        expiration=3600,  # 1 hour expiration
+                        expiration=s3_expiration,
                         file_name=document.document_name,
                         content_disposition='attachment'  # Force download instead of display
                     )

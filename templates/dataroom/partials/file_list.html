@@ -237,7 +237,8 @@
                 </thead>
                 <tbody>
                     {% for doc in documents %}
-                    <tr class="{% if doc.is_folder %}is-folder-row{% endif %}" {% if not doc.is_folder %}data-document-id="{{ doc.id }}" data-document-name="{{ doc.document_name|escape }}" ondblclick="window.open('/dataroom/document/{{ doc.id }}/preview/', '_blank')" style="cursor: pointer;"{% endif %}>
+                    <tr class="{% if doc.is_folder %}is-folder-row{% endif %} {% if not doc.is_folder %}file-row{% endif %}" 
+                        {% if not doc.is_folder %}data-document-id="{{ doc.id }}" data-document-name="{{ doc.document_name|escape }}" data-preview-url="/dataroom/document/{{ doc.id }}/preview/" style="cursor: pointer;"{% endif %}>
                         <td class="ps-4">
                             <input type="checkbox" class="form-check-input item-checkbox" data-id="{{ doc.id }}" data-is-favorite="{{ doc.is_favorite|yesno:'true,false' }}">
                         </td>

@@ -10,7 +10,7 @@
     <h4 class="mb-2 headline-m font-weight-bold text-secondary-950">KYC/AML Information</h4>
     <p class="mb-4 text-l font-weight-regular text-secondary-500">We require this information for compliance reasons. You may choose to provide it later.</p>
     <hr class="my-3" style="opacity:.1">
-    <form method="POST" enctype="multipart/form-data" class="kyc-form">
+    <form method="POST" enctype="multipart/form-data" class="kyc-form" action="{% url 'onboarding_step_three' %}">
         {% csrf_token %}
         <div class="select-scroll p-2" style="max-height: 600px; overflow-y: auto; overflow-x: hidden;">
             <div class="mb-4 p-3" style="border-radius: 12px; border: 1px solid var(--blue-500); background: var(--blue-25);">
@@ -269,12 +269,20 @@
       let shareholders = [];
       let pendingDelete = null; // { type: 'dynamic'|'server', index?: number, rowEl?: Element }
 
+      // Use the global phone validator from validators.js
       function isValidPhoneNumber(value){
           const phone = (value || '').trim();
           if (!phone) return false;
-          // Country code not required: validate by digits count (allowing +, spaces, dashes, parentheses)
-          const digitsCount = (phone.match(/\d/g) || []).length;
-          return digitsCount >= 10;
+          const validation = window.validatePhoneNumber(phone);
+          return validation.isValid;
+      }
+      
+      // Get phone validation error message
+      function getPhoneValidationError(value){
+          const phone = (value || '').trim();
+          if (!phone) return 'Phone number is required';
+          const validation = window.validatePhoneNumber(phone);
+          return validation.error || 'Enter a valid phone number';
       }
 
       function validate(){
@@ -381,7 +389,7 @@
           }
           // Phone: validate without requiring country code
           if (!isValidPhoneNumber(phone)){
-              setFieldError('modal_shareholder_phone', 'Enter a valid phone number');
+              setFieldError('modal_shareholder_phone', getPhoneValidationError(phone));
               valid = false;
           }
           // Email basic pattern
@@ -595,6 +603,26 @@
               }, 200);
           });
       }
+      
+      // Handle Enter key press to submit modal when button is enabled
+      const modalInputs = [modalName, modalPhone, modalEmail];
+      modalInputs.forEach(input => {
+          if (input) {
+              input.addEventListener('keydown', function(e) {
+                  // Check if Enter key is pressed
+                  if (e.key === 'Enter' || e.keyCode === 13) {
+                      // Check if the button is enabled (not disabled)
+                      if (modalEnabledWrap && !modalEnabledWrap.classList.contains('d-none')) {
+                          e.preventDefault(); // Prevent default form submission
+                          // Trigger the add button click
+                          if (addBtn) {
+                              addBtn.click();
+                          }
+                      }
+                  }
+              });
+          }
+      });
       
       // Event delegation for edit and delete buttons
       if (shareholdersList) {

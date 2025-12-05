@@ -526,6 +526,7 @@ def deactivate_user(request, user_id):
     target_user_profile.delete()
     
     # If user is not part of any other organization, deactivate their account
+    # Note: UserActiveMiddleware will automatically logout the user on their next request
     if not user.user_business_profiles.exists():
         user.is_active = False
         user.save(update_fields=['is_active'])

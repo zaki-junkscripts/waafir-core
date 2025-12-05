@@ -1,0 +1,32 @@
+name: Deploy to AWS ECS
+
+on:
+  push:
+    tags:
+      - 'v*'  # Deploy on version tags (e.g., v1.0.0, v1.2.3)
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Service to deploy (django only - OnlyOffice uses official Docker image)'
+        required: true
+        default: 'django'
+        type: choice
+        options:
+          - django
+
+jobs:
+  deploy-django:
+    if: github.event.inputs.service == 'django' || github.event_name == 'push'
+    uses: ./.github/workflows/deploy-service.yml
+    with:
+      service_name: django
+      ecr_repo: django
+      ecs_service: Waafir-Live-django-service
+      build_context: .
+      dockerfile_path: ./docker/Dockerfile
+      image_tag: ${{ github.ref_name }}
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+
+  # OnlyOffice uses the official Docker Hub image (onlyoffice/documentserver:latest)
+  # It is managed by Terraform, not CI/CD. Do not deploy OnlyOffice via CI/CD.

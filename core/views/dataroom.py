@@ -1,3 +1,10 @@
+"""
+Dataroom views module.
+
+This file contains the main dataroom view functions. Some functions may have been
+refactored into separate modules within the dataroom package, but this file maintains
+the core functionality for backward compatibility.
+"""
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse, FileResponse, Http404
@@ -10,37 +17,6 @@ from ..utils.s3_utils import upload_file_to_s3, upload_dataroom_file_to_s3, gene
 from ..utils.file_validators import FileValidators
 import json
 import logging
-from django.utils import timezone
-import os
-from django.conf import settings
-from django.http import Http404
-from django.core.cache import cache
-from ..utils.watermark_utils import add_watermark_to_pdf, watermark_image
-from ..utils.document_converter import convert_to_pdf
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
-import uuid
-from ..permissions import can_modify_documents, can_view_dataroom_documents
-from django.contrib import messages
-from core.models.transaction.transaction_document import TransactionDocument
-from core.models.transaction.transaction_access import TransactionAccess
-from core.models.transaction.transaction import Transaction
-from core.models.user_business_profile import UserBusinessProfile
-from django.views.decorators.http import require_POST, require_GET
-from core.utils.document_utils import get_mime_type_from_file, can_be_converted_to_pdf
-from django.utils.timesince import timesince
-from django.urls import reverse
-from django.db import transaction
-from pathlib import Path
-from datetime import datetime, timedelta
-from core.utils.url_utils import get_invitation_url
-from django.contrib.contenttypes.models import ContentType
-from auditlog.models import LogEntry
-from core.utils.ip_utils import get_client_ip
-from ..utils.excel_watermark_utils import process_excel_with_watermark
-import requests
-from core.utils.profile_utils import get_active_business_profile        
-                
 
 logger = logging.getLogger(__name__)
 

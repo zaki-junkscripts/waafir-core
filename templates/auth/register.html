@@ -117,6 +117,20 @@
             loadingSpinner.classList.remove('d-none');
             submitButton.disabled = true;
         });
+        
+        // Enhanced keyboard navigation
+        // Tab key works by default in HTML forms
+        // Enter key submits form from any field if form is valid
+        const formInputs = form.querySelectorAll('input[type="text"], input[type="email"], input[type="password"]');
+        formInputs.forEach(function(input) {
+            input.addEventListener('keydown', function(e) {
+                // Enter submits form if valid
+                if (e.key === 'Enter' && form.checkValidity()) {
+                    e.preventDefault();
+                    form.requestSubmit();
+                }
+            });
+        });
     })();
 </script>
 {% endblock %} 

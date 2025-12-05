@@ -92,6 +92,27 @@ function initializeBulkSelection() {
     });
 }
 
+// Initialize file row click handlers
+function initializeFileRowHandlers() {
+    // File row click handler - open file in new tab when clicking on row
+    document.querySelectorAll('.file-row').forEach(row => {
+        row.addEventListener('click', function(e) {
+            // Don't open if clicking on checkbox, action buttons, or their children
+            if (e.target.closest('.item-checkbox') || 
+                e.target.closest('.btn-group') || 
+                e.target.closest('button') ||
+                e.target.closest('input')) {
+                return;
+            }
+            
+            const url = this.getAttribute('data-preview-url');
+            if (url) {
+                window.open(url, '_blank');
+            }
+        });
+    });
+}
+
 // Handle bulk selection
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize individual delete/archive triggers
@@ -99,6 +120,9 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Initialize bulk selection
     initializeBulkSelection();
+    
+    // Initialize file row click handlers
+    initializeFileRowHandlers();
 
     // COMMENTED OUT - Summary feature not yet implemented
     // attachSummaryTooltips();
@@ -126,10 +150,12 @@ window.initializeBulkSelection = initializeBulkSelection;
 function reinitializeEventHandlers() {
     initializeDeleteTriggers();
     initializeBulkSelection();
+    initializeFileRowHandlers();
 }
 
 // Make reinitialize function globally accessible
 window.reinitializeFileListEventHandlers = reinitializeEventHandlers;
+window.initializeFileRowHandlers = initializeFileRowHandlers;
 
 // ===== AI Additions =====
 // COMMENTED OUT - Summary feature not yet implemented

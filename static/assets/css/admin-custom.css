@@ -663,3 +663,104 @@ a[href$="/core/customuser/add/"] {
 .hidden {
     display: none;
 }
+
+/* Lender API Key Copy Button Styles */
+.lender-api-key-container {
+    margin: 0;
+}
+
+.lender-api-key-input-wrapper {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    max-width: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+    transition: box-shadow 0.2s ease;
+}
+
+.lender-api-key-input {
+    flex: 1;
+    padding: 10px 14px;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    color: #333;
+    background-color: #f8f9fa;
+    border: none;
+    outline: none;
+    min-width: 0;
+    word-break: break-all;
+}
+
+.lender-api-key-input:focus {
+    background-color: #fff;
+}
+
+.copy-lender-api-key-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 14px;
+    background-color: #417690;
+    color: #fff;
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.copy-lender-api-key-btn:hover {
+    background-color: #2d5a6f;
+    transform: translateY(-1px);
+}
+
+.copy-lender-api-key-btn:active {
+    transform: translateY(0);
+    background-color: #1f3d4d;
+}
+
+.copy-lender-api-key-btn.copied {
+    background-color: #28a745;
+    animation: copySuccess 0.3s ease;
+}
+
+.copy-lender-api-key-btn.copied:hover {
+    background-color: #218838;
+}
+
+.copy-lender-api-key-btn i {
+    font-size: 12px;
+}
+
+@keyframes copySuccess {
+    0% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.05);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+/* Responsive design for smaller screens */
+@media (max-width: 768px) {
+    .lender-api-key-input-wrapper {
+        flex-direction: column;
+    }
+    
+    .lender-api-key-input {
+        border-bottom: 1px solid #ddd;
+    }
+    
+    .copy-lender-api-key-btn {
+        width: 100%;
+        border-radius: 0 0 6px 6px;
+    }
+}

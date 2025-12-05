@@ -169,6 +169,32 @@ document.querySelectorAll('.password-toggle').forEach(function(toggle) {
             submitButton.disabled = true;
         }
     });
+    
+    // Enhanced keyboard navigation
+    const emailInput = document.getElementById('id_email');
+    const passwordInput = document.getElementById('id_password');
+    
+    // Ensure Tab key works properly (should work by default, but ensure focus order)
+    if (emailInput) {
+        emailInput.addEventListener('keydown', function(e) {
+            // Tab moves to next field (default behavior)
+            // Enter submits form if valid
+            if (e.key === 'Enter' && form.checkValidity()) {
+                e.preventDefault();
+                form.requestSubmit();
+            }
+        });
+    }
+    
+    if (passwordInput) {
+        passwordInput.addEventListener('keydown', function(e) {
+            // Enter submits form if valid
+            if (e.key === 'Enter' && form.checkValidity()) {
+                e.preventDefault();
+                form.requestSubmit();
+            }
+        });
+    }
 })();
 </script>
 {% endblock %}

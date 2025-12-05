@@ -88,6 +88,17 @@
               <input type="text" class="form-control digit-input text-s" maxlength="1" data-index="5" autocomplete="off">
             </div>
             <input type="hidden" name="code" id="verification-code">
+            {% if 2fa_messages %}
+            <div class="mt-2">
+              <div id="inline-2fa-error" class="text-xs" style="color: var(--error-500);">
+                {% for message in 2fa_messages %}
+                  {% if message.type == '2fa' and 'danger' in message.tags %}
+                    {{ message.message }}
+                  {% endif %}
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
           </div>
           <div class="col-12 d-flex justify-content-between align-items-center">
             <a href="javascript:void(0);" onclick="submitAdminBackToLogin()" class="text-xs" style="color: var(--secondary-600); text-decoration: none;">Back to Login</a>
@@ -190,7 +201,19 @@
         }
       }
 
+      // Clear error state when user starts typing
+      function clearErrorState() {
+        digitInputs.forEach(function(input){
+          input.classList.remove('error');
+        });
+        var errorDiv = document.getElementById('inline-2fa-error');
+        if (errorDiv) {
+          errorDiv.textContent = '';
+        }
+      }
+
       function fillDigits(digits) {
+        clearErrorState();
         digitInputs.forEach(function(input, index){
           if (digits[index]) {
             input.value = digits[index];
@@ -213,6 +236,7 @@
           if (value) {
             e.target.classList.add('filled');
             e.target.classList.remove('error');
+            clearErrorState();
             if (index < digitInputs.length - 1) { digitInputs[index + 1].focus(); }
           } else {
             e.target.classList.remove('filled');
@@ -247,6 +271,15 @@
       });
 
       updateCTA();
+      
+      // Check if there's an error message and apply error styling
+      var errorDiv = document.getElementById('inline-2fa-error');
+      if (errorDiv && errorDiv.textContent.trim()) {
+        digitInputs.forEach(function(input){
+          input.classList.add('error');
+        });
+      }
+      
       if (digitInputs[0]) { digitInputs[0].focus(); }
 
       if (form) {

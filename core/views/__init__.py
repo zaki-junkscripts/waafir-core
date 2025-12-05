@@ -13,3 +13,4 @@ from .error_views import *
 from .dataroom_admin_views import *
 from .subscription import *
 from .ai_organize import *
+from .health import health_check

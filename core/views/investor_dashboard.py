@@ -248,7 +248,6 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
         loan_status_error = None
         try:
             loan_status_df = get_loan_status_evolution_data(startup_id=str(startup.id))
-            print('------------------', loan_status_df.head())
             if not loan_status_df.empty:
                 loan_status_chart = create_loan_status_evolution_chart(loan_status_df, startup_id=str(startup.id))
                 loan_status_pct_chart = create_loan_status_percentage_chart(loan_status_df, startup_id=str(startup.id))

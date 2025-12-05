@@ -67,6 +67,10 @@
 
     <script src="{% static 'assets/js/bootstrap.bundle.min.js' %}"></script>
     <script src="{% static 'assets/js/jquery.min.js' %}"></script>
+    
+    <!-- Shared Validators - must load before forms -->
+    <script src="{% static 'js/validators.js' %}"></script>
+    
     <script src="{% static 'assets/js/auth.js' %}"></script>
     {% block extra_js %}{% endblock %}
 </body>
