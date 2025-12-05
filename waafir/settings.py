@@ -91,7 +91,7 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_SAVE_EVERY_REQUEST = True  # Update the session cookie on every request
 
 # CORS Settings
-CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS')
+CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[])
 
 # Allow specific headers for CORS
 CORS_ALLOW_HEADERS = [
@@ -423,7 +423,7 @@ ONLYOFFICE_API_URL = f"{ONLYOFFICE_SERVER_URL}/web-apps/apps/api/documents/api.j
 ONLYOFFICE_PUBLIC_URL = env('ONLYOFFICE_PUBLIC_URL')
 
 # OnlyOffice security configuration
-ONLYOFFICE_ALLOWED_IPS = env.list('ONLYOFFICE_ALLOWED_IPS')
+ONLYOFFICE_ALLOWED_IPS = env.list('ONLYOFFICE_ALLOWED_IPS', default=[])
 
 # Document sharing settings
 DOCUMENT_SHARE_EXPIRY_DAYS = env.int('DOCUMENT_SHARE_EXPIRY_DAYS', default=7)  # Default 7 days for share links
