@@ -24,6 +24,36 @@ from core.utils.dataroom_template_loader import load_template, TemplateNotFound
 
 logger = logging.getLogger(__name__)
 
+# AWS Bedrock Retrieve operation has a 20000 character limit for retrievalQuery.text
+# We truncate to 19900 to leave a small buffer
+MAX_RAG_QUERY_LENGTH = 19900
+
+
+def _truncate_rag_query(query: str) -> str:
+    """
+    Truncate query text to ensure it doesn't exceed AWS Bedrock's 20000 character limit.
+    
+    Args:
+        query: The query text to potentially truncate
+        
+    Returns:
+        Truncated query text (or original if within limit)
+    """
+    if not query:
+        return query
+    
+    if len(query) <= MAX_RAG_QUERY_LENGTH:
+        return query
+    
+    # Truncate and add indicator
+    truncated = query[:MAX_RAG_QUERY_LENGTH]
+    logger.warning(
+        "RAG query truncated from %d to %d characters to meet AWS Bedrock limit",
+        len(query),
+        len(truncated)
+    )
+    return truncated
+
 
 @staff_member_required
 def ai_sandbox_home(request):
@@ -463,8 +493,10 @@ Return JSON with rename_suggestions array:
             return JsonResponse(result)
     else:
         # Call the API
+        # Truncate query to avoid AWS Bedrock 20000 character limit
+        truncated_query = _truncate_rag_query(user_prompt_formatted)
         request_body = {
-            'q': user_prompt_formatted,
+            'q': truncated_query,
             'dataroom_id': f'dataroom-{dataroom.id}',
             'system_prompt': system_prompt_formatted,
             'max_tokens': prompt.max_tokens,
@@ -476,11 +508,12 @@ Return JSON with rename_suggestions array:
         error_message = ""
         try:
             # Use exact same API call as original AI Organize
+            # Reduced timeout to 30s to prevent server hang-ups
             response = requests.post(
                 rag_url,
                 json=request_body,
                 headers={'Content-Type': 'application/json'},
-                timeout=60
+                timeout=30
             )
             response.raise_for_status()  # Match original error handling
             duration_ms = (time.perf_counter() - start_time) * 1000
@@ -520,21 +553,39 @@ Return JSON with rename_suggestions array:
                     result['warning'] = 'Unable to parse AI response as JSON. Showing raw response.'
                     result['success'] = True
                 
+        except requests.Timeout as exc:
+            error_message = "Request timeout"
+            result['error'] = 'API request timed out after 30 seconds'
+            result['success'] = False
+            logger.error("RAG search timeout: %s", exc)
+        except requests.ConnectionError as exc:
+            error_message = f"Connection error: {exc}"
+            result['error'] = 'Failed to connect to RAG API. The service may be unavailable.'
+            result['success'] = False
+            logger.error("RAG search connection error: %s", exc)
         except requests.HTTPError as exc:
             error_message = f"HTTPError: {exc}"
             result['error'] = f'API returned {response.status_code if response else "unknown"}: {exc}'
             result['response_text'] = getattr(exc.response, 'text', '')[:1000] if hasattr(exc, 'response') else ''
             result['success'] = False
             logger.error("RAG search HTTP error: %s -> %s", exc, getattr(exc.response, "text", "") if hasattr(exc, 'response') else "")
-        except requests.Timeout:
-            error_message = "Request timeout"
-            result['error'] = 'API request timed out after 60 seconds'
+        except requests.RequestException as exc:
+            error_message = f"Request exception: {exc}"
+            result['error'] = f'Network error: {str(exc)}'
             result['success'] = False
+            logger.error("RAG search request exception: %s", exc)
         except Exception as exc:
             error_message = str(exc)
-            result['error'] = str(exc)
+            result['error'] = f'Unexpected error: {str(exc)}'
             result['success'] = False
             logger.exception("Unexpected error calling RAG search API: %s", exc)
+        finally:
+            # Ensure response is properly closed to prevent connection leaks
+            if response is not None:
+                try:
+                    response.close()
+                except Exception:
+                    pass
     
     # Update prompt with test results
     prompt.last_test_at = timezone.now()

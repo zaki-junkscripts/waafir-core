@@ -19,6 +19,36 @@ from core.utils.document_text_extractor import (
 
 logger = logging.getLogger(__name__)
 
+# AWS Bedrock Retrieve operation has a 20000 character limit for retrievalQuery.text
+# We truncate to 19900 to leave a small buffer
+MAX_RAG_QUERY_LENGTH = 19900
+
+
+def _truncate_rag_query(query: str) -> str:
+    """
+    Truncate query text to ensure it doesn't exceed AWS Bedrock's 20000 character limit.
+    
+    Args:
+        query: The query text to potentially truncate
+        
+    Returns:
+        Truncated query text (or original if within limit)
+    """
+    if not query:
+        return query
+    
+    if len(query) <= MAX_RAG_QUERY_LENGTH:
+        return query
+    
+    # Truncate and add indicator
+    truncated = query[:MAX_RAG_QUERY_LENGTH]
+    logger.warning(
+        "RAG query truncated from %d to %d characters to meet AWS Bedrock limit",
+        len(query),
+        len(truncated)
+    )
+    return truncated
+
 SUMMARY_PREFETCH = Prefetch(
     "latest_version__artifacts",
     queryset=DocumentArtifact.objects.filter(
@@ -202,6 +232,7 @@ def _fetch_rag_summary(*, document_id: str, tenant_id: str, dataroom_id: str) ->
         "dataroom_id": dataroom_id,
     }
 
+    response = None
     try:
         response = requests.get(api_url, params=params, timeout=30)
         response.raise_for_status()
@@ -211,9 +242,28 @@ def _fetch_rag_summary(*, document_id: str, tenant_id: str, dataroom_id: str) ->
         summary_text = data.get("response", "")
         return summary_text if summary_text else None
         
+    except requests.Timeout as exc:
+        logger.warning("RAG summary API timeout for document %s: %s", document_id, exc)
+        return None
+    except requests.ConnectionError as exc:
+        logger.warning("RAG summary API connection error for document %s: %s", document_id, exc)
+        return None
+    except requests.HTTPError as exc:
+        logger.warning("RAG summary API HTTP error for document %s: %s", document_id, exc)
+        return None
+    except requests.RequestException as exc:
+        logger.warning("RAG summary API request error for document %s: %s", document_id, exc)
+        return None
     except Exception as exc:
         logger.warning("RAG summary API error for document %s: %s", document_id, exc)
         return None
+    finally:
+        # Ensure response is properly closed to prevent connection leaks
+        if response is not None:
+            try:
+                response.close()
+            except Exception:
+                pass
 
 
 def _extract_version_excerpt(version, limit: int = 1200) -> str | None:
@@ -470,8 +520,10 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
     logger.info("System prompt: %s", system_prompt)
     
     # Build POST request body with all required parameters
+    # Truncate query to avoid AWS Bedrock 20000 character limit
+    truncated_prompt = _truncate_rag_query(prompt)
     request_body = {
-        "q": prompt,
+        "q": truncated_prompt,
         "dataroom_id": f"dataroom-{payload['dataroom_id']}",
         "system_prompt": system_prompt,
         "max_tokens": max_tokens,
@@ -500,21 +552,36 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
             return parsed
         logger.warning("Unable to parse AI response; using heuristic output. Response content: %s", 
                       _truncate_for_log(str(content), 500))
+    except requests.Timeout as exc:
+        error_message = f"Request timeout: {exc}"
+        logger.error("RAG search timeout: %s", exc)
+    except requests.ConnectionError as exc:
+        error_message = f"Connection error: {exc}"
+        logger.error("RAG search connection error: %s", exc)
     except requests.HTTPError as exc:
         error_message = f"HTTPError: {exc}"
         logger.error("RAG search HTTP error: %s -> %s", exc, getattr(exc.response, "text", ""))
+    except requests.RequestException as exc:
+        error_message = f"Request exception: {exc}"
+        logger.error("RAG search request exception: %s", exc)
     except Exception as exc:
         error_message = str(exc)
         logger.exception("Unexpected error calling RAG search API: %s", exc)
     finally:
+        # Ensure response is properly closed to prevent connection leaks
+        if response is not None:
+            try:
+                response.close()
+            except Exception:
+                pass
         duration_ms = (time.perf_counter() - start) * 1000 if rag_url else None
         if rag_url:
             # Log with redacted prompt for large requests
             log_body = {**request_body}
-            if len(prompt) > 500:
-                log_body["q"] = f"[prompt: {len(prompt)} chars]"
+            if len(truncated_prompt) > 500:
+                log_body["q"] = f"[prompt: {len(truncated_prompt)} chars (original: {len(prompt)} chars)]"
             else:
-                log_body["q"] = prompt
+                log_body["q"] = truncated_prompt
             _log_rag_call(
                 url=rag_url,
                 method="POST",
