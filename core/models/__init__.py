@@ -17,6 +17,7 @@ from .shareholders import Shareholders
 from .user_business_profile import UserBusinessProfile
 from .company_invitation import CompanyInvitation
 from .global_settings import GlobalSettings
+from .ai_prompt_config import AIPromptConfig
 from .subscription import SubscriptionPlan, Subscription, UsageLog, UNLIMITED
 from .transaction.transaction import Transaction
 from .transaction.investor_commitment import InvestorCommitment
@@ -47,6 +48,7 @@ auditlog.register(Favorite)
 auditlog.register(Sharelink)
 auditlog.register(UserBusinessProfile)
 auditlog.register(GlobalSettings)
+auditlog.register(AIPromptConfig)
 auditlog.register(Transaction)
 auditlog.register(InvestorCommitment)
 auditlog.register(SubscriptionPlan)
@@ -79,4 +81,6 @@ __all__ = [
     # 'TransactionAccess',
     # 'TransactionInvestorDocumentPermission',
     'RequestLog',
+    'AIPromptConfig',
+    'DataroomTemplate',
 ]

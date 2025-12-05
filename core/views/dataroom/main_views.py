@@ -305,6 +305,28 @@ def dataroom_view(request):
             logger.error(f"Error processing recent document versions: {str(e)}")
             # Continue without processing recent document versions if there's an error
         
+        # Prepare AI Organise selector data
+        try:
+            ai_funding_options = [
+                {"value": value, "label": label}
+                for value, label in Transaction.TRANSACTION_TYPE_CHOICES
+            ]
+        except Exception:
+            ai_funding_options = []
+
+        default_funding = (
+            business_profile.transactions.filter(status='ACTIVE')
+            .order_by('-created_at')
+            .values_list('transaction_type', flat=True)
+            .first()
+        ) or (Transaction.TRANSACTION_TYPE_CHOICES[0][0] if Transaction.TRANSACTION_TYPE_CHOICES else 'EQUITY')
+
+        ai_stage_value = getattr(business_profile, 'business_segment', 'seed')
+        try:
+            ai_stage_label = business_profile.get_business_segment_display()
+        except Exception:
+            ai_stage_label = ai_stage_value.title() if isinstance(ai_stage_value, str) else 'Stage'
+        
         # Render the template
         try:
             return render(request, 'dataroom/main.html', {
@@ -315,7 +337,11 @@ def dataroom_view(request):
                 'current_path': current_path,
                 'current_folder': parent_folder,
                 'parent_folder': parent_folder,
-                'can_modify_documents': has_modify_permission
+                'can_modify_documents': has_modify_permission,
+                'ai_funding_options': ai_funding_options,
+                'ai_stage_value': ai_stage_value,
+                'ai_stage_label': ai_stage_label,
+                'ai_default_funding': default_funding,
             })
         except Exception as e:
             logger.error(f"Error rendering dataroom template: {str(e)}")
@@ -554,6 +580,28 @@ def folder_view(request, folder_id):
             logger.error(f"Error processing recent document versions: {str(e)}")
             # Continue without processing recent document versions if there's an error
         
+        # Prepare AI Organise selector data
+        try:
+            ai_funding_options = [
+                {"value": value, "label": label}
+                for value, label in Transaction.TRANSACTION_TYPE_CHOICES
+            ]
+        except Exception:
+            ai_funding_options = []
+
+        default_funding = (
+            business_profile.transactions.filter(status='ACTIVE')
+            .order_by('-created_at')
+            .values_list('transaction_type', flat=True)
+            .first()
+        ) or (Transaction.TRANSACTION_TYPE_CHOICES[0][0] if Transaction.TRANSACTION_TYPE_CHOICES else 'EQUITY')
+
+        ai_stage_value = getattr(business_profile, 'business_segment', 'seed')
+        try:
+            ai_stage_label = business_profile.get_business_segment_display()
+        except Exception:
+            ai_stage_label = ai_stage_value.title() if isinstance(ai_stage_value, str) else 'Stage'
+        
         # Render the template
         try:
             return render(request, 'dataroom/main.html', {
@@ -564,7 +612,11 @@ def folder_view(request, folder_id):
                 'current_path': current_path,
                 'current_folder': parent_folder,
                 'parent_folder': parent_folder,
-                'can_modify_documents': has_modify_permission
+                'can_modify_documents': has_modify_permission,
+                'ai_funding_options': ai_funding_options,
+                'ai_stage_value': ai_stage_value,
+                'ai_stage_label': ai_stage_label,
+                'ai_default_funding': default_funding,
             })
         except Exception as e:
             logger.error(f"Error rendering dataroom template: {str(e)}")

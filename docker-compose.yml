@@ -56,6 +56,7 @@ services:
       - DB_NAME=waafir_dev
       - DB_USER=waafir_user
       - DB_PASSWORD=waafir_dev_password
+      - ENABLE_BASIC_AUTH=false
     depends_on:
       postgres:
         condition: service_healthy

@@ -1,0 +1,438 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/admin/ai_sandbox.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="ai-sandbox-wrapper">
+    <a href="{% url 'ai_sandbox_home' %}" class="back-link">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+        </svg>
+        Back to AI Sandbox
+    </a>
+    
+    <div class="ai-sandbox-header">
+        <h1 class="ai-sandbox-title">
+            {{ title }}
+            {% if prompt %}
+            <span class="status-badge status-{{ prompt.status }}">{{ prompt.get_status_display }}</span>
+            {% endif %}
+        </h1>
+        {% if prompt %}
+        <div class="ai-sandbox-actions">
+            <a href="{% url 'ai_sandbox_test_page' prompt.pk %}" class="ai-btn ai-btn-primary">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+                </svg>
+                Test Prompt
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    
+    <form method="post" class="form-container">
+        {% csrf_token %}
+        
+        <div class="form-section">
+            <h2 class="form-section-title">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
+                </svg>
+                Basic Settings
+            </h2>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">
+                        Feature <span class="required">*</span>
+                    </label>
+                    <select name="feature" class="form-select" required>
+                        {% for value, label in feature_choices %}
+                        <option value="{{ value }}" {% if prompt and prompt.feature == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <p class="form-help">Which AI feature this prompt is for</p>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">
+                        Prompt Name <span class="required">*</span>
+                    </label>
+                    <input type="text" name="name" class="form-input" 
+                           value="{{ prompt.name|default:'' }}" 
+                           placeholder="e.g., Improved Organize v2" required>
+                    <p class="form-help">A descriptive name for this prompt version</p>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea name="description" class="form-textarea" rows="3"
+                          placeholder="Notes about what this prompt does or changes made...">{{ prompt.description|default:'' }}</textarea>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Max Tokens</label>
+                    <input type="number" name="max_tokens" class="form-input" 
+                           value="{{ prompt.max_tokens|default:2000 }}" min="50" max="8000">
+                    <p class="form-help">Maximum tokens for AI response (50-8000). Default: 2000. Use 4000+ for complex JSON responses (AI Organize).</p>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Temperature</label>
+                    <input type="number" name="temperature" class="form-input" 
+                           value="{{ prompt.temperature|default:0.2 }}" 
+                           min="0" max="1" step="0.1">
+                    <p class="form-help">AI creativity (0.0 = deterministic, 1.0 = creative)</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="form-section">
+            <h2 class="form-section-title">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" />
+                </svg>
+                System Prompt
+            </h2>
+            
+            <div class="placeholder-info">
+                <p class="placeholder-info-title">Available Placeholders</p>
+                <div class="placeholder-list">
+                    <span class="placeholder-tag">{stage}</span>
+                    <span class="placeholder-tag">{funding_type}</span>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">
+                    System Prompt <span class="required">*</span>
+                </label>
+                <textarea name="system_prompt" id="system_prompt" class="form-textarea" 
+                          placeholder="You are a..." required>{{ prompt.system_prompt|default:'' }}</textarea>
+                <p class="form-help">Sets the AI's behavior and role. Keep it concise.</p>
+                <p class="char-count"><span id="system_prompt_count">0</span> characters</p>
+            </div>
+        </div>
+        
+        <div class="form-section">
+            <h2 class="form-section-title">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" />
+                </svg>
+                User Prompt Template
+            </h2>
+            
+            <div class="placeholder-info">
+                <p class="placeholder-info-title">Available Placeholders</p>
+                <div class="placeholder-list">
+                    <span class="placeholder-tag">{stage}</span>
+                    <span class="placeholder-tag">{funding_type}</span>
+                    <span class="placeholder-tag">{template}</span>
+                    <span class="placeholder-tag">{documents}</span>
+                    <span class="placeholder-tag">{document_name}</span>
+                    <span class="placeholder-tag">{document_content}</span>
+                    <span class="placeholder-tag">{current_name}</span>
+                    <span class="placeholder-tag">{summary}</span>
+                </div>
+            </div>
+            
+            <!-- Format Requirements Warning -->
+            <div id="format-requirements" class="format-requirements-box" style="display: none;">
+                <div class="format-requirements-header">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
+                    </svg>
+                    <strong>Required Response Format</strong>
+                </div>
+                <div id="format-requirements-content"></div>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">
+                    User Prompt Template <span class="required">*</span>
+                </label>
+                <textarea name="user_prompt_template" id="user_prompt_template" 
+                          class="form-textarea large" required>{{ prompt.user_prompt_template|default:'' }}</textarea>
+                <p class="form-help">The main prompt sent to the AI. Use placeholders that will be replaced with actual data.</p>
+                <p class="char-count"><span id="user_prompt_count">0</span> characters</p>
+            </div>
+        </div>
+        
+        <div class="form-section" id="template-section" style="display: {% if prompt and prompt.feature != 'ai_organize' %}none{% else %}block{% endif %};">
+            <h2 class="form-section-title">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+                </svg>
+                Folder Template Structure
+            </h2>
+            
+            <div class="form-group">
+                <label class="form-label">
+                    Template Structure (JSON) <span class="required">*</span>
+                </label>
+                <textarea name="template_structure" id="template_structure" 
+                          class="form-textarea large" 
+                          rows="20"
+                          required>{% if template_structure_json %}{{ template_structure_json }}{% else %}{
+  "Corporate Documents": {
+    "Certificate of Incorporation": [],
+    "Memorandum and Articles of Association": [],
+    "Board Resolutions": [],
+    "Shareholders' Agreements": [],
+    "Cap Table": []
+  },
+  "Financial Statements": {
+    "Audited Accounts": [],
+    "Management Accounts": [],
+    "Budgets and Forecasts": [],
+    "Tax Filings": []
+  },
+  "Legal Documents": {
+    "Contracts": [],
+    "Litigation": [],
+    "Regulatory Filings": []
+  },
+  "Operational Data": {
+    "Customer Data": [],
+    "Supplier Information": [],
+    "Asset Registers": []
+  },
+  "Business Overview & Presentations": {
+    "Pitch Decks": [],
+    "Business Plans": [],
+    "Investor Presentations": []
+  }
+}{% endif %}</textarea>
+                <p class="form-help">JSON structure defining the folder hierarchy. Each leaf node should contain an empty array. This template is the same for all companies and funding types.</p>
+                <button type="button" onclick="formatJSON()" class="ai-btn ai-btn-secondary ai-btn-sm" style="margin-top: 10px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                    Format JSON
+                </button>
+            </div>
+        </div>
+        
+        <div class="form-actions">
+            <a href="{% url 'ai_sandbox_home' %}" class="ai-btn ai-btn-secondary">Cancel</a>
+            {% if prompt and prompt.status != 'committed' %}
+            <button type="button" onclick="deletePrompt()" class="ai-btn ai-btn-secondary" style="background: #dc3545; color: white; border-color: #dc3545;">Delete</button>
+            {% endif %}
+            <button type="submit" class="ai-btn ai-btn-primary">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                </svg>
+                Save Prompt
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+// Character counters
+function updateCharCount(textareaId, counterId) {
+    const textarea = document.getElementById(textareaId);
+    const counter = document.getElementById(counterId);
+    if (textarea && counter) {
+        counter.textContent = textarea.value.length;
+        textarea.addEventListener('input', () => {
+            counter.textContent = textarea.value.length;
+        });
+    }
+}
+
+updateCharCount('system_prompt', 'system_prompt_count');
+updateCharCount('user_prompt_template', 'user_prompt_count');
+
+// Format requirements for each feature
+const formatRequirements = {
+    'ai_organize': `
+        <p><strong>⚠️ CRITICAL: Your prompt MUST instruct the AI to return ONLY valid JSON in this exact format:</strong></p>
+        <pre style="background: #f8f9fa; padding: 1rem; border-radius: 0.375rem; overflow-x: auto; font-size: 0.8125rem; line-height: 1.6;">{
+  "suggested_structure": {
+    "Corporate Documents": {
+      "Certificate of Incorporation": ["doc1.pdf", "doc2.pdf"],
+      "Board Resolutions": []
+    }
+  },
+  "document_mappings": [
+    {
+      "document_id": "abc-123",
+      "document_name": "doc1.pdf",
+      "suggested_path": "Corporate Documents/Certificate of Incorporation"
+    }
+  ],
+  "rename_suggestions": [
+    {
+      "document_id": "def-456",
+      "current_name": "file_v2_final.pdf",
+      "suggested_name": "Shareholders Agreement 2024.pdf",
+      "reason": "Generic filename lacks context - new name identifies document type and date"
+    }
+  ],
+  "missing_sections": ["Financial Statements/Audited Accounts"],
+  "completeness_score": 75
+}</pre>
+        <p><strong>Requirements:</strong></p>
+        <ul style="margin: 0.5rem 0; padding-left: 1.5rem;">
+            <li>Response MUST be valid JSON only - no markdown code blocks, no explanatory text before/after</li>
+            <li><code>suggested_structure</code> must match the template structure exactly, with document names in arrays at leaf nodes</li>
+            <li><code>document_mappings</code> must include all documents with their suggested paths</li>
+            <li><code>rename_suggestions</code> should include 5-10 suggestions with specific reasons</li>
+            <li>Use <code>max_tokens: 4000+</code> for complex structures to ensure complete JSON</li>
+        </ul>
+        <p style="margin-top: 0.75rem; color: #dc3545;"><strong>💡 Tip:</strong> Add this to your prompt: "Return ONLY valid JSON. Do not include markdown code blocks, explanations, or any text outside the JSON object."</p>
+    `,
+    'ai_summary': `
+        <p><strong>⚠️ CRITICAL: Your prompt MUST instruct the AI to return plain text summary in this format:</strong></p>
+        <pre style="background: #f8f9fa; padding: 1rem; border-radius: 0.375rem; overflow-x: auto; font-size: 0.8125rem; line-height: 1.6;">**Suggested VDR Folder Path:** Corporate Documents/Certificate of Incorporation
+
+**Key Highlights:**
+- Document type: Certificate of Incorporation
+- Company registration details
+- Incorporation date: 2020-01-15
+
+**Summary:**
+This document contains the official certificate of incorporation for the company, including registration number, date of incorporation, and registered address details.</pre>
+        <p><strong>Requirements:</strong></p>
+        <ul style="margin: 0.5rem 0; padding-left: 1.5rem;">
+            <li>Response should be plain text or markdown - NOT JSON</li>
+            <li>Include "Suggested VDR Folder Path:" section for AI Organize compatibility</li>
+            <li>Include "Key Highlights:" section with bullet points</li>
+            <li>Include "Summary:" section with detailed description</li>
+            <li>Keep summary concise but informative (100-300 words recommended)</li>
+        </ul>
+        <p style="margin-top: 0.75rem; color: #dc3545;"><strong>💡 Tip:</strong> The summary format is flexible, but including the VDR folder path helps AI Organize work better.</p>
+    `,
+    'ai_rename': `
+        <p><strong>⚠️ CRITICAL: Your prompt MUST instruct the AI to return ONLY valid JSON in this exact format:</strong></p>
+        <pre style="background: #f8f9fa; padding: 1rem; border-radius: 0.375rem; overflow-x: auto; font-size: 0.8125rem; line-height: 1.6;">{
+  "rename_suggestions": [
+    {
+      "current_name": "file_v2_final.pdf",
+      "suggested_name": "Shareholders Agreement 2024.pdf",
+      "reason": "Generic filename lacks context - new name identifies document type and date"
+    }
+  ]
+}</pre>
+        <p><strong>Requirements:</strong></p>
+        <ul style="margin: 0.5rem 0; padding-left: 1.5rem;">
+            <li>Response MUST be valid JSON only - no markdown code blocks, no explanatory text</li>
+            <li><code>rename_suggestions</code> must be an array of objects</li>
+            <li>Each suggestion must include: <code>current_name</code>, <code>suggested_name</code> (max 50 chars), and <code>reason</code></li>
+            <li>Provide specific, actionable reasons for each rename</li>
+        </ul>
+        <p style="margin-top: 0.75rem; color: #dc3545;"><strong>💡 Tip:</strong> Add this to your prompt: "Return ONLY valid JSON. Do not include markdown code blocks or explanations."</p>
+    `
+};
+
+// Show/hide template section and format requirements based on feature selection
+function updateFormatRequirements() {
+    const featureSelect = document.querySelector('select[name="feature"]');
+    const templateSection = document.getElementById('template-section');
+    const formatBox = document.getElementById('format-requirements');
+    const formatContent = document.getElementById('format-requirements-content');
+    
+    if (!featureSelect || !templateSection || !formatBox || !formatContent) {
+        console.warn('Format requirements: Some elements not found');
+        return;
+    }
+    
+    const feature = featureSelect.value;
+    
+    // Update template section
+    if (feature === 'ai_organize') {
+        templateSection.style.display = 'block';
+        const textarea = templateSection.querySelector('textarea');
+        if (textarea) textarea.required = true;
+    } else {
+        templateSection.style.display = 'none';
+        const textarea = templateSection.querySelector('textarea');
+        if (textarea) textarea.required = false;
+    }
+    
+    // Update format requirements
+    if (formatRequirements[feature]) {
+        formatBox.style.display = 'block';
+        formatContent.innerHTML = formatRequirements[feature];
+    } else {
+        formatBox.style.display = 'none';
+    }
+}
+
+// Initialize when page loads
+function initFormatRequirements() {
+    const featureSelect = document.querySelector('select[name="feature"]');
+    if (featureSelect) {
+        // Set up change listener
+        featureSelect.addEventListener('change', updateFormatRequirements);
+        // Update immediately
+        updateFormatRequirements();
+    }
+}
+
+// Run when DOM is ready
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initFormatRequirements);
+} else {
+    // DOM is already ready
+    initFormatRequirements();
+}
+
+// Also run on window load as a fallback
+window.addEventListener('load', function() {
+    updateFormatRequirements();
+});
+
+// Format JSON function
+function formatJSON() {
+    const textarea = document.getElementById('template_structure');
+    if (!textarea) return;
+    
+    try {
+        const parsed = JSON.parse(textarea.value);
+        textarea.value = JSON.stringify(parsed, null, 2);
+    } catch (e) {
+        alert('Invalid JSON: ' + e.message);
+    }
+}
+
+{% if prompt %}
+function deletePrompt() {
+    if (!confirm('Are you sure you want to delete this prompt? This cannot be undone.')) {
+        return;
+    }
+    
+    fetch(`/admin/ai-sandbox/delete/{{ prompt.pk }}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            window.location.href = '{% url "ai_sandbox_home" %}';
+        } else {
+            alert('Error: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        alert('Error deleting prompt: ' + error);
+    });
+}
+{% endif %}
+</script>
+{% endblock %}

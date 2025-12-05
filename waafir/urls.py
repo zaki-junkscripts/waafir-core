@@ -26,6 +26,7 @@ from core.views.password_reset import (
     CustomPasswordResetConfirmView, CustomPasswordResetCompleteView
 )
 from core.admin_views import admin_dashboard, performance_data_upload_view, performance_data_status  # Import our custom dashboard view
+from core.views import ai_sandbox  # AI Prompt Sandbox views
 from django.views.defaults import page_not_found, server_error
 from core.views.error_views import custom_404_view
 from core.views.health import health_check
@@ -61,6 +62,18 @@ urlpatterns = [
     # Admin historical upload - must come before admin.site.urls
     path("admin/performance-data/<uuid:business_profile_id>/", performance_data_upload_view, name="admin_performance_data"),
     path("admin/performance-data/<uuid:business_profile_id>/status/", performance_data_status, name="admin_performance_data_status"),
+    
+    # AI Prompt Sandbox - Admin tool for testing AI prompts
+    path("admin/ai-sandbox/", ai_sandbox.ai_sandbox_home, name="ai_sandbox_home"),
+    path("admin/ai-sandbox/edit/", ai_sandbox.ai_sandbox_edit, name="ai_sandbox_edit"),
+    path("admin/ai-sandbox/edit/<uuid:prompt_id>/", ai_sandbox.ai_sandbox_edit, name="ai_sandbox_edit"),
+    path("admin/ai-sandbox/test/<uuid:prompt_id>/", ai_sandbox.ai_sandbox_test, name="ai_sandbox_test"),
+    path("admin/ai-sandbox/test-page/<uuid:prompt_id>/", ai_sandbox.ai_sandbox_test_page, name="ai_sandbox_test_page"),
+    path("admin/ai-sandbox/get-documents/", ai_sandbox.ai_sandbox_get_documents, name="ai_sandbox_get_documents"),
+    path("admin/ai-sandbox/commit/<uuid:prompt_id>/", ai_sandbox.ai_sandbox_commit, name="ai_sandbox_commit"),
+    path("admin/ai-sandbox/duplicate/<uuid:prompt_id>/", ai_sandbox.ai_sandbox_duplicate, name="ai_sandbox_duplicate"),
+    path("admin/ai-sandbox/delete/<uuid:prompt_id>/", ai_sandbox.ai_sandbox_delete, name="ai_sandbox_delete"),
+    path("admin/ai-sandbox/create-defaults/", ai_sandbox.ai_sandbox_create_defaults, name="ai_sandbox_create_defaults"),
     
     # Default admin URLs
     path("admin/", admin.site.urls),

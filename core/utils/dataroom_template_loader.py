@@ -57,14 +57,17 @@ def _load_from_disk(stage: str, funding_type: str) -> Dict[str, Any] | None:
     return None
 
 
-@lru_cache(maxsize=32)
-def load_template(stage: str | None, funding_type: str | None) -> Dict[str, Any]:
+def load_template(stage: str | None = None, funding_type: str | None = None) -> Dict[str, Any]:
     """
-    Load a VDR template from S3 or the local fallback directory.
+    Load a VDR template from AI Prompt Config (same for all companies/types).
+    
+    Priority order:
+    1. Database (AIPromptConfig.template_structure for ai_organize)
+    2. Default template file (fallback)
 
     Args:
-        stage: Company stage (seed, growth_stage, etc.)
-        funding_type: Funding type (EQUITY, VENTURE_DEBT, etc.)
+        stage: Company stage (not used anymore, kept for backward compatibility)
+        funding_type: Funding type (not used anymore, kept for backward compatibility)
 
     Returns:
         dict: Template hierarchy suitable for prompting the AI model.
@@ -72,21 +75,21 @@ def load_template(stage: str | None, funding_type: str | None) -> Dict[str, Any]
     Raises:
         TemplateNotFound: If no template could be located.
     """
+    # Load from prompt config (same template for all)
+    try:
+        from core.models import AIPromptConfig
+        prompt = AIPromptConfig.get_active_prompt('ai_organize')
+        if prompt and prompt.template_structure:
+            logger.info("Loaded template structure from AI Prompt Config")
+            return prompt.template_structure
+    except Exception as e:
+        logger.warning("Error loading template from prompt config: %s", e)
 
-    template = _load_from_s3(stage, funding_type)
-    if not template:
-        template = _load_from_disk(stage, funding_type)
-
-    if not template:
-        default_path = _LOCAL_TEMPLATE_DIR / "default.json"
-        if default_path.exists():
-            logger.info(
-                "Falling back to default dataroom template for stage=%s funding=%s",
-                stage,
-                funding_type,
-            )
-            return json.loads(default_path.read_text())
-        raise TemplateNotFound(f"No template found for stage={stage} funding={funding_type}")
-
-    return template
+    # Fall back to default template file
+    default_path = _LOCAL_TEMPLATE_DIR / "default.json"
+    if default_path.exists():
+        logger.info("Falling back to default template file")
+        return json.loads(default_path.read_text())
+    
+    raise TemplateNotFound("No template found in prompt config or default file")
 

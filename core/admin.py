@@ -7,6 +7,7 @@ from .models.custom_user import CustomUser
 from .models.business_profile import BusinessProfile
 from .models.user_business_profile import UserBusinessProfile
 from .models.global_settings import GlobalSettings
+from .models.ai_prompt_config import AIPromptConfig
 from django.apps import apps
 from django.contrib.admin.sites import AdminSite
 from django.db.models import Sum
@@ -574,6 +575,86 @@ class GlobalSettingsAdmin(admin.ModelAdmin):
 
 # Register Global Settings
 admin.site.register(GlobalSettings, GlobalSettingsAdmin)
+
+
+# AI Prompt Configuration Admin
+class AIPromptConfigAdmin(admin.ModelAdmin):
+    """
+    Admin interface for AI Prompt Configurations.
+    For full sandbox functionality, use the AI Sandbox (/admin/ai-sandbox/).
+    """
+    
+    list_display = ('name', 'feature', 'status', 'version', 'max_tokens', 'temperature', 'updated_at')
+    list_filter = ('feature', 'status')
+    search_fields = ('name', 'description')
+    readonly_fields = ('version', 'committed_at', 'committed_by', 'last_test_at', 'last_test_success', 'created_at', 'updated_at')
+    list_per_page = ITEMS_PER_PAGE
+    ordering = ('feature', '-status', '-updated_at')
+    
+    fieldsets = (
+        ('Basic Information', {
+            'fields': ('feature', 'name', 'description', 'status')
+        }),
+        ('Prompts', {
+            'fields': ('system_prompt', 'user_prompt_template'),
+            'classes': ('wide',),
+        }),
+        ('Template Structure', {
+            'fields': ('template_structure',),
+            'classes': ('wide',),
+            'description': 'JSON structure defining the folder hierarchy (only for AI Organize). Each leaf node should contain an empty array. Example: {"Corporate Documents": {"Certificate": []}}'
+        }),
+        ('Configuration', {
+            'fields': ('max_tokens', 'temperature')
+        }),
+        ('Tracking', {
+            'fields': ('version', 'committed_at', 'committed_by', 'last_test_at', 'last_test_success'),
+            'classes': ('collapse',),
+        }),
+        ('Timestamps', {
+            'fields': ('created_at', 'updated_at'),
+            'classes': ('collapse',),
+        }),
+    )
+    
+    def get_fieldsets(self, request, obj=None):
+        """Show template_structure only for AI Organize feature."""
+        # Get base fieldsets
+        fieldsets = list(self.fieldsets)
+        
+        # Remove template_structure fieldset if not AI Organize
+        if obj and obj.feature != AIPromptConfig.FeatureType.AI_ORGANIZE:
+            fieldsets = [fs for fs in fieldsets if fs[0] != 'Template Structure']
+        elif obj is None:
+            # For new objects, show all fieldsets (user will select feature)
+            pass
+        
+        return fieldsets
+    
+    def get_readonly_fields(self, request, obj=None):
+        """Make status readonly for committed prompts."""
+        readonly = list(self.readonly_fields)
+        if obj and obj.status == AIPromptConfig.Status.COMMITTED:
+            readonly.append('status')
+        return readonly
+    
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        """Add link to AI Sandbox in the change view."""
+        extra_context = extra_context or {}
+        extra_context['ai_sandbox_url'] = '/admin/ai-sandbox/'
+        return super().change_view(request, object_id, form_url, extra_context=extra_context)
+    
+    class Media:
+        css = {
+            'all': ('css/admin/ai_prompt_config.css',)
+        }
+        js = ('js/admin/ai_prompt_config_format_requirements.js',)
+
+# Register AI Prompt Configuration
+admin.site.register(AIPromptConfig, AIPromptConfigAdmin)
+
+
+
 
 # Also update the app label
 core_app = apps.get_app_config('core')

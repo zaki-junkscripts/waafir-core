@@ -116,16 +116,25 @@ def _summary_cache_key(version_id: str) -> str:
 def _extract_summary(document, *, tenant_id: str = None, dataroom_id: str = None) -> str | None:
     """
     Extract summary for a document.
-    First tries the new RAG summary API, then falls back to artifacts or excerpts.
+    First checks cache (shared with Summary feature), then tries RAG API, then artifacts.
+    Uses cache key: 'ai-summary:{version_id}' to ensure summaries are shared across features.
+    This prevents duplicate AI calls when both Summary and AI Organize need the same summary.
     """
     version = getattr(document, "latest_version", None)
     if not version:
         return None
 
     cache_key = _summary_cache_key(str(version.id))
+    
+    # CRITICAL: Check cache first - this is shared with Summary feature
+    # Same cache key means summaries are reused across all features (Summary, AI Organize, etc.)
     cached_summary = cache.get(cache_key)
     if cached_summary:
+        logger.debug("Summary cache HIT for document %s (version %s)", document.id, version.id)
         return cached_summary
+
+    logger.debug("Summary cache MISS for document %s (version %s) - fetching from API/artifacts", 
+                 document.id, version.id)
 
     # Try new RAG summary API first
     if tenant_id and dataroom_id:
@@ -136,7 +145,9 @@ def _extract_summary(document, *, tenant_id: str = None, dataroom_id: str = None
                 dataroom_id=dataroom_id
             )
             if rag_summary:
+                # Cache the summary for 15 minutes - shared across all features
                 cache.set(cache_key, rag_summary, SUMMARY_CACHE_TTL)
+                logger.debug("Cached RAG summary for document %s (TTL: %ds)", document.id, SUMMARY_CACHE_TTL)
                 return rag_summary
         except Exception as exc:
             logger.warning(
@@ -156,13 +167,17 @@ def _extract_summary(document, *, tenant_id: str = None, dataroom_id: str = None
             artifact.artifact_type == DocumentArtifact.ArtifactType.SUMMARY
             and artifact.text
         ):
+            # Cache artifact summary - shared across features
             cache.set(cache_key, artifact.text, SUMMARY_CACHE_TTL)
+            logger.debug("Cached artifact summary for document %s", document.id)
             return artifact.text
 
     # Final fallback: extract text excerpt
     excerpt = _extract_version_excerpt(version)
     if excerpt:
+        # Cache excerpt as well - prevents re-extraction
         cache.set(cache_key, excerpt, SUMMARY_CACHE_TTL)
+        logger.debug("Cached excerpt for document %s", document.id)
     return excerpt
 
 
@@ -225,6 +240,13 @@ def collect_documents(dataroom, *, tenant_id: str = None, dataroom_id: str = Non
     """
     Serialize the latest state of documents for the AI lambda.
     Fetches summaries in parallel for better performance.
+    
+    IMPORTANT: Summaries are cached using the same cache key format as the Summary feature
+    (cache key: 'ai-summary:{version_id}'). This means:
+    - If a summary was already fetched by the Summary feature, it will be reused from cache
+    - No duplicate AI calls for the same document version
+    - Cache TTL: 15 minutes (900 seconds) as defined by SUMMARY_CACHE_TTL
+    - Significantly reduces AI API calls when running AI Organize multiple times
     
     Args:
         dataroom: The Dataroom instance
@@ -339,10 +361,59 @@ def build_payload(
     }
 
 
+def _get_active_prompt_config(feature: str):
+    """
+    Get the active (committed) prompt configuration from the database.
+    Returns None if no committed prompt exists.
+    """
+    try:
+        from core.models import AIPromptConfig
+        return AIPromptConfig.get_active_prompt(feature)
+    except Exception as exc:
+        logger.warning("Failed to load prompt config for %s: %s", feature, exc)
+        return None
+
+
+def _build_structure_prompt_from_template(payload: Dict[str, Any], template_str: str) -> str:
+    """
+    Build the AI Organise prompt using a template string from the database.
+    Supports placeholders: {stage}, {funding_type}, {template}, {documents}
+    """
+    stage = payload.get('stage', 'seed')
+    funding_type = payload.get('funding_type', 'equity')
+    template_json = json.dumps(payload["template"], indent=2)
+    
+    # Format documents with their summaries
+    document_lines = []
+    for doc in payload["documents"]:
+        summary = _strip_key_highlights(doc.get("summary") or "")
+        document_lines.append(
+            f"* document_id: {doc['id']}\n"
+            f"* document_name: {doc['name']}\n"
+            f"* summary: {summary}"
+        )
+    documents_text = "\n\n".join(document_lines)
+    
+    # Replace placeholders in template
+    try:
+        return template_str.format(
+            stage=stage,
+            funding_type=funding_type,
+            template=template_json,
+            documents=documents_text,
+        )
+    except KeyError as exc:
+        logger.warning("Template placeholder error: %s. Falling back to hardcoded prompt.", exc)
+        return _build_structure_prompt(payload)
+
+
 def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> Dict[str, Any]:
     """
     Send the Stage 1 prompt to the RAG search API.
     Uses POST request with JSON body including system_prompt, max_tokens, and temperature.
+    
+    Now supports loading prompts from the database via AIPromptConfig model.
+    If a committed prompt exists, it will be used instead of hardcoded prompts.
     """
 
     rag_url = getattr(settings, "RAG_SEARCH_API_URL", None)
@@ -350,12 +421,49 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
         logger.warning("RAG_SEARCH_API_URL is not configured; falling back to heuristic output.")
         return heuristic_structure(payload["documents"], payload["template"])
 
-    prompt = _build_structure_prompt(payload)
-    
-    # Build dynamic system prompt based on stage and funding type
     stage = payload.get("stage", "seed")
     funding_type = payload.get("funding_type", "equity")
-    system_prompt = f"You are a junior investment banker assembling a virtual data room (VDR) for a {stage} stage company raising {funding_type}."
+    
+    # Try to load prompt configuration from database
+    prompt_config = _get_active_prompt_config('ai_organize')
+    
+    if prompt_config:
+        # Use database prompt and template_structure
+        logger.info("Using database prompt config: %s (v%d)", prompt_config.name, prompt_config.version)
+        system_prompt = prompt_config.system_prompt.format(
+            stage=stage,
+            funding_type=funding_type,
+        )
+        
+        # Use template_structure from prompt config (same template for all companies/types)
+        # Prioritize prompt config template_structure over payload template
+        if prompt_config.template_structure:
+            payload = payload.copy()
+            payload["template"] = prompt_config.template_structure
+            logger.debug("Using template_structure from prompt config (same for all companies/types)")
+        elif not payload.get("template"):
+            # Fallback: try to load from default template file
+            from core.utils.dataroom_template_loader import load_template, TemplateNotFound
+            try:
+                payload = payload.copy()
+                payload["template"] = load_template(stage, funding_type)
+                logger.debug("Using template from fallback loader")
+            except TemplateNotFound:
+                logger.warning("No template found in prompt config or fallback")
+        
+        prompt = _build_structure_prompt_from_template(
+            payload,
+            prompt_config.user_prompt_template
+        )
+        max_tokens = prompt_config.max_tokens
+        temperature = prompt_config.temperature
+    else:
+        # Fall back to hardcoded prompt
+        logger.info("No database prompt found, using hardcoded prompt")
+        prompt = _build_structure_prompt(payload)
+        system_prompt = f"You are a junior investment banker assembling a virtual data room (VDR) for a {stage} stage company raising {funding_type}."
+        max_tokens = getattr(settings, "RAG_MAX_TOKENS", 2000)  # Increased default for complete JSON responses
+        temperature = getattr(settings, "RAG_TEMPERATURE", 0.2)
     
     # Log the final prompt for debugging
     logger.info("AI Organise prompt (length: %d chars):\n%s", len(prompt), prompt)
@@ -366,8 +474,8 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
         "q": prompt,
         "dataroom_id": f"dataroom-{payload['dataroom_id']}",
         "system_prompt": system_prompt,
-        "max_tokens": getattr(settings, "RAG_MAX_TOKENS", 500),
-        "temperature": getattr(settings, "RAG_TEMPERATURE", 0.2),
+        "max_tokens": max_tokens,
+        "temperature": temperature,
     }
 
     response = None

@@ -33,12 +33,25 @@ JAZZMIN_SETTINGS = {
     # Top Menu #
     ############
     # Links to put along the top menu
-    "topmenu_links": [],
+    "topmenu_links": [
+        {"name": "AI Sandbox", "url": "/admin/ai-sandbox/", "permissions": ["is_superuser"]},
+    ],
     #############
     # User Menu #
     #############
     # Additional links to include in the user menu on the top right ("app" url type is not allowed)
     "usermenu_links": [],
+    # Custom links to add to the side menu
+    "custom_links": {
+        "core": [
+            {
+                "name": "AI Prompt Sandbox",
+                "url": "/admin/ai-sandbox/",
+                "icon": "fas fa-flask",
+                "permissions": ["is_superuser"],
+            }
+        ]
+    },
     #############
     # Side Menu #
     #############
@@ -68,6 +81,7 @@ JAZZMIN_SETTINGS = {
         "core.BusinessProfile": "fas fa-building",
         "core.UserBusinessProfile": "fas fa-user-plus",
         "core.GlobalSettings": "fas fa-cog",
+        "core.AIPromptConfig": "fas fa-flask",
         "core.Dataroom": "fas fa-folder",
         "auditlog.LogEntry": "fas fa-history",
     },

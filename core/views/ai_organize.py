@@ -94,10 +94,17 @@ def suggest_dataroom_structure(request):
         if not documents:
             return JsonResponse({"error": "No documents found in the dataroom."}, status=400)
 
-        try:
-            template = load_template(stage, funding_type)
-        except TemplateNotFound:
-            return JsonResponse({"error": "No template available for the selected stage and funding type."}, status=404)
+        # Load template from prompt config (same for all companies/types)
+        from core.models import AIPromptConfig
+        prompt_config = AIPromptConfig.get_active_prompt('ai_organize')
+        if prompt_config and prompt_config.template_structure:
+            template = prompt_config.template_structure
+        else:
+            # Fallback to default template file
+            try:
+                template = load_template(stage, funding_type)
+            except TemplateNotFound:
+                return JsonResponse({"error": "No template structure found. Please configure the template in AI Prompt Config."}, status=404)
 
         payload = build_payload(
             tenant_id=str(business_profile.id),

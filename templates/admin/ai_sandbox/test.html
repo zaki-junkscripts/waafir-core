@@ -1,0 +1,1122 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/admin/ai_sandbox.css' %}">
+<script src="{% static 'js/admin/ai_sandbox.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="ai-sandbox-wrapper">
+    <a href="{% url 'ai_sandbox_edit' prompt.pk %}" class="back-link">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+        </svg>
+        Back to Edit Prompt
+    </a>
+    
+    <div class="ai-sandbox-header">
+        <h1 class="ai-sandbox-title">{{ title }}</h1>
+        <div style="display: flex; gap: 0.75rem;">
+            {% if prompt.status != 'committed' %}
+            <button onclick="commitPrompt()" class="ai-btn ai-btn-success">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                </svg>
+                Commit as Active
+            </button>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="test-layout">
+        <!-- Sidebar -->
+        <div class="test-sidebar">
+            <h3 class="section-title">Test Configuration</h3>
+            
+            <div class="form-group">
+                <label class="form-label">Organization</label>
+                <select id="organization" class="form-select">
+                    <option value="">Select an organization...</option>
+                </select>
+                <p class="form-help">Only organizations with documents are shown</p>
+            </div>
+            
+            <!-- File selection for AI Summary -->
+            {% if feature_type == 'ai_summary' %}
+            <div class="form-group" id="file_selection_group" style="display: none;">
+                <label class="form-label">Document</label>
+                <select id="document_id" class="form-select">
+                    <option value="">Select a document...</option>
+                </select>
+                <p class="form-help">Select a document to generate summary</p>
+            </div>
+            {% endif %}
+            
+            <!-- Stage/Funding - Only for AI Organize -->
+            {% if feature_type == 'ai_organize' %}
+            <div class="form-group">
+                <label class="form-label">Stage</label>
+                <select id="stage" class="form-select">
+                    {% for choice in stage_choices %}
+                    <option value="{{ choice.value }}">{{ choice.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label">Funding Type</label>
+                <select id="funding_type" class="form-select">
+                    {% for value, label in funding_choices %}
+                    <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            
+            <div class="section-divider"></div>
+            
+            <div class="toggle-row">
+                <span class="toggle-label">Edit prompts live</span>
+                <label class="toggle">
+                    <input type="checkbox" id="edit_prompts_toggle">
+                    <span class="toggle-slider"></span>
+                </label>
+            </div>
+            
+            <div id="live_edit_section" style="display: none; margin-top: 1rem;">
+                <!-- Format Requirements Warning -->
+                <div id="format-requirements-live" class="format-requirements-box" style="display: none;">
+                    <div class="format-requirements-header">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
+                        </svg>
+                        <strong>Required Response Format</strong>
+                    </div>
+                    <div id="format-requirements-content-live"></div>
+                </div>
+                
+                <div class="prompt-preview">
+                    <div class="prompt-preview-header">
+                        <span class="prompt-preview-title">System Prompt</span>
+                    </div>
+                    <textarea id="custom_system_prompt" class="prompt-textarea">{{ prompt.system_prompt }}</textarea>
+                </div>
+                
+                <div class="prompt-preview" style="margin-top: 0.75rem;">
+                    <div class="prompt-preview-header">
+                        <span class="prompt-preview-title">User Prompt Template</span>
+                    </div>
+                    <textarea id="custom_user_prompt" class="prompt-textarea" style="min-height: 300px;">{{ prompt.user_prompt_template }}</textarea>
+                </div>
+                
+                {% if feature_type == 'ai_organize' and template_structure_json %}
+                <div class="prompt-preview" style="margin-top: 0.75rem;">
+                    <div class="prompt-preview-header">
+                        <span class="prompt-preview-title">Folder Template Structure (JSON)</span>
+                    </div>
+                    <textarea id="custom_template_structure" class="prompt-textarea" style="min-height: 400px; font-family: 'Courier New', monospace;">{{ template_structure_json }}</textarea>
+                    <button type="button" onclick="formatTemplateJSON()" class="ai-btn ai-btn-secondary ai-btn-sm" style="margin-top: 0.5rem;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        </svg>
+                        Format JSON
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+            
+            <div class="section-divider"></div>
+            
+            <button onclick="runTest()" id="run_test_btn" class="ai-btn ai-btn-primary" style="width: 100%;" disabled>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+                </svg>
+                <span id="run_test_text">Run Test</span>
+            </button>
+            
+            <p class="form-help" style="text-align: center; margin-top: 0.5rem;">
+                This will call the AI API with real data
+            </p>
+        </div>
+        
+        <!-- Main Panel - Results formatted like AI Organize -->
+        <div class="test-main-panel">
+            <div id="result_empty" class="result-empty">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 1-6.23.693L5 15.3m14.8 0 .38 3.8a1.5 1.5 0 0 1-1.5 1.65h-11a1.5 1.5 0 0 1-1.5-1.65l.38-3.8m11.64 0a18.75 18.75 0 0 0-11.64 0" />
+                </svg>
+                <h3>No Results Yet</h3>
+                <p>Select an organization and click "Run Test" to see the AI response</p>
+            </div>
+            
+            <div id="result_loading" style="display: none;" class="result-empty">
+                <div class="loading-spinner"></div>
+                <h3 style="margin-top: 1rem;">Running Test...</h3>
+                <p>This may take up to 60 seconds</p>
+            </div>
+            
+            <div id="result_data" style="display: none;">
+                <div id="result_error" class="error-box" style="display: none;"></div>
+                <div id="result_warning" class="success-box" style="display: none;"></div>
+                
+                {% if feature_type == 'ai_summary' %}
+                <!-- AI Summary Result -->
+                <div class="result-card">
+                    <div class="card-body">
+                        <div class="result-card-label">Document Summary</div>
+                        <div id="summary_content" style="white-space: pre-wrap; line-height: 1.6; color: #333;"></div>
+                    </div>
+                </div>
+                {% elif feature_type == 'ai_rename' %}
+                <!-- AI Rename Result -->
+                <div class="result-card">
+                    <div class="card-body">
+                        <div class="result-card-label">Rename Suggestions</div>
+                        <div class="ai-organize-table-wrapper">
+                            <table class="table table-sm align-middle mb-0" id="aiOrganizeRenameTable">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Current Name</th>
+                                        <th scope="col">Suggested Name</th>
+                                        <th scope="col">Reason</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div class="text-muted" style="font-size: 0.75rem; margin-top: 0.5rem;" id="aiOrganizeRenameEmpty">No rename suggestions for this run.</div>
+                    </div>
+                </div>
+                {% else %}
+                <!-- AI Organize - Full Structure -->
+                <!-- Score and Missing Sections - Like AI Organize -->
+                <div class="result-cards-grid">
+                    <div class="result-card">
+                        <div class="card-body">
+                            <div class="result-card-label">Completeness Score</div>
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="result-card-value" id="aiOrganizeScore">0%</div>
+                                <div class="progress flex-grow-1">
+                                    <div class="progress-bar" role="progressbar" id="aiOrganizeScoreBar" style="width: 0%;"></div>
+                                </div>
+                            </div>
+                            <p class="text-muted mt-2 mb-0" style="font-size: 0.75rem;">Higher scores mean more template sections are covered.</p>
+                        </div>
+                    </div>
+                    
+                    <div class="result-card">
+                        <div class="card-body">
+                            <div class="result-card-label">Missing Sections</div>
+                            <h6 class="mb-0" id="aiOrganizeMissingCount">0 outstanding</h6>
+                            <ul class="list-unstyled mb-0 mt-2" id="aiOrganizeMissingList" style="max-height: 150px; overflow-y: auto;"></ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Structure and Mappings - Like AI Organize -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <div class="result-card">
+                            <div class="card-body">
+                                <div class="result-card-label">Template Structure</div>
+                                <h6 class="mb-0">Suggested hierarchy</h6>
+                                <div id="aiOrganizeTree" class="ai-organize-tree"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="result-card">
+                            <div class="card-body">
+                                <div class="result-card-label">Document Placements</div>
+                                <h6 class="mb-0">Per-file recommendation</h6>
+                                <div class="ai-organize-table-wrapper">
+                                    <table class="table table-sm align-middle mb-0" id="aiOrganizeMappingTable">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Document</th>
+                                                <th scope="col">Suggested Path</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Rename Suggestions - Like AI Organize -->
+                <div class="result-card">
+                    <div class="card-body">
+                        <div class="result-card-label">Document Name Suggestions</div>
+                        <h6 class="mb-0">Improve ambiguous file titles</h6>
+                        <div class="ai-organize-table-wrapper">
+                            <table class="table table-sm align-middle mb-0" id="aiOrganizeRenameTable">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Current Name</th>
+                                        <th scope="col">Suggested Name</th>
+                                        <th scope="col">Reason</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div class="text-muted" style="font-size: 0.75rem; margin-top: 0.5rem;" id="aiOrganizeRenameEmpty">No rename suggestions for this run.</div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Raw JSON for all features -->
+                <div class="result-card" style="margin-top: 1rem;">
+                    <div class="card-body">
+                        <div class="result-card-label">Raw JSON Response</div>
+                        <div class="ai-organize-table-wrapper">
+                            <pre id="result_json" class="result-json"></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const organizations = {{ organizations|safe }};
+const promptId = '{{ prompt.pk }}';
+const featureType = '{{ feature_type }}';
+const csrfToken = '{{ csrf_token }}';
+
+// Populate organizations dropdown
+const orgSelect = document.getElementById('organization');
+organizations.forEach(org => {
+    const option = document.createElement('option');
+    option.value = org.id;
+    option.textContent = `${org.name} (${org.doc_count} docs, ${org.stage})`;
+    orgSelect.appendChild(option);
+});
+
+// Enable run button when org is selected
+orgSelect.addEventListener('change', function() {
+    const orgId = this.value;
+    
+    // For AI Summary, fetch documents when org is selected
+    if (featureType === 'ai_summary') {
+        const fileSelect = document.getElementById('document_id');
+        const fileGroup = document.getElementById('file_selection_group');
+        
+        if (orgId) {
+            // Fetch documents
+            fetch(`/admin/ai-sandbox/get-documents/?organization_id=${orgId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        console.error('Error fetching documents:', data.error);
+                        return;
+                    }
+                    fileSelect.innerHTML = '<option value="">Select a document...</option>';
+                    data.documents.forEach(doc => {
+                        const option = document.createElement('option');
+                        option.value = doc.id;
+                        option.textContent = doc.document_name;
+                        fileSelect.appendChild(option);
+                    });
+                    fileGroup.style.display = 'block';
+                })
+                .catch(error => {
+                    console.error('Error fetching documents:', error);
+                });
+            
+            // Run button stays disabled until document is selected
+            document.getElementById('run_test_btn').disabled = true;
+        } else {
+            fileGroup.style.display = 'none';
+            fileSelect.innerHTML = '<option value="">Select a document...</option>';
+            document.getElementById('run_test_btn').disabled = true;
+        }
+    } else {
+        // For other features, enable run button when org is selected
+        document.getElementById('run_test_btn').disabled = !orgId;
+        
+        const selectedOrg = organizations.find(o => o.id === orgId);
+        if (selectedOrg && document.getElementById('stage')) {
+            document.getElementById('stage').value = selectedOrg.stage || 'seed';
+        }
+    }
+});
+
+// For AI Summary, enable run button when document is selected
+if (featureType === 'ai_summary') {
+    const fileSelect = document.getElementById('document_id');
+    if (fileSelect) {
+        fileSelect.addEventListener('change', function() {
+            document.getElementById('run_test_btn').disabled = !this.value;
+        });
+    }
+}
+
+// Toggle live edit section
+// Format requirements for each feature (same as edit page)
+const formatRequirements = {
+    'ai_organize': `
+        <p><strong>⚠️ CRITICAL: Your prompt MUST instruct the AI to return ONLY valid JSON in this exact format:</strong></p>
+        <pre style="background: #f8f9fa; padding: 1rem; border-radius: 0.375rem; overflow-x: auto; font-size: 0.8125rem; line-height: 1.6;">{
+  "suggested_structure": {
+    "Corporate Documents": {
+      "Certificate of Incorporation": ["doc1.pdf", "doc2.pdf"],
+      "Board Resolutions": []
+    }
+  },
+  "document_mappings": [
+    {
+      "document_id": "abc-123",
+      "document_name": "doc1.pdf",
+      "suggested_path": "Corporate Documents/Certificate of Incorporation"
+    }
+  ],
+  "rename_suggestions": [
+    {
+      "document_id": "def-456",
+      "current_name": "file_v2_final.pdf",
+      "suggested_name": "Shareholders Agreement 2024.pdf",
+      "reason": "Generic filename lacks context - new name identifies document type and date"
+    }
+  ],
+  "missing_sections": ["Financial Statements/Audited Accounts"],
+  "completeness_score": 75
+}</pre>
+        <p><strong>Requirements:</strong></p>
+        <ul style="margin: 0.5rem 0; padding-left: 1.5rem;">
+            <li>Response MUST be valid JSON only - no markdown code blocks, no explanatory text before/after</li>
+            <li><code>suggested_structure</code> must match the template structure exactly, with document names in arrays at leaf nodes</li>
+            <li><code>document_mappings</code> must include all documents with their suggested paths</li>
+            <li><code>rename_suggestions</code> should include 5-10 suggestions with specific reasons</li>
+            <li>Use <code>max_tokens: 4000+</code> for complex structures to ensure complete JSON</li>
+        </ul>
+        <p style="margin-top: 0.75rem; color: #dc3545;"><strong>💡 Tip:</strong> Add this to your prompt: "Return ONLY valid JSON. Do not include markdown code blocks, explanations, or any text outside the JSON object."</p>
+    `,
+    'ai_summary': `
+        <p><strong>⚠️ CRITICAL: Your prompt MUST instruct the AI to return plain text summary in this format:</strong></p>
+        <pre style="background: #f8f9fa; padding: 1rem; border-radius: 0.375rem; overflow-x: auto; font-size: 0.8125rem; line-height: 1.6;">**Suggested VDR Folder Path:** Corporate Documents/Certificate of Incorporation
+
+**Key Highlights:**
+- Document type: Certificate of Incorporation
+- Company registration details
+- Incorporation date: 2020-01-15
+
+**Summary:**
+This document contains the official certificate of incorporation for the company, including registration number, date of incorporation, and registered address details.</pre>
+        <p><strong>Requirements:</strong></p>
+        <ul style="margin: 0.5rem 0; padding-left: 1.5rem;">
+            <li>Response should be plain text or markdown - NOT JSON</li>
+            <li>Include "Suggested VDR Folder Path:" section for AI Organize compatibility</li>
+            <li>Include "Key Highlights:" section with bullet points</li>
+            <li>Include "Summary:" section with detailed description</li>
+            <li>Keep summary concise but informative (100-300 words recommended)</li>
+        </ul>
+        <p style="margin-top: 0.75rem; color: #dc3545;"><strong>💡 Tip:</strong> The summary format is flexible, but including the VDR folder path helps AI Organize work better.</p>
+    `,
+    'ai_rename': `
+        <p><strong>⚠️ CRITICAL: Your prompt MUST instruct the AI to return ONLY valid JSON in this exact format:</strong></p>
+        <pre style="background: #f8f9fa; padding: 1rem; border-radius: 0.375rem; overflow-x: auto; font-size: 0.8125rem; line-height: 1.6;">{
+  "rename_suggestions": [
+    {
+      "current_name": "file_v2_final.pdf",
+      "suggested_name": "Shareholders Agreement 2024.pdf",
+      "reason": "Generic filename lacks context - new name identifies document type and date"
+    }
+  ]
+}</pre>
+        <p><strong>Requirements:</strong></p>
+        <ul style="margin: 0.5rem 0; padding-left: 1.5rem;">
+            <li>Response MUST be valid JSON only - no markdown code blocks, no explanatory text</li>
+            <li><code>rename_suggestions</code> must be an array of objects</li>
+            <li>Each suggestion must include: <code>current_name</code>, <code>suggested_name</code> (max 50 chars), and <code>reason</code></li>
+            <li>Provide specific, actionable reasons for each rename</li>
+        </ul>
+        <p style="margin-top: 0.75rem; color: #dc3545;"><strong>💡 Tip:</strong> Add this to your prompt: "Return ONLY valid JSON. Do not include markdown code blocks or explanations."</p>
+    `
+};
+
+// Update format requirements when live edit is toggled
+function updateFormatRequirementsLive() {
+    const formatBox = document.getElementById('format-requirements-live');
+    const formatContent = document.getElementById('format-requirements-content-live');
+    const featureType = '{{ feature_type }}';
+    
+    if (formatBox && formatContent && formatRequirements[featureType]) {
+        formatBox.style.display = 'block';
+        formatContent.innerHTML = formatRequirements[featureType];
+    } else if (formatBox) {
+        formatBox.style.display = 'none';
+    }
+}
+
+document.getElementById('edit_prompts_toggle').addEventListener('change', function() {
+    const isVisible = this.checked;
+    document.getElementById('live_edit_section').style.display = isVisible ? 'block' : 'none';
+    if (isVisible) {
+        updateFormatRequirementsLive();
+    }
+});
+
+// AI Organize rendering functions (from ai-organize.js)
+function renderScore(score) {
+    const normalized = Math.max(0, Math.min(score || 0, 100));
+    document.getElementById('aiOrganizeScore').textContent = `${normalized}%`;
+    const scoreBar = document.getElementById('aiOrganizeScoreBar');
+    if (scoreBar) {
+        scoreBar.style.width = `${normalized}%`;
+        scoreBar.classList.remove('bg-danger', 'bg-warning', 'bg-success');
+        if (normalized < 60) {
+            scoreBar.classList.add('bg-danger');
+        } else if (normalized < 85) {
+            scoreBar.classList.add('bg-warning');
+        } else {
+            scoreBar.classList.add('bg-success');
+        }
+    }
+}
+
+function renderMissingSections(sections) {
+    const missingList = document.getElementById('aiOrganizeMissingList');
+    const missingCount = document.getElementById('aiOrganizeMissingCount');
+    
+    missingList.innerHTML = '';
+    if (!sections || sections.length === 0) {
+        missingCount.textContent = 'All sections covered';
+        const li = document.createElement('li');
+        li.textContent = 'You have coverage for every template leaf.';
+        li.classList.add('text-success');
+        missingList.appendChild(li);
+        return;
+    }
+    
+    missingCount.textContent = `${sections.length} outstanding`;
+    sections.forEach((section) => {
+        const li = document.createElement('li');
+        li.textContent = section;
+        missingList.appendChild(li);
+    });
+}
+
+function buildTreeBranch(node) {
+    const ul = document.createElement('ul');
+    Object.entries(node).forEach(([key, value]) => {
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.classList.add('ai-organize-folder');
+        label.textContent = key;
+        li.appendChild(label);
+        
+        if (Array.isArray(value)) {
+            if (value.length) {
+                const filesUl = document.createElement('ul');
+                value.forEach((fileName) => {
+                    const fileLi = document.createElement('li');
+                    const fileLabel = document.createElement('span');
+                    fileLabel.classList.add('ai-organize-file');
+                    fileLabel.textContent = fileName;
+                    fileLi.appendChild(fileLabel);
+                    filesUl.appendChild(fileLi);
+                });
+                li.appendChild(filesUl);
+            }
+        } else if (typeof value === 'object' && value !== null) {
+            li.appendChild(buildTreeBranch(value));
+        }
+        
+        ul.appendChild(li);
+    });
+    return ul;
+}
+
+function renderTree(structure) {
+    const treeContainer = document.getElementById('aiOrganizeTree');
+    treeContainer.innerHTML = '';
+    if (!structure || typeof structure !== 'object') {
+        treeContainer.textContent = 'No template available.';
+        return;
+    }
+    treeContainer.appendChild(buildTreeBranch(structure));
+}
+
+function renderMappings(mappings) {
+    const mappingTable = document.querySelector('#aiOrganizeMappingTable tbody');
+    if (!mappingTable) {
+        console.warn('Mapping table not found');
+        return;
+    }
+    
+    mappingTable.innerHTML = '';
+    if (!mappings || mappings.length === 0) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 2;
+        cell.className = 'text-muted text-center';
+        cell.style.padding = '2rem';
+        cell.innerHTML = '<em>No document mappings provided in response.</em>';
+        row.appendChild(cell);
+        mappingTable.appendChild(row);
+        return;
+    }
+    
+    mappings.forEach((mapping) => {
+        const row = document.createElement('tr');
+        const nameCell = document.createElement('td');
+        nameCell.textContent = mapping.document_name || mapping.current_name || 'Untitled';
+        const pathCell = document.createElement('td');
+        pathCell.textContent = mapping.suggested_path || mapping.path || '—';
+        row.appendChild(nameCell);
+        row.appendChild(pathCell);
+        mappingTable.appendChild(row);
+    });
+}
+
+function extractMappingsFromStructure(structure) {
+    /**
+     * Extract document mappings from suggested_structure.
+     * This generates mappings when the API response doesn't include them.
+     */
+    const mappings = [];
+    
+    function walkStructure(obj, path = []) {
+        for (const [key, value] of Object.entries(obj)) {
+            const currentPath = [...path, key];
+            
+            if (Array.isArray(value)) {
+                // This is a leaf node with documents
+                value.forEach((docName) => {
+                    mappings.push({
+                        document_name: docName,
+                        suggested_path: currentPath.join(' > ')
+                    });
+                });
+            } else if (typeof value === 'object' && value !== null) {
+                // This is a nested folder, recurse
+                walkStructure(value, currentPath);
+            }
+        }
+    }
+    
+    walkStructure(structure);
+    return mappings;
+}
+
+function renderRenameSuggestions(suggestions) {
+    const renameTable = document.querySelector('#aiOrganizeRenameTable tbody');
+    const renameEmpty = document.getElementById('aiOrganizeRenameEmpty');
+    
+    if (!renameTable) {
+        console.warn('Rename table not found');
+        return;
+    }
+    
+    renameTable.innerHTML = '';
+    if (!suggestions || suggestions.length === 0) {
+        if (renameEmpty) {
+            renameEmpty.style.display = 'block';
+            renameEmpty.textContent = 'No rename suggestions provided in response.';
+        } else {
+            // If empty element doesn't exist, add a row
+            const row = document.createElement('tr');
+            const cell = document.createElement('td');
+            cell.colSpan = 3;
+            cell.className = 'text-muted text-center';
+            cell.style.padding = '2rem';
+            cell.innerHTML = '<em>No rename suggestions provided in response.</em>';
+            row.appendChild(cell);
+            renameTable.appendChild(row);
+        }
+        return;
+    }
+    
+    if (renameEmpty) {
+        renameEmpty.style.display = 'none';
+    }
+    
+    suggestions.forEach((suggestion) => {
+        const row = document.createElement('tr');
+        const currentCell = document.createElement('td');
+        currentCell.textContent = suggestion.current_name || suggestion.document_name || 'Untitled';
+        const suggestedCell = document.createElement('td');
+        suggestedCell.textContent = suggestion.suggested_name || '—';
+        const reasonCell = document.createElement('td');
+        reasonCell.textContent = suggestion.reason || 'Improves clarity';
+        row.appendChild(currentCell);
+        row.appendChild(suggestedCell);
+        row.appendChild(reasonCell);
+        renameTable.appendChild(row);
+    });
+}
+
+function runTest() {
+    const orgId = document.getElementById('organization').value;
+    if (!orgId) {
+        alert('Please select an organization');
+        return;
+    }
+    
+    const editMode = document.getElementById('edit_prompts_toggle').checked;
+    
+    // Show loading
+    document.getElementById('result_empty').style.display = 'none';
+    document.getElementById('result_data').style.display = 'none';
+    document.getElementById('result_loading').style.display = 'flex';
+    
+    const btn = document.getElementById('run_test_btn');
+    btn.disabled = true;
+    document.getElementById('run_test_text').textContent = 'Running...';
+    
+    const body = {
+        organization_id: orgId,
+    };
+    
+    // Feature-specific fields
+    if (featureType === 'ai_summary') {
+        const documentId = document.getElementById('document_id')?.value;
+        if (!documentId) {
+            alert('Please select a document');
+            btn.disabled = false;
+            document.getElementById('run_test_text').textContent = 'Run Test';
+            document.getElementById('result_loading').style.display = 'none';
+            return;
+        }
+        body.document_id = documentId;
+    } else if (featureType === 'ai_organize') {
+        const stage = document.getElementById('stage')?.value;
+        const fundingType = document.getElementById('funding_type')?.value;
+        body.stage = stage || 'seed';
+        body.funding_type = fundingType || 'EQUITY';
+    }
+    
+    if (editMode) {
+        body.custom_system_prompt = document.getElementById('custom_system_prompt').value;
+        body.custom_user_prompt = document.getElementById('custom_user_prompt').value;
+        
+        // Add custom template structure for AI Organize
+        if (featureType === 'ai_organize') {
+            const customTemplateEl = document.getElementById('custom_template_structure');
+            if (customTemplateEl) {
+                body.custom_template_structure = customTemplateEl.value;
+            }
+        }
+    }
+    
+    fetch(`/admin/ai-sandbox/test/${promptId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify(body)
+    })
+    .then(response => response.json())
+    .then(data => {
+        displayResults(data);
+    })
+    .catch(error => {
+        document.getElementById('result_loading').style.display = 'none';
+        document.getElementById('result_data').style.display = 'block';
+        document.getElementById('result_error').style.display = 'block';
+        document.getElementById('result_error').textContent = 'Error: ' + error;
+    })
+    .finally(() => {
+        btn.disabled = false;
+        document.getElementById('run_test_text').textContent = 'Run Test';
+    });
+}
+
+function displayResults(data) {
+    document.getElementById('result_loading').style.display = 'none';
+    document.getElementById('result_data').style.display = 'block';
+    
+    // Error/warning
+    const errorBox = document.getElementById('result_error');
+    const warningBox = document.getElementById('result_warning');
+    
+    if (data.error) {
+        errorBox.style.display = 'block';
+        errorBox.textContent = data.error;
+    } else {
+        errorBox.style.display = 'none';
+    }
+    
+    // Only show backend warnings, not frontend parsing warnings for valid JSON
+    if (data.warning && !data.warning.includes('incomplete')) {
+        warningBox.style.display = 'block';
+        warningBox.textContent = data.warning;
+    } else {
+        warningBox.style.display = 'none';
+    }
+    
+    // Parse response - handle both string and object
+    let response = data.response;
+    
+    // Debug: log raw response structure
+    console.log('Raw data.response type:', typeof response);
+    console.log('Raw data.response:', response);
+    
+    // Handle different response formats
+    if (!response) {
+        console.error('No response in data:', data);
+        errorBox.style.display = 'block';
+        errorBox.textContent = 'Error: No response data received from server.';
+        return;
+    }
+    
+    // If response is a string, try to parse it as JSON
+    if (typeof response === 'string') {
+        try {
+            // Clean the string if it has escaped characters
+            let cleaned = response.trim();
+            // Remove surrounding quotes if double-encoded
+            if (cleaned.startsWith('"') && cleaned.endsWith('"') && cleaned.match(/^"[^"]*"$/)) {
+                cleaned = cleaned.slice(1, -1);
+                // Unescape common sequences
+                cleaned = cleaned.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+            }
+            
+            // Try to parse the cleaned JSON
+            try {
+                response = JSON.parse(cleaned);
+                console.log('Successfully parsed JSON from string');
+            } catch (parseError) {
+                // Only try to fix if it looks like incomplete JSON (doesn't end properly)
+                const trimmed = cleaned.trim();
+                const looksIncomplete = !trimmed.endsWith('}') && !trimmed.endsWith(']') && !trimmed.endsWith('"');
+                
+                if (looksIncomplete) {
+                    console.warn('JSON appears incomplete, attempting to fix:', parseError);
+                    
+                    // Try to close incomplete JSON by counting braces/brackets
+                    let fixedJson = cleaned;
+                    const openBraces = (fixedJson.match(/\{/g) || []).length;
+                    const closeBraces = (fixedJson.match(/\}/g) || []).length;
+                    const openBrackets = (fixedJson.match(/\[/g) || []).length;
+                    const closeBrackets = (fixedJson.match(/\]/g) || []).length;
+                    
+                    // Remove trailing comma if present
+                    fixedJson = fixedJson.replace(/,\s*$/, '');
+                    
+                    // Close arrays first, then objects
+                    for (let i = 0; i < openBrackets - closeBrackets; i++) {
+                        fixedJson += ']';
+                    }
+                    for (let i = 0; i < openBraces - closeBraces; i++) {
+                        fixedJson += '}';
+                    }
+                    
+                    try {
+                        response = JSON.parse(fixedJson);
+                        console.log('Successfully parsed fixed JSON');
+                        // Only show warning if the JSON was actually incomplete (had to add closing braces)
+                        const hadToFix = (openBraces > closeBraces) || (openBrackets > closeBrackets);
+                        if (hadToFix) {
+                            warningBox.style.display = 'block';
+                            warningBox.textContent = 'Warning: Response appeared incomplete but was automatically fixed.';
+                        }
+                    } catch (e2) {
+                        // Couldn't fix it, try to extract partial data
+                        console.error('Could not parse or fix JSON:', e2);
+                        console.warn('Attempting to extract partial data from malformed JSON');
+                        
+                        response = {};
+                        let extractedAny = false;
+                        
+                        // Try to extract individual fields using regex
+                        try {
+                            // Extract completeness_score
+                            const scoreMatch = cleaned.match(/"completeness_score"\s*:\s*(\d+)/);
+                            if (scoreMatch) {
+                                response.completeness_score = parseInt(scoreMatch[1]);
+                                extractedAny = true;
+                            }
+                            
+                            // Extract missing_sections (try to find the array)
+                            const missingMatch = cleaned.match(/"missing_sections"\s*:\s*\[([^\]]*)\]/);
+                            if (missingMatch) {
+                                try {
+                                    const sectionsJson = '[' + missingMatch[1] + ']';
+                                    response.missing_sections = JSON.parse(sectionsJson);
+                                    extractedAny = true;
+                                } catch (e3) {
+                                    // Try manual extraction
+                                    const sections = [];
+                                    const sectionMatches = cleaned.matchAll(/"([^"]+ > [^"]+)"/g);
+                                    for (const match of sectionMatches) {
+                                        if (match[1].includes('>')) {
+                                            sections.push(match[1]);
+                                        }
+                                    }
+                                    if (sections.length > 0) {
+                                        response.missing_sections = sections;
+                                        extractedAny = true;
+                                    }
+                                }
+                            }
+                            
+                            // Try to extract suggested_structure (find the object)
+                            const structureStart = cleaned.indexOf('"suggested_structure"');
+                            if (structureStart !== -1) {
+                                // Find the opening brace after suggested_structure
+                                let braceStart = cleaned.indexOf('{', structureStart);
+                                if (braceStart !== -1) {
+                                    // Try to extract until we hit an error
+                                    let braceCount = 0;
+                                    let extracted = '';
+                                    let inString = false;
+                                    let escapeNext = false;
+                                    
+                                    for (let i = braceStart; i < cleaned.length; i++) {
+                                        const char = cleaned[i];
+                                        
+                                        if (escapeNext) {
+                                            extracted += char;
+                                            escapeNext = false;
+                                            continue;
+                                        }
+                                        
+                                        if (char === '\\') {
+                                            escapeNext = true;
+                                            extracted += char;
+                                            continue;
+                                        }
+                                        
+                                        if (char === '"' && !escapeNext) {
+                                            inString = !inString;
+                                        }
+                                        
+                                        extracted += char;
+                                        
+                                        if (!inString) {
+                                            if (char === '{') braceCount++;
+                                            if (char === '}') {
+                                                braceCount--;
+                                                if (braceCount === 0) {
+                                                    try {
+                                                        response.suggested_structure = JSON.parse(extracted);
+                                                        extractedAny = true;
+                                                        break;
+                                                    } catch (e4) {
+                                                        // Structure extraction failed
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            
+                            if (extractedAny) {
+                                warningBox.style.display = 'block';
+                                warningBox.textContent = 'Warning: JSON response appears malformed (unterminated string). Showing partial data that could be extracted.';
+                            } else {
+                                errorBox.style.display = 'block';
+                                errorBox.textContent = 'Error: Could not parse response as JSON. The response contains a malformed string.';
+                            }
+                        } catch (extractError) {
+                            console.error('Error extracting partial data:', extractError);
+                            errorBox.style.display = 'block';
+                            errorBox.textContent = 'Error: Could not parse response as JSON. Check console for details.';
+                        }
+                        
+                        // Show raw JSON for debugging
+                        const jsonElement = document.getElementById('result_json');
+                        if (jsonElement) {
+                            jsonElement.textContent = cleaned;
+                        }
+                        
+                        // If we couldn't extract anything, return early
+                        if (!extractedAny && Object.keys(response).length === 0) {
+                            return;
+                        }
+                    }
+                } else {
+                    // JSON looks complete but still failed to parse - show error
+                    console.error('JSON parse failed:', parseError);
+                    errorBox.style.display = 'block';
+                    errorBox.textContent = 'Error: Invalid JSON format in response.';
+                    const jsonElement = document.getElementById('result_json');
+                    if (jsonElement) {
+                        jsonElement.textContent = cleaned;
+                    }
+                    return;
+                }
+            }
+            
+            console.log('Parsed response from string:', response);
+        } catch (e) {
+            console.error('Failed to parse response as JSON:', e);
+            console.error('Response string (first 500 chars):', response.substring(0, 500));
+            errorBox.style.display = 'block';
+            errorBox.textContent = 'Error: Could not parse response as JSON. Check console for details.';
+            // Still try to show raw JSON
+            const jsonElement = document.getElementById('result_json');
+            if (jsonElement) {
+                jsonElement.textContent = response;
+            }
+            return;
+        }
+    }
+    
+    // Debug log to see what we're working with
+    console.log('Final parsed response:', response);
+    console.log('Response keys:', Object.keys(response || {}));
+    console.log('Has document_mappings:', 'document_mappings' in response);
+    console.log('Has rename_suggestions:', 'rename_suggestions' in response);
+    console.log('document_mappings value:', response.document_mappings);
+    console.log('rename_suggestions value:', response.rename_suggestions);
+    
+    // Feature-specific display
+    if (featureType === 'ai_summary') {
+        // Show summary content
+        const summaryEl = document.getElementById('summary_content');
+        if (summaryEl) {
+            if (typeof response === 'string') {
+                summaryEl.textContent = response;
+            } else if (response.summary) {
+                summaryEl.textContent = response.summary;
+            } else if (response.response && typeof response.response === 'string') {
+                // Sometimes the summary is nested
+                summaryEl.textContent = response.response;
+            } else {
+                // If response is an object, try to format it nicely
+                summaryEl.textContent = JSON.stringify(response, null, 2);
+            }
+        }
+    } else if (featureType === 'ai_rename') {
+        // Show only rename suggestions
+        const renameSuggestions = response.rename_suggestions || [];
+        console.log('Rename suggestions to render:', renameSuggestions);
+        renderRenameSuggestions(renameSuggestions);
+    } else {
+        // AI Organize - full structure
+        if (response.completeness_score !== undefined && response.completeness_score !== null) {
+            renderScore(response.completeness_score);
+        } else {
+            renderScore(0);
+        }
+        
+        const missingSections = response.missing_sections || [];
+        console.log('Missing sections to render:', missingSections);
+        renderMissingSections(missingSections);
+        
+        if (response.suggested_structure && Object.keys(response.suggested_structure).length > 0) {
+            console.log('Rendering tree structure:', response.suggested_structure);
+            renderTree(response.suggested_structure);
+        } else {
+            const treeEl = document.getElementById('aiOrganizeTree');
+            if (treeEl) {
+                treeEl.textContent = 'No template structure available.';
+            }
+        }
+        
+        // Generate document_mappings from suggested_structure if missing
+        let documentMappings = response.document_mappings || [];
+        if (documentMappings.length === 0 && response.suggested_structure) {
+            // Extract mappings from suggested_structure
+            documentMappings = extractMappingsFromStructure(response.suggested_structure);
+            console.log('Generated mappings from structure:', documentMappings);
+        }
+        console.log('Document mappings to render:', documentMappings);
+        renderMappings(documentMappings);
+        
+        const renameSuggestions = response.rename_suggestions || [];
+        console.log('Rename suggestions to render:', renameSuggestions);
+        renderRenameSuggestions(renameSuggestions);
+    }
+    
+    // Raw JSON with syntax highlighting
+    const jsonElement = document.getElementById('result_json');
+    if (jsonElement) {
+        try {
+            jsonElement.innerHTML = syntaxHighlightJSON(JSON.stringify(response, null, 2));
+        } catch (e) {
+            // If response can't be stringified, show as-is
+            jsonElement.textContent = typeof response === 'string' ? response : String(response);
+        }
+    }
+}
+
+function syntaxHighlightJSON(jsonString) {
+    try {
+        const obj = typeof jsonString === 'string' ? JSON.parse(jsonString) : jsonString;
+        const json = JSON.stringify(obj, null, 2);
+        
+        return json
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                let cls = 'json-number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'json-key';
+                    } else {
+                        cls = 'json-string';
+                    }
+                } else if (/true|false/.test(match)) {
+                    cls = 'json-boolean';
+                } else if (/null/.test(match)) {
+                    cls = 'json-null';
+                }
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+    } catch (e) {
+        return escapeHtml(String(jsonString));
+    }
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function formatTemplateJSON() {
+    const textarea = document.getElementById('custom_template_structure');
+    if (!textarea) return;
+    
+    try {
+        const parsed = JSON.parse(textarea.value);
+        textarea.value = JSON.stringify(parsed, null, 2);
+    } catch (e) {
+        alert('Invalid JSON: ' + e.message);
+    }
+}
+
+function commitPrompt() {
+    if (!confirm('Are you sure you want to commit this prompt? It will become the active prompt for this feature.')) {
+        return;
+    }
+    
+    fetch(`/admin/ai-sandbox/commit/${promptId}/`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            window.location.href = '{% url "ai_sandbox_home" %}';
+        } else {
+            alert('Error: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(error => {
+        alert('Error committing prompt: ' + error);
+    });
+}
+</script>
+{% endblock %}
+
