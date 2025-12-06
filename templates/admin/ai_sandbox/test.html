@@ -272,6 +272,23 @@
                 </div>
                 {% endif %}
                 
+                <!-- Raw Prompt Tab -->
+                <div class="result-card" style="margin-top: 1rem;">
+                    <div class="card-body">
+                        <div class="result-card-label">Raw Prompt (After Variable Substitution)</div>
+                        <div class="ai-organize-table-wrapper">
+                            <div style="margin-bottom: 1rem;">
+                                <strong style="color: var(--text-secondary-950); font-size: 0.875rem;">System Prompt:</strong>
+                                <pre id="result_system_prompt" class="result-json" style="margin-top: 0.5rem; white-space: pre-wrap; word-wrap: break-word;"></pre>
+                            </div>
+                            <div>
+                                <strong style="color: var(--text-secondary-950); font-size: 0.875rem;">User Prompt:</strong>
+                                <pre id="result_user_prompt" class="result-json" style="margin-top: 0.5rem; white-space: pre-wrap; word-wrap: break-word;"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
                 <!-- Raw JSON for all features -->
                 <div class="result-card" style="margin-top: 1rem;">
                     <div class="card-body">
@@ -753,6 +770,16 @@ function displayResults(data) {
         warningBox.textContent = data.warning;
     } else {
         warningBox.style.display = 'none';
+    }
+    
+    // Display raw prompts (after variable substitution)
+    const systemPromptElement = document.getElementById('result_system_prompt');
+    const userPromptElement = document.getElementById('result_user_prompt');
+    if (systemPromptElement && data.system_prompt_formatted) {
+        systemPromptElement.textContent = data.system_prompt_formatted;
+    }
+    if (userPromptElement && data.user_prompt_formatted) {
+        userPromptElement.textContent = data.user_prompt_formatted;
     }
     
     // Parse response - handle both string and object
