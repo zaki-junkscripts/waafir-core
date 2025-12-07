@@ -213,8 +213,12 @@ def _extract_summary(document, *, tenant_id: str = None, dataroom_id: str = None
 
 def _fetch_rag_summary(*, document_id: str, tenant_id: str, dataroom_id: str) -> str | None:
     """
-    Fetch summary from the RAG search API.
+    Fetch summary from the RAG search API using POST with system_prompt and user_prompt.
+    Uses the same API pattern as AI organize, loading prompts from AIPromptConfig.
     Returns full summary text including VDR folder path (useful for AI Organize).
+    
+    Uses the same approach as translate: extracts text first, and if extraction fails,
+    returns None instead of sending gibberish to the model.
     """
     api_url = getattr(settings, "RAG_SEARCH_API_URL", None)
     if not api_url:
@@ -224,17 +228,96 @@ def _fetch_rag_summary(*, document_id: str, tenant_id: str, dataroom_id: str) ->
     if not dataroom_id.startswith("dataroom-"):
         dataroom_id = f"dataroom-{dataroom_id}"
 
-    params = {
-        "q": "summary",
-        "type": "summary",
-        "document_id": document_id,
-        "tenant_id": tenant_id,
+    # Load prompt configuration from database
+    prompt_config = _get_active_prompt_config('ai_summary')
+    
+    if not prompt_config:
+        logger.warning("No committed prompt config found for ai_summary feature")
+        return None
+    
+    # Fetch the document to get its name and content
+    try:
+        document = Document.objects.get(id=document_id)
+    except Document.DoesNotExist:
+        logger.warning("Document %s not found for summary", document_id)
+        return None
+    
+    # Check if document type is an image - don't send images to summary model
+    if document.document_type and document.document_type.startswith('image/'):
+        logger.info("Document %s is an image file type (%s), skipping summary extraction", 
+                   document_id, document.document_type)
+        return None
+    
+    # Check if document has a version
+    if not document.latest_version:
+        logger.warning("Document %s does not have a version for summary", document_id)
+        return None
+    
+    # Extract document content using the same approach as translate
+    # If extraction fails, return None instead of sending gibberish
+    try:
+        document_content = extract_text_from_version(document.latest_version)
+        # Limit content size to avoid token limits
+        document_content = document_content[:5000] if len(document_content) > 5000 else document_content
+    except DocumentTextExtractionError as exc:
+        logger.warning("Text extraction failed for document %s: %s. Skipping summary to avoid sending gibberish to model.", 
+                      document_id, exc)
+        return None
+    except Exception as exc:
+        logger.warning("Unexpected error extracting text from document %s: %s. Skipping summary.", 
+                      document_id, exc)
+        return None
+    
+    # Build prompts using the template
+    system_prompt = prompt_config.system_prompt
+    
+    # Format system prompt - may not have placeholders
+    try:
+        system_prompt_formatted = system_prompt.format(
+            stage='default',  # Summary doesn't need stage/funding_type but placeholder might exist
+            funding_type='default',
+        )
+    except KeyError:
+        # If no placeholders, use as-is
+        system_prompt_formatted = system_prompt
+    
+    # If content extraction failed or is empty, don't send request to avoid gibberish
+    if not document_content:
+        logger.info("Document %s has no extractable text content, skipping summary request", document_id)
+        return None
+    
+    # Format user prompt with document name and content
+    user_prompt_template = prompt_config.user_prompt_template
+    try:
+        user_prompt_formatted = user_prompt_template.format(
+            document_name=document.document_name,
+            document_content=document_content,
+        )
+    except KeyError as exc:
+        logger.warning("User prompt template missing required placeholder: %s", exc)
+        # Fallback: create a simple prompt
+        user_prompt_formatted = f"Please provide a summary for the document '{document.document_name}'.\n\n{document_content}"
+    
+    # Truncate query to avoid AWS Bedrock 20000 character limit
+    truncated_query = _truncate_rag_query(user_prompt_formatted)
+    
+    # Build POST request body (same format as AI organize)
+    request_body = {
+        "q": truncated_query,
         "dataroom_id": dataroom_id,
+        "system_prompt": system_prompt_formatted,
+        "max_tokens": prompt_config.max_tokens,
+        "temperature": prompt_config.temperature,
     }
 
     response = None
     try:
-        response = requests.get(api_url, params=params, timeout=30)
+        response = requests.post(
+            api_url,
+            json=request_body,
+            headers={"Content-Type": "application/json"},
+            timeout=30
+        )
         response.raise_for_status()
         data = response.json()
         

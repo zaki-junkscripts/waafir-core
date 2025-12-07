@@ -2,9 +2,13 @@ import logging
 import requests
 from django.conf import settings
 from django.http import JsonResponse
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_http_methods
 from django.contrib.auth.decorators import login_required
 from core.utils.profile_utils import get_business_profile_for_user
+from core.utils.document_text_extractor import (
+    DocumentTextExtractionError,
+    extract_text_from_version,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -41,13 +45,36 @@ def _truncate_rag_query(query: str) -> str:
     return truncated
 
 
+def _get_active_prompt_config(feature: str):
+    """
+    Get the active (committed) prompt configuration from the database.
+    Returns None if no committed prompt exists.
+    """
+    try:
+        from core.models import AIPromptConfig
+        return AIPromptConfig.get_active_prompt(feature)
+    except Exception as exc:
+        logger.warning("Failed to load prompt config for %s: %s", feature, exc)
+        return None
+
+
 @login_required(login_url='login')
-@require_GET
+@require_http_methods(["GET", "POST"])
 def search(request):
     """
     Proxy endpoint to call the external RAG search API.
-    Accepts: q (required), dataroom_id (optional), tenant_id (optional)
+    For summary requests (type=summary with document_id), uses POST with prompts from AIPromptConfig.
+    For other requests, uses GET with query parameters.
     """
+    # Check if this is a summary request that should use POST with prompts
+    request_type = request.GET.get('type') or (request.POST.get('type') if request.method == 'POST' else None)
+    document_id = request.GET.get('document_id') or (request.POST.get('document_id') if request.method == 'POST' else None)
+    
+    if request_type == 'summary' and document_id:
+        # Handle summary requests with POST using prompts from AIPromptConfig
+        return _handle_summary_request(request, document_id)
+    
+    # Handle regular search requests with GET
     query = request.GET.get('q', '').strip()
     if not query:
         return JsonResponse({'error': 'Missing required parameter: q'}, status=400)
@@ -91,15 +118,12 @@ def search(request):
         params,
     )
 
-    api_url = "https://vhzdwmnm4g.execute-api.us-east-1.amazonaws.com/search"
+    api_url = getattr(settings, 'RAG_SEARCH_API_URL', "https://vhzdwmnm4g.execute-api.us-east-1.amazonaws.com/search")
     
     # Add document_id if present
-    document_id = request.GET.get('document_id')
     if document_id:
         params['document_id'] = document_id
         
-    # Add type if present (e.g., 'summary')
-    request_type = request.GET.get('type')
     if request_type:
         params['type'] = request_type
         
@@ -169,4 +193,155 @@ def search(request):
             except Exception:
                 pass
 
+
+def _handle_summary_request(request, document_id: str) -> JsonResponse:
+    """
+    Handle summary requests using POST with prompts from AIPromptConfig.
+    Uses the same API pattern as AI organize.
+    """
+    # Derive tenant and dataroom from the authenticated user's active business profile
+    user_bp = get_business_profile_for_user(request)
+    if not user_bp or not getattr(user_bp, 'business_profile', None):
+        return JsonResponse({'error': 'No active organization selected'}, status=403)
+
+    # Get dataroom
+    try:
+        dataroom = user_bp.business_profile.dataroom
+        if not dataroom:
+            return JsonResponse({'error': 'Organization has no dataroom'}, status=404)
+        dataroom_id = f"dataroom-{dataroom.id}"
+    except Exception:
+        return JsonResponse({'error': 'Organization has no dataroom'}, status=404)
+
+    # Load prompt configuration from database
+    prompt_config = _get_active_prompt_config('ai_summary')
+    
+    if not prompt_config:
+        logger.warning("No committed prompt config found for ai_summary feature")
+        return JsonResponse({'error': 'AI summary prompt not configured'}, status=500)
+    
+    # Fetch the document
+    try:
+        from core.models import Document
+        document = Document.objects.get(id=document_id, dataroom=dataroom, is_folder=False, archived=False)
+    except Document.DoesNotExist:
+        return JsonResponse({'error': 'Document not found'}, status=404)
+    
+    # Check if document type is an image - don't send images to summary model
+    if document.document_type and document.document_type.startswith('image/'):
+        logger.info("Document %s is an image file type (%s), skipping summary extraction", 
+                   document_id, document.document_type)
+        return JsonResponse({
+            'error': 'Summary is not available for image files'
+        }, status=400)
+    
+    # Check if document has a version
+    if not document.latest_version:
+        return JsonResponse({'error': 'Document does not have a version available for summary'}, status=400)
+    
+    # Extract document content using the same approach as translate
+    # If extraction fails, return error instead of sending gibberish
+    try:
+        document_content = extract_text_from_version(document.latest_version)
+        # Limit content size to avoid token limits
+        document_content = document_content[:5000] if len(document_content) > 5000 else document_content
+    except DocumentTextExtractionError as exc:
+        logger.warning("Text extraction failed for document %s: %s. Not sending summary to avoid gibberish.", 
+                      document_id, exc)
+        return JsonResponse({
+            'error': 'Unable to extract text from this document. Summary is not available for this file type.'
+        }, status=400)
+    except Exception as exc:
+        logger.warning("Unexpected error extracting text from document %s: %s", document_id, exc)
+        return JsonResponse({
+            'error': 'Failed to extract text from document for summary'
+        }, status=500)
+    
+    # Build prompts using the template
+    system_prompt = prompt_config.system_prompt
+    
+    # Format system prompt - may not have placeholders
+    try:
+        system_prompt_formatted = system_prompt.format(
+            stage='default',  # Summary doesn't need stage/funding_type but placeholder might exist
+            funding_type='default',
+        )
+    except KeyError:
+        # If no placeholders, use as-is
+        system_prompt_formatted = system_prompt
+    
+    # Format user prompt with document name and content
+    user_prompt_template = prompt_config.user_prompt_template
+    try:
+        user_prompt_formatted = user_prompt_template.format(
+            document_name=document.document_name,
+            document_content=document_content,
+        )
+    except KeyError as exc:
+        logger.warning("User prompt template missing required placeholder: %s", exc)
+        # Fallback: create a simple prompt
+        user_prompt_formatted = f"Please provide a summary for the document '{document.document_name}'.\n\n{document_content}"
+    
+    # Truncate query to avoid AWS Bedrock 20000 character limit
+    truncated_query = _truncate_rag_query(user_prompt_formatted)
+    
+    # Build POST request body (same format as AI organize)
+    api_url = getattr(settings, 'RAG_SEARCH_API_URL', None)
+    if not api_url:
+        return JsonResponse({'error': 'RAG API not configured'}, status=500)
+    
+    request_body = {
+        "q": truncated_query,
+        "dataroom_id": dataroom_id,
+        "system_prompt": system_prompt_formatted,
+        "max_tokens": prompt_config.max_tokens,
+        "temperature": prompt_config.temperature,
+    }
+
+    resp = None
+    try:
+        resp = requests.post(
+            api_url,
+            json=request_body,
+            headers={"Content-Type": "application/json"},
+            timeout=30
+        )
+        resp.raise_for_status()
+        
+        data = resp.json()
+        
+        # Extract response field - return the summary
+        summary_text = data.get("response", "")
+        if summary_text:
+            # Return in the same format as the old GET API for backward compatibility
+            return JsonResponse({
+                'response': summary_text,
+                'citations': data.get('citations', [])
+            }, safe=False)
+        else:
+            return JsonResponse({'error': 'No summary generated'}, status=500)
+            
+    except requests.Timeout as e:
+        logger.error(f"Summary API timeout: {e}")
+        return JsonResponse({'error': 'Summary service timeout'}, status=504)
+    except requests.ConnectionError as e:
+        logger.error(f"Summary API connection error: {e}")
+        return JsonResponse({'error': 'Summary service unavailable'}, status=503)
+    except requests.HTTPError as e:
+        logger.error(f"Summary API HTTP error: {e} -> {getattr(e.response, 'text', '')}")
+        status = e.response.status_code if e.response is not None else 502
+        return JsonResponse({'error': 'Upstream summary service error'}, status=status)
+    except requests.RequestException as e:
+        logger.error(f"Summary API request error: {e}")
+        return JsonResponse({'error': 'Summary service unavailable'}, status=502)
+    except Exception as e:
+        logger.error(f"Summary API unexpected error: {str(e)}")
+        return JsonResponse({'error': 'Summary service unavailable'}, status=502)
+    finally:
+        # Ensure response is properly closed to prevent connection leaks
+        if resp is not None:
+            try:
+                resp.close()
+            except Exception:
+                pass
 
