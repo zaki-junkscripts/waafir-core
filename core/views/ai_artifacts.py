@@ -109,6 +109,12 @@ def translate_document(request, document_id):
         if not version:
             return JsonResponse({"error": "Document does not have a translatable version."}, status=400)
 
+        # Check if document type is an image - don't translate images
+        if document.document_type and document.document_type.startswith('image/'):
+            return JsonResponse({
+                "error": "This file does not contain extractable text data. Translation is only available for text-based documents (PDF, DOCX, TXT). Image files cannot be translated."
+            }, status=400)
+
         try:
             payload = json.loads(request.body or "{}")
         except json.JSONDecodeError:
@@ -134,10 +140,13 @@ def translate_document(request, document_id):
                 }
             )
 
+        # Extract text - if extraction fails, return user-friendly error
         try:
             extracted_text = extract_text_from_version(version)
         except DocumentTextExtractionError as exc:
-            return JsonResponse({"error": str(exc)}, status=400)
+            # Provide user-friendly error message
+            error_msg = "This file does not contain extractable text data. Translation is only available for text-based documents (PDF, DOCX, TXT). This file type cannot be translated."
+            return JsonResponse({"error": error_msg}, status=400)
 
         translated_text, detected_language = _translate_text(extracted_text, target_language)
 

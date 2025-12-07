@@ -45,6 +45,113 @@ def _truncate_rag_query(query: str) -> str:
     return truncated
 
 
+def _enrich_citations(citations, dataroom=None):
+    """
+    Enrich citations with document names from the database.
+    Matches citations by document ID in URI or by S3 path.
+    """
+    if not citations:
+        return citations
+    
+    from core.models import DocumentVersion, Document
+    import os
+    import re
+    
+    enriched = []
+    for citation in citations:
+        try:
+            uri = citation.get('uri', '') or citation.get('source', '')
+            source_name = None
+            
+            if uri:
+                # Try to extract document ID from URI if it's in S3 path format
+                uuid_pattern = r'([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'
+                uuid_match = re.search(uuid_pattern, uri, re.IGNORECASE)
+                
+                if uuid_match:
+                    doc_id = uuid_match.group(1)
+                    try:
+                        # Try to find document by ID
+                        if dataroom:
+                            doc = Document.objects.filter(
+                                id=doc_id,
+                                dataroom=dataroom,
+                                is_folder=False
+                            ).first()
+                        else:
+                            doc = Document.objects.filter(
+                                id=doc_id,
+                                is_folder=False
+                            ).first()
+                        
+                        if doc:
+                            source_name = doc.document_name
+                    except Exception:
+                        pass
+                
+                # If we didn't find by ID, try matching by document_path
+                if not source_name:
+                    # Extract the S3 key/path from URI
+                    s3_key = None
+                    if uri.startswith('s3://'):
+                        parts = uri.replace('s3://', '').split('/', 1)
+                        if len(parts) == 2:
+                            s3_key = parts[1]
+                    elif 's3.amazonaws.com' in uri or '.s3.' in uri:
+                        match = re.search(r'/[^/]+/(.+)', uri)
+                        if match:
+                            s3_key = match.group(1)
+                    
+                    if s3_key:
+                        if dataroom:
+                            doc_version = DocumentVersion.objects.filter(
+                                document_path__icontains=s3_key
+                            ).select_related('document').filter(
+                                document__dataroom=dataroom,
+                                document__is_folder=False
+                            ).first()
+                        else:
+                            doc_version = DocumentVersion.objects.filter(
+                                document_path__icontains=s3_key
+                            ).select_related('document').filter(
+                                document__is_folder=False
+                            ).first()
+                        
+                        if doc_version and doc_version.document:
+                            source_name = doc_version.document.document_name
+                
+                # Fallback: try by filename
+                if not source_name:
+                    filename = os.path.basename(uri)
+                    if dataroom:
+                        doc_version = DocumentVersion.objects.filter(
+                            document_path__endswith=filename
+                        ).select_related('document').filter(
+                            document__dataroom=dataroom,
+                            document__is_folder=False
+                        ).first()
+                    else:
+                        doc_version = DocumentVersion.objects.filter(
+                            document_path__endswith=filename
+                        ).select_related('document').filter(
+                            document__is_folder=False
+                        ).first()
+                    
+                    if doc_version and doc_version.document:
+                        source_name = doc_version.document.document_name
+            
+            # Create enriched citation
+            enriched_citation = dict(citation)
+            if source_name:
+                enriched_citation['source_name'] = source_name
+            enriched.append(enriched_citation)
+        except Exception as e:
+            logger.error(f"Error enriching citation: {e}")
+            enriched.append(citation)  # Add original if enrichment fails
+    
+    return enriched
+
+
 def _get_active_prompt_config(feature: str):
     """
     Get the active (committed) prompt configuration from the database.
@@ -138,35 +245,16 @@ def search(request):
         
         # Enrich citations with document names
         if 'citations' in data and isinstance(data['citations'], list):
-            from core.models import DocumentVersion
-            import os
+            try:
+                user_bp = get_business_profile_for_user(request)
+                if user_bp and hasattr(user_bp, 'business_profile') and hasattr(user_bp.business_profile, 'dataroom'):
+                    dataroom = user_bp.business_profile.dataroom
+                else:
+                    dataroom = None
+            except Exception:
+                dataroom = None
             
-            for citation in data['citations']:
-                try:
-                    uri = citation.get('uri', '')
-                    if uri:
-                        # Extract filename from URI (assuming it's the last part)
-                        filename = os.path.basename(uri)
-                        
-                        # Find the document version with this filename in its path
-                        # We use endswith because the stored path might be relative or absolute
-                        doc_version = DocumentVersion.objects.filter(
-                            document_path__endswith=filename
-                        ).select_related('document').first()
-                        
-                        if doc_version and doc_version.document:
-                            citation['source_name'] = doc_version.document.document_name
-                        else:
-                            # Fallback: try to match by source field if it looks like a filename
-                            source = citation.get('source', '')
-                            if source and source != filename:
-                                doc_version = DocumentVersion.objects.filter(
-                                    document_path__endswith=source
-                                ).select_related('document').first()
-                                if doc_version and doc_version.document:
-                                    citation['source_name'] = doc_version.document.document_name
-                except Exception as e:
-                    logger.error(f"Error enriching citation: {e}")
+            data['citations'] = _enrich_citations(data['citations'], dataroom)
                     
         return JsonResponse(data, safe=False)
     except requests.Timeout as e:
@@ -232,7 +320,7 @@ def _handle_summary_request(request, document_id: str) -> JsonResponse:
         logger.info("Document %s is an image file type (%s), skipping summary extraction", 
                    document_id, document.document_type)
         return JsonResponse({
-            'error': 'Summary is not available for image files'
+            'error': 'This file does not contain extractable text data. Summary is only available for text-based documents (PDF, DOCX, TXT). Image files cannot be summarized.'
         }, status=400)
     
     # Check if document has a version
@@ -249,7 +337,7 @@ def _handle_summary_request(request, document_id: str) -> JsonResponse:
         logger.warning("Text extraction failed for document %s: %s. Not sending summary to avoid gibberish.", 
                       document_id, exc)
         return JsonResponse({
-            'error': 'Unable to extract text from this document. Summary is not available for this file type.'
+            'error': 'This file does not contain extractable text data. Summary is only available for text-based documents (PDF, DOCX, TXT). This file type cannot be summarized.'
         }, status=400)
     except Exception as exc:
         logger.warning("Unexpected error extracting text from document %s: %s", document_id, exc)
@@ -313,10 +401,16 @@ def _handle_summary_request(request, document_id: str) -> JsonResponse:
         # Extract response field - return the summary
         summary_text = data.get("response", "")
         if summary_text:
+            citations = data.get('citations', [])
+            
+            # Enrich citations with document names (same logic as regular search)
+            if citations:
+                citations = _enrich_citations(citations, dataroom)
+            
             # Return in the same format as the old GET API for backward compatibility
             return JsonResponse({
                 'response': summary_text,
-                'citations': data.get('citations', [])
+                'citations': citations
             }, safe=False)
         else:
             return JsonResponse({'error': 'No summary generated'}, status=500)

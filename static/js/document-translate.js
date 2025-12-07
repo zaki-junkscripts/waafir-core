@@ -187,8 +187,26 @@
     })
       .then(function(response) {
         if (!response.ok) {
-          return response.json().then(function(err) {
-            throw new Error(err.error || 'Failed to translate document');
+          // Try to extract error message from response
+          return response.json().then(function(errorData) {
+            var errorMessage = errorData.error || 'This file does not contain extractable text data. Translation is only available for text-based documents.';
+            var error = new Error(errorMessage);
+            error.response = response;
+            error.errorData = errorData;
+            throw error;
+          }).catch(function(parseErr) {
+            // If JSON parsing fails, try to get text response
+            return response.text().then(function(text) {
+              var errorMessage = text || 'This file does not contain extractable text data. Translation is only available for text-based documents.';
+              var error = new Error(errorMessage);
+              error.response = response;
+              throw error;
+            }).catch(function() {
+              // Final fallback
+              var error = new Error('This file does not contain extractable text data. Translation is only available for text-based documents.');
+              error.response = response;
+              throw error;
+            });
           });
         }
         return response.json();
@@ -209,7 +227,20 @@
       })
       .catch(function(err) {
         console.error('Document translation error:', err);
-        setModalError(bodyEl, err.message || 'Unable to translate this document right now.');
+        
+        // Use the error message from the backend
+        var errorMessage = 'This file does not contain extractable text data. Translation is only available for text-based documents.';
+        if (err.errorData && err.errorData.error) {
+          errorMessage = err.errorData.error;
+        } else if (err.message) {
+          // Check if it's not just a generic status message
+          var statusPattern = /Request failed with status \d+/;
+          if (!statusPattern.test(err.message)) {
+            errorMessage = err.message;
+          }
+        }
+        
+        setModalError(bodyEl, errorMessage);
       });
   }
 

@@ -400,7 +400,23 @@
               })
               .catch(function(err) {
                 console.error('Document summary refresh error:', err);
-                setModalError(bodyEl, 'Unable to refresh summary right now. Please try again later.');
+                
+                // Try to extract error message from response
+                var errorMessage = 'This file does not contain extractable text data. Summary is only available for text-based documents.';
+                
+                // Check for error message in multiple places
+                if (err.errorData && err.errorData.error) {
+                  // Use error data from fetchSummary's error handling
+                  errorMessage = err.errorData.error;
+                } else if (err.message) {
+                  // Check if it's not just a generic status message
+                  var statusPattern = /Request failed with status \d+/;
+                  if (!statusPattern.test(err.message)) {
+                    errorMessage = err.message;
+                  }
+                }
+                
+                setModalError(bodyEl, errorMessage);
               });
           }
         });
@@ -478,7 +494,28 @@
     })
       .then(function(response) {
         if (!response.ok) {
-          throw new Error('Request failed with status ' + response.status);
+          // Try to extract error message from response
+          return response.json().then(function(errorData) {
+            // Extract the actual error message
+            var errorMessage = errorData.error || 'This file does not contain extractable text data. Summary is only available for text-based documents.';
+            var error = new Error(errorMessage);
+            error.response = response;
+            error.errorData = errorData;
+            throw error;
+          }).catch(function(parseErr) {
+            // If JSON parsing fails, try to get text response
+            return response.text().then(function(text) {
+              var errorMessage = text || 'This file does not contain extractable text data. Summary is only available for text-based documents.';
+              var error = new Error(errorMessage);
+              error.response = response;
+              throw error;
+            }).catch(function() {
+              // Final fallback
+              var error = new Error('This file does not contain extractable text data. Summary is only available for text-based documents.');
+              error.response = response;
+              throw error;
+            });
+          });
         }
         return response.json();
       })
@@ -603,7 +640,23 @@
       .catch(function(err) {
         CACHE.set(cacheKey, '');
         console.error('Document summary error:', err);
-        setModalError(bodyEl, 'Unable to generate summary right now. Please try again later.');
+        
+        // Try to extract error message from response
+        var errorMessage = 'This file does not contain extractable text data. Summary is only available for text-based documents.';
+        
+        // Check for error message in multiple places
+        if (err.errorData && err.errorData.error) {
+          // Use error data from fetchSummary's error handling
+          errorMessage = err.errorData.error;
+        } else if (err.message) {
+          // Check if it's not just a generic status message
+          var statusPattern = /Request failed with status \d+/;
+          if (!statusPattern.test(err.message)) {
+            errorMessage = err.message;
+          }
+        }
+        
+        setModalError(bodyEl, errorMessage);
       });
   }
 
@@ -680,7 +733,23 @@
         })
         .catch(function(err) {
           console.error('Document summary error:', err);
-          setModalError(elements.bodyEl, 'Unable to generate summary right now. Please try again later.');
+          
+          // Try to extract error message from response
+          var errorMessage = 'This file does not contain extractable text data. Summary is only available for text-based documents.';
+          
+          // Check for error message in multiple places
+          if (err.errorData && err.errorData.error) {
+            // Use error data from fetchSummary's error handling
+            errorMessage = err.errorData.error;
+          } else if (err.message) {
+            // Check if it's not just a generic status message
+            var statusPattern = /Request failed with status \d+/;
+            if (!statusPattern.test(err.message)) {
+              errorMessage = err.message;
+            }
+          }
+          
+          setModalError(elements.bodyEl, errorMessage);
         });
     }
   };
