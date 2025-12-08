@@ -62,8 +62,13 @@
   vertical-align: middle;
 }
 
-/* Hide folder rows in the table (folders live in the left explorer) */
-.file-list-table tbody tr.is-folder-row { display: none; }
+/* Folder rows styling */
+.file-list-table tbody tr.is-folder-row {
+    cursor: pointer;
+}
+.file-list-table tbody tr.is-folder-row:hover {
+    background-color: var(--text-light-800);
+}
 
 /* Name truncation */
 .file-name-wrap { min-width: 0; }
@@ -245,12 +250,17 @@
                         <td class="ps-4">
                             <div class="d-flex align-items-center">
                                 <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
+                                    {% if doc.is_folder %}
+                                    <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="icon" style="width: 20px; height: 20px;">
+                                    {% else %}
                                     <img src="{% static doc.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
+                                    {% endif %}
                                 </div>
                                 {% if doc.is_folder %}
-                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-2 flex-grow-1 file-name-wrap" data-children-count="{{ doc.active_children_count|default:0 }}" data-subfolder-count="{{ doc.active_child_folders_count|default:0 }}">
+                                <a href="/dataroom/folders/{{ doc.id }}/" class="text-decoration-none ms-2 flex-grow-1 file-name-wrap folder-link-in-table" data-folder-id="{{ doc.id }}" data-children-count="{{ doc.active_children_count|default:0 }}" data-subfolder-count="{{ doc.active_child_folders_count|default:0 }}">
                                     <div>
                                         <span class="text-s font-weight-semibold text-secondary-950 file-name">{{ doc.document_name }}</span>
+                                        <div class="text-xs font-weight-regular text-secondary-500 file-sub">{{ doc.active_children_count|default:0 }} item{{ doc.active_children_count|pluralize }}</div>
                                     </div>
                                 </a>
                                 {% else %}
@@ -372,4 +382,38 @@
 </div> 
 
 <!-- Include file list JavaScript -->
-<script src="{% static 'js/dataroom/file-list.js' %}"></script> 
+<script src="{% static 'js/dataroom/file-list.js' %}"></script>
+
+<script>
+// Intercept folder link clicks in the table to use AJAX navigation (same as explorer)
+document.addEventListener('DOMContentLoaded', function() {
+    function handleFolderLinkClick(e) {
+        const link = e.target.closest('a.folder-link-in-table');
+        if (link) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const folderId = link.getAttribute('data-folder-id');
+            if (!folderId) return;
+            
+            // Use the global navigation function from explorer
+            if (typeof window.navigateFolderFromTable === 'function') {
+                window.navigateFolderFromTable(folderId);
+            } else {
+                // Fallback: wait for explorer to load, then navigate
+                setTimeout(function() {
+                    if (typeof window.navigateFolderFromTable === 'function') {
+                        window.navigateFolderFromTable(folderId);
+                    } else {
+                        // Last resort: full page navigation
+                        window.location.href = `/dataroom/folders/${folderId}/`;
+                    }
+                }, 100);
+            }
+        }
+    }
+    
+    // Attach click handler using event delegation (works with dynamically added content)
+    document.addEventListener('click', handleFolderLinkClick);
+});
+</script> 

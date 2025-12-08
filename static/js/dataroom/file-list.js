@@ -111,6 +111,24 @@ function initializeFileRowHandlers() {
             }
         });
     });
+
+    // Folder row click handler - navigate to folder
+    document.querySelectorAll('.is-folder-row').forEach(row => {
+        row.addEventListener('click', function(e) {
+            // Don't navigate if clicking on checkbox or action buttons
+            if (e.target.closest('.item-checkbox') || 
+                e.target.closest('.btn-group') ||
+                e.target.closest('button') ||
+                e.target.closest('input')) {
+                return;
+            }
+            
+            const folderId = this.getAttribute('data-folder-id');
+            if (folderId && typeof window.navigateFolderFromTable === 'function') {
+                window.navigateFolderFromTable(folderId);
+            }
+        });
+    });
 }
 
 // Handle bulk selection

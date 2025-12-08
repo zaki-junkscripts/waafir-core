@@ -196,10 +196,17 @@
     const folderIdRegex = /\/dataroom\/folders\/([a-f0-9-]+)\/?/;
     const folderIdMatch = pathname.match(folderIdRegex);
     
+    let folderId = null;
     if (folderIdMatch && folderIdMatch[1]) {
-        window.currentFolderId = folderIdMatch[1];
+        folderId = folderIdMatch[1];
+        window.currentFolderId = folderId;
     } else {
         window.currentFolderId = null; // Root folder
+    }
+    
+    // Set initial browser history state for back/forward button support
+    if (!window.history.state || !window.history.state.folderId) {
+        window.history.replaceState({ folderId: folderId }, '', pathname);
     }
 })();
 </script>

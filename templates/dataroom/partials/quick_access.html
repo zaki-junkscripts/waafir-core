@@ -186,7 +186,8 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
         function parseFolderRowsFromHTML(htmlString) {
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlString, 'text/html');
-            const rows = Array.from(doc.querySelectorAll('.file-list-table tbody tr'));
+            // Look for folder rows specifically (they have is-folder-row class)
+            const rows = Array.from(doc.querySelectorAll('.file-list-table tbody tr.is-folder-row'));
             const folders = [];
             rows.forEach(tr => {
                 const link = tr.querySelector('a[href^="/dataroom/folders/"]');
@@ -194,9 +195,12 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                     const href = link.getAttribute('href');
                     const match = href.match(/\/dataroom\/folders\/([0-9a-fA-F-]+)\//);
                     const id = match ? match[1] : null;
-                    const name = link.textContent.trim();
+                    // Extract folder name from .file-name span, fallback to link text
+                    const nameSpan = link.querySelector('.file-name');
+                    const name = nameSpan ? nameSpan.textContent.trim() : link.textContent.trim();
                     const subfolderCountAttr = link.getAttribute('data-subfolder-count');
-                    const childrenCount = subfolderCountAttr ? parseInt(subfolderCountAttr, 10) : 0;
+                    const childrenCountAttr = link.getAttribute('data-children-count');
+                    const childrenCount = subfolderCountAttr ? parseInt(subfolderCountAttr, 10) : (childrenCountAttr ? parseInt(childrenCountAttr, 10) : 0);
                     if (id) {
                         folders.push({ id, name, children_count: childrenCount });
                     }
@@ -231,15 +235,16 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 window.reinitializeFileListEventHandlers();
             }
             
-            // If the folder contains only subfolders (which are hidden in table), show an empty state row
+            // Check if folder is empty (no files or folders)
             try {
                 const table = document.querySelector('.file-list-table');
                 const thead = table ? table.querySelector('thead') : null;
                 const tbody = table ? table.querySelector('tbody') : null;
                 const containerEl = document.querySelector('#file-list-container');
                 if (tbody && containerEl) {
-                    const visibleFileRows = tbody.querySelectorAll('tr:not(.is-folder-row)');
-                    if (visibleFileRows.length === 0) {
+                    // Check for ANY rows (both files and folders are now visible)
+                    const allRows = tbody.querySelectorAll('tr');
+                    if (allRows.length === 0) {
                         // Replace the entire container with the illustrated empty state like other views
                         containerEl.innerHTML = `
                             <div class="empty-folder-state d-flex align-items-center justify-content-center w-100" style="min-height: 520px;">
@@ -271,6 +276,10 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
             const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }});
             return await res.text();
         }
+        
+        // Make functions globally accessible for file list to use
+        window.fetchFolderPage = fetchFolderPage;
+        window.updateTableFromHTML = updateTableFromHTML;
         
         async function toggleNode(btn) {
             const folderId = btn.dataset.folderId;
@@ -343,30 +352,212 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
         
         // Note: We intentionally expand only the clicked folder's immediate children
         
+        // Function to expand path to a folder and highlight it
+        async function expandPathToFolder(folderId) {
+            if (!folderId || folderId === 'root') {
+                // Highlight root
+                const rootBtn = explorer.querySelector('.toggle-node[data-folder-id="root"]');
+                if (rootBtn) {
+                    const container = explorer.querySelector('ul[data-children-of="root"]');
+                    if (container) {
+                        container.classList.remove('d-none');
+                        const icon = rootBtn.querySelector('i');
+                        if (icon) {
+                            icon.classList.remove('bi-caret-right-fill', 'bi-chevron-right');
+                            icon.classList.add('bi-caret-down-fill', 'bi-chevron-down');
+                        }
+                    }
+                    const rootRow = rootBtn.closest('.folder-row');
+                    if (rootRow) {
+                        explorer.querySelectorAll('.folder-row').forEach(r => r.classList.remove('active'));
+                        rootRow.classList.add('active');
+                    }
+                }
+                return;
+            }
+
+            // First, ensure root is expanded
+            const rootBtn = explorer.querySelector('.toggle-node[data-folder-id="root"]');
+            if (rootBtn) {
+                const rootContainer = explorer.querySelector('ul[data-children-of="root"]');
+                if (rootContainer && rootContainer.classList.contains('d-none')) {
+                    rootContainer.classList.remove('d-none');
+                    const icon = rootBtn.querySelector('i');
+                    if (icon) {
+                        icon.classList.remove('bi-caret-right-fill', 'bi-chevron-right');
+                        icon.classList.add('bi-caret-down-fill', 'bi-chevron-down');
+                    }
+                }
+            }
+
+            // Try to find the folder link - if not found, we need to load parent folders
+            let folderLink = explorer.querySelector(`a.folder-link[data-folder-id="${folderId}"]`);
+            
+            if (!folderLink) {
+                // Folder not found, need to search recursively through parent folders
+                // Start by loading root folder
+                const rootHtml = await fetchFolderPage('root');
+                const rootFolders = parseFolderRowsFromHTML(rootHtml);
+                
+                // Update root container with fresh folders
+                const rootContainer = explorer.querySelector('ul[data-children-of="root"]');
+                if (rootContainer) {
+                    rootContainer.innerHTML = rootFolders.map(f => `
+                        <li class="mb-1">
+                            <div class="d-flex align-items-center folder-row">
+                                <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
+                                    <i class="bi bi-chevron-right text-secondary"></i>
+                                </button>
+                                <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
+                                <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${f.id}">${f.name}</a>
+                                
+                                <div class="dropdown folder-menu">
+                                    <button class="btn btn-sm p-0 folder-menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="opacity: 0;">
+                                        <i class="bi bi-three-dots-vertical" style="font-size: 16px; color: var(--text-500);"></i>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 140px;">
+                                        <li>
+                                            <a class="dropdown-item text-l" href="#" onclick="showRenameModal('${f.id}', '${f.name}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/pencil-dark.svg' %}" alt="Rename" style="width: 24px; height: 24px;">
+                                                    <span>Rename</span>
+                                                </div>
+                                            </a>
+                                        </li>
+                                        ${canModifyDocuments ? `
+                                        <li><hr class="dropdown-divider my-1"></li>
+                                        <li>
+                                            <a class="dropdown-item text-l text-danger" href="#" onclick="archiveFolderFromExplorer('${f.id}', '${f.name}'); return false;">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <img src="{% static 'assets/images/new-icons/archive.svg' %}" alt="Archive" style="width: 24px; height: 24px;">
+                                                    <span>Archive</span>
+                                                </div>
+                                            </a>
+                                        </li>
+                                        ` : ''}
+                                    </ul>
+                                </div>
+                            </div>
+                            <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${f.id}"></ul>
+                        </li>`).join('');
+                    rootContainer.dataset.loaded = '1';
+                }
+                
+                // Now try to find the folder again
+                folderLink = explorer.querySelector(`a.folder-link[data-folder-id="${folderId}"]`);
+                
+                // If still not found, try recursively searching in parent folders
+                if (!folderLink) {
+                    // Try to find the folder by searching through loaded parent folders
+                    const searchInFolder = async (parentId) => {
+                        const parentToggle = explorer.querySelector(`.toggle-node[data-folder-id="${parentId}"]`);
+                        if (!parentToggle) return false;
+                        
+                        // Expand parent if not already expanded
+                        await ensureExpanded(parentId);
+                        
+                        // Check if folder is in this parent's children
+                        folderLink = explorer.querySelector(`a.folder-link[data-folder-id="${folderId}"]`);
+                        if (folderLink) return true;
+                        
+                        // Search in all child folders
+                        const parentContainer = explorer.querySelector(`ul[data-children-of="${parentId}"]`);
+                        if (parentContainer) {
+                            const childFolders = parentContainer.querySelectorAll('a.folder-link');
+                            for (const childLink of childFolders) {
+                                const childId = childLink.dataset.folderId;
+                                if (await searchInFolder(childId)) {
+                                    return true;
+                                }
+                            }
+                        }
+                        return false;
+                    };
+                    
+                    // Search starting from root folders
+                    for (const rootFolder of rootFolders) {
+                        if (await searchInFolder(rootFolder.id)) {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (folderLink) {
+                // Clear all active states
+                explorer.querySelectorAll('.folder-row').forEach(r => r.classList.remove('active'));
+                
+                // Find parent folders and expand them recursively
+                const folderRow = folderLink.closest('.folder-row');
+                if (folderRow) {
+                    // Get all parent containers and expand them
+                    let currentRow = folderRow;
+                    const parentsToExpand = [];
+                    
+                    // Collect all parent folders that need to be expanded
+                    while (currentRow) {
+                        const toggleBtn = currentRow.querySelector('.toggle-node');
+                        if (toggleBtn) {
+                            const folderIdAttr = toggleBtn.dataset.folderId;
+                            const container = explorer.querySelector(`ul[data-children-of="${folderIdAttr}"]`);
+                            if (container && container.classList.contains('d-none')) {
+                                parentsToExpand.push({ btn: toggleBtn, container: container });
+                            }
+                        }
+                        // Move up to parent folder row
+                        const parentList = currentRow.closest('ul[data-children-of]');
+                        if (parentList) {
+                            const parentId = parentList.dataset.childrenOf;
+                            if (parentId === 'root') break;
+                            currentRow = explorer.querySelector(`.folder-row:has(a.folder-link[data-folder-id="${parentId}"])`);
+                        } else {
+                            break;
+                        }
+                    }
+                    
+                    // Expand all parent folders
+                    for (const { btn, container } of parentsToExpand.reverse()) {
+                        await toggleNode(btn);
+                    }
+                    
+                    // Highlight the target folder
+                    folderRow.classList.add('active');
+                }
+            } else {
+                // Folder not found even after loading root, highlight root instead
+                const rootRow = rootBtn?.closest('.folder-row');
+                if (rootRow) {
+                    explorer.querySelectorAll('.folder-row').forEach(r => r.classList.remove('active'));
+                    rootRow.classList.add('active');
+                }
+            }
+        }
+
         // Auto-expand root with current folder list and highlight it
         (function initRoot() {
             const rootBtn = explorer.querySelector('.toggle-node[data-folder-id="root"]');
             if (rootBtn) {
                 // Reveal pre-rendered first level
-                const container = explorer.querySelector('ul[data-children-of="root"]').classList.remove('d-none');
-                rootBtn.querySelector('i').classList.remove('bi-caret-right-fill', 'bi-chevron-right');
-                rootBtn.querySelector('i').classList.add('bi-caret-down-fill', 'bi-chevron-down');
+                const container = explorer.querySelector('ul[data-children-of="root"]');
+                if (container) {
+                    container.classList.remove('d-none');
+                    const icon = rootBtn.querySelector('i');
+                    if (icon) {
+                        icon.classList.remove('bi-caret-right-fill', 'bi-chevron-right');
+                        icon.classList.add('bi-caret-down-fill', 'bi-chevron-down');
+                    }
+                }
                 
                 // Check if we're in a specific folder (not root)
                 const currentFolderId = window.currentFolderId;
                 if (currentFolderId) {
-                    // We're in a specific folder, find and highlight it
-                    const folderLink = explorer.querySelector(`a.folder-link[data-folder-id="${currentFolderId}"]`);
-                    if (folderLink) {
-                        const folderRow = folderLink.closest('.folder-row');
-                        if (folderRow) {
-                            folderRow.classList.add('active');
-                        }
-                    }
+                    // Expand path to folder and highlight it
+                    expandPathToFolder(currentFolderId);
                 } else {
                     // We're in root, highlight the root folder row as active
                     const rootRow = rootBtn.closest('.folder-row');
                     if (rootRow) {
+                        explorer.querySelectorAll('.folder-row').forEach(r => r.classList.remove('active'));
                         rootRow.classList.add('active');
                     }
                 }
@@ -536,6 +727,46 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 
                 const html = await fetchFolderPage(folderId);
                 updateTableFromHTML(html);
+                
+                // Update URL without reload
+                const newUrl = folderId === 'root' ? '/dataroom/' : `/dataroom/folders/${folderId}/`;
+                window.history.pushState({ folderId: folderId === 'root' ? null : folderId }, '', newUrl);
+            }
+        });
+        
+        // Global function for file list to navigate folders
+        window.navigateFolderFromTable = async function(folderId) {
+            // Find the folder link in explorer
+            const folderLink = explorer.querySelector(`a.folder-link[data-folder-id="${folderId}"]`);
+            
+            if (folderLink) {
+                // Trigger the explorer's click handler
+                folderLink.click();
+            } else {
+                // Folder not in explorer yet, navigate directly
+                // Clear active state from quick access tabs
+                document.querySelectorAll('.quick-access-link').forEach(function(a) {
+                    a.classList.remove('active');
+                });
+                
+                // Update tracked context
+                window.currentFolderId = folderId === 'root' ? null : folderId;
+                
+                // Load folder content
+                const html = await fetchFolderPage(folderId);
+                updateTableFromHTML(html);
+                
+                // Update URL without reload
+                const newUrl = folderId === 'root' ? '/dataroom/' : `/dataroom/folders/${folderId}/`;
+                window.history.pushState({ folderId: folderId === 'root' ? null : folderId }, '', newUrl);
+            }
+        };
+        
+        // Handle browser back/forward buttons
+        window.addEventListener('popstate', function(event) {
+            const folderId = event.state && event.state.folderId ? event.state.folderId : (window.currentFolderId || 'root');
+            if (typeof window.navigateFolderFromTable === 'function') {
+                window.navigateFolderFromTable(folderId === null ? 'root' : folderId);
             }
         });
         
@@ -786,11 +1017,15 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
         function createFileListRow(doc, mode) {
             const id = doc.id;
             const name = doc.document_name || doc.name || 'Unnamed Document';
-            const type = doc.document_type || doc.file_type || doc.type || 'Unknown';
+            const iconClass = doc.icon_class || 'assets/images/new-icons/select-file.svg';
+            // Detect if it's a folder by checking if icon_class contains "folder"
+            const isFolder = iconClass.toLowerCase().includes('folder');
+            const type = isFolder ? 'Folder' : (doc.document_type || doc.file_type || doc.type || 'Unknown');
             const size = doc.size || doc.file_size || '-';
             const version = doc.version || 1;
             const modified = doc.updated_at || doc.modified || '-';
-            const iconClass = doc.icon_class || 'assets/images/new-icons/select-file.svg';
+            // Use folder-2.svg for folders, otherwise use the provided icon_class
+            const displayIconClass = isFolder ? 'assets/images/new-icons/folder-2.svg' : iconClass;
             const isFavorite = !!doc.is_favorite;
             
             // Build actions per mode
@@ -819,12 +1054,18 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                         </button>`;
             }
             
+            // For archived mode, disable row clicks (no navigation)
+            // For favorites mode, enable clicks to open files/navigate folders
+            const rowClass = isFolder ? 'is-folder-row' : 'file-row';
+            const clickAttr = (mode === 'archived') ? '' : (isFolder ? `data-folder-id="${id}"` : `data-preview-url="/dataroom/document/${id}/preview/"`);
+            const cursorStyle = (mode === 'archived') ? '' : 'cursor:pointer;';
+            
             return `
-                <tr data-document-id="${id}" class="file-row" data-preview-url="/dataroom/document/${id}/preview/" style="cursor:pointer;">
+                <tr data-document-id="${id}" class="${rowClass}" ${clickAttr} style="${cursorStyle}">
                     <td class="ps-4">
                         <div class="d-flex align-items-center">
                             <div class="d-flex align-items-center justify-content-center" style="background: var(--primary-25); color: var(--primary-850); width: 36px; height: 36px; min-width: 36px; border-radius: 12px;">
-                                <img src="/static/${iconClass}" alt="icon" style="width: 20px; height: 20px;">
+                                <img src="/static/${displayIconClass}" alt="icon" style="width: 20px; height: 20px;">
                             </div>
                             <div class="ms-2 flex-grow-1 file-name-wrap">
                                 <span class="text-s font-weight-semibold text-secondary-950 file-name truncate" style="max-width: 400px;">${name}</span>
@@ -832,8 +1073,8 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                             </div>
                         </div>
                     </td>
-                    <td><span class="text-muted">${size}</span></td>
-                    <td>${version ? `<span class=\"badge text-xs font-weight-regular px-3 py-0\" style=\"border-radius:16px; background: var(--success-25); color: var(--success-800);\">v${version}</span>` : '<span class="text-muted">-</span>'}</td>
+                    <td><span class="text-muted">${isFolder ? '-' : size}</span></td>
+                    <td>${!isFolder && version ? `<span class=\"badge text-xs font-weight-regular px-3 py-0\" style=\"border-radius:16px; background: var(--success-25); color: var(--success-800);\">v${version}</span>` : '<span class="text-muted">-</span>'}</td>
                     <td><span class="text-muted">${modified}</span></td>
                     <td class="pe-4">
                         <div class="btn-group">${actionsHtml}</div>
