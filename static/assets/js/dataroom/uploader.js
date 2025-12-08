@@ -1,6 +1,8 @@
 // File uploader state
 let selectedFiles = new Map();
-// MAX_FILE_SIZE will be dynamically loaded from storage-info API via UPLOAD_CONFIG in main.js
+// MAX_FILE_SIZE will be set dynamically from dataroom configuration
+// Falls back to 10MB default if UPLOAD_CONFIG is not available
+let MAX_FILE_SIZE = 10 * 1024 * 1024; // Default 10MB fallback
 let uploadSource = 'direct'; // 'direct' or 'dragdrop'
 let lastCreatedFolder = null; // Track the last created folder for auto-selection
 
@@ -47,25 +49,66 @@ function getFileIcon(file) {
     return iconMap[extension] || 'bi-file-earmark-fill';
 }
 
-// Validate file size - DISABLED: backend handles all validation
+// Sync MAX_FILE_SIZE from UPLOAD_CONFIG (set by main.js)
+function syncMaxFileSize() {
+    // Check if UPLOAD_CONFIG is available (set by main.js)
+    if (typeof window.UPLOAD_CONFIG !== 'undefined' && window.UPLOAD_CONFIG.MAX_FILE_SIZE) {
+        MAX_FILE_SIZE = window.UPLOAD_CONFIG.MAX_FILE_SIZE;
+    }
+}
+
+// Get the current max file size limit from dataroom configuration
+function getMaxFileSize() {
+    // Sync first to ensure we have the latest value
+    syncMaxFileSize();
+    return MAX_FILE_SIZE;
+}
+
+// Validate file size
 function validateFileSize(file) {
-    // Always return true - let backend handle size validation
-    return true;
+    const maxSize = getMaxFileSize();
+    return file.size <= maxSize;
 }
 
 // Display error for files exceeding size limit - DISABLED: backend handles validation
 function checkFileSizeLimits() {
-    // Always allow upload - backend will validate
+    let hasErrors = false;
+    const maxSize = getMaxFileSize();
+    
     if (selectedFiles.size === 0) {
         $('#size-error-message').addClass('d-none');
         updateUploadButton(false);
         return false;
     }
     
-    // Hide any error messages and enable upload
-    $('#size-error-message').addClass('d-none');
-    updateUploadButton(true);
-    return true;
+    selectedFiles.forEach(file => {
+        if (file.size > maxSize) {
+            hasErrors = true;
+        }
+    });
+    
+    if (hasErrors) {
+        $('#size-error-message').removeClass('d-none');
+        // Update error message with current limit - find the message div within the alert banner
+        const maxSizeFormatted = formatFileSize(maxSize);
+        const errorMsg = $('#size-error-message');
+        if (errorMsg.length) {
+            // Find the message div within the alert banner component
+            const messageDiv = errorMsg.find('.flex-grow-1.text-s');
+            if (messageDiv.length) {
+                messageDiv.text(`One or more files exceed the maximum size limit of ${maxSizeFormatted}`);
+            } else {
+                // Fallback: if structure is different, update the whole content
+                errorMsg.find('.alert').find('div').first().text(`One or more files exceed the maximum size limit of ${maxSizeFormatted}`);
+            }
+        }
+        updateUploadButton(false);
+    } else {
+        $('#size-error-message').addClass('d-none');
+        updateUploadButton(true);
+    }
+    
+    return !hasErrors;
 }
 
 // Update upload button state
@@ -992,6 +1035,9 @@ function initializeUploader() {
     const fileInput = $('#file-upload-input');
     const folderInput = $('#folder-upload-input');
 
+    // Sync max file size from dataroom configuration
+    syncMaxFileSize();
+
     // Clear all initial state
     selectedFiles.clear();
     fileInput.val('');
@@ -1478,6 +1524,15 @@ window.FileUploader = {
 // Initialize when document is ready
 $(document).ready(function() {
     FileUploader.init();
+    
+    // Sync max file size when storage config is updated
+    $(document).on('storageUpdated', function() {
+        syncMaxFileSize();
+        // Re-check file size limits if files are already selected
+        if (selectedFiles.size > 0) {
+            checkFileSizeLimits();
+        }
+    });
     
     // Fix for accessibility
     $('#upload-modal').on('hide.bs.modal', function() {

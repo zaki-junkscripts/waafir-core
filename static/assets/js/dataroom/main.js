@@ -542,8 +542,8 @@ $(function () {
     });
   };
 
-  // Configuration
-  const UPLOAD_CONFIG = {
+  // Configuration - exposed globally so uploader.js can access it
+  window.UPLOAD_CONFIG = {
     MAX_FILE_SIZE: null, // Will be set dynamically from dataroom settings
     STORAGE_LIMIT: null, // Will be set dynamically from dataroom settings
     USED_STORAGE: null, // Will be set dynamically from dataroom settings
@@ -559,14 +559,14 @@ $(function () {
             }
 
             // Ensure we have valid numbers for all storage values
-            UPLOAD_CONFIG.MAX_FILE_SIZE = parseInt(data.max_file_size) || 10 * 1024 * 1024; // Default to 10MB
-            UPLOAD_CONFIG.STORAGE_LIMIT = parseInt(data.storage_limit) || 1024 * 1024 * 1024; // Default to 1GB
-            UPLOAD_CONFIG.USED_STORAGE = parseInt(data.used_storage) || 0;
+            window.UPLOAD_CONFIG.MAX_FILE_SIZE = parseInt(data.max_file_size) || 10 * 1024 * 1024; // Default to 10MB
+            window.UPLOAD_CONFIG.STORAGE_LIMIT = parseInt(data.storage_limit) || 1024 * 1024 * 1024; // Default to 1GB
+            window.UPLOAD_CONFIG.USED_STORAGE = parseInt(data.used_storage) || 0;
             
             // Format values for display
-            const maxFileSizeMB = (UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024)).toFixed(1);
-            const usedStorageMB = (UPLOAD_CONFIG.USED_STORAGE / (1024 * 1024)).toFixed(1);
-            const storageLimitMB = (UPLOAD_CONFIG.STORAGE_LIMIT / (1024 * 1024)).toFixed(1);
+            const maxFileSizeMB = (window.UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024)).toFixed(1);
+            const usedStorageMB = (window.UPLOAD_CONFIG.USED_STORAGE / (1024 * 1024)).toFixed(1);
+            const storageLimitMB = (window.UPLOAD_CONFIG.STORAGE_LIMIT / (1024 * 1024)).toFixed(1);
             
             // Update storage display if elements exist
             const storageUsageDisplay = $('.storage-usage-display');
@@ -606,9 +606,9 @@ $(function () {
         .fail(function(jqXHR, textStatus, errorThrown) {
             console.error('Failed to fetch storage configuration:', textStatus, errorThrown);
             // Fallback to reasonable defaults if fetch fails
-            UPLOAD_CONFIG.MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-            UPLOAD_CONFIG.STORAGE_LIMIT = 1024 * 1024 * 1024; // 1GB
-            UPLOAD_CONFIG.USED_STORAGE = 0;
+            window.UPLOAD_CONFIG.MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+            window.UPLOAD_CONFIG.STORAGE_LIMIT = 1024 * 1024 * 1024; // 1GB
+            window.UPLOAD_CONFIG.USED_STORAGE = 0;
         });
   }
 
