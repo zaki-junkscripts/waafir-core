@@ -11,10 +11,10 @@ function initializeBulkSelection() {
         selectAllCheckbox.replaceWith(selectAllCheckbox.cloneNode(true));
         const newSelectAllCheckbox = document.getElementById('select-all');
         
-        // Select all functionality
+        // Select all functionality - only select files, not folders
         newSelectAllCheckbox.addEventListener('change', function() {
             const isChecked = this.checked;
-            const currentItemCheckboxes = document.querySelectorAll('.item-checkbox');
+            const currentItemCheckboxes = document.querySelectorAll('.item-checkbox:not(:disabled)');
             currentItemCheckboxes.forEach(checkbox => {
                 checkbox.checked = isChecked;
             });
@@ -30,8 +30,8 @@ function initializeBulkSelection() {
         newCheckbox.addEventListener('change', function() {
             updateBulkActionsToolbar();
             
-            // Update select all checkbox
-            const currentItemCheckboxes = document.querySelectorAll('.item-checkbox');
+            // Update select all checkbox - only consider files, not folders
+            const currentItemCheckboxes = document.querySelectorAll('.item-checkbox:not(:disabled)');
             const currentSelectAllCheckbox = document.getElementById('select-all');
             if (currentSelectAllCheckbox) {
                 const allChecked = Array.from(currentItemCheckboxes).every(cb => cb.checked);
@@ -43,7 +43,8 @@ function initializeBulkSelection() {
     });
 
     function updateBulkActionsToolbar() {
-        const selectedCount = document.querySelectorAll('.item-checkbox:checked').length;
+        // Only count selected files, not folders (folders have disabled checkboxes)
+        const selectedCount = document.querySelectorAll('.item-checkbox:checked:not(:disabled)').length;
         const currentBulkActionsToolbar = document.getElementById('bulk-actions-toolbar');
         const currentSelectedCountSpan = document.querySelector('.selected-count');
         const currentActionButtons = document.querySelectorAll('.btn-group button');
@@ -345,7 +346,8 @@ function updateSortIndicators(activeColumn) {
 
 // Bulk archive functionality
 function bulkArchive() {
-    const selectedIds = Array.from(document.querySelectorAll('.item-checkbox:checked'))
+    // Only get selected files, not folders (folders have disabled checkboxes)
+    const selectedIds = Array.from(document.querySelectorAll('.item-checkbox:checked:not(:disabled)'))
         .map(checkbox => checkbox.dataset.id);
     
     if (selectedIds.length === 0) return;
@@ -418,21 +420,11 @@ function bulkArchive() {
 
 // Bulk favorite functionality
 function bulkToggleFavorite() {
-    const selectedCheckboxes = document.querySelectorAll('.item-checkbox:checked');
+    // Only get selected files, not folders (folders have disabled checkboxes)
+    const selectedCheckboxes = document.querySelectorAll('.item-checkbox:checked:not(:disabled)');
     const selectedIds = Array.from(selectedCheckboxes).map(checkbox => checkbox.dataset.id);
     
     if (selectedIds.length === 0) return;
-
-    // Check if any folders are selected
-    const hasSelectedFolders = Array.from(selectedCheckboxes).some(checkbox => {
-        const row = checkbox.closest('tr');
-        return row.querySelector('.folder-icon') !== null;
-    });
-
-    if (hasSelectedFolders) {
-        showNotification('Folders cannot be marked as favorites. Please select only documents.', 'warning');
-        return;
-    }
 
     // Determine if we're adding or removing favorites based on majority
     const favoriteCount = Array.from(selectedCheckboxes)

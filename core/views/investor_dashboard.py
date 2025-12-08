@@ -493,6 +493,29 @@ def handle_investor_ajax_folder_request(request, transaction, transaction_access
         document__parent=current_folder  # Filter by current folder
     ).select_related('document').order_by('document__is_folder', 'document__document_name')
     
+    # Calculate folder sizes for transaction documents only
+    def calculate_transaction_folder_size(folder_doc, transaction):
+        """Calculate total size of all files in folder that are part of the transaction"""
+        total = 0
+        # Get all transaction documents that are descendants of this folder
+        transaction_docs = TransactionDocument.objects.filter(
+            transaction=transaction,
+            is_latest=True,
+            document__hierarchy_path__contains=str(folder_doc.document.id)
+        ).select_related('document')
+        
+        # Sum up file sizes (only files, not folders)
+        for td in transaction_docs:
+            if not td.document.is_folder:
+                total += td.document.size or 0
+        
+        return total
+    
+    # Attach transaction-specific folder size to folder documents
+    for doc in documents:
+        if doc.document.is_folder:
+            doc.transaction_folder_size = calculate_transaction_folder_size(doc, transaction)
+    
     # Get document IDs for bulk permission lookup
     document_ids = [td.document.id for td in documents]
     
@@ -701,6 +724,29 @@ def investor_transaction_detail(request, pk):
         transaction=transaction,
         is_latest=True
     ).select_related('document').order_by('document__document_name')
+    
+    # Calculate folder sizes for transaction documents only
+    def calculate_transaction_folder_size(folder_doc, transaction):
+        """Calculate total size of all files in folder that are part of the transaction"""
+        total = 0
+        # Get all transaction documents that are descendants of this folder
+        transaction_docs = TransactionDocument.objects.filter(
+            transaction=transaction,
+            is_latest=True,
+            document__hierarchy_path__contains=str(folder_doc.document.id)
+        ).select_related('document')
+        
+        # Sum up file sizes (only files, not folders)
+        for td in transaction_docs:
+            if not td.document.is_folder:
+                total += td.document.size or 0
+        
+        return total
+    
+    # Attach transaction-specific folder size to folder documents
+    for doc in documents:
+        if doc.document.is_folder:
+            doc.transaction_folder_size = calculate_transaction_folder_size(doc, transaction)
     
     # Get document IDs for bulk permission lookup
     document_ids = [td.document.id for td in documents]

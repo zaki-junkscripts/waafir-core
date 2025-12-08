@@ -98,13 +98,24 @@
                                     </tr>
                                 </thead>
                                 <tbody id="file-table-body">
-                                    <!-- Display Files Only (Folders are in the left panel) -->
+                                    <!-- Display Files and Folders -->
                                     {% for doc in root_documents %}
-                                    <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" {% if not doc.document.is_folder %}data-document-id="{{ doc.document.id }}" data-document-name="{{ doc.document.document_name|escape }}" data-transaction-id="{{ transaction.id }}" data-preview-url="{% url 'investor-transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;"{% endif %}>
+                                    <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" 
+                                        {% if doc.document.is_folder %}
+                                            data-folder-id="{{ doc.document.id }}"
+                                            style="cursor: pointer;"
+                                        {% else %}
+                                            data-preview-url="{% url 'investor-transaction-document-preview' transaction.id doc.document.id %}"
+                                            style="cursor: pointer;"
+                                        {% endif %}>
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
                                                 <div class="icon-bg">
+                                                    {% if doc.document.is_folder %}
+                                                    <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="icon" style="width: 20px; height: 20px;">
+                                                    {% else %}
                                                     <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
+                                                    {% endif %}
                                                 </div>
                                                 <div class="ms-2 flex-grow-1">
                                                     <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ doc.document.document_name }}</span>
@@ -130,12 +141,20 @@
                                         </td>
                                         <td>
                                             <span class="text-muted">
-                                                {% if doc.document.is_folder %}—{% else %}{{ doc.document.size|filesizeformat }}{% endif %}
+                                                {% if doc.document.is_folder %}
+                                                    {% if doc.transaction_folder_size %}
+                                                        {{ doc.transaction_folder_size|filesizeformat }}
+                                                    {% else %}
+                                                        0 Bytes
+                                                    {% endif %}
+                                                {% else %}
+                                                    {{ doc.document.size|filesizeformat }}
+                                                {% endif %}
                                             </span>
                                         </td>
                                         <td>
                                             {% if doc.document.is_folder %}
-                                                <span class="badge bg-warning text-dark rounded-pill">Folder</span>
+                                            <small class="text-muted">Folder</small>
                                             {% else %}
                                                 <small class="text-muted">
                                                     {% if doc.document.document_type == 'application/pdf' %}
@@ -385,9 +404,12 @@
     vertical-align: middle;
 }
 
-/* Hide folder rows in the table (folders live in the left explorer) */
-.investor-file-list-table tbody tr.is-folder-row { 
-    display: none; 
+/* Folder rows styling */
+.investor-file-list-table tbody tr.is-folder-row {
+    cursor: pointer;
+}
+.investor-file-list-table tbody tr.is-folder-row:hover {
+    background-color: var(--text-light-800);
 }
 
 /* Badge Styles */
@@ -501,19 +523,30 @@ function updateInvestorFileListFromHTML(htmlString) {
     }
 }
 
-// Function to check if table has only folders (no files) and show message
+// Function to check if table is empty and show message
 function checkForOnlyFolders() {
     const tableBody = document.getElementById('file-table-body');
     const noFilesMessage = document.getElementById('no-files-message');
     const tableWrapper = document.querySelector('.table-responsive.select-scroll');
     
     if (tableBody && noFilesMessage && tableWrapper) {
-        // Count visible file rows (non-folder rows that aren't hidden by CSS)
+        // Count all rows (both files and folders)
+        const allRows = tableBody.querySelectorAll('tr');
         const fileRows = tableBody.querySelectorAll('.file-row');
         const folderRows = tableBody.querySelectorAll('.is-folder-row');
         
-        // If we have documents but all are folders (no file rows), show the message
-        if (fileRows.length === 0 && folderRows.length > 0) {
+        // Count visible rows (not hidden by search or other filters)
+        let visibleCount = 0;
+        allRows.forEach(row => {
+            const computedStyle = window.getComputedStyle(row);
+            if (computedStyle.display !== 'none') {
+                visibleCount++;
+            }
+        });
+        
+        // Only show empty message if there are NO items at all (neither files nor folders)
+        // Always show table if there are any folders or files
+        if (visibleCount === 0) {
             tableWrapper.style.display = 'none';
             noFilesMessage.classList.remove('d-none');
             noFilesMessage.classList.add('d-flex');
@@ -527,16 +560,115 @@ function checkForOnlyFolders() {
 
 // Function to initialize file row handlers
 function initializeInvestorFileRowHandlers() {
-    // File row double-click handler
+    // File row click handler - opens file in new tab
     document.querySelectorAll('.file-row').forEach(row => {
-        row.addEventListener('dblclick', function(e) {
-            // Don't open if clicking on action buttons
-            if (e.target.closest('.btn-group')) {
+        row.addEventListener('click', function(e) {
+            // Don't open if clicking on action buttons or their children
+            if (e.target.closest('.btn-group') || 
+                e.target.closest('button') ||
+                e.target.closest('a')) {
                 return;
             }
             const url = this.getAttribute('data-preview-url');
             if (url) {
                 window.open(url, '_blank');
+            }
+        });
+    });
+
+    // Helper function to expand path to folder and highlight it
+    function expandPathToFolder(folderId) {
+        const folderExplorer = document.getElementById('folder-explorer-investor');
+        if (!folderExplorer) return;
+        
+        // Find the folder link
+        const folderLink = folderExplorer.querySelector(`.folder-link[data-folder-id="${folderId}"]`);
+        if (!folderLink) return;
+        
+        // Expand all parent containers to make the folder visible
+        let parent = folderLink.closest('ul[data-children-of]');
+        while (parent) {
+            parent.classList.remove('d-none');
+            const parentFolderId = parent.getAttribute('data-children-of');
+            const toggleBtn = folderExplorer.querySelector(`.toggle-node[data-folder-id="${parentFolderId}"]`);
+            if (toggleBtn) {
+                toggleBtn.classList.add('expanded');
+                const icon = toggleBtn.querySelector('i');
+                if (icon) {
+                    icon.classList.remove('bi-chevron-right');
+                    icon.classList.add('bi-chevron-down');
+                }
+            }
+            parent = parent.parentElement.closest('ul[data-children-of]');
+        }
+        
+        // Clear active state from all folder rows
+        folderExplorer.querySelectorAll('.folder-row').forEach(r => {
+            r.classList.remove('active');
+        });
+        // Clear active-folder class from all folder links
+        folderExplorer.querySelectorAll('.folder-link').forEach(link => {
+            link.classList.remove('active-folder');
+        });
+        
+        // Add active state to clicked folder row
+        const folderRow = folderLink.closest('.folder-row');
+        if (folderRow) {
+            folderRow.classList.add('active');
+        }
+        folderLink.classList.add('active-folder');
+    }
+
+    // Folder row click handler - navigate to folder
+    document.querySelectorAll('.is-folder-row').forEach(row => {
+        row.addEventListener('click', function(e) {
+            // Don't navigate if clicking on action buttons
+            if (e.target.closest('.btn-group')) {
+                return;
+            }
+            const folderId = this.getAttribute('data-folder-id');
+            
+            if (folderId) {
+                // Expand path to folder and update active state in explorer
+                expandPathToFolder(folderId);
+                
+                // Update current folder ID
+                window.currentFolderId = folderId === 'root' ? null : folderId;
+                
+                // Show loading state
+                const fileListContainer = document.querySelector('#investor-file-list-container');
+                if (fileListContainer) {
+                    fileListContainer.innerHTML = `
+                        <div class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2 text-muted">Loading documents...</p>
+                        </div>
+                    `;
+                }
+                
+                // Load folder content via AJAX
+                loadFolderContentAjax(folderId)
+                    .then(html => {
+                        updateInvestorFileListFromHTML(html);
+                        // Expand path again after content loads (in case explorer was refreshed)
+                        expandPathToFolder(folderId);
+                    })
+                    .catch(error => {
+                        console.error('Error loading folder:', error);
+                        if (fileListContainer) {
+                            fileListContainer.innerHTML = `
+                                <div class="text-center py-5">
+                                    <div class="mb-3">
+                                        <i class="bi bi-exclamation-triangle text-danger" style="font-size: 48px;"></i>
+                                    </div>
+                                    <h6 class="fw-semibold text-danger">Error Loading Folder</h6>
+                                    <p class="text-muted mb-3">Failed to load folder content. Please try again.</p>
+                                </div>
+                            `;
+                        }
+                    });
             }
         });
     });
@@ -703,7 +835,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (searchInput) {
         searchInput.addEventListener('input', function() {
             const searchTerm = this.value.toLowerCase();
-            const rows = document.querySelectorAll('.investor-file-list-table tbody tr:not(.is-folder-row)');
+            const rows = document.querySelectorAll('.investor-file-list-table tbody tr');
             
             rows.forEach(row => {
                 const fileName = row.querySelector('.text-s.font-weight-semibold')?.textContent.toLowerCase() || '';
@@ -715,6 +847,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     row.style.display = 'none';
                 }
             });
+            
+            // Check if only folders exist after filtering
+            checkForOnlyFolders();
         });
     }
 

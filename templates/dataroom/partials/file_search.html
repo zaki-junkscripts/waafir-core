@@ -95,10 +95,11 @@
                                         const fileRowClass = !item.is_folder ? 'file-row' : '';
                                         const previewUrl = !item.is_folder ? `data-preview-url="/dataroom/document/${item.id}/preview/"` : '';
                                         const cursorStyle = !item.is_folder ? 'style="cursor: pointer;"' : '';
+                                        const disabledAttr = item.is_folder ? 'disabled' : '';
                                         const row = `
                                             <tr class="${fileRowClass}" ${previewUrl} ${cursorStyle}>
                                                 <td class="ps-4">
-                                                    <input type="checkbox" class="form-check-input item-checkbox" data-id="${item.id}" data-is-favorite="${item.is_favorite ? 'true' : 'false'}">
+                                                    <input type="checkbox" class="form-check-input item-checkbox" data-id="${item.id}" data-is-favorite="${item.is_favorite ? 'true' : 'false'}" ${disabledAttr}>
                                                 </td>
                                                 <td class="ps-4">
                                                     <div class="d-flex align-items-center">

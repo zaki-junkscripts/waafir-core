@@ -107,22 +107,42 @@
                                     </tr>
                                 </thead>
                                 <tbody id="transaction-file-list-tbody">
-                                    <!-- Display Files Only (Folders are in the left panel) -->
+                                    <!-- Display Files and Folders -->
                                     {% for doc in current_folder_docs %}
-                                    <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" {% if not doc.document.is_folder %}data-document-id="{{ doc.document.id }}" data-document-name="{{ doc.document.document_name|escape }}" data-preview-url="{% url 'transaction-document-preview' transaction.id doc.document.id %}" style="cursor: pointer;"{% endif %}>
+                                    <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" 
+                                        {% if doc.document.is_folder %}
+                                            data-folder-id="{{ doc.document.id }}"
+                                            data-folder-url="{% url 'transaction-detail' transaction.id %}?folder={{ doc.document.id }}"
+                                            style="cursor: pointer;"
+                                        {% else %}
+                                            data-preview-url="{% url 'transaction-document-preview' transaction.id doc.document.id %}"
+                                            style="cursor: pointer;"
+                                        {% endif %}>
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
                                                 <div class="icon-bg">
+                                                    {% if doc.document.is_folder %}
+                                                    <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="icon" style="width: 20px; height: 20px;">
+                                                    {% else %}
                                                     <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
+                                                    {% endif %}
                                                 </div>
                                                 <div class="ms-2 flex-grow-1">
                                                     <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ doc.document.document_name }}</span>
-                                                    <span class="text-xs font-weight-regular text-secondary-500">{{ doc.document.document_type }}</span>
+                                                    <span class="text-xs font-weight-regular text-secondary-500">
+                                                        {% if doc.document.is_folder %}
+                                                            Folder
+                                                        {% else %}
+                                                            {{ doc.document.document_type }}
+                                                        {% endif %}
+                                                    </span>
                                                 </div>
                                             </div>
                                         </td>
                                         <td>
-                                            {% if doc.version %}
+                                            {% if doc.document.is_folder %}
+                                            <span class="text-muted">-</span>
+                                            {% elif doc.version %}
                                             <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">v{{ doc.version }}</span>
                                             {% else %}
                                             <span class="text-muted">-</span>
@@ -138,79 +158,102 @@
                                         </td>
                                         <td class="text-end pe-4">
                                             <div class="btn-group" onclick="event.stopPropagation();">
-                                                {% if not doc.document.is_folder %}
-                                                <button type="button"
-                                                        class="btn btn-light d-flex align-items-center justify-content-center document-summary-btn"
-                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                        data-summarize-document
-                                                        data-document-id="{{ doc.document.id }}"
-                                                        data-document-name="{{ doc.document.document_name|escape }}"
-                                                        data-transaction-id="{{ transaction.id }}"
-                                                        data-bs-toggle="tooltip"
-                                                        title="Summarize document">
-                                                    <i class="bi bi-stars" style="font-size: 16px;"></i>
-                                                </button>
-                                                <button type="button"
-                                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center document-translate-btn"
-                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                        data-translate-document
-                                                        data-document-id="{{ doc.document.id }}"
-                                                        data-document-name="{{ doc.document.document_name|escape }}"
-                                                        data-transaction-id="{{ transaction.id }}"
-                                                        data-target-language="en"
-                                                        data-bs-toggle="tooltip"
-                                                        title="Translate document">
-                                                    <i class="bi bi-translate" style="font-size: 16px;"></i>
-                                                </button>
-                                                {% endif %}
-                                                <a href="{% url 'transaction-document-preview' transaction.id doc.document.id %}" 
-                                                   target="_blank"
-                                                   class="btn btn-light {% if not doc.document.is_folder %}ms-1 {% endif %}d-flex align-items-center justify-content-center"
-                                                   style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                   data-bs-toggle="tooltip"
-                                                   title="Open in new page">
-                                                    <img src="{% static 'assets/images/new-icons/link.svg' %}" alt="Open" style="width: 18px; height: 18px;">
-                                                </a>
-                                                <a href="{% url 'download_document' doc.document.id doc.version %}"
-                                                   class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                                   style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                   data-bs-toggle="tooltip" 
-                                                   title="Download">
-                                                    <i class="bi bi-download" style="font-size: 16px;"></i>
-                                                </a>
-                                                {% if transaction.status != 'COMPLETED' and can_modify_transactions %}
-                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
-                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                        data-bs-toggle="modal" 
-                                                        data-bs-target="#documentPermissionsModal"
-                                                        data-document-id="{{ doc.document.id }}"
-                                                        data-document-name="{{ doc.document.document_name }}"
-                                                        data-document-is-folder="{% if doc.document.is_folder %}true{% else %}false{% endif %}"
-                                                        data-transaction-status="{{ transaction.status }}"
-                                                        data-bs-toggle="tooltip"
-                                                        title="{% if transaction.status == 'COMPLETED' %}View permissions for this {% if doc.document.is_folder %}folder{% else %}document{% endif %}{% else %}View/Manage permissions for this {% if doc.document.is_folder %}folder{% else %}document{% endif %}{% endif %}">
-                                                    <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
-                                                </button>
-                                                {% if not doc.document.is_folder %}
-                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center version-switcher-btn" 
-                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                        data-document-id="{{ doc.document.id }}"
-                                                        data-document-name="{{ doc.document.document_name }}"
-                                                        data-document-version="{{ doc.version|default:1 }}"
-                                                        title="Switch version">
-                                                    <i class="bi bi-arrow-repeat" style="font-size: 16px;"></i>
-                                                </button>
-                                                {% endif %}
-                                                <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
-                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                        data-bs-toggle="modal" 
-                                                        data-bs-target="#removeDocumentModal"
-                                                        data-document-id="{{ doc.document.id }}"
-                                                        data-document-name="{{ doc.document.document_name }}"
-                                                        data-bs-toggle="tooltip"
-                                                        title="Remove document from transaction">
-                                                    <i class="bi bi-trash" style="font-size: 16px;"></i>
-                                                </button>
+                                                {% if doc.document.is_folder %}
+                                                    {% if transaction.status != 'COMPLETED' and can_modify_transactions %}
+                                                    <button type="button" class="btn btn-light d-flex align-items-center justify-content-center" 
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#documentPermissionsModal"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name }}"
+                                                            data-document-is-folder="true"
+                                                            data-transaction-status="{{ transaction.status }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="{% if transaction.status == 'COMPLETED' %}View permissions for this folder{% else %}View/Manage permissions for this folder{% endif %}">
+                                                        <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#removeDocumentModal"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="Remove folder from transaction">
+                                                        <i class="bi bi-trash" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    {% endif %}
+                                                {% else %}
+                                                    <button type="button"
+                                                            class="btn btn-light d-flex align-items-center justify-content-center document-summary-btn"
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-summarize-document
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name|escape }}"
+                                                            data-transaction-id="{{ transaction.id }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="Summarize document">
+                                                        <i class="bi bi-stars" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-light ms-1 d-flex align-items-center justify-content-center document-translate-btn"
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-translate-document
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name|escape }}"
+                                                            data-transaction-id="{{ transaction.id }}"
+                                                            data-target-language="en"
+                                                            data-bs-toggle="tooltip"
+                                                            title="Translate document">
+                                                        <i class="bi bi-translate" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <a href="{% url 'transaction-document-preview' transaction.id doc.document.id %}" 
+                                                       target="_blank"
+                                                       class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                       style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                       data-bs-toggle="tooltip"
+                                                       title="Open in new page">
+                                                        <img src="{% static 'assets/images/new-icons/link.svg' %}" alt="Open" style="width: 18px; height: 18px;">
+                                                    </a>
+                                                    <a href="{% url 'download_document' doc.document.id doc.version %}"
+                                                       class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                       style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                       data-bs-toggle="tooltip" 
+                                                       title="Download">
+                                                        <i class="bi bi-download" style="font-size: 16px;"></i>
+                                                    </a>
+                                                    {% if transaction.status != 'COMPLETED' and can_modify_transactions %}
+                                                    <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#documentPermissionsModal"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name }}"
+                                                            data-document-is-folder="false"
+                                                            data-transaction-status="{{ transaction.status }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="{% if transaction.status == 'COMPLETED' %}View permissions for this document{% else %}View/Manage permissions for this document{% endif %}">
+                                                        <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center version-switcher-btn" 
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name }}"
+                                                            data-document-version="{{ doc.version|default:1 }}"
+                                                            title="Switch version">
+                                                        <i class="bi bi-arrow-repeat" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#removeDocumentModal"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="Remove document from transaction">
+                                                        <i class="bi bi-trash" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    {% endif %}
                                                 {% endif %}
                                             </div>
                                         </td>
@@ -486,9 +529,13 @@
     font-weight: 500;
 }
 
-/* Hide folder rows in the table (folders live in the left explorer) */
-.transaction-file-list-table tbody tr.is-folder-row { 
-    display: none; 
+/* Folder rows styling */
+.transaction-file-list-table tbody tr.is-folder-row {
+    cursor: pointer;
+}
+
+.transaction-file-list-table tbody tr.is-folder-row:hover {
+    background-color: var(--text-light-800);
 }
 
 /* Badge Styles */
@@ -905,6 +952,111 @@ function initializeFileRowHandlers() {
             }
         });
     });
+
+    // Helper function to expand path to folder and highlight it
+    function expandPathToFolder(folderId) {
+        const folderExplorer = document.getElementById('folder-explorer-transaction');
+        if (!folderExplorer) return;
+        
+        // Find the folder link
+        const folderLink = folderExplorer.querySelector(`.folder-link[data-folder-id="${folderId}"]`);
+        if (!folderLink) return;
+        
+        // Expand all parent containers to make the folder visible
+        let parent = folderLink.closest('ul[data-children-of]');
+        while (parent) {
+            parent.classList.remove('d-none');
+            const parentFolderId = parent.getAttribute('data-children-of');
+            const toggleBtn = folderExplorer.querySelector(`.toggle-node[data-folder-id="${parentFolderId}"]`);
+            if (toggleBtn) {
+                toggleBtn.classList.add('expanded');
+                const icon = toggleBtn.querySelector('i');
+                if (icon) {
+                    icon.classList.remove('bi-chevron-right');
+                    icon.classList.add('bi-chevron-down');
+                }
+            }
+            parent = parent.parentElement.closest('ul[data-children-of]');
+        }
+        
+        // Clear active state from all folder rows
+        folderExplorer.querySelectorAll('.folder-row').forEach(r => {
+            r.classList.remove('active');
+        });
+        // Clear active-folder class from all folder links
+        folderExplorer.querySelectorAll('.folder-link').forEach(link => {
+            link.classList.remove('active-folder');
+        });
+        
+        // Add active state to clicked folder row
+        const folderRow = folderLink.closest('.folder-row');
+        if (folderRow) {
+            folderRow.classList.add('active');
+        }
+        folderLink.classList.add('active-folder');
+    }
+
+    // Folder row click handler - navigate to folder
+    document.querySelectorAll('.is-folder-row').forEach(row => {
+        row.addEventListener('click', function(e) {
+            // Don't navigate if clicking on action buttons
+            if (e.target.closest('.btn-group')) {
+                return;
+            }
+            const folderId = this.getAttribute('data-folder-id');
+            const folderUrl = this.getAttribute('data-folder-url');
+            
+            if (folderId && folderUrl) {
+                // Expand path to folder and update active state in explorer
+                expandPathToFolder(folderId);
+                
+                // Update current folder ID
+                window.currentFolderId = folderId === 'root' ? null : folderId;
+                
+                // Show loading state
+                const fileListContainer = document.querySelector('#transaction-file-list-container');
+                if (fileListContainer) {
+                    fileListContainer.innerHTML = `
+                        <div class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <p class="mt-2 text-muted">Loading documents...</p>
+                        </div>
+                    `;
+                }
+                
+                // Load folder content via AJAX
+                fetchFolderContent(folderUrl)
+                    .then(html => {
+                        updateFileListFromHTML(html);
+                        // Expand path again after content loads (in case explorer was refreshed)
+                        expandPathToFolder(folderId);
+                        // Store folder state in localStorage
+                        const storageKey = window.folderStorageKey || 'currentTransactionFolder';
+                        if (folderId === 'root') {
+                            localStorage.setItem(storageKey, '');
+                        } else {
+                            localStorage.setItem(storageKey, folderId);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error loading folder:', error);
+                        if (fileListContainer) {
+                            fileListContainer.innerHTML = `
+                                <div class="text-center py-5">
+                                    <div class="mb-3">
+                                        <i class="bi bi-exclamation-triangle text-danger" style="font-size: 48px;"></i>
+                                    </div>
+                                    <h6 class="fw-semibold text-danger">Error Loading Folder</h6>
+                                    <p class="text-muted mb-3">Failed to load folder content. Please try again.</p>
+                                </div>
+                            `;
+                        }
+                    });
+            }
+        });
+    });
     
     // Re-attach version switcher button handlers after folder navigation
     if (typeof attachVersionSwitcherHandlers === 'function') {
@@ -923,11 +1075,11 @@ function checkForVisibleFiles() {
         return; // Elements not found, might be on a different view
     }
     
-    // Count visible rows (file-row class, not is-folder-row, and not hidden by search)
-    const fileRows = tbody.querySelectorAll('tr.file-row:not(.is-folder-row)');
+    // Count visible rows (both files and folders, not hidden by search)
+    const allRows = tbody.querySelectorAll('tr');
     let visibleCount = 0;
     
-    fileRows.forEach(row => {
+    allRows.forEach(row => {
         // Check if row is actually visible (not hidden by search or other filters)
         const computedStyle = window.getComputedStyle(row);
         if (computedStyle.display !== 'none') {
@@ -936,11 +1088,11 @@ function checkForVisibleFiles() {
     });
     
     if (visibleCount === 0) {
-        // No visible files, show empty state and hide table
+        // No visible files or folders, show empty state and hide table
         tableContainer.style.display = 'none';
         emptyState.classList.remove('d-none');
     } else {
-        // Has visible files, show table and hide empty state
+        // Has visible files or folders, show table and hide empty state
         tableContainer.style.display = 'block';
         emptyState.classList.add('d-none');
     }
@@ -1134,7 +1286,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (searchInput) {
         searchInput.addEventListener('input', function() {
             const searchTerm = this.value.toLowerCase();
-            const rows = document.querySelectorAll('.transaction-file-list-table tbody tr:not(.is-folder-row)');
+            const rows = document.querySelectorAll('.transaction-file-list-table tbody tr');
             
             rows.forEach(row => {
                 const fileName = row.querySelector('.text-s.font-weight-semibold')?.textContent.toLowerCase() || '';
@@ -1147,7 +1299,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             });
             
-            // Check if any files are visible after filtering
+            // Check if any files or folders are visible after filtering
             checkForVisibleFiles();
         });
     }
