@@ -585,14 +585,45 @@ function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete
         processData: false,
         contentType: false,
         success: function(response) {
+            const uploadedCount = response.uploaded_count || 0;
+            const failedCount = response.failed_count || 0;
+            
+            // If no files were uploaded, delete the empty folder
+            if (uploadedCount === 0 && files.length > 0) {
+                deleteEmptyFolder(folderId, folderName);
+            }
+            
             if (response.success) {
-                onComplete(response.uploaded_count || 0, response.failed_count || 0, response.failed_files || []);
+                onComplete(uploadedCount, failedCount, response.failed_files || []);
             } else {
                 onComplete(0, files.length, response.failed_files);
             }
         },
         error: function(xhr, status, errorThrown) {
-            onComplete(0, files.length, xhr.responseJSON.failed_files);
+            // If upload request failed completely, delete the empty folder
+            deleteEmptyFolder(folderId, folderName);
+            onComplete(0, files.length, xhr.responseJSON?.failed_files || []);
+        }
+    });
+}
+
+// Delete empty folder if all uploads failed
+function deleteEmptyFolder(folderId, folderName) {
+    if (!folderId) return;
+    
+    $.ajax({
+        url: `/dataroom/document/${folderId}/permanently-delete/`,
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+        },
+        success: function(data) {
+            if (data.success) {
+                console.log(`Empty folder "${folderName}" has been permanently deleted due to failed uploads`);
+            }
+        },
+        error: function(xhr) {
+            console.error(`Failed to delete empty folder "${folderName}":`, xhr.responseJSON?.error || xhr.statusText);
         }
     });
 }
@@ -722,14 +753,21 @@ function uploadFilesToFolder(files, folderId, folderName) {
               response.message ||
               `${response.uploaded_count} files uploaded successfully`;
               
-            if (response.success && response.uploaded_count > 0) {
-                showNotification(`${response.uploaded_count} files uploaded to Folder: ${folderName}`, "success");
+            const uploadedCount = response.uploaded_count || 0;
+            const failedCount = response.failed_count || 0;
+              
+            if (response.success && uploadedCount > 0) {
+                showNotification(`${uploadedCount} files uploaded to Folder: ${folderName}`, "success");
                 
-                if (response.failed_count > 0) {
+                if (failedCount > 0) {
                     showNotification(message, "warning");
                 }
             } else {
                 showNotification("Failed to upload files", "error");
+                // If no files were uploaded, delete the empty folder
+                if (uploadedCount === 0 && files.length > 0) {
+                    deleteEmptyFolder(folderId, folderName);
+                }
             }
             
             // Hide progress container after a delay
@@ -747,10 +785,13 @@ function uploadFilesToFolder(files, folderId, folderName) {
             // Trigger storage update event
             $(document).trigger('storageUpdated');
             
-            // Auto-expand and select the last created folder
-            if (lastCreatedFolder && typeof window.expandAndSelectFolder === 'function') {
+            // Auto-expand and select the last created folder (only if uploads succeeded)
+            if (uploadedCount > 0 && lastCreatedFolder && typeof window.expandAndSelectFolder === 'function') {
                 window.expandAndSelectFolder(lastCreatedFolder.id, lastCreatedFolder.name);
                 lastCreatedFolder = null; // Clear after use
+            } else if (uploadedCount === 0) {
+                // Clear lastCreatedFolder if we deleted it
+                lastCreatedFolder = null;
             }
             
             // Refresh document list (full file-list container to toggle empty state correctly)
@@ -770,6 +811,9 @@ function uploadFilesToFolder(files, folderId, folderName) {
             } catch (e) {
                 showNotification("Could not parse error response", "error");
             }
+            
+            // If upload request failed completely, delete the empty folder
+            deleteEmptyFolder(folderId, folderName);
             
             // Hide progress container
             $('#upload-progress-container').addClass('d-none');
