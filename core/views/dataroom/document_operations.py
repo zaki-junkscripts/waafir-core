@@ -1019,6 +1019,55 @@ def delete_item(request, document_id):
         return JsonResponse({'error': f"An error occurred while archiving: {str(e)}"}, status=500)
 
 @login_required(login_url='login')
+@require_POST
+def permanently_delete_empty_folder(request, document_id):
+    """Permanently delete an empty folder (used when folder upload fails)"""
+    try:
+        document_item = get_object_or_404(Document, id=document_id)
+        
+        # Only allow deletion of folders
+        if not document_item.is_folder:
+            return JsonResponse({'error': 'This endpoint is only for folders'}, status=400)
+        
+        # Check if folder is empty (no non-archived children)
+        has_children = Document.objects.filter(
+            parent=document_item,
+            archived=False
+        ).exists()
+        
+        if has_children:
+            return JsonResponse({
+                'error': 'Cannot permanently delete folder with contents. Please archive instead.'
+            }, status=400)
+        
+        # Get business profile from dataroom
+        business_profile = document_item.dataroom.business_profile
+        
+        # Check role-based permissions (Owners, Admins, Editors can modify)
+        has_role_permission = can_modify_documents(request.user, business_profile)
+        
+        # Check direct document permissions
+        has_direct_permission = document_item.owner == request.user
+        
+        if not (has_role_permission or has_direct_permission):
+            raise PermissionDenied("You don't have permission to delete this folder.")
+        
+        # Permanently delete the folder
+        folder_name = document_item.document_name
+        document_item.delete()
+        
+        logger.info(f"Permanently deleted empty folder {folder_name} (ID: {document_id})")
+        
+        return JsonResponse({
+            'success': True,
+            'message': f'Folder "{folder_name}" has been permanently deleted'
+        })
+        
+    except Exception as e:
+        logger.error(f"Error permanently deleting folder {document_id}: {str(e)}")
+        return JsonResponse({'error': f"An error occurred while deleting: {str(e)}"}, status=500)
+
+@login_required(login_url='login')
 def view_document(request, document_id):
     """
     Serve watermarked documents from S3 (for both PDFs and images).
