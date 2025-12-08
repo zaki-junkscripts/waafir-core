@@ -454,7 +454,7 @@ function createTopLevelFolder(folderName, files) {
     if (parentFolderId) {
         data.folder_id = parentFolderId;
     } else {
-        showNotification("Creating folder at root level", "error");
+        showNotification("Creating folder at root level", "success");
     }
     
 
