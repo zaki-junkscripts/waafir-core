@@ -1,0 +1,30 @@
+{% load static %}
+{% for node in nodes %}
+    <li class="mb-1">
+        <div class="d-flex align-items-center folder-row">
+            <img src="{% static 'assets/images/new-icons/folder-upload.svg' %}" alt="Folder" style="width: 16px; height: 16px;" class="me-2">
+            <a href="{% url 'transaction-detail' transaction.id %}?folder_path={{ node.path|urlencode }}"
+               class="text-decoration-none text-xs font-weight-semibold text-secondary-950 fw-semibold flex-grow-1 folder-link {% if current_path == node.path %}active-folder{% endif %}">
+                {{ node.name }}
+            </a>
+        </div>
+        {% if node.files %}
+            <ul class="list-unstyled ms-4 mt-2">
+                {% for file in node.files %}
+                    <li class="mb-1 d-flex align-items-center">
+                        <img src="{% static file.document.icon_class %}" alt="File" style="width: 16px; height: 16px;" class="me-2">
+                        <a href="{% url 'transaction-document-preview' transaction.id file.document.id %}" target="_blank" class="text-xs text-secondary-950 text-decoration-none">
+                            {{ file.display_name }}
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+        {% if node.children %}
+            <ul class="list-unstyled ms-4 mt-2">
+                {% include 'transactions/partials/virtual_folder_tree.html' with nodes=node.children current_path=current_path transaction=transaction %}
+            </ul>
+        {% endif %}
+    </li>
+{% endfor %}
+

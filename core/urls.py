@@ -471,6 +471,7 @@ urlpatterns = [
         path('bulk-toggle-favorite/', views.dataroom.bulk_toggle_favorite, name='bulk_toggle_favorite'),
         path('ai/suggest-structure/', views.suggest_dataroom_structure, name='ai_suggest_structure'),
         path('ai/export/', views.export_structure_report, name='ai_export_structure'),
+        path('ai/create-transaction/', views.create_transaction_from_ai_organize, name='ai_create_transaction'),
     ])),
     
     # Transaction URLs (HTML pages)
