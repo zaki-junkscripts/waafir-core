@@ -448,11 +448,15 @@
             });
     }
 
-    // When the AI modal hides (dismiss or after accept), re-show the create modal if it was hidden for AI
+    // When the AI modal hides (dismiss or after accept), handle the create transaction modal
     modalEl.addEventListener('hidden.bs.modal', () => {
         setLoading(false);
-        if (typeof window.showCreateModalAfterAI === 'function' && !window.aiOrganizeAccepting) {
-            window.showCreateModalAfterAI();
+        if (window.aiOrganizeAccepting) {
+            window.aiOrganizeAccepting = false;
+            return;
+        }
+        if (typeof window.closeCreateTransactionModal === 'function') {
+            window.closeCreateTransactionModal();
         }
         window.aiOrganizeAccepting = false;
     });
