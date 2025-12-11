@@ -3472,11 +3472,16 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
 
     def get_queryset(self):
         """Filter transactions based on user's investor profile access permissions"""
-        # Get active business profile for this user
-        from ..models import UserBusinessProfile
-        user_business_profile = UserBusinessProfile.objects.filter(
-            user=self.request.user
-        ).select_related('business_profile').first()
+        # Get active business profile from session (same pattern as InvestorTransactionDashboardView)
+        from core.utils.profile_utils import get_active_business_profile
+        user_business_profile = get_active_business_profile(self.request)
+        
+        # Fallback to first profile if no active profile is set
+        if not user_business_profile:
+            from ..models import UserBusinessProfile
+            user_business_profile = UserBusinessProfile.objects.filter(
+                user=self.request.user
+            ).select_related('business_profile').first()
         
         # If user has an active investor profile, show transactions they have access to
         if user_business_profile and user_business_profile.business_profile.is_investor():
@@ -3535,8 +3540,13 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         try:
             instance = self.get_object()
             if self._is_html_renderer(request):
-                # Get access permissions for this user
-                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                # Get active business profile from session
+                from core.utils.profile_utils import get_active_business_profile
+                user_business_profile = get_active_business_profile(request)
+                
+                # Fallback to first profile if no active profile is set
+                if not user_business_profile:
+                    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
                 if user_business_profile and user_business_profile.business_profile:
                     transaction_access = TransactionAccess.objects.filter(
                         transaction=instance,
@@ -3712,8 +3722,15 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             
             transaction = self.get_object()
             
+            # Get active business profile from session
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
             # Check if user has access to the transaction as an investor
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile:
                 logger.warning(f"User {request.user.id} has no business profile")
                 messages.error(request, 'You need a business profile to access this transaction.')
@@ -3780,8 +3797,15 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 logger.error(f"Error getting transaction: {str(e)}")
                 return redirect('dashboard')
             
+            # Get active business profile from session
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
             # Check if user has access to the transaction as an investor
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile:
                 messages.error(request, 'You need a business profile to access this transaction.')
                 return redirect('investor-transaction-detail', pk=pk)
@@ -3953,8 +3977,13 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             transaction = self.get_object()
             is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
             
-            # Get user's business profile
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            # Get active business profile from session (same pattern as InvestorTransactionDashboardView)
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             
             # Check if user has access to the transaction
             if not user_business_profile or not user_business_profile.business_profile:
@@ -4095,8 +4124,15 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         try:
             transaction = self.get_object()
             
+            # Get active business profile from session
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
             # Check if user has access to the transaction as an investor
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile:
                 messages.error(request, 'You need a business profile to request document versions.')
                 return redirect('investor-transaction-detail', pk=pk)
@@ -4213,8 +4249,15 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
             if not user.is_authenticated:
                 return JsonResponse({'error': 'User not authenticated'}, status=401)
             
+            # Get active business profile of user
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+            
             # Check if user has an investor profile
-            user_business_profile = user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile.is_investor():
                 return JsonResponse({'error': 'User is not an investor'}, status=403)
             

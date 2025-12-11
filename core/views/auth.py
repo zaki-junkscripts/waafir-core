@@ -173,8 +173,9 @@ def login_view(request):
     })
 
 def register_view(request):
-    # Get invitation token from query params
+    # Get invitation token and type from query params
     invitation_token = request.GET.get('token')
+    invitation_type = request.GET.get('type', 'company')  # 'company' or 'transaction'
     
     # Store form data to pass back to template
     context = {
@@ -186,20 +187,40 @@ def register_view(request):
         'field_errors': {}
     }
     
-    # If there's an invitation token, get company info
+    # If there's an invitation token, get invitation info
     if invitation_token:
-        invitation = CompanyInvitation.objects.filter(
-            token=invitation_token,
-            is_accepted=False
-        ).select_related('business_profile', 'invited_by').first()
-        
-        if invitation and not invitation.is_expired:
-            context['company_info'] = {
-                'company_name': invitation.business_profile.company_name,
-                'invited_by': invitation.invited_by.get_full_name() or invitation.invited_by.email,
-                'token': invitation_token
-            }
-            context['form_data']['email'] = invitation.email
+        if invitation_type == 'transaction':
+            # Check for transaction access invitation
+            from core.models import TransactionAccess
+            transaction_access = TransactionAccess.objects.filter(
+                invitation_token=invitation_token,
+                invitation_accepted=False
+            ).select_related('transaction', 'transaction__startup', 'granted_by').first()
+            
+            if transaction_access:
+                context['transaction_info'] = {
+                    'transaction_name': str(transaction_access.transaction),
+                    'company_name': transaction_access.transaction.startup.company_name,
+                    'invited_by': transaction_access.granted_by.get_full_name() or transaction_access.granted_by.email,
+                    'token': invitation_token,
+                    'type': 'transaction'
+                }
+                context['form_data']['email'] = transaction_access.email or ''
+                context['invitation_type'] = 'transaction'
+        else:
+            # Check for company invitation
+            invitation = CompanyInvitation.objects.filter(
+                token=invitation_token,
+                is_accepted=False
+            ).select_related('business_profile', 'invited_by').first()
+            
+            if invitation and not invitation.is_expired:
+                context['company_info'] = {
+                    'company_name': invitation.business_profile.company_name,
+                    'invited_by': invitation.invited_by.get_full_name() or invitation.invited_by.email,
+                    'token': invitation_token
+                }
+                context['form_data']['email'] = invitation.email
     
     if request.method == 'POST':
         try:
@@ -209,6 +230,7 @@ def register_view(request):
             password1 = request.POST.get('password1')
             password2 = request.POST.get('password2')
             invitation_token = request.POST.get('invitation_token')
+            invitation_type = request.POST.get('invitation_type', 'company')
 
             # Update context with submitted values
             context['form_data'].update({
@@ -283,74 +305,96 @@ def register_view(request):
 
                 # If there's an invitation token, process it
                 if invitation_token:
-                    # First check for document access
-                    access = DocumentAccess.objects.filter(
-                        invitation_token=invitation_token,
-                        email=email,
-                        invitation_accepted=False
-                    ).select_related('document__owner', 'granted_by').first()
-                    
-                    if access:
-                        # Update all access permissions for this email
-                        DocumentAccess.objects.filter(
+                    if invitation_type == 'transaction':
+                        # Handle transaction access invitation
+                        from core.models import TransactionAccess
+                        transaction_access = TransactionAccess.objects.filter(
+                            invitation_token=invitation_token,
                             email=email,
                             invitation_accepted=False
-                        ).update(
-                            access_granted_user=user,
-                            invitation_accepted=True
-                        )
-                        
-                        # Get business profile by owner ID
-                        business_profile = BusinessProfile.objects.filter(
-                            owner_id=access.granted_by_id
                         ).first()
                         
-                        if business_profile:
-                            # Get the role from session or fallback to VIEWER
-                            role = self.request.session.get(
-                                f'invitation_role_{invitation_token}', 
-                                UserBusinessProfile.UserRole.VIEWER
-                            )
-                            
-                            # Create UserBusinessProfile entry linking to existing business profile
-                            UserBusinessProfile.objects.create(
-                                user=user,
-                                business_profile=business_profile,
-                                role=role  # Use the role from session instead of hardcoding
-                            )
-                            
-                            # Update subscription usage tracking
-                            try:
-                                from core.models import Subscription
-                                subscription = business_profile.subscription
-                                subscription.update_usage('user_added')
-                            except Subscription.DoesNotExist:
-                                pass  # No subscription, skip tracking
+                        if transaction_access:
+                            # Store transaction invitation token in session for onboarding
+                            # User will need to create investor business profile during onboarding
+                            request.session['transaction_invitation_token'] = invitation_token
+                            request.session['transaction_invitation_email'] = email
+                            request.session.save()
+                            # Don't mark as accepted yet - will be done after onboarding
                     else:
-                        # Check for company invitation
-                        invitation = CompanyInvitation.objects.filter(
-                            token=invitation_token,
+                        # First check for document access
+                        access = DocumentAccess.objects.filter(
+                            invitation_token=invitation_token,
                             email=email,
-                            is_accepted=False
-                        ).first()
+                            invitation_accepted=False
+                        ).select_related('document__owner', 'granted_by').first()
                         
-                        if invitation:
-                            # Get role from invitation model
-                            role = invitation.role
-                            
-                            # Create UserBusinessProfile entry
-                            UserBusinessProfile.objects.create(
-                                user=user,
-                                business_profile=invitation.business_profile,
-                                role=role
+                        if access:
+                            # Update all access permissions for this email
+                            DocumentAccess.objects.filter(
+                                email=email,
+                                invitation_accepted=False
+                            ).update(
+                                access_granted_user=user,
+                                invitation_accepted=True
                             )
                             
-                            # Mark invitation as accepted
-                            invitation.is_accepted = True
-                            invitation.accepted_at = timezone.now()
-                            invitation.save()
+                            # Get business profile by owner ID
+                            business_profile = BusinessProfile.objects.filter(
+                                owner_id=access.granted_by_id
+                            ).first()
+                            
+                            if business_profile:
+                                # Get the role from session or fallback to VIEWER
+                                role = request.session.get(
+                                    f'invitation_role_{invitation_token}', 
+                                    UserBusinessProfile.UserRole.VIEWER
+                                )
+                                
+                                # Create UserBusinessProfile entry linking to existing business profile
+                                UserBusinessProfile.objects.create(
+                                    user=user,
+                                    business_profile=business_profile,
+                                    role=role  # Use the role from session instead of hardcoding
+                                )
+                                
+                                # Update subscription usage tracking
+                                try:
+                                    from core.models import Subscription
+                                    subscription = business_profile.subscription
+                                    subscription.update_usage('user_added')
+                                except Subscription.DoesNotExist:
+                                    pass  # No subscription, skip tracking
+                        else:
+                            # Check for company invitation
+                            invitation = CompanyInvitation.objects.filter(
+                                token=invitation_token,
+                                email=email,
+                                is_accepted=False
+                            ).first()
+                            
+                            if invitation:
+                                # Get role from invitation model
+                                role = invitation.role
+                                
+                                # Create UserBusinessProfile entry
+                                UserBusinessProfile.objects.create(
+                                    user=user,
+                                    business_profile=invitation.business_profile,
+                                    role=role
+                                )
+                                
+                                # Mark invitation as accepted
+                                invitation.is_accepted = True
+                                invitation.accepted_at = timezone.now()
+                                invitation.save()
 
             messages.success(request, SuccessMessages.REGISTRATION_SUCCESS)
+            
+            # If user has transaction invitation, redirect to onboarding instead of login
+            if invitation_type == 'transaction' and request.session.get('transaction_invitation_token'):
+                return redirect('onboarding_step_one')
+            
             return redirect('login')
             
         except ValidationError as e:

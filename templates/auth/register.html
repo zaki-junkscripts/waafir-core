@@ -23,7 +23,21 @@
                     <p class="mb-1"><strong>Company:</strong> {{ company_info.company_name }}</p>
                     <p class="mb-1"><strong>Invited by:</strong> {{ company_info.invited_by }}</p>
                     <input type="hidden" name="invitation_token" value="{{ company_info.token }}">
+                    <input type="hidden" name="invitation_type" value="company">
                     <input type="hidden" name="join_company" value="true">
+                </div>
+            </div>
+            {% endif %}
+
+            {% if transaction_info %}
+            <div class="col-12">
+                <div class="alert alert-info">
+                    <h6 class="mb-2">You've been invited to access a transaction:</h6>
+                    <p class="mb-1"><strong>Transaction:</strong> {{ transaction_info.transaction_name }}</p>
+                    <p class="mb-1"><strong>Company:</strong> {{ transaction_info.company_name }}</p>
+                    <p class="mb-1"><strong>Invited by:</strong> {{ transaction_info.invited_by }}</p>
+                    <input type="hidden" name="invitation_token" value="{{ transaction_info.token }}">
+                    <input type="hidden" name="invitation_type" value="transaction">
                 </div>
             </div>
             {% endif %}

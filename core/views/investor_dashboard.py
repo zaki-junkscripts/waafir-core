@@ -580,8 +580,14 @@ def investor_transaction_detail(request, pk):
     """
     Investor view for a specific transaction detail page
     """
-    # Get the user's business profile first
-    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    # Get the active business profile from session (same pattern as InvestorTransactionDashboardView)
+    from core.utils.profile_utils import get_active_business_profile
+    user_business_profile = get_active_business_profile(request)
+    
+    # Fallback to first profile if no active profile is set
+    if not user_business_profile:
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    
     investor_profile = user_business_profile.business_profile if user_business_profile else None
     
     # Check if user has an investor profile

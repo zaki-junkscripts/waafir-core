@@ -452,6 +452,7 @@ class TransactionAccess(BaseModel):
         from django.core.mail import send_mail
         from django.conf import settings
         from django.template.loader import render_to_string
+        from django.urls import reverse
         from datetime import datetime
         from core.utils.theme import get_theme_context
         import logging
@@ -469,6 +470,9 @@ class TransactionAccess(BaseModel):
             'can_download': self.can_download,
             'can_edit': self.can_edit,
             'invitation_token': self.invitation_token,
+            # register_url is None for existing users (this method is for existing users)
+            # New user invitations are handled in invite_investors endpoint
+            'register_url': None,
             'year': datetime.now().year,
             **get_theme_context()
         }
