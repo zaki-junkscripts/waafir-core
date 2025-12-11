@@ -210,8 +210,9 @@ def upload_document(request):
             try:
                 # Check if file size exceeds the dataroom's max_file_size
                 try:
-                    if file.size > dataroom.max_file_size:
-                        error_msg = f'File {file.name} exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
+                    effective_max_size = dataroom.get_effective_max_file_size()
+                    if file.size > effective_max_size:
+                        error_msg = f'File {file.name} exceeds the maximum allowed size of {filesizeformat(effective_max_size)}'
                         failed_files.append({'name': file.name, 'error': error_msg})
                         continue
                 except (AttributeError, TypeError) as e:
@@ -241,10 +242,10 @@ def upload_document(request):
                     target_document_path = '/'
                 
 
-                # Check if the upload would exceed the dataroom storage limit
+                # Check if the upload would exceed the dataroom effective storage limit
                 file_size = file.size
                 current_storage = dataroom.used_storage
-                storage_limit = dataroom.storage_limit
+                storage_limit = dataroom.get_effective_storage_limit()
                 
                 # Check for existing document in the target folder
                 existing_document = Document.objects.filter(
@@ -739,7 +740,21 @@ def download_document(request, document_id, version=None):
             file_name=document.document_name,
             content_disposition='attachment'  # Force download instead of display
         )
-                
+        
+        # Track bandwidth image.pngusage
+        try:
+            from core.models import Subscription
+            
+            business_profile = get_active_business_profile(request)
+            if business_profile:
+                actual_business_profile = business_profile.business_profile
+                subscription = actual_business_profile.subscription
+                file_size = document_version.size if document_version else document.size
+                if file_size:
+                    subscription.update_usage('file_download', file_size)
+        except Exception as e:
+            logger.warning(f"Failed to track bandwidth usage: {str(e)}")
+                    
         view_as_pdf = can_be_converted_to_pdf(document.document_type)
         if success:          
             if document.document_type == 'application/xlsx':
@@ -854,6 +869,22 @@ def download_version(request, version_id):
         logger.error(f"Failed to generate download URL for version {version.id}: {result}")
         return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
     
+    # Track bandwidth usage
+    try:
+        from core.models import Subscription
+        
+        business_profile = get_active_business_profile(request)
+        if business_profile:
+            actual_business_profile = business_profile.business_profile
+            subscription = actual_business_profile.subscription
+            
+            # Get file size for bandwidth tracking
+            file_size = version.size if 'version' in locals() and version else document.size
+            if file_size:
+                subscription.update_usage('file_download', file_size)
+    except Exception as e:
+        logger.warning(f"Failed to track bandwidth usage: {str(e)}")
+        
     # Check if document type supports watermarking
     view_as_pdf = can_be_converted_to_pdf(document.document_type)
     

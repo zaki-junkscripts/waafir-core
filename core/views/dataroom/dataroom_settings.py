@@ -127,12 +127,12 @@ def get_storage_info(request):
         # Return raw byte values for storage calculations
         return JsonResponse({
             'used_storage': dataroom.used_storage,  # Raw bytes
-            'storage_limit': dataroom.storage_limit,  # Raw bytes
-            'max_file_size': dataroom.max_file_size,  # Raw bytes
-            'storage_percentage': dataroom.storage_percentage,
+            'storage_limit': dataroom.get_effective_storage_limit(),  # Raw bytes
+            'max_file_size': dataroom.get_effective_max_file_size(),  # Raw bytes
+            'storage_percentage': dataroom.effective_storage_percentage,
             'used_storage_formatted': dataroom.used_storage_formatted,
-            'storage_limit_formatted': dataroom.storage_limit_formatted,
-            'max_file_size_formatted': dataroom.max_file_size_formatted
+            'storage_limit_formatted': dataroom.effective_storage_limit_formatted,
+            'max_file_size_formatted': dataroom.effective_max_file_size_formatted
         })
     except Exception as e:
         logger.error(f"Error getting storage info: {str(e)}")
