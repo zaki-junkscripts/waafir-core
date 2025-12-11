@@ -100,23 +100,23 @@
     <!-- Transaction Tabs -->
     <div class="tabs-container">
         <div class="tabs-navigation">
-            <button class="tab-button active" data-tab="investor-commitments">
-                My Commitments
-            </button>
-            <button class="tab-button" data-tab="transaction-documents">
+            <button class="tab-button active" data-tab="transaction-documents">
                 Transaction Documents
+            </button>
+            <button class="tab-button" data-tab="investor-commitments">
+                My Commitments
             </button>
         </div>
         
         <div class="tabs-content">
-            <!-- Investor Commitments Tab -->
-            <div class="tab-pane active" id="investor-commitments">
-                {% include 'transactions/investor/transaction-tabs/investor-commitment.html' %}
-            </div>
-            
             <!-- Transaction Documents Tab -->
-            <div class="tab-pane" id="transaction-documents">
+            <div class="tab-pane active" id="transaction-documents">
                 {% include 'transactions/investor/transaction-tabs/investor-dataroom-view.html' %}
+            </div>
+
+            <!-- Investor Commitments Tab -->
+            <div class="tab-pane" id="investor-commitments">
+                {% include 'transactions/investor/transaction-tabs/investor-commitment.html' %}
             </div>
         </div>
     </div>

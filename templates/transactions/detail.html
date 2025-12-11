@@ -129,14 +129,14 @@
     <!-- Transaction Tabs -->
     <div class="tabs-container">
         <div class="tabs-navigation">
-            <button class="tab-button active" data-tab="investor-management">
+            <button class="tab-button active" data-tab="transaction-documents">
+                Transaction Documents
+            </button>
+            <button class="tab-button" data-tab="investor-management">
                 Investor Management
             </button>
             <button class="tab-button" data-tab="investor-commitments">
                 Investor Commitments
-            </button>
-            <button class="tab-button" data-tab="transaction-documents">
-                Transaction Documents
             </button>
             <button class="tab-button" data-tab="transaction-version-requests">
                 Document Version Requests
@@ -144,19 +144,19 @@
         </div>
         
         <div class="tabs-content">
+            <!-- Transaction Documents Tab -->
+            <div class="tab-pane active" id="transaction-documents">
+                {% include 'transactions/transaction-detail-tabs/transaction-dataroom.html' %}
+            </div>
+
             <!-- Investor Management Tab -->
-            <div class="tab-pane active" id="investor-management">
+            <div class="tab-pane" id="investor-management">
                 {% include 'transactions/transaction-detail-tabs/investor-management.html' %}
             </div>
             
             <!-- Investor Commitments Tab -->
             <div class="tab-pane" id="investor-commitments">
                 {% include 'transactions/transaction-detail-tabs/investor-commitment-section.html' %}
-            </div>
-            
-            <!-- Transaction Documents Tab -->
-            <div class="tab-pane" id="transaction-documents">
-                {% include 'transactions/transaction-detail-tabs/transaction-dataroom.html' %}
             </div>
 
             <!-- Transaction Version Requests Tab -->
