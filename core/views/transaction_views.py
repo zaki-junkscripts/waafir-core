@@ -1584,9 +1584,10 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             }, status=400)
         
         investor_ids = request.data.get('investor_ids', [])
-        can_view = request.data.get('can_view', True)
+        # View documents and Request versions are always required and enabled
+        can_view = True  # Always True - cannot be disabled
         can_download = request.data.get('can_download', False)
-        can_edit = request.data.get('can_edit', False)
+        can_edit = True  # Always True - cannot be disabled
 
         if not investor_ids or not isinstance(investor_ids, list) or len(investor_ids) == 0:
             return Response({
