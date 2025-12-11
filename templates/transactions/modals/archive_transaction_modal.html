@@ -100,8 +100,8 @@ function openArchiveTransactionModal(transactionId) {
     const modal = document.getElementById('archiveTransactionModal');
     const transactionIdField = document.getElementById('archive_transaction_id');
     const submitBtn = document.getElementById('archiveTransactionBtn');
-    const buttonText = submitBtn.querySelector('#archiveButtonText');
-    const buttonLoading = submitBtn.querySelector('.btn-loading');
+    const buttonText = submitBtn?.querySelector('#archiveButtonText');
+    const buttonLoading = submitBtn?.querySelector('.btn-loading');
     
     // Set the transaction ID
     transactionIdField.value = transactionId;
@@ -124,6 +124,17 @@ function openArchiveTransactionModal(transactionId) {
 
 function closeArchiveTransactionModal() {
     const modal = document.getElementById('archiveTransactionModal');
+    const submitBtn = document.getElementById('archiveTransactionBtn');
+    const buttonText = submitBtn?.querySelector('#archiveButtonText');
+    const buttonLoading = submitBtn?.querySelector('.btn-loading');
+    
+    // Reset button state to normal when closing
+    if (submitBtn && buttonText && buttonLoading) {
+        submitBtn.disabled = false;
+        buttonText.style.display = 'inline';
+        buttonLoading.style.display = 'none';
+    }
+    
     modal.classList.remove('show');
     // Clear transaction ID when closing
     document.getElementById('archive_transaction_id').value = '';
