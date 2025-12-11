@@ -206,14 +206,34 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
 
     def handle_stats_request(self, request):
         """Handle AJAX requests for transaction stats"""
-        from core.utils.analytics import get_transaction_analytics_summary
+        from core.utils.analytics import get_transaction_analytics_summary, format_large_number
         
         user = request.user
         summary_data = get_transaction_analytics_summary(user, request)
         
+        # Calculate total transaction value (only for active transactions)
+        consolidated_totals = summary_data.get('consolidated_transaction_totals', {})
+        transaction_values_by_currency = summary_data.get('transaction_values_by_currency', {})
+        
+        total_transaction_value = "0"
+        if consolidated_totals:
+            if transaction_values_by_currency:
+                # Find the currency with the highest original transaction value
+                primary_currency = max(transaction_values_by_currency.items(), key=lambda x: x[1])[0]
+                primary_value = consolidated_totals.get(primary_currency, 0)
+            elif 'USD' in consolidated_totals:
+                primary_value = consolidated_totals['USD']
+                primary_currency = 'USD'
+            else:
+                primary_currency = list(consolidated_totals.keys())[0] if consolidated_totals else 'USD'
+                primary_value = consolidated_totals.get(primary_currency, 0)
+            
+            total_transaction_value = f"{format_large_number(primary_value)} {primary_currency}"
+        
         return JsonResponse({
             'active_transactions_count': summary_data.get('active_transactions_count', 0),
             'upcoming_closings_count': summary_data.get('upcoming_closings_count', 0),
+            'total_transaction_value': total_transaction_value,
         })
 
     def get_context_data(self, **kwargs):
