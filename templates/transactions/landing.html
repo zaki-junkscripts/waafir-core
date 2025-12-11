@@ -453,10 +453,36 @@
 
     // Helper function to update transaction counts (if needed)
     function updateTransactionCounts() {
-        // This function can be expanded to update any summary statistics
-        // For now, we'll just refresh the page data if needed
-        // You can add specific count updates here based on your requirements
-        console.log('Transaction counts updated');
+        // Fetch updated transaction stats from the server
+        fetch('/transactions/?stats=true', {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Find the "Total Active Transactions" stats card
+            const statsCards = document.querySelectorAll('.stats-card');
+            statsCards.forEach(card => {
+                const titleElement = card.querySelector('.stats-card-title');
+                if (titleElement && titleElement.textContent.trim() === 'Total Active Transactions') {
+                    const valueElement = card.querySelector('.stats-value-main');
+                    if (valueElement) {
+                        valueElement.textContent = data.active_transactions_count || 0;
+                    }
+                }
+            });
+        })
+        .catch(error => {
+            console.error('Error updating transaction counts:', error);
+        });
     }
 
     // Global toast notification function
