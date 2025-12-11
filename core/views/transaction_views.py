@@ -109,10 +109,14 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         return super().dispatch(request, *args, **kwargs)
     
     def handle_ajax_request(self, request):
-        """Handle AJAX requests for pagination"""
+        """Handle AJAX requests for pagination and stats"""
         from django.http import JsonResponse
         from django.core.paginator import Paginator
         from django.db.models import Q
+        
+        # Check if this is a stats request
+        if request.GET.get('stats') == 'true':
+            return self.handle_stats_request(request)
         
         user = request.user
         
@@ -198,6 +202,18 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         return JsonResponse({
             'transactions': transactions_data,
             'pagination': pagination_data
+        })
+
+    def handle_stats_request(self, request):
+        """Handle AJAX requests for transaction stats"""
+        from core.utils.analytics import get_transaction_analytics_summary
+        
+        user = request.user
+        summary_data = get_transaction_analytics_summary(user, request)
+        
+        return JsonResponse({
+            'active_transactions_count': summary_data.get('active_transactions_count', 0),
+            'upcoming_closings_count': summary_data.get('upcoming_closings_count', 0),
         })
 
     def get_context_data(self, **kwargs):
