@@ -468,15 +468,28 @@
             return response.json();
         })
         .then(data => {
-            // Find the "Total Active Transactions" stats card
+            // Update stats cards
             const statsCards = document.querySelectorAll('.stats-card');
             statsCards.forEach(card => {
                 const titleElement = card.querySelector('.stats-card-title');
-                if (titleElement && titleElement.textContent.trim() === 'Total Active Transactions') {
-                    const valueElement = card.querySelector('.stats-value-main');
-                    if (valueElement) {
-                        valueElement.textContent = data.active_transactions_count || 0;
-                    }
+                if (!titleElement) return;
+                
+                const titleText = titleElement.textContent.trim();
+                const valueElement = card.querySelector('.stats-value-main');
+                
+                if (!valueElement) return;
+                
+                // Update "Total Active Transactions" card
+                if (titleText === 'Total Active Transactions') {
+                    valueElement.textContent = data.active_transactions_count || 0;
+                }
+                // Update "Total Transaction Values" card
+                else if (titleText === 'Total Transaction Values' && data.total_transaction_value) {
+                    valueElement.textContent = data.total_transaction_value;
+                }
+                // Update "Upcoming Closings" card
+                else if (titleText === 'Upcoming Closings') {
+                    valueElement.textContent = data.upcoming_closings_count || 0;
                 }
             });
         })
