@@ -24,10 +24,17 @@ from core.models import CompanyInvitation
 from django.utils.crypto import get_random_string
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.cache import never_cache
+from enum import Enum
 
 logger = logging.getLogger(__name__)
 
 User = get_user_model()
+
+
+class InvitationType(str, Enum):
+    """Enum for invitation types"""
+    COMPANY = 'company'
+    TRANSACTION = 'transaction'
 
 @login_rate_limit
 def login_view(request):
@@ -175,7 +182,7 @@ def login_view(request):
 def register_view(request):
     # Get invitation token and type from query params
     invitation_token = request.GET.get('token')
-    invitation_type = request.GET.get('type', 'company')  # 'company' or 'transaction'
+    invitation_type = request.GET.get('type', InvitationType.COMPANY.value)
     
     # Store form data to pass back to template
     context = {
@@ -189,7 +196,7 @@ def register_view(request):
     
     # If there's an invitation token, get invitation info
     if invitation_token:
-        if invitation_type == 'transaction':
+        if invitation_type == InvitationType.TRANSACTION.value:
             # Check for transaction access invitation
             from core.models import TransactionAccess
             transaction_access = TransactionAccess.objects.filter(
@@ -203,10 +210,10 @@ def register_view(request):
                     'company_name': transaction_access.transaction.startup.company_name,
                     'invited_by': transaction_access.granted_by.get_full_name() or transaction_access.granted_by.email,
                     'token': invitation_token,
-                    'type': 'transaction'
+                    'type': InvitationType.TRANSACTION.value
                 }
                 context['form_data']['email'] = transaction_access.email or ''
-                context['invitation_type'] = 'transaction'
+                context['invitation_type'] = InvitationType.TRANSACTION.value
         else:
             # Check for company invitation
             invitation = CompanyInvitation.objects.filter(
@@ -230,7 +237,7 @@ def register_view(request):
             password1 = request.POST.get('password1')
             password2 = request.POST.get('password2')
             invitation_token = request.POST.get('invitation_token')
-            invitation_type = request.POST.get('invitation_type', 'company')
+            invitation_type = request.POST.get('invitation_type', InvitationType.COMPANY.value)
 
             # Update context with submitted values
             context['form_data'].update({
@@ -305,7 +312,7 @@ def register_view(request):
 
                 # If there's an invitation token, process it
                 if invitation_token:
-                    if invitation_type == 'transaction':
+                    if invitation_type == InvitationType.TRANSACTION.value:
                         # Handle transaction access invitation
                         from core.models import TransactionAccess
                         transaction_access = TransactionAccess.objects.filter(
@@ -392,7 +399,7 @@ def register_view(request):
             messages.success(request, SuccessMessages.REGISTRATION_SUCCESS)
             
             # If user has transaction invitation, redirect to onboarding instead of login
-            if invitation_type == 'transaction' and request.session.get('transaction_invitation_token'):
+            if invitation_type == InvitationType.TRANSACTION.value and request.session.get('transaction_invitation_token'):
                 return redirect('onboarding_step_one')
             
             return redirect('login')
