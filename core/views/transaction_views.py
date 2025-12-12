@@ -5,7 +5,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
 from django.contrib import messages
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Exists, OuterRef
 from django.http import HttpResponse, Http404, JsonResponse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -45,7 +45,8 @@ from core.models import (
     Document, 
     BusinessProfile,
     DocumentVersion, 
-    DocumentVersionRequest
+    DocumentVersionRequest,
+    Favorite
 )
 
 logger = logging.getLogger(__name__)
@@ -3680,6 +3681,13 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                                 except Exception as e:
                                     logger.warning(f"Error checking permissions for document {doc.document.id}: {str(e)}")
                             
+                            # Add favorite status (scoped to transaction's business profile)
+                            doc.document.is_favorite = Favorite.objects.filter(
+                                user=self.request.user,
+                                document=doc.document,
+                                business_profile=transaction.startup
+                            ).exists()
+                            
                             results.append(doc)
                         if doc.document.is_folder:
                             results += recursive_transaction_docs_with_paths(transaction_docs, doc.document, query)
@@ -3723,7 +3731,7 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                     if doc.document.parent == current_folder
                 ]
                 
-                # Add custom permission information for each document
+                # Add custom permission information and favorite status for each document
                 for doc in current_folder_docs:
                     doc.has_custom_permissions = False
                     for access in investor_accesses:
@@ -3734,6 +3742,13 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                                 break
                         except Exception as e:
                             logger.warning(f"Error checking permissions for document {doc.document.id}: {str(e)}")
+                    
+                    # Add favorite status (scoped to transaction's business profile)
+                    doc.document.is_favorite = Favorite.objects.filter(
+                        user=self.request.user,
+                        document=doc.document,
+                        business_profile=transaction.startup
+                    ).exists()
                 
                 # Sort documents - folders first, then files alphabetically
                 current_folder_docs.sort(

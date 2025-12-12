@@ -12,6 +12,7 @@ import logging
 
 from core.models import Document, Favorite
 from core.models.user_business_profile import UserBusinessProfile
+from core.utils.profile_utils import get_active_business_profile
 
 logger = logging.getLogger(__name__)
 
@@ -24,13 +25,22 @@ def toggle_favorite(request, document_id):
     
     document = get_object_or_404(Document, id=document_id)
     
-    # Note: We're removing the permission check to allow all authenticated users
-    # to mark any document as favorite regardless of their access level
+    # Get active business profile
+    user_business_profile = get_active_business_profile(request)
+    if not user_business_profile:
+        return JsonResponse({'error': 'No active business profile'}, status=400)
+    
+    business_profile = user_business_profile.business_profile
+    
+    # Ensure document belongs to the same business profile
+    if document.dataroom.business_profile != business_profile:
+        return JsonResponse({'error': 'Document does not belong to active organization'}, status=403)
     
     # Toggle favorite status
     favorite, created = Favorite.objects.get_or_create(
         user=request.user,
         document=document,
+        business_profile=business_profile,
         defaults={'created_at': timezone.now()}
     )
     
@@ -44,9 +54,18 @@ def toggle_favorite(request, document_id):
 
 @login_required(login_url='login')
 def get_favorites(request):
-    """Get user's favorite documents"""
+    """Get user's favorite documents for the active business profile"""
+    # Get active business profile
+    user_business_profile = get_active_business_profile(request)
+    if not user_business_profile:
+        return JsonResponse({'error': 'No active business profile'}, status=400)
+    
+    business_profile = user_business_profile.business_profile
+    
+    # Get favorites filtered by business profile
     favorites = Document.objects.filter(
         favorited_by__user=request.user,
+        favorited_by__business_profile=business_profile,
         archived=False  # Only include non-archived documents
     ).select_related('latest_version', 'owner')
     
@@ -114,18 +133,21 @@ def bulk_toggle_favorite(request):
             })
         
         # Toggle favorites
+        business_profile = user_business_profile.business_profile
         if is_favorite:
             # Add to favorites
             for document in documents:
                 Favorite.objects.get_or_create(
                     user=request.user,
-                    document=document
+                    document=document,
+                    business_profile=business_profile
                 )
         else:
             # Remove from favorites
             Favorite.objects.filter(
                 user=request.user,
-                document__in=documents
+                document__in=documents,
+                business_profile=business_profile
             ).delete()
         
         return JsonResponse({'success': True})
