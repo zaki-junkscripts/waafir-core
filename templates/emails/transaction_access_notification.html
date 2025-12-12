@@ -39,7 +39,7 @@
                     <a href="{{ register_url }}" style="display: inline-block; padding: 12px 24px; background-color: {{ theme.colors.primary }}; color: {{ theme.colors.white }} !important; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">Create Investor Account</a>
                 </div>
                 
-                <p style="color: {{ theme.colors.gray_text }}; font-size: 14px; line-height: 1.5; margin-top: 20px;">If you already have an account, you can also <a href="{{ register_url }}" style="color: {{ theme.colors.primary }};">sign in here</a>.</p>
+                <p style="color: {{ theme.colors.gray_text }}; font-size: 14px; line-height: 1.5; margin-top: 20px; font-style: italic;">Note: You must create an investor profile to accept this transaction invitation. The startup option will be disabled during registration.</p>
                 {% else %}
                 {# Existing user - show dashboard access #}
                 <p style="color: {{ theme.colors.gray_text }}; font-size: 16px; line-height: 1.5; margin-bottom: 20px;">You can access this transaction from your dashboard.</p>

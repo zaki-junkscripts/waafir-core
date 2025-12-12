@@ -422,15 +422,7 @@ def onboarding_step_one(request):
         ("expansion_stage", "Expansion Stage"),
     ]
 
-    profile_type_options = [
-        (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
-        (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
-    ]
-
-    # Get global KYC setting for template
-    kyc_required_globally = is_kyc_required()
-    
-    # Check for transaction invitation to pre-select investor type
+    # Check for transaction invitation to pre-select investor type and disable startup option
     transaction_invitation_token = request.session.get('transaction_invitation_token')
     transaction_invitation_email = request.session.get('transaction_invitation_email')
     has_transaction_invitation = False
@@ -444,10 +436,23 @@ def onboarding_step_one(request):
         ).first()
         has_transaction_invitation = transaction_access is not None
     
-    # Pre-select investor type if user has transaction invitation
-    initial_values = {}
+    # If user has transaction invitation, only show Investor option (disable Startup)
     if has_transaction_invitation:
-        initial_values['user_profile_type'] = BusinessProfile.UserProfileType.INVESTOR.value
+        profile_type_options = [
+            (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
+        ]
+        initial_values = {
+            'user_profile_type': BusinessProfile.UserProfileType.INVESTOR.value
+        }
+    else:
+        profile_type_options = [
+            (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
+            (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
+        ]
+        initial_values = {}
+
+    # Get global KYC setting for template
+    kyc_required_globally = is_kyc_required()
     
     context = {
         'valid_types': {
