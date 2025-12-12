@@ -2151,8 +2151,7 @@ The Waafir Team
             register_url = None
             if not user_exists:
                 # Generate register URL with token and type=transaction for new users
-                from django.conf import settings
-                frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:8000')
+                frontend_url = getattr(settings, 'FRONTEND_URL')
                 register_url = f"{frontend_url}/register/?token={invitation_token}&type=transaction"
             
             # Send notification email
