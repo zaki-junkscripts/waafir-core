@@ -178,6 +178,7 @@
                                                             data-bs-target="#removeDocumentModal"
                                                             data-document-id="{{ doc.document.id }}"
                                                             data-document-name="{{ doc.document.document_name }}"
+                                                            data-is-folder="true"
                                                             data-bs-toggle="tooltip"
                                                             title="Remove folder from transaction">
                                                         <i class="bi bi-trash" style="font-size: 16px;"></i>
@@ -249,6 +250,7 @@
                                                             data-bs-target="#removeDocumentModal"
                                                             data-document-id="{{ doc.document.id }}"
                                                             data-document-name="{{ doc.document.document_name }}"
+                                                            data-is-folder="false"
                                                             data-bs-toggle="tooltip"
                                                             title="Remove document from transaction">
                                                         <i class="bi bi-trash" style="font-size: 16px;"></i>
@@ -2184,9 +2186,41 @@ document.addEventListener('DOMContentLoaded', function() {
             const button = event.relatedTarget;
             const documentId = button.getAttribute('data-document-id');
             const documentName = button.getAttribute('data-document-name');
+            const isFolder = button.getAttribute('data-is-folder') === 'true';
             
-            // Update modal content
+            // Update modal content based on whether it's a folder or document
+            const itemType = isFolder ? 'folder' : 'document';
+            const itemTypeCapitalized = isFolder ? 'Folder' : 'Document';
+            
+            // Update modal title
+            const modalTitle = document.querySelector('#removeDocumentModal .modal-title');
+            if (modalTitle) {
+                modalTitle.textContent = `Remove ${itemTypeCapitalized}`;
+            }
+            
+            // Update modal description
+            const modalDescription = document.querySelector('#removeDocumentModal .modal-description');
+            if (modalDescription) {
+                modalDescription.textContent = `Are you sure you want to remove this ${itemType} from the transaction?`;
+            }
+            
+            // Update document name
             document.getElementById('documentName').textContent = documentName;
+            
+            // Update button text
+            const removeBtn = document.getElementById('removeDocumentBtn');
+            if (removeBtn) {
+                const btnContent = removeBtn.querySelector('.btn-content');
+                if (btnContent) {
+                    btnContent.textContent = `Remove ${itemTypeCapitalized}`;
+                }
+            }
+            
+            // Update alert message
+            const alertContent = document.querySelector('#removeDocumentModal .alert-content p');
+            if (alertContent) {
+                alertContent.textContent = `This action cannot be undone. The ${itemType} will be removed from this transaction but will remain in your dataroom.`;
+            }
             
             // Set form action URL
             const form = document.getElementById('removeDocumentForm');
