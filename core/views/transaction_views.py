@@ -1525,61 +1525,177 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
     def search_investors(self, request, pk=None):
         """
         Search for investors to invite to the transaction.
+        Supports search by name, company name, and email.
+        If an email matches multiple business profiles, returns all with their roles.
         """
+        from ..models import UserBusinessProfile, CustomUser
+        
         query = request.GET.get('q', '')
         if not query:
             return Response([])
 
         transaction = self.get_object()
         
-        # Search for business profiles of type investor where owner's name or company name matches query
-        name_parts = query.split()
-        name_query = Q()
+        # Check if query looks like an email
+        is_email_search = '@' in query
         
-        # Handle full name search
-        if len(name_parts) > 1:
-            # Search for "first_name last_name" and "last_name first_name" combinations
-            for i in range(len(name_parts) - 1):
-                possible_first = ' '.join(name_parts[:i + 1])
-                possible_last = ' '.join(name_parts[i + 1:])
-                name_query |= (
-                    Q(owner__first_name__icontains=possible_first) & 
-                    Q(owner__last_name__icontains=possible_last)
-                ) | (
-                    Q(owner__first_name__icontains=possible_last) & 
-                    Q(owner__last_name__icontains=possible_first)
-                )
+        # Build search query
+        search_query = Q()
         
-        # Add single name search
-        for name_part in name_parts:
-            name_query |= (
-                Q(owner__first_name__icontains=name_part) |
-                Q(owner__last_name__icontains=name_part)
+        if is_email_search:
+            # Email search: find all business profiles associated with this email
+            # Search by owner email or through UserBusinessProfile
+            search_query = (
+                Q(owner__email__icontains=query) |
+                Q(user_profiles__user__email__icontains=query)
             )
+        else:
+            # Name and company search
+            name_parts = query.split()
+            name_query = Q()
+            
+            # Handle full name search
+            if len(name_parts) > 1:
+                # Search for "first_name last_name" and "last_name first_name" combinations
+                for i in range(len(name_parts) - 1):
+                    possible_first = ' '.join(name_parts[:i + 1])
+                    possible_last = ' '.join(name_parts[i + 1:])
+                    name_query |= (
+                        Q(owner__first_name__icontains=possible_first) & 
+                        Q(owner__last_name__icontains=possible_last)
+                    ) | (
+                        Q(owner__first_name__icontains=possible_last) & 
+                        Q(owner__last_name__icontains=possible_first)
+                    )
+            
+            # Add single name search
+            for name_part in name_parts:
+                name_query |= (
+                    Q(owner__first_name__icontains=name_part) |
+                    Q(owner__last_name__icontains=name_part) |
+                    Q(user_profiles__user__first_name__icontains=name_part) |
+                    Q(user_profiles__user__last_name__icontains=name_part)
+                )
+            
+            # Add company name search
+            name_query |= Q(company_name__icontains=query)
+            search_query = name_query
         
-        # Add company name search
-        name_query |= Q(company_name__icontains=query)
-        
-        investors = BusinessProfile.objects.select_related('owner').filter(
-            name_query,
-            user_profile_type=BusinessProfile.UserProfileType.INVESTOR
+        # Get all matching business profiles (both investor and startup types)
+        investors = BusinessProfile.objects.select_related('owner').prefetch_related(
+            'user_profiles__user'
+        ).filter(
+            search_query
         ).exclude(
-            # Exclude investors who already have access to this transaction
+            # Exclude business profiles that already have access to this transaction
             transaction_access__transaction=transaction
-        ).distinct()[:5]  # Limit to 5 results
-
-        results = [{
-            'id': str(investor.id),
-            'company_name': investor.company_name,
-            'owner_name': investor.owner.get_full_name(),
-            'email': investor.owner.email
-        } for investor in investors]
-
-        return Response(results)
+        ).distinct()
+        
+        # Build results with role information
+        results = []
+        seen_combinations = set()  # Track (business_profile_id, email) to avoid duplicates
+        
+        for investor in investors[:10]:  # Limit to 10 results to allow for multiple profiles per email
+            # Get owner information
+            owner_email = investor.owner.email
+            owner_name = investor.owner.get_full_name()
+            
+            # Block only if THIS business profile is a Startup type
+            # Don't block Investor profiles even if the user also has Startup profiles
+            is_startup_profile = investor.user_profile_type == BusinessProfile.UserProfileType.STARTUP
+            
+            # Check if owner matches the search query
+            owner_matches = False
+            if is_email_search:
+                owner_matches = query.lower() in owner_email.lower()
+            else:
+                owner_matches = True  # For name/company search, owner is always relevant
+            
+            if owner_matches:
+                key = (str(investor.id), owner_email.lower())
+                if key not in seen_combinations:
+                    seen_combinations.add(key)
+                    results.append({
+                        'id': str(investor.id),
+                        'company_name': investor.company_name,
+                        'owner_name': owner_name,
+                        'email': owner_email,
+                        'role': 'Owner',
+                        'is_existing': True,
+                        'profile_type': investor.user_profile_type,
+                        'user_id': str(investor.owner.id),  # Include owner user ID
+                        'is_owner': True,  # Flag to indicate this is the owner
+                        'is_startup_user': is_startup_profile  # Block only if THIS profile is Startup type
+                    })
+            
+            # Check for users associated through UserBusinessProfile
+            for user_profile in investor.user_profiles.all():
+                user = user_profile.user
+                user_email = user.email
+                
+                # Check if this user matches the search query
+                user_matches = False
+                if is_email_search:
+                    user_matches = query.lower() in user_email.lower()
+                else:
+                    # For name search, check if user's name matches
+                    user_matches = any(
+                        name_part.lower() in user.first_name.lower() or 
+                        name_part.lower() in user.last_name.lower()
+                        for name_part in query.split()
+                    )
+                
+                if user_matches:
+                    key = (str(investor.id), user_email.lower())
+                    if key not in seen_combinations:
+                        seen_combinations.add(key)
+                        # Block only if THIS business profile is a Startup type
+                        # Don't block Investor profiles even if the user also has Startup profiles
+                        is_startup_profile = investor.user_profile_type == BusinessProfile.UserProfileType.STARTUP
+                        
+                        # Get role display name
+                        role_display = dict(UserBusinessProfile.UserRole.choices).get(
+                            user_profile.role, 
+                            user_profile.role.capitalize()
+                        )
+                        results.append({
+                            'id': str(investor.id),
+                            'company_name': investor.company_name,
+                            'owner_name': user.get_full_name() or user.email,
+                            'email': user_email,
+                            'role': role_display,
+                            'is_existing': True,
+                            'profile_type': investor.user_profile_type,
+                            'user_id': str(user.id),  # Include user ID for non-owner invitations
+                            'is_owner': False,  # Flag to indicate this is not the owner
+                            'is_startup_user': is_startup_profile  # Block only if THIS profile is Startup type
+                        })
+        
+        # Sort results: prioritize exact email matches, then by relevance
+        if is_email_search:
+            query_lower = query.lower()
+            results.sort(key=lambda x: (
+                0 if query_lower in x['email'].lower() else 1,
+                x['email'].lower()
+            ))
+        else:
+            # Sort by company name for name/company searches
+            results.sort(key=lambda x: x['company_name'])
+        
+        # Limit final results to 10
+        return Response(results[:10])
 
     @action(detail=True, methods=['post'])
     def invite_investors(self, request, pk=None):
-        """Invite investors to join a transaction"""
+        """
+        Invite investors to join a transaction.
+        
+        IMPORTANT: Access is COMPANY-WIDE based on BusinessProfile.
+        When you invite a user from a BusinessProfile, ALL users in that 
+        BusinessProfile (owner, admins, editors, viewers) will have access 
+        to the transaction. The invitation email is sent to the specific 
+        user, but access is shared across the entire BusinessProfile.
+        """
         transaction = self.get_object()
         
         # Check if user has permission to invite investors (owners, admins, editors only - not viewers)
@@ -1604,14 +1720,18 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             }, status=400)
         
         investor_ids = request.data.get('investor_ids', [])
+        user_invitations = request.data.get('user_invitations', [])  # List of {investor_id, user_id, user_email}
+        emails = request.data.get('emails', [])  # List of email addresses for new user invitations
         # View documents and Request versions are always required and enabled
         can_view = True  # Always True - cannot be disabled
         can_download = request.data.get('can_download', False)
         can_edit = True  # Always True - cannot be disabled
 
-        if not investor_ids or not isinstance(investor_ids, list) or len(investor_ids) == 0:
+        if (not investor_ids or not isinstance(investor_ids, list) or len(investor_ids) == 0) and \
+           (not user_invitations or not isinstance(user_invitations, list) or len(user_invitations) == 0) and \
+           (not emails or not isinstance(emails, list) or len(emails) == 0):
             return Response({
-                'error': 'At least one investor ID is required'
+                'error': 'At least one investor ID, user invitation, or email address is required'
             }, status=status.HTTP_400_BAD_REQUEST)
 
         successful_invitations = []
@@ -1672,6 +1792,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             )
 
             # Send notification email
+            # Note: register_url is None for existing users (they already have accounts)
             context = {
                 'transaction_name': str(transaction),
                 'shared_by': request.user.get_full_name() or request.user.email,
@@ -1680,6 +1801,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 'can_download': can_download,
                 'can_edit': can_edit,
                 'invitation_token': invitation_token,
+                'register_url': None,  # Existing users don't need signup link
                 'year': datetime.now().year,
                 **get_theme_context()  # Include theme colors
             }
@@ -1730,6 +1852,399 @@ The Waafir Team
                 access.delete()
                 failed_invitations.append({
                     'investor_id': investor_id,
+                    'reason': 'Failed to send invitation email'
+                })
+
+        # Process user-specific invitations (editors/viewers/admins who are not owners)
+        from ..models import CustomUser
+        from ..models import UserBusinessProfile
+        for user_invitation in user_invitations:
+            investor_id = user_invitation.get('investor_id')
+            user_id = user_invitation.get('user_id')
+            user_email = user_invitation.get('user_email')
+            
+            if not investor_id or not user_id or not user_email:
+                failed_invitations.append({
+                    'investor_id': investor_id,
+                    'user_id': user_id,
+                    'reason': 'Missing required fields (investor_id, user_id, or user_email)'
+                })
+                continue
+            
+            try:
+                # Verify the investor business profile exists and is an investor type
+                investor = BusinessProfile.objects.get(
+                    id=investor_id,
+                    user_profile_type=BusinessProfile.UserProfileType.INVESTOR
+                )
+                
+                # Verify the user exists and is associated with this business profile
+                try:
+                    user = CustomUser.objects.get(id=user_id, email=user_email)
+                except CustomUser.DoesNotExist:
+                    failed_invitations.append({
+                        'investor_id': investor_id,
+                        'user_id': user_id,
+                        'user_email': user_email,
+                        'reason': 'User not found'
+                    })
+                    continue
+                
+                # Safety check: Block if somehow a Startup profile got through
+                # (This shouldn't happen due to the filter above, but adding as safety)
+                if investor.user_profile_type == BusinessProfile.UserProfileType.STARTUP:
+                    failed_invitations.append({
+                        'investor_id': investor_id,
+                        'user_id': user_id,
+                        'user_email': user_email,
+                        'reason': 'This email is already linked to a startup account. You cannot invite this user as an investor in the transaction. Please contact support to resolve this issue.'
+                    })
+                    continue
+                
+                # Verify user is associated with this business profile
+                user_profile = UserBusinessProfile.objects.filter(
+                    user=user,
+                    business_profile=investor
+                ).first()
+                
+                if not user_profile:
+                    failed_invitations.append({
+                        'investor_id': investor_id,
+                        'user_id': user_id,
+                        'user_email': user_email,
+                        'reason': 'User is not associated with this business profile'
+                    })
+                    continue
+                
+                # Check if invitation already exists for this BusinessProfile
+                # Access is company-wide, so we check by BusinessProfile, not email
+                existing_access = TransactionAccess.objects.filter(
+                    transaction=transaction,
+                    investor=investor
+                ).first()
+                
+                if existing_access:
+                    # Access already exists for this BusinessProfile (company-wide access)
+                    # All users in this BusinessProfile already have access
+                    # Just update permissions and send notification email to this user
+                    existing_access.can_view = can_view
+                    existing_access.can_download = can_download
+                    existing_access.can_edit = can_edit
+                    existing_access.save()
+                    
+                    # Send notification email to the specific user
+                    # (Access is company-wide, but we notify this user)
+                    context = {
+                        'transaction_name': str(transaction),
+                        'shared_by': request.user.get_full_name() or request.user.email,
+                        'company_name': transaction.startup.company_name,
+                        'can_view': can_view,
+                        'can_download': can_download,
+                        'can_edit': can_edit,
+                        'invitation_token': existing_access.invitation_token or str(uuid.uuid4()),
+                        'register_url': None,  # Existing users don't need signup link
+                        'year': datetime.now().year,
+                        **get_theme_context()
+                    }
+                    
+                    html_message = render_to_string('emails/transaction_access_notification.html', context)
+                    plain_message = f"""
+Access granted to transaction: {transaction}
+
+{context['shared_by']} has granted you access to a transaction for {context['company_name']}.
+
+Access Permissions:
+{' - View transaction details' if can_view else ''}
+{' - Download transaction documents' if can_download else ''}
+{' - Request new versions' if can_edit else ''}
+
+You can access this transaction from your dashboard.
+
+Best regards,
+The Waafir Team
+                    """
+                    
+                    try:
+                        send_mail(
+                            subject=f'Access granted to transaction: {transaction}',
+                            message=plain_message,
+                            from_email=settings.DEFAULT_FROM_EMAIL,
+                            recipient_list=[user_email],
+                            html_message=html_message,
+                            fail_silently=False
+                        )
+                        
+                        successful_invitations.append({
+                            'investor_id': investor_id,
+                            'user_id': user_id,
+                            'access_id': str(existing_access.id),
+                            'email': user_email,
+                            'company_name': investor.company_name,
+                            'user_name': user.get_full_name() or user_email,
+                            'role': user_profile.role,
+                            'can_view': can_view,
+                            'can_download': can_download,
+                            'can_edit': can_edit,
+                            'updated': True,
+                            'note': 'Access already existed for this BusinessProfile (company-wide)'
+                        })
+                    except Exception as e:
+                        logger.error(f"Failed to send notification email to {user_email}: {str(e)}")
+                        failed_invitations.append({
+                            'investor_id': investor_id,
+                            'user_id': user_id,
+                            'user_email': user_email,
+                            'reason': 'Failed to send notification email'
+                        })
+                    continue
+                
+                # Generate invitation token
+                invitation_token = str(uuid.uuid4())
+                
+                # Create new access permission
+                # NOTE: Access is company-wide - all users in this BusinessProfile will have access
+                # We're just sending the invitation email to this specific user
+                access = TransactionAccess.objects.create(
+                    transaction=transaction,
+                    investor=investor,  # Link to the business profile (company-wide access)
+                    granted_by=request.user,
+                    can_view=can_view,
+                    can_download=can_download,
+                    can_edit=can_edit,
+                    invitation_token=invitation_token,
+                    email=user_email.lower(),  # Email for invitation notification (access is company-wide)
+                    invitation_accepted=False
+                )
+                
+                # Send notification email to the specific user
+                # Note: register_url is None for existing users (they already have accounts)
+                context = {
+                    'transaction_name': str(transaction),
+                    'shared_by': request.user.get_full_name() or request.user.email,
+                    'company_name': transaction.startup.company_name,
+                    'can_view': can_view,
+                    'can_download': can_download,
+                    'can_edit': can_edit,
+                    'invitation_token': invitation_token,
+                    'register_url': None,  # Existing users don't need signup link
+                    'year': datetime.now().year,
+                    **get_theme_context()
+                }
+                
+                html_message = render_to_string('emails/transaction_access_notification.html', context)
+                plain_message = f"""
+Access granted to transaction: {transaction}
+
+{context['shared_by']} has granted you access to a transaction for {context['company_name']}.
+
+Access Permissions:
+{' - View transaction details' if can_view else ''}
+{' - Download transaction documents' if can_download else ''}
+{' - Request new versions' if can_edit else ''}
+
+You can access this transaction from your dashboard.
+
+Best regards,
+The Waafir Team
+                """
+                
+                try:
+                    send_mail(
+                        subject=f'Access granted to transaction: {transaction}',
+                        message=plain_message,
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[user_email],
+                        html_message=html_message,
+                        fail_silently=False
+                    )
+                    
+                    successful_invitations.append({
+                        'investor_id': investor_id,
+                        'user_id': user_id,
+                        'access_id': str(access.id),
+                        'email': user_email,
+                        'company_name': investor.company_name,
+                        'user_name': user.get_full_name() or user_email,
+                        'role': user_profile.role,
+                        'can_view': can_view,
+                        'can_download': can_download,
+                        'can_edit': can_edit,
+                        'updated': False
+                    })
+                except Exception as e:
+                    logger.error(f"Failed to send invitation email to {user_email}: {str(e)}")
+                    access.delete()
+                    failed_invitations.append({
+                        'investor_id': investor_id,
+                        'user_id': user_id,
+                        'user_email': user_email,
+                        'reason': 'Failed to send invitation email'
+                    })
+                    
+            except BusinessProfile.DoesNotExist:
+                failed_invitations.append({
+                    'investor_id': investor_id,
+                    'user_id': user_id,
+                    'user_email': user_email,
+                    'reason': 'Invalid investor ID'
+                })
+                continue
+            except Exception as e:
+                logger.error(f"Error processing user invitation: {str(e)}")
+                failed_invitations.append({
+                    'investor_id': investor_id,
+                    'user_id': user_id,
+                    'user_email': user_email,
+                    'reason': f'Error: {str(e)}'
+                })
+                continue
+
+        # Process email-only invitations (for new users who don't have accounts yet)
+        for email in emails:
+            if not email or not isinstance(email, str):
+                failed_invitations.append({
+                    'email': email,
+                    'reason': 'Invalid email address'
+                })
+                continue
+            
+            email = email.lower().strip()
+            
+            # Validate email format
+            from django.core.validators import validate_email
+            from django.core.exceptions import ValidationError
+            try:
+                validate_email(email)
+            except ValidationError:
+                failed_invitations.append({
+                    'email': email,
+                    'reason': 'Invalid email format'
+                })
+                continue
+            
+            # Check if user with this email already exists
+            user_exists = False
+            try:
+                existing_user = CustomUser.objects.get(email=email)
+                user_exists = True
+                # Check if user is associated with any Startup business profile
+                user_has_startup_profile = UserBusinessProfile.objects.filter(
+                    user=existing_user,
+                    business_profile__user_profile_type=BusinessProfile.UserProfileType.STARTUP,
+                    role__in=[UserBusinessProfile.UserRole.OWNER, UserBusinessProfile.UserRole.EDITOR, UserBusinessProfile.UserRole.VIEWER]
+                ).exists()
+                
+                if user_has_startup_profile:
+                    failed_invitations.append({
+                        'email': email,
+                        'reason': 'This email is already linked to a startup account. You cannot invite this user as an investor in the transaction. Please contact support to resolve this issue.'
+                    })
+                    continue
+            except CustomUser.DoesNotExist:
+                # User doesn't exist yet - this is fine, they'll create an account when accepting
+                user_exists = False
+            
+            # Check if invitation already exists for this email
+            existing_access = TransactionAccess.objects.filter(
+                transaction=transaction,
+                email=email
+            ).first()
+            
+            if existing_access:
+                # Update existing access permissions
+                existing_access.can_view = can_view
+                existing_access.can_download = can_download
+                existing_access.can_edit = can_edit
+                existing_access.save()
+                
+                successful_invitations.append({
+                    'email': email,
+                    'access_id': str(existing_access.id),
+                    'can_view': can_view,
+                    'can_download': can_download,
+                    'can_edit': can_edit,
+                    'updated': True
+                })
+                continue
+            
+            # Generate invitation token
+            invitation_token = str(uuid.uuid4())
+            
+            # Create new access permission for email-only invitation
+            # Note: investor is None for email-only invitations until user creates account
+            access = TransactionAccess.objects.create(
+                transaction=transaction,
+                investor=None,  # Will be set when user creates investor profile
+                granted_by=request.user,
+                can_view=can_view,
+                can_download=can_download,
+                can_edit=can_edit,
+                invitation_token=invitation_token,
+                email=email,
+                invitation_accepted=False
+            )
+            
+            # Generate register URL for new users only (email-only invitations)
+            register_url = None
+            if not user_exists:
+                # Generate register URL with token and type=transaction for new users
+                frontend_url = getattr(settings, 'FRONTEND_URL')
+                register_url = f"{frontend_url}/register/?token={invitation_token}&type=transaction"
+            
+            # Send notification email
+            context = {
+                'transaction_name': str(transaction),
+                'shared_by': request.user.get_full_name() or request.user.email,
+                'company_name': transaction.startup.company_name,
+                'can_view': can_view,
+                'can_download': can_download,
+                'can_edit': can_edit,
+                'invitation_token': invitation_token,
+                'register_url': register_url,  # Only set for new users (email-only invitations)
+                'year': datetime.now().year,
+                **get_theme_context()
+            }
+            
+            html_message = render_to_string('emails/transaction_access_notification.html', context)
+            plain_message = f"""
+Access granted to transaction: {transaction}
+
+{context['shared_by']} has granted you access to a transaction for {context['company_name']}.
+
+Access Permissions:
+{' - View transaction details' if can_view else ''}
+{' - Download transaction documents' if can_download else ''}
+{' - Request new versions' if can_edit else ''}
+
+You can access this transaction from your dashboard.
+
+Best regards,
+The Waafir Team
+            """
+            
+            try:
+                send_mail(
+                    subject=f'Access granted to transaction: {transaction}',
+                    message=plain_message,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[email],
+                    html_message=html_message,
+                    fail_silently=False
+                )
+                
+                successful_invitations.append({
+                    'email': email,
+                    'access_id': str(access.id),
+                    'can_view': can_view,
+                    'can_download': can_download,
+                    'can_edit': can_edit,
+                    'updated': False
+                })
+            except Exception as e:
+                logger.error(f"Failed to send invitation email to {email}: {str(e)}")
+                access.delete()
+                failed_invitations.append({
+                    'email': email,
                     'reason': 'Failed to send invitation email'
                 })
 
@@ -3509,11 +4024,16 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
 
     def get_queryset(self):
         """Filter transactions based on user's investor profile access permissions"""
-        # Get active business profile for this user
-        from ..models import UserBusinessProfile
-        user_business_profile = UserBusinessProfile.objects.filter(
-            user=self.request.user
-        ).select_related('business_profile').first()
+        # Get active business profile from session (same pattern as InvestorTransactionDashboardView)
+        from core.utils.profile_utils import get_active_business_profile
+        user_business_profile = get_active_business_profile(self.request)
+        
+        # Fallback to first profile if no active profile is set
+        if not user_business_profile:
+            from ..models import UserBusinessProfile
+            user_business_profile = UserBusinessProfile.objects.filter(
+                user=self.request.user
+            ).select_related('business_profile').first()
         
         # If user has an active investor profile, show transactions they have access to
         if user_business_profile and user_business_profile.business_profile.is_investor():
@@ -3572,8 +4092,13 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         try:
             instance = self.get_object()
             if self._is_html_renderer(request):
-                # Get access permissions for this user
-                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+                # Get active business profile from session
+                from core.utils.profile_utils import get_active_business_profile
+                user_business_profile = get_active_business_profile(request)
+                
+                # Fallback to first profile if no active profile is set
+                if not user_business_profile:
+                    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
                 if user_business_profile and user_business_profile.business_profile:
                     transaction_access = TransactionAccess.objects.filter(
                         transaction=instance,
@@ -3749,8 +4274,15 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             
             transaction = self.get_object()
             
+            # Get active business profile from session
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
             # Check if user has access to the transaction as an investor
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile:
                 logger.warning(f"User {request.user.id} has no business profile")
                 messages.error(request, 'You need a business profile to access this transaction.')
@@ -3817,8 +4349,15 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
                 logger.error(f"Error getting transaction: {str(e)}")
                 return redirect('dashboard')
             
+            # Get active business profile from session
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
             # Check if user has access to the transaction as an investor
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile:
                 messages.error(request, 'You need a business profile to access this transaction.')
                 return redirect('investor-transaction-detail', pk=pk)
@@ -3990,8 +4529,13 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
             transaction = self.get_object()
             is_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest'
             
-            # Get user's business profile
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            # Get active business profile from session (same pattern as InvestorTransactionDashboardView)
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             
             # Check if user has access to the transaction
             if not user_business_profile or not user_business_profile.business_profile:
@@ -4132,8 +4676,15 @@ class InvestorTransactionViewSet(LoginRequiredMixin, viewsets.ReadOnlyModelViewS
         try:
             transaction = self.get_object()
             
+            # Get active business profile from session
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+            
             # Check if user has access to the transaction as an investor
-            user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile:
                 messages.error(request, 'You need a business profile to request document versions.')
                 return redirect('investor-transaction-detail', pk=pk)
@@ -4250,8 +4801,15 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
             if not user.is_authenticated:
                 return JsonResponse({'error': 'User not authenticated'}, status=401)
             
+            # Get active business profile of user
+            from core.utils.profile_utils import get_active_business_profile
+            user_business_profile = get_active_business_profile(request)
+            
+            # Fallback to first profile if no active profile is set
+            if not user_business_profile:
+                user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+            
             # Check if user has an investor profile
-            user_business_profile = user.user_business_profiles.select_related('business_profile').first()
             if not user_business_profile or not user_business_profile.business_profile.is_investor():
                 return JsonResponse({'error': 'User is not an investor'}, status=403)
             

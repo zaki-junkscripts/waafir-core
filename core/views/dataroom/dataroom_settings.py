@@ -122,7 +122,34 @@ def get_storage_info(request):
         if not user_business_profile:
             return JsonResponse({'error': 'No business profile found'}, status=400)
         
-        dataroom = user_business_profile.business_profile.dataroom
+        business_profile = user_business_profile.business_profile
+        
+        # Check if business profile is an investor (investors don't have datarooms)
+        if business_profile.is_investor():
+            # Return default/empty values for investors
+            return JsonResponse({
+                'used_storage': 0,
+                'storage_limit': 0,
+                'max_file_size': 0,
+                'storage_percentage': 0,
+                'used_storage_formatted': '0 B',
+                'storage_limit_formatted': '0 B',
+                'max_file_size_formatted': '0 B'
+            })
+        
+        # For startups, get or create dataroom
+        from core.models import Dataroom
+        try:
+            dataroom = business_profile.dataroom
+        except Dataroom.DoesNotExist:
+            # Create dataroom if it doesn't exist (shouldn't happen for startups, but handle it)
+            from core.views.dataroom.helpers import ensure_dataroom_exists
+            try:
+                dataroom = ensure_dataroom_exists(business_profile)
+            except ValueError as ve:
+                # This shouldn't happen since we already checked for investor, but handle it
+                logger.error(f"Error creating dataroom: {str(ve)}")
+                return JsonResponse({'error': 'Error retrieving storage information'}, status=500)
         
         # Return raw byte values for storage calculations
         return JsonResponse({
@@ -135,6 +162,6 @@ def get_storage_info(request):
             'max_file_size_formatted': dataroom.effective_max_file_size_formatted
         })
     except Exception as e:
-        logger.error(f"Error getting storage info: {str(e)}")
+        logger.error(f"Error getting storage info: {str(e)}", exc_info=True)
         return JsonResponse({'error': 'Error retrieving storage information'}, status=500)
 
