@@ -46,7 +46,8 @@ from core.models import (
     BusinessProfile,
     DocumentVersion, 
     DocumentVersionRequest,
-    Favorite
+    Favorite,
+    DocumentAccess
 )
 
 logger = logging.getLogger(__name__)
@@ -1280,73 +1281,161 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         
         # Process the files
         dataroom = transaction.startup.dataroom
+        business_profile = transaction.startup
         added_count = 0
+        
+        # Import required utilities
+        from core.utils.document_utils import get_mime_type_from_file
         
         for file in files:
             try:
-                # Get file extension and determine document type
-                file_ext = file.name.split('.')[-1].lower() if '.' in file.name else ''
+                # Check if file size exceeds the dataroom's max_file_size
+                try:
+                    effective_max_size = dataroom.get_effective_max_file_size()
+                    if file.size > effective_max_size:
+                        logger.warning(f"File {file.name} exceeds maximum size")
+                        continue
+                except (AttributeError, TypeError):
+                    pass
                 
-                # Map common file extensions to simplified types
-                doc_type = {
-                    'xlsx': 'application/xlsx',
-                    'xls': 'application/xlsx',
-                    'docx': 'application/docx',
-                    'doc': 'application/docx',
-                    'txt': 'text/plain',
-                    'csv': 'text/csv',
-                    'pdf': 'application/pdf',
-                    'png': 'image/png',
-                    'jpg': 'image/jpeg',
-                    'jpeg': 'image/jpeg'
-                }.get(file_ext, file.content_type if hasattr(file, 'content_type') else 'application/octet-stream')
+                # Use the centralized utility to get the document type
+                document_type = get_mime_type_from_file(file)
                 
-                # Create the document record
-                document = Document.objects.create(
+                # Calculate target document path
+                if target_folder:
+                    target_document_path = target_folder.document_path
+                    if not target_document_path.endswith('/'):
+                        target_document_path += '/'
+                else:
+                    target_document_path = '/'
+                
+                # Check for existing document in the target folder (case-insensitive)
+                existing_document = Document.objects.filter(
                     dataroom=dataroom,
-                    document_name=file.name,
-                    document_type=doc_type,
-                    size=file.size,
-                    owner=request.user,
-                    parent=target_folder
+                    document_name__iexact=file.name,
+                    parent=target_folder,
+                    is_folder=False
+                ).first()
+                
+                # Upload file to S3 first
+                success, s3_url = upload_dataroom_file_to_s3(
+                    file,
+                    business_profile.user_profile_type,
+                    str(business_profile.id),
+                    str(dataroom.id),
+                    target_document_path
                 )
                 
-                # Set the document path (will be done automatically in save method)
-                document.save()
+                if not success:
+                    logger.error(f"Failed to upload file {file.name} to S3: {s3_url}")
+                    continue
                 
-                # Upload the file to storage (implement as needed)
-                # For simplicity, we'll assume direct file storage
-                # In production, you'd want to use something like S3 storage
-                try:
-                    # Create the initial document version
-                    # Upload the file to S3 with proper folder structure
-                    business_profile = transaction.startup
+                # If an existing document is found in the target folder, create a new version
+                if existing_document:
+                    # Check if the document types match
+                    if document_type != existing_document.document_type:
+                        logger.warning(f'New version of {file.name} must be the same file type as the original document')
+                        continue
                     
-                    # Get document path based on parent hierarchy
-                    document_path = document.document_path
+                    # Check if user has permission to upload new versions
+                    is_owner = existing_document.owner == request.user
+                    has_direct_access = DocumentAccess.objects.filter(
+                        document=existing_document,
+                        access_granted_user=request.user,
+                        can_edit=True
+                    ).exists()
+                    has_role_permission = can_manage_transaction_documents(request.user, transaction.startup)
                     
-                    # Upload file to S3
-                    success, s3_url = upload_dataroom_file_to_s3(
-                        file,
-                        business_profile.user_profile_type,
-                        str(business_profile.id),
-                        str(dataroom.id),
-                        document_path
+                    if not (is_owner or has_direct_access or has_role_permission):
+                        logger.warning(f"User {request.user.id} doesn't have permission to update {file.name}")
+                        continue
+                    
+                    # Get the next version number
+                    latest_version = existing_document.versions.order_by('-version_number').first()
+                    next_version_number = (latest_version.version_number + 1) if latest_version else 1
+                    
+                    # Create new version
+                    version = DocumentVersion.objects.create(
+                        document=existing_document,
+                        uploaded_by=request.user,
+                        document_path=s3_url,
+                        change_description=request.POST.get('description', 'New version'),
+                        version_number=next_version_number,
+                        archived=False
                     )
                     
-                    if not success:
-                        raise Exception(f"Failed to upload file to S3: {s3_url}")
+                    # Update document with latest version and unarchive if it was archived
+                    existing_document.latest_version = version
+                    existing_document.size = file.size  # Update file size
+                    if existing_document.archived:
+                        existing_document.archived = False
+                    existing_document.updated_at = timezone.now()
+                    existing_document.save()
                     
-                    # Create the version with the S3 URL
+                    # Link to transaction - use the new version
+                    version_to_use = get_document_latest_version_number(
+                        existing_document, 
+                        request.POST.get('version_override')
+                    )
+                    
+                    # Check if document is already linked to this transaction
+                    transaction_doc = TransactionDocument.objects.filter(
+                        transaction=transaction,
+                        document=existing_document
+                    ).first()
+                    
+                    if transaction_doc:
+                        # Update existing transaction document to use the new version
+                        transaction_doc.version = version_to_use
+                        transaction_doc.is_latest = True
+                        transaction_doc.uploaded_by = request.user
+                        transaction_doc.save()
+                    else:
+                        # Create new transaction document link
+                        TransactionDocument.objects.create(
+                            transaction=transaction,
+                            document=existing_document,
+                            uploaded_by=request.user,
+                            version=version_to_use,
+                            is_latest=True
+                        )
+                    
+                    added_count += 1
+                else:
+                    # Calculate hierarchy values for the document
+                    parent_depth = target_folder.hierarchy_depth if target_folder else 0
+                    document_depth = parent_depth + 1
+                    
+                    # Build hierarchy path for the document
+                    parent_hierarchy_path = target_folder.hierarchy_path if target_folder else ''
+                    document_hierarchy_path = f"{parent_hierarchy_path}/{file.name}" if parent_hierarchy_path else file.name
+                    
+                    # Create new document record
+                    document = Document.objects.create(
+                        dataroom=dataroom,
+                        document_name=file.name,
+                        document_path=target_document_path,
+                        document_type=document_type,
+                        size=file.size,
+                        owner=request.user,
+                        parent=target_folder,
+                        is_folder=False,
+                        archived=False,
+                        hierarchy_depth=document_depth,
+                        hierarchy_path=document_hierarchy_path
+                    )
+                    
+                    # Create initial version
                     version = DocumentVersion.objects.create(
                         document=document,
                         uploaded_by=request.user,
-                        document_path=s3_url,  # Use the S3 URL returned from upload function
+                        document_path=s3_url,
+                        change_description='Initial upload',
                         version_number=1,
                         archived=False
                     )
                     
-                    # Update document with latest version
+                    # Set the latest version
                     document.latest_version = version
                     document.save()
                     
@@ -1364,15 +1453,8 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     )
                     
                     added_count += 1
-                except Exception as e:
-                    logger.error(f"Error processing document version for {file.name}: {str(e)}", exc_info=True)
-                    # If an error occurs with the version, delete the document to avoid orphaned records
-                    try:
-                        document.delete()
-                    except Exception:
-                        pass
             except Exception as e:
-                logger.error(f"Error processing file {file.name}: {str(e)}")
+                logger.error(f"Error processing file {file.name}: {str(e)}", exc_info=True)
 
         
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
