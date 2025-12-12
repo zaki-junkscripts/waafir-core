@@ -29,18 +29,18 @@
      <div class="col-12" id="usersTableContainer">
          {% include "user_management/partials/users_table.html" with users=users role_filter=role_filter search_query=search_query pending_invitations=pending_invitations show_pending_invites=show_pending_invites %}
     </div>
-    <div class="row mb-5">
+    <div class="row mb-5" id="userStatsContainer">
         <div class="col-3">
-            {% include "user_management/partials/user_stats_card.html" with title="Total Users Listed" value=total_users_count %}
+            {% include "user_management/partials/user_stats_card.html" with title="Total Users Listed" value=total_users_count id="stat-total-users" %}
         </div>  
         <div class="col-3">
-            {% include "user_management/partials/user_stats_card.html" with title="Total Owners Listed" value=owners_count %}
+            {% include "user_management/partials/user_stats_card.html" with title="Total Owners Listed" value=owners_count id="stat-owners" %}
         </div>
         <div class="col-3">
-            {% include "user_management/partials/user_stats_card.html" with title="Total Editors Listed" value=editors_count %}
+            {% include "user_management/partials/user_stats_card.html" with title="Total Editors Listed" value=editors_count id="stat-editors" %}
         </div>  
         <div class="col-3">
-            {% include "user_management/partials/user_stats_card.html" with title="Total Viewers Listed" value=viewers_count %}
+            {% include "user_management/partials/user_stats_card.html" with title="Total Viewers Listed" value=viewers_count id="stat-viewers" %}
         </div>          
     </div>
     
@@ -215,6 +215,27 @@ document.addEventListener('DOMContentLoaded', function() {
             const query = e.target.value.trim();
             debouncedSearch(query);
         });
+    }
+    
+    // Helper function to update stats cards
+    function updateStatsCards(paginationInfo) {
+        if (!paginationInfo) return;
+        
+        const totalUsersCount = parseInt(paginationInfo.dataset.totalUsersCount) || 0;
+        const ownersCount = parseInt(paginationInfo.dataset.ownersCount) || 0;
+        const editorsCount = parseInt(paginationInfo.dataset.editorsCount) || 0;
+        const viewersCount = parseInt(paginationInfo.dataset.viewersCount) || 0;
+        
+        // Update each stat card
+        const totalUsersStat = document.querySelector('#stat-total-users .stat-value');
+        const ownersStat = document.querySelector('#stat-owners .stat-value');
+        const editorsStat = document.querySelector('#stat-editors .stat-value');
+        const viewersStat = document.querySelector('#stat-viewers .stat-value');
+        
+        if (totalUsersStat) totalUsersStat.textContent = totalUsersCount;
+        if (ownersStat) ownersStat.textContent = ownersCount;
+        if (editorsStat) editorsStat.textContent = editorsCount;
+        if (viewersStat) viewersStat.textContent = viewersCount;
     }
     
     // Function to initialize event listeners for dynamic content
@@ -402,7 +423,7 @@ document.addEventListener('DOMContentLoaded', function() {
             container.innerHTML = html;
             // Reinitialize event listeners
             if (typeof initializeEventListeners === 'function') initializeEventListeners();
-            // Reinitialize pagination after content load
+            // Reinitialize pagination and update stats after content load
             setTimeout(() => {
                 // Get pagination info from the loaded content
                 const paginationInfo = document.querySelector('[data-pagination-info]');
@@ -412,6 +433,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     const usersPerPage = 10;
                     const totalPages = Math.ceil(totalUsers / usersPerPage);
                     updateUsersPagination(totalPages, currentPage);
+                    
+                    // Update stats cards
+                    updateStatsCards(paginationInfo);
                 }
             }, 100);
         })
@@ -511,7 +535,7 @@ document.addEventListener('DOMContentLoaded', function() {
             container.innerHTML = html;
             // Reinitialize event listeners
             if (typeof initializeEventListeners === 'function') initializeEventListeners();
-            // Reinitialize pagination after content load
+            // Reinitialize pagination and update stats after content load
             setTimeout(() => {
                 // Get pagination info from the loaded content
                 const paginationInfo = document.querySelector('[data-pagination-info]');
@@ -521,6 +545,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     const usersPerPage = 10;
                     const totalPages = Math.ceil(totalUsers / usersPerPage);
                     updateUsersPagination(totalPages, currentPage);
+                    
+                    // Update stats cards
+                    updateStatsCards(paginationInfo);
                 }
             }, 100);
         })
