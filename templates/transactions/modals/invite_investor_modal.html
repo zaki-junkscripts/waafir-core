@@ -61,7 +61,8 @@
                                        id="view_documents" 
                                        name="permissions" 
                                        value="view_documents"
-                                       checked>
+                                       checked
+                                       disabled>
                                 <label for="view_documents" class="custom-checkbox-label">
                                     <span class="custom-checkbox-custom"></span>
                                     View documents
@@ -73,7 +74,8 @@
                                        id="request_versions" 
                                        name="permissions" 
                                        value="request_versions"
-                                       checked>
+                                       checked
+                                       disabled>
                                 <label for="request_versions" class="custom-checkbox-label">
                                     <span class="custom-checkbox-custom"></span>
                                     Request new versions
@@ -146,6 +148,7 @@
     font-size: 14px;
     color: #333;
     user-select: none;
+    font-family: var(--font-family-primary);
 }
 
 .custom-checkbox-custom {
@@ -174,6 +177,17 @@
 
 .custom-checkbox:focus + .custom-checkbox-label .custom-checkbox-custom {
     box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.2);
+}
+
+.custom-checkbox:disabled + .custom-checkbox-label {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.custom-checkbox:disabled + .custom-checkbox-label .custom-checkbox-custom {
+    background-color: var(--primary-850);
+    border-color: var(--primary-850);
+    cursor: not-allowed;
 }
 
 .cancel-invite-button {
@@ -749,9 +763,10 @@ function submitInviteInvestor() {
     buttonLoading.style.display = 'flex';
     
     // Get selected permissions
-    const canView = document.getElementById('view_documents').checked;
+    // View documents and Request versions are always enabled and required
+    const canView = true; // Always true - cannot be disabled
     const canDownload = document.getElementById('download_documents').checked;
-    const canEdit = document.getElementById('request_versions').checked;
+    const canEdit = true; // Always true - cannot be disabled
     
     // Prepare user-specific invitations
     const user_invitations = Array.from(selectedUserInvitations.values()).map(invitation => ({
@@ -818,7 +833,7 @@ function clearInviteInvestorForm() {
         form.reset();
         // Clear transaction ID
         document.getElementById('invite_transaction_id').value = '';
-        // Set default permissions
+        // Set default permissions (view and request are always checked and disabled)
         document.getElementById('view_documents').checked = true;
         document.getElementById('request_versions').checked = true;
         document.getElementById('download_documents').checked = false;

@@ -109,10 +109,14 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         return super().dispatch(request, *args, **kwargs)
     
     def handle_ajax_request(self, request):
-        """Handle AJAX requests for pagination"""
+        """Handle AJAX requests for pagination and stats"""
         from django.http import JsonResponse
         from django.core.paginator import Paginator
         from django.db.models import Q
+        
+        # Check if this is a stats request
+        if request.GET.get('stats') == 'true':
+            return self.handle_stats_request(request)
         
         user = request.user
         
@@ -198,6 +202,38 @@ class TransactionDashboardView(LoginRequiredMixin, TemplateView):
         return JsonResponse({
             'transactions': transactions_data,
             'pagination': pagination_data
+        })
+
+    def handle_stats_request(self, request):
+        """Handle AJAX requests for transaction stats"""
+        from core.utils.analytics import get_transaction_analytics_summary, format_large_number
+        
+        user = request.user
+        summary_data = get_transaction_analytics_summary(user, request)
+        
+        # Calculate total transaction value (only for active transactions)
+        consolidated_totals = summary_data.get('consolidated_transaction_totals', {})
+        transaction_values_by_currency = summary_data.get('transaction_values_by_currency', {})
+        
+        total_transaction_value = "0"
+        if consolidated_totals:
+            if transaction_values_by_currency:
+                # Find the currency with the highest original transaction value
+                primary_currency = max(transaction_values_by_currency.items(), key=lambda x: x[1])[0]
+                primary_value = consolidated_totals.get(primary_currency, 0)
+            elif 'USD' in consolidated_totals:
+                primary_value = consolidated_totals['USD']
+                primary_currency = 'USD'
+            else:
+                primary_currency = list(consolidated_totals.keys())[0] if consolidated_totals else 'USD'
+                primary_value = consolidated_totals.get(primary_currency, 0)
+            
+            total_transaction_value = f"{format_large_number(primary_value)} {primary_currency}"
+        
+        return JsonResponse({
+            'active_transactions_count': summary_data.get('active_transactions_count', 0),
+            'upcoming_closings_count': summary_data.get('upcoming_closings_count', 0),
+            'total_transaction_value': total_transaction_value,
         })
 
     def get_context_data(self, **kwargs):
@@ -1686,9 +1722,10 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         investor_ids = request.data.get('investor_ids', [])
         user_invitations = request.data.get('user_invitations', [])  # List of {investor_id, user_id, user_email}
         emails = request.data.get('emails', [])  # List of email addresses for new user invitations
-        can_view = request.data.get('can_view', True)
+        # View documents and Request versions are always required and enabled
+        can_view = True  # Always True - cannot be disabled
         can_download = request.data.get('can_download', False)
-        can_edit = request.data.get('can_edit', False)
+        can_edit = True  # Always True - cannot be disabled
 
         if (not investor_ids or not isinstance(investor_ids, list) or len(investor_ids) == 0) and \
            (not user_invitations or not isinstance(user_invitations, list) or len(user_invitations) == 0) and \

@@ -241,9 +241,12 @@ def get_transaction_analytics_summary(user, request):
         # Current active transactions count
         active_count = transactions.filter(status='ACTIVE').count()
         
-        # Get all transactions grouped by currency
+        # Get only active transactions for value calculations
+        active_transactions = transactions.filter(status='ACTIVE')
+        
+        # Get active transactions grouped by currency
         transaction_values_by_currency = {}
-        currencies = list(transactions.values_list('currency', flat=True).distinct())
+        currencies = list(active_transactions.values_list('currency', flat=True).distinct())
         
         # Prioritized currencies for display order
         prioritized_currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'AED']
@@ -255,9 +258,9 @@ def get_transaction_analytics_summary(user, request):
         
         currencies.sort(key=get_currency_priority)
         
-        # Store original amounts by currency
+        # Store original amounts by currency (only for active transactions)
         for currency in currencies:
-            currency_total = transactions.filter(currency=currency).aggregate(
+            currency_total = active_transactions.filter(currency=currency).aggregate(
                 total=Sum('target_size')
             )['total'] or 0
             if currency_total > 0:

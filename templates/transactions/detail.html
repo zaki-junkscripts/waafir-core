@@ -129,14 +129,14 @@
     <!-- Transaction Tabs -->
     <div class="tabs-container">
         <div class="tabs-navigation">
-            <button class="tab-button active" data-tab="investor-management">
+            <button class="tab-button active" data-tab="transaction-documents">
+                Transaction Documents
+            </button>
+            <button class="tab-button" data-tab="investor-management">
                 Investor Management
             </button>
             <button class="tab-button" data-tab="investor-commitments">
                 Investor Commitments
-            </button>
-            <button class="tab-button" data-tab="transaction-documents">
-                Transaction Documents
             </button>
             <button class="tab-button" data-tab="transaction-version-requests">
                 Document Version Requests
@@ -144,19 +144,19 @@
         </div>
         
         <div class="tabs-content">
+            <!-- Transaction Documents Tab -->
+            <div class="tab-pane active" id="transaction-documents">
+                {% include 'transactions/transaction-detail-tabs/transaction-dataroom.html' %}
+            </div>
+
             <!-- Investor Management Tab -->
-            <div class="tab-pane active" id="investor-management">
+            <div class="tab-pane" id="investor-management">
                 {% include 'transactions/transaction-detail-tabs/investor-management.html' %}
             </div>
             
             <!-- Investor Commitments Tab -->
             <div class="tab-pane" id="investor-commitments">
                 {% include 'transactions/transaction-detail-tabs/investor-commitment-section.html' %}
-            </div>
-            
-            <!-- Transaction Documents Tab -->
-            <div class="tab-pane" id="transaction-documents">
-                {% include 'transactions/transaction-detail-tabs/transaction-dataroom.html' %}
             </div>
 
             <!-- Transaction Version Requests Tab -->
@@ -165,6 +165,39 @@
             </div>
         </div>
     </div>
+
+    <!-- Inline script to restore active tab immediately (prevents flickering) -->
+    <script>
+    (function() {
+        try {
+            // Get transaction ID from the page
+            const appContent = document.querySelector('.app-pages-content');
+            const transactionId = appContent?.getAttribute('data-transaction-id');
+            if (!transactionId) return;
+            
+            const tabStorageKey = `activeTab_transaction_${transactionId}`;
+            const savedTab = localStorage.getItem(tabStorageKey);
+            
+            // If we have a saved tab and it's not the default, switch to it immediately
+            if (savedTab && savedTab !== 'transaction-documents') {
+                // Remove active class from default tab
+                const defaultButton = document.querySelector('.tab-button[data-tab="transaction-documents"]');
+                const defaultPane = document.getElementById('transaction-documents');
+                if (defaultButton) defaultButton.classList.remove('active');
+                if (defaultPane) defaultPane.classList.remove('active');
+                
+                // Add active class to saved tab
+                const savedButton = document.querySelector(`.tab-button[data-tab="${savedTab}"]`);
+                const savedPane = document.getElementById(savedTab);
+                if (savedButton) savedButton.classList.add('active');
+                if (savedPane) savedPane.classList.add('active');
+            }
+        } catch (e) {
+            // Silently fail - the DOMContentLoaded handler will handle it
+            console.debug('Inline tab restoration failed, will retry on DOMContentLoaded:', e);
+        }
+    })();
+    </script>
 
     {% include "transactions/includes/transaction_content.html" %}
 </div>
@@ -2340,10 +2373,17 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Restore active tab from localStorage on page load
+    // Restore active tab from localStorage on page load (if not already set by inline script)
     const savedTab = localStorage.getItem(tabStorageKey);
     if (savedTab) {
-        switchToTab(savedTab);
+        // Check if the correct tab is already active (set by inline script)
+        const currentActiveButton = document.querySelector('.tab-button.active');
+        const currentActiveTab = currentActiveButton?.getAttribute('data-tab');
+        
+        // Only switch if the saved tab is different from the currently active tab
+        if (currentActiveTab !== savedTab) {
+            switchToTab(savedTab);
+        }
     }
 
     tabButtons.forEach(button => {
