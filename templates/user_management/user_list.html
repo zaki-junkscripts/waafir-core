@@ -368,6 +368,59 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initialize event listeners on page load
     initializeEventListeners();
     
+    // Listen for user deactivation event and refresh the list
+    document.addEventListener('userDeactivated', function(event) {
+        // Refresh the user list via AJAX
+        refreshUserList();
+    });
+    
+    // Function to refresh user list via AJAX
+    function refreshUserList() {
+        const currentUrl = new URL(window.location.href);
+        const params = new URLSearchParams();
+        
+        // Preserve existing filters
+        const roleFilter = currentUrl.searchParams.get('role');
+        const searchQuery = currentUrl.searchParams.get('q');
+        const currentPage = currentUrl.searchParams.get('page') || '1';
+        
+        if (roleFilter) params.set('role', roleFilter);
+        if (searchQuery) params.set('q', searchQuery);
+        params.set('page', currentPage);
+        params.set('ajax', '1');
+        
+        const container = document.getElementById('usersTableContainer');
+        
+        // Show loading state (optional - you can add a spinner here)
+        
+        // Fetch updated content
+        fetch(`/users/?${params.toString()}`, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(response => response.text())
+        .then(html => {
+            container.innerHTML = html;
+            // Reinitialize event listeners
+            if (typeof initializeEventListeners === 'function') initializeEventListeners();
+            // Reinitialize pagination after content load
+            setTimeout(() => {
+                // Get pagination info from the loaded content
+                const paginationInfo = document.querySelector('[data-pagination-info]');
+                if (paginationInfo) {
+                    const totalUsers = parseInt(paginationInfo.dataset.totalUsers) || 0;
+                    const currentPage = parseInt(paginationInfo.dataset.currentPage) || 1;
+                    const usersPerPage = 10;
+                    const totalPages = Math.ceil(totalUsers / usersPerPage);
+                    updateUsersPagination(totalPages, currentPage);
+                }
+            }, 100);
+        })
+        .catch(error => {
+            console.error('Error refreshing user list:', error);
+            showToast('Failed to refresh user list. Please reload the page.', 'error');
+        });
+    }
+    
     // Filter users function for filter buttons (full page reload on tab switch)
     window.filterUsers = function(role) {
         const params = new URLSearchParams();
@@ -608,8 +661,8 @@ document.addEventListener('DOMContentLoaded', function() {
             // Close modal
             closeCancelInvitationModal();
             
-            // Reload page to update invitation list
-            window.location.reload();
+            // Refresh the user list via AJAX instead of reloading page
+            refreshUserList();
         })
         .catch(error => {
             console.error('Error:', error);
