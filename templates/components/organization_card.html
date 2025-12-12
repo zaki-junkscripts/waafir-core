@@ -11,9 +11,14 @@
     .org-card-button:active {
         transform: translateY(0);
     }
+    
+    .org-card-active {
+        border: 2px solid var(--primary-600) !important;
+        background-color: var(--primary-25) !important;
+    }
 </style>
 
-<div class="h-100" style="border: 1px solid var(--text-light-975); border-radius: 12px; padding: 16px; width: 300px;" data-organization-name="{{ profile.company_name }}">
+<div class="h-100 {% if is_active %}org-card-active{% endif %}" style="border: 1px solid var(--text-light-975); border-radius: 12px; padding: 16px; width: 300px;" data-organization-name="{{ profile.company_name }}">
     <div class="d-flex flex-column">
         <div class="d-flex justify-content-between align-items-start"> 
             <div>
@@ -37,12 +42,24 @@
         </div>
         
         <div>
+            {% if is_active %}
+            <button class="btn btn-primary w-100 d-flex align-items-center justify-content-center w-100" style="background-color: var(--primary-600); border: none; cursor: default; opacity: 0.8;" disabled>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-l font-weight-regular" style="color: white;">Active</span>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="10" cy="10" r="9" stroke="white" stroke-width="2" fill="none"/>
+                        <path d="M6 10 L9 13 L14 7" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </button>
+            {% else %}
             <button onclick="switchToOrganization('{{ user_bp.id }}')" class="btn btn-primary w-100 d-flex align-items-center justify-content-center w-100 org-card-button" style="background-color: var(--primary-25); border: none; cursor: pointer;">
                 <div class="d-flex align-items-center gap-2">
                     <span class="text-l font-weight-regular" style="color: var(--primary-800);">Open</span>
                     <img src="{% static 'assets/images/new-icons/direction-right-rectangle.svg' %}" alt="Arrow Right" style="width: 20px; height: 20px;">
                 </div>
             </button>
+            {% endif %}
         </div>
     </div>
 </div>
