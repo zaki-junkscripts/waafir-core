@@ -11,6 +11,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.urls import reverse, resolve
 from django.utils import timezone
+from django.template.defaultfilters import filesizeformat
 from django import forms
 from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
@@ -1283,6 +1284,8 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         dataroom = transaction.startup.dataroom
         business_profile = transaction.startup
         added_count = 0
+        uploaded_files = []
+        failed_files = []
         
         # Import required utilities
         from core.utils.document_utils import get_mime_type_from_file
@@ -1293,10 +1296,53 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 try:
                     effective_max_size = dataroom.get_effective_max_file_size()
                     if file.size > effective_max_size:
+                        error_msg = f'File {file.name} exceeds the maximum allowed size of {filesizeformat(effective_max_size)}'
+                        failed_files.append({'name': file.name, 'error': error_msg})
                         logger.warning(f"File {file.name} exceeds maximum size")
                         continue
-                except (AttributeError, TypeError):
-                    pass
+                except (AttributeError, TypeError) as e:
+                    error_msg = f'Invalid file size for {file.name}'
+                    failed_files.append({'name': file.name, 'error': error_msg})
+                    continue
+                
+                # Check if the upload would exceed the dataroom effective storage limit
+                file_size = file.size
+                current_storage = dataroom.used_storage
+                storage_limit = dataroom.get_effective_storage_limit()
+                
+                # Check for existing document in the target folder
+                existing_document = None
+                if target_folder:
+                    existing_document = Document.objects.filter(
+                        dataroom=dataroom,
+                        document_name__iexact=file.name,
+                        parent=target_folder,
+                        is_folder=False
+                    ).first()
+                else:
+                    existing_document = Document.objects.filter(
+                        dataroom=dataroom,
+                        document_name__iexact=file.name,
+                        parent=None,
+                        is_folder=False
+                    ).first()
+                
+                # Calculate net new size
+                if existing_document and existing_document.size:
+                    net_new_size = file_size - existing_document.size
+                    if net_new_size < 0:
+                        net_new_size = 0
+                else:
+                    net_new_size = file_size
+                
+                if current_storage + net_new_size > storage_limit:
+                    logger.warning(f"[UPLOAD] Upload of {file.name} would exceed storage limit for dataroom {dataroom.id}")
+                    current_gb = current_storage / (1024 * 1024 * 1024)
+                    limit_gb = storage_limit / (1024 * 1024 * 1024)
+                    remaining_gb = (storage_limit - current_storage) / (1024 * 1024 * 1024)
+                    error_msg = f'Upload of {file.name} would exceed your dataroom storage limit of {limit_gb:.2f} GB. You currently have {current_gb:.2f} GB used with only {remaining_gb:.2f} GB remaining.'
+                    failed_files.append({'name': file.name, 'error': error_msg})
+                    continue
                 
                 # Use the centralized utility to get the document type
                 document_type = get_mime_type_from_file(file)
@@ -1309,14 +1355,6 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 else:
                     target_document_path = '/'
                 
-                # Check for existing document in the target folder (case-insensitive)
-                existing_document = Document.objects.filter(
-                    dataroom=dataroom,
-                    document_name__iexact=file.name,
-                    parent=target_folder,
-                    is_folder=False
-                ).first()
-                
                 # Upload file to S3 first
                 success, s3_url = upload_dataroom_file_to_s3(
                     file,
@@ -1328,12 +1366,15 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 
                 if not success:
                     logger.error(f"Failed to upload file {file.name} to S3: {s3_url}")
+                    failed_files.append({'name': file.name, 'error': f'Failed to upload file: {s3_url}'})
                     continue
                 
                 # If an existing document is found in the target folder, create a new version
                 if existing_document:
                     # Check if the document types match
                     if document_type != existing_document.document_type:
+                        error_msg = f'New version of {file.name} must be the same file type as the original document'
+                        failed_files.append({'name': file.name, 'error': error_msg})
                         logger.warning(f'New version of {file.name} must be the same file type as the original document')
                         continue
                     
@@ -1347,6 +1388,8 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     has_role_permission = can_manage_transaction_documents(request.user, transaction.startup)
                     
                     if not (is_owner or has_direct_access or has_role_permission):
+                        error_msg = f"You don't have permission to update {file.name}. Only Owners, Admins, and Editors can upload new versions."
+                        failed_files.append({'name': file.name, 'error': error_msg})
                         logger.warning(f"User {request.user.id} doesn't have permission to update {file.name}")
                         continue
                     
@@ -1401,6 +1444,11 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                         )
                     
                     added_count += 1
+                    uploaded_files.append({
+                        'id': str(existing_document.id),
+                        'name': existing_document.document_name,
+                        'message': f'New version of {file.name} uploaded and added to transaction successfully'
+                    })
                 else:
                     # Calculate hierarchy values for the document
                     parent_depth = target_folder.hierarchy_depth if target_folder else 0
@@ -1453,22 +1501,68 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                     )
                     
                     added_count += 1
+                    uploaded_files.append({
+                        'id': str(document.id),
+                        'name': document.document_name,
+                        'message': f'{file.name} uploaded and added to transaction successfully'
+                    })
+                    uploaded_files.append({
+                        'id': str(document.id),
+                        'name': document.document_name,
+                        'message': f'{file.name} uploaded and added to transaction successfully'
+                    })
             except Exception as e:
                 logger.error(f"Error processing file {file.name}: {str(e)}", exc_info=True)
+                failed_files.append({'name': file.name, 'error': f'Error processing file: {str(e)}'})
+                continue
 
+        # Prepare response data
+        response_data = {
+            'success': len(uploaded_files) > 0,
+            'uploaded_count': len(uploaded_files),
+            'failed_count': len(failed_files),
+            'uploaded_files': uploaded_files,
+            'failed_files': failed_files,
+            'added_count': added_count
+        }
+        
+        # Build detailed message with failed file names
+        if len(uploaded_files) > 0 and len(failed_files) == 0:
+            # All files uploaded successfully
+            response_data['message'] = f'All {len(uploaded_files)} file{"s" if len(uploaded_files) > 1 else ""} uploaded and added to transaction successfully'
+        elif len(uploaded_files) > 0 and len(failed_files) > 0:
+            # Some files uploaded, some failed
+            failed_names = [file['name'].strip() for file in failed_files]
+            failed_names_html = '<br>'.join(failed_names[:5])
+            if len(failed_files) > 5:
+                failed_names_html += f'<br>... and {len(failed_files) - 5} more files'
+            response_data['message'] = (
+                f'{len(uploaded_files)} file{"s" if len(uploaded_files) > 1 else ""} uploaded and added to transaction successfully.<br><br>'
+                f'Failed files:<br>{failed_names_html}'
+            )
+        else:
+            # All files failed
+            failed_names = [file['name'].strip() for file in failed_files]
+            failed_names_html = '<br>'.join(failed_names[:10])
+            if len(failed_files) > 10:
+                failed_names_html += f'<br>... and {len(failed_files) - 10} more files'
+            response_data['message'] = (
+                f'All {len(failed_files)} {"file" if len(failed_files) == 1 else "files"} failed to upload:<br>{failed_names_html}'
+            )
         
         if hasattr(request, 'accepted_renderer') and isinstance(request.accepted_renderer, TemplateHTMLRenderer):
             if added_count > 0:
-                messages.success(request, f'{added_count} file(s) uploaded and added to transaction successfully.')
+                messages.success(request, response_data['message'])
             else:
-                messages.error(request, 'Failed to upload files. Please try again.')
+                messages.error(request, response_data['message'])
             
             return redirect('transaction-detail', pk=transaction.pk)
         
-        return Response({
-            'message': f'{added_count} file(s) uploaded and added to transaction',
-            'added_count': added_count
-        })
+        # For AJAX requests, return detailed response
+        if len(uploaded_files) == 0 and len(failed_files) > 0:
+            return Response(response_data, status=status.HTTP_400_BAD_REQUEST)
+        
+        return Response(response_data)
 
     @action(detail=True, methods=['post'], url_path='remove-document/(?P<doc_id>[^/.]+)')
     def remove_document(self, request, pk=None, doc_id=None):
