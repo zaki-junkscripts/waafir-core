@@ -1037,8 +1037,9 @@ def delete_item(request, document_id):
                 version.archived = True
                 version.save()
         
-        # Remove document from favorites when archived
-        Favorite.objects.filter(document=document_item).delete()
+        # Remove document from favorites when archived (scoped to business profile)
+        business_profile = document_item.dataroom.business_profile
+        Favorite.objects.filter(document=document_item, business_profile=business_profile).delete()
         
         return JsonResponse({
             'success': True,
@@ -1652,7 +1653,11 @@ def get_document_details(request, document_id):
             'watermarked_url': watermarked_url,  # Temporary URL for viewing
             'owner': f"{document.owner.first_name} {document.owner.last_name}",
             'owner_id': str(document.owner.id),  # Ensure owner_id is a string
-            'is_favorite': Favorite.objects.filter(user=request.user, document=document).exists(),
+            'is_favorite': Favorite.objects.filter(
+                user=request.user, 
+                document=document,
+                business_profile=document.dataroom.business_profile
+            ).exists(),
             'is_archived': document.archived,  # Add archived status
             'excel_url': excel_url,
             'can_edit': document.owner == request.user or DocumentAccess.objects.filter(

@@ -11,6 +11,7 @@ import logging
 from core.models import Document, DocumentAccess, Favorite
 from core.utils.validators import validate_and_sanitize_search_query
 from core.utils.s3_utils import generate_presigned_url
+from core.utils.profile_utils import get_active_business_profile
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,8 @@ def search_documents(request):
         is_favorite=Exists(
             Favorite.objects.filter(
                 user=request.user,
-                document=OuterRef('pk')
+                document=OuterRef('pk'),
+                business_profile=business_profile
             )
         ),
         can_edit=Q(
@@ -190,7 +192,8 @@ def search_archived_documents(request):
         is_favorite=Exists(
             Favorite.objects.filter(
                 user=request.user,
-                document=OuterRef('pk')
+                document=OuterRef('pk'),
+                business_profile=business_profile
             )
         ),
         can_edit=Q(

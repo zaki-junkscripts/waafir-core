@@ -208,6 +208,17 @@
                                                             title="Translate document">
                                                         <i class="bi bi-translate" style="font-size: 16px;"></i>
                                                     </button>
+                                                    {% if not doc.document.is_folder %}
+                                                    <button type="button"
+                                                            onclick="toggleFavorite('{{ doc.document.id }}')"
+                                                            class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="{% if doc.document.is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}">
+                                                        <img src="{% if doc.document.is_favorite %}{% static 'assets/images/new-icons/star-filled.svg' %}{% else %}{% static 'assets/images/new-icons/star-black.svg' %}{% endif %}" alt="{% if doc.document.is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}" style="width: 18px; height: 18px;">
+                                                    </button>
+                                                    {% endif %}
                                                     <a href="{% url 'transaction-document-preview' transaction.id doc.document.id %}" 
                                                        target="_blank"
                                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center"

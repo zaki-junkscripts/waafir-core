@@ -828,21 +828,25 @@ def favorites_view(request):
         next_url = request.user.current_onboarding_url
         return redirect(next_url)
     
-    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    # Get active business profile
+    user_business_profile = get_active_business_profile(request)
     if not user_business_profile:
         return redirect('onboarding_step_one')
     
-    dataroom = ensure_dataroom_exists(user_business_profile.business_profile)
+    business_profile = user_business_profile.business_profile
+    dataroom = ensure_dataroom_exists(business_profile)
     
-    # Get favorite documents
+    # Get favorite documents filtered by business profile
     favorites = Document.objects.filter(
         favorited_by__user=request.user,
+        favorited_by__business_profile=business_profile,
         archived=False  # Only include non-archived documents
     ).select_related('latest_version', 'owner').annotate(
         is_favorite=Exists(
             Favorite.objects.filter(
                 user=request.user,
-                document=OuterRef('pk')
+                document=OuterRef('pk'),
+                business_profile=business_profile
             )
         )
     )
