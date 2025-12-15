@@ -62,7 +62,7 @@ function downloadDocument(documentId) {
     style.id = 'modern-toast-styles';
     style.textContent = `
     .modern-toaster{position:fixed;top:30px;right:16px;z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
-    .modern-toast{min-width:280px;max-width:420px;display:flex;align-items:center;gap:10px;border-radius:12px;padding:10px 12px;color:#0b1a13;box-shadow:0 8px 24px rgba(16,24,40,.1),0 2px 8px rgba(16,24,40,.06);pointer-events:auto;transform:translateX(16px);opacity:0;transition:transform .2s ease,opacity .2s ease}
+    .modern-toast{min-width:280px;max-width:420px;display:flex;align-items:flex-start;gap:10px;border-radius:12px;padding:10px 12px;color:#0b1a13;box-shadow:0 8px 24px rgba(16,24,40,.1),0 2px 8px rgba(16,24,40,.06);pointer-events:auto;transform:translateX(16px);opacity:0;transition:transform .2s ease,opacity .2s ease}
     .modern-toast.show{transform:translateX(0);opacity:1}
     .modern-toast.success{background: var(--success-600);}
     .modern-toast.error{background: var(--error-600)}
@@ -72,7 +72,7 @@ function downloadDocument(documentId) {
     .modern-toast.success .icon{color: var(--success-600)}
     .modern-toast.error .icon{color: var(--error-600, #991b1b)}
     .modern-toast.warning .icon{color: var(--text-light-25)}
-    .modern-toast .msg{flex:1;font-family:var(--font-family-primary, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial);font-size:12px;font-weight:500}
+    .modern-toast .msg{flex:1;font-family:var(--font-family-primary, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial);font-size:12px;font-weight:500;white-space:normal;word-wrap:break-word;line-height:1.4}
     .modern-toast .close{border:0;background:transparent;color:var(--text-light-25);opacity:.6;cursor:pointer;padding:4px;border-radius:8px}
     .modern-toast .close:hover{opacity:1;background:rgba(0,0,0,.05)}
     `;
