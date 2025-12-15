@@ -423,7 +423,14 @@
             <p class="text-muted mb-0 mt-2">No audit logs found for the selected filters</p>
         </div>
         <!-- Pagination -->
-        <div data-pagination-info data-total-users="{{ users.paginator.count|default:0 }}" data-current-page="{{ users.number|default:1 }}" style="display: none;"></div>
+        <div data-pagination-info 
+             data-total-users="{{ users.paginator.count|default:0 }}" 
+             data-current-page="{{ users.number|default:1 }}"
+             data-total-users-count="{{ total_users_count|default:0 }}"
+             data-owners-count="{{ owners_count|default:0 }}"
+             data-editors-count="{{ editors_count|default:0 }}"
+             data-viewers-count="{{ viewers_count|default:0 }}"
+             style="display: none;"></div>
         <nav aria-label="Users pagination">
             <ul class="pagination justify-content-end mt-3" id="usersPagination"></ul>
         </nav>
