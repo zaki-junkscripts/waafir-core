@@ -60,9 +60,14 @@
                 <img src="{% static 'assets/images/new-icons/check-circle.svg' %}" alt="check-circle" class="btn-icon"> Mark as Completed
             </button>
             {% elif transaction.status == 'COMPLETED' %}
-            <div class="completed-alert">
+            <div class="status-alert completed-alert">
                 <i class="bi bi-check-circle-fill"></i>
                 <strong>Transaction Completed</strong>
+            </div>
+            {% elif transaction.status == 'ARCHIVED' %}
+            <div class="status-alert archived-alert">
+                <i class="bi bi-info-circle-fill"></i>
+                <strong>Transaction Archived</strong>
             </div>
             {% endif %}
         </div>
@@ -2114,16 +2119,27 @@ document.addEventListener('DOMContentLoaded', function() {
     width: 0%;
 }
 
-.completed-alert {
-    background-color: #d4edda;
-    border: 1px solid #c3e6cb;
+.status-alert {
+    border: 1px solid var(--text-light-975);
     border-radius: 8px;
     padding: 8px 12px;
     margin: 0;
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #155724;
+    color: var(--success-500);
+}
+
+.completed-alert {
+    border: 1px solid var(--success-100);
+    color: var(--success-850);
+    background-color: var(--success-25);
+}
+
+.archived-alert {
+    border: 1px solid var(--error-100);
+    color: var(--error-500);
+    background-color: var(--error-25);
 }
 
 .other-action-buttons {
