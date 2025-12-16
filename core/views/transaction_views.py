@@ -1706,6 +1706,9 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         Search for investors to invite to the transaction.
         Supports search by name, company name, and email.
         If an email matches multiple business profiles, returns all with their roles.
+        
+        Returns results even if the business profile already has access to the transaction.
+        Results include a 'has_access' flag to indicate if the profile is already part of the transaction.
         """
         from ..models import UserBusinessProfile, CustomUser
         
@@ -1761,20 +1764,32 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
             search_query = name_query
         
         # Get all matching business profiles (both investor and startup types)
+        # Prefetch transaction_access to check if profile already has access
         investors = BusinessProfile.objects.select_related('owner').prefetch_related(
-            'user_profiles__user'
+            'user_profiles__user',
+            'transaction_access'
         ).filter(
             search_query
-        ).exclude(
-            # Exclude business profiles that already have access to this transaction
-            transaction_access__transaction=transaction
         ).distinct()
+        
+        # Build a set of business profile IDs that already have access to this transaction
+        # This is more efficient than checking in the loop
+        # Convert to strings for consistent comparison
+        existing_access_profile_ids = set(
+            str(profile_id) for profile_id in TransactionAccess.objects.filter(
+                transaction=transaction,
+                investor__isnull=False
+            ).values_list('investor_id', flat=True)
+        )
         
         # Build results with role information
         results = []
         seen_combinations = set()  # Track (business_profile_id, email) to avoid duplicates
         
         for investor in investors[:10]:  # Limit to 10 results to allow for multiple profiles per email
+            # Check if this business profile already has access to the transaction
+            has_access = str(investor.id) in existing_access_profile_ids
+            
             # Get owner information
             owner_email = investor.owner.email
             owner_name = investor.owner.get_full_name()
@@ -1804,7 +1819,8 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                         'profile_type': investor.user_profile_type,
                         'user_id': str(investor.owner.id),  # Include owner user ID
                         'is_owner': True,  # Flag to indicate this is the owner
-                        'is_startup_user': is_startup_profile  # Block only if THIS profile is Startup type
+                        'is_startup_user': is_startup_profile,  # Block only if THIS profile is Startup type
+                        'has_access': has_access  # Flag to indicate if this profile already has access to the transaction
                     })
             
             # Check for users associated through UserBusinessProfile
@@ -1847,7 +1863,8 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                             'profile_type': investor.user_profile_type,
                             'user_id': str(user.id),  # Include user ID for non-owner invitations
                             'is_owner': False,  # Flag to indicate this is not the owner
-                            'is_startup_user': is_startup_profile  # Block only if THIS profile is Startup type
+                            'is_startup_user': is_startup_profile,  # Block only if THIS profile is Startup type
+                            'has_access': has_access  # Flag to indicate if this profile already has access to the transaction
                         })
         
         # Sort results: prioritize exact email matches, then by relevance

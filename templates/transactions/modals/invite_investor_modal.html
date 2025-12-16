@@ -248,6 +248,17 @@
     background-color: #ffeaea;
 }
 
+.search-result-item.has-access {
+    background-color: #f0f8ff;
+    border-left: 3px solid #2196F3;
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+.search-result-item.has-access:hover {
+    background-color: #e3f2fd;
+}
+
 .search-result-name {
     font-weight: 500;
     color: #333;
@@ -459,9 +470,20 @@ function displaySearchResults(results) {
         // Handle existing investors
         if (result.is_existing && result.id) {
             const isStartupUser = result.is_startup_user || false;
+            const hasAccess = result.has_access || false;
             const startupUserClass = isStartupUser ? 'startup-user-blocked' : '';
+            const hasAccessClass = hasAccess ? 'has-access' : '';
+            const combinedClass = `${startupUserClass} ${hasAccessClass}`.trim();
+            
+            let statusMessage = '';
+            if (isStartupUser) {
+                statusMessage = '<br><span style="color: #dc3545; font-weight: 500;">⚠ Startup user - cannot be invited</span>';
+            } else if (hasAccess) {
+                statusMessage = '<br><span style="color: #2196F3; font-weight: 500;">✓ Already part of this transaction</span>';
+            }
+            
             return `
-                <div class="search-result-item ${startupUserClass}" 
+                <div class="search-result-item ${combinedClass}" 
                      data-id="${result.id}" 
                      data-name="${result.owner_name}" 
                      data-company="${result.company_name}" 
@@ -470,12 +492,13 @@ function displaySearchResults(results) {
                      data-is-owner="${result.is_owner !== undefined ? result.is_owner : true}"
                      data-role="${result.role || ''}"
                      data-is-startup-user="${isStartupUser}"
+                     data-has-access="${hasAccess}"
                      data-type="investor">
                     <div class="search-result-name">${result.owner_name || result.email}</div>
                     <div class="search-result-details">
                         ${result.company_name || 'No company'}<br>
                         ${result.email}${result.role ? ' • ' + result.role : ''}${result.profile_type ? ' • ' + result.profile_type : ''}
-                        ${isStartupUser ? '<br><span style="color: #dc3545; font-weight: 500;">⚠ Startup user - cannot be invited</span>' : ''}
+                        ${statusMessage}
                     </div>
                 </div>
             `;
@@ -501,6 +524,14 @@ function displaySearchResults(results) {
     // Add click handlers to results
     resultsContainer.querySelectorAll('.search-result-item').forEach(item => {
         item.addEventListener('click', function() {
+            // Prevent selection if item has access or is a startup user
+            const hasAccess = this.dataset.hasAccess === 'true';
+            const isStartupUser = this.dataset.isStartupUser === 'true';
+            
+            if (hasAccess || isStartupUser) {
+                return; // Don't allow selection
+            }
+            
             const type = this.dataset.type;
             if (type === 'investor') {
                 selectInvestor(this);
@@ -527,6 +558,13 @@ function selectInvestor(resultElement) {
     const isOwner = resultElement.dataset.isOwner === 'true';
     const role = resultElement.dataset.role || 'Owner';
     const isStartupUser = resultElement.dataset.isStartupUser === 'true';
+    const hasAccess = resultElement.dataset.hasAccess === 'true';
+    
+    // Check if this investor profile already has access to the transaction
+    if (hasAccess) {
+        showNotification('This investor profile is already part of this transaction. No need to send another invitation.', 'info');
+        return;
+    }
     
     // Check if user is associated with a Startup profile - block invitation
     if (isStartupUser) {
