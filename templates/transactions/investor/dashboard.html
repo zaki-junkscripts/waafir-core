@@ -186,6 +186,30 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeTransactionSearch();
     initializeTransactionFilters();
     
+    // Set active filter and search query from URL parameters if present
+    const urlParams = new URLSearchParams(window.location.search);
+    const statusFromUrl = urlParams.get('status');
+    const searchFromUrl = urlParams.get('search');
+    
+    // Update active filter button based on URL parameter
+    if (statusFromUrl) {
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        filterButtons.forEach(btn => {
+            btn.classList.remove('active');
+            if (btn.dataset.type === statusFromUrl) {
+                btn.classList.add('active');
+            }
+        });
+    }
+    
+    // Restore search query from URL if present
+    if (searchFromUrl) {
+        const searchInput = document.getElementById('transactionSearchInput');
+        if (searchInput) {
+            searchInput.value = searchFromUrl;
+        }
+    }
+    
     // Check if we have transactions on initial load
     const tableBody = document.getElementById('transactionsTableBody');
     const emptyState = document.getElementById('emptyState');
@@ -241,13 +265,9 @@ function initializeTransactionFilters() {
     const filterButtons = document.querySelectorAll('.filter-btn');
     filterButtons.forEach(button => {
         button.addEventListener('click', function() {
-            // Remove active class from all buttons
-            filterButtons.forEach(btn => btn.classList.remove('active'));
-            // Add active class to clicked button
-            this.classList.add('active');
-            
-            // Load transactions with new filter
-            loadTransactions();
+            const filterType = this.dataset.type;
+            // Use filterTransactions to handle URL update and filter application
+            filterTransactions(filterType);
         });
     });
 }
@@ -262,8 +282,18 @@ function filterTransactions(status) {
         }
     });
     
+    // Update URL to reflect selected filter (without page reload)
+    const url = new URL(window.location);
+    if (status === 'all') {
+        url.searchParams.delete('status');
+    } else {
+        url.searchParams.set('status', status);
+    }
+    url.searchParams.delete('page'); // Reset to page 1 when changing filter
+    window.history.pushState({}, '', url);
+    
     // Load transactions
-    loadTransactions();
+    loadTransactions(1);
 }
 
 function loadTransactions(page = 1) {
