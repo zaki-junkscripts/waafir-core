@@ -808,6 +808,28 @@ $(function () {
         return xhr;
       },
       success: function (data) {
+        // Helper function to format failed files with their error messages
+        function formatFailedFiles(failedFiles) {
+          if (!failedFiles || failedFiles.length === 0) {
+            return '';
+          }
+          
+          const displayFiles = failedFiles.slice(0, 5);
+          const remainingCount = failedFiles.length - displayFiles.length;
+          
+          let formattedErrors = displayFiles.map(file => {
+            const fileName = file.name || 'Unknown file';
+            const errorMsg = file.error || 'Unknown error';
+            return `${fileName}: ${errorMsg}`;
+          }).join('<br>');
+          
+          if (remainingCount > 0) {
+            formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
+          }
+          
+          return formattedErrors;
+        }
+        
         if (data.error) {
           $(`#${progressId}`).addClass("text-danger");
           showNotification(data.error);
@@ -832,6 +854,14 @@ $(function () {
             });
           }
           
+          // Show failed files with detailed error messages if any
+          if (data.failed_files && data.failed_files.length > 0) {
+            const failedDetails = formatFailedFiles(data.failed_files);
+            const failedCount = data.failed_files.length;
+            let errorMessage = `${failedCount} file${failedCount > 1 ? 's' : ''} failed to upload:<br>${failedDetails}`;
+            showNotification(errorMessage, "error");
+          }
+          
           // Update storage information in header
           updateStorageConfig();
           
@@ -847,7 +877,41 @@ $(function () {
       },
       error: function (xhr) {
         $(`#${progressId}`).addClass("text-danger");
-        showNotification(xhr.responseJSON?.error || "Failed to upload file");
+        
+        // Helper function to format failed files with their error messages
+        function formatFailedFiles(failedFiles) {
+          if (!failedFiles || failedFiles.length === 0) {
+            return '';
+          }
+          
+          const displayFiles = failedFiles.slice(0, 5);
+          const remainingCount = failedFiles.length - displayFiles.length;
+          
+          let formattedErrors = displayFiles.map(file => {
+            const fileName = file.name || 'Unknown file';
+            const errorMsg = file.error || 'Unknown error';
+            return `${fileName}: ${errorMsg}`;
+          }).join('<br>');
+          
+          if (remainingCount > 0) {
+            formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
+          }
+          
+          return formattedErrors;
+        }
+        
+        let errorMessage = xhr.responseJSON?.error || "Failed to upload file";
+        
+        // Check if response contains failed_files with detailed errors
+        if (xhr.responseJSON?.failed_files && xhr.responseJSON.failed_files.length > 0) {
+          const failedDetails = formatFailedFiles(xhr.responseJSON.failed_files);
+          const failedCount = xhr.responseJSON.failed_files.length;
+          errorMessage = `Upload failed. ${failedCount} file${failedCount > 1 ? 's' : ''} had errors:<br>${failedDetails}`;
+        } else if (xhr.responseJSON?.message) {
+          errorMessage = xhr.responseJSON.message;
+        }
+        
+        showNotification(errorMessage, "error");
       },
       complete: function () {
         activeUploads--;
