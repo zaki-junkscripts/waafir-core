@@ -49,6 +49,28 @@ function getFileIcon(file) {
     return iconMap[extension] || 'bi-file-earmark-fill';
 }
 
+// Helper function to format failed files with their error messages
+function formatFailedFiles(failedFiles) {
+    if (!failedFiles || failedFiles.length === 0) {
+        return '';
+    }
+    
+    const displayFiles = failedFiles.slice(0, 5);
+    const remainingCount = failedFiles.length - displayFiles.length;
+    
+    let formattedErrors = displayFiles.map(file => {
+        const fileName = file.name || 'Unknown file';
+        const errorMsg = file.error || 'Unknown error';
+        return `${fileName}: ${errorMsg}`;
+    }).join('<br>');
+    
+    if (remainingCount > 0) {
+        formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
+    }
+    
+    return formattedErrors;
+}
+
 // Sync MAX_FILE_SIZE from UPLOAD_CONFIG (set by main.js)
 function syncMaxFileSize() {
     // Check if UPLOAD_CONFIG is available (set by main.js)
@@ -263,28 +285,6 @@ function uploadMultipleFolders(folderNames, allFiles) {
     
     // Function to handle completion of all folders
     function handleAllFoldersComplete() {
-        // Helper function to format failed files with their error messages
-        function formatFailedFiles(failedFiles) {
-            if (!failedFiles || failedFiles.length === 0) {
-                return '';
-            }
-            
-            const displayFiles = failedFiles.slice(0, 5);
-            const remainingCount = failedFiles.length - displayFiles.length;
-            
-            let formattedErrors = displayFiles.map(file => {
-                const fileName = file.name || 'Unknown file';
-                const errorMsg = file.error || 'Unknown error';
-                return `${fileName}: ${errorMsg}`;
-            }).join('<br>');
-            
-            if (remainingCount > 0) {
-                formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
-            }
-            
-            return formattedErrors;
-        }
-        
         if (allUploadedCount > 0) {
             let message = `${allUploadedCount} file${allUploadedCount > 1 ? 's' : ''} uploaded from ${totalFolders} folder${totalFolders > 1 ? 's' : ''}`;
             if (allFailedCount > 0) {
@@ -780,28 +780,6 @@ function uploadFilesToFolder(files, folderId, folderName) {
             return xhr;
         },
         success: function(response) {
-            // Helper function to format failed files with their error messages
-            function formatFailedFiles(failedFiles) {
-                if (!failedFiles || failedFiles.length === 0) {
-                    return '';
-                }
-                
-                const displayFiles = failedFiles.slice(0, 5);
-                const remainingCount = failedFiles.length - displayFiles.length;
-                
-                let formattedErrors = displayFiles.map(file => {
-                    const fileName = file.name || 'Unknown file';
-                    const errorMsg = file.error || 'Unknown error';
-                    return `${fileName}: ${errorMsg}`;
-                }).join('<br>');
-                
-                if (remainingCount > 0) {
-                    formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
-                }
-                
-                return formattedErrors;
-            }
-            
             const uploadedCount = response.uploaded_count || 0;
             const failedCount = response.failed_count || 0;
               
@@ -875,28 +853,6 @@ function uploadFilesToFolder(files, folderId, folderName) {
             }
         },
         error: function(xhr, status, errorThrown) {
-            // Helper function to format failed files with their error messages
-            function formatFailedFiles(failedFiles) {
-                if (!failedFiles || failedFiles.length === 0) {
-                    return '';
-                }
-                
-                const displayFiles = failedFiles.slice(0, 5);
-                const remainingCount = failedFiles.length - displayFiles.length;
-                
-                let formattedErrors = displayFiles.map(file => {
-                    const fileName = file.name || 'Unknown file';
-                    const errorMsg = file.error || 'Unknown error';
-                    return `${fileName}: ${errorMsg}`;
-                }).join('<br>');
-                
-                if (remainingCount > 0) {
-                    formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
-                }
-                
-                return formattedErrors;
-            }
-            
             let errorMessage = 'Upload failed';
             
             try {
@@ -1022,30 +978,6 @@ function uploadFilesDirectly(files) {
             return xhr;
         },
         success: function(response) {
-            
-            // Helper function to format failed files with their error messages
-            function formatFailedFiles(failedFiles) {
-                if (!failedFiles || failedFiles.length === 0) {
-                    return '';
-                }
-                
-                // Limit display to first 5 files to avoid overwhelming the notification
-                const displayFiles = failedFiles.slice(0, 5);
-                const remainingCount = failedFiles.length - displayFiles.length;
-                
-                let formattedErrors = displayFiles.map(file => {
-                    const fileName = file.name || 'Unknown file';
-                    const errorMsg = file.error || 'Unknown error';
-                    return `${fileName}: ${errorMsg}`;
-                }).join('<br>');
-                
-                if (remainingCount > 0) {
-                    formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
-                }
-                
-                return formattedErrors;
-            }
-            
             // Handle the new response format with uploaded_files and failed_files
             if (response.success && response.uploaded_count > 0) {
                 // If there were failed files, show detailed error information
@@ -1112,28 +1044,6 @@ function uploadFilesDirectly(files) {
         },
         error: function(xhr, status, error) {
             let errorMessage = 'Upload failed';
-            
-            // Helper function to format failed files with their error messages
-            function formatFailedFiles(failedFiles) {
-                if (!failedFiles || failedFiles.length === 0) {
-                    return '';
-                }
-                
-                const displayFiles = failedFiles.slice(0, 5);
-                const remainingCount = failedFiles.length - displayFiles.length;
-                
-                let formattedErrors = displayFiles.map(file => {
-                    const fileName = file.name || 'Unknown file';
-                    const errorMsg = file.error || 'Unknown error';
-                    return `${fileName}: ${errorMsg}`;
-                }).join('<br>');
-                
-                if (remainingCount > 0) {
-                    formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
-                }
-                
-                return formattedErrors;
-            }
             
             try {
                 const errorResponse = JSON.parse(xhr.responseText);
