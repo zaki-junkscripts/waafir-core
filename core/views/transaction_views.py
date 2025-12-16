@@ -53,6 +53,8 @@ from core.models import (
 
 logger = logging.getLogger(__name__)
 
+# Constants
+BYTES_PER_GB = 1024 * 1024 * 1024  # 1 GB in bytes
 
 # Helper function to get the latest version number for a document
 def get_document_latest_version_number(document, override_version=None):
@@ -1337,9 +1339,9 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 
                 if current_storage + net_new_size > storage_limit:
                     logger.warning(f"[UPLOAD] Upload of {file.name} would exceed storage limit for dataroom {dataroom.id}")
-                    current_gb = current_storage / (1024 * 1024 * 1024)
-                    limit_gb = storage_limit / (1024 * 1024 * 1024)
-                    remaining_gb = (storage_limit - current_storage) / (1024 * 1024 * 1024)
+                    current_gb = current_storage / BYTES_PER_GB
+                    limit_gb = storage_limit / BYTES_PER_GB
+                    remaining_gb = (storage_limit - current_storage) / BYTES_PER_GB
                     error_msg = f'Upload of {file.name} would exceed your dataroom storage limit of {limit_gb:.2f} GB. You currently have {current_gb:.2f} GB used with only {remaining_gb:.2f} GB remaining.'
                     failed_files.append({'name': file.name, 'error': error_msg})
                     continue
