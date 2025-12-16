@@ -1751,6 +1751,18 @@ document.addEventListener('DOMContentLoaded', function() {
             const isInherited = permissionData.is_inherited !== false; // Default to true if undefined
             const isCompleted = transactionStatus === 'COMPLETED';
             
+            // Get inheritance information
+            const inheritedFromType = permissionData.inherited_from_type || 'transaction';
+            const inheritedFromName = permissionData.inherited_from_name || 'Transaction';
+            
+            // Determine the display text for inherited permissions
+            let inheritText = 'Inherit from Transaction';
+            if (isInherited && inheritedFromType === 'folder' && inheritedFromName) {
+                inheritText = `Inherit from "${inheritedFromName}"`;
+            } else if (isInherited) {
+                inheritText = 'Inherit from Transaction';
+            }
+            
             // Clean and prepare data for attributes
             const cleanName = (perm.owner_name || '').toLowerCase().replace(/['"]/g, '');
             const cleanEmail = (perm.email || '').toLowerCase().replace(/['"]/g, '');
@@ -1810,7 +1822,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                             <button class="form-control text-start d-flex align-items-center justify-content-between select-input-border-padding input-border permission-mode-btn"
                                                     type="button" data-bs-toggle="dropdown" aria-expanded="false" data-investor-access-id="${accessId}">
                                                 <span class="selected-text text-s font-weight-regular">
-                                                    <span class="selected-dynamic-text">${isInherited ? 'Inherit from Transaction' : 'Custom Permissions'}</span>
+                                                    <span class="selected-dynamic-text">${isInherited ? inheritText : 'Custom Permissions'}</span>
                                                 </span>
                                                 <i class="bx bx-chevron-down"></i>
                                             </button>
@@ -1818,7 +1830,7 @@ document.addEventListener('DOMContentLoaded', function() {
                                                 <li>
                                                     <a href="#" class="text-l font-weight-regular dropdown-item d-flex align-items-center justify-content-between rounded-3 py-2 ${isInherited ? 'active' : ''}"
                                                        data-value="inherit" style="--active-bg: var(--primary-100);">
-                                                        <span>Inherit from Transaction</span>
+                                                        <span>${inheritText}</span>
                                                         <i class="bx bx-check text-primary-850 ${!isInherited ? 'd-none' : ''}"></i>
                                                     </a>
                                                 </li>

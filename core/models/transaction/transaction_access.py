@@ -104,6 +104,7 @@ class TransactionAccess(BaseModel):
         
         # Check overrides from document up to root (closest takes precedence)
         documents_to_check = [document.id] + ancestor_ids
+        found_override = False
         for doc_id in documents_to_check:
             doc_key = str(doc_id)
             if doc_key in override_map:
@@ -125,9 +126,19 @@ class TransactionAccess(BaseModel):
                         result['inherited_from_type'] = 'folder'
                         result['inherited_from_name'] = perm.document.document_name
                         logger.debug(f"    Setting is_inherited=True for folder download override from {perm.document.document_name}")
-                
-                # Found override, stop looking (closest ancestor wins)
-                break
+                    
+                    found_override = True
+                    # Found override, stop looking (closest ancestor wins)
+                    break
+        
+        # If no override was found, show the immediate parent folder name if it exists
+        # This makes it clear which folder the file is inheriting from, even if that folder
+        # itself inherits from higher up in the hierarchy
+        if not found_override and document.parent:
+            result['is_inherited'] = True
+            result['inherited_from_type'] = 'folder'
+            result['inherited_from_name'] = document.parent.document_name
+            logger.debug(f"  No override found, showing immediate parent: {document.parent.document_name}")
         
         logger.debug(f"  FINAL permission result:")
         logger.debug(f"    can_download: {result['can_download']}")
@@ -159,7 +170,7 @@ class TransactionAccess(BaseModel):
         from core.models import Document
         documents = Document.objects.filter(
             id__in=document_ids
-        ).only('id', 'document_name', 'hierarchy_path', 'hierarchy_depth')
+        ).select_related('parent').only('id', 'document_name', 'hierarchy_path', 'hierarchy_depth', 'parent', 'parent__document_name')
         
         # Build all unique document IDs we need to check (documents + all their ancestors)
         all_relevant_ids = set(document_ids)
@@ -207,6 +218,7 @@ class TransactionAccess(BaseModel):
             
             # Check overrides from document up to root
             documents_to_check = [doc.id] + ancestor_ids
+            found_override = False
             for check_doc_id in documents_to_check:
                 check_key = str(check_doc_id)
                 if check_key in override_map:
@@ -223,9 +235,18 @@ class TransactionAccess(BaseModel):
                             result['inherited_from_type'] = 'folder'
                             result['inherited_from_name'] = perm.document.document_name
                             result['is_inherited'] = True
-                    
-                    # Found override, stop looking
-                    break
+                        
+                        found_override = True
+                        # Found override, stop looking
+                        break
+            
+            # If no override was found, show the immediate parent folder name if it exists
+            # This makes it clear which folder the file is inheriting from, even if that folder
+            # itself inherits from higher up in the hierarchy
+            if not found_override and doc.parent:
+                result['is_inherited'] = True
+                result['inherited_from_type'] = 'folder'
+                result['inherited_from_name'] = doc.parent.document_name
             
             results[doc_key] = result
         
