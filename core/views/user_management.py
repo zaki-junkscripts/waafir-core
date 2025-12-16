@@ -232,16 +232,16 @@ def invite_user(request):
     if existing_user and UserBusinessProfile.objects.filter(user=existing_user, business_profile=business_profile).exists():
         return JsonResponse({'error': 'This email address is already associated with a user in your organization'}, status=400)
     
-    # Check subscription limits before inviting user
-    try:
-        subscription = business_profile.subscription
+    # # Check subscription limits before inviting user
+    # try:
+    #     subscription = business_profile.subscription
         
-        # Check user limit
-        can_add, message = subscription.can_add_user()
-        if not can_add:
-            return JsonResponse({'error': message}, status=403)
-    except Subscription.DoesNotExist:
-        return JsonResponse({'error': 'No active subscription found. Please subscribe to invite users.'}, status=403)
+    #     # Check user limit
+    #     can_add, message = subscription.can_add_user()
+    #     if not can_add:
+    #         return JsonResponse({'error': message}, status=403)
+    # except Subscription.DoesNotExist:
+    #     return JsonResponse({'error': 'No active subscription found. Please subscribe to invite users.'}, status=403)
     
     # Check if there's already a pending invitation for this email
     existing_invitation = CompanyInvitation.objects.filter(

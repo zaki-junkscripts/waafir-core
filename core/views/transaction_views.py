@@ -50,6 +50,7 @@ from core.models import (
     Favorite,
     DocumentAccess
 )
+from core.utils.profile_utils import get_active_business_profile
 
 logger = logging.getLogger(__name__)
 
@@ -5158,8 +5159,8 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         
-        # Check if user has an investor profile
-        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+        # Check if active profile is investor
+        user_business_profile = get_active_business_profile(self.request)
         if not user_business_profile or not user_business_profile.business_profile.is_investor():
             context['is_investor'] = False
             return context
