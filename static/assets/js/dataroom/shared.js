@@ -62,7 +62,7 @@ function downloadDocument(documentId) {
     style.id = 'modern-toast-styles';
     style.textContent = `
     .modern-toaster{position:fixed;top:30px;right:16px;z-index:2000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
-    .modern-toast{min-width:280px;max-width:420px;display:flex;align-items:flex-start;gap:10px;border-radius:12px;padding:10px 12px;color:#0b1a13;box-shadow:0 8px 24px rgba(16,24,40,.1),0 2px 8px rgba(16,24,40,.06);pointer-events:auto;transform:translateX(16px);opacity:0;transition:transform .2s ease,opacity .2s ease}
+    .modern-toast{min-width:280px;max-width:420px;display:flex;align-items:center;gap:10px;border-radius:12px;padding:10px 12px;color:#0b1a13;box-shadow:0 8px 24px rgba(16,24,40,.1),0 2px 8px rgba(16,24,40,.06);pointer-events:auto;transform:translateX(16px);opacity:0;transition:transform .2s ease,opacity .2s ease}
     .modern-toast.show{transform:translateX(0);opacity:1}
     .modern-toast.success{background: var(--success-600);}
     .modern-toast.error{background: var(--error-600)}
