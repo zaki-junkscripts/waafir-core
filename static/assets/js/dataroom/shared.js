@@ -124,6 +124,67 @@ function showErrorToast(message) {
     showNotification(message, 'error');
 }
 
+// Global CSRF error handler - automatically reloads page on CSRF failures
+(function setupCSRFErrorHandler() {
+    if (window.__csrfHandlerSetup) return;
+    window.__csrfHandlerSetup = true;
+    
+    // Handle jQuery AJAX errors
+    if (typeof $ !== 'undefined' && $.ajaxSetup) {
+        $(document).ajaxError(function(event, xhr, settings, thrownError) {
+            // Check if it's a 403 CSRF error
+            if (xhr.status === 403) {
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    if (response.reload === true) {
+                        console.log('CSRF token expired. Reloading page...');
+                        window.location.reload();
+                        return;
+                    }
+                } catch (e) {
+                    // If response is not JSON, check if it's HTML with reload script
+                    if (xhr.responseText && xhr.responseText.includes('Refreshing...')) {
+                        // The HTML response will handle the reload
+                        return;
+                    }
+                }
+            }
+        });
+    }
+    
+    // Handle fetch API errors globally
+    const originalFetch = window.fetch;
+    window.fetch = function(...args) {
+        return originalFetch.apply(this, args)
+            .then(response => {
+                // Check for 403 CSRF errors
+                if (response.status === 403) {
+                    // Try to parse JSON response
+                    return response.clone().json()
+                        .then(data => {
+                            if (data.reload === true) {
+                                console.log('CSRF token expired. Reloading page...');
+                                window.location.reload();
+                                return response; // Return original response
+                            }
+                            return response;
+                        })
+                        .catch(() => {
+                            // If not JSON, check if it's HTML
+                            return response.clone().text().then(text => {
+                                if (text.includes('Refreshing...')) {
+                                    // The HTML response will handle the reload
+                                    return response;
+                                }
+                                return response;
+                            });
+                        });
+                }
+                return response;
+            });
+    };
+})();
+
 // Handle invitation acceptance/rejection
 function acceptInvitation(documentId) {
     $.ajax({
