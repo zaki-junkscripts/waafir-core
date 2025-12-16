@@ -51,6 +51,7 @@ from core.models import (
     DocumentAccess
 )
 from core.utils.profile_utils import get_active_business_profile
+from core.models import UserBusinessProfile
 
 logger = logging.getLogger(__name__)
 
@@ -5147,9 +5148,13 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
                 'page_range': list(paginator.page_range),
             }
             
+            # Check if user can accept invitations (only owners and admins can accept)
+            can_accept_invitations = user_business_profile.role in [UserBusinessProfile.UserRole.OWNER]
+            
             return JsonResponse({
                 'transactions': transactions_data,
-                'pagination': pagination_data
+                'pagination': pagination_data,
+                'can_accept_invitations': can_accept_invitations
             })
         except Exception as e:
             logger.error(f"Error in handle_ajax_request - final response: {str(e)}", exc_info=True)
@@ -5167,6 +5172,10 @@ class InvestorTransactionDashboardView(LoginRequiredMixin, TemplateView):
         
         context['is_investor'] = True
         investor_profile = user_business_profile.business_profile
+        
+        # Check if user can accept invitations (only owners and admins can accept)
+        can_accept_invitations = user_business_profile.role in [UserBusinessProfile.UserRole.OWNER, UserBusinessProfile.UserRole.ADMIN]
+        context['can_accept_invitations'] = can_accept_invitations
         
         # Get search and filter parameters
         search_query = self.request.GET.get('search', '')

@@ -45,6 +45,11 @@ from core.utils.demographic_charts import (
     get_ltv_analysis_data,
     create_ltv_analysis_chart
 )
+from django.contrib import messages
+from django.shortcuts import redirect, render, get_object_or_404
+from core.models import Transaction, TransactionAccess, UserBusinessProfile
+from django.middleware.csrf import get_token
+from core.utils.profile_utils import get_active_business_profile
 
 logger = logging.getLogger(__name__)
 
@@ -966,58 +971,75 @@ def investor_accept_invitation(request, pk):
     Function-based view to handle investor transaction invitation acceptance.
     This replaces the problematic ViewSet approach that was missing the request parameter.
     """
-    from django.contrib import messages
-    from django.shortcuts import redirect, render, get_object_or_404
-    from core.models import Transaction, TransactionAccess
-    import logging
-    
     logger = logging.getLogger(__name__)
-    
+
     try:
         # Convert pk to int if it's a string (just to be safe)
         if isinstance(pk, str) and pk.isdigit():
             pk = int(pk)
-        
+
         # Get the transaction
         transaction = get_object_or_404(Transaction, pk=pk)
-        
-        # If this is a GET request, show the accept invitation form
+
+        # If this is a GET request, check permissions before showing the accept invitation form
         if request.method == 'GET':
-            from django.middleware.csrf import get_token
+
+            user_business_profile = get_active_business_profile(request)
+
+            # Check if user has an investor profile
+            if not user_business_profile or not user_business_profile.business_profile.is_investor():
+                messages.error(request, "You need an investor profile to accept this invitation.")
+                return redirect('investor-transaction-dashboard')
+
+            # Check if user has permission to accept invitations (only owners and admins can accept)
+            if user_business_profile.role not in [UserBusinessProfile.UserRole.OWNER, UserBusinessProfile.UserRole.ADMIN]:
+                role_display = user_business_profile.get_role_display()
+                error_message = f"Only owners can accept transaction invitations. Your current role ({role_display}) does not have permission to accept invitations."
+                messages.error(request, error_message)
+                return redirect('investor-transaction-dashboard')
+            
             csrf_token = get_token(request)
             return render(request, 'transactions/investor/accept_invitation.html', {
                 'transaction': transaction,
                 'csrf_token': csrf_token,
             })
-        
-        # Get the user's investor business profile
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        
+
+        # Get the user's active investor business profile (not just first)
+        user_business_profile = get_active_business_profile(request)
+
         if not user_business_profile or not user_business_profile.business_profile.is_investor():
             logger.warning(f"User {request.user.email} does not have an investor profile")
             messages.error(request, "You need an investor profile to accept this invitation.")
             return redirect('investor-transaction-dashboard')
-        
+
+        # Check if user has permission to accept invitations (only owners and admins can accept)
+        if user_business_profile.role not in [UserBusinessProfile.UserRole.OWNER, UserBusinessProfile.UserRole.ADMIN]:
+            role_display = user_business_profile.get_role_display()
+            logger.warning(f"User {request.user.email} (role: {role_display}) attempted to accept transaction invitation without permission")
+            error_message = f"Only owners can accept transaction invitations. Your current role ({role_display}) does not have permission to accept invitations."
+            messages.error(request, error_message)
+            return redirect('investor-transaction-dashboard')
+
         # Find the pending invitation
         access = TransactionAccess.objects.filter(
             transaction=transaction,
             email=request.user.email,
             invitation_accepted=False
         ).first()
-        
+
         if not access:
             logger.warning(f"No pending invitation found for user {request.user.email} and transaction {pk}")
             messages.error(request, 'No pending invitation found for this transaction.')
             return redirect('investor-transaction-dashboard')
-        
+
         # Update access record
         access.investor = user_business_profile.business_profile
         access.invitation_accepted = True
         access.save()
-        
+
         messages.success(request, 'You have successfully accepted the invitation to this transaction.')
         return redirect('investor-transaction-detail', pk=transaction.pk)
-        
+
     except Exception as e:
         logger.exception(f"Error in investor_accept_invitation: {str(e)}")
         messages.error(request, f'An error occurred: {str(e)}')

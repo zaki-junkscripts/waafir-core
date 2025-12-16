@@ -157,6 +157,40 @@
     <!-- Organization Switcher JavaScript -->
     <script src="{% static 'js/organization-switcher.js' %}"></script>
     
+    <!-- Shared JavaScript for toast notifications -->
+    <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
+    
+    <!-- Django Messages Display as Toast Notifications -->
+    {% if messages %}
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                {% for message in messages %}
+                    (function() {
+                        const messageText = '{{ message|escapejs }}';
+                        const messageType = '{{ message.tags|default:"info" }}';
+                        
+                        // Map Django message tags to showNotification types
+                        let notificationType = 'info';
+                        if (messageType === 'error') {
+                            notificationType = 'error';
+                        } else if (messageType === 'success') {
+                            notificationType = 'success';
+                        } else if (messageType === 'warning') {
+                            notificationType = 'warning';
+                        }
+                        
+                        // Use showNotification from shared.js
+                        if (typeof showNotification === 'function') {
+                            showNotification(messageText, notificationType);
+                        } else {
+                            console.error('showNotification not available. Message:', messageText);
+                        }
+                    })();
+                {% endfor %}
+            });
+        </script>
+    {% endif %}
+    
     <!-- Chatbox Widget (universally available) -->
     {% include 'components/chatbox.html' %}
     
