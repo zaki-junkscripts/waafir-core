@@ -17,6 +17,28 @@
     .table-row[style*="cursor: not-allowed"] {
         pointer-events: auto; /* Allow hover effects but clicking will be handled by onclick */
     }
+    
+    /* Disabled accept button styles */
+    .accept-btn:disabled,
+    .accept-btn[disabled] {
+        opacity: 0.5;
+        cursor: not-allowed;
+        background: var(--text-light-400) !important;
+        border-color: var(--text-light-400) !important;
+        color: var(--text-600) !important;
+    }
+    
+    .accept-btn:disabled:hover,
+    .accept-btn[disabled]:hover {
+        background: var(--text-light-400) !important;
+        border-color: var(--text-light-400) !important;
+        opacity: 0.5;
+    }
+    
+    .accept-btn:disabled i,
+    .accept-btn[disabled] i {
+        opacity: 0.7;
+    }
 </style>
 {% endblock %}
 
@@ -81,7 +103,7 @@
                         </thead>
                         <tbody id="transactionsTableBody">
                             {% for transaction in transactions %}
-                            <tr class="table-row" style="{% if transaction.access_permissions.all.0.invitation_accepted %}cursor: pointer;{% else %}cursor: not-allowed; opacity: 0.6;{% endif %}" onclick="handleCompanyNameClick({{ transaction.id }}, {{ transaction.access_permissions.all.0.invitation_accepted|yesno:'true,false' }})">
+                            <tr class="table-row" onclick="handleCompanyNameClick({{ transaction.id }}, {{ transaction.access_permissions.all.0.invitation_accepted|yesno:'true,false' }})">
                                 <td class="table-cell">
                                     <div class="d-flex align-items-center gap-2">
                                         <div class="user-avatar d-flex p-2 flex-column align-items-start" style="gap: 10px; border-radius: 8px; background: var(--primary-25, #C1E9DF)">
@@ -133,12 +155,18 @@
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                         {% else %}
-                                            <form action="{% if transaction.id %}{% url 'investor-transaction-accept' pk=transaction.id %}{% else %}#{% endif %}" method="post" class="d-inline" onsubmit="{% if not transaction.id %}showErrorToast('Transaction ID not available'); return false;{% endif %}">
-                                                {% csrf_token %}
-                                                <button type="submit" class="action-btn accept-btn">
+                                            {% if can_accept_invitations %}
+                                                <form action="{% if transaction.id %}{% url 'investor-transaction-accept' pk=transaction.id %}{% else %}#{% endif %}" method="post" class="d-inline" onsubmit="{% if not transaction.id %}showErrorToast('Transaction ID not available'); return false;{% endif %}">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="action-btn accept-btn">
+                                                        <i class="bi bi-check-circle"></i>
+                                                    </button>
+                                                </form>
+                                            {% else %}
+                                                <button type="button" class="action-btn accept-btn" disabled title="Only owners can accept invitations">
                                                     <i class="bi bi-check-circle"></i>
                                                 </button>
-                                            </form>
+                                            {% endif %}
                                         {% endif %}
                                     </div>
                                 </td>
@@ -180,6 +208,9 @@ const STATIC_URLS = {
     arrowLeft: "{% static 'assets/images/new-icons/arrow-left.svg' %}",
     arrowRight: "{% static 'assets/images/new-icons/arrow-right.svg' %}"
 };
+
+// Permission flags
+let canAcceptInvitations = {{ can_accept_invitations|lower|default:"false" }};
 
 document.addEventListener('DOMContentLoaded', function() {
     // Initialize search and filter functionality
@@ -308,6 +339,10 @@ function loadTransactions(page = 1) {
             showErrorMessage(data.error);
             return;
         }
+        // Update canAcceptInvitations if provided in response
+        if (data.can_accept_invitations !== undefined) {
+            canAcceptInvitations = data.can_accept_invitations;
+        }
         updateTransactionsTable(data);
         updatePagination(data.pagination);
         
@@ -396,14 +431,6 @@ function createTransactionRow(transaction) {
     const row = document.createElement('tr');
     row.className = 'table-row';
     
-    // Add row styling and click handler based on invitation status
-    if (transaction.is_pending) {
-        row.style.cursor = 'not-allowed';
-        row.style.opacity = '0.6';
-    } else {
-        row.style.cursor = 'pointer';
-    }
-    
     // Add click handler to row
     row.onclick = function() {
         handleCompanyNameClick(transaction.id, !transaction.is_pending);
@@ -428,14 +455,23 @@ function createTransactionRow(transaction) {
     
     if (transaction.is_pending) {
         statusBadge = `<span class="status-badge status-pending">Pending Invitation</span>`;
-        actionButton = `
-            <form action="/investor/transactions/${transaction.id}/accept-invitation/" method="post" class="d-inline">
-                <input type="hidden" name="csrfmiddlewaretoken" value="${getCSRFToken()}">
-                <button type="submit" class="action-btn accept-btn">
+        // Check if user can accept invitations (from global variable)
+        if (canAcceptInvitations) {
+            actionButton = `
+                <form action="/investor/transactions/${transaction.id}/accept-invitation/" method="post" class="d-inline">
+                    <input type="hidden" name="csrfmiddlewaretoken" value="${getCSRFToken()}">
+                    <button type="submit" class="action-btn accept-btn">
+                        <i class="bi bi-check-circle"></i>
+                    </button>
+                </form>
+            `;
+        } else {
+            actionButton = `
+                <button type="button" class="action-btn accept-btn" disabled title="Only owners can accept invitations">
                     <i class="bi bi-check-circle"></i>
                 </button>
-            </form>
-        `;
+            `;
+        }
     } else {
         const statusClass = transaction.status === 'ACTIVE' ? 'status-active' : 
                            transaction.status === 'COMPLETED' ? 'status-completed' : 'status-active';
