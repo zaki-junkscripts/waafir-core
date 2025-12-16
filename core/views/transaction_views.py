@@ -3315,7 +3315,7 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                         if doc.document.parent == current_folder
                     ]
                     
-                    # Add custom permission information for each document
+                    # Add custom permission information and favorite status for each document
                     for doc in current_folder_docs:
                         doc.has_custom_permissions = False
                         for access in investor_accesses:
@@ -3326,6 +3326,13 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                                     break
                             except Exception as e:
                                 logger.warning(f"Error checking permissions for document {doc.document.id}: {str(e)}")
+                        
+                        # Add favorite status (scoped to transaction's business profile)
+                        doc.document.is_favorite = Favorite.objects.filter(
+                            user=self.request.user,
+                            document=doc.document,
+                            business_profile=transaction.startup
+                        ).exists()
                     
                     # Sort documents - folders first, then files alphabetically
                     current_folder_docs.sort(
