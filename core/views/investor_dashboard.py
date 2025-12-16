@@ -981,44 +981,30 @@ def investor_accept_invitation(request, pk):
         # Get the transaction
         transaction = get_object_or_404(Transaction, pk=pk)
 
-        # If this is a GET request, check permissions before showing the accept invitation form
-        if request.method == 'GET':
-
-            user_business_profile = get_active_business_profile(request)
-
-            # Check if user has an investor profile
-            if not user_business_profile or not user_business_profile.business_profile.is_investor():
-                messages.error(request, "You need an investor profile to accept this invitation.")
-                return redirect('investor-transaction-dashboard')
-
-            # Check if user has permission to accept invitations (only owners and admins can accept)
-            if user_business_profile.role not in [UserBusinessProfile.UserRole.OWNER, UserBusinessProfile.UserRole.ADMIN]:
-                role_display = user_business_profile.get_role_display()
-                error_message = f"Only owners can accept transaction invitations. Your current role ({role_display}) does not have permission to accept invitations."
-                messages.error(request, error_message)
-                return redirect('investor-transaction-dashboard')
-            
-            csrf_token = get_token(request)
-            return render(request, 'transactions/investor/accept_invitation.html', {
-                'transaction': transaction,
-                'csrf_token': csrf_token,
-            })
-
-        # Get the user's active investor business profile (not just first)
+        # Check permissions (common for both GET and POST requests)
         user_business_profile = get_active_business_profile(request)
 
+        # Check if user has an investor profile
         if not user_business_profile or not user_business_profile.business_profile.is_investor():
             logger.warning(f"User {request.user.email} does not have an investor profile")
             messages.error(request, "You need an investor profile to accept this invitation.")
             return redirect('investor-transaction-dashboard')
 
         # Check if user has permission to accept invitations (only owners and admins can accept)
-        if user_business_profile.role not in [UserBusinessProfile.UserRole.OWNER, UserBusinessProfile.UserRole.ADMIN]:
+        if user_business_profile.role not in [UserBusinessProfile.UserRole.OWNER]:
             role_display = user_business_profile.get_role_display()
             logger.warning(f"User {request.user.email} (role: {role_display}) attempted to accept transaction invitation without permission")
             error_message = f"Only owners can accept transaction invitations. Your current role ({role_display}) does not have permission to accept invitations."
             messages.error(request, error_message)
             return redirect('investor-transaction-dashboard')
+
+        # If this is a GET request, show the accept invitation form
+        if request.method == 'GET':
+            csrf_token = get_token(request)
+            return render(request, 'transactions/investor/accept_invitation.html', {
+                'transaction': transaction,
+                'csrf_token': csrf_token,
+            })
 
         # Find the pending invitation
         access = TransactionAccess.objects.filter(

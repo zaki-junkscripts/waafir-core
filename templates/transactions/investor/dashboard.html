@@ -163,7 +163,7 @@
                                                     </button>
                                                 </form>
                                             {% else %}
-                                                <button type="button" class="action-btn accept-btn" disabled title="Only owners and admins can accept invitations">
+                                                <button type="button" class="action-btn accept-btn" disabled title="Only owners can accept invitations">
                                                     <i class="bi bi-check-circle"></i>
                                                 </button>
                                             {% endif %}
@@ -467,7 +467,7 @@ function createTransactionRow(transaction) {
             `;
         } else {
             actionButton = `
-                <button type="button" class="action-btn accept-btn" disabled title="Only owners and admins can accept invitations">
+                <button type="button" class="action-btn accept-btn" disabled title="Only owners can accept invitations">
                     <i class="bi bi-check-circle"></i>
                 </button>
             `;
