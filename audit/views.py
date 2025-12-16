@@ -368,7 +368,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         """
         Get the business profile based on the organization_id saved with the log entry.
         This ensures we show the correct organization where the action occurred,
-        not the user's current active organization.
+        even if the user has been removed from that organization.
         """
         try:
             # Get organization_id from the LogEntryMaskedEmail (saved when log was created)
@@ -376,27 +376,34 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                 organization_id = log_entry.masked_email_info.organization_id
                 if organization_id:
                     # Get the business profile for this organization_id
-                    business_profile = BusinessProfile.objects.get(id=organization_id)
-                    
-                    # If we have an actor, get their role in this specific organization
-                    role_display = None
-                    if log_entry.actor:
-                        try:
-                            user_profile = UserBusinessProfile.objects.get(
-                                user=log_entry.actor,
-                                business_profile_id=organization_id
-                            )
-                            role_display = user_profile.get_role_display()
-                        except UserBusinessProfile.DoesNotExist:
-                            pass
-                    
-                    return {
-                        'id': str(business_profile.id),
-                        'name': business_profile.company_name,
-                        'role': role_display
-                    }
+                    try:
+                        business_profile = BusinessProfile.objects.get(id=organization_id)
+                        
+                        # Try to get the user's role in this specific organization
+                        # If user has been removed, this will be None, which is fine
+                        role_display = None
+                        if log_entry.actor:
+                            try:
+                                user_profile = UserBusinessProfile.objects.get(
+                                    user=log_entry.actor,
+                                    business_profile_id=organization_id
+                                )
+                                role_display = user_profile.get_role_display()
+                            except UserBusinessProfile.DoesNotExist:
+                                # User no longer has a role in this organization
+                                # This is fine - we'll just show the organization name without role
+                                pass
+                        
+                        return {
+                            'id': str(business_profile.id),
+                            'name': business_profile.company_name,
+                            'role': role_display or 'Access Revoked'  # Will be None if user removed from org
+                        }
+                    except BusinessProfile.DoesNotExist:
+                        # Organization was deleted - this shouldn't happen often
+                        return None
             
-            # Fallback: if no organization_id saved, try to get from user (legacy data)
+            # Fallback: if no organization_id saved (legacy data), try to get from user
             if log_entry.actor:
                 user_profile = UserBusinessProfile.objects.filter(
                     user=log_entry.actor
@@ -407,8 +414,6 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                         'name': user_profile.business_profile.company_name,
                         'role': user_profile.get_role_display()
                     }
-            return None
-        except BusinessProfile.DoesNotExist:
             return None
         except Exception:
             return None
