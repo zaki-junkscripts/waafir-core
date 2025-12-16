@@ -173,13 +173,19 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         user = self.request.user
         
-        # Get business profiles where the user is an owner
+        # Get all organization IDs where the user has a role (any role)
+        user_organization_ids = UserBusinessProfile.objects.filter(
+            user=user
+        ).values_list('business_profile_id', flat=True).distinct()
+        
+        # Get business profiles where the user is an owner (for special permissions)
         owned_business_profiles = BusinessProfile.objects.filter(
             user_profiles__user=user,
             user_profiles__role=UserBusinessProfile.UserRole.OWNER
         )
+        owned_organization_ids = list(owned_business_profiles.values_list('id', flat=True))
         
-        # Get the active business profile from session
+        # Get the active business profile from session (for filtering if needed)
         active_profile_id = self.request.session.get('active_business_profile_id')
         active_organization_id = None
         
@@ -194,19 +200,22 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             except UserBusinessProfile.DoesNotExist:
                 pass
 
-        # Start with all log entries
-        queryset = LogEntry.objects.all()
+        # Filter log entries by organization_id where user has a role
+        # This ensures users only see logs from organizations they belong to
+        log_ids = LogEntryMaskedEmail.objects.filter(
+            organization_id__in=user_organization_ids
+        )
         
-        if active_organization_id:
-            # Get log entries for active organization
-            log_ids = LogEntryMaskedEmail.objects.filter(
-                organization_id=active_organization_id
-            ).values_list('log_entry_id', flat=True)
-            
-            # Filter LogEntry by the found log IDs
-            queryset = LogEntry.objects.filter(
-                Q(id__in=log_ids)
-            ).select_related('content_type', 'masked_email_info').distinct()
+        # If user has selected a specific organization, filter by it
+        if active_organization_id and active_organization_id in user_organization_ids:
+            log_ids = log_ids.filter(organization_id=active_organization_id)
+        
+        log_ids = log_ids.values_list('log_entry_id', flat=True)
+        
+        # Filter LogEntry by the found log IDs
+        queryset = LogEntry.objects.filter(
+            Q(id__in=log_ids)
+        ).select_related('content_type', 'masked_email_info').distinct()
         
         # Filter by content type if specified
         content_type = self.request.query_params.get('content_type', None)
@@ -241,11 +250,8 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         user_ids = self.request.query_params.getlist('user_id', [])
         if user_ids and owned_business_profiles.exists():
             user_ids = [str(user_id) for user_id in user_ids]
-            # Get log entries for these users within the organization context
-            log_ids = LogEntryMaskedEmail.objects.filter(
-                log_entry__actor_id__in=user_ids
-            ).values_list('log_entry_id', flat=True)
-            queryset = queryset.filter(id__in=log_ids)
+            # Filter by actor_id while maintaining organization context
+            queryset = queryset.filter(actor_id__in=user_ids)
 
         # Filter by description text if provided
         description_search = self.request.query_params.get('description_search', None)
@@ -338,7 +344,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
                     log.masked_email_info.masked_email if hasattr(log, 'masked_email_info') and log.masked_email_info 
                     else None
                 ),
-                'business': self.get_business_for_user(log.actor) if log.actor else None,
+                'business': self.get_business_from_log_entry(log),
                 'is_deleted': not bool(log.actor_id)  # Changed to check actor_id instead of actor
             },
             'changes': log.changes,
@@ -358,17 +364,51 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
         else:
             return "Deleted User"
 
-    def get_business_for_user(self, user):
-        """Get the business profile name for a user"""
+    def get_business_from_log_entry(self, log_entry):
+        """
+        Get the business profile based on the organization_id saved with the log entry.
+        This ensures we show the correct organization where the action occurred,
+        not the user's current active organization.
+        """
         try:
-            # Get the first business profile for the user
-            user_profile = UserBusinessProfile.objects.filter(user=user).select_related('business_profile').first()
-            if user_profile:
-                return {
-                    'id': str(user_profile.business_profile.id),
-                    'name': user_profile.business_profile.company_name,
-                    'role': user_profile.get_role_display()
-                }
+            # Get organization_id from the LogEntryMaskedEmail (saved when log was created)
+            if hasattr(log_entry, 'masked_email_info') and log_entry.masked_email_info:
+                organization_id = log_entry.masked_email_info.organization_id
+                if organization_id:
+                    # Get the business profile for this organization_id
+                    business_profile = BusinessProfile.objects.get(id=organization_id)
+                    
+                    # If we have an actor, get their role in this specific organization
+                    role_display = None
+                    if log_entry.actor:
+                        try:
+                            user_profile = UserBusinessProfile.objects.get(
+                                user=log_entry.actor,
+                                business_profile_id=organization_id
+                            )
+                            role_display = user_profile.get_role_display()
+                        except UserBusinessProfile.DoesNotExist:
+                            pass
+                    
+                    return {
+                        'id': str(business_profile.id),
+                        'name': business_profile.company_name,
+                        'role': role_display
+                    }
+            
+            # Fallback: if no organization_id saved, try to get from user (legacy data)
+            if log_entry.actor:
+                user_profile = UserBusinessProfile.objects.filter(
+                    user=log_entry.actor
+                ).select_related('business_profile').first()
+                if user_profile:
+                    return {
+                        'id': str(user_profile.business_profile.id),
+                        'name': user_profile.business_profile.company_name,
+                        'role': user_profile.get_role_display()
+                    }
+            return None
+        except BusinessProfile.DoesNotExist:
             return None
         except Exception:
             return None
