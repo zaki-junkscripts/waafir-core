@@ -11,7 +11,7 @@ def default_dict():
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0038_merge_20251029_0625'),
+        ("core", "0039_update_subscription_plan_nullable"),
     ]
 
     operations = [
@@ -45,4 +45,3 @@ class Migration(migrations.Migration):
             },
         ),
     ]
-
