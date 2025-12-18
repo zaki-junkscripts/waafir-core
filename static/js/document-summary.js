@@ -664,13 +664,12 @@
     if (document.body.dataset.summaryDelegated === '1') return;
     document.body.dataset.summaryDelegated = '1';
 
-    // Use capture so we still catch clicks wrapped in stopPropagation handlers
     document.body.addEventListener('click', function(event) {
       var button = event.target.closest('[data-summarize-document]');
       if (button) {
         handleSummaryButtonClick(event);
       }
-    }, true);
+    });
     console.log('Document summary event delegation initialized.');
   }
 

@@ -11,16 +11,6 @@ class TransactionDocument(BaseModel):
     uploaded_at = models.DateTimeField(default=timezone.now)
     version = models.PositiveIntegerField()
     is_latest = models.BooleanField(default=True)
-    display_name = models.CharField(
-        max_length=255,
-        blank=True,
-        null=True,
-        help_text="AI-suggested display name for this document in the transaction"
-    )
-    # AI-suggested path for organizing documents in the transaction
-    # This allows documents to be displayed in an AI-recommended structure
-    # rather than their actual dataroom location
-    suggested_path = models.CharField(max_length=500, blank=True, null=True, help_text="AI-suggested folder path for this document in the transaction")
 
     class Meta:
         ordering = ['-version']
@@ -70,8 +60,3 @@ class TransactionDocument(BaseModel):
     def is_using_document_latest_version(self):
         """Alias for is_using_latest_document_version for consistency"""
         return self.is_using_latest_document_version 
-
-    @property
-    def effective_display_name(self):
-        """Use display_name when provided, otherwise fall back to the document name."""
-        return self.display_name or getattr(self.document, "document_name", "")

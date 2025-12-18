@@ -34,9 +34,6 @@ class Transaction(BaseModel):
     target_closing_date = models.DateField()
     total_commitment_size = models.DecimalField(max_digits=25, decimal_places=2, default=0, help_text='Total size of all commitments (can handle trillions)')
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='ACTIVE')
-    # Flag to indicate if this transaction was created from AI Organize
-    # When True, documents will be displayed using their suggested_path instead of actual dataroom structure
-    created_from_ai_organize = models.BooleanField(default=False, help_text='Transaction was created from AI Organize with suggested document structure')
 
     def __str__(self):
         return f"Transaction {self.id} - {self.startup.company_name}" 

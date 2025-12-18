@@ -878,7 +878,7 @@
 
 <script>
 // Investor management functionality
-let investorListSearchTimeout;
+let searchTimeout;
 let currentPage = 1;
 let isLoading = false;
 let paginationManager;
@@ -953,8 +953,8 @@ function initializeInvestorManagement() {
         investorSearchInput.parentNode.replaceChild(newSearchInput, investorSearchInput);
         
         newSearchInput.addEventListener('input', function(e) {
-            clearTimeout(investorListSearchTimeout);
-            investorListSearchTimeout = setTimeout(function() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(function() {
                 loadInvestors(1); // Reset to first page when searching
             }, 500); // Wait 500ms after user stops typing
         });
@@ -964,7 +964,7 @@ function initializeInvestorManagement() {
             if (event.key === 'Enter' || event.keyCode === 13) {
                 event.preventDefault();
                 event.stopPropagation();
-                clearTimeout(investorListSearchTimeout);
+                clearTimeout(searchTimeout);
                 loadInvestors(1);
             }
         });

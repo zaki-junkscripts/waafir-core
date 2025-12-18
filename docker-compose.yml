@@ -65,7 +65,7 @@ services:
     networks:
       - waafir-network
     restart: always
-    entrypoint: ["./docker/entrypoint.sh"]
+    command: ./docker/entrypoint.sh
 
 volumes:
   postgres_data:

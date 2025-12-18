@@ -224,12 +224,6 @@
 {% include 'dataroom/modals/bulk_archive_confirmation.html' %}
 {% include 'dataroom/modals/bulk_favorite_confirmation.html' %}
 {% include 'dataroom/modals/ai_organize.html' %}
-
-<!-- Dropdown Component JavaScript (required for Create Transaction Modal) -->
-{% include 'components/drop-down.html' with js_only=True %}
-
-<!-- Create Transaction Modal (for AI Organize) -->
-{% include 'transactions/modals/create_transaction_modal.html' %}
 {% endblock %}
 
 {% block extra_js %}

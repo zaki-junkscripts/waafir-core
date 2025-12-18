@@ -209,23 +209,6 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
             return folders;
         }
         
-        function parseFileRowsFromHTML(htmlString) {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(htmlString, 'text/html');
-            const rows = Array.from(doc.querySelectorAll('.file-list-table tbody tr.file-row'));
-            const files = [];
-            rows.forEach(tr => {
-                const nameSpan = tr.querySelector('.file-name');
-                const iconImg = tr.querySelector('td img[src]');
-                if (nameSpan) {
-                    const name = nameSpan.textContent.trim();
-                    const iconSrc = iconImg ? iconImg.getAttribute('src') : '/static/assets/images/new-icons/files-icons/pdf.svg';
-                    files.push({ name, icon: iconSrc });
-                }
-            });
-            return files;
-        }
-        
         function updateTableFromHTML(htmlString) {
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlString, 'text/html');
@@ -309,9 +292,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 if (!container.dataset.loaded) {
                     const html = await fetchFolderPage(folderId);
                     const children = parseFolderRowsFromHTML(html);
-                    const files = parseFileRowsFromHTML(html);
-                    
-                    const folderHTML = children.map(f => `
+                    container.innerHTML = children.map(f => `
                         <li class="mb-1">
                             <div class="d-flex align-items-center folder-row">
                                 <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
@@ -349,14 +330,6 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                             </div>
                             <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="${f.id}"></ul>
                         </li>`).join('');
-                    
-                    const fileHTML = files.map(file => `
-                        <li class="mb-1 d-flex align-items-center">
-                            <img src="${file.icon}" alt="File" style="width: 18px; height: 18px;" class="me-2">
-                            <span class="text-xs text-secondary-950">${file.name}</span>
-                        </li>`).join('');
-                    
-                    container.innerHTML = folderHTML + fileHTML;
                     container.dataset.loaded = '1';
                 }
                 container.classList.remove('d-none');

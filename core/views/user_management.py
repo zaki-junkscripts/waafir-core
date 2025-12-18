@@ -171,161 +171,151 @@ def user_list(request):
 @login_required(login_url='login')
 def invite_user(request):
     """View for inviting a new user to the organization"""
-    try:
-        if request.method != 'POST':
-            return JsonResponse({'error': 'Method not allowed'}, status=405)
-        
-        # Get the active business profile from session
-        active_profile_id = request.session.get('active_business_profile_id')
-        logger.debug(f"invite_user: Active business profile ID from session: {active_profile_id}")
-        
-        user_business_profile = None
-        if active_profile_id:
-            try:
-                user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
-                    id=active_profile_id,
-                    user=request.user
-                ).first()
-                
-                if not user_business_profile:
-                    logger.warning(f"Active profile ID {active_profile_id} not found, falling back to first profile")
-                    # Clear invalid session data
-                    if 'active_business_profile_id' in request.session:
-                        del request.session['active_business_profile_id']
-                    # Fall back to first profile
-                    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-            except Exception as e:
-                logger.error(f"Error retrieving business profile: {str(e)}")
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    # Get the active business profile from session
+    active_profile_id = request.session.get('active_business_profile_id')
+    logger.debug(f"invite_user: Active business profile ID from session: {active_profile_id}")
+    
+    if active_profile_id:
+        try:
+            user_business_profile = UserBusinessProfile.objects.select_related('business_profile').filter(
+                id=active_profile_id,
+                user=request.user
+            ).first()
+            
+            if not user_business_profile:
+                logger.warning(f"Active profile ID {active_profile_id} not found, falling back to first profile")
+                # Clear invalid session data
+                if 'active_business_profile_id' in request.session:
+                    del request.session['active_business_profile_id']
+                # Fall back to first profile
                 user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        else:
-            # No active profile ID in session, fall back to first profile
+        except Exception as e:
+            logger.error(f"Error retrieving business profile: {str(e)}")
             user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    
+    if not user_business_profile:
+        logger.warning(f"invite_user: No business profile found for user {request.user.email}")
+        return JsonResponse({'error': 'No business profile found'}, status=404)
+    
+    # Check if user has editor access or is the owner
+    is_editor = user_business_profile.role == UserBusinessProfile.UserRole.EDITOR
+    is_owner = user_business_profile.business_profile.owner == request.user
+    
+    if not is_editor and not is_owner:
+        logger.warning(f"invite_user: Permission denied for user {request.user.email} (role: {user_business_profile.role}) in {user_business_profile.business_profile.company_name}")
+        return JsonResponse({'error': 'Permission denied'}, status=403)
+    
+    business_profile = user_business_profile.business_profile
+    
+    # Get data from request
+    email = request.POST.get('email')
+    role = request.POST.get('role', UserBusinessProfile.UserRole.VIEWER)
+    
+    if not email:
+        return JsonResponse({'error': 'Email is required'}, status=400)
+    
+    # Validate role
+    if role not in [r[0] for r in UserBusinessProfile.UserRole.choices]:
+        return JsonResponse({'error': 'Invalid role'}, status=400)
+    
+    # Prevent assigning admin role
+    if role == UserBusinessProfile.UserRole.ADMIN:
+        return JsonResponse({'error': 'Cannot assign admin role'}, status=403)
+    
+    # Check if user already exists in the system
+    existing_user = CustomUser.objects.filter(email=email).first()
+    
+    # Check if user is already in the organization
+    if existing_user and UserBusinessProfile.objects.filter(user=existing_user, business_profile=business_profile).exists():
+        return JsonResponse({'error': 'This email address is already associated with a user in your organization'}, status=400)
+    
+    # Check subscription limits before inviting user
+    try:
+        subscription = business_profile.subscription
         
-        if not user_business_profile:
-            logger.warning(f"invite_user: No business profile found for user {request.user.email}")
-            return JsonResponse({'error': 'No business profile found'}, status=404)
-        
-        # Check if user has editor access, admin access, or is the owner
-        is_editor = user_business_profile.role == UserBusinessProfile.UserRole.EDITOR
-        is_admin = user_business_profile.role == UserBusinessProfile.UserRole.ADMIN
-        is_owner = user_business_profile.business_profile.owner == request.user
-        
-        if not is_editor and not is_admin and not is_owner:
-            logger.warning(f"invite_user: Permission denied for user {request.user.email} (role: {user_business_profile.role}) in {user_business_profile.business_profile.company_name}")
-            return JsonResponse({'error': 'Permission denied'}, status=403)
-        
-        business_profile = user_business_profile.business_profile
-        
-        # Get data from request
-        email = request.POST.get('email')
-        role = request.POST.get('role', UserBusinessProfile.UserRole.VIEWER)
-        
-        if not email:
-            return JsonResponse({'error': 'Email is required'}, status=400)
-        
-        # Validate role
-        if role not in [r[0] for r in UserBusinessProfile.UserRole.choices]:
-            return JsonResponse({'error': 'Invalid role'}, status=400)
-        
-        # Prevent assigning admin role
-        if role == UserBusinessProfile.UserRole.ADMIN:
-            return JsonResponse({'error': 'Cannot assign admin role'}, status=403)
-        
-        # Check if user already exists in the system
-        existing_user = CustomUser.objects.filter(email=email).first()
-        
-        # Check if user is already in the organization
-        if existing_user and UserBusinessProfile.objects.filter(user=existing_user, business_profile=business_profile).exists():
-            return JsonResponse({'error': 'This email address is already associated with a user in your organization'}, status=400)
-        
-        # Check subscription limits before inviting user (skip for investor profiles)
-        if not business_profile.is_investor():
-            try:
-                subscription = business_profile.subscription
-                
-                # Check user limit
-                can_add, message = subscription.can_add_user()
-                if not can_add:
-                    return JsonResponse({'error': message}, status=403)
-            except Subscription.DoesNotExist:
-                return JsonResponse({'error': 'No active subscription found. Please subscribe to invite users.'}, status=403)
-        
-        # Check if there's already a pending invitation for this email
-        existing_invitation = CompanyInvitation.objects.filter(
-            business_profile=business_profile,
-            email=email,
-            is_accepted=False
-        ).exclude(
-            expires_at__lt=timezone.now()
-        ).first()
-        
-        if existing_invitation:
-            return JsonResponse({'error': 'There is already a pending invitation for this email'}, status=400)
-        
-        # Create invitation
-        invitation = CompanyInvitation.objects.create(
-            business_profile=business_profile,
-            invited_by=request.user,
-            email=email,
-            token=uuid.uuid4(),
-            expires_at=timezone.now() + timezone.timedelta(days=7),
-            role=role  # Store role directly in the invitation model
-        )
-        
-        # Store role in session for later use when the user accepts the invitation
-        request.session[f'invitation_role_{invitation.token}'] = role
-        
-        # Send invitation email
-        invite_url = get_invitation_url(invitation.token)
-        
-        # Prepare theme colors for the template
-        theme_context = {
-            'theme': {
-                'colors': {
-                    'primary': ThemeColors.PRIMARY,
-                    'primary_light': ThemeColors.PRIMARY_LIGHT,
-                    'primary_dark': ThemeColors.PRIMARY_DARK,
-                    'gray_text': ThemeColors.GRAY_TEXT,
-                    'gray_light': ThemeColors.GRAY_LIGHT,
-                    'gray_lighter': ThemeColors.GRAY_LIGHTER,
-                    'white': ThemeColors.WHITE,
-                    'border': ThemeColors.BORDER,
-                    'background': ThemeColors.BACKGROUND,
-                }
+        # Check user limit
+        can_add, message = subscription.can_add_user()
+        if not can_add:
+            return JsonResponse({'error': message}, status=403)
+    except Subscription.DoesNotExist:
+        return JsonResponse({'error': 'No active subscription found. Please subscribe to invite users.'}, status=403)
+    
+    # Check if there's already a pending invitation for this email
+    existing_invitation = CompanyInvitation.objects.filter(
+        business_profile=business_profile,
+        email=email,
+        is_accepted=False
+    ).exclude(
+        expires_at__lt=timezone.now()
+    ).first()
+    
+    if existing_invitation:
+        return JsonResponse({'error': 'There is already a pending invitation for this email'}, status=400)
+    
+    # Create invitation
+    invitation = CompanyInvitation.objects.create(
+        business_profile=business_profile,
+        invited_by=request.user,
+        email=email,
+        token=uuid.uuid4(),
+        expires_at=timezone.now() + timezone.timedelta(days=7),
+        role=role  # Store role directly in the invitation model
+    )
+    
+    # Store role in session for later use when the user accepts the invitation
+    request.session[f'invitation_role_{invitation.token}'] = role
+    
+    # Send invitation email
+    invite_url = get_invitation_url(invitation.token)
+    
+    # Prepare theme colors for the template
+    theme_context = {
+        'theme': {
+            'colors': {
+                'primary': ThemeColors.PRIMARY,
+                'primary_light': ThemeColors.PRIMARY_LIGHT,
+                'primary_dark': ThemeColors.PRIMARY_DARK,
+                'gray_text': ThemeColors.GRAY_TEXT,
+                'gray_light': ThemeColors.GRAY_LIGHT,
+                'gray_lighter': ThemeColors.GRAY_LIGHTER,
+                'white': ThemeColors.WHITE,
+                'border': ThemeColors.BORDER,
+                'background': ThemeColors.BACKGROUND,
             }
         }
-        
-        context = {
-            'company_name': business_profile.company_name,
-            'invited_by': request.user.get_full_name() or request.user.email,
-            'invite_url': invite_url,
-            'role': dict(UserBusinessProfile.UserRole.choices)[role],
-            **theme_context  # Include theme colors
+    }
+    
+    context = {
+        'company_name': business_profile.company_name,
+        'invited_by': request.user.get_full_name() or request.user.email,
+        'invite_url': invite_url,
+        'role': dict(UserBusinessProfile.UserRole.choices)[role],
+        **theme_context  # Include theme colors
+    }
+    
+    email_body = render_to_string('emails/company_invitation.html', context)
+    
+    send_mail(
+        subject=f'Invitation to join {business_profile.company_name}',
+        message=email_body,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[email],
+        html_message=email_body
+    )
+    
+    return JsonResponse({
+        'success': True,
+        'message': 'Invitation sent successfully',
+        'invitation': {
+            'id': str(invitation.id),
+            'email': invitation.email,
+            'created_at': invitation.created_at.isoformat(),
+            'expires_at': invitation.expires_at.isoformat()
         }
-        
-        email_body = render_to_string('emails/company_invitation.html', context)
-        
-        send_mail(
-            subject=f'Invitation to join {business_profile.company_name}',
-            message=email_body,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[email],
-            html_message=email_body
-        )
-        
-        return JsonResponse({
-            'success': True,
-            'message': 'Invitation sent successfully',
-            'invitation': {
-                'id': str(invitation.id),
-                'email': invitation.email,
-                'created_at': invitation.created_at.isoformat(),
-                'expires_at': invitation.expires_at.isoformat()
-            }
-        })
-    except Exception as e:
-        logger.exception(f"Error in invite_user: {str(e)}")
-        return JsonResponse({'error': f'An error occurred while sending the invitation: {str(e)}'}, status=500)
+    })
 
 @login_required(login_url='login')
 def cancel_invitation(request, invitation_id):
