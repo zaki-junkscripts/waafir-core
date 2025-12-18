@@ -621,7 +621,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const searchForm = document.getElementById('documentSearchForm');
     const searchQuery = document.getElementById('searchQuery');
     const clearSearchBtn = document.getElementById('clearSearchBtn');
-    let searchTimeout;
+    let documentSearchTimeout; // Renamed to avoid conflict with other searchTimeout declarations
 
     if (searchForm) {
         // Handle form submission
@@ -632,7 +632,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Handle real-time search with debounce
         searchQuery.addEventListener('input', function() {
-            clearTimeout(searchTimeout);
+            clearTimeout(documentSearchTimeout);
             const query = this.value.trim();
             
             if (query.length === 0) {
@@ -642,7 +642,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             // Debounce search for 500ms after user stops typing
-            searchTimeout = setTimeout(() => {
+            documentSearchTimeout = setTimeout(() => {
                 performSearch();
             }, 500);
         });

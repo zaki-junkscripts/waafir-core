@@ -1,5 +1,5 @@
-<div class="modal fade" id="aiOrganizeModal" tabindex="-1" aria-labelledby="aiOrganizeModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+<div class="modal fade ai-organize-modal" id="aiOrganizeModal" tabindex="-1" aria-labelledby="aiOrganizeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xxl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <div>
@@ -35,6 +35,21 @@
                         </button>
                     </div>
                 </form>
+                
+                <!-- Accept and Create Transaction Button - Shows after results -->
+                <div id="aiOrganizeTransactionActions" class="d-none mb-3">
+                    <div class="card border-success">
+                        <div class="card-body d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1 text-success"><i class="bi bi-check-circle me-2"></i>Ready to create transaction</h6>
+                                <p class="text-muted mb-0 text-xs">Create a new transaction and automatically add all analyzed documents.</p>
+                            </div>
+                            <button type="button" class="btn btn-success" id="aiOrganizeCreateTransaction">
+                                <i class="bi bi-plus-circle me-2"></i>Accept &amp; Create Transaction
+                            </button>
+                        </div>
+                    </div>
+                </div>
 
                 <div id="aiOrganizeAlert" class="alert d-none" role="alert"></div>
 
@@ -97,8 +112,10 @@
                                         <table class="table table-sm align-middle mb-0" id="aiOrganizeMappingTable">
                                             <thead>
                                                 <tr>
-                                                    <th scope="col">Document</th>
-                                                    <th scope="col">Suggested Path</th>
+                                                    <th scope="col" style="width: 8%;">Include</th>
+                                                    <th scope="col" style="width: 32%;">Document</th>
+                                                    <th scope="col" style="width: 30%;">Suggested Path</th>
+                                                    <th scope="col" style="width: 30%;">Display Name</th>
                                                 </tr>
                                             </thead>
                                             <tbody></tbody>
@@ -142,3 +159,11 @@
     </div>
 </div>
 
+<style>
+    .ai-organize-modal .modal-dialog {
+        max-width: 1280px;
+    }
+    .ai-organize-table-wrapper table td {
+        word-break: break-word;
+    }
+</style>
