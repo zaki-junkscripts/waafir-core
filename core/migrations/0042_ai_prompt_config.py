@@ -9,7 +9,7 @@ import uuid
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0039_requestlog'),
+        ("core", "0041_requestlog_enhanced_logging"),
     ]
 
     operations = [
@@ -119,5 +119,3 @@ class Migration(migrations.Migration):
             ),
         ),
     ]
-
-

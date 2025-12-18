@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0030_businessprofile_lender_api_key_encrypted'),
+        ("core", "0037_add_analytics_dashboard_settings"),
     ]
 
     operations = [

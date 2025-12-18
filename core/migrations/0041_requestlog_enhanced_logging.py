@@ -4,7 +4,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0039_requestlog'),
+        ("core", "0040_requestlog"),
     ]
 
     operations = [
@@ -135,5 +135,3 @@ class Migration(migrations.Migration):
             name='rag_status_code',
         ),
     ]
-
-

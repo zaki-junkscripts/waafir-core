@@ -51,7 +51,7 @@ def reverse_populate_business_profile(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0044_merge_20251205_1827'),
+        ("core", "0044_populate_template_structure"),
     ]
 
     operations = [
@@ -97,4 +97,3 @@ class Migration(migrations.Migration):
             unique_together={('user', 'document', 'business_profile')},
         ),
     ]
-

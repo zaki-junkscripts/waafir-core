@@ -63,7 +63,7 @@ def reverse_populate_template_structure(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0042_add_template_structure_to_prompt_config'),
+        ('core', '0043_add_template_structure_to_prompt_config'),
     ]
 
     operations = [

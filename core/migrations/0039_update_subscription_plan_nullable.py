@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0031_subscriptionplan_subscription_usagelog'),
+        ("core", "0038_subscriptionplan_subscription_usagelog"),
     ]
 
     operations = [
