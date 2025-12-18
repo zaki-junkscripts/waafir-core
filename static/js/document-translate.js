@@ -271,13 +271,12 @@
     if (document.body.dataset.translateDelegated === '1') return;
     document.body.dataset.translateDelegated = '1';
 
-    // Use capture so clicks within stopPropagation wrappers still reach us
     document.body.addEventListener('click', function(event) {
       var button = event.target.closest('[data-translate-document]');
       if (button) {
         handleTranslateButtonClick(event);
       }
-    }, true);
+    });
     console.log('Document translation event delegation initialized.');
   }
 

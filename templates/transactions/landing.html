@@ -16,10 +16,6 @@
             </div>
             <div class="page-header-actions">
                 {% if can_modify_transactions %}
-                <button type="button" onclick="openAICreateTransaction()" class="btn-primary me-2 d-flex align-items-center gap-2">
-                    <i class="bi bi-stars"></i>
-                    <span>Create Transaction with AI</span>
-                </button>
                 <button type="button" onclick="openCreateTransactionModal()" class="btn-primary">
                     <img src="{% static 'assets/images/new-icons/add-circle.svg' %}" alt="add" class="btn-icon">
                     Create Transaction
@@ -201,21 +197,6 @@
         {% include 'components/stats-card.html' with card_title="Upcoming Closings" card_value=upcoming_closings_count card_value_tooltip="Number of transactions closing in the next 30 days" update_date=current_date icon_name="wallet-check" %}
     </div>
 </div>
-
-<script>
-function openAICreateTransaction() {
-    const aiModalEl = document.getElementById('aiOrganizeModal');
-    // Always start from the create-transaction modal in AI mode.
-    if (typeof openCreateTransactionModal === 'function') {
-        openCreateTransactionModal(null, { aiMode: true });
-    } else {
-        alert('Transaction creation is temporarily unavailable. Please try again later.');
-    }
-}
-</script>
-
-{% include 'dataroom/modals/ai_organize.html' %}
-<script src="{% static 'assets/js/dataroom/ai-organize.js' %}"></script>
 
 {% endblock %} 
 

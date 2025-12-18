@@ -204,19 +204,7 @@ function submitInviteUser() {
             'X-Requested-With': 'XMLHttpRequest'
         }
     })
-    .then(response => {
-        // Check if response is JSON
-        const contentType = response.headers.get('content-type');
-        if (contentType && contentType.includes('application/json')) {
-            return response.json();
-        } else {
-            // If not JSON, try to parse as text and return error
-            return response.text().then(text => {
-                console.error('Non-JSON response received:', text);
-                throw new Error('Server returned an invalid response. Please try again.');
-            });
-        }
-    })
+    .then(response => response.json())
     .then(data => {
         if (data.success) {
             showToast('Invitation sent successfully!');
@@ -235,8 +223,7 @@ function submitInviteUser() {
     })
     .catch(error => {
         console.error('Error:', error);
-        const errorMessage = error.message || 'Failed to send invitation. Please try again.';
-        showToast(errorMessage, 'error');
+        showToast('Failed to send invitation. Please try again.', 'error');
     })
     .finally(() => {
         // Reset button state

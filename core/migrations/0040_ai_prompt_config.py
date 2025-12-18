@@ -121,4 +121,3 @@ class Migration(migrations.Migration):
     ]
 
 
-

@@ -66,4 +66,3 @@ function formatJSONElement(elementId) {
 }
 
 
-

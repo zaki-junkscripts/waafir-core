@@ -342,9 +342,6 @@ def dataroom_view(request):
                 'ai_stage_value': ai_stage_value,
                 'ai_stage_label': ai_stage_label,
                 'ai_default_funding': default_funding,
-                # For AI Organize create transaction modal
-                'transaction_type_choices': Transaction.TRANSACTION_TYPE_CHOICES,
-                'currency_choices': Transaction.CURRENCY_CHOICES,
             })
         except Exception as e:
             logger.error(f"Error rendering dataroom template: {str(e)}")
@@ -620,9 +617,6 @@ def folder_view(request, folder_id):
                 'ai_stage_value': ai_stage_value,
                 'ai_stage_label': ai_stage_label,
                 'ai_default_funding': default_funding,
-                # For AI Organize create transaction modal
-                'transaction_type_choices': Transaction.TRANSACTION_TYPE_CHOICES,
-                'currency_choices': Transaction.CURRENCY_CHOICES,
             })
         except Exception as e:
             logger.error(f"Error rendering dataroom template: {str(e)}")
