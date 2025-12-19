@@ -109,17 +109,44 @@ def can_view_dataroom_documents(user, business_profile):
     # For non-investor business profiles, allow access
     return True
 
-def is_investor(user):
+def is_investor(user, request=None):
     """
     Check if the user is an investor.
     An investor is a user who has a business profile with investor role.
+    
+    Args:
+        user: The user to check
+        request: Optional request object to get the active profile from session
     """
     if not user.is_authenticated:
         return False
+        
     try:
-        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
-        return user_business_profile and user_business_profile.business_profile and user_business_profile.business_profile.user_profile_type == BusinessProfile.UserProfileType.INVESTOR
+        # Get the active business profile ID from session if request is provided
+        active_profile_id = None
+        if request and hasattr(request, 'session'):
+            active_profile_id = request.session.get('active_business_profile_id')
+        
+        if active_profile_id:
+            # Check for the specific active business profile
+            try:
+                user_business_profile = UserBusinessProfile.objects.select_related('business_profile').get(
+                    id=active_profile_id, 
+                    user=user
+                )
+                
+                # Check if it's an INVESTOR type
+                return (user_business_profile.business_profile and 
+                        user_business_profile.business_profile.user_profile_type == BusinessProfile.UserProfileType.INVESTOR)
+            except UserBusinessProfile.DoesNotExist:
+                return False
+        else:
+            # If no active profile in session, fall back to checking first profile
+            user_business_profile = user.user_business_profiles.select_related('business_profile').first()
+            return user_business_profile and user_business_profile.business_profile and user_business_profile.business_profile.user_profile_type == BusinessProfile.UserProfileType.INVESTOR
+            
     except Exception as e:
+        logger.error(f"Error checking investor status: {e}")
         return False
 
 def is_startup_owner_or_editor(user, request=None):
