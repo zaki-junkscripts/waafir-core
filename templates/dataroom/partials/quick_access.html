@@ -235,6 +235,28 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 window.reinitializeFileListEventHandlers();
             }
             
+            // Update stored search content after table update
+            if (typeof window.updateSearchOriginalContent === 'function') {
+                window.updateSearchOriginalContent();
+            }
+            
+            // Clear search input AFTER content is loaded (without triggering restoration)
+            const $searchInput = $('.file-search');
+            if ($searchInput.length) {
+                $searchInput.val('');
+                // Clear the tab-switching flag after a delay
+                setTimeout(function() {
+                    $searchInput.removeData('tab-switching');
+                }, 200);
+            }
+            
+            // Reinitialize search functionality after table update
+            if (typeof window.reinitializeSearch === 'function') {
+                setTimeout(function() {
+                    window.reinitializeSearch();
+                }, 100);
+            }
+            
             // Check if folder is empty (no files or folders)
             try {
                 const table = document.querySelector('.file-list-table');
@@ -775,6 +797,19 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
         function filterDocuments(filterType) {
             currentListMode = filterType;
             
+            // Update stored search content BEFORE clearing search (so restoration uses correct content)
+            if (typeof window.updateSearchOriginalContent === 'function') {
+                window.updateSearchOriginalContent();
+            }
+            
+            // Set flag to prevent search restoration during tab switch
+            // We'll clear search after content is loaded
+            const $searchInput = $('.file-search');
+            if ($searchInput.length) {
+                // Store flag in data attribute to prevent restoration
+                $searchInput.data('tab-switching', true);
+            }
+            
             // Clear folder context when switching to filtered views
             window.currentFolderId = null;
             // Also clear any folder highlight in the explorer
@@ -929,6 +964,28 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                 // Re-init handlers and tooltips after DOM update
                 if (window.reinitializeFileListEventHandlers) {
                     window.reinitializeFileListEventHandlers();
+                }
+                
+                // Update stored search content after table update
+                if (typeof window.updateSearchOriginalContent === 'function') {
+                    window.updateSearchOriginalContent();
+                }
+                
+                // Clear search input AFTER content is loaded (without triggering restoration)
+                const $searchInput = $('.file-search');
+                if ($searchInput.length) {
+                    $searchInput.val('');
+                    // Clear the tab-switching flag after a delay
+                    setTimeout(function() {
+                        $searchInput.removeData('tab-switching');
+                    }, 200);
+                }
+                
+                // Reinitialize search functionality after table update
+                if (typeof window.reinitializeSearch === 'function') {
+                    setTimeout(function() {
+                        window.reinitializeSearch();
+                    }, 100);
                 }
                 
                 // Clean up existing tooltips before creating new ones
