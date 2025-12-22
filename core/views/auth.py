@@ -139,19 +139,16 @@ def login_view(request):
                 else:
                     # User exists but password is incorrect
                     field_errors['password'] = 'Incorrect password. Please try again.'
-                    messages.error(request, 'Invalid login credentials. Please check your email and password.')
                     failure_reason = 'Incorrect password'
             except CustomUser.DoesNotExist:
                 logger.warning(f"Login failed - user does not exist: {email}")
                 # Email doesn't exist in our system
                 field_errors['email'] = 'Please enter correct email address.'
-                messages.error(request, 'Invalid login credentials. Please check your email and password.')
                 failure_reason = 'User does not exist'
             except Exception as e:
                 logger.error(f"Error checking user existence during login: {str(e)}")
                 # Generic error for any unexpected issues
                 field_errors['email'] = 'Unable to verify email address. Please try again.'
-                messages.error(request, 'Login error. Please try again.')
                 failure_reason = f'Error: {str(e)}'
 
             # Create audit log entry for failed login attempt
