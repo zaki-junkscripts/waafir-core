@@ -66,16 +66,51 @@
   </div>
 
   <script>
-    // Reload the page after a short delay
-    setTimeout(function() {
-      {% if referer %}
-      // Redirect to the referer page
-      window.location.href = '{{ referer|safe }}';
+    // Prevent infinite reload loops
+    // Check if we've already tried to reload
+    const reloadKey = 'csrf_reload_attempted';
+    const hasReloaded = sessionStorage.getItem(reloadKey);
+    
+    if (hasReloaded) {
+      // If we've already tried reloading, redirect to dashboard/login instead
+      sessionStorage.removeItem(reloadKey);
+      {% if user.is_authenticated %}
+      window.location.href = '/dashboard/';
       {% else %}
-      // Reload current page
-      window.location.reload();
+      window.location.href = '/login/';
       {% endif %}
-    }, 1000);
+    } else {
+      // Mark that we're attempting a reload
+      sessionStorage.setItem(reloadKey, 'true');
+      
+      // Reload the page after a short delay
+      setTimeout(function() {
+        {% if referer %}
+        // Redirect to the referer page (only if it's a GET request)
+        // Validate referer is not the same as current page and not a CSRF error page
+        const currentUrl = window.location.href;
+        const refererUrl = '{{ referer|safe }}';
+        
+        if (refererUrl && refererUrl !== currentUrl && !refererUrl.includes('/403') && !refererUrl.includes('csrf')) {
+          window.location.href = refererUrl;
+        } else {
+          // Fallback to dashboard/login
+          {% if user.is_authenticated %}
+          window.location.href = '/dashboard/';
+          {% else %}
+          window.location.href = '/login/';
+          {% endif %}
+        }
+        {% else %}
+        // No referer, redirect to dashboard/login
+        {% if user.is_authenticated %}
+        window.location.href = '/dashboard/';
+        {% else %}
+        window.location.href = '/login/';
+        {% endif %}
+        {% endif %}
+      }, 1000);
+    }
   </script>
 </body>
 </html>

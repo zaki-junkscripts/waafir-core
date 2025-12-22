@@ -40,12 +40,38 @@ def csrf_failure_view(request, reason=""):
             'status': 403
         }, status=403)
     
-    # For regular form submissions, render the template with auto-reload
-    # Get the referer URL or default to current path
-    referer = request.META.get('HTTP_REFERER', request.path)
+    # For regular form submissions, prevent infinite loops
+    # If we're already on the CSRF error page, redirect to home/login instead
+    if request.path == '/403-csrf/' or 'csrf' in request.path.lower():
+        from django.shortcuts import redirect
+        if request.user.is_authenticated:
+            return redirect('dashboard')
+        else:
+            return redirect('login')
+    
+    # Get the referer URL, but only if it's a GET request and different from current path
+    referer = request.META.get('HTTP_REFERER')
+    
+    # Only use referer if it's a GET request and different from current path
+    # For POST requests or if referer is same as current path, redirect to dashboard/login
+    if request.method == 'POST' or (referer and referer == request.build_absolute_uri()):
+        from django.shortcuts import redirect
+        if request.user.is_authenticated:
+            return redirect('dashboard')
+        else:
+            return redirect('login')
+    
+    # If no referer or referer is invalid, redirect to dashboard/login
+    if not referer:
+        from django.shortcuts import redirect
+        if request.user.is_authenticated:
+            return redirect('dashboard')
+        else:
+            return redirect('login')
     
     context = {
         'referer': referer,
+        'user': request.user,  # Pass user to template for authentication check
     }
     
     return render(request, '403_csrf.html', context, status=403)
