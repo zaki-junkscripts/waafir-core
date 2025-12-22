@@ -9,6 +9,7 @@ import logging
 from core.models import SubscriptionPlan, Subscription
 from core.services.stripe_service import StripeService
 from core.utils.profile_utils import get_active_business_profile
+from core.utils.settings_helper import is_kyc_required
 
 logger = logging.getLogger(__name__)
 
@@ -31,10 +32,13 @@ def onboarding_subscription(request):
     user_business_profile = get_active_business_profile(request)
     actual_business_profile = user_business_profile.business_profile if user_business_profile else None
     if actual_business_profile and actual_business_profile.is_investor():
-            # Investors don't need subscription, mark onboarding as completed
-            request.user.is_onboarding_completed = True
-            request.user.save()
-            return redirect('onboarding_step_three')
+            # Investors don't need subscription
+            # Check if KYC is required before redirecting
+            if actual_business_profile.requires_kyc:
+                return redirect('onboarding_step_three')
+            # KYC not required, complete onboarding
+            request.user.update_onboarding_status()
+            return redirect('dashboard')
     
     if actual_business_profile and actual_business_profile.owner_id != request.user.id:
         # Non-owner users shouldn't manage billing; mark onboarding complete and continue
@@ -47,13 +51,23 @@ def onboarding_subscription(request):
         try:
             subscription = actual_business_profile.subscription
             if subscription:
-                # User already has subscription, redirect to KYC
-                return redirect('onboarding_step_three')
+                # User already has subscription, check if KYC is required
+                if actual_business_profile.requires_kyc:
+                    return redirect('onboarding_step_three')
+                # KYC not required, complete onboarding
+                request.user.update_onboarding_status()
+                return redirect('dashboard')
         except Subscription.DoesNotExist:
             pass
     
     # Get available plans
     plans = SubscriptionPlan.objects.filter(is_active=True).order_by('monthly_price')
+    
+    # Get global KYC setting for template (stepper display)
+    kyc_required_globally = is_kyc_required()
+    
+    # Check if user is investor (for stepper display)
+    is_investor = actual_business_profile.is_investor() if actual_business_profile else False
     
     context = {
         'plans': plans,
@@ -61,6 +75,8 @@ def onboarding_subscription(request):
         'business_profile': user_business_profile,
         'is_mandatory': True,  # Flag to show this is mandatory
         'current_step': 3,
+        'kyc_required_globally': kyc_required_globally,  # For stepper display
+        'is_investor': is_investor,  # For stepper display
     }
     
     return render(request, 'onboarding/subscription.html', context)
@@ -115,7 +131,17 @@ def onboarding_subscription_success(request):
     Handle successful subscription creation during onboarding
     """
     messages.success(request, "Subscription created successfully! You can now continue with your profile setup.")
-    return redirect('onboarding_step_three')
+    
+    # Check if KYC is required before redirecting
+    user_business_profile = get_active_business_profile(request)
+    actual_business_profile = user_business_profile.business_profile if user_business_profile else None
+    
+    if actual_business_profile and actual_business_profile.requires_kyc:
+        return redirect('onboarding_step_three')
+    
+    # KYC not required, complete onboarding
+    request.user.update_onboarding_status()
+    return redirect('dashboard')
 
 @login_required(login_url='login')
 def onboarding_skip_subscription(request):
@@ -123,4 +149,14 @@ def onboarding_skip_subscription(request):
     Allow users to skip subscription during onboarding (they can subscribe later)
     """
     messages.info(request, "You can subscribe later from your dashboard. Continuing with profile setup...")
-    return redirect('onboarding_step_three')
+    
+    # Check if KYC is required before redirecting
+    user_business_profile = get_active_business_profile(request)
+    actual_business_profile = user_business_profile.business_profile if user_business_profile else None
+    
+    if actual_business_profile and actual_business_profile.requires_kyc:
+        return redirect('onboarding_step_three')
+    
+    # KYC not required, complete onboarding
+    request.user.update_onboarding_status()
+    return redirect('dashboard')
