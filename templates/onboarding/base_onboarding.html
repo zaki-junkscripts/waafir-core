@@ -38,10 +38,11 @@
         {% if current_step > 2 %}<i class="bi bi-check2-all"></i>{% elif current_step == 2 %}<span class="dot"></span>{% else %}2{% endif %}
       </div>
       <div class="ms-2 label text-s">Platform NDA</div>
-      <div class="line {% if current_step >= 3 %}active{% endif %}"></div>
+      <div class="line {% if current_step >= 3 and not is_investor %}active{% elif current_step >= 4 and is_investor %}active{% endif %}"></div>
     </div>
 
-    <!-- Step 3: Subscription Plan -->
+    <!-- Step 3: Subscription Plan (hidden for investors) -->
+    {% if not is_investor %}
     <div class="d-flex align-items-center flex-grow-1">
       <div class="indicator {% if current_step == 3 %}current{% elif current_step > 3 %}completed{% else %}upcoming{% endif %}">
         {% if current_step > 3 %}<i class="bi bi-check2-all"></i>{% elif current_step == 3 %}<span class="dot"></span>{% else %}3{% endif %}
@@ -49,13 +50,27 @@
       <div class="ms-2 label text-s">Subscription Plan</div>
       <div class="line {% if current_step >= 4 %}active{% endif %}"></div>
     </div>
+    {% endif %}
 
-    <!-- Step 4: KYC (optional) -->
+    <!-- Step 4: KYC (optional) - Step 3 for investors, Step 4 for startups -->
     {% if kyc_required_globally %}
-    <div class="d-flex align-items-center">
-      <div class="indicator {% if current_step == 4 %}current{% elif current_step > 4 %}completed{% else %}upcoming{% endif %}">{% if current_step > 4 %}<i class="bi bi-check2-all"></i>{% elif current_step == 4 %}<span class="dot"></span>{% else %}4{% endif %}</div>
-      <div class="ms-2 label text-s">KYC/AML Info <small class="text-muted">(Optional)</small></div>
-    </div>
+      {% if is_investor %}
+        {% comment %}For investors: KYC is step 3 (subscription is hidden), but current_step is still 4{% endcomment %}
+        <div class="d-flex align-items-center">
+          <div class="indicator {% if current_step == 4 %}current{% elif current_step > 4 %}completed{% else %}upcoming{% endif %}">
+            {% if current_step > 4 %}<i class="bi bi-check2-all"></i>{% elif current_step == 4 %}<span class="dot"></span>{% else %}3{% endif %}
+          </div>
+          <div class="ms-2 label text-s">KYC/AML Info <small class="text-muted">(Optional)</small></div>
+        </div>
+      {% else %}
+        {% comment %}For startups: KYC is step 4 (after subscription){% endcomment %}
+        <div class="d-flex align-items-center">
+          <div class="indicator {% if current_step == 4 %}current{% elif current_step > 4 %}completed{% else %}upcoming{% endif %}">
+            {% if current_step > 4 %}<i class="bi bi-check2-all"></i>{% elif current_step == 4 %}<span class="dot"></span>{% else %}4{% endif %}
+          </div>
+          <div class="ms-2 label text-s">KYC/AML Info <small class="text-muted">(Optional)</small></div>
+        </div>
+      {% endif %}
     {% endif %}
   </div>
 

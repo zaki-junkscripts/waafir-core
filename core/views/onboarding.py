@@ -454,6 +454,13 @@ def onboarding_step_one(request):
     # Get global KYC setting for template
     kyc_required_globally = is_kyc_required()
     
+    # Check if user is investor (for stepper display)
+    is_investor = False
+    if request.user.has_business_profile:
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile and user_business_profile.business_profile:
+            is_investor = user_business_profile.business_profile.is_investor()
+    
     context = {
         'valid_types': {
             'investor': BusinessProfile.UserProfileType.INVESTOR.value,
@@ -466,7 +473,8 @@ def onboarding_step_one(request):
         'current_step': 1,
         'business_stage_options': business_stage_options,
         'profile_type_options': profile_type_options,
-        'kyc_required_globally': kyc_required_globally
+        'kyc_required_globally': kyc_required_globally,
+        'is_investor': is_investor,
     }
     return render(request, 'onboarding/step_one.html', context)
 
@@ -552,10 +560,18 @@ def onboarding_step_two(request):
     # Get global KYC setting for template consistency
     kyc_required_globally = is_kyc_required()
     
+    # Check if user is investor (for stepper display)
+    is_investor = False
+    if request.user.has_business_profile:
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile and user_business_profile.business_profile:
+            is_investor = user_business_profile.business_profile.is_investor()
+    
     return render(request, 'onboarding/step_two.html', {
         'company_name': company_name, 
         'current_step': 2,
-        'kyc_required_globally': kyc_required_globally
+        'kyc_required_globally': kyc_required_globally,
+        'is_investor': is_investor,
     })
 
 @login_required(login_url='login')
@@ -597,6 +613,16 @@ def onboarding_step_three(request):
     except BusinessProfile.DoesNotExist:
         messages.error(request, 'Business profile not found.')
         return redirect('onboarding_step_one')
+    
+    # Check if KYC is actually required for this business profile
+    # If not required, complete onboarding and redirect to dashboard
+    if not business_profile.requires_kyc:
+        request.user.update_onboarding_status()
+        return redirect('dashboard')
+    
+    # Check if user is investor (for stepper display)
+    is_investor = business_profile.is_investor()
+    context['is_investor'] = is_investor
     
     # Check if this is for updating an existing KYC/AML profile
     is_update = request.user.has_completed_kyc
