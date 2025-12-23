@@ -2,7 +2,7 @@
 {% for node in nodes %}
     <li class="mb-1">
         <div class="d-flex align-items-center folder-row">
-            <img src="{% static 'assets/images/new-icons/folder-upload.svg' %}" alt="Folder" style="width: 16px; height: 16px;" class="me-2">
+            <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 16px; height: 16px;" class="me-2">
             <a href="{% url 'transaction-detail' transaction.id %}?folder_path={{ node.path|urlencode }}"
                class="text-decoration-none text-xs font-weight-semibold text-secondary-950 fw-semibold flex-grow-1 folder-link {% if current_path == node.path %}active-folder{% endif %}">
                 {{ node.name }}
