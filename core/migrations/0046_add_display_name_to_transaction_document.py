@@ -95,22 +95,4 @@ class Migration(migrations.Migration):
             name='query_params',
             field=models.JSONField(blank=True, default=core.models.request_log._default_dict),
         ),
-        migrations.CreateModel(
-            name='DocumentArtifact',
-            fields=[
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ('artifact_type', models.CharField(choices=[('summary', 'Summary'), ('translation', 'Translation')], max_length=32)),
-                ('language', models.CharField(default='en', max_length=10)),
-                ('title', models.CharField(blank=True, max_length=255, null=True)),
-                ('text', models.TextField(blank=True, null=True)),
-                ('s3_key', models.CharField(blank=True, max_length=1024, null=True)),
-                ('document_version', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='artifacts', to='core.documentversion')),
-            ],
-            options={
-                'db_table': 'document_artifacts',
-                'indexes': [models.Index(fields=['artifact_type', 'language'], name='document_ar_artifac_c9cc17_idx'), models.Index(fields=['document_version', 'artifact_type', 'language'], name='document_ar_documen_cf9b30_idx')],
-            },
-        ),
     ]
