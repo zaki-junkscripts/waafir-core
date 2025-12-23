@@ -54,7 +54,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                 <button class="btn btn-sm p-0 me-2 toggle-node {% if d.active_child_folders_count|default:0 == 0 %}invisible{% endif %}" data-folder-id="{{ d.id }}" aria-label="Toggle" title="Toggle">
                                     <i class="bi bi-chevron-right text-secondary"></i>
                                 </button>
-                                <img src="{% static 'assets/images/new-icons/folder.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
+                                <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
                                 <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="{{ d.id }}" data-children-count="{{ d.active_children_count|default:0 }}">{{ d.document_name }}</a>
                                 
                                 <!-- Three-dot menu for folder actions -->
@@ -339,7 +339,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                 <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
                                     <i class="bi bi-chevron-right text-secondary"></i>
                                 </button>
-                                <img src="{% static 'assets/images/new-icons/folder.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
+                                <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
                                 <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${f.id}">${f.name}</a>
                                 
                                 <div class="dropdown folder-menu">
@@ -457,7 +457,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                                 <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
                                     <i class="bi bi-chevron-right text-secondary"></i>
                                 </button>
-                                <img src="{% static 'assets/images/new-icons/folder.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
+                                <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
                                 <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${f.id}">${f.name}</a>
                                 
                                 <div class="dropdown folder-menu">
@@ -682,7 +682,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                             <button class="btn btn-sm p-0 me-2 toggle-node ${f.children_count > 0 ? '' : 'invisible'}" data-folder-id="${f.id}" aria-label="Toggle" title="Toggle">
                                 <i class="bi bi-chevron-right text-secondary"></i>
                             </button>
-                            <img src="{% static 'assets/images/new-icons/folder.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
+                            <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="Folder" style="width: 20px; height: 20px;">
                             <a href="#" class="text-decoration-none ms-2 flex-grow-1 folder-link text-xs font-weight-regular text-secondary-950" data-folder-id="${f.id}">${f.name}</a>
                             
                             <div class="dropdown folder-menu">
@@ -1109,7 +1109,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
             const version = doc.version || 1;
             const modified = doc.updated_at || doc.modified || '-';
             // Use folder.svg for folders, otherwise use the provided icon_class
-            const displayIconClass = isFolder ? 'assets/images/new-icons/folder.svg' : iconClass;
+            const displayIconClass = isFolder ? 'assets/images/new-icons/folder-2.svg' : iconClass;
             const isFavorite = !!doc.is_favorite;
             
             // Build actions per mode

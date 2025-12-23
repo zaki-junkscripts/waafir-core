@@ -253,7 +253,7 @@ function confirmUnarchive() {
                                     });
                                     
                                     // Update ONLY the sidebar - stay on archived tab
-                                    const img = '/static/assets/images/new-icons/folder.svg';
+                                    const img = '/static/assets/images/new-icons/folder-2.svg';
                                     rootContainer.innerHTML = folders
                                       .map(
                                         (f) => `
