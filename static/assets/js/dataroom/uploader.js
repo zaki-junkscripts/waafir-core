@@ -49,28 +49,6 @@ function getFileIcon(file) {
     return iconMap[extension] || 'bi-file-earmark-fill';
 }
 
-// Helper function to format failed files with their error messages
-function formatFailedFiles(failedFiles) {
-    if (!failedFiles || failedFiles.length === 0) {
-        return '';
-    }
-    
-    const displayFiles = failedFiles.slice(0, 5);
-    const remainingCount = failedFiles.length - displayFiles.length;
-    
-    let formattedErrors = displayFiles.map(file => {
-        const fileName = file.name || 'Unknown file';
-        const errorMsg = file.error || 'Unknown error';
-        return `${fileName}: ${errorMsg}`;
-    }).join('<br>');
-    
-    if (remainingCount > 0) {
-        formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
-    }
-    
-    return formattedErrors;
-}
-
 // Sync MAX_FILE_SIZE from UPLOAD_CONFIG (set by main.js)
 function syncMaxFileSize() {
     // Check if UPLOAD_CONFIG is available (set by main.js)
@@ -286,28 +264,19 @@ function uploadMultipleFolders(folderNames, allFiles) {
     // Function to handle completion of all folders
     function handleAllFoldersComplete() {
         if (allUploadedCount > 0) {
-            let message = `${allUploadedCount} file${allUploadedCount > 1 ? 's' : ''} uploaded from ${totalFolders} folder${totalFolders > 1 ? 's' : ''}`;
+            let message = `${allUploadedCount} files uploaded from ${totalFolders} folders`;
             if (allFailedCount > 0) {
-                // Show details of failed files with error messages
+                // Show details of failed files if available
                 if (allFailedFiles && allFailedFiles.length > 0) {
-                    const failedDetails = formatFailedFiles(allFailedFiles);
-                    showNotification(message + `<br><br>${allFailedCount} file${allFailedCount > 1 ? 's' : ''} failed:<br>${failedDetails}`, 'warning');
+                    const failedNames = allFailedFiles.map(f => f.name).join('<br>');
+                    showNotification(message + ` <br>${allFailedCount} files failed: <br>${failedNames}`, 'warning');
                 } else {
-                    showNotification(message + `<br><br>${allFailedCount} file${allFailedCount > 1 ? 's' : ''} failed`, 'warning');
+                    showNotification(message + ` <br>${allFailedCount} files failed`, 'warning');
                 }
             } else {
                 showNotification(message, 'success');
             }
-        } else if (allFailedCount > 0) {
-            // All files failed
-            let errorMessage = `All ${allFailedCount} file${allFailedCount > 1 ? 's' : ''} failed to upload`;
-            if (allFailedFiles && allFailedFiles.length > 0) {
-                const failedDetails = formatFailedFiles(allFailedFiles);
-                errorMessage += `:<br>${failedDetails}`;
-            }
-            showNotification(errorMessage, 'error');
         }
-        
         // Hide progress container after a delay
         setTimeout(() => {
             $('#upload-progress-container').addClass('d-none');
@@ -485,7 +454,7 @@ function createTopLevelFolder(folderName, files) {
     if (parentFolderId) {
         data.folder_id = parentFolderId;
     } else {
-        showNotification("Creating folder at root level", "success");
+        showNotification("Creating folder at root level", "error");
     }
     
 
@@ -616,45 +585,14 @@ function uploadFilesToFolderWithCallback(files, folderId, folderName, onComplete
         processData: false,
         contentType: false,
         success: function(response) {
-            const uploadedCount = response.uploaded_count || 0;
-            const failedCount = response.failed_count || 0;
-            
-            // If no files were uploaded, delete the empty folder
-            if (uploadedCount === 0 && files.length > 0) {
-                deleteEmptyFolder(folderId, folderName);
-            }
-            
             if (response.success) {
-                onComplete(uploadedCount, failedCount, response.failed_files || []);
+                onComplete(response.uploaded_count || 0, response.failed_count || 0, response.failed_files || []);
             } else {
                 onComplete(0, files.length, response.failed_files);
             }
         },
         error: function(xhr, status, errorThrown) {
-            // If upload request failed completely, delete the empty folder
-            deleteEmptyFolder(folderId, folderName);
-            onComplete(0, files.length, xhr.responseJSON?.failed_files || []);
-        }
-    });
-}
-
-// Delete empty folder if all uploads failed
-function deleteEmptyFolder(folderId, folderName) {
-    if (!folderId) return;
-    
-    $.ajax({
-        url: `/dataroom/document/${folderId}/permanently-delete/`,
-        method: "POST",
-        headers: {
-            "X-CSRFToken": getCookie("csrftoken"),
-        },
-        success: function(data) {
-            if (data.success) {
-                console.log(`Empty folder "${folderName}" has been permanently deleted due to failed uploads`);
-            }
-        },
-        error: function(xhr) {
-            console.error(`Failed to delete empty folder "${folderName}":`, xhr.responseJSON?.error || xhr.statusText);
+            onComplete(0, files.length, xhr.responseJSON.failed_files);
         }
     });
 }
@@ -780,45 +718,18 @@ function uploadFilesToFolder(files, folderId, folderName) {
             return xhr;
         },
         success: function(response) {
-            const uploadedCount = response.uploaded_count || 0;
-            const failedCount = response.failed_count || 0;
+            let message =
+              response.message ||
+              `${response.uploaded_count} files uploaded successfully`;
               
-            if (response.success && uploadedCount > 0) {
-                // Show success message for uploaded files
-                showNotification(`${uploadedCount} file${uploadedCount > 1 ? 's' : ''} uploaded to Folder: ${folderName}`, "success");
+            if (response.success && response.uploaded_count > 0) {
+                showNotification(`${response.uploaded_count} files uploaded to Folder: ${folderName}`, "success");
                 
-                // If there were failed files, show detailed error information
-                if (failedCount > 0 && response.failed_files && response.failed_files.length > 0) {
-                    let message = response.message;
-                    if (!message || !message.includes('Failed files')) {
-                        const failedDetails = formatFailedFiles(response.failed_files);
-                        message = `Failed files:<br>${failedDetails}`;
-                    }
+                if (response.failed_count > 0) {
                     showNotification(message, "warning");
                 }
             } else {
-                // All files failed or no files uploaded
-                let errorMessage = 'Failed to upload files';
-                
-                if (response.failed_files && response.failed_files.length > 0) {
-                    // Use backend message if available and contains error details
-                    if (response.message && response.message.includes('Failed files')) {
-                        errorMessage = response.message;
-                    } else {
-                        // Construct detailed error message from failed_files
-                        const failedDetails = formatFailedFiles(response.failed_files);
-                        errorMessage = `All ${response.failed_files.length} file${response.failed_files.length > 1 ? 's' : ''} failed to upload:<br>${failedDetails}`;
-                    }
-                } else if (response.message) {
-                    errorMessage = response.message;
-                }
-                
-                showNotification(errorMessage, "error");
-                
-                // If no files were uploaded, delete the empty folder
-                if (uploadedCount === 0 && files.length > 0) {
-                    deleteEmptyFolder(folderId, folderName);
-                }
+                showNotification("Failed to upload files", "error");
             }
             
             // Hide progress container after a delay
@@ -836,13 +747,10 @@ function uploadFilesToFolder(files, folderId, folderName) {
             // Trigger storage update event
             $(document).trigger('storageUpdated');
             
-            // Auto-expand and select the last created folder (only if uploads succeeded)
-            if (uploadedCount > 0 && lastCreatedFolder && typeof window.expandAndSelectFolder === 'function') {
+            // Auto-expand and select the last created folder
+            if (lastCreatedFolder && typeof window.expandAndSelectFolder === 'function') {
                 window.expandAndSelectFolder(lastCreatedFolder.id, lastCreatedFolder.name);
                 lastCreatedFolder = null; // Clear after use
-            } else if (uploadedCount === 0) {
-                // Clear lastCreatedFolder if we deleted it
-                lastCreatedFolder = null;
             }
             
             // Refresh document list (full file-list container to toggle empty state correctly)
@@ -853,36 +761,15 @@ function uploadFilesToFolder(files, folderId, folderName) {
             }
         },
         error: function(xhr, status, errorThrown) {
-            let errorMessage = 'Upload failed';
-            
             try {
                 const errorResponse = JSON.parse(xhr.responseText);
                 
-                if (errorResponse.message) {
-                    errorMessage = errorResponse.message;
-                } else if (errorResponse.error) {
-                    errorMessage = errorResponse.error;
-                }
-                
-                // If there are failed_files in the error response, format them properly
                 if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
-                    const failedDetails = formatFailedFiles(errorResponse.failed_files);
-                    if (errorMessage === 'Upload failed' || !errorMessage.includes('Failed files')) {
-                        const failedCount = errorResponse.failed_files.length;
-                        errorMessage = `Upload failed. ${failedCount} file${failedCount > 1 ? 's' : ''} had errors:<br>${failedDetails}`;
-                    } else if (!errorMessage.includes(failedDetails)) {
-                        // Append failed details if not already in message
-                        errorMessage += `<br><br>Failed files:<br>${failedDetails}`;
-                    }
+                    showNotification(errorResponse.message, "error");
                 }
             } catch (e) {
                 showNotification("Could not parse error response", "error");
             }
-            
-            showNotification(errorMessage, "error");
-            
-            // If upload request failed completely, delete the empty folder
-            deleteEmptyFolder(folderId, folderName);
             
             // Hide progress container
             $('#upload-progress-container').addClass('d-none');
@@ -978,21 +865,15 @@ function uploadFilesDirectly(files) {
             return xhr;
         },
         success: function(response) {
+            
             // Handle the new response format with uploaded_files and failed_files
             if (response.success && response.uploaded_count > 0) {
-                // If there were failed files, show detailed error information
-                if (response.failed_count > 0 && response.failed_files && response.failed_files.length > 0) {
-                    // Use backend message if available, otherwise construct our own
-                    let message = response.message;
-                    if (!message || !message.includes('Failed files')) {
-                        const successMsg = `${response.uploaded_count} file${response.uploaded_count > 1 ? 's' : ''} uploaded successfully.`;
-                        const failedDetails = formatFailedFiles(response.failed_files);
-                        message = `${successMsg}<br><br>Failed files:<br>${failedDetails}`;
-                    }
+                let message = response.message || `${response.uploaded_count} files uploaded successfully`;
+                
+                // If there were failed files, show a warning instead of success
+                if (response.failed_count > 0) {
                     showNotification(message, 'warning');
                 } else {
-                    // All files succeeded
-                    let message = response.message || `${response.uploaded_count} file${response.uploaded_count > 1 ? 's' : ''} uploaded successfully`;
                     showNotification(message, 'success');
                 }
                 
@@ -1020,22 +901,12 @@ function uploadFilesDirectly(files) {
                 }
             } else {
                 // All files failed or no files uploaded
-                let errorMessage = 'Upload failed';
-                
+                let errorMessage = response.message || 'Upload failed';
                 if (response.failed_files && response.failed_files.length > 0) {
-                    // Use backend message if available and contains error details
-                    if (response.message && response.message.includes('Failed files')) {
-                        errorMessage = response.message;
-                    } else {
-                        // Construct detailed error message from failed_files
-                        const failedCount = response.failed_files.length;
-                        const failedDetails = formatFailedFiles(response.failed_files);
-                        errorMessage = `All ${failedCount} file${failedCount > 1 ? 's' : ''} failed to upload:<br>${failedDetails}`;
-                    }
-                } else if (response.message) {
-                    errorMessage = response.message;
+                    // Show details of failed files
+                    const failedNames = response.failed_files.map(f => f.name).join(', ');
+                    errorMessage += `: ${failedNames}`;
                 }
-                
                 showNotification(errorMessage, 'error');
                 $('#upload-progress-container').addClass('d-none');
                 $('#upload-progress-list').empty();
@@ -1055,16 +926,9 @@ function uploadFilesDirectly(files) {
                     errorMessage = errorResponse.error;
                 }
                 
-                // If there are failed_files in the error response, format them properly
+                // If there are failed_files in the error response, show details
                 if (errorResponse.failed_files && errorResponse.failed_files.length > 0) {
-                    const failedDetails = formatFailedFiles(errorResponse.failed_files);
-                    if (errorMessage === 'Upload failed' || !errorMessage.includes('Failed files')) {
-                        const failedCount = errorResponse.failed_files.length;
-                        errorMessage = `Upload failed. ${failedCount} file${failedCount > 1 ? 's' : ''} had errors:<br>${failedDetails}`;
-                    } else if (!errorMessage.includes(failedDetails)) {
-                        // Append failed details if not already in message
-                        errorMessage += `<br><br>Failed files:<br>${failedDetails}`;
-                    }
+                    showNotification("Failed files in error:", errorResponse.failed_files);
                 }
 
             } catch (e) {
