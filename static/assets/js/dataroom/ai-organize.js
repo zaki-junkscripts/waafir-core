@@ -1,7 +1,8 @@
 (function () {
     const trigger = document.getElementById('aiOrganizeButton');
     const modalEl = document.getElementById('aiOrganizeModal');
-    if (!trigger || !modalEl) {
+    // Allow programmatic usage even when there is no trigger button (e.g. landing page)
+    if (!modalEl) {
         return;
     }
 
@@ -24,9 +25,14 @@
     const renameTable = document.querySelector('#aiOrganizeRenameTable tbody');
     const renameEmpty = document.getElementById('aiOrganizeRenameEmpty');
     const stageInput = document.getElementById('aiOrganizeStageValue');
+    const transactionActionsContainer = document.getElementById('aiOrganizeTransactionActions');
+    const createTransactionBtn = document.getElementById('aiOrganizeCreateTransaction');
 
     let latestCacheKey = null;
+    let latestFundingType = null;
     let missingListCollapsed = false;
+    window.aiOrganizeDocumentMappings = window.aiOrganizeDocumentMappings || [];
+    window.aiOrganizeRenameSuggestions = window.aiOrganizeRenameSuggestions || [];
 
     function showAlert(kind, message) {
         if (!alertBox) {
@@ -138,23 +144,75 @@
         if (!mappings || mappings.length === 0) {
             const row = document.createElement('tr');
             const cell = document.createElement('td');
-            cell.colSpan = 2;
+            cell.colSpan = 4;
             cell.textContent = 'No mapping data available.';
             mappingTable.appendChild(row);
             row.appendChild(cell);
             return;
         }
 
-        mappings.forEach((mapping) => {
+        mappings.forEach((mapping, idx) => {
             const row = document.createElement('tr');
+            row.dataset.aiMappingRow = 'true';
+            row.dataset.documentId = mapping.document_id || '';
+            row.dataset.documentName = mapping.document_name || '';
+
+            const includeCell = document.createElement('td');
+            const includeInput = document.createElement('input');
+            includeInput.type = 'checkbox';
+            includeInput.className = 'form-check-input';
+            includeInput.checked = mapping.include !== false;
+            includeInput.setAttribute('aria-label', `Include document ${idx + 1}`);
+            includeCell.appendChild(includeInput);
+
             const nameCell = document.createElement('td');
-            nameCell.textContent = mapping.document_name || 'Untitled';
+            nameCell.innerHTML = `
+                <div class="d-flex flex-column">
+                    <span class="text-sm fw-semibold">${mapping.document_name || 'Untitled'}</span>
+                    ${mapping.document_id ? `<span class="text-xs text-muted">ID: ${mapping.document_id}</span>` : ''}
+                </div>
+            `;
+
             const pathCell = document.createElement('td');
-            pathCell.textContent = mapping.suggested_path || '—';
+            const pathInput = document.createElement('input');
+            pathInput.type = 'text';
+            pathInput.className = 'form-control form-control-sm';
+            pathInput.value = mapping.suggested_path || '';
+            pathInput.placeholder = 'e.g. Financials/Statements';
+            pathCell.appendChild(pathInput);
+
+            const displayCell = document.createElement('td');
+            const displayInput = document.createElement('input');
+            displayInput.type = 'text';
+            displayInput.className = 'form-control form-control-sm';
+            displayInput.value = mapping.display_name || mapping.suggested_name || mapping.document_name || 'Untitled';
+            displayInput.placeholder = 'Display name';
+            displayCell.appendChild(displayInput);
+
+            row.appendChild(includeCell);
             row.appendChild(nameCell);
             row.appendChild(pathCell);
+            row.appendChild(displayCell);
             mappingTable.appendChild(row);
         });
+    }
+
+    function collectMappingsFromTable() {
+        const rows = mappingTable ? mappingTable.querySelectorAll('[data-ai-mapping-row]') : [];
+        const payload = [];
+        rows.forEach((row) => {
+            const includeCheckbox = row.querySelector('input[type="checkbox"]');
+            const pathInput = row.querySelector('input[type="text"]');
+            const displayInput = row.querySelectorAll('input[type="text"]')[1];
+            payload.push({
+                document_id: row.dataset.documentId || null,
+                document_name: row.dataset.documentName || null,
+                include: includeCheckbox ? includeCheckbox.checked : true,
+                suggested_path: pathInput ? pathInput.value : '',
+                display_name: displayInput ? displayInput.value : ''
+            });
+        });
+        return payload;
     }
 
     function renderRenameSuggestions(suggestions) {
@@ -191,15 +249,25 @@
         renderMappings(payload.result?.document_mappings || []);
         renderRenameSuggestions(payload.result?.rename_suggestions || []);
         showAlert('success', 'Structure suggestion completed.');
+        window.aiOrganizeDocumentMappings = payload.result?.document_mappings || [];
+        window.aiOrganizeRenameSuggestions = payload.result?.rename_suggestions || [];
         if (exportJsonBtn && exportPdfBtn) {
             exportJsonBtn.removeAttribute('disabled');
             exportPdfBtn.removeAttribute('disabled');
+        }
+        
+        // Show the create transaction action
+        if (transactionActionsContainer) {
+            transactionActionsContainer.classList.remove('d-none');
         }
     }
 
     function fetchSuggestions(formData) {
         setLoading(true);
         showAlert('info', 'Generating structure suggestions. This may take a moment...');
+        
+        // Store the funding type for later use
+        latestFundingType = formData.funding_type;
 
         return fetch('/dataroom/ai/suggest-structure/', {
             method: 'POST',
@@ -221,6 +289,7 @@
             .then((data) => {
                 latestCacheKey = data.cache_key;
                 renderResults(data);
+                return data;
             })
             .catch((error) => {
                 console.error('AI Organise error', error);
@@ -228,10 +297,18 @@
                 resultsContainer.classList.add('d-none');
                 placeholder.classList.remove('d-none');
                 latestCacheKey = null;
+                latestFundingType = null;
+                window.aiOrganizeDocumentMappings = [];
+                window.aiOrganizeRenameSuggestions = [];
                 if (exportJsonBtn && exportPdfBtn) {
                     exportJsonBtn.setAttribute('disabled', 'disabled');
                     exportPdfBtn.setAttribute('disabled', 'disabled');
                 }
+                // Hide transaction actions on error
+                if (transactionActionsContainer) {
+                    transactionActionsContainer.classList.add('d-none');
+                }
+                throw error;
             })
             .finally(() => {
                 setLoading(false);
@@ -269,9 +346,11 @@
             });
     }
 
-    trigger.addEventListener('click', () => {
-        modal.show();
-    });
+    if (trigger) {
+        trigger.addEventListener('click', () => {
+            modal.show();
+        });
+    }
 
     form.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -296,9 +375,96 @@
         missingToggle.textContent = missingListCollapsed ? 'Show list' : 'Hide list';
     });
 
+    // Custom accept handler for integration (e.g., AI-first transaction flow)
+    let onAcceptHandler = null;
+
+    // Handle "Accept and Create Transaction" button click
+    if (createTransactionBtn) {
+        createTransactionBtn.addEventListener('click', () => {
+            if (!latestCacheKey) {
+                showAlert('error', 'Please run AI Organise first to generate suggestions.');
+                return;
+            }
+
+            // Mark accept flow and close the AI Organize modal
+            window.aiOrganizeAccepting = true;
+            modal.hide();
+
+            // Prefer a custom accept handler when provided
+            if (typeof onAcceptHandler === 'function') {
+                onAcceptHandler({
+                    cacheKey: latestCacheKey,
+                    fundingType: latestFundingType,
+                    mappings: collectMappingsFromTable(),
+                    renameSuggestions: window.aiOrganizeRenameSuggestions || []
+                });
+                return;
+            }
+            
+            // Default behavior: open create transaction modal and preset type
+            const fundingToTransactionType = {
+                'EQUITY': 'EQUITY',
+                'CONVERTIBLE_DEBT': 'CONVERTIBLE_DEBT',
+                'VENTURE_DEBT': 'VENTURE_DEBT',
+                'SENIOR_DEBT': 'SENIOR_DEBT',
+                'OTHER': 'OTHER'
+            };
+            
+            const transactionType = fundingToTransactionType[latestFundingType] || 'EQUITY';
+            
+            // Store the cache key for later use when creating the transaction
+            window.aiOrganizeCacheKey = latestCacheKey;
+            window.aiOrganizeTransactionType = transactionType;
+            
+            if (typeof openCreateTransactionModal === 'function') {
+                openCreateTransactionModal();
+            } else {
+                showAlert('error', 'Transaction creation is not available. Please try again later.');
+            }
+        });
+    }
+
+    function startRun(options = {}) {
+        const stage = options.stage || stageInput?.value || form.dataset.stage || 'seed';
+        const funding = options.funding_type || form.querySelector('[name="funding_type"]').value;
+        if (options.showModal !== false) {
+            modal.show();
+        }
+        // If a funding value is provided, sync it to the select for consistency
+        if (funding && form.querySelector('[name=\"funding_type\"]')) {
+            const select = form.querySelector('[name=\"funding_type\"]');
+            select.value = funding;
+        }
+        return fetchSuggestions({ stage, funding_type: funding })
+            .then((data) => {
+                if (typeof options.onComplete === 'function') {
+                    options.onComplete({
+                        cacheKey: latestCacheKey,
+                        fundingType: latestFundingType,
+                        payload: data
+                    });
+                }
+                return data;
+            });
+    }
+
+    // When the AI modal hides (dismiss or after accept), re-show the create modal if it was hidden for AI
+    modalEl.addEventListener('hidden.bs.modal', () => {
+        setLoading(false);
+        if (typeof window.showCreateModalAfterAI === 'function' && !window.aiOrganizeAccepting) {
+            window.showCreateModalAfterAI();
+        }
+        window.aiOrganizeAccepting = false;
+    });
+
     window.AIOrganize = {
         rerun: () => form.dispatchEvent(new Event('submit')),
         openModal: () => modal.show(),
+        startRun,
+        setAcceptHandler: (handler) => { onAcceptHandler = handler; },
+        clearAcceptHandler: () => { onAcceptHandler = null; },
+        getCacheKey: () => latestCacheKey,
+        getFundingType: () => latestFundingType,
     };
 })();
 
