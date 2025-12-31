@@ -520,6 +520,10 @@
         return response.json();
       })
       .then(function(json) {
+        // Handle 'processing' status when metadata extraction is in progress
+        if (json && json.status === 'processing') {
+          json._isProcessing = true;
+        }
         return json;
       });
   }
@@ -592,6 +596,19 @@
         if (typeof data === 'string') {
             summaryText = data;
         } else if (data && typeof data === 'object') {
+            // Handle processing status - extraction is in progress
+            if (data._isProcessing || data.status === 'processing') {
+              bodyEl.innerHTML = '<div class="waafir-summary-loading">' +
+                '<i class="bi bi-hourglass-split me-2"></i>' +
+                (data.message || 'Document analysis in progress. Please wait...') +
+                '</div>';
+              // Auto-retry after 3 seconds
+              setTimeout(function() {
+                handleSummaryButtonClick({ target: button, preventDefault: function(){}, stopPropagation: function(){} });
+              }, 3000);
+              return;
+            }
+            
             // Extract summary text
             var results = normalizeResults(data);
             summaryText = extractSummary(results).trim();

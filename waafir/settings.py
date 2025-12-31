@@ -584,3 +584,12 @@ STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET')
 # Allow large file uploads (up to 5GB)
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5368709120  # 5GB in bytes
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5368709120  # 5GB in bytes
+
+# Direct Model API Configuration (for document metadata extraction)
+DIRECT_MODEL_API_URL = env(
+    'DIRECT_MODEL_API_URL',
+    default='https://vhzdwmnm4g.execute-api.us-east-1.amazonaws.com/model/direct'
+)
+DIRECT_MODEL_POLL_INTERVAL = env.int('DIRECT_MODEL_POLL_INTERVAL', default=2)  # seconds
+DIRECT_MODEL_MAX_POLL_ATTEMPTS = env.int('DIRECT_MODEL_MAX_POLL_ATTEMPTS', default=30)
+DIRECT_MODEL_TIMEOUT = env.int('DIRECT_MODEL_TIMEOUT', default=60)  # seconds
