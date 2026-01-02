@@ -542,8 +542,8 @@ $(function () {
     });
   };
 
-  // Configuration
-  const UPLOAD_CONFIG = {
+  // Configuration - exposed globally so uploader.js can access it
+  window.UPLOAD_CONFIG = {
     MAX_FILE_SIZE: null, // Will be set dynamically from dataroom settings
     STORAGE_LIMIT: null, // Will be set dynamically from dataroom settings
     USED_STORAGE: null, // Will be set dynamically from dataroom settings
@@ -559,14 +559,14 @@ $(function () {
             }
 
             // Ensure we have valid numbers for all storage values
-            UPLOAD_CONFIG.MAX_FILE_SIZE = parseInt(data.max_file_size) || 10 * 1024 * 1024; // Default to 10MB
-            UPLOAD_CONFIG.STORAGE_LIMIT = parseInt(data.storage_limit) || 1024 * 1024 * 1024; // Default to 1GB
-            UPLOAD_CONFIG.USED_STORAGE = parseInt(data.used_storage) || 0;
+            window.UPLOAD_CONFIG.MAX_FILE_SIZE = parseInt(data.max_file_size) || 10 * 1024 * 1024; // Default to 10MB
+            window.UPLOAD_CONFIG.STORAGE_LIMIT = parseInt(data.storage_limit) || 1024 * 1024 * 1024; // Default to 1GB
+            window.UPLOAD_CONFIG.USED_STORAGE = parseInt(data.used_storage) || 0;
             
             // Format values for display
-            const maxFileSizeMB = (UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024)).toFixed(1);
-            const usedStorageMB = (UPLOAD_CONFIG.USED_STORAGE / (1024 * 1024)).toFixed(1);
-            const storageLimitMB = (UPLOAD_CONFIG.STORAGE_LIMIT / (1024 * 1024)).toFixed(1);
+            const maxFileSizeMB = (window.UPLOAD_CONFIG.MAX_FILE_SIZE / (1024 * 1024)).toFixed(1);
+            const usedStorageMB = (window.UPLOAD_CONFIG.USED_STORAGE / (1024 * 1024)).toFixed(1);
+            const storageLimitMB = (window.UPLOAD_CONFIG.STORAGE_LIMIT / (1024 * 1024)).toFixed(1);
             
             // Update storage display if elements exist
             const storageUsageDisplay = $('.storage-usage-display');
@@ -606,9 +606,9 @@ $(function () {
         .fail(function(jqXHR, textStatus, errorThrown) {
             console.error('Failed to fetch storage configuration:', textStatus, errorThrown);
             // Fallback to reasonable defaults if fetch fails
-            UPLOAD_CONFIG.MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-            UPLOAD_CONFIG.STORAGE_LIMIT = 1024 * 1024 * 1024; // 1GB
-            UPLOAD_CONFIG.USED_STORAGE = 0;
+            window.UPLOAD_CONFIG.MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+            window.UPLOAD_CONFIG.STORAGE_LIMIT = 1024 * 1024 * 1024; // 1GB
+            window.UPLOAD_CONFIG.USED_STORAGE = 0;
         });
   }
 
@@ -808,6 +808,28 @@ $(function () {
         return xhr;
       },
       success: function (data) {
+        // Helper function to format failed files with their error messages
+        function formatFailedFiles(failedFiles) {
+          if (!failedFiles || failedFiles.length === 0) {
+            return '';
+          }
+          
+          const displayFiles = failedFiles.slice(0, 5);
+          const remainingCount = failedFiles.length - displayFiles.length;
+          
+          let formattedErrors = displayFiles.map(file => {
+            const fileName = file.name || 'Unknown file';
+            const errorMsg = file.error || 'Unknown error';
+            return `${fileName}: ${errorMsg}`;
+          }).join('<br>');
+          
+          if (remainingCount > 0) {
+            formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
+          }
+          
+          return formattedErrors;
+        }
+        
         if (data.error) {
           $(`#${progressId}`).addClass("text-danger");
           showNotification(data.error);
@@ -832,6 +854,14 @@ $(function () {
             });
           }
           
+          // Show failed files with detailed error messages if any
+          if (data.failed_files && data.failed_files.length > 0) {
+            const failedDetails = formatFailedFiles(data.failed_files);
+            const failedCount = data.failed_files.length;
+            let errorMessage = `${failedCount} file${failedCount > 1 ? 's' : ''} failed to upload:<br>${failedDetails}`;
+            showNotification(errorMessage, "error");
+          }
+          
           // Update storage information in header
           updateStorageConfig();
           
@@ -847,7 +877,41 @@ $(function () {
       },
       error: function (xhr) {
         $(`#${progressId}`).addClass("text-danger");
-        showNotification(xhr.responseJSON?.error || "Failed to upload file");
+        
+        // Helper function to format failed files with their error messages
+        function formatFailedFiles(failedFiles) {
+          if (!failedFiles || failedFiles.length === 0) {
+            return '';
+          }
+          
+          const displayFiles = failedFiles.slice(0, 5);
+          const remainingCount = failedFiles.length - displayFiles.length;
+          
+          let formattedErrors = displayFiles.map(file => {
+            const fileName = file.name || 'Unknown file';
+            const errorMsg = file.error || 'Unknown error';
+            return `${fileName}: ${errorMsg}`;
+          }).join('<br>');
+          
+          if (remainingCount > 0) {
+            formattedErrors += `<br>... and ${remainingCount} more file${remainingCount > 1 ? 's' : ''}`;
+          }
+          
+          return formattedErrors;
+        }
+        
+        let errorMessage = xhr.responseJSON?.error || "Failed to upload file";
+        
+        // Check if response contains failed_files with detailed errors
+        if (xhr.responseJSON?.failed_files && xhr.responseJSON.failed_files.length > 0) {
+          const failedDetails = formatFailedFiles(xhr.responseJSON.failed_files);
+          const failedCount = xhr.responseJSON.failed_files.length;
+          errorMessage = `Upload failed. ${failedCount} file${failedCount > 1 ? 's' : ''} had errors:<br>${failedDetails}`;
+        } else if (xhr.responseJSON?.message) {
+          errorMessage = xhr.responseJSON.message;
+        }
+        
+        showNotification(errorMessage, "error");
       },
       complete: function () {
         activeUploads--;

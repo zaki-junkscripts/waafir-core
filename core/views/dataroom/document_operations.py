@@ -210,8 +210,9 @@ def upload_document(request):
             try:
                 # Check if file size exceeds the dataroom's max_file_size
                 try:
-                    if file.size > dataroom.max_file_size:
-                        error_msg = f'File {file.name} exceeds the maximum allowed size of {dataroom.max_file_size_formatted}'
+                    effective_max_size = dataroom.get_effective_max_file_size()
+                    if file.size > effective_max_size:
+                        error_msg = f'File {file.name} exceeds the maximum allowed size of {filesizeformat(effective_max_size)}'
                         failed_files.append({'name': file.name, 'error': error_msg})
                         continue
                 except (AttributeError, TypeError) as e:
@@ -241,10 +242,10 @@ def upload_document(request):
                     target_document_path = '/'
                 
 
-                # Check if the upload would exceed the dataroom storage limit
+                # Check if the upload would exceed the dataroom effective storage limit
                 file_size = file.size
                 current_storage = dataroom.used_storage
-                storage_limit = dataroom.storage_limit
+                storage_limit = dataroom.get_effective_storage_limit()
                 
                 # Check for existing document in the target folder
                 existing_document = Document.objects.filter(
@@ -739,7 +740,21 @@ def download_document(request, document_id, version=None):
             file_name=document.document_name,
             content_disposition='attachment'  # Force download instead of display
         )
-                
+        
+        # Track bandwidth image.pngusage
+        try:
+            from core.models import Subscription
+            
+            business_profile = get_active_business_profile(request)
+            if business_profile:
+                actual_business_profile = business_profile.business_profile
+                subscription = actual_business_profile.subscription
+                file_size = document_version.size if document_version else document.size
+                if file_size:
+                    subscription.update_usage('file_download', file_size)
+        except Exception as e:
+            logger.warning(f"Failed to track bandwidth usage: {str(e)}")
+                    
         view_as_pdf = can_be_converted_to_pdf(document.document_type)
         if success:          
             if document.document_type == 'application/xlsx':
@@ -854,6 +869,22 @@ def download_version(request, version_id):
         logger.error(f"Failed to generate download URL for version {version.id}: {result}")
         return JsonResponse({'error': 'Failed to generate download URL'}, status=500)
     
+    # Track bandwidth usage
+    try:
+        from core.models import Subscription
+        
+        business_profile = get_active_business_profile(request)
+        if business_profile:
+            actual_business_profile = business_profile.business_profile
+            subscription = actual_business_profile.subscription
+            
+            # Get file size for bandwidth tracking
+            file_size = version.size if 'version' in locals() and version else document.size
+            if file_size:
+                subscription.update_usage('file_download', file_size)
+    except Exception as e:
+        logger.warning(f"Failed to track bandwidth usage: {str(e)}")
+        
     # Check if document type supports watermarking
     view_as_pdf = can_be_converted_to_pdf(document.document_type)
     
@@ -1006,8 +1037,9 @@ def delete_item(request, document_id):
                 version.archived = True
                 version.save()
         
-        # Remove document from favorites when archived
-        Favorite.objects.filter(document=document_item).delete()
+        # Remove document from favorites when archived (scoped to business profile)
+        business_profile = document_item.dataroom.business_profile
+        Favorite.objects.filter(document=document_item, business_profile=business_profile).delete()
         
         return JsonResponse({
             'success': True,
@@ -1017,6 +1049,55 @@ def delete_item(request, document_id):
     except Exception as e:
         logger.error(f"Error archiving document {document_id}: {str(e)}")
         return JsonResponse({'error': f"An error occurred while archiving: {str(e)}"}, status=500)
+
+@login_required(login_url='login')
+@require_POST
+def permanently_delete_empty_folder(request, document_id):
+    """Permanently delete an empty folder (used when folder upload fails)"""
+    try:
+        document_item = get_object_or_404(Document, id=document_id)
+        
+        # Only allow deletion of folders
+        if not document_item.is_folder:
+            return JsonResponse({'error': 'This endpoint is only for folders'}, status=400)
+        
+        # Check if folder is empty (no non-archived children)
+        has_children = Document.objects.filter(
+            parent=document_item,
+            archived=False
+        ).exists()
+        
+        if has_children:
+            return JsonResponse({
+                'error': 'Cannot permanently delete folder with contents. Please archive instead.'
+            }, status=400)
+        
+        # Get business profile from dataroom
+        business_profile = document_item.dataroom.business_profile
+        
+        # Check role-based permissions (Owners, Admins, Editors can modify)
+        has_role_permission = can_modify_documents(request.user, business_profile)
+        
+        # Check direct document permissions
+        has_direct_permission = document_item.owner == request.user
+        
+        if not (has_role_permission or has_direct_permission):
+            raise PermissionDenied("You don't have permission to delete this folder.")
+        
+        # Permanently delete the folder
+        folder_name = document_item.document_name
+        document_item.delete()
+        
+        logger.info(f"Permanently deleted empty folder {folder_name} (ID: {document_id})")
+        
+        return JsonResponse({
+            'success': True,
+            'message': f'Folder "{folder_name}" has been permanently deleted'
+        })
+        
+    except Exception as e:
+        logger.error(f"Error permanently deleting folder {document_id}: {str(e)}")
+        return JsonResponse({'error': f"An error occurred while deleting: {str(e)}"}, status=500)
 
 @login_required(login_url='login')
 def view_document(request, document_id):
@@ -1572,7 +1653,11 @@ def get_document_details(request, document_id):
             'watermarked_url': watermarked_url,  # Temporary URL for viewing
             'owner': f"{document.owner.first_name} {document.owner.last_name}",
             'owner_id': str(document.owner.id),  # Ensure owner_id is a string
-            'is_favorite': Favorite.objects.filter(user=request.user, document=document).exists(),
+            'is_favorite': Favorite.objects.filter(
+                user=request.user, 
+                document=document,
+                business_profile=document.dataroom.business_profile
+            ).exists(),
             'is_archived': document.archived,  # Add archived status
             'excel_url': excel_url,
             'can_edit': document.owner == request.user or DocumentAccess.objects.filter(

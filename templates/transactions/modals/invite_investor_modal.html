@@ -61,7 +61,8 @@
                                        id="view_documents" 
                                        name="permissions" 
                                        value="view_documents"
-                                       checked>
+                                       checked
+                                       disabled>
                                 <label for="view_documents" class="custom-checkbox-label">
                                     <span class="custom-checkbox-custom"></span>
                                     View documents
@@ -73,7 +74,8 @@
                                        id="request_versions" 
                                        name="permissions" 
                                        value="request_versions"
-                                       checked>
+                                       checked
+                                       disabled>
                                 <label for="request_versions" class="custom-checkbox-label">
                                     <span class="custom-checkbox-custom"></span>
                                     Request new versions
@@ -146,6 +148,7 @@
     font-size: 14px;
     color: #333;
     user-select: none;
+    font-family: var(--font-family-primary);
 }
 
 .custom-checkbox-custom {
@@ -174,6 +177,17 @@
 
 .custom-checkbox:focus + .custom-checkbox-label .custom-checkbox-custom {
     box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.2);
+}
+
+.custom-checkbox:disabled + .custom-checkbox-label {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.custom-checkbox:disabled + .custom-checkbox-label .custom-checkbox-custom {
+    background-color: var(--primary-850);
+    border-color: var(--primary-850);
+    cursor: not-allowed;
 }
 
 .cancel-invite-button {
@@ -221,6 +235,28 @@
 
 .search-result-item:last-child {
     border-bottom: none;
+}
+
+.search-result-item.startup-user-blocked {
+    background-color: #fff5f5;
+    border-left: 3px solid #dc3545;
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+.search-result-item.startup-user-blocked:hover {
+    background-color: #ffeaea;
+}
+
+.search-result-item.has-access {
+    background-color: #f0f8ff;
+    border-left: 3px solid #2196F3;
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+.search-result-item.has-access:hover {
+    background-color: #e3f2fd;
 }
 
 .search-result-name {
@@ -305,6 +341,9 @@
 // Global variables for investor selection
 let selectedInvestorIds = new Set();
 let selectedInvestorDetails = new Map(); // Store investor details
+let selectedEmails = new Set(); // Store email-only invitations
+let selectedEmailDetails = new Map(); // Store email details
+let selectedUserInvitations = new Map(); // Store user-specific invitations: key = "investor_id:user_email", value = {investor_id, user_id, user_email, name, company, role}
 let searchTimeout = null;
 
 // Invite Investor Modal Functions
@@ -318,9 +357,12 @@ function openInviteInvestorModal(transactionId) {
     // Set the transaction ID
     transactionIdField.value = transactionId;
     
-    // Reset selected investors
+    // Reset selected investors and emails
     selectedInvestorIds.clear();
     selectedInvestorDetails.clear();
+    selectedEmails.clear();
+    selectedEmailDetails.clear();
+    selectedUserInvitations.clear();
     updateSelectedInvestorsDisplay();
     
     // Reset button state to normal
@@ -390,32 +432,112 @@ function displaySearchResults(results) {
     const resultsContainer = document.getElementById('investorResults');
     if (!resultsContainer) return;
     
+    // Get the current search query to check if it's an email
+    const searchInput = document.getElementById('investor_name');
+    const query = searchInput ? searchInput.value.trim() : '';
+    const isEmailQuery = query.includes('@') && query.length >= 3;
+    
     if (!results || results.length === 0) {
-        resultsContainer.innerHTML = '<div class="search-result-item">No investors found</div>';
-        resultsContainer.style.display = 'block';
+        // If query looks like an email, show option to invite as new investor
+        if (isEmailQuery) {
+            resultsContainer.innerHTML = `
+                <div class="search-result-item" 
+                     data-email="${query}"
+                     data-type="email">
+                    <div class="search-result-name">${query}</div>
+                    <div class="search-result-details">
+                        Invite as new investor
+                    </div>
+                </div>
+            `;
+            resultsContainer.style.display = 'block';
+            
+            // Add click handler for the new investor option
+            const emailOption = resultsContainer.querySelector('.search-result-item[data-type="email"]');
+            if (emailOption) {
+                emailOption.addEventListener('click', function() {
+                    selectEmail(this);
+                });
+            }
+        } else {
+            resultsContainer.innerHTML = '<div class="search-result-item" style="cursor: default;">No investors found</div>';
+            resultsContainer.style.display = 'block';
+        }
         return;
     }
     
-    resultsContainer.innerHTML = results.map(investor => `
-        <div class="search-result-item" 
-             data-id="${investor.id}" 
-             data-name="${investor.owner_name}" 
-             data-company="${investor.company_name}" 
-             data-email="${investor.email}">
-            <div class="search-result-name">${investor.owner_name}</div>
-            <div class="search-result-details">
-                ${investor.company_name}<br>
-                ${investor.email}
-            </div>
-        </div>
-    `).join('');
+    resultsContainer.innerHTML = results.map(result => {
+        // Handle existing investors
+        if (result.is_existing && result.id) {
+            const isStartupUser = result.is_startup_user || false;
+            const hasAccess = result.has_access || false;
+            const startupUserClass = isStartupUser ? 'startup-user-blocked' : '';
+            const hasAccessClass = hasAccess ? 'has-access' : '';
+            const combinedClass = `${startupUserClass} ${hasAccessClass}`.trim();
+            
+            let statusMessage = '';
+            if (isStartupUser) {
+                statusMessage = '<br><span style="color: #dc3545; font-weight: 500;">⚠ Startup user - cannot be invited</span>';
+            } else if (hasAccess) {
+                statusMessage = '<br><span style="color: #2196F3; font-weight: 500;">✓ Already part of this transaction</span>';
+            }
+            
+            return `
+                <div class="search-result-item ${combinedClass}" 
+                     data-id="${result.id}" 
+                     data-name="${result.owner_name}" 
+                     data-company="${result.company_name}" 
+                     data-email="${result.email}"
+                     data-user-id="${result.user_id || ''}"
+                     data-is-owner="${result.is_owner !== undefined ? result.is_owner : true}"
+                     data-role="${result.role || ''}"
+                     data-is-startup-user="${isStartupUser}"
+                     data-has-access="${hasAccess}"
+                     data-type="investor">
+                    <div class="search-result-name">${result.owner_name || result.email}</div>
+                    <div class="search-result-details">
+                        ${result.company_name || 'No company'}<br>
+                        ${result.email}${result.role ? ' • ' + result.role : ''}${result.profile_type ? ' • ' + result.profile_type : ''}
+                        ${statusMessage}
+                    </div>
+                </div>
+            `;
+        }
+        // Handle new user email invitation
+        else if (result.is_new_user || (!result.is_existing && result.email)) {
+            return `
+                <div class="search-result-item" 
+                     data-email="${result.email}"
+                     data-type="email">
+                    <div class="search-result-name">${result.email}</div>
+                    <div class="search-result-details">
+                        Invite as new investor
+                    </div>
+                </div>
+            `;
+        }
+        return '';
+    }).filter(html => html).join('');
     
     resultsContainer.style.display = 'block';
     
     // Add click handlers to results
     resultsContainer.querySelectorAll('.search-result-item').forEach(item => {
         item.addEventListener('click', function() {
-            selectInvestor(this);
+            // Prevent selection if item has access or is a startup user
+            const hasAccess = this.dataset.hasAccess === 'true';
+            const isStartupUser = this.dataset.isStartupUser === 'true';
+            
+            if (hasAccess || isStartupUser) {
+                return; // Don't allow selection
+            }
+            
+            const type = this.dataset.type;
+            if (type === 'investor') {
+                selectInvestor(this);
+            } else if (type === 'email') {
+                selectEmail(this);
+            }
         });
     });
 }
@@ -432,18 +554,114 @@ function selectInvestor(resultElement) {
     const investorName = resultElement.dataset.name;
     const investorCompany = resultElement.dataset.company;
     const investorEmail = resultElement.dataset.email;
+    const userId = resultElement.dataset.userId;
+    const isOwner = resultElement.dataset.isOwner === 'true';
+    const role = resultElement.dataset.role || 'Owner';
+    const isStartupUser = resultElement.dataset.isStartupUser === 'true';
+    const hasAccess = resultElement.dataset.hasAccess === 'true';
     
-    // Skip if already selected
-    if (selectedInvestorIds.has(investorId)) {
+    // Check if this investor profile already has access to the transaction
+    if (hasAccess) {
+        showNotification('This investor profile is already part of this transaction. No need to send another invitation.', 'info');
         return;
     }
     
-    // Add to selected set and store details
-    selectedInvestorIds.add(investorId);
-    selectedInvestorDetails.set(investorId, {
-        name: investorName,
-        company: investorCompany,
-        email: investorEmail
+    // Check if user is associated with a Startup profile - block invitation
+    if (isStartupUser) {
+        showNotification('This email is already linked to a startup account. You cannot invite this user as an investor in the transaction. Please contact support to resolve this issue.', 'error');
+        return;
+    }
+    
+    // Check if this is a user-specific invitation (not the owner)
+    if (!isOwner && userId) {
+        // This is a user-specific invitation (editor/viewer/admin)
+        const invitationKey = `${investorId}:${investorEmail.toLowerCase()}`;
+        
+        // Skip if already selected
+        if (selectedUserInvitations.has(invitationKey)) {
+            return;
+        }
+        
+        // Remove from other selections if present
+        if (selectedInvestorIds.has(investorId) && selectedInvestorDetails.get(investorId)?.email === investorEmail) {
+            // If owner was selected, we'll keep both (owner and user)
+        }
+        if (selectedEmails.has(investorEmail)) {
+            selectedEmails.delete(investorEmail);
+            selectedEmailDetails.delete(investorEmail);
+        }
+        
+        // Add to user-specific invitations
+        selectedUserInvitations.set(invitationKey, {
+            investor_id: investorId,
+            user_id: userId,
+            user_email: investorEmail.toLowerCase(),
+            name: investorName,
+            company: investorCompany,
+            role: role
+        });
+    } else {
+        // This is the owner invitation
+        // Skip if already selected
+        if (selectedInvestorIds.has(investorId)) {
+            return;
+        }
+        
+        // Remove email if it was selected separately
+        if (selectedEmails.has(investorEmail)) {
+            selectedEmails.delete(investorEmail);
+            selectedEmailDetails.delete(investorEmail);
+        }
+        
+        // Remove user-specific invitation if exists for this email
+        const invitationKey = `${investorId}:${investorEmail.toLowerCase()}`;
+        if (selectedUserInvitations.has(invitationKey)) {
+            selectedUserInvitations.delete(invitationKey);
+        }
+        
+        // Add to selected set and store details
+        selectedInvestorIds.add(investorId);
+        selectedInvestorDetails.set(investorId, {
+            name: investorName,
+            company: investorCompany,
+            email: investorEmail
+        });
+    }
+    
+    // Clear search input and hide results
+    document.getElementById('investor_name').value = '';
+    hideSearchResults();
+    
+    // Update display
+    updateSelectedInvestorsDisplay();
+    validateInviteInvestorForm();
+}
+
+function selectEmail(resultElement) {
+    const email = resultElement.dataset.email.toLowerCase().trim();
+    
+    // Skip if already selected
+    if (selectedEmails.has(email)) {
+        return;
+    }
+    
+    // Check if this email is already selected as an investor
+    let alreadySelectedAsInvestor = false;
+    selectedInvestorDetails.forEach((details, investorId) => {
+        if (details.email.toLowerCase() === email) {
+            alreadySelectedAsInvestor = true;
+        }
+    });
+    
+    if (alreadySelectedAsInvestor) {
+        return;
+    }
+    
+    // Add to selected emails
+    selectedEmails.add(email);
+    selectedEmailDetails.set(email, {
+        email: email,
+        isNewUser: true
     });
     
     // Clear search input and hide results
@@ -459,21 +677,21 @@ function updateSelectedInvestorsDisplay() {
     const container = document.getElementById('selectedInvestors');
     if (!container) return;
     
-    if (selectedInvestorIds.size === 0) {
+    if (selectedInvestorIds.size === 0 && selectedEmails.size === 0 && selectedUserInvitations.size === 0) {
         container.innerHTML = '';
         return;
     }
     
-    // Display each selected investor with their details
-    container.innerHTML = Array.from(selectedInvestorIds).map(investorId => {
+    // Display selected investors (owners)
+    const investorHtml = Array.from(selectedInvestorIds).map(investorId => {
         const details = selectedInvestorDetails.get(investorId);
         return `
-            <div class="selected-investor" data-id="${investorId}">
+            <div class="selected-investor" data-id="${investorId}" data-type="investor">
                 <div class="selected-investor-info">
                     <div class="selected-investor-name">${details.name}</div>
                     <div class="selected-investor-details">
                         ${details.company}<br>
-                        ${details.email}
+                        ${details.email} • Owner
                     </div>
                 </div>
                 <button type="button" class="remove-investor" onclick="removeSelectedInvestor('${investorId}')">
@@ -484,6 +702,48 @@ function updateSelectedInvestorsDisplay() {
             </div>
         `;
     }).join('');
+    
+    // Display user-specific invitations (editors/viewers/admins)
+    const userInvitationHtml = Array.from(selectedUserInvitations.values()).map(invitation => {
+        const key = `${invitation.investor_id}:${invitation.user_email}`;
+        return `
+            <div class="selected-investor" data-key="${key}" data-type="user-invitation">
+                <div class="selected-investor-info">
+                    <div class="selected-investor-name">${invitation.name}</div>
+                    <div class="selected-investor-details">
+                        ${invitation.company}<br>
+                        ${invitation.user_email} • ${invitation.role}
+                    </div>
+                </div>
+                <button type="button" class="remove-investor" onclick="removeSelectedUserInvitation('${key}')">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                </button>
+            </div>
+        `;
+    }).join('');
+    
+    // Display selected emails (new users)
+    const emailHtml = Array.from(selectedEmails).map(email => {
+        return `
+            <div class="selected-investor" data-email="${email}" data-type="email">
+                <div class="selected-investor-info">
+                    <div class="selected-investor-name">${email}</div>
+                    <div class="selected-investor-details">
+                        New investor invitation
+                    </div>
+                </div>
+                <button type="button" class="remove-investor" onclick="removeSelectedEmail('${email}')">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                </button>
+            </div>
+        `;
+    }).join('');
+    
+    container.innerHTML = investorHtml + userInvitationHtml + emailHtml;
 }
 
 function removeSelectedInvestor(investorId) {
@@ -493,9 +753,25 @@ function removeSelectedInvestor(investorId) {
     validateInviteInvestorForm();
 }
 
+function removeSelectedEmail(email) {
+    selectedEmails.delete(email);
+    selectedEmailDetails.delete(email);
+    updateSelectedInvestorsDisplay();
+    validateInviteInvestorForm();
+}
+
+function removeSelectedUserInvitation(key) {
+    selectedUserInvitations.delete(key);
+    updateSelectedInvestorsDisplay();
+    validateInviteInvestorForm();
+}
+
 function clearAllSelectedInvestors() {
     selectedInvestorIds.clear();
     selectedInvestorDetails.clear();
+    selectedEmails.clear();
+    selectedEmailDetails.clear();
+    selectedUserInvitations.clear();
     updateSelectedInvestorsDisplay();
     validateInviteInvestorForm();
 }
@@ -509,8 +785,8 @@ function submitInviteInvestor() {
     // Validate form
     const transactionId = document.getElementById('invite_transaction_id').value;
     
-    if (selectedInvestorIds.size === 0) {
-        showNotification('Please select at least one investor.', 'error');
+    if (selectedInvestorIds.size === 0 && selectedEmails.size === 0 && selectedUserInvitations.size === 0) {
+        showNotification('Please select at least one investor or enter an email address.', 'error');
         return;
     }
     
@@ -525,13 +801,23 @@ function submitInviteInvestor() {
     buttonLoading.style.display = 'flex';
     
     // Get selected permissions
-    const canView = document.getElementById('view_documents').checked;
+    // View documents and Request versions are always enabled and required
+    const canView = true; // Always true - cannot be disabled
     const canDownload = document.getElementById('download_documents').checked;
-    const canEdit = document.getElementById('request_versions').checked;
+    const canEdit = true; // Always true - cannot be disabled
+    
+    // Prepare user-specific invitations
+    const user_invitations = Array.from(selectedUserInvitations.values()).map(invitation => ({
+        investor_id: invitation.investor_id,
+        user_id: invitation.user_id,
+        user_email: invitation.user_email
+    }));
     
     // Prepare JSON data
     const requestData = {
         investor_ids: Array.from(selectedInvestorIds),
+        emails: Array.from(selectedEmails),
+        user_invitations: user_invitations,
         can_view: canView,
         can_download: canDownload,
         can_edit: canEdit
@@ -585,13 +871,16 @@ function clearInviteInvestorForm() {
         form.reset();
         // Clear transaction ID
         document.getElementById('invite_transaction_id').value = '';
-        // Set default permissions
+        // Set default permissions (view and request are always checked and disabled)
         document.getElementById('view_documents').checked = true;
         document.getElementById('request_versions').checked = true;
         document.getElementById('download_documents').checked = false;
-        // Clear selected investors
+        // Clear selected investors and emails
         selectedInvestorIds.clear();
         selectedInvestorDetails.clear();
+        selectedEmails.clear();
+        selectedEmailDetails.clear();
+        selectedUserInvitations.clear();
         updateSelectedInvestorsDisplay();
         hideSearchResults();
         validateInviteInvestorForm();
@@ -605,8 +894,8 @@ function validateInviteInvestorForm() {
         return false;
     }
     
-    // Check if at least one investor is selected
-    const isValid = selectedInvestorIds.size > 0;
+    // Check if at least one investor, email, or user invitation is selected
+    const isValid = selectedInvestorIds.size > 0 || selectedEmails.size > 0 || selectedUserInvitations.size > 0;
     
     // Update button state
     submitBtn.disabled = !isValid;
@@ -621,7 +910,8 @@ function setupInviteInvestorFormValidation() {
         // Add search functionality
         investorNameInput.addEventListener('input', function() {
             const query = this.value.trim();
-            if (query.length >= 2) {
+            // Search if query is at least 2 characters, or if it looks like an email
+            if (query.length >= 2 || (query.includes('@') && query.length >= 3)) {
                 searchInvestors(query);
             } else {
                 hideSearchResults();

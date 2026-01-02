@@ -81,7 +81,7 @@ CSRF_COOKIE_HTTPONLY = False  # Allow JavaScript to access the cookie
 CSRF_COOKIE_SAMESITE = 'Lax'  # Prevents CSRF in modern browsers
 CSRF_COOKIE_AGE = 6 * 60 * 60  # 6 hours in seconds, matching session age
 CSRF_USE_SESSIONS = False  # Store CSRF token in cookie instead of session
-CSRF_FAILURE_VIEW = 'django.views.csrf.csrf_failure'
+CSRF_FAILURE_VIEW = 'core.views.csrf_handler.csrf_failure_view'
 
 # Session Settings
 SESSION_COOKIE_AGE = 6 * 60 * 60  # 6 hours in seconds

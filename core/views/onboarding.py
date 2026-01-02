@@ -58,6 +58,20 @@ def onboarding_step_one(request):
     if request.user.has_business_profile:
         return redirect(request.user.current_onboarding_url)
     
+    # Check if user has a pending transaction invitation (should create investor profile)
+    transaction_invitation_token = request.session.get('transaction_invitation_token')
+    transaction_invitation_email = request.session.get('transaction_invitation_email')
+    has_transaction_invitation = False
+    
+    if transaction_invitation_token and transaction_invitation_email:
+        from core.models import TransactionAccess
+        transaction_access = TransactionAccess.objects.filter(
+            invitation_token=transaction_invitation_token,
+            email=transaction_invitation_email,
+            invitation_accepted=False
+        ).first()
+        has_transaction_invitation = transaction_access is not None
+    
     if request.method == 'POST':
         company_name = request.POST.get('company_name')
         address = request.POST.get('address')
@@ -168,6 +182,63 @@ def onboarding_step_one(request):
             messages.error(request, 'Invalid user type selected.')
             return render(request, 'onboarding/step_one.html', {'current_step': 1})
         
+        # Check if user has transaction invitation - must be investor
+        transaction_invitation_token = request.session.get('transaction_invitation_token')
+        transaction_invitation_email = request.session.get('transaction_invitation_email')
+        if transaction_invitation_token and transaction_invitation_email:
+            from core.models import TransactionAccess
+            transaction_access = TransactionAccess.objects.filter(
+                invitation_token=transaction_invitation_token,
+                email=transaction_invitation_email,
+                invitation_accepted=False
+            ).first()
+            
+            if transaction_access and user_type != BusinessProfile.UserProfileType.INVESTOR.value:
+                messages.error(request, 'You must create an investor profile to accept this transaction invitation.')
+                # Re-render with investor type pre-selected
+                business_stage_options = [
+                    ("seed", "Seed"),
+                    ("early_stage", "Early Stage"),
+                    ("growth_stage", "Growth Stage"),
+                    ("expansion_stage", "Expansion Stage"),
+                ]
+                profile_type_options = [
+                    (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
+                    (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
+                ]
+                try:
+                    countries = []
+                    for country in pycountry.countries:
+                        try:
+                            countries.append((country.alpha_2, country.name))
+                        except Exception as e:
+                            logger.warning(f"Error processing country {country}: {str(e)}")
+                            continue
+                    countries.sort(key=lambda x: x[1])
+                except Exception as e:
+                    logger.error(f"Error getting countries: {str(e)}", exc_info=True)
+                    countries = []
+                
+                context = {
+                    'errors': {'user_profile_type': 'You must select Investor to accept the transaction invitation.'},
+                    'current_step': 1,
+                    'business_stage_options': business_stage_options,
+                    'profile_type_options': profile_type_options,
+                    'countries': countries,
+                    'values': {
+                        'company_name': company_name or '',
+                        'website': website or '',
+                        'address': address or '',
+                        'user_profile_type': BusinessProfile.UserProfileType.INVESTOR.value,  # Force investor
+                        'business_segment': business_segment or '',
+                        'team_size': team_size or '',
+                        'countries_operated': countries_operated or '',
+                        'founded_date': founded_date or '',
+                    },
+                    'transaction_invitation': True
+                }
+                return render(request, 'onboarding/step_one.html', context)
+        
         try:
             # Convert string date to datetime object
             try:
@@ -227,6 +298,28 @@ def onboarding_step_one(request):
                     name=f"{company_name}'s Dataroom",
                     business_profile=business_profile
                 )
+            
+            # If user has a pending transaction invitation and created investor profile, link it
+            if transaction_invitation_token and business_profile.is_investor():
+                from core.models import TransactionAccess
+                transaction_access = TransactionAccess.objects.filter(
+                    invitation_token=transaction_invitation_token,
+                    email=request.user.email,
+                    invitation_accepted=False
+                ).first()
+                
+                if transaction_access:
+                    # Link the transaction access to the investor business profile
+                    transaction_access.investor = business_profile
+                    transaction_access.invitation_accepted = True
+                    transaction_access.save()
+                    
+                    # Clear session variables
+                    request.session.pop('transaction_invitation_token', None)
+                    request.session.pop('transaction_invitation_email', None)
+                    request.session.save()
+                    
+                    logger.info(f"Linked transaction access {transaction_access.id} to investor profile {business_profile.id} for user {request.user.email}")
             
             # If this is an investor, create a special investor subscription
             if user_type == BusinessProfile.UserProfileType.INVESTOR.value:
@@ -329,13 +422,44 @@ def onboarding_step_one(request):
         ("expansion_stage", "Expansion Stage"),
     ]
 
-    profile_type_options = [
-        (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
-        (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
-    ]
+    # Check for transaction invitation to pre-select investor type and disable startup option
+    transaction_invitation_token = request.session.get('transaction_invitation_token')
+    transaction_invitation_email = request.session.get('transaction_invitation_email')
+    has_transaction_invitation = False
+    
+    if transaction_invitation_token and transaction_invitation_email:
+        from core.models import TransactionAccess
+        transaction_access = TransactionAccess.objects.filter(
+            invitation_token=transaction_invitation_token,
+            email=transaction_invitation_email,
+            invitation_accepted=False
+        ).first()
+        has_transaction_invitation = transaction_access is not None
+    
+    # If user has transaction invitation, only show Investor option (disable Startup)
+    if has_transaction_invitation:
+        profile_type_options = [
+            (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
+        ]
+        initial_values = {
+            'user_profile_type': BusinessProfile.UserProfileType.INVESTOR.value
+        }
+    else:
+        profile_type_options = [
+            (BusinessProfile.UserProfileType.INVESTOR.value, "Investor"),
+            (BusinessProfile.UserProfileType.STARTUP.value, "Startup"),
+        ]
+        initial_values = {}
 
     # Get global KYC setting for template
     kyc_required_globally = is_kyc_required()
+    
+    # Check if user is investor (for stepper display)
+    is_investor = False
+    if request.user.has_business_profile:
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile and user_business_profile.business_profile:
+            is_investor = user_business_profile.business_profile.is_investor()
     
     context = {
         'valid_types': {
@@ -343,11 +467,14 @@ def onboarding_step_one(request):
             'startup': BusinessProfile.UserProfileType.STARTUP.value
         },
         'countries': countries,
+        'values': initial_values,
+        'transaction_invitation': has_transaction_invitation,
         'debug': True,  # Enable debug mode
         'current_step': 1,
         'business_stage_options': business_stage_options,
         'profile_type_options': profile_type_options,
-        'kyc_required_globally': kyc_required_globally
+        'kyc_required_globally': kyc_required_globally,
+        'is_investor': is_investor,
     }
     return render(request, 'onboarding/step_one.html', context)
 
@@ -433,10 +560,18 @@ def onboarding_step_two(request):
     # Get global KYC setting for template consistency
     kyc_required_globally = is_kyc_required()
     
+    # Check if user is investor (for stepper display)
+    is_investor = False
+    if request.user.has_business_profile:
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+        if user_business_profile and user_business_profile.business_profile:
+            is_investor = user_business_profile.business_profile.is_investor()
+    
     return render(request, 'onboarding/step_two.html', {
         'company_name': company_name, 
         'current_step': 2,
-        'kyc_required_globally': kyc_required_globally
+        'kyc_required_globally': kyc_required_globally,
+        'is_investor': is_investor,
     })
 
 @login_required(login_url='login')
@@ -478,6 +613,16 @@ def onboarding_step_three(request):
     except BusinessProfile.DoesNotExist:
         messages.error(request, 'Business profile not found.')
         return redirect('onboarding_step_one')
+    
+    # Check if KYC is actually required for this business profile
+    # If not required, complete onboarding and redirect to dashboard
+    if not business_profile.requires_kyc:
+        request.user.update_onboarding_status()
+        return redirect('dashboard')
+    
+    # Check if user is investor (for stepper display)
+    is_investor = business_profile.is_investor()
+    context['is_investor'] = is_investor
     
     # Check if this is for updating an existing KYC/AML profile
     is_update = request.user.has_completed_kyc

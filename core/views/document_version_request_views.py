@@ -39,7 +39,7 @@ def request_document_version(request, pk):
         transaction = get_object_or_404(Transaction, pk=pk)
         
         # Validate user is an investor with access to this transaction
-        if not is_investor(request.user):
+        if not is_investor(request.user, request):
             if request.headers.get('Content-Type') == 'application/json' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({'success': False, 'error': 'Only investors can request document versions.'}, status=403)
             messages.error(request, 'Only investors can request document versions.')
@@ -326,7 +326,7 @@ def get_document_version_requests(request):
     For startup owners/editors: shows requests for their transactions
     """
     try:
-        if is_investor(request.user):
+        if is_investor(request.user, request):
             # Get requests made by the investor
             requests = DocumentVersionRequest.objects.filter(
                 requested_by=request.user

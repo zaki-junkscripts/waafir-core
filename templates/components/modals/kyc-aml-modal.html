@@ -518,13 +518,19 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!name) {
                 showFieldError('modal_shareholder_name', 'Shareholder name is required');
                 hasErrors = true;
+            } else if (window.validateTextField) {
+                const nameValidation = window.validateTextField(name, 'name');
+                if (!nameValidation.isValid) {
+                    showFieldError('modal_shareholder_name', nameValidation.error || 'Invalid characters in name');
+                    hasErrors = true;
+                }
             }
             
             // Validate phone
             if (!phone) {
                 showFieldError('modal_shareholder_phone', 'Phone number is required');
                 hasErrors = true;
-            } else {
+            } else if (window.validatePhoneNumber) {
                 const phoneValidation = window.validatePhoneNumber(phone);
                 if (!phoneValidation.isValid) {
                     showFieldError('modal_shareholder_phone', phoneValidation.error);
@@ -746,30 +752,105 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     
-    // Add input listeners to clear errors on change
+    // Function to validate modal and enable/disable button
+    function validateShareholderModal() {
+        const name = modalName?.value?.trim() || '';
+        const phone = modalPhone?.value?.trim() || '';
+        const email = modalEmail?.value?.trim() || '';
+        const pictureKey = modalPicture?.dataset?.fileKey || '';
+        const addressKey = modalAddress?.dataset?.fileKey || '';
+        
+        // Validate name and phone using validation functions
+        const nameValid = !name || (window.validateTextField && window.validateTextField(name, 'name').isValid);
+        const phoneValid = !phone || (window.validatePhoneNumber && window.validatePhoneNumber(phone).isValid);
+        
+        // Check if there are any visible field errors in the modal
+        const modalElement = document.getElementById('kycShareholderModal');
+        let hasErrors = false;
+        if (modalElement) {
+            const errorElements = modalElement.querySelectorAll('.form-text');
+            hasErrors = Array.from(errorElements).some(el => {
+                const style = window.getComputedStyle(el);
+                const isErrorColor = style.color === 'rgb(239, 68, 68)' || 
+                                    style.color.includes('239, 68, 68') ||
+                                    getComputedStyle(document.documentElement).getPropertyValue('--error-500') && 
+                                    style.color === getComputedStyle(document.documentElement).getPropertyValue('--error-500');
+                return isErrorColor && el.textContent.trim() !== '' && style.display !== 'none';
+            });
+        }
+        
+        // Enable button only if all fields are filled, valid, and no errors
+        if (name && phone && email && pictureKey && addressKey && nameValid && phoneValid && !hasErrors) {
+            if (addBtn) {
+                addBtn.disabled = false;
+                addBtn.style.opacity = '1';
+                addBtn.style.cursor = 'pointer';
+            }
+        } else {
+            if (addBtn) {
+                addBtn.disabled = true;
+                addBtn.style.opacity = '0.6';
+                addBtn.style.cursor = 'not-allowed';
+            }
+        }
+    }
+    
+    // Add input listeners with real-time validation
     if (modalName) {
         modalName.addEventListener('input', function() {
-            clearFieldError('modal_shareholder_name');
+            const value = this.value;
+            if (value && window.validateTextField) {
+                const validation = window.validateTextField(value, 'name');
+                if (!validation.isValid) {
+                    showFieldError('modal_shareholder_name', validation.error || 'Invalid characters in name');
+                } else {
+                    clearFieldError('modal_shareholder_name');
+                }
+            } else {
+                clearFieldError('modal_shareholder_name');
+            }
+            validateShareholderModal();
         });
     }
     if (modalPhone) {
         modalPhone.addEventListener('input', function() {
-            clearFieldError('modal_shareholder_phone');
+            const value = this.value;
+            if (value && window.validatePhoneNumber) {
+                const validation = window.validatePhoneNumber(value);
+                if (!validation.isValid) {
+                    showFieldError('modal_shareholder_phone', validation.error || 'Invalid phone number');
+                } else {
+                    clearFieldError('modal_shareholder_phone');
+                }
+            } else {
+                clearFieldError('modal_shareholder_phone');
+            }
+            validateShareholderModal();
         });
     }
     if (modalEmail) {
         modalEmail.addEventListener('input', function() {
             clearFieldError('modal_shareholder_email');
+            validateShareholderModal();
         });
     }
     if (modalPicture) {
         modalPicture.addEventListener('change', function() {
             clearFieldError('modal_shareholder_picture');
+            validateShareholderModal();
         });
     }
     if (modalAddress) {
         modalAddress.addEventListener('change', function() {
             clearFieldError('modal_shareholder_address');
+            validateShareholderModal();
+        });
+    }
+    
+    // Initial validation on modal open
+    if (shareholderModal) {
+        shareholderModal.addEventListener('show.bs.modal', function() {
+            validateShareholderModal();
         });
     }
     
@@ -785,6 +866,18 @@ document.addEventListener('DOMContentLoaded', function() {
             if (editingIndex === -1) {
                 clearShareholderModal();
             }
+            
+            // Disable button initially - will be enabled by validateShareholderModal when fields are valid
+            if (addBtn) {
+                addBtn.disabled = true;
+                addBtn.style.opacity = '0.6';
+                addBtn.style.cursor = 'not-allowed';
+            }
+            
+            // Validate after a short delay to ensure fields are ready
+            setTimeout(() => {
+                validateShareholderModal();
+            }, 100);
             
             // Prevent parent modal from closing and manage z-index
             e.stopPropagation();

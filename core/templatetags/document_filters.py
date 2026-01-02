@@ -49,4 +49,13 @@ def get_document_icon_class(document):
         is_folder=document.is_folder,
         document_type=document.document_type,
         document_name=document.document_name
-    ) 
+    )
+
+@register.filter
+def sort_folders_alphabetically(documents):
+    """Sort TransactionDocument objects by document name alphabetically (folders only)"""
+    if not documents:
+        return []
+    # Filter to get only folders and sort by document_name
+    folders = [doc for doc in documents if doc.document.is_folder]
+    return sorted(folders, key=lambda x: x.document.document_name.lower()) 

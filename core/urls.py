@@ -441,6 +441,7 @@ urlpatterns = [
         path('document/<uuid:document_id>/download/<str:version>/', views.download_document, name='download_document'),
         path('document/<uuid:document_id>/download/', views.download_document, name='download_document_latest'),
         path('document/<uuid:document_id>/delete/', views.delete_item, name='delete_item'),
+        path('document/<uuid:document_id>/permanently-delete/', views.permanently_delete_empty_folder, name='permanently_delete_empty_folder'),
         path('document/<uuid:document_id>/unarchive/', views.unarchive_item, name='unarchive_item'),
         path('document/<uuid:document_id>/', views.document_preview, name='document_preview'),
         path('document/<uuid:document_id>/preview/', views.document_preview, name='document_preview_with_suffix'),

@@ -318,7 +318,22 @@
           const picture = (modalPicture?.files?.length > 0) || (modalPicture?.dataset?.fileKey?.trim());
           const address = (modalAddress?.files?.length > 0) || (modalAddress?.dataset?.fileKey?.trim());
           
-          if (name && phone && email && picture && address) {
+          // Validate name and phone using validation functions
+          const nameValid = !name || (window.validateTextField && window.validateTextField(name, 'name').isValid);
+          const phoneValid = !phone || (window.validatePhoneNumber && window.validatePhoneNumber(phone).isValid);
+          
+          // Check if there are any visible field errors in the modal
+          const modalElement = document.getElementById('shareholderModal');
+          let hasErrors = false;
+          if (modalElement) {
+              const errorElements = modalElement.querySelectorAll('.form-text[data-modal-error="true"]');
+              hasErrors = Array.from(errorElements).some(el => {
+                  const style = window.getComputedStyle(el);
+                  return style.display !== 'none' && el.textContent.trim() !== '';
+              });
+          }
+          
+          if (name && phone && email && picture && address && nameValid && phoneValid && !hasErrors) {
               if (modalDisabledWrap) modalDisabledWrap.classList.add('d-none');
               if (modalEnabledWrap) modalEnabledWrap.classList.remove('d-none');
           } else {
@@ -504,13 +519,38 @@
           });
       }
       
-      // Modal validation
+      // Modal validation - real-time validation for name and phone
       [modalName, modalPhone, modalEmail, modalPicture, modalAddress].forEach(input => {
           if (input) {
               input.addEventListener('input', function(ev){
-                  // Only clear error when field becomes valid; do not show errors on typing
-                  validateModal();
                   const id = ev.target.id;
+                  const value = ev.target.value;
+                  
+                  // Real-time validation for name field
+                  if (id === 'modal_shareholder_name') {
+                      if (value && window.validateTextField) {
+                          const validation = window.validateTextField(value, 'name');
+                          if (!validation.isValid) {
+                              setFieldError('modal_shareholder_name', validation.error || 'Invalid characters in name');
+                          } else {
+                              clearFieldError('modal_shareholder_name');
+                          }
+                      }
+                  }
+                  
+                  // Real-time validation for phone field
+                  if (id === 'modal_shareholder_phone') {
+                      if (value && window.validatePhoneNumber) {
+                          const validation = window.validatePhoneNumber(value);
+                          if (!validation.isValid) {
+                              setFieldError('modal_shareholder_phone', validation.error || 'Invalid phone number');
+                          } else {
+                              clearFieldError('modal_shareholder_phone');
+                          }
+                      }
+                  }
+                  
+                  // Other fields
                   if (id === 'modal_shareholder_picture' || id === 'modal_shareholder_address') {
                       const ok = (ev.target.files && ev.target.files.length > 0) || (ev.target.dataset && ev.target.dataset.fileKey && ev.target.dataset.fileKey.trim());
                       if (ok) clearFieldError(id);
@@ -518,12 +558,9 @@
                       const val = ev.target.value.trim();
                       const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                       if (emailRe.test(val)) clearFieldError(id);
-                  } else if (id === 'modal_shareholder_phone') {
-                      if (isValidPhoneNumber(ev.target.value)) clearFieldError(id);
-                  } else if (id === 'modal_shareholder_name') {
-                      const val = ev.target.value.trim();
-                      if (val.length >= 2) clearFieldError(id);
                   }
+                  
+                  validateModal();
               });
               input.addEventListener('change', function(ev){
                   // Mirror input handler for file inputs

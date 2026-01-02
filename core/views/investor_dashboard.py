@@ -45,6 +45,11 @@ from core.utils.demographic_charts import (
     get_ltv_analysis_data,
     create_ltv_analysis_chart
 )
+from django.contrib import messages
+from django.shortcuts import redirect, render, get_object_or_404
+from core.models import Transaction, TransactionAccess, UserBusinessProfile
+from django.middleware.csrf import get_token
+from core.utils.profile_utils import get_active_business_profile
 
 logger = logging.getLogger(__name__)
 
@@ -493,6 +498,29 @@ def handle_investor_ajax_folder_request(request, transaction, transaction_access
         document__parent=current_folder  # Filter by current folder
     ).select_related('document').order_by('document__is_folder', 'document__document_name')
     
+    # Calculate folder sizes for transaction documents only
+    def calculate_transaction_folder_size(folder_doc, transaction):
+        """Calculate total size of all files in folder that are part of the transaction"""
+        total = 0
+        # Get all transaction documents that are descendants of this folder
+        transaction_docs = TransactionDocument.objects.filter(
+            transaction=transaction,
+            is_latest=True,
+            document__hierarchy_path__contains=str(folder_doc.document.id)
+        ).select_related('document')
+        
+        # Sum up file sizes (only files, not folders)
+        for td in transaction_docs:
+            if not td.document.is_folder:
+                total += td.document.size or 0
+        
+        return total
+    
+    # Attach transaction-specific folder size to folder documents
+    for doc in documents:
+        if doc.document.is_folder:
+            doc.transaction_folder_size = calculate_transaction_folder_size(doc, transaction)
+    
     # Get document IDs for bulk permission lookup
     document_ids = [td.document.id for td in documents]
     
@@ -557,8 +585,14 @@ def investor_transaction_detail(request, pk):
     """
     Investor view for a specific transaction detail page
     """
-    # Get the user's business profile first
-    user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    # Get the active business profile from session (same pattern as InvestorTransactionDashboardView)
+    from core.utils.profile_utils import get_active_business_profile
+    user_business_profile = get_active_business_profile(request)
+    
+    # Fallback to first profile if no active profile is set
+    if not user_business_profile:
+        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
+    
     investor_profile = user_business_profile.business_profile if user_business_profile else None
     
     # Check if user has an investor profile
@@ -701,6 +735,29 @@ def investor_transaction_detail(request, pk):
         transaction=transaction,
         is_latest=True
     ).select_related('document').order_by('document__document_name')
+    
+    # Calculate folder sizes for transaction documents only
+    def calculate_transaction_folder_size(folder_doc, transaction):
+        """Calculate total size of all files in folder that are part of the transaction"""
+        total = 0
+        # Get all transaction documents that are descendants of this folder
+        transaction_docs = TransactionDocument.objects.filter(
+            transaction=transaction,
+            is_latest=True,
+            document__hierarchy_path__contains=str(folder_doc.document.id)
+        ).select_related('document')
+        
+        # Sum up file sizes (only files, not folders)
+        for td in transaction_docs:
+            if not td.document.is_folder:
+                total += td.document.size or 0
+        
+        return total
+    
+    # Attach transaction-specific folder size to folder documents
+    for doc in documents:
+        if doc.document.is_folder:
+            doc.transaction_folder_size = calculate_transaction_folder_size(doc, transaction)
     
     # Get document IDs for bulk permission lookup
     document_ids = [td.document.id for td in documents]
@@ -914,58 +971,61 @@ def investor_accept_invitation(request, pk):
     Function-based view to handle investor transaction invitation acceptance.
     This replaces the problematic ViewSet approach that was missing the request parameter.
     """
-    from django.contrib import messages
-    from django.shortcuts import redirect, render, get_object_or_404
-    from core.models import Transaction, TransactionAccess
-    import logging
-    
     logger = logging.getLogger(__name__)
-    
+
     try:
         # Convert pk to int if it's a string (just to be safe)
         if isinstance(pk, str) and pk.isdigit():
             pk = int(pk)
-        
+
         # Get the transaction
         transaction = get_object_or_404(Transaction, pk=pk)
-        
+
+        # Check permissions (common for both GET and POST requests)
+        user_business_profile = get_active_business_profile(request)
+
+        # Check if user has an investor profile
+        if not user_business_profile or not user_business_profile.business_profile.is_investor():
+            logger.warning(f"User {request.user.email} does not have an investor profile")
+            messages.error(request, "You need an investor profile to accept this invitation.")
+            return redirect('investor-transaction-dashboard')
+
+        # Check if user has permission to accept invitations (only owners and admins can accept)
+        if user_business_profile.role not in [UserBusinessProfile.UserRole.OWNER]:
+            role_display = user_business_profile.get_role_display()
+            logger.warning(f"User {request.user.email} (role: {role_display}) attempted to accept transaction invitation without permission")
+            error_message = f"Only owners can accept transaction invitations. Your current role ({role_display}) does not have permission to accept invitations."
+            messages.error(request, error_message)
+            return redirect('investor-transaction-dashboard')
+
         # If this is a GET request, show the accept invitation form
         if request.method == 'GET':
-            from django.middleware.csrf import get_token
             csrf_token = get_token(request)
             return render(request, 'transactions/investor/accept_invitation.html', {
                 'transaction': transaction,
                 'csrf_token': csrf_token,
             })
-        
-        # Get the user's investor business profile
-        user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
-        
-        if not user_business_profile or not user_business_profile.business_profile.is_investor():
-            logger.warning(f"User {request.user.email} does not have an investor profile")
-            messages.error(request, "You need an investor profile to accept this invitation.")
-            return redirect('investor-transaction-dashboard')
-        
+
         # Find the pending invitation
         access = TransactionAccess.objects.filter(
             transaction=transaction,
             email=request.user.email,
             invitation_accepted=False
         ).first()
-        
+
         if not access:
             logger.warning(f"No pending invitation found for user {request.user.email} and transaction {pk}")
             messages.error(request, 'No pending invitation found for this transaction.')
             return redirect('investor-transaction-dashboard')
-        
+
         # Update access record
         access.investor = user_business_profile.business_profile
         access.invitation_accepted = True
         access.save()
-        
+
         messages.success(request, 'You have successfully accepted the invitation to this transaction.')
         return redirect('investor-transaction-detail', pk=transaction.pk)
-        
+
     except Exception as e:
         logger.exception(f"Error in investor_accept_invitation: {str(e)}")
         messages.error(request, f'An error occurred: {str(e)}')

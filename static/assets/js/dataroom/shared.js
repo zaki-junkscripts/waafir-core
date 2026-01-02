@@ -72,7 +72,7 @@ function downloadDocument(documentId) {
     .modern-toast.success .icon{color: var(--success-600)}
     .modern-toast.error .icon{color: var(--error-600, #991b1b)}
     .modern-toast.warning .icon{color: var(--text-light-25)}
-    .modern-toast .msg{flex:1;font-family:var(--font-family-primary, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial);font-size:12px;font-weight:500}
+    .modern-toast .msg{flex:1;font-family:var(--font-family-primary, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial);font-size:12px;font-weight:500;white-space:normal;word-wrap:break-word;line-height:1.4}
     .modern-toast .close{border:0;background:transparent;color:var(--text-light-25);opacity:.6;cursor:pointer;padding:4px;border-radius:8px}
     .modern-toast .close:hover{opacity:1;background:rgba(0,0,0,.05)}
     `;
@@ -123,6 +123,67 @@ function showSuccessToast(message) {
 function showErrorToast(message) {
     showNotification(message, 'error');
 }
+
+// Global CSRF error handler - automatically reloads page on CSRF failures
+(function setupCSRFErrorHandler() {
+    if (window.__csrfHandlerSetup) return;
+    window.__csrfHandlerSetup = true;
+    
+    // Handle jQuery AJAX errors
+    if (typeof $ !== 'undefined' && $.ajaxSetup) {
+        $(document).ajaxError(function(event, xhr, settings, thrownError) {
+            // Check if it's a 403 CSRF error
+            if (xhr.status === 403) {
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    if (response.reload === true) {
+                        console.log('CSRF token expired. Reloading page...');
+                        window.location.reload();
+                        return;
+                    }
+                } catch (e) {
+                    // If response is not JSON, check if it's HTML with reload script
+                    if (xhr.responseText && xhr.responseText.includes('Refreshing...')) {
+                        // The HTML response will handle the reload
+                        return;
+                    }
+                }
+            }
+        });
+    }
+    
+    // Handle fetch API errors globally
+    const originalFetch = window.fetch;
+    window.fetch = function(...args) {
+        return originalFetch.apply(this, args)
+            .then(response => {
+                // Check for 403 CSRF errors
+                if (response.status === 403) {
+                    // Try to parse JSON response
+                    return response.clone().json()
+                        .then(data => {
+                            if (data.reload === true) {
+                                console.log('CSRF token expired. Reloading page...');
+                                window.location.reload();
+                                return response; // Return original response
+                            }
+                            return response;
+                        })
+                        .catch(() => {
+                            // If not JSON, check if it's HTML
+                            return response.clone().text().then(text => {
+                                if (text.includes('Refreshing...')) {
+                                    // The HTML response will handle the reload
+                                    return response;
+                                }
+                                return response;
+                            });
+                        });
+                }
+                return response;
+            });
+    };
+})();
 
 // Handle invitation acceptance/rejection
 function acceptInvitation(documentId) {

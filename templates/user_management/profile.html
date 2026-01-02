@@ -205,15 +205,15 @@
                            flex-wrap: nowrap;
                            scrollbar-width: thin;">
                     
-                    {% if business_profile %}
-                    {% include 'components/organization_card.html' with profile=business_profile user_bp=owner_user_bp %}
+                    {% if all_user_bps %}
+                    {% for user_bp in all_user_bps %}
+                    {% if active_profile_id and user_bp.id == active_profile_id %}
+                    {% include 'components/organization_card.html' with profile=user_bp.business_profile user_bp=user_bp is_active=True %}
+                    {% else %}
+                    {% include 'components/organization_card.html' with profile=user_bp.business_profile user_bp=user_bp is_active=False %}
                     {% endif %}
-                    
-                    {% for user_bp in other_user_bps %}
-                    {% include 'components/organization_card.html' with profile=user_bp.business_profile user_bp=user_bp %}
                     {% endfor %}
-                    
-                    {% if not business_profile %}
+                    {% else %}
                     <div class="text-center text-l font-weight-semibold text-secondary-950 w-100">
                         <i class="bi bi-building display-4 mb-3"></i>
                         <p>No organizations found</p>
@@ -565,8 +565,8 @@
         button.innerHTML = '<div class="d-flex align-items-center gap-2"><span class="text-l font-weight-regular" style="color: var(--primary-800);">Switching...</span></div>';
         button.disabled = true;
         
-        // Make request to switch organization and redirect to dashboard
-        const url = `/set-active-profile/${userBusinessProfileId}/?next=${encodeURIComponent('/dashboard/')}`;
+        // Make request to switch organization and redirect back to profile page
+        const url = `/set-active-profile/${userBusinessProfileId}/?next=${encodeURIComponent('/profile/')}`;
         
         // Redirect to switch organization
         window.location.href = url;

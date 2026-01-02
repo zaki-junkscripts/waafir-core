@@ -1,0 +1,117 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{% static 'assets/images/favicon.png' %}" type="image/png" />
+  <link href="{% static 'assets/css/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'assets/css/bootstrap-extended.css' %}" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="{% static 'assets/css/app.css' %}" rel="stylesheet">
+  <link href="{% static 'assets/css/icons.css' %}" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'assets/css/typography.css' %}" />
+  <link rel="stylesheet" href="{% static 'assets/css/theme.css' %}" />
+  <title>Refreshing Session | Waafir</title>
+  <style>
+    .spinner {
+      border: 3px solid var(--text-light-975);
+      border-top: 3px solid var(--primary-850);
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 1.5rem;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    .refresh-container {
+      text-align: center;
+      padding: 3rem 2rem;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+      max-width: 400px;
+      margin: 0 auto;
+    }
+    
+    .refresh-message {
+      color: var(--text-500);
+      font-size: 16px;
+      line-height: 1.5;
+      margin: 0;
+    }
+    
+    /* Mobile responsive adjustments */
+    @media (max-width: 576px) {
+      .refresh-container {
+        padding: 2rem 1.5rem;
+        margin: 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container-fluid bg-login min-vh-100 d-flex align-items-center justify-content-center py-5" style="background: url('{% static 'assets/images/login-images/forms-bg.png' %}') center/cover no-repeat fixed">
+    <div class="w-100 px-3 px-md-5">
+      <div class="refresh-container">
+        <div class="spinner"></div>
+        <p class="refresh-message">Your session expired. Refreshing the page...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Prevent infinite reload loops
+    // Check if we've already tried to reload
+    const reloadKey = 'csrf_reload_attempted';
+    const hasReloaded = sessionStorage.getItem(reloadKey);
+    
+    if (hasReloaded) {
+      // If we've already tried reloading, redirect to dashboard/login instead
+      sessionStorage.removeItem(reloadKey);
+      {% if user.is_authenticated %}
+      window.location.href = '/dashboard/';
+      {% else %}
+      window.location.href = '/login/';
+      {% endif %}
+    } else {
+      // Mark that we're attempting a reload
+      sessionStorage.setItem(reloadKey, 'true');
+      
+      // Reload the page after a short delay
+      setTimeout(function() {
+        {% if referer %}
+        // Redirect to the referer page (only if it's a GET request)
+        // Validate referer is not the same as current page and not a CSRF error page
+        const currentUrl = window.location.href;
+        const refererUrl = '{{ referer|safe }}';
+        
+        if (refererUrl && refererUrl !== currentUrl && !refererUrl.includes('/403') && !refererUrl.includes('csrf')) {
+          window.location.href = refererUrl;
+        } else {
+          // Fallback to dashboard/login
+          {% if user.is_authenticated %}
+          window.location.href = '/dashboard/';
+          {% else %}
+          window.location.href = '/login/';
+          {% endif %}
+        }
+        {% else %}
+        // No referer, redirect to dashboard/login
+        {% if user.is_authenticated %}
+        window.location.href = '/dashboard/';
+        {% else %}
+        window.location.href = '/login/';
+        {% endif %}
+        {% endif %}
+      }, 1000);
+    }
+  </script>
+</body>
+</html>
+

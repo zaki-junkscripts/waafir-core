@@ -52,6 +52,10 @@ echo "✅ Database is ready!"
 # Run migrations
 python manage.py migrate
 
+# Setup Stripe subscription plans (idempotent - safe to run multiple times)
+echo "Setting up Stripe subscription plans..."
+python manage.py setup_stripe_plans
+
 # Collect static files
 python manage.py collectstatic --noinput
 

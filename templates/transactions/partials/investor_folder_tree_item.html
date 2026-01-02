@@ -15,10 +15,10 @@
     </div>
     
     <!-- Recursively render child folders -->
-    {% with child_folders=transaction.documents.all %}
+    {% with child_folders=transaction.documents.all|sort_folders_alphabetically %}
         <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="{{ folder.id }}">
             {% for doc in child_folders %}
-                {% if doc.document.is_folder and doc.document.parent.id == folder.id %}
+                {% if doc.document.parent.id == folder.id %}
                     {% include 'transactions/partials/investor_folder_tree_item.html' with folder=doc.document level=level|add:1 %}
                 {% endif %}
             {% endfor %}

@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.utils import timezone
 import uuid
 import logging
-from ..models import CustomUser, BusinessProfile, UserBusinessProfile, CompanyInvitation, KYC_AML, Shareholders, Invoice
+from ..models import CustomUser, BusinessProfile, UserBusinessProfile, CompanyInvitation, KYC_AML, Shareholders, Invoice, Subscription
 from ..utils.theme import ThemeColors
 from .onboarding import onboarding_step_three
 from core.utils.url_utils import get_invitation_url
@@ -232,16 +232,17 @@ def invite_user(request):
     if existing_user and UserBusinessProfile.objects.filter(user=existing_user, business_profile=business_profile).exists():
         return JsonResponse({'error': 'This email address is already associated with a user in your organization'}, status=400)
     
-    # Check subscription limits before inviting user
-    try:
-        subscription = business_profile.subscription
-        
-        # Check user limit
-        can_add, message = subscription.can_add_user()
-        if not can_add:
-            return JsonResponse({'error': message}, status=403)
-    except Subscription.DoesNotExist:
-        return JsonResponse({'error': 'No active subscription found. Please subscribe to invite users.'}, status=403)
+    # Check subscription limits before inviting user (only for startup business profiles)
+    if business_profile.user_profile_type == BusinessProfile.UserProfileType.STARTUP:
+        try:
+            subscription = business_profile.subscription
+            
+            # Check user limit
+            can_add, message = subscription.can_add_user()
+            if not can_add:
+                return JsonResponse({'error': message}, status=403)
+        except Subscription.DoesNotExist:
+            return JsonResponse({'error': 'No active subscription found. Please subscribe to invite users.'}, status=403)
     
     # Check if there's already a pending invitation for this email
     existing_invitation = CompanyInvitation.objects.filter(
@@ -679,6 +680,10 @@ def profile_view(request):
     if not user_business_profile:
         user_business_profile = request.user.user_business_profiles.select_related('business_profile').first()
     
+    # Use active profile for displaying business profile data (not owner profile)
+    active_profile = user_business_profile.business_profile if user_business_profile else None
+    active_user_bp = user_business_profile
+    
     # Check if user has completed KYC for the active business profile
     has_kyc = (
         user_business_profile and 
@@ -726,12 +731,22 @@ def profile_view(request):
         ("expansion_stage", "Expansion Stage"),
     ]
     
+    # Prepare all user business profiles for organization cards (including owner)
+    all_user_bps_for_display = []
+    if owner_user_bp:
+        all_user_bps_for_display.append(owner_user_bp)
+    all_user_bps_for_display.extend(other_user_bps)
+    
     context = {
         'user': request.user,               # User object for personal data updates
-        'business_profile': owner_profile,  # The owner profile (always displayed)
+        'business_profile': active_profile,  # The active profile (not owner profile)
+        'active_user_bp': active_user_bp,    # Active UserBusinessProfile for role access
         'owner_user_bp': owner_user_bp,     # Owner UserBusinessProfile for role access
+        'owner_profile': owner_profile,     # Owner profile (for reference)
         'other_profiles': other_profiles,   # Other profiles user is a member of
         'other_user_bps': other_user_bps,   # Other UserBusinessProfile objects for role access
+        'all_user_bps': all_user_bps_for_display,  # All user business profiles for organization cards
+        'active_profile_id': active_user_bp.id if active_user_bp else None,  # ID of active profile for highlighting
         'has_kyc': has_kyc,
         'kyc_required': kyc_required,       # Global KYC requirement setting
         'show_kyc_banner': show_kyc_banner, # Whether to show KYC banner
@@ -744,10 +759,10 @@ def profile_view(request):
         'countries': countries
     }
     
-    # Get KYC info if available (for owner profile) and only if KYC is required
-    if kyc_required and has_kyc and owner_profile:
+    # Get KYC info if available (for active profile) and only if KYC is required
+    if kyc_required and has_kyc and active_profile:
         try:
-            kyc_profile = KYC_AML.objects.filter(business_profile=owner_profile).first()
+            kyc_profile = KYC_AML.objects.filter(business_profile=active_profile).first()
             invoice = Invoice.objects.filter(kyc_id=kyc_profile).first()
             shareholders = Shareholders.objects.filter(kyc_id=kyc_profile).all()
             

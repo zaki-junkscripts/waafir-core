@@ -82,8 +82,8 @@ function openUnarchiveTransactionModal(transactionId) {
     const modal = document.getElementById('unarchiveTransactionModal');
     const transactionIdField = document.getElementById('unarchive_transaction_id');
     const submitBtn = document.getElementById('unarchiveTransactionBtn');
-    const buttonText = submitBtn.querySelector('.btn-text');
-    const buttonLoading = submitBtn.querySelector('.btn-loading');
+    const buttonText = submitBtn?.querySelector('#unarchiveButtonText');
+    const buttonLoading = submitBtn?.querySelector('.btn-loading');
     
     // Set the transaction ID
     transactionIdField.value = transactionId;
@@ -106,6 +106,17 @@ function openUnarchiveTransactionModal(transactionId) {
 
 function closeUnarchiveTransactionModal() {
     const modal = document.getElementById('unarchiveTransactionModal');
+    const submitBtn = document.getElementById('unarchiveTransactionBtn');
+    const buttonText = submitBtn?.querySelector('#unarchiveButtonText');
+    const buttonLoading = submitBtn?.querySelector('.btn-loading');
+    
+    // Reset button state to normal when closing
+    if (submitBtn && buttonText && buttonLoading) {
+        submitBtn.disabled = false;
+        buttonText.style.display = 'inline';
+        buttonLoading.style.display = 'none';
+    }
+    
     modal.classList.remove('show');
     // Clear transaction ID when closing
     document.getElementById('unarchive_transaction_id').value = '';
