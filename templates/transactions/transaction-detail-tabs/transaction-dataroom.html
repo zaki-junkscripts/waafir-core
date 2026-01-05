@@ -159,63 +159,11 @@
                                         </tr>
                                         {% endfor %}
 
-                                        <!-- Virtual Files -->
-                                        {% for v_file in virtual_files %}
-                                        {% with doc=v_file.transaction_doc %}
-                                        <tr class="file-row" 
-                                            data-preview-url="{% url 'transaction-document-preview' transaction.id doc.document.id %}"
-                                            style="cursor: pointer;">
-                                            <td class="ps-4">
-                                                <div class="d-flex align-items-center">
-                                                    <div class="icon-bg">
-                                                        <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
-                                                    </div>
-                                                    <div class="ms-2 flex-grow-1">
-                                                        <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ v_file.display_name }}</span>
-                                                        <span class="text-xs font-weight-regular text-secondary-500">{{ doc.document.document_type }}</span>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                {% if doc.version %}
-                                                <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">v{{ doc.version }}</span>
-                                                {% else %}
-                                                <span class="text-muted">-</span>
-                                                {% endif %}
-                                            </td>
-                                            <td>
-                                                <span class="text-muted">{{ doc.uploaded_by.get_full_name|default:"Unknown" }}</span>
-                                            </td>
-                                            <td>
-                                                <span class="text-muted" title="{{ doc.uploaded_at|date:'Y-m-d H:i:s' }}">
-                                                    {{ doc.uploaded_at|timesince }} ago
-                                                </span>
-                                            </td>
-                                            <td class="text-end pe-4">
-                                                <div class="btn-group" onclick="event.stopPropagation();">
-                                                    <a href="{% url 'transaction-document-preview' transaction.id doc.document.id %}" 
-                                                       target="_blank"
-                                                       class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                                       style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                       data-bs-toggle="tooltip"
-                                                       title="Open in new page">
-                                                        <img src="{% static 'assets/images/new-icons/link.svg' %}" alt="Open" style="width: 18px; height: 18px;">
-                                                    </a>
-                                                    <a href="{% url 'download_document' doc.document.id doc.version %}"
-                                                       class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
-                                                       style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
-                                                       data-bs-toggle="tooltip" 
-                                                       title="Download">
-                                                        <i class="bi bi-download" style="font-size: 16px;"></i>
-                                                    </a>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                        {% endwith %}
-                                        {% endfor %}
+                                        <!-- Virtual Files (Hidden) -->
                                     {% endif %}
                                     <!-- Display Files and Folders -->
                                     {% for doc in current_folder_docs %}
+                                    {% if doc.document.is_folder %}
                                     <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" 
                                         {% if doc.document.is_folder %}
                                             data-folder-id="{{ doc.document.id }}"
@@ -378,6 +326,7 @@
                                             </div>
                                         </td>
                                     </tr>
+                                    {% endif %}
                                     {% endfor %}
                                 </tbody>
                             </table>
