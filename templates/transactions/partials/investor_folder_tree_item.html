@@ -18,7 +18,7 @@
     {% with child_folders=transaction.documents.all|sort_folders_alphabetically %}
         <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="{{ folder.id }}">
             {% for doc in child_folders %}
-                {% if doc.document.parent.id == folder.id %}
+                {% if doc.document.parent.id == folder.id and doc.document.is_folder %}
                     {% include 'transactions/partials/investor_folder_tree_item.html' with folder=doc.document level=level|add:1 %}
                 {% endif %}
             {% endfor %}
