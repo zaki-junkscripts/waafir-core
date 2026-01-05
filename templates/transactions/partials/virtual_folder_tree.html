@@ -8,7 +8,8 @@
                 {{ node.name }}
             </a>
         </div>
-        {% if node.files %}
+        {% comment %}Files hidden from sidebar{% endcomment %}
+        {% if False and node.files %}
             <ul class="list-unstyled ms-4 mt-2">
                 {% for file in node.files %}
                     <li class="mb-1 d-flex align-items-center">

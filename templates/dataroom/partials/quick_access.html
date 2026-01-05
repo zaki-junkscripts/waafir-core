@@ -378,7 +378,7 @@ Shows quick access links for recently viewed, newly uploaded, favorites, and arc
                             <span class="text-xs text-secondary-950">${file.name}</span>
                         </li>`).join('');
                     
-                    container.innerHTML = folderHTML + fileHTML;
+                    container.innerHTML = folderHTML;
                     container.dataset.loaded = '1';
                 }
                 container.classList.remove('d-none');

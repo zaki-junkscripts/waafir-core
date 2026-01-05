@@ -76,7 +76,7 @@
                                         {% if transaction.documents.all %}
                                             <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="root">
                                                 {% for doc in transaction.documents.all|sort_folders_alphabetically %}
-                                                    {% if not doc.document.parent %}
+                                                    {% if not doc.document.parent and doc.document.is_folder %}
                                                         {% include 'transactions/partials/folder_tree_item.html' with folder=doc.document level=1 %}
                                                     {% endif %}
                                                 {% endfor %}
