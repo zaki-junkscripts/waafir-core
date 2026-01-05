@@ -178,18 +178,18 @@
                                                 </div>
                                             </td>
                                             <td>
-                                                {% if doc.version %}
-                                                <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">v{{ doc.version }}</span>
+                                                {% if doc.transaction_doc.version %}
+                                                <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">v{{ doc.transaction_doc.version }}</span>
                                                 {% else %}
                                                 <span class="text-muted">-</span>
                                                 {% endif %}
                                             </td>
                                             <td>
-                                                <span class="text-muted">{{ doc.uploaded_by.get_full_name|default:"Unknown" }}</span>
+                                                <span class="text-muted">{{ doc.transaction_doc.uploaded_by.get_full_name|default:"Unknown" }}</span>
                                             </td>
                                             <td>
-                                                <span class="text-muted" title="{{ doc.uploaded_at|date:'Y-m-d H:i:s' }}">
-                                                    {{ doc.uploaded_at|timesince }} ago
+                                                <span class="text-muted" title="{{ doc.transaction_doc.uploaded_at|date:'Y-m-d H:i:s' }}">
+                                                    {{ doc.transaction_doc.uploaded_at|timesince }} ago
                                                 </span>
                                             </td>
                                             <td class="text-end pe-4">
@@ -234,7 +234,7 @@
                                                        title="Open in new page">
                                                         <img src="{% static 'assets/images/new-icons/link.svg' %}" alt="Open" style="width: 18px; height: 18px;">
                                                     </a>
-                                                    <a href="{% url 'download_document' doc.document.id doc.version|default:'1' %}"
+                                                    <a href="{% url 'download_document' doc.document.id doc.transaction_doc.version|default:'1' %}"
                                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
                                                        data-bs-toggle="tooltip" 
@@ -245,7 +245,7 @@
                                                             style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
                                                             data-document-id="{{ doc.document.id }}"
                                                             data-document-name="{{ doc.document.document_name }}"
-                                                            data-document-version="{{ doc.version|default:1 }}"
+                                                            data-document-version="{{ doc.transaction_doc.version|default:1 }}"
                                                             title="Switch version">
                                                         <i class="bi bi-arrow-repeat" style="font-size: 16px;"></i>
                                                     </button>
