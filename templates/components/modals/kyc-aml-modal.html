@@ -742,8 +742,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     shareholders.splice(index, 1);
                     updateShareholdersDisplay();
                 } else {
-                    // Delete server-rendered shareholder - find parent container
-                    const row = deleteBtn.closest('.d-flex.justify-content-between');
+                    // Delete server-rendered shareholder - find parent container using the specific class
+                    const row = deleteBtn.closest('.server-shareholder-row');
                     if (row) {
                         console.log('Deleting server shareholder row:', row);
                         // Remove the row and its 5 following hidden inputs
@@ -758,6 +758,24 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                         row.remove();
                         console.log('Server shareholder deleted');
+                    } else {
+                        // Fallback: try to find by parent structure
+                        const fallbackRow = deleteBtn.closest('.d-flex.justify-content-between');
+                        if (fallbackRow) {
+                            console.log('Deleting server shareholder row (fallback):', fallbackRow);
+                            // Remove the row and its 5 following hidden inputs
+                            let next = fallbackRow.nextElementSibling;
+                            let removed = 0;
+                            while (next && next.tagName === 'INPUT' && next.type === 'hidden' && removed < 5) {
+                                console.log('Removing hidden input:', next.name, next.value);
+                                const toRemove = next;
+                                next = next.nextElementSibling;
+                                toRemove.remove();
+                                removed++;
+                            }
+                            fallbackRow.remove();
+                            console.log('Server shareholder deleted (fallback)');
+                        }
                     }
                 }
             }

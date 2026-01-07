@@ -1107,10 +1107,11 @@ def update_kyc(request):
             shareholder_pictures = request.POST.getlist('shareholder_pictures[]')
             shareholder_address_proofs = request.POST.getlist('shareholder_address_proofs[]')
             
+            # Always delete existing shareholders first (handles case where all are deleted)
+            Shareholders.objects.filter(kyc_id=kyc_profile).delete()
+            
+            # Create new shareholders if any are provided
             if shareholder_names:
-                # Delete existing and create new
-                Shareholders.objects.filter(kyc_id=kyc_profile).delete()
-                
                 for idx, (name, phone, email) in enumerate(zip(shareholder_names, shareholder_phones, shareholder_emails)):
                     if name and phone and email:
                         pic = shareholder_pictures[idx] if idx < len(shareholder_pictures) else ''
