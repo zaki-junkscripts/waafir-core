@@ -115,6 +115,12 @@ class KYCFormHandler {
             } else if (input.name === 'modal_shareholder_picture' || input.name === 'modal_shareholder_address') {
                 // Handle modal file uploads - store the file key on the input element for retrieval
                 input.dataset.fileKey = fileKey;
+                // Dispatch custom event to notify modal validation that fileKey is set
+                const fileKeySetEvent = new CustomEvent('fileKeySet', { 
+                    detail: { fileKey, inputName: input.name },
+                    bubbles: true 
+                });
+                input.dispatchEvent(fileKeySetEvent);
             } else {
                 this.fileUploads.set(input.name, fileKey);
                 // Mark the original input so other logic (like CTA validation) can detect an uploaded file

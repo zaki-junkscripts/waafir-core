@@ -257,6 +257,8 @@ document.addEventListener('DOMContentLoaded', function() {
             if (pictureLabel) pictureLabel.textContent = 'Choose file to upload';
             if (picturePlus) picturePlus.classList.remove('d-none');
             if (pictureTrash) pictureTrash.classList.add('d-none');
+            // Trigger validation after clearing fileKey
+            validateShareholderModal();
         }
         if (modalAddress) {
             modalAddress.value = '';
@@ -269,6 +271,8 @@ document.addEventListener('DOMContentLoaded', function() {
             if (addressLabel) addressLabel.textContent = 'Choose file to upload';
             if (addressPlus) addressPlus.classList.remove('d-none');
             if (addressTrash) addressTrash.classList.add('d-none');
+            // Trigger validation after clearing fileKey
+            validateShareholderModal();
         }
         editingIndex = -1;
         editingServerRow = null;
@@ -652,6 +656,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                         if (picturePlus) picturePlus.classList.add('d-none');
                         if (pictureTrash) pictureTrash.classList.remove('d-none');
+                        // Trigger validation after setting fileKey
+                        validateShareholderModal();
                     }
                     
                     if (modalAddress && address) {
@@ -666,6 +672,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                         if (addressPlus) addressPlus.classList.add('d-none');
                         if (addressTrash) addressTrash.classList.remove('d-none');
+                        // Trigger validation after setting fileKey
+                        validateShareholderModal();
                     }
                     
                     editingIndex = -2; // Special flag for server shareholder
@@ -697,6 +705,8 @@ document.addEventListener('DOMContentLoaded', function() {
                             }
                             if (picturePlus) picturePlus.classList.add('d-none');
                             if (pictureTrash) pictureTrash.classList.remove('d-none');
+                            // Trigger validation after setting fileKey
+                            validateShareholderModal();
                         }
                         
                         if (modalAddress && shareholder.addressKey) {
@@ -710,6 +720,8 @@ document.addEventListener('DOMContentLoaded', function() {
                             }
                             if (addressPlus) addressPlus.classList.add('d-none');
                             if (addressTrash) addressTrash.classList.remove('d-none');
+                            // Trigger validation after setting fileKey
+                            validateShareholderModal();
                         }
                         
                         editingIndex = index;
@@ -837,11 +849,51 @@ document.addEventListener('DOMContentLoaded', function() {
     if (modalPicture) {
         modalPicture.addEventListener('change', function() {
             clearFieldError('modal_shareholder_picture');
+            // If file input is cleared (no files selected), clear the fileKey
+            if (!this.files || this.files.length === 0) {
+                delete this.dataset.fileKey;
+                // Reset UI elements
+                const pictureLabel = document.getElementById('modal_shareholder_picture_label');
+                const picturePlus = document.getElementById('modal_shareholder_picture_plus');
+                const pictureTrash = document.getElementById('modal_shareholder_picture_trash');
+                if (pictureLabel) pictureLabel.textContent = 'Choose file to upload';
+                if (picturePlus) picturePlus.classList.remove('d-none');
+                if (pictureTrash) pictureTrash.classList.add('d-none');
+            }
+            // Validation will be triggered by fileKeySet event after upload completes
+            // But also validate immediately if file was cleared
+            if (!this.files || this.files.length === 0) {
+                validateShareholderModal();
+            }
+        });
+        // Listen for custom event when fileKey is set after upload completes
+        modalPicture.addEventListener('fileKeySet', function() {
+            clearFieldError('modal_shareholder_picture');
             validateShareholderModal();
         });
     }
     if (modalAddress) {
         modalAddress.addEventListener('change', function() {
+            clearFieldError('modal_shareholder_address');
+            // If file input is cleared (no files selected), clear the fileKey
+            if (!this.files || this.files.length === 0) {
+                delete this.dataset.fileKey;
+                // Reset UI elements
+                const addressLabel = document.getElementById('modal_shareholder_address_label');
+                const addressPlus = document.getElementById('modal_shareholder_address_plus');
+                const addressTrash = document.getElementById('modal_shareholder_address_trash');
+                if (addressLabel) addressLabel.textContent = 'Choose file to upload';
+                if (addressPlus) addressPlus.classList.remove('d-none');
+                if (addressTrash) addressTrash.classList.add('d-none');
+            }
+            // Validation will be triggered by fileKeySet event after upload completes
+            // But also validate immediately if file was cleared
+            if (!this.files || this.files.length === 0) {
+                validateShareholderModal();
+            }
+        });
+        // Listen for custom event when fileKey is set after upload completes
+        modalAddress.addEventListener('fileKeySet', function() {
             clearFieldError('modal_shareholder_address');
             validateShareholderModal();
         });
