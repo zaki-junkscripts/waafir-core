@@ -66,6 +66,7 @@ class StripeService:
                 mode='subscription',
                 success_url=success_url,
                 cancel_url=cancel_url,
+                payment_method_collection='if_required',
                 metadata={
                     'business_profile_id': str(business_profile_id)
                 },
