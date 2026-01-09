@@ -140,8 +140,8 @@ LOGIN_TIMEOUT = 10 * 60  # Timeout in seconds (10 minutes)
 SEARCH_QUERY_MAX_LENGTH = 200  # Maximum length for search queries (characters)
 
 # File Upload Settings
-MAX_FILE_SIZE_BYTES = 30 * 1024 * 1024  # 30MB in bytes (31457280)
-MAX_FILE_SIZE_MB = 30  # Maximum file size in MB
+MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024 * 1024  # 5GB in bytes (5368709120)
+MAX_FILE_SIZE_MB = 5 * 1024  # Maximum file size in MB
 
 # Cache Timeout Settings (in seconds)
 CACHE_TOKEN_TIMEOUT = 300  # 5 minutes - for temporary tokens
@@ -153,10 +153,10 @@ S3_PRESIGNED_URL_EXPIRATION = 3600  # 1 hour - default expiration for presigned 
 S3_PRESIGNED_URL_SHORT_EXPIRATION = 30  # 30 seconds - short expiration for security-sensitive URLs
 
 # Document Conversion Settings
-MAX_CONVERSION_TIMEOUT = 300  # 5 minutes - maximum timeout for document conversion
+MAX_CONVERSION_TIMEOUT = 600  # 10 minutes - maximum timeout for document conversion
 MAX_CONVERSION_RETRIES = 3  # Maximum number of retry attempts for conversion
 CONVERSION_RETRY_DELAY_BASE = 2  # Base delay in seconds for exponential backoff
-MAX_CONVERSION_MEMORY_MB = 512  # Maximum memory limit in MB for conversion process
+MAX_CONVERSION_MEMORY_MB = 2048  # Maximum memory limit in MB for conversion process
 MAX_CONVERSION_CPU_TIME = 600  # Maximum CPU time in seconds (10 minutes) for conversion
 
 # HTTP Request Timeout Settings (in seconds)
