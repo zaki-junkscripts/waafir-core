@@ -1171,6 +1171,7 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
                 add_folder_recursively(item)
             else:
                 # Regular document
+                add_parent_folders(item)
                 if not TransactionDocument.objects.filter(
                     transaction=transaction,
                     document=item
@@ -3073,6 +3074,8 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
         # Check if user can modify transactions (owners, admins, editors can, viewers cannot)
         context['can_modify_transactions'] = can_modify_transaction_attributes(self.request.user, transaction.startup)
         
+        from ..models import Favorite
+        
         # Calculate progress percentage
         if transaction.target_size and transaction.target_size > 0:
             progress = (transaction.total_commitment_size / transaction.target_size) * 100
@@ -3214,8 +3217,12 @@ class TransactionDetailView(LoginRequiredMixin, DetailView):
                 })
             else:
                 # Existing dataroom-based structure (legacy)
-                # Get current folder from query params, default to root (None)
-                current_folder_id = self.request.GET.get('folder')
+                # Get current folder from query params
+                if self.request.GET.get('modal') == 'add_documents':
+                    current_folder_id = self.request.GET.get('modal_folder')
+                else:
+                    current_folder_id = self.request.GET.get('folder')
+                
                 current_folder = None
                 if current_folder_id:
                     try:
