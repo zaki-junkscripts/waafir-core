@@ -1,6 +1,7 @@
 import logging
 import uuid
 import requests
+from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
 from django.contrib import messages
@@ -1598,10 +1599,17 @@ class TransactionViewSet(LoginRequiredMixin, viewsets.ModelViewSet):
         can_view = request.data.get('can_view', True)
         can_download = request.data.get('can_download', False)
         can_edit = request.data.get('can_edit', False)
+        emails = request.data.get('emails', [])
+        user_invitations = request.data.get('user_invitations', [])
 
-        if not investor_ids or not isinstance(investor_ids, list) or len(investor_ids) == 0:
+        # Validate that at least one invitation method is provided
+        has_investor_ids = investor_ids and isinstance(investor_ids, list) and len(investor_ids) > 0
+        has_emails = emails and isinstance(emails, list) and len(emails) > 0
+        has_user_invitations = user_invitations and isinstance(user_invitations, list) and len(user_invitations) > 0
+        
+        if not has_investor_ids and not has_emails and not has_user_invitations:
             return Response({
-                'error': 'At least one investor ID is required'
+                'error': 'At least one investor ID, email, or user invitation is required'
             }, status=status.HTTP_400_BAD_REQUEST)
 
         successful_invitations = []
@@ -1721,6 +1729,271 @@ The Waafir Team
                 failed_invitations.append({
                     'investor_id': investor_id,
                     'reason': 'Failed to send invitation email'
+                })
+
+        # Process email invitations (new users or users without investor profiles)
+        for email in emails:
+            email = email.lower().strip()
+            
+            # Check if this email is already associated with an investor profile
+            try:
+                existing_user = get_user_model().objects.filter(email__iexact=email).first()
+                if existing_user:
+                    # Check if user has an investor profile
+                    investor_profile = BusinessProfile.objects.filter(
+                        owner=existing_user,
+                        user_profile_type=BusinessProfile.UserProfileType.INVESTOR
+                    ).first()
+                    
+                    if investor_profile:
+                        # Check if already has access
+                        existing_access = TransactionAccess.objects.filter(
+                            transaction=transaction,
+                            investor=investor_profile
+                        ).first()
+                        
+                        if existing_access:
+                            successful_invitations.append({
+                                'email': email,
+                                'company_name': investor_profile.company_name,
+                                'can_view': can_view,
+                                'can_download': can_download,
+                                'can_edit': can_edit,
+                                'updated': True,
+                                'message': 'Already has access'
+                            })
+                            continue
+                        
+                        # Create access for existing investor profile
+                        invitation_token = str(uuid.uuid4())
+                        access = TransactionAccess.objects.create(
+                            transaction=transaction,
+                            investor=investor_profile,
+                            granted_by=request.user,
+                            can_view=can_view,
+                            can_download=can_download,
+                            can_edit=can_edit,
+                            invitation_token=invitation_token,
+                            email=email,
+                            invitation_accepted=False
+                        )
+                        
+                        # Send notification email
+                        context = {
+                            'transaction_name': str(transaction),
+                            'shared_by': request.user.get_full_name() or request.user.email,
+                            'company_name': transaction.startup.company_name,
+                            'can_view': can_view,
+                            'can_download': can_download,
+                            'can_edit': can_edit,
+                            'invitation_token': invitation_token,
+                            'year': datetime.now().year,
+                            **get_theme_context()
+                        }
+                        
+                        html_message = render_to_string('emails/transaction_access_notification.html', context)
+                        
+                        try:
+                            send_mail(
+                                subject=f'Access granted to transaction: {transaction}',
+                                message=f'You have been granted access to transaction: {transaction}',
+                                from_email=settings.DEFAULT_FROM_EMAIL,
+                                recipient_list=[email],
+                                html_message=html_message,
+                                fail_silently=False
+                            )
+                            
+                            successful_invitations.append({
+                                'email': email,
+                                'access_id': str(access.id),
+                                'company_name': investor_profile.company_name,
+                                'can_view': can_view,
+                                'can_download': can_download,
+                                'can_edit': can_edit,
+                                'updated': False
+                            })
+                        except Exception as e:
+                            logger.error(f"Failed to send email invitation to {email}: {str(e)}")
+                            access.delete()
+                            failed_invitations.append({
+                                'email': email,
+                                'reason': 'Failed to send invitation email'
+                            })
+                        continue
+                
+                # No investor profile - create pending invitation
+                invitation_token = str(uuid.uuid4())
+                access = TransactionAccess.objects.create(
+                    transaction=transaction,
+                    investor=None,  # No investor profile yet
+                    granted_by=request.user,
+                    can_view=can_view,
+                    can_download=can_download,
+                    can_edit=can_edit,
+                    invitation_token=invitation_token,
+                    email=email,
+                    invitation_accepted=False
+                )
+                
+                # Send invitation email
+                context = {
+                    'transaction_name': str(transaction),
+                    'shared_by': request.user.get_full_name() or request.user.email,
+                    'company_name': transaction.startup.company_name,
+                    'can_view': can_view,
+                    'can_download': can_download,
+                    'can_edit': can_edit,
+                    'invitation_token': invitation_token,
+                    'year': datetime.now().year,
+                    **get_theme_context()
+                }
+                
+                html_message = render_to_string('emails/transaction_access_notification.html', context)
+                
+                try:
+                    send_mail(
+                        subject=f'You have been invited to view a transaction',
+                        message=f'You have been invited to view transaction: {transaction}',
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[email],
+                        html_message=html_message,
+                        fail_silently=False
+                    )
+                    
+                    successful_invitations.append({
+                        'email': email,
+                        'access_id': str(access.id),
+                        'can_view': can_view,
+                        'can_download': can_download,
+                        'can_edit': can_edit,
+                        'updated': False,
+                        'pending_signup': True
+                    })
+                except Exception as e:
+                    logger.error(f"Failed to send email invitation to {email}: {str(e)}")
+                    access.delete()
+                    failed_invitations.append({
+                        'email': email,
+                        'reason': 'Failed to send invitation email'
+                    })
+            except Exception as e:
+                logger.error(f"Error processing email invitation for {email}: {str(e)}")
+                failed_invitations.append({
+                    'email': email,
+                    'reason': str(e)
+                })
+
+        # Process user-specific invitations (for non-owner users of investor profiles)
+        for user_invitation in user_invitations:
+            try:
+                investor_id = user_invitation.get('investor_id')
+                user_id = user_invitation.get('user_id')
+                user_email = user_invitation.get('user_email', '').lower().strip()
+                
+                if not investor_id or not user_email:
+                    failed_invitations.append({
+                        'email': user_email,
+                        'reason': 'Missing investor_id or user_email'
+                    })
+                    continue
+                
+                investor = BusinessProfile.objects.get(
+                    id=investor_id,
+                    user_profile_type=BusinessProfile.UserProfileType.INVESTOR
+                )
+                
+                # Check if access already exists
+                existing_access = TransactionAccess.objects.filter(
+                    transaction=transaction,
+                    investor=investor
+                ).first()
+                
+                if existing_access:
+                    # Update existing access
+                    existing_access.can_view = can_view
+                    existing_access.can_download = can_download
+                    existing_access.can_edit = can_edit
+                    existing_access.save()
+                    
+                    successful_invitations.append({
+                        'investor_id': investor_id,
+                        'email': user_email,
+                        'access_id': str(existing_access.id),
+                        'company_name': investor.company_name,
+                        'can_view': can_view,
+                        'can_download': can_download,
+                        'can_edit': can_edit,
+                        'updated': True
+                    })
+                    continue
+                
+                # Create new access
+                invitation_token = str(uuid.uuid4())
+                access = TransactionAccess.objects.create(
+                    transaction=transaction,
+                    investor=investor,
+                    granted_by=request.user,
+                    can_view=can_view,
+                    can_download=can_download,
+                    can_edit=can_edit,
+                    invitation_token=invitation_token,
+                    email=user_email,
+                    invitation_accepted=False
+                )
+                
+                # Send notification email to the specific user
+                context = {
+                    'transaction_name': str(transaction),
+                    'shared_by': request.user.get_full_name() or request.user.email,
+                    'company_name': transaction.startup.company_name,
+                    'can_view': can_view,
+                    'can_download': can_download,
+                    'can_edit': can_edit,
+                    'invitation_token': invitation_token,
+                    'year': datetime.now().year,
+                    **get_theme_context()
+                }
+                
+                html_message = render_to_string('emails/transaction_access_notification.html', context)
+                
+                try:
+                    send_mail(
+                        subject=f'Access granted to transaction: {transaction}',
+                        message=f'You have been granted access to transaction: {transaction}',
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        recipient_list=[user_email],
+                        html_message=html_message,
+                        fail_silently=False
+                    )
+                    
+                    successful_invitations.append({
+                        'investor_id': investor_id,
+                        'email': user_email,
+                        'access_id': str(access.id),
+                        'company_name': investor.company_name,
+                        'can_view': can_view,
+                        'can_download': can_download,
+                        'can_edit': can_edit,
+                        'updated': False
+                    })
+                except Exception as e:
+                    logger.error(f"Failed to send user invitation email to {user_email}: {str(e)}")
+                    access.delete()
+                    failed_invitations.append({
+                        'email': user_email,
+                        'reason': 'Failed to send invitation email'
+                    })
+            except BusinessProfile.DoesNotExist:
+                failed_invitations.append({
+                    'investor_id': user_invitation.get('investor_id'),
+                    'email': user_invitation.get('user_email'),
+                    'reason': 'Invalid investor profile'
+                })
+            except Exception as e:
+                logger.error(f"Error processing user invitation: {str(e)}")
+                failed_invitations.append({
+                    'email': user_invitation.get('user_email'),
+                    'reason': str(e)
                 })
 
         # Prepare response message

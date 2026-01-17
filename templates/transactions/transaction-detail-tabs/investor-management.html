@@ -1274,12 +1274,6 @@ function showNotification(message, type = 'info') {
     }, 5000);
 }
 
-// Function to open invite investor modal (for backward compatibility)
-function openInviteInvestorModal(transactionId) {
-    const modal = new bootstrap.Modal(document.getElementById('inviteInvestorModal'));
-    modal.show();
-}
-
 // Initialize Permission Manager for investor management
 if (typeof PermissionManager !== 'undefined') {
     window.permissionManager = new PermissionManager('{{ transaction.id }}');
