@@ -56,6 +56,10 @@ python manage.py migrate
 echo "Setting up Stripe subscription plans..."
 python manage.py setup_stripe_plans
 
+# Setup AI Prompts (Idempotent)
+echo "Setting up AI Prompts..."
+python manage.py setup_ai_prompts
+
 # Collect static files
 python manage.py collectstatic --noinput
 

@@ -33,6 +33,7 @@ Option object structure:
 }
 {% endcomment %}
 
+{% if not js_only %}
 <div class="dropdown-container" 
      data-dropdown-id="{{ dropdown_id|default:'defaultDropdown' }}"
      data-size="{{ size|default:'medium' }}"
@@ -167,6 +168,7 @@ Option object structure:
            value="{{ selected_value|default:'' }}"
            class="dropdown-hidden-input">
 </div>
+{% endif %}
 
 <!-- Dropdown Component JavaScript -->
 <script>

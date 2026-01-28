@@ -520,6 +520,10 @@
         return response.json();
       })
       .then(function(json) {
+        // Handle 'processing' status when metadata extraction is in progress
+        if (json && json.status === 'processing') {
+          json._isProcessing = true;
+        }
         return json;
       });
   }
@@ -592,6 +596,19 @@
         if (typeof data === 'string') {
             summaryText = data;
         } else if (data && typeof data === 'object') {
+            // Handle processing status - extraction is in progress
+            if (data._isProcessing || data.status === 'processing') {
+              bodyEl.innerHTML = '<div class="waafir-summary-loading">' +
+                '<i class="bi bi-hourglass-split me-2"></i>' +
+                (data.message || 'Document analysis in progress. Please wait...') +
+                '</div>';
+              // Auto-retry after 3 seconds
+              setTimeout(function() {
+                handleSummaryButtonClick({ target: button, preventDefault: function(){}, stopPropagation: function(){} });
+              }, 3000);
+              return;
+            }
+            
             // Extract summary text
             var results = normalizeResults(data);
             summaryText = extractSummary(results).trim();
@@ -664,12 +681,13 @@
     if (document.body.dataset.summaryDelegated === '1') return;
     document.body.dataset.summaryDelegated = '1';
 
+    // Use capture so we still catch clicks wrapped in stopPropagation handlers
     document.body.addEventListener('click', function(event) {
       var button = event.target.closest('[data-summarize-document]');
       if (button) {
         handleSummaryButtonClick(event);
       }
-    });
+    }, true);
     console.log('Document summary event delegation initialized.');
   }
 

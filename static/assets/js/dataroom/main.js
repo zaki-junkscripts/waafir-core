@@ -994,10 +994,10 @@ $(function () {
             window.reinitializeFileListEventHandlers();
           }
 
-          // If there are no visible file rows (only folders), show illustrated empty state
+          // If there are no visible rows at all (no files or folders), show illustrated empty state
           const $tbody = $container.find('.file-list-table tbody');
           if ($tbody.length) {
-            const $visibleRows = $tbody.find('tr:not(.is-folder-row)');
+            const $visibleRows = $tbody.find('tr');
             if ($visibleRows.length === 0) {
               $container.html(
                 '<div class="empty-folder-state d-flex align-items-center justify-content-center w-100" style="min-height: 520px;">\

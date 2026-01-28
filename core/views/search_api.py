@@ -5,10 +5,6 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.contrib.auth.decorators import login_required
 from core.utils.profile_utils import get_business_profile_for_user
-from core.utils.document_text_extractor import (
-    DocumentTextExtractionError,
-    extract_text_from_version,
-)
 
 
 logger = logging.getLogger(__name__)
@@ -327,115 +323,47 @@ def _handle_summary_request(request, document_id: str) -> JsonResponse:
     if not document.latest_version:
         return JsonResponse({'error': 'Document does not have a version available for summary'}, status=400)
     
-    # Extract document content using the same approach as translate
-    # If extraction fails, return error instead of sending gibberish
+    # Check for existing metadata in database first
     try:
-        document_content = extract_text_from_version(document.latest_version)
-        # Limit content size to avoid token limits
-        document_content = document_content[:5000] if len(document_content) > 5000 else document_content
-    except DocumentTextExtractionError as exc:
-        logger.warning("Text extraction failed for document %s: %s. Not sending summary to avoid gibberish.", 
-                      document_id, exc)
-        return JsonResponse({
-            'error': 'This file does not contain extractable text data. Summary is only available for text-based documents (PDF, DOCX, TXT). This file type cannot be summarized.'
-        }, status=400)
-    except Exception as exc:
-        logger.warning("Unexpected error extracting text from document %s: %s", document_id, exc)
-        return JsonResponse({
-            'error': 'Failed to extract text from document for summary'
-        }, status=500)
-    
-    # Build prompts using the template
-    system_prompt = prompt_config.system_prompt
-    
-    # Format system prompt - may not have placeholders
-    try:
-        system_prompt_formatted = system_prompt.format(
-            stage='default',  # Summary doesn't need stage/funding_type but placeholder might exist
-            funding_type='default',
-        )
-    except KeyError:
-        # If no placeholders, use as-is
-        system_prompt_formatted = system_prompt
-    
-    # Format user prompt with document name and content
-    user_prompt_template = prompt_config.user_prompt_template
-    try:
-        user_prompt_formatted = user_prompt_template.format(
-            document_name=document.document_name,
-            document_content=document_content,
-        )
-    except KeyError as exc:
-        logger.warning("User prompt template missing required placeholder: %s", exc)
-        # Fallback: create a simple prompt
-        user_prompt_formatted = f"Please provide a summary for the document '{document.document_name}'.\n\n{document_content}"
-    
-    # Truncate query to avoid AWS Bedrock 20000 character limit
-    truncated_query = _truncate_rag_query(user_prompt_formatted)
-    
-    # Build POST request body (same format as AI organize)
-    api_url = getattr(settings, 'RAG_SEARCH_API_URL', None)
-    if not api_url:
-        return JsonResponse({'error': 'RAG API not configured'}, status=500)
-    
-    request_body = {
-        "q": truncated_query,
-        "dataroom_id": dataroom_id,
-        "system_prompt": system_prompt_formatted,
-        "max_tokens": prompt_config.max_tokens,
-        "temperature": prompt_config.temperature,
-    }
+        from core.models import DocumentArtifact
+        metadata_artifact = DocumentArtifact.objects.filter(
+            document_version=document.latest_version,
+            artifact_type=DocumentArtifact.ArtifactType.METADATA,
+        ).first()
+        
+        if metadata_artifact:
+            if metadata_artifact.status == DocumentArtifact.Status.COMPLETED and metadata_artifact.text:
+                # Return cached summary with additional metadata
+                logger.info("Returning cached summary for document %s", document_id)
+                return JsonResponse({
+                    'response': metadata_artifact.text,
+                    'highlights': metadata_artifact.highlights or [],
+                    'suggested_folder': metadata_artifact.suggested_folder or '',
+                    'language': metadata_artifact.detected_language or '',
+                    'citations': [],
+                    'cached': True
+                })
+            elif metadata_artifact.status in [DocumentArtifact.Status.PENDING, DocumentArtifact.Status.PROCESSING]:
+                # Metadata extraction is in progress
+                return JsonResponse({
+                    'status': 'processing',
+                    'message': 'Document analysis in progress. Please try again in a few seconds.'
+                })
+            # If failed, continue to trigger extraction
+    except Exception as db_error:
+        logger.warning("Error checking metadata cache: %s", db_error)
+        # Continue to trigger extraction if DB check fails
 
-    resp = None
+    # No cached metadata - trigger background extraction and tell user to wait
     try:
-        resp = requests.post(
-            api_url,
-            json=request_body,
-            headers={"Content-Type": "application/json"},
-            timeout=30
-        )
-        resp.raise_for_status()
-        
-        data = resp.json()
-        
-        # Extract response field - return the summary
-        summary_text = data.get("response", "")
-        if summary_text:
-            citations = data.get('citations', [])
-            
-            # Enrich citations with document names (same logic as regular search)
-            if citations:
-                citations = _enrich_citations(citations, dataroom)
-            
-            # Return in the same format as the old GET API for backward compatibility
-            return JsonResponse({
-                'response': summary_text,
-                'citations': citations
-            }, safe=False)
-        else:
-            return JsonResponse({'error': 'No summary generated'}, status=500)
-            
-    except requests.Timeout as e:
-        logger.error(f"Summary API timeout: {e}")
-        return JsonResponse({'error': 'Summary service timeout'}, status=504)
-    except requests.ConnectionError as e:
-        logger.error(f"Summary API connection error: {e}")
-        return JsonResponse({'error': 'Summary service unavailable'}, status=503)
-    except requests.HTTPError as e:
-        logger.error(f"Summary API HTTP error: {e} -> {getattr(e.response, 'text', '')}")
-        status = e.response.status_code if e.response is not None else 502
-        return JsonResponse({'error': 'Upstream summary service error'}, status=status)
-    except requests.RequestException as e:
-        logger.error(f"Summary API request error: {e}")
-        return JsonResponse({'error': 'Summary service unavailable'}, status=502)
-    except Exception as e:
-        logger.error(f"Summary API unexpected error: {str(e)}")
-        return JsonResponse({'error': 'Summary service unavailable'}, status=502)
-    finally:
-        # Ensure response is properly closed to prevent connection leaks
-        if resp is not None:
-            try:
-                resp.close()
-            except Exception:
-                pass
+        from core.services.metadata_extraction import trigger_metadata_extraction
+        trigger_metadata_extraction(document.latest_version)
+        logger.info("Triggered background metadata extraction for document %s", document_id)
+    except Exception as trigger_error:
+        logger.warning("Failed to trigger metadata extraction: %s", trigger_error)
+    
+    return JsonResponse({
+        'status': 'processing',
+        'message': 'Document analysis started. Please try again in a few seconds.'
+    })
 

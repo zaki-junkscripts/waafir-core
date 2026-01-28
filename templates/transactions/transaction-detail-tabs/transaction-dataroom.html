@@ -6,8 +6,7 @@
 <script src="{% static 'assets/js/dataroom/shared.js' %}"></script>
 <script src="{% static 'js/document-summary.js' %}"></script>
 <script src="{% static 'js/document-translate.js' %}"></script>
-<!-- Permission Management JS -->
-<script src="{% static 'js/permission-management.js' %}"></script>
+<!-- Permission Management JS - loaded in detail.html to avoid duplicate loading -->
 
 {% endblock %}
 
@@ -67,14 +66,22 @@
                                     </div>
                                     
                                     <!-- Render child folders recursively -->
-                                    {% if transaction.documents.all %}
-                                        <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="root">
-                                            {% for doc in transaction.documents.all|sort_folders_alphabetically %}
-                                                {% if not doc.document.parent %}
-                                                    {% include 'transactions/partials/folder_tree_item.html' with folder=doc.document level=1 %}
-                                                {% endif %}
-                                            {% endfor %}
-                                        </ul>
+                                    {% if use_virtual_structure %}
+                                        {% if virtual_tree and virtual_tree.children %}
+                                            <ul class="list-unstyled ms-4 mt-2">
+                                                {% include 'transactions/partials/virtual_folder_tree.html' with nodes=virtual_tree.children current_path=virtual_current_path transaction=transaction %}
+                                            </ul>
+                                        {% endif %}
+                                    {% else %}
+                                        {% if transaction.documents.all %}
+                                            <ul class="list-unstyled ms-4 mt-2 d-none" data-children-of="root">
+                                                {% for doc in transaction.documents.all|sort_folders_alphabetically %}
+                                                    {% if not doc.document.parent and doc.document.is_folder %}
+                                                        {% include 'transactions/partials/folder_tree_item.html' with folder=doc.document level=1 %}
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </ul>
+                                        {% endif %}
                                     {% endif %}
                                 </li>
                             </ul>
@@ -107,7 +114,7 @@
                     </div>
                     <!-- File List Table -->
                     <div id="transaction-file-list-container" class="p-0" style="font-family: var(--font-family-primary)">
-                        {% if current_folder_docs %}
+                        {% if current_folder_docs or virtual_files or virtual_child_folders %}
                         <div class="table-responsive select-scroll" style="max-height: 600px; overflow-y: auto;">
                             <table class="table table-hover mb-0 transaction-file-list-table">
                                 <thead>
@@ -128,6 +135,150 @@
                                     </tr>
                                 </thead>
                                 <tbody id="transaction-file-list-tbody">
+                                    {% if use_virtual_structure %}
+                                        <!-- Virtual Folders -->
+                                        {% for folder in virtual_child_folders %}
+                                        <tr class="is-folder-row" 
+                                            data-folder-url="{% url 'transaction-detail' transaction.id %}?folder_path={{ folder.path|urlencode }}"
+                                            style="cursor: pointer;">
+                                            <td class="ps-4">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="icon-bg">
+                                                        <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="icon" style="width: 20px; height: 20px;">
+                                                    </div>
+                                                    <div class="ms-2 flex-grow-1">
+                                                        <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ folder.name }}</span>
+                                                        <span class="text-xs font-weight-regular text-secondary-500">Folder</span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td><span class="text-muted">-</span></td>
+                                            <td><span class="text-muted">-</span></td>
+                                            <td><span class="text-muted">-</span></td>
+                                            <td class="text-end pe-4"></td>
+                                        </tr>
+                                        {% endfor %}
+
+                                        <!-- Virtual Files -->
+                                        {% for doc in virtual_files %}
+                                        <tr class="file-row" 
+                                            data-preview-url="{% url 'transaction-document-preview' transaction.id doc.document.id %}"
+                                            style="cursor: pointer;">
+                                            <td class="ps-4">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="icon-bg">
+                                                        <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
+                                                    </div>
+                                                    <div class="ms-2 flex-grow-1">
+                                                        <span class="text-s font-weight-semibold text-secondary-950 d-block">{{ doc.document.document_name }}</span>
+                                                        <span class="text-xs font-weight-regular text-secondary-500">
+                                                            {{ doc.document.document_type }}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                {% if doc.transaction_doc.version %}
+                                                <span class="badge text-xs font-weight-regular px-3 py-1" style="border-radius: 16px; background: var(--success-25); color: var(--success-800);">v{{ doc.transaction_doc.version }}</span>
+                                                {% else %}
+                                                <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="text-muted">{{ doc.transaction_doc.uploaded_by.get_full_name|default:"Unknown" }}</span>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted" title="{{ doc.transaction_doc.uploaded_at|date:'Y-m-d H:i:s' }}">
+                                                    {{ doc.transaction_doc.uploaded_at|timesince }} ago
+                                                </span>
+                                            </td>
+                                            <td class="text-end pe-4">
+                                                <div class="btn-group" onclick="event.stopPropagation();">
+                                                    <button type="button"
+                                                            class="btn btn-light d-flex align-items-center justify-content-center document-summary-btn"
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-summarize-document
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name|escape }}"
+                                                            data-transaction-id="{{ transaction.id }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="Summarize document">
+                                                        <i class="bi bi-stars" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-light ms-1 d-flex align-items-center justify-content-center document-translate-btn"
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-translate-document
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name|escape }}"
+                                                            data-transaction-id="{{ transaction.id }}"
+                                                            data-target-language="en"
+                                                            data-bs-toggle="tooltip"
+                                                            title="Translate document">
+                                                        <i class="bi bi-translate" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <button type="button"
+                                                            onclick="toggleFavorite('{{ doc.document.id }}')"
+                                                            class="btn btn-light ms-1 d-flex align-items-center justify-content-center favorite-btn"
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="{% if doc.document.is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}">
+                                                        <img src="{% if doc.document.is_favorite %}{% static 'assets/images/new-icons/star-filled.svg' %}{% else %}{% static 'assets/images/new-icons/star-black.svg' %}{% endif %}" alt="{% if doc.document.is_favorite %}Remove from favorites{% else %}Add to favorites{% endif %}" style="width: 18px; height: 18px;">
+                                                    </button>
+                                                    <a href="{% url 'transaction-document-preview' transaction.id doc.document.id %}" 
+                                                       target="_blank"
+                                                       class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                       style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                       data-bs-toggle="tooltip"
+                                                       title="Open in new page">
+                                                        <img src="{% static 'assets/images/new-icons/link.svg' %}" alt="Open" style="width: 18px; height: 18px;">
+                                                    </a>
+                                                    <a href="{% url 'download_document' doc.document.id doc.transaction_doc.version|default:'1' %}"
+                                                       class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
+                                                       style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                       data-bs-toggle="tooltip" 
+                                                       title="Download">
+                                                        <i class="bi bi-download" style="font-size: 16px;"></i>
+                                                    </a>
+                                                    <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center version-switcher-btn" 
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name }}"
+                                                            data-document-version="{{ doc.transaction_doc.version|default:1 }}"
+                                                            title="Switch version">
+                                                        <i class="bi bi-arrow-repeat" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    {% if transaction.status != 'COMPLETED' and can_modify_transactions %}
+                                                    <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#documentPermissionsModal"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name }}"
+                                                            data-document-is-folder="false"
+                                                            data-transaction-status="{{ transaction.status }}"
+                                                            data-bs-toggle="tooltip"
+                                                            title="{% if transaction.status == 'COMPLETED' %}View permissions{% else %}View/Manage permissions{% endif %}">
+                                                        <i class="bi bi-shield-lock" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-light ms-1 d-flex align-items-center justify-content-center" 
+                                                            style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#removeDocumentModal"
+                                                            data-document-id="{{ doc.document.id }}"
+                                                            data-document-name="{{ doc.document.document_name }}"
+                                                            data-is-folder="false"
+                                                            data-bs-toggle="tooltip"
+                                                            title="Remove document from transaction">
+                                                        <i class="bi bi-trash" style="font-size: 16px;"></i>
+                                                    </button>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    {% endif %}
                                     <!-- Display Files and Folders -->
                                     {% for doc in current_folder_docs %}
                                     <tr class="{% if doc.document.is_folder %}is-folder-row{% else %}file-row{% endif %}" 
@@ -143,7 +294,7 @@
                                             <div class="d-flex align-items-center">
                                                 <div class="icon-bg">
                                                     {% if doc.document.is_folder %}
-                                                    <img src="{% static 'assets/images/new-icons/folder.svg' %}" alt="icon" style="width: 20px; height: 20px;">
+                                                    <img src="{% static 'assets/images/new-icons/folder-2.svg' %}" alt="icon" style="width: 20px; height: 20px;">
                                                     {% else %}
                                                     <img src="{% static doc.document.icon_class %}" alt="icon" style="width: 20px; height: 20px;">
                                                     {% endif %}
@@ -248,7 +399,7 @@
                                                        title="Open in new page">
                                                         <img src="{% static 'assets/images/new-icons/link.svg' %}" alt="Open" style="width: 18px; height: 18px;">
                                                     </a>
-                                                    <a href="{% url 'download_document' doc.document.id doc.version %}"
+                                                    <a href="{% url 'download_document' doc.document.id doc.version|default:'1' %}"
                                                        class="btn btn-light ms-1 d-flex align-items-center justify-content-center"
                                                        style="width: 34px; height: 34px; border-radius: 8px; background: var(--text-light-600);"
                                                        data-bs-toggle="tooltip" 
@@ -296,22 +447,34 @@
                                 </tbody>
                             </table>
                         </div>
+                        {% else %}
+                        <!-- Empty table structure for JavaScript (hidden) - ensures JS can always find the tbody -->
+                        <div class="table-responsive select-scroll" style="max-height: 600px; overflow-y: auto; display: none;">
+                            <table class="table table-hover mb-0 transaction-file-list-table">
+                                <thead>
+                                    <tr>
+                                        <th class="border-0 ps-4" style="width: 45%;">
+                                            <span class="text-s font-weight-semibold text-secondary-950">Name</span>
+                                        </th>
+                                        <th class="border-0" style="width: 15%;">
+                                            <span class="text-s font-weight-semibold text-secondary-950">Version</span>
+                                        </th>
+                                        <th class="border-0" style="width: 15%;">
+                                            <span class="text-s font-weight-semibold text-secondary-950">Uploaded By</span>
+                                        </th>
+                                        <th class="border-0" style="width: 15%;">
+                                            <span class="text-s font-weight-semibold text-secondary-950">Modified</span>
+                                        </th>
+                                        <th class="border-0 text-s font-weight-semibold text-secondary-950" style="width: 10%;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="transaction-file-list-tbody-empty">
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
                         <!-- Empty state shown via JS if no visible files -->
                         <div class="empty-folder-state d-none d-flex align-items-center justify-content-center w-100" id="no-documents-empty-state" style="min-height: 420px;">
-                            <div class="text-center">
-                                <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No documents" class="mb-4" width="280" height="200">
-                                <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">No documents found</h5>
-                                <p class="mb-3 headline-xxs font-weight-regular" style="color: var(--text-25);">
-                                    This folder doesn't contain any documents yet. Add documents from your dataroom.
-                                </p>
-                                {% if transaction.status == 'ACTIVE' and can_modify_transactions %}
-                                    {% include 'components/form/primary-action-button.html' with label='Add Document' icon_src='assets/images/new-icons/add-circle.svg' onclick="openAddDocumentsModal()" %}
-                                {% endif %}
-                            </div>
-                        </div>
-                        {% else %}
-                        <!-- Empty state -->
-                        <div class="empty-folder-state d-flex align-items-center justify-content-center w-100" style="min-height: 420px;">
                             <div class="text-center">
                                 <img src="{% static 'assets/images/illustrations/Illustration.svg' %}" alt="No documents" class="mb-4" width="280" height="200">
                                 <h5 class="mb-2 headline-m font-weight-bold text-secondary-950">
@@ -333,7 +496,6 @@
                                 {% endif %}
                             </div>
                         </div>
-                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -1040,7 +1202,8 @@ function initializeFileRowHandlers() {
             const folderId = this.getAttribute('data-folder-id');
             const folderUrl = this.getAttribute('data-folder-url');
             
-            if (folderId && folderUrl) {
+            // Check for valid URL and exclude "null" string which can happen if attribute is mishandled
+            if (folderId && folderUrl && folderUrl !== 'null' && folderUrl.indexOf('/null/') === -1) {
                 // Expand path to folder and update active state in explorer
                 expandPathToFolder(folderId);
                 
@@ -1101,7 +1264,8 @@ function initializeFileRowHandlers() {
 
 // Function to check if there are visible files and show/hide empty state
 function checkForVisibleFiles() {
-    const tbody = document.getElementById('transaction-file-list-tbody');
+    // Try to find tbody - it might be in the populated table or the empty hidden table
+    const tbody = document.getElementById('transaction-file-list-tbody') || document.getElementById('transaction-file-list-tbody-empty');
     const emptyState = document.getElementById('no-documents-empty-state');
     const tableContainer = document.querySelector('.table-responsive.select-scroll');
     
@@ -1271,46 +1435,63 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Update current folder ID
                 window.currentFolderId = folderId === 'root' ? null : folderId;
                 
-                // Show loading state
-                const fileListContainer = document.querySelector('#transaction-file-list-container');
-                if (fileListContainer) {
-                    fileListContainer.innerHTML = `
-                        <div class="text-center py-5">
-                            <div class="spinner-border text-primary" role="status">
-                                <span class="visually-hidden">Loading...</span>
-                            </div>
-                            <p class="mt-2 text-muted">Loading documents...</p>
-                        </div>
-                    `;
-                }
-                
-                // Load folder content via AJAX
-                fetchFolderContent(folderUrl)
-                    .then(html => {
-                        updateFileListFromHTML(html);
-                        // Store folder state in localStorage instead of URL (transaction-specific)
-                        const storageKey = window.folderStorageKey || 'currentTransactionFolder';
-                        if (folderId === 'root') {
-                            localStorage.setItem(storageKey, '');
-                        } else {
-                            localStorage.setItem(storageKey, folderId);
-                        }
-                        // Don't update URL - navigation happens without route changes
-                    })
-                    .catch(error => {
-                        console.error('Error loading folder:', error);
-                        if (fileListContainer) {
-                            fileListContainer.innerHTML = `
-                                <div class="text-center py-5">
-                                    <div class="mb-3">
-                                        <i class="bi bi-exclamation-triangle text-danger" style="font-size: 48px;"></i>
-                                    </div>
-                                    <h6 class="fw-semibold text-danger">Error Loading Folder</h6>
-                                    <p class="text-muted mb-3">Failed to load folder content. Please try again.</p>
+                // Check validity first
+                if (folderUrl && folderUrl !== 'null' && folderUrl.indexOf('/null/') === -1) {
+                    // Show loading state
+                    const fileListContainer = document.querySelector('#transaction-file-list-container');
+                    if (fileListContainer) {
+                        fileListContainer.innerHTML = `
+                            <div class="text-center py-5">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
                                 </div>
-                            `;
-                        }
-                    });
+                                <p class="mt-2 text-muted">Loading documents...</p>
+                            </div>
+                        `;
+                    }
+                    
+                    // Load folder content via AJAX
+                    fetchFolderContent(folderUrl)
+                        .then(html => {
+                            updateFileListFromHTML(html);
+                            // Store folder state in localStorage instead of URL (transaction-specific)
+                            const storageKey = window.folderStorageKey || 'currentTransactionFolder';
+                            if (folderId === 'root') {
+                                localStorage.setItem(storageKey, '');
+                            } else {
+                                localStorage.setItem(storageKey, folderId);
+                            }
+                            // Don't update URL - navigation happens without route changes
+                        })
+                        .catch(error => {
+                            console.error('Error loading folder:', error);
+                            if (fileListContainer) {
+                                fileListContainer.innerHTML = `
+                                    <div class="text-center py-5">
+                                        <div class="mb-3">
+                                            <i class="bi bi-exclamation-triangle text-danger" style="font-size: 48px;"></i>
+                                        </div>
+                                        <h6 class="fw-semibold text-danger">Error Loading Folder</h6>
+                                        <p class="text-muted mb-3">Failed to load folder content. Please try again.</p>
+                                    </div>
+                                `;
+                            }
+                        });
+                } else {
+                    console.error('Invalid folder URL:', folderUrl);
+                    const container = document.querySelector('#transaction-file-list-container');
+                    if (container) {
+                        container.innerHTML = `
+                            <div class="text-center py-5">
+                                <div class="mb-3">
+                                    <i class="bi bi-exclamation-triangle text-danger" style="font-size: 48px;"></i>
+                                </div>
+                                <h6 class="fw-semibold text-danger">Invalid Folder Configuration</h6>
+                                <p class="text-muted mb-3">The folder URL is missing or corrupted.</p>
+                            </div>
+                        `;
+                    }
+                }
             }
         });
     }

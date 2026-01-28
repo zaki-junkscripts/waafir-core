@@ -19,8 +19,9 @@ class AIPromptConfig(BaseModel):
 
     class FeatureType(models.TextChoices):
         AI_ORGANIZE = 'ai_organize', 'AI Organize (Structure Suggestion)'
-        AI_SUMMARY = 'ai_summary', 'AI Summary (Document Summary)'
-        AI_RENAME = 'ai_rename', 'AI Rename (Rename Suggestions)'
+        AI_SUMMARY = 'ai_summary', 'AI Summary (Document Summary)'  # Legacy - use AI_METADATA
+        AI_RENAME = 'ai_rename', 'AI Rename (Rename Suggestions)'  # Legacy - use AI_METADATA
+        AI_METADATA = 'ai_metadata', 'AI Metadata (Summary, Language, Highlights, Folder, Rename)'
 
     class Status(models.TextChoices):
         DRAFT = 'draft', 'Draft'
@@ -370,6 +371,59 @@ Return JSON:
                 'max_tokens': 2000,  # Increased for complete JSON responses with multiple rename suggestions
                 'temperature': 0.2,
             },
+            cls.FeatureType.AI_METADATA: {
+                'name': 'Default AI Metadata Prompt',
+                'description': 'Unified prompt for extracting document metadata: summary, language, highlights, suggested folder, and rename suggestion',
+                'system_prompt': 'You are a financial analyst expert at analyzing business documents and extracting key information. Always respond with valid JSON.',
+                'user_prompt_template': '''Analyze the following document and extract metadata for a virtual data room (VDR).
+
+Document path: {document_path}
+Document content:
+{document_content}
+
+Provide the following in JSON format:
+1. summary: A 2-3 sentence summary capturing important information (what period/company it relates to)
+2. language: The document language (e.g., English, Spanish, French)
+3. highlights: Key highlights (noteworthy figures, entities, events, or unusual disclosures) - array of 3-5 strings
+4. suggested_folder: The most appropriate VDR folder from this list: {vdr_folders}
+5. rename_suggestion: If the current filename is unclear/generic, suggest a better name (max 50 chars) with reason
+
+Respond in JSON format only:
+{{
+    "summary": "...",
+    "language": "...",
+    "highlights": ["...", "...", "..."],
+    "suggested_folder": "...",
+    "rename_suggestion": {{
+        "suggested_name": "..." or null,
+        "reason": "..." or null
+    }}
+}}''',
+                'max_tokens': 2048,
+                'temperature': 0.3,
+                'template_structure': {
+                    "vdr_folders": [
+                        "Financial Statements",
+                        "Audited Financials",
+                        "Tax Returns",
+                        "Legal Documents",
+                        "Contracts & Agreements",
+                        "Corporate Documents",
+                        "Cap Table & Equity",
+                        "IP & Technology",
+                        "HR & Employment",
+                        "Insurance",
+                        "Real Estate & Leases",
+                        "Regulatory & Compliance",
+                        "Customer & Sales",
+                        "Operations",
+                        "Marketing & Branding",
+                        "Investor Materials",
+                        "Due Diligence",
+                        "Other"
+                    ]
+                },
+            },
         }
 
         created = []
@@ -380,6 +434,7 @@ Return JSON:
             cls.FeatureType.AI_ORGANIZE: 4000,
             cls.FeatureType.AI_SUMMARY: 2000,
             cls.FeatureType.AI_RENAME: 2000,
+            cls.FeatureType.AI_METADATA: 2048,
         }
         
         for feature, config in defaults.items():
