@@ -196,6 +196,7 @@
                         {% include 'components/form/date-input.html' with col_classes='col-12' label='Target Closing Date' id='target_closing_date_display' name='target_closing_date_display' placeholder='Select closing date' %}
                         <input type="hidden" id="target_closing_date" name="target_closing_date" required>
                     </div>
+
                 </form>
             </div>
 
@@ -232,12 +233,89 @@
 // Material UI Dialog Functions
 // Store the element that had focus before modal opened
 let previousActiveElement = null;
+let aiCustomizeEmptyMarkup = '<tr id="aiCustomizeEmptyState"><td colspan="4" class="text-center text-muted py-3">No AI Organise mapping available. Run AI Organise first.</td></tr>';
+let isAICreationMode = false;
+let aiCreationRunComplete = false;
+let wasCreateModalHiddenForAI = false;
 
-function openCreateTransactionModal(transactionData = null) {
+function clearAICustomizeTable() {
+    const tbody = document.getElementById('aiCustomizeTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = aiCustomizeEmptyMarkup;
+}
+
+function hideCreateModalForAI() {
+    const modal = document.getElementById('createTransactionModal');
+    if (!modal) return;
+    if (modal.classList.contains('show')) {
+        modal.classList.remove('show');
+        modal.style.display = 'none';
+        document.body.style.overflow = '';
+        wasCreateModalHiddenForAI = true;
+    }
+}
+
+function showCreateModalAfterAI() {
+    if (!wasCreateModalHiddenForAI) return;
+    const modal = document.getElementById('createTransactionModal');
+    if (!modal) return;
+    modal.style.display = 'block';
+    setTimeout(() => {
+        modal.classList.add('show');
+        document.body.style.overflow = 'hidden';
+    }, 10);
+    wasCreateModalHiddenForAI = false;
+}
+// Expose for AI modal to call when it hides
+window.showCreateModalAfterAI = showCreateModalAfterAI;
+
+function mapTransactionTypeToFunding(transactionType) {
+    const mapping = {
+        'EQUITY': 'EQUITY',
+        'CONVERTIBLE_DEBT': 'CONVERTIBLE_DEBT',
+        'VENTURE_DEBT': 'VENTURE_DEBT',
+        'SENIOR_DEBT': 'SENIOR_DEBT',
+        'OTHER': 'OTHER'
+    };
+    return mapping[transactionType] || 'EQUITY';
+}
+
+function renderAICustomizeTable(mappings = [], renameSuggestions = []) {
+    // Deprecated: customization now happens inside AI Organise modal
+    clearAICustomizeTable();
+    const section = document.getElementById('aiCustomizeDocumentsSection');
+    if (section) {
+        section.classList.add('d-none');
+    }
+}
+
+function collectAIMappings() {
+    const mappingRows = document.querySelectorAll('[data-ai-mapping-row]');
+    const mappingsPayload = [];
+    mappingRows.forEach((row) => {
+        const includeCheckbox = row.querySelector('[data-include-checkbox]');
+        const pathInput = row.querySelector('[data-suggested-path-input]');
+        const nameInput = row.querySelector('[data-display-name-input]');
+        mappingsPayload.push({
+            document_id: row.dataset.documentId || null,
+            document_name: row.dataset.documentName || null,
+            include: includeCheckbox ? includeCheckbox.checked : true,
+            suggested_path: pathInput ? pathInput.value : '',
+            display_name: nameInput ? nameInput.value : ''
+        });
+    });
+    return mappingsPayload;
+}
+
+function openCreateTransactionModal(transactionData = null, options = {}) {
     const modal = document.getElementById('createTransactionModal');
     
     // Store the currently focused element
     previousActiveElement = document.activeElement;
+
+    // Determine if this is the AI-first creation flow
+    isAICreationMode = options.aiMode === true;
+    aiCreationRunComplete = false;
     
     // Prevent body scroll when modal is open
     document.body.style.overflow = 'hidden';
@@ -251,6 +329,10 @@ function openCreateTransactionModal(transactionData = null) {
     
     // Set mode based on whether transactionData is provided
     const isEditMode = transactionData !== null;
+    
+    // Check if this is from AI Organize
+    const isFromAIOrganize = window.aiOrganizeCacheKey && window.aiOrganizeTransactionType;
+    const isAIFlow = isAICreationMode || isFromAIOrganize;
     
     // Update modal title and description
     const modalTitle = document.getElementById('modalTitle');
@@ -269,15 +351,41 @@ function openCreateTransactionModal(transactionData = null) {
         // Populate form with existing data
         populateTransactionForm(transactionData);
     } else {
-        modalTitle.textContent = 'Create Transaction';
-        modalDescription.textContent = 'Please fill out the followings to create new transaction.';
-        submitButtonText.textContent = 'Create Transaction';
-        loadingText.textContent = 'Creating...';
+        modalTitle.textContent = isAIFlow ? 'Create Transaction with AI' : 'Create Transaction';
+        modalDescription.textContent = isAIFlow 
+            ? 'Select the transaction details, then run AI Organise to propose the folder structure.'
+            : 'Please fill out the followings to create new transaction.';
+        submitButtonText.textContent = isAICreationMode ? 'Run AI & Review' : 'Create Transaction';
+        loadingText.textContent = isAICreationMode ? 'Running AI...' : 'Creating...';
         
         // No startup field needed - uses active business profile
         
-        // Clear form data
+        // Clear form data first
         clearCreateTransactionForm();
+        
+        // Handle AI Organize pre-filled values AFTER clearing
+        if (isFromAIOrganize) {
+            // Use setTimeout to ensure DOM is ready
+            setTimeout(() => {
+                setTransactionTypeFromAIOrganize(window.aiOrganizeTransactionType);
+                validateCreateTransactionForm();
+            }, 100);
+        }
+    }
+
+    // Render or hide AI customization table
+    const customizeSection = document.getElementById('aiCustomizeDocumentsSection');
+    if (customizeSection) {
+        if (!isEditMode && isFromAIOrganize) {
+            renderAICustomizeTable(
+                window.aiOrganizeDocumentMappings || [],
+                window.aiOrganizeRenameSuggestions || []
+            );
+            customizeSection.classList.remove('d-none');
+        } else {
+            clearAICustomizeTable();
+            customizeSection.classList.add('d-none');
+        }
     }
     
     // Initialize form validation
@@ -295,21 +403,6 @@ function openCreateTransactionModal(transactionData = null) {
         setupCustomSelects();
     }
     
-    // Initialize dropdowns if not already initialized
-    const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
-    if (transactionTypeDropdown && transactionTypeDropdown.dataset.initialized !== 'true') {
-        if (typeof initializeDropdown === 'function') {
-            initializeDropdown(transactionTypeDropdown);
-        }
-    }
-    
-    const currencyDropdown = document.querySelector('[data-dropdown-id="currency"]');
-    if (currencyDropdown && currencyDropdown.dataset.initialized !== 'true') {
-        if (typeof initializeDropdown === 'function') {
-            initializeDropdown(currencyDropdown);
-        }
-    }
-    
     // Setup Enter key submission when button is enabled
     setupEnterKeySubmission();
     
@@ -319,7 +412,76 @@ function openCreateTransactionModal(transactionData = null) {
     // Focus first focusable element after a short delay
     setTimeout(() => {
         focusFirstElement();
-    }, 100);
+    }, 200);
+}
+
+function setTransactionTypeFromAIOrganize(transactionType) {
+    if (!transactionType) return;
+    
+    console.log('Setting transaction type from AI Organize:', transactionType);
+    
+    const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
+    const transactionTypeHidden = document.getElementById('transaction_type');
+    
+    // Set the main hidden input value (this is what the form reads)
+    if (transactionTypeHidden) {
+        transactionTypeHidden.value = transactionType;
+        // Trigger change event
+        transactionTypeHidden.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    
+    // Update the dropdown display
+    if (transactionTypeDropdown) {
+        const dropdownHiddenInput = transactionTypeDropdown.querySelector('.dropdown-hidden-input');
+        const selectedText = transactionTypeDropdown.querySelector('.dropdown-selected-text');
+        const options = transactionTypeDropdown.querySelectorAll('.dropdown-option');
+        const trigger = transactionTypeDropdown.querySelector('.dropdown-trigger');
+        
+        // Set the dropdown's hidden input
+        if (dropdownHiddenInput) {
+            dropdownHiddenInput.value = transactionType;
+        }
+        
+        // Update option selection state and display text
+        let foundOption = false;
+        options.forEach(option => {
+            if (option.dataset.value === transactionType) {
+                option.classList.add('selected');
+                option.setAttribute('aria-selected', 'true');
+                if (selectedText) {
+                    selectedText.textContent = option.dataset.text || option.textContent.trim();
+                }
+                foundOption = true;
+            } else {
+                option.classList.remove('selected');
+                option.setAttribute('aria-selected', 'false');
+            }
+        });
+        
+        console.log('Found matching option:', foundOption, 'selectedText:', selectedText?.textContent);
+        
+        // Disable the transaction type dropdown (lock it)
+        transactionTypeDropdown.dataset.disabled = 'true';
+        if (trigger) {
+            trigger.style.pointerEvents = 'none';
+            trigger.style.opacity = '0.7';
+            trigger.style.backgroundColor = '#f5f5f5';
+            trigger.style.cursor = 'not-allowed';
+        }
+        
+        // Add a visual indicator that this is locked from AI Organize
+        const formGroup = transactionTypeDropdown.closest('.form-group');
+        if (formGroup) {
+            const existingBadge = formGroup.querySelector('.ai-organize-badge');
+            if (!existingBadge) {
+                const badge = document.createElement('span');
+                badge.className = 'ai-organize-badge';
+                badge.innerHTML = '<i class="bi bi-lock-fill me-1"></i>From AI Organise';
+                badge.style.cssText = 'display: inline-block; font-size: 11px; color: #30B795; margin-top: 4px;';
+                formGroup.appendChild(badge);
+            }
+        }
+    }
 }
 
 function setupFocusTrap() {
@@ -457,6 +619,17 @@ function closeCreateTransactionModal() {
     modal.removeAttribute('role');
     modal.removeAttribute('aria-labelledby');
     
+    // Clear AI Organize state
+    window.aiOrganizeCacheKey = null;
+    window.aiOrganizeTransactionType = null;
+    if (window.AIOrganize && window.AIOrganize.clearAcceptHandler) {
+        window.AIOrganize.clearAcceptHandler();
+    }
+    isAICreationMode = false;
+    aiCreationRunComplete = false;
+    wasCreateModalHiddenForAI = false;
+    wasCreateModalHiddenForAI = false;
+    
     // Clear form data when closing
     clearCreateTransactionForm();
     
@@ -481,6 +654,9 @@ function submitCreateTransaction() {
     const transactionId = document.getElementById('transaction_id').value;
     const isEditMode = transactionId !== '';
     
+    // Check if this is coming from AI Organize
+    const aiOrganizeCacheKey = window.aiOrganizeCacheKey || null;
+    
     // Validate form
     const transactionType = document.getElementById('transaction_type').value;
     const currency = document.getElementById('currency').value;
@@ -492,13 +668,44 @@ function submitCreateTransaction() {
         showToast('Please fill in all required fields.', 'danger');
         return;
     }
+
+    // Get custom transaction type if provided
+    const customTransactionType = document.getElementById('custom_transaction_type').value;
+
+    // For the AI-first flow, run AI before creating
+    if (isAICreationMode && !isEditMode) {
+        handleAICreateFlow({
+            transactionType,
+            currency,
+            targetSize,
+            targetClosingDate,
+            customTransactionType
+        });
+        return;
+    }
     
     // Show loading state
     submitBtn.disabled = true;
     buttonText.style.display = 'none';
     buttonLoading.style.display = 'flex';
     
-    // Prepare form data
+    // If this is from AI Organize, use the special endpoint
+    if (aiOrganizeCacheKey && !isEditMode) {
+        createTransactionFromAI({
+            cacheKey: aiOrganizeCacheKey,
+            transactionType,
+            currency,
+            targetSize,
+            targetClosingDate,
+            customTransactionType,
+            submitBtn,
+            buttonText,
+            buttonLoading
+        });
+        return;
+    }
+    
+    // Prepare form data for regular transaction creation
     const formData = new FormData();
     formData.append('transaction_type', transactionType);
     formData.append('currency', currency);
@@ -506,7 +713,6 @@ function submitCreateTransaction() {
     formData.append('target_closing_date', targetClosingDate);
     
     // Add custom transaction type if provided
-    const customTransactionType = document.getElementById('custom_transaction_type').value;
     if (customTransactionType) {
         formData.append('custom_transaction_type', customTransactionType);
     }
@@ -559,6 +765,167 @@ function submitCreateTransaction() {
     });
 }
 
+function handleAICreateFlow(baseFormValues) {
+    const submitBtn = document.getElementById('createTransactionBtn');
+    const buttonText = submitBtn?.querySelector('#submitButtonText');
+    const buttonLoading = submitBtn?.querySelector('.btn-loading');
+    const loadingLabel = document.getElementById('loadingText');
+
+    if (!window.AIOrganize || typeof window.AIOrganize.startRun !== 'function') {
+        showToast('AI Organise is unavailable right now. Please try again later.', 'danger');
+        return;
+    }
+
+    const resetButton = () => {
+        if (submitBtn) submitBtn.disabled = false;
+        if (buttonText) buttonText.style.display = 'inline';
+        if (buttonLoading) buttonLoading.style.display = 'none';
+        if (loadingLabel) loadingLabel.textContent = isAICreationMode ? 'Running AI...' : 'Creating...';
+    };
+
+    if (submitBtn) submitBtn.disabled = true;
+    if (buttonText) buttonText.style.display = 'none';
+    if (buttonLoading) buttonLoading.style.display = 'flex';
+    if (loadingLabel) loadingLabel.textContent = 'Running AI...';
+
+    // Hook accept handler so the AI modal can create using current form data
+    if (window.AIOrganize.setAcceptHandler) {
+        window.AIOrganize.setAcceptHandler((payload) => {
+            // Read the latest form values in case the user adjusted them after running AI
+            const latestTransactionType = document.getElementById('transaction_type')?.value || baseFormValues.transactionType;
+            const latestCurrency = document.getElementById('currency')?.value || baseFormValues.currency;
+            const latestTargetSize = document.getElementById('target_size')?.value || baseFormValues.targetSize;
+            const latestTargetClosingDate = document.getElementById('target_closing_date')?.value || baseFormValues.targetClosingDate;
+            const latestCustomType = document.getElementById('custom_transaction_type')?.value || baseFormValues.customTransactionType;
+
+            createTransactionFromAI({
+                cacheKey: payload.cacheKey,
+                transactionType: latestTransactionType,
+                currency: latestCurrency,
+                targetSize: latestTargetSize,
+                targetClosingDate: latestTargetClosingDate,
+                customTransactionType: latestCustomType,
+                mappings: payload.mappings,
+                submitBtn,
+                buttonText,
+                buttonLoading
+            });
+        });
+    }
+
+    const fundingType = mapTransactionTypeToFunding(baseFormValues.transactionType);
+
+    // Hide the create modal while AI modal is shown to avoid overlay stacking
+    hideCreateModalForAI();
+
+    window.AIOrganize.startRun({
+        funding_type: fundingType,
+        onComplete: (data) => {
+            aiCreationRunComplete = true;
+            if (buttonText) buttonText.textContent = 'Review & Create';
+            resetButton();
+            showToast('AI Organise completed. Review results and click Accept to create.', 'success');
+        }
+    }).catch((error) => {
+        console.error('AI Organise run failed', error);
+        showToast('Failed to run AI Organise. Please try again.', 'danger');
+        if (window.AIOrganize.clearAcceptHandler) {
+            window.AIOrganize.clearAcceptHandler();
+        }
+        resetButton();
+    });
+}
+
+function createTransactionFromAI(options) {
+    const {
+        cacheKey,
+        transactionType,
+        currency,
+        targetSize,
+        targetClosingDate,
+        customTransactionType,
+        mappings,
+        submitBtn,
+        buttonText,
+        buttonLoading
+    } = options || {};
+
+    if (!cacheKey) {
+        showToast('AI Organise session has expired. Please rerun AI Organise.', 'danger');
+        return;
+    }
+
+    const loadingLabel = document.getElementById('loadingText');
+    const form = document.getElementById('createTransactionForm');
+
+    const setLoading = (state) => {
+        if (!submitBtn || !buttonText || !buttonLoading) return;
+        submitBtn.disabled = state;
+        buttonText.style.display = state ? 'none' : 'inline';
+        buttonLoading.style.display = state ? 'flex' : 'none';
+        if (loadingLabel) {
+            loadingLabel.textContent = state ? 'Creating...' : (isAICreationMode ? 'Run AI & Review' : 'Create Transaction');
+        }
+    };
+
+    setLoading(true);
+
+    const payload = {
+        cache_key: cacheKey,
+        transaction_type: transactionType,
+        currency: currency,
+        target_size: targetSize,
+        target_closing_date: targetClosingDate,
+        custom_transaction_type: customTransactionType || ''
+    };
+
+    if (Array.isArray(mappings) && mappings.length) {
+        payload.mappings = mappings;
+    }
+
+    fetch('/dataroom/ai/create-transaction/', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast(data.message || 'Transaction created with documents from AI Organise!');
+            if (form) {
+                form.reset();
+            }
+            closeCreateTransactionModal();
+
+            // Clear the AI Organize cache key and handler
+            window.aiOrganizeCacheKey = null;
+            if (window.AIOrganize && window.AIOrganize.clearAcceptHandler) {
+                window.AIOrganize.clearAcceptHandler();
+            }
+
+            if (data.transaction_id) {
+                window.location.href = `/transactions/detail/${data.transaction_id}/`;
+            } else if (typeof window.location !== 'undefined') {
+                window.location.reload();
+            }
+        } else {
+            showToast(data.error || 'Failed to create transaction. Please try again.', 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Failed to create transaction. Please try again.', 'danger');
+    })
+    .finally(() => {
+        setLoading(false);
+        window.aiOrganizeAccepting = false;
+    });
+}
+
 // Form validation and management functions
 function clearCreateTransactionForm() {
     const form = document.getElementById('createTransactionForm');
@@ -567,12 +934,16 @@ function clearCreateTransactionForm() {
         // Clear transaction ID
         document.getElementById('transaction_id').value = '';
         
+        // NOTE: Don't clear AI Organize state here - it's needed for form submission
+        // It will be cleared after successful submission or when modal is closed
+        
         // Clear transaction type dropdown
         const transactionTypeDropdown = document.querySelector('[data-dropdown-id="transaction_type"]');
         if (transactionTypeDropdown) {
             const dropdownHiddenInput = transactionTypeDropdown.querySelector('.dropdown-hidden-input');
             const selectedText = transactionTypeDropdown.querySelector('.dropdown-selected-text');
             const options = transactionTypeDropdown.querySelectorAll('.dropdown-option');
+            const trigger = transactionTypeDropdown.querySelector('.dropdown-trigger');
             
             if (dropdownHiddenInput) {
                 dropdownHiddenInput.value = '';
@@ -584,7 +955,32 @@ function clearCreateTransactionForm() {
             
             options.forEach(option => {
                 option.classList.remove('selected');
+                option.setAttribute('aria-selected', 'false');
             });
+            
+            // Reset disabled state (in case it was locked by AI Organize)
+            transactionTypeDropdown.dataset.disabled = 'false';
+            if (trigger) {
+                trigger.style.pointerEvents = '';
+                trigger.style.opacity = '';
+                trigger.style.backgroundColor = '';
+                trigger.style.cursor = '';
+            }
+            
+            // Remove AI Organize badge if present
+            const formGroup = transactionTypeDropdown.closest('.form-group');
+            if (formGroup) {
+                const badge = formGroup.querySelector('.ai-organize-badge');
+                if (badge) {
+                    badge.remove();
+                }
+            }
+        }
+        
+        // Also clear the main hidden input
+        const transactionTypeHidden = document.getElementById('transaction_type');
+        if (transactionTypeHidden) {
+            transactionTypeHidden.value = '';
         }
         
         // Clear currency dropdown
@@ -604,11 +1000,26 @@ function clearCreateTransactionForm() {
             
             options.forEach(option => {
                 option.classList.remove('selected');
+                option.setAttribute('aria-selected', 'false');
             });
+        }
+        
+        // Also clear the main hidden currency input
+        const currencyHidden = document.getElementById('currency');
+        if (currencyHidden) {
+            currencyHidden.value = '';
         }
         
         // Hide custom transaction type field
         document.getElementById('custom_transaction_type_group').style.display = 'none';
+
+        // Reset AI customization table
+        clearAICustomizeTable();
+        const customizeSection = document.getElementById('aiCustomizeDocumentsSection');
+        if (customizeSection) {
+            customizeSection.classList.add('d-none');
+        }
+
         validateCreateTransactionForm();
     }
 }

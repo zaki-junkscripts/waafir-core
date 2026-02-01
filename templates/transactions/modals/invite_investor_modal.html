@@ -344,7 +344,7 @@ let selectedInvestorDetails = new Map(); // Store investor details
 let selectedEmails = new Set(); // Store email-only invitations
 let selectedEmailDetails = new Map(); // Store email details
 let selectedUserInvitations = new Map(); // Store user-specific invitations: key = "investor_id:user_email", value = {investor_id, user_id, user_email, name, company, role}
-let searchTimeout = null;
+let investorModalSearchTimeout = null;
 
 // Invite Investor Modal Functions
 function openInviteInvestorModal(transactionId) {
@@ -405,12 +405,12 @@ function searchInvestors(query) {
     }
     
     // Clear previous timeout
-    if (searchTimeout) {
-        clearTimeout(searchTimeout);
+    if (investorModalSearchTimeout) {
+        clearTimeout(investorModalSearchTimeout);
     }
     
     // Debounce search
-    searchTimeout = setTimeout(() => {
+    investorModalSearchTimeout = setTimeout(() => {
         fetch(`/transactions/${transactionId}/search_investors/?q=${encodeURIComponent(query)}`, {
             method: 'GET',
             headers: {

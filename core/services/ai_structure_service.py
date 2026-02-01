@@ -146,45 +146,36 @@ def _summary_cache_key(version_id: str) -> str:
 def _extract_summary(document, *, tenant_id: str = None, dataroom_id: str = None) -> str | None:
     """
     Extract summary for a document.
-    First checks cache (shared with Summary feature), then tries RAG API, then artifacts.
-    Uses cache key: 'ai-summary:{version_id}' to ensure summaries are shared across features.
-    This prevents duplicate AI calls when both Summary and AI Organize need the same summary.
+    First checks METADATA artifacts (from background extraction), then cache.
+    Does NOT call API (metadata extraction is background async process).
     """
     version = getattr(document, "latest_version", None)
     if not version:
         return None
 
+    # PRIORITY 1: Check for pre-computed metadata from background extraction
+    try:
+        metadata_artifact = DocumentArtifact.objects.filter(
+            document_version=version,
+            artifact_type=DocumentArtifact.ArtifactType.METADATA,
+            status='completed',
+        ).first()
+        
+        if metadata_artifact and metadata_artifact.text:
+            logger.debug("Using METADATA artifact summary for document %s", document.id)
+            return metadata_artifact.text
+    except Exception as exc:
+        logger.warning("Error checking metadata artifact for %s: %s", document.id, exc)
+
     cache_key = _summary_cache_key(str(version.id))
     
-    # CRITICAL: Check cache first - this is shared with Summary feature
-    # Same cache key means summaries are reused across all features (Summary, AI Organize, etc.)
+    # PRIORITY 2: Check cache - this is shared with Summary feature
     cached_summary = cache.get(cache_key)
     if cached_summary:
         logger.debug("Summary cache HIT for document %s (version %s)", document.id, version.id)
         return cached_summary
 
-    logger.debug("Summary cache MISS for document %s (version %s) - fetching from API/artifacts", 
-                 document.id, version.id)
-
-    # Try new RAG summary API first
-    if tenant_id and dataroom_id:
-        try:
-            rag_summary = _fetch_rag_summary(
-                document_id=str(document.id),
-                tenant_id=tenant_id,
-                dataroom_id=dataroom_id
-            )
-            if rag_summary:
-                # Cache the summary for 15 minutes - shared across all features
-                cache.set(cache_key, rag_summary, SUMMARY_CACHE_TTL)
-                logger.debug("Cached RAG summary for document %s (TTL: %ds)", document.id, SUMMARY_CACHE_TTL)
-                return rag_summary
-        except Exception as exc:
-            logger.warning(
-                "Failed to fetch RAG summary for document %s: %s. Falling back to old logic.",
-                document.id,
-                exc
-            )
+    logger.debug("Summary cache MISS for document %s (version %s)", document.id, version.id)
 
     # Fallback to old logic: check artifacts
     try:
@@ -211,143 +202,6 @@ def _extract_summary(document, *, tenant_id: str = None, dataroom_id: str = None
     return excerpt
 
 
-def _fetch_rag_summary(*, document_id: str, tenant_id: str, dataroom_id: str) -> str | None:
-    """
-    Fetch summary from the RAG search API using POST with system_prompt and user_prompt.
-    Uses the same API pattern as AI organize, loading prompts from AIPromptConfig.
-    Returns full summary text including VDR folder path (useful for AI Organize).
-    
-    Uses the same approach as translate: extracts text first, and if extraction fails,
-    returns None instead of sending gibberish to the model.
-    """
-    api_url = getattr(settings, "RAG_SEARCH_API_URL", None)
-    if not api_url:
-        return None
-
-    # Ensure dataroom_id has the correct prefix
-    if not dataroom_id.startswith("dataroom-"):
-        dataroom_id = f"dataroom-{dataroom_id}"
-
-    # Load prompt configuration from database
-    prompt_config = _get_active_prompt_config('ai_summary')
-    
-    if not prompt_config:
-        logger.warning("No committed prompt config found for ai_summary feature")
-        return None
-    
-    # Fetch the document to get its name and content
-    try:
-        document = Document.objects.get(id=document_id)
-    except Document.DoesNotExist:
-        logger.warning("Document %s not found for summary", document_id)
-        return None
-    
-    # Check if document type is an image - don't send images to summary model
-    if document.document_type and document.document_type.startswith('image/'):
-        logger.info("Document %s is an image file type (%s), skipping summary extraction", 
-                   document_id, document.document_type)
-        return None
-    
-    # Check if document has a version
-    if not document.latest_version:
-        logger.warning("Document %s does not have a version for summary", document_id)
-        return None
-    
-    # Extract document content using the same approach as translate
-    # If extraction fails, return None instead of sending gibberish
-    try:
-        document_content = extract_text_from_version(document.latest_version)
-        # Limit content size to avoid token limits
-        document_content = document_content[:5000] if len(document_content) > 5000 else document_content
-    except DocumentTextExtractionError as exc:
-        logger.warning("Text extraction failed for document %s: %s. Skipping summary to avoid sending gibberish to model.", 
-                      document_id, exc)
-        return None
-    except Exception as exc:
-        logger.warning("Unexpected error extracting text from document %s: %s. Skipping summary.", 
-                      document_id, exc)
-        return None
-    
-    # Build prompts using the template
-    system_prompt = prompt_config.system_prompt
-    
-    # Format system prompt - may not have placeholders
-    try:
-        system_prompt_formatted = system_prompt.format(
-            stage='default',  # Summary doesn't need stage/funding_type but placeholder might exist
-            funding_type='default',
-        )
-    except KeyError:
-        # If no placeholders, use as-is
-        system_prompt_formatted = system_prompt
-    
-    # If content extraction failed or is empty, don't send request to avoid gibberish
-    if not document_content:
-        logger.info("Document %s has no extractable text content, skipping summary request", document_id)
-        return None
-    
-    # Format user prompt with document name and content
-    user_prompt_template = prompt_config.user_prompt_template
-    try:
-        user_prompt_formatted = user_prompt_template.format(
-            document_name=document.document_name,
-            document_content=document_content,
-        )
-    except KeyError as exc:
-        logger.warning("User prompt template missing required placeholder: %s", exc)
-        # Fallback: create a simple prompt
-        user_prompt_formatted = f"Please provide a summary for the document '{document.document_name}'.\n\n{document_content}"
-    
-    # Truncate query to avoid AWS Bedrock 20000 character limit
-    truncated_query = _truncate_rag_query(user_prompt_formatted)
-    
-    # Build POST request body (same format as AI organize)
-    request_body = {
-        "q": truncated_query,
-        "dataroom_id": dataroom_id,
-        "system_prompt": system_prompt_formatted,
-        "max_tokens": prompt_config.max_tokens,
-        "temperature": prompt_config.temperature,
-    }
-
-    response = None
-    try:
-        response = requests.post(
-            api_url,
-            json=request_body,
-            headers={"Content-Type": "application/json"},
-            timeout=30
-        )
-        response.raise_for_status()
-        data = response.json()
-        
-        # Extract response field - return full summary for AI Organize
-        summary_text = data.get("response", "")
-        return summary_text if summary_text else None
-        
-    except requests.Timeout as exc:
-        logger.warning("RAG summary API timeout for document %s: %s", document_id, exc)
-        return None
-    except requests.ConnectionError as exc:
-        logger.warning("RAG summary API connection error for document %s: %s", document_id, exc)
-        return None
-    except requests.HTTPError as exc:
-        logger.warning("RAG summary API HTTP error for document %s: %s", document_id, exc)
-        return None
-    except requests.RequestException as exc:
-        logger.warning("RAG summary API request error for document %s: %s", document_id, exc)
-        return None
-    except Exception as exc:
-        logger.warning("RAG summary API error for document %s: %s", document_id, exc)
-        return None
-    finally:
-        # Ensure response is properly closed to prevent connection leaks
-        if response is not None:
-            try:
-                response.close()
-            except Exception:
-                pass
-
 
 def _extract_version_excerpt(version, limit: int = 1200) -> str | None:
     if not version:
@@ -372,23 +226,12 @@ def _extract_version_excerpt(version, limit: int = 1200) -> str | None:
 def collect_documents(dataroom, *, tenant_id: str = None, dataroom_id: str = None) -> List[Dict[str, Any]]:
     """
     Serialize the latest state of documents for the AI lambda.
-    Fetches summaries in parallel for better performance.
-    
-    IMPORTANT: Summaries are cached using the same cache key format as the Summary feature
-    (cache key: 'ai-summary:{version_id}'). This means:
-    - If a summary was already fetched by the Summary feature, it will be reused from cache
-    - No duplicate AI calls for the same document version
-    - Cache TTL: 15 minutes (900 seconds) as defined by SUMMARY_CACHE_TTL
-    - Significantly reduces AI API calls when running AI Organize multiple times
-    
-    Args:
-        dataroom: The Dataroom instance
-        tenant_id: Optional tenant ID for RAG summary API calls
-        dataroom_id: Optional dataroom ID for RAG summary API calls
+    Uses stored DocumentArtifact metadata (summary, rename, folder) instead of making live API calls.
+    Filters out archived documents.
     """
-    from concurrent.futures import ThreadPoolExecutor, as_completed
-
     max_docs = getattr(settings, "AI_STRUCTURE_MAX_DOCUMENTS", 200)
+    
+    # Query for active documents with their artifacts
     qs = (
         Document.objects.filter(
             dataroom=dataroom,
@@ -396,16 +239,33 @@ def collect_documents(dataroom, *, tenant_id: str = None, dataroom_id: str = Non
             is_folder=False,
         )
         .select_related("latest_version")
-        .prefetch_related(SUMMARY_PREFETCH)
+        .prefetch_related("latest_version__artifacts")
         .order_by("-updated_at")
     )
 
     docs_list = list(qs[:max_docs])
     
-    # Prepare base document data
     documents: List[Dict[str, Any]] = []
     for doc in docs_list:
-        latest_version = getattr(doc, "latest_version", None)
+        latest = getattr(doc, "latest_version", None)
+        if not latest:
+            continue
+            
+        # Find METADATA artifact
+        artifact = next(
+            (a for a in latest.artifacts.all() 
+             if a.artifact_type == DocumentArtifact.ArtifactType.METADATA 
+             and a.status == 'completed'),
+            None
+        )
+        
+        # extract metadata
+        summary = artifact.text if artifact else None
+        rename = artifact.rename_suggestion if artifact else None
+        folder = artifact.suggested_folder if artifact else None
+        language = artifact.detected_language if artifact else None
+        highlights = artifact.highlights if artifact else None
+
         documents.append(
             {
                 "id": str(doc.id),
@@ -414,63 +274,15 @@ def collect_documents(dataroom, *, tenant_id: str = None, dataroom_id: str = Non
                 "mime_type": doc.document_type or "",
                 "size_bytes": doc.size or 0,
                 "updated_at": doc.updated_at.isoformat() if doc.updated_at else None,
-                "latest_version_id": str(latest_version.id) if latest_version else None,
-                "s3_uri": latest_version.document_path if latest_version else None,
-                "summary": None,  # Will be filled in parallel
-                "_doc_obj": doc,  # Temporary reference for parallel processing
+                "latest_version_id": str(latest.id),
+                "s3_uri": latest.document_path,
+                "summary": summary,
+                "rename_suggestion": rename,
+                "suggested_folder": folder,
+                "language": language,
+                "highlights": highlights,
             }
         )
-    
-    # Fetch summaries in parallel
-    max_workers = min(10, len(documents)) if documents else 1
-    
-    def fetch_summary_for_doc(doc_data):
-        """Helper to fetch summary for a single document."""
-        try:
-            summary = _extract_summary(
-                doc_data["_doc_obj"],
-                tenant_id=tenant_id,
-                dataroom_id=dataroom_id
-            )
-            return doc_data["id"], summary
-        except Exception as exc:
-            logger.warning(
-                "Error fetching summary for document %s: %s",
-                doc_data["id"],
-                exc
-            )
-            return doc_data["id"], None
-    
-    if tenant_id and dataroom_id and documents:
-        # Use ThreadPoolExecutor for parallel summary fetching
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            future_to_doc = {
-                executor.submit(fetch_summary_for_doc, doc_data): doc_data
-                for doc_data in documents
-            }
-            
-            for future in as_completed(future_to_doc):
-                try:
-                    doc_id, summary = future.result()
-                    # Find the document and update its summary
-                    for doc_data in documents:
-                        if doc_data["id"] == doc_id:
-                            doc_data["summary"] = summary
-                            break
-                except Exception as exc:
-                    logger.error("Summary fetch failed: %s", exc)
-    else:
-        # No parallel processing needed, fetch sequentially
-        for doc_data in documents:
-            doc_data["summary"] = _extract_summary(
-                doc_data["_doc_obj"],
-                tenant_id=tenant_id,
-                dataroom_id=dataroom_id
-            )
-    
-    # Clean up temporary references
-    for doc_data in documents:
-        doc_data.pop("_doc_obj", None)
     
     return documents
 
@@ -520,11 +332,22 @@ def _build_structure_prompt_from_template(payload: Dict[str, Any], template_str:
     document_lines = []
     for doc in payload["documents"]:
         summary = _strip_key_highlights(doc.get("summary") or "")
-        document_lines.append(
+        line = (
             f"* document_id: {doc['id']}\n"
             f"* document_name: {doc['name']}\n"
             f"* summary: {summary}"
         )
+        
+        # Include rename suggestion if available
+        rename = doc.get("rename_suggestion")
+        if rename and isinstance(rename, dict) and rename.get("suggested_name"):
+            line += f"\n* rename_suggestion: {rename.get('suggested_name')} (reason: {rename.get('reason', '')})"
+            
+        # Include suggested folder if available
+        if doc.get("suggested_folder"):
+            line += f"\n* suggested_folder: {doc.get('suggested_folder')}"
+            
+        document_lines.append(line)
     documents_text = "\n\n".join(document_lines)
     
     # Replace placeholders in template
@@ -542,16 +365,18 @@ def _build_structure_prompt_from_template(payload: Dict[str, Any], template_str:
 
 def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> Dict[str, Any]:
     """
-    Send the Stage 1 prompt to the RAG search API.
+    Send the Stage 1 prompt to the Direct Model API.
     Uses POST request with JSON body including system_prompt, max_tokens, and temperature.
     
     Now supports loading prompts from the database via AIPromptConfig model.
     If a committed prompt exists, it will be used instead of hardcoded prompts.
     """
-
-    rag_url = getattr(settings, "RAG_SEARCH_API_URL", None)
-    if not rag_url:
-        logger.warning("RAG_SEARCH_API_URL is not configured; falling back to heuristic output.")
+    from core.services.direct_model_service import DirectModelAPIClient, get_metadata_prompt_config
+    
+    # We use DIRECT_MODEL_API_URL now
+    api_url = getattr(settings, "DIRECT_MODEL_API_URL", None)
+    if not api_url:
+        logger.warning("DIRECT_MODEL_API_URL is not configured; falling back to heuristic output.")
         return heuristic_structure(payload["documents"], payload["template"])
 
     stage = payload.get("stage", "seed")
@@ -590,92 +415,82 @@ def invoke_structure_model(payload: Dict[str, Any], *, correlation_id=None) -> D
         )
         max_tokens = prompt_config.max_tokens
         temperature = prompt_config.temperature
+        
     else:
-        # Fall back to hardcoded prompt
-        logger.info("No database prompt found, using hardcoded prompt")
+        # Fallback to hardcoded prompts (legacy)
+        logger.info("No active ai_organize prompt config found. Using legacy hardcoded prompts.")
+        system_prompt = "You are an expert investment banker..."
         prompt = _build_structure_prompt(payload)
-        system_prompt = f"You are a junior investment banker assembling a virtual data room (VDR) for a {stage} stage company raising {funding_type}."
-        max_tokens = getattr(settings, "RAG_MAX_TOKENS", 2000)  # Increased default for complete JSON responses
-        temperature = getattr(settings, "RAG_TEMPERATURE", 0.2)
-    
-    # Log the final prompt for debugging
-    logger.info("AI Organise prompt (length: %d chars):\n%s", len(prompt), prompt)
-    logger.info("System prompt: %s", system_prompt)
-    
-    # Build POST request body with all required parameters
-    # Truncate query to avoid AWS Bedrock 20000 character limit
-    truncated_prompt = _truncate_rag_query(prompt)
-    request_body = {
-        "q": truncated_prompt,
-        "dataroom_id": f"dataroom-{payload['dataroom_id']}",
-        "system_prompt": system_prompt,
-        "max_tokens": max_tokens,
-        "temperature": temperature,
-    }
+        max_tokens = 4000
+        temperature = 0.0
 
-    response = None
-    error_message = ""
-    start = time.perf_counter()
+    # Initialize client
+    client = DirectModelAPIClient(
+        base_url=settings.DIRECT_MODEL_API_URL,
+        poll_interval=2, 
+        max_poll_attempts=settings.DIRECT_MODEL_MAX_POLL_ATTEMPTS,
+        timeout=settings.DIRECT_MODEL_TIMEOUT
+    )
+    
     try:
-        response = requests.post(
-            rag_url, 
-            json=request_body,
-            headers={"Content-Type": "application/json"},
-            timeout=30
+        start_time = time.time()
+        
+        # Submit execution
+        request_id = client.submit_request(
+            prompt=prompt,
+            system_prompt=system_prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            s3_attachment=None # Text only request
         )
-        response.raise_for_status()
-        data = response.json()
-        content = data.get("response", data)
-        parsed = _parse_model_response(content)
-        if parsed:
-            parsed.setdefault("source", "rag")
-            # Use fallback if rename_suggestions is missing OR empty
-            if not parsed.get("rename_suggestions"):
-                parsed["rename_suggestions"] = _fallback_rename_suggestions(payload["documents"])
-            return parsed
-        logger.warning("Unable to parse AI response; using heuristic output. Response content: %s", 
-                      _truncate_for_log(str(content), 500))
-    except requests.Timeout as exc:
-        error_message = f"Request timeout: {exc}"
-        logger.error("RAG search timeout: %s", exc)
-    except requests.ConnectionError as exc:
-        error_message = f"Connection error: {exc}"
-        logger.error("RAG search connection error: %s", exc)
-    except requests.HTTPError as exc:
-        error_message = f"HTTPError: {exc}"
-        logger.error("RAG search HTTP error: %s -> %s", exc, getattr(exc.response, "text", ""))
-    except requests.RequestException as exc:
-        error_message = f"Request exception: {exc}"
-        logger.error("RAG search request exception: %s", exc)
-    except Exception as exc:
-        error_message = str(exc)
-        logger.exception("Unexpected error calling RAG search API: %s", exc)
-    finally:
-        # Ensure response is properly closed to prevent connection leaks
-        if response is not None:
-            try:
-                response.close()
-            except Exception:
-                pass
-        duration_ms = (time.perf_counter() - start) * 1000 if rag_url else None
-        if rag_url:
-            # Log with redacted prompt for large requests
-            log_body = {**request_body}
-            if len(truncated_prompt) > 500:
-                log_body["q"] = f"[prompt: {len(truncated_prompt)} chars (original: {len(prompt)} chars)]"
-            else:
-                log_body["q"] = truncated_prompt
+        
+        _log_rag_call(
+            url=api_url,
+            method="POST",
+            params={"system": system_prompt, "user": prompt[:500] + "..."},
+            response=None,
+            duration_ms=None,
+            error=None,
+            correlation_id=correlation_id
+        )
+        
+        # Poll for result
+        result = client.poll_for_result(request_id)
+        duration_ms = (time.time() - start_time) * 1000
+        
+        if result["status"] == "completed":
+            response_text = result.get("text", "")
+            
             _log_rag_call(
-                url=rag_url,
+                url=api_url,
                 method="POST",
-                params=log_body,
-                response=response,
+                params={"request_id": request_id},
+                response=type('Response', (), {'status_code': 200, 'text': response_text}),
                 duration_ms=duration_ms,
-                error=error_message,
-                correlation_id=correlation_id,
+                error=None,
+                correlation_id=correlation_id
             )
+            
+            return _parse_model_response(response_text)
+            
+        else:
+            raise Exception(f"Direct API failed: {result.get('raw', {})}")
 
-    return heuristic_structure(payload["documents"], payload["template"])
+    except Exception as exc:
+        logger.error("Error invoking structure model via Direct API: %s", exc)
+        
+        _log_rag_call(
+            url=api_url,
+            method="POST",
+            params={},
+            response=None,
+            duration_ms=(time.time() - start_time) * 1000 if 'start_time' in locals() else 0,
+            error=str(exc),
+            correlation_id=correlation_id
+        )
+        
+        # Fallback to heuristic
+        return heuristic_structure(payload["documents"], payload["template"])
 
 
 def _truncate_summary_to_words(text: str, max_words: int = 100) -> str:

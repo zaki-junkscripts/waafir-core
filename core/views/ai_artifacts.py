@@ -73,7 +73,15 @@ def _chunk_text(text: str, chunk_size: int = 4500):
         idx += chunk_size
 
 
-def _translate_text(full_text: str, target_language: str):
+def _translate_text(full_text: str, target_language: str, source_language: str = 'auto'):
+    """
+    Translate text using AWS Translate.
+    
+    Args:
+        full_text: Text to translate
+        target_language: Target language code (e.g., 'es', 'fr')
+        source_language: Source language code, or 'auto' for auto-detection
+    """
     translate_client = _get_translate_client()
     translated_parts = []
     detected_language = None
@@ -82,7 +90,7 @@ def _translate_text(full_text: str, target_language: str):
         response = translate_client.translate_text(
             Text=chunk,
             TargetLanguageCode=target_language,
-            SourceLanguageCode="auto",
+            SourceLanguageCode=source_language,
         )
         translated_parts.append(response.get("TranslatedText", ""))
         detected_language = detected_language or response.get("SourceLanguageCode")
@@ -148,7 +156,31 @@ def translate_document(request, document_id):
             error_msg = "This file does not contain extractable text data. Translation is only available for text-based documents (PDF, DOCX, TXT). This file type cannot be translated."
             return JsonResponse({"error": error_msg}, status=400)
 
-        translated_text, detected_language = _translate_text(extracted_text, target_language)
+        # Check for stored source language from metadata extraction
+        source_language = 'auto'
+        metadata_artifact = DocumentArtifact.objects.filter(
+            document_version=version,
+            artifact_type=DocumentArtifact.ArtifactType.METADATA,
+            status='completed',
+        ).first()
+        
+        if metadata_artifact and metadata_artifact.detected_language:
+            # Map common language names to ISO codes
+            lang_name = metadata_artifact.detected_language.lower().strip()
+            lang_map = {
+                'english': 'en', 'spanish': 'es', 'french': 'fr', 'german': 'de',
+                'italian': 'it', 'portuguese': 'pt', 'dutch': 'nl', 'russian': 'ru',
+                'chinese': 'zh', 'japanese': 'ja', 'korean': 'ko', 'arabic': 'ar',
+                'hindi': 'hi', 'turkish': 'tr', 'polish': 'pl', 'swedish': 'sv',
+            }
+            if lang_name in lang_map:
+                source_language = lang_map[lang_name]
+                logger.info("Using stored source language '%s' (%s) for translation", lang_name, source_language)
+            elif len(lang_name) == 2:
+                # Already an ISO code
+                source_language = lang_name
+
+        translated_text, detected_language = _translate_text(extracted_text, target_language, source_language)
 
         DocumentArtifact.objects.update_or_create(
             document_version=version,

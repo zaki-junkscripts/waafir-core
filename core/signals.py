@@ -3,6 +3,7 @@ from threading import local
 from django.db.models.signals import post_save, post_delete, pre_save
 from django.dispatch import receiver
 from django.conf import settings
+from django.core.cache import cache
 
 from core.models.document import Document
 from core.models.document_version import DocumentVersion
@@ -88,6 +89,14 @@ def on_document_version_post_save(sender, instance: DocumentVersion, created: bo
             }
         send_portal_event(event)
         
+        # Trigger background metadata extraction for new document versions
+        if created and not instance.archived:
+            try:
+                from core.services.metadata_extraction import trigger_metadata_extraction
+                trigger_metadata_extraction(instance)
+            except Exception as meta_error:
+                logger.warning(f"Failed to trigger metadata extraction: {str(meta_error)}")
+        
     except Exception as e:
         logger.error(f"on_document_version_post_save error: {str(e)}")
 
@@ -159,6 +168,29 @@ def on_document_pre_save(sender, instance: Document, **kwargs):
             send_portal_event(event)
     except Exception as e:
         logger.error(f"on_document_pre_save error: {str(e)}")
+
+
+@receiver(post_save, sender=Document)
+def on_document_post_save(sender, instance: Document, created: bool, **kwargs):
+    """
+    Invalidate AI Organize cache when a document is created, updated, or archived.
+    """
+    try:
+        # Invalidate AI Organize cache for this dataroom
+        # Pattern: ai-organize:data:{dataroom_id}:{stage}:{funding_type}
+        dataroom_id = instance.dataroom_id
+        pattern = f"ai-organize:data:{dataroom_id}:*"
+        if hasattr(cache, "delete_pattern"):
+            count = cache.delete_pattern(pattern)
+            if count:
+                logger.debug("Invalidated %d AI Organize cache keys for dataroom %s", count, dataroom_id)
+        else:
+            # Fallback for non-redis caches: can't easily delete by pattern
+            # Might need to rely on TTL or clear specific keys if known
+            pass
+            
+    except Exception as e:
+        logger.error(f"on_document_post_save error: {str(e)}")
 
 
 @receiver(post_save, sender=Transaction)
