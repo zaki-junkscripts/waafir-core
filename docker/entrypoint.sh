@@ -49,6 +49,9 @@ done
 
 echo "✅ Database is ready!"
 
+# Create cache table (idempotent check automated by Django or ignore error)
+python manage.py createcachetable || true
+
 # Run migrations
 python manage.py migrate
 

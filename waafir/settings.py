@@ -507,11 +507,11 @@ WAAFIR_MASTER_API_KEY = env('WAAFIR_MASTER_API_KEY', default='')
 
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
-        'LOCATION': '/tmp/django_cache',
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'django_cache',
         'TIMEOUT': 3600,  # 1 hour default expiry
         'OPTIONS': {
-            'MAX_ENTRIES': 1000,  # Limit cache entries
+            'MAX_ENTRIES': 2000,  # Increased limit for DB cache
         }
     }
 }
