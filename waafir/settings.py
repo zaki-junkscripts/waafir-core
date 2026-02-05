@@ -136,6 +136,11 @@ REQUEST_LOG_ACCESS_TOKEN = env("REQUEST_LOG_ACCESS_TOKEN", default=None)
 LOGIN_MAX_ATTEMPTS = 5  # Maximum number of login attempts
 LOGIN_TIMEOUT = 10 * 60  # Timeout in seconds (10 minutes)
 
+# Login/Logout Settings
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/login/'
+
 # Search Query Settings
 SEARCH_QUERY_MAX_LENGTH = 200  # Maximum length for search queries (characters)
 

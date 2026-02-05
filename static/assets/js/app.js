@@ -118,3 +118,60 @@ $(function() {
       $('html').attr('class', 'color-sidebar sidebarcolor8');
     }
 });
+
+// Global API Handler for Authentication Redirects
+(function() {
+    // 1. Intercept global fetch calls
+    const originalFetch = window.fetch;
+    window.fetch = async function(...args) {
+        try {
+            const response = await originalFetch(...args);
+            
+            // Check for 401 (Unauthorized) or 403 (Forbidden) indicating session expiry
+            if ((response.status === 401 || response.status === 403) && !response.url.includes('/login/')) {
+                // Read the response body to check for specific error messages if possible
+                // Clone the response because reading the body consumes the stream
+                const clone = response.clone();
+                try {
+                    const data = await clone.json();
+                    
+                    // If the server explicitly requests a redirect or logout
+                    if (data.redirect || data.logout) {
+                        window.location.href = data.redirect || '/login/';
+                        return response;
+                    }
+                } catch (e) {
+                    // Response might not be JSON, ignore
+                }
+
+                // Default behavior for 401/403: Check if we should redirect
+                // For 403, we need to be careful not to redirect on genuine permission errors
+                // But typically for APIs, if you're not logged in, you get 401 or 403
+                if (response.status === 401) {
+                    // 401 always means unauthenticated -> redirect to login
+                     window.location.href = `/login/?next=${encodeURIComponent(window.location.pathname)}`;
+                }
+            }
+
+            // Check if the request was redirected to the login page (common for Django 302 -> 200 flow)
+            if (response.redirected && response.url.includes('/login/')) {
+                 window.location.href = `/login/?next=${encodeURIComponent(window.location.pathname)}`;
+            }
+            
+            return response;
+        } catch (error) {
+            throw error;
+        }
+    };
+
+    // 2. Intercept jQuery AJAX calls (if jQuery is present)
+    if (window.jQuery) {
+        window.jQuery(document).ajaxError(function(event, jqXHR, settings, thrownError) {
+            // Check for 401 (Unauthorized)
+            if (jqXHR.status === 401 || (jqXHR.status === 403 && jqXHR.responseJSON && (jqXHR.responseJSON.logout || jqXHR.responseJSON.redirect))) {
+                const redirectUrl = (jqXHR.responseJSON && jqXHR.responseJSON.redirect) || '/login/';
+                 window.location.href = `${redirectUrl}?next=${encodeURIComponent(window.location.pathname)}`;
+            }
+        });
+    }
+})();

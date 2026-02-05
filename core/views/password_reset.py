@@ -15,6 +15,15 @@ class CustomPasswordResetForm(PasswordResetForm):
         self.is_admin = kwargs.pop('is_admin', False)
         super().__init__(*args, **kwargs)
         
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        if not User.objects.filter(email__iexact=email, is_active=True).exists():
+            from django import forms
+            raise forms.ValidationError("There is no active user registered with this email address.")
+        return email
+
     def send_mail(self, subject_template_name, email_template_name,
                  context, from_email, to_email, html_email_template_name=None):
         """
@@ -35,7 +44,7 @@ class CustomPasswordResetForm(PasswordResetForm):
             
             # Render the email body
             html_message = render_to_string(email_template_name, email_context)
-            plain_message = render_to_string(email_template_name, email_context)
+            plain_message = render_to_string('emails/password_reset.txt', email_context)
             
             # Send the email
             from django.core.mail import send_mail
