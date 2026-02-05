@@ -346,8 +346,8 @@ function updateSortIndicators(activeColumn) {
 
 // Bulk archive functionality
 function bulkArchive() {
-    // Only get selected files, not folders (folders have disabled checkboxes)
-    const selectedIds = Array.from(document.querySelectorAll('.item-checkbox:checked:not(:disabled)'))
+    // Get selected items (files and folders)
+    const selectedIds = Array.from(document.querySelectorAll('.item-checkbox:checked'))
         .map(checkbox => checkbox.dataset.id);
     
     if (selectedIds.length === 0) return;
@@ -420,9 +420,9 @@ function bulkArchive() {
 
 // Bulk favorite functionality
 function bulkToggleFavorite() {
-    // Only get selected files, not folders (folders have disabled checkboxes)
-    const selectedCheckboxes = document.querySelectorAll('.item-checkbox:checked:not(:disabled)');
-    const selectedIds = Array.from(selectedCheckboxes).map(checkbox => checkbox.dataset.id);
+    // Only get selected files, not folders (folders cannot be favorited)
+    const selectedCheckboxes = Array.from(document.querySelectorAll('.item-checkbox:checked')).filter(cb => cb.dataset.isFolder !== 'true');
+    const selectedIds = selectedCheckboxes.map(checkbox => checkbox.dataset.id);
     
     if (selectedIds.length === 0) return;
 
