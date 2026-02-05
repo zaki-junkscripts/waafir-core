@@ -24,6 +24,22 @@ class CustomPasswordResetForm(PasswordResetForm):
             raise forms.ValidationError("There is no active user registered with this email address.")
         return email
 
+    def get_users(self, email):
+        """Given an email, return matching user(s) who should receive a reset.
+        We override this to allow users with unusable passwords (e.g. Google OAuth)
+        to reset/set their password.
+        """
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        email_field_name = User.get_email_field_name()
+        active_users = User._default_manager.filter(
+            **{
+                '%s__iexact' % email_field_name: email,
+                'is_active': True,
+            }
+        )
+        return (u for u in active_users)
+
     def send_mail(self, subject_template_name, email_template_name,
                  context, from_email, to_email, html_email_template_name=None):
         """
