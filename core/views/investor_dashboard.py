@@ -1,3 +1,4 @@
+from plumbing import MetricProcessor
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import ListView, DetailView, TemplateView
@@ -16,34 +17,6 @@ from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from core.models import (
     Transaction, BusinessProfile, TransactionAccess, 
     UserBusinessProfile, TransactionDocument, Document
-)
-from core.utils.demographic_charts import (
-    get_demographic_data, 
-    get_geographic_data,
-    get_pricing_trends_data,
-    create_demographic_analysis_chart, 
-    create_demographic_bar_charts,
-    create_geographic_distribution_chart,
-    create_pricing_trends_chart,
-    get_latest_s3_folder,
-    get_loan_status_evolution_data,
-    create_loan_status_evolution_chart,
-    create_loan_status_percentage_chart,
-    get_vintage_curves_data,
-    create_vintage_curves_chart,
-    get_vintage_performance_data,
-    create_vintage_performance_chart,
-    get_pricing_comparison_data,
-    create_pricing_comparison_chart,
-    get_risk_comparison_data,
-    create_risk_comparison_chart,
-    create_default_rate_analysis,
-    get_secured_vs_unsecured_data,
-    create_secured_vs_unsecured_chart,
-    get_collateral_analysis_data,
-    create_collateral_effectiveness_chart,
-    get_ltv_analysis_data,
-    create_ltv_analysis_chart
 )
 from django.contrib import messages
 from django.shortcuts import redirect, render, get_object_or_404
@@ -112,6 +85,8 @@ class InvestorStartupDashboardView(LoginRequiredMixin, ListView):
         return context
 
 
+
+
 class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
     """Detailed performance dashboard for a specific startup"""
     template_name = 'investor/startup_performance.html'
@@ -166,307 +141,44 @@ class StartupPerformanceDashboardView(LoginRequiredMixin, DetailView):
             return redirect('investor-startups')
         
         return startup
-    
+
+        
+
+
     def get_context_data(self, **kwargs):
+        # 1. Get the base context from the parent (includes the 'startup' object)
         context = super().get_context_data(**kwargs)
         startup = self.object
         
-
-        
-        # Get all transactions with this startup that the investor has access to
+        # 2. Permissions check (The stuff you already have)
         user = self.request.user
-        user_business_profile = user.user_business_profiles.select_related('business_profile').first()
-        investor_profile = user_business_profile.business_profile
+        user_profile = user.user_business_profiles.select_related('business_profile').first()
+        investor_profile = user_profile.business_profile
         
-        transactions = Transaction.objects.filter(
-            startup=startup,
-            access_permissions__investor=investor_profile,
-            access_permissions__invitation_accepted=True,
-            id__isnull=False  # Ensure transaction has a valid ID
-        ).distinct()
-        
-        # Get demographic data and create charts
-        demographic_pie_chart = None
-        demographic_bar_chart = None
-        geographic_chart = None
-        pricing_trends_chart = None
-        loan_status_chart = None
-        loan_status_pct_chart = None
-        pricing_source = None
-        pricing_rows = 0
-        demographic_error = None
-        geographic_error = None
-        pricing_error = None
-        
+        # 3. Fire up the new plumbing
         try:
-            # Fetch demographic data from S3
-            demographic_df = get_demographic_data(startup_id=str(startup.id))
+            # We wrap this in a try/except so if S3 is down, the whole page doesn't 500
+            processor = MetricProcessor(str(startup.id))
+            charts = processor.download_all_today()
             
-            if not demographic_df.empty:
-                # Create both types of demographic charts
-                demographic_pie_chart = create_demographic_analysis_chart(demographic_df, startup_id=str(startup.id))
-                demographic_bar_chart = create_demographic_bar_charts(demographic_df, startup_id=str(startup.id))
-                logger.info(f"Successfully created demographic charts for startup {startup.id}")
-            else:
-                logger.warning(f"No demographic data found for startup {startup.id}")
-                demographic_error = "No demographic data available"
-                
-        except Exception as e:
-            logger.error(f"Error creating demographic charts: {e}")
-            demographic_error = f"Error loading demographic data: {str(e)}"
-        
-        # Get geographic data and create charts
-        try:
-            # Fetch geographic data from S3
-            geographic_df = get_geographic_data(startup_id=str(startup.id))
+            # Update context with your charts (this adds 'defaults', 'grade_dist', etc.)
+            context.update(charts)
             
-            if not geographic_df.empty:
-                # Create geographic distribution chart
-                geographic_chart = create_geographic_distribution_chart(geographic_df, startup_id=str(startup.id))
-                logger.info(f"Successfully created geographic chart for startup {startup.id}")
-            else:
-                logger.warning(f"No geographic data found for startup {startup.id}")
-                geographic_error = "No geographic data available"
-                
-        except Exception as e:
-            logger.error(f"Error creating geographic charts: {e}")
-            geographic_error = f"Error loading geographic data: {str(e)}"
-        
-        # Get pricing trends data and create charts
-        try:
-            # Fetch pricing trends data from S3
-            pricing_df = get_pricing_trends_data(startup_id=str(startup.id))
+            # Add some metadata for the frontend
+            context['lender_id'] = processor.lender_id
+            context['metric_count'] = len(charts)
             
-            if not pricing_df.empty:
-                # Create pricing trends chart
-                pricing_trends_chart = create_pricing_trends_chart(pricing_df, startup_id=str(startup.id))
-                pricing_rows = len(pricing_df)
-            else:
-                logger.warning(f"No pricing trends data found for startup {startup.id}")
-                pricing_error = "No pricing trends data available"
-                
         except Exception as e:
-            logger.error(f"Error creating pricing trends charts: {e}")
-            pricing_error = f"Error loading pricing trends data: {str(e)}"
-        
-        # Get loan status evolution data and create charts
-        loan_status_error = None
-        try:
-            loan_status_df = get_loan_status_evolution_data(startup_id=str(startup.id))
-            if not loan_status_df.empty:
-                loan_status_chart = create_loan_status_evolution_chart(loan_status_df, startup_id=str(startup.id))
-                loan_status_pct_chart = create_loan_status_percentage_chart(loan_status_df, startup_id=str(startup.id))
-            else:
-                loan_status_error = "No loan status evolution data available"
-        except Exception as e:
-            logger.error(f"Error creating loan status charts: {e}")
-            loan_status_error = f"Error loading loan status data: {str(e)}"
-        
-        # Get vintage curves data and create charts
-        vintage_curves_error = None
-        vintage_curves_chart = None
-        vintage_source = None
-        vintage_rows = 0
-        try:
-            vintage_df = get_vintage_curves_data(startup_id=str(startup.id))
-            if not vintage_df.empty:
-                vintage_curves_chart = create_vintage_curves_chart(vintage_df, startup_id=str(startup.id))
-                vintage_rows = len(vintage_df)
-                vintage_source = "vintage_curves.csv"
-            else:
-                vintage_curves_error = "No vintage curves data available"
-        except Exception as e:
-            logger.error(f"Error creating vintage curves charts: {e}")
-            vintage_curves_error = f"Error loading vintage curves data: {str(e)}"
-        
-        # Get vintage performance data and create charts
-        vintage_performance_error = None
-        vintage_performance_chart = None
-        vintage_performance_source = None
-        vintage_performance_rows = 0
-        try:
-            vintage_perf_df = get_vintage_performance_data(startup_id=str(startup.id))
-            if not vintage_perf_df.empty:
-                vintage_performance_chart = create_vintage_performance_chart(vintage_perf_df, startup_id=str(startup.id))
-                vintage_performance_rows = len(vintage_perf_df)
-                vintage_performance_source = "vintage_performance.csv"
-            else:
-                vintage_performance_error = "No vintage performance data available"
-        except Exception as e:
-            logger.error(f"Error creating vintage performance charts: {e}")
-            vintage_performance_error = f"Error loading vintage performance data: {str(e)}"
-        
-        # Get pricing comparison data and create charts
-        pricing_comparison_error = None
-        pricing_comparison_chart = None
-        pricing_comparison_source = None
-        pricing_comparison_rows = 0
-        try:
-            pricing_comp_df = get_pricing_comparison_data(startup_id=str(startup.id))
-            if not pricing_comp_df.empty:
-                pricing_comparison_chart = create_pricing_comparison_chart(pricing_comp_df, startup_id=str(startup.id))
-                pricing_comparison_rows = len(pricing_comp_df)
-                pricing_comparison_source = "pricing_comparison.csv"
-            else:
-                pricing_comparison_error = "No pricing comparison data available"
-        except Exception as e:
-            logger.error(f"Error creating pricing comparison charts: {e}")
-            pricing_comparison_error = f"Error loading pricing comparison data: {str(e)}"
-        
-        # Get risk comparison data and create charts
-        risk_comparison_error = None
-        risk_comparison_chart = None
-        default_rate_chart = None
-        risk_comparison_source = None
-        risk_comparison_rows = 0
-        try:
-            risk_comp_df = get_risk_comparison_data(startup_id=str(startup.id))
-            if not risk_comp_df.empty:
-                risk_comparison_chart = create_risk_comparison_chart(risk_comp_df)
-                default_rate_chart = create_default_rate_analysis(risk_comp_df)
-                risk_comparison_rows = len(risk_comp_df)
-                risk_comparison_source = "risk_comparison.csv"
-            else:
-                risk_comparison_error = "No risk comparison data available"
-        except Exception as e:
-            logger.error(f"Error creating risk comparison charts: {e}")
-            risk_comparison_error = f"Error loading risk comparison data: {str(e)}"
-        
-        # Get default rate analysis data and create charts
-        default_rate_error = None
-        default_rate_source = None
-        default_rate_rows = 0
-        try:
-            if not risk_comp_df.empty:
-                default_rate_rows = len(risk_comp_df)
-                default_rate_source = "risk_comparison.csv"
-            else:
-                default_rate_error = "No risk comparison data available for default rate analysis"
-        except Exception as e:
-            logger.error(f"Error creating default rate analysis charts: {e}")
-            default_rate_error = f"Error loading default rate analysis data: {str(e)}"
-        
-        # Get secured vs unsecured data and create charts
-        secured_vs_unsecured_error = None
-        secured_vs_unsecured_chart = None
-        secured_vs_unsecured_source = None
-        secured_vs_unsecured_rows = 0
-        try:
-            secured_unsecured_df = get_secured_vs_unsecured_data(startup_id=str(startup.id))
-            if not secured_unsecured_df.empty:
-                secured_vs_unsecured_chart = create_secured_vs_unsecured_chart(secured_unsecured_df, startup_id=str(startup.id))
-                secured_vs_unsecured_rows = len(secured_unsecured_df)
-                secured_vs_unsecured_source = "secured_vs_unsecured.csv"
-            else:
-                secured_vs_unsecured_error = "No secured vs unsecured data available"
-        except Exception as e:
-            logger.error(f"Error creating secured vs unsecured charts: {e}")
-            secured_vs_unsecured_error = f"Error loading secured vs unsecured data: {str(e)}"
-        
-        # Get collateral analysis data and create charts
-        collateral_error = None
-        collateral_chart = None
-        collateral_source = None
-        collateral_rows = 0
-        try:
-            collateral_df = get_collateral_analysis_data(startup_id=str(startup.id))
-            if not collateral_df.empty:
-                collateral_chart = create_collateral_effectiveness_chart(collateral_df, startup_id=str(startup.id))
-                collateral_rows = len(collateral_df)
-                collateral_source = "collateral_analysis.csv"
-            else:
-                collateral_error = "No collateral analysis data available"
-        except Exception as e:
-            logger.error(f"Error creating collateral analysis charts: {e}")
-            collateral_error = f"Error loading collateral analysis data: {str(e)}"
-        
-        # Get LTV analysis data and create charts
-        ltv_error = None
-        ltv_chart = None
-        ltv_source = None
-        ltv_rows = 0
-        try:
-            ltv_df = get_ltv_analysis_data(startup_id=str(startup.id))
-            if not ltv_df.empty:
-                ltv_chart = create_ltv_analysis_chart(ltv_df, startup_id=str(startup.id))
-                ltv_rows = len(ltv_df)
-                ltv_source = "ltv_analysis.csv"
-            else:
-                ltv_error = "No LTV analysis data available"
-        except Exception as e:
-            logger.error(f"Error creating LTV analysis charts: {e}")
-            ltv_error = f"Error loading LTV analysis data: {str(e)}"
-        
-        # Safeguard JSON serialization
-        try:
-            context.update({
-                'page_title': f'{startup.company_name} Performance',
-                'menu_active': 'investor_startups',
+            # If S3/Athena fails, we send the error message to show in the UI
+            context['plumbing_error'] = str(e)
+            print(f"DEBUG: Performance Dashboard Error: {e}")
 
-                'transactions': transactions,
-                'demographic_pie_chart': demographic_pie_chart,
-                'demographic_bar_chart': demographic_bar_chart,
-                'demographic_error': demographic_error,
-                'geographic_chart': geographic_chart,
-                'geographic_error': geographic_error,
-                'pricing_trends_chart': pricing_trends_chart,
-                'pricing_error': pricing_error,
-                'pricing_rows': pricing_rows,
-                'loan_status_chart': loan_status_chart,
-                'loan_status_pct_chart': loan_status_pct_chart,
-                'loan_status_error': loan_status_error,
-                'vintage_curves_chart': vintage_curves_chart,
-                'vintage_curves_error': vintage_curves_error,
-                'vintage_source': vintage_source,
-                'vintage_rows': vintage_rows,
-                'vintage_performance_chart': vintage_performance_chart,
-                'vintage_performance_error': vintage_performance_error,
-                'vintage_performance_source': vintage_performance_source,
-                'vintage_performance_rows': vintage_performance_rows,
-                'pricing_comparison_chart': pricing_comparison_chart,
-                'pricing_comparison_error': pricing_comparison_error,
-                'pricing_comparison_source': pricing_comparison_source,
-                'pricing_comparison_rows': pricing_comparison_rows,
-                'risk_comparison_chart': risk_comparison_chart,
-                'risk_comparison_error': risk_comparison_error,
-                'risk_comparison_source': risk_comparison_source,
-                'risk_comparison_rows': risk_comparison_rows,
-                'default_rate_chart': default_rate_chart,
-                'default_rate_error': default_rate_error,
-                'default_rate_source': default_rate_source,
-                'default_rate_rows': default_rate_rows,
-                'secured_vs_unsecured_chart': secured_vs_unsecured_chart,
-                'secured_vs_unsecured_error': secured_vs_unsecured_error,
-                'secured_vs_unsecured_source': secured_vs_unsecured_source,
-                'secured_vs_unsecured_rows': secured_vs_unsecured_rows,
-                'collateral_chart': collateral_chart,
-                'collateral_error': collateral_error,
-                'collateral_source': collateral_source,
-                'collateral_rows': collateral_rows,
-                'ltv_chart': ltv_chart,
-                'ltv_error': ltv_error,
-                'ltv_source': ltv_source,
-                'ltv_rows': ltv_rows
-            })
-        except Exception as e:
-            print(f"Error serializing chart data: {e}")
-
-            context.update({
-                'page_title': f'{startup.company_name} Performance',
-                'menu_active': 'investor_startups',
-
-                'transactions': transactions,
-                'chart_error': str(e),
-                'demographic_pie_chart': None,
-                'demographic_bar_chart': None,
-                'demographic_error': f"Error loading charts: {str(e)}",
-                'geographic_chart': None,
-                'geographic_error': f"Error loading charts: {str(e)}",
-                'pricing_trends_chart': None,
-                'pricing_error': f"Error loading charts: {str(e)}"
-            })
-        
+        # 4. ALWAYS return context in a class-based view
         return context 
+
+
+
+
 
 def handle_investor_ajax_folder_request(request, transaction, transaction_access):
     """
